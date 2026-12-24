@@ -3,6 +3,7 @@
 mod angles;
 mod powers;
 mod roots;
+mod rotation;
 mod segment;
 mod tables;
 

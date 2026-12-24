@@ -19,6 +19,7 @@ const VASIN: u32 = 0xD017_0000;
 const VNRCP: u32 = 0xD018_0000;
 const VNSIN: u32 = 0xD01A_0000;
 const VREXP2: u32 = 0xD01C_0000;
+const VROT: u32 = 0xF3A0_0000;
 
 const NEGATIVE_NAN: u32 = SIGN | NAN;
 const MINUS_INFINITY: u32 = SIGN | INFINITY;
@@ -298,4 +299,47 @@ fn an_arcsine_of_a_special_number() {
             (0xFFC0_0000, NEGATIVE_NAN),
         ],
     );
+}
+
+/// `vrot C000, S100` with the angle 0.3.
+fn rotation(size: u32, field: u32) -> [u32; 4] {
+    one(VROT | size | field << 16, [0x3E99_999A, 0, 0, 0])
+}
+
+/// The results of the console test `vrot`.
+const COSINE: u32 = 0x3F64_1900;
+const SINE: u32 = 0x3EE8_716C;
+
+#[test]
+fn vrot_selects_the_lanes_of_the_cosine_and_the_sine() {
+    assert_eq!(rotation(QUAD, 0x04), [COSINE, SINE, 0, 0]);
+    assert_eq!(rotation(QUAD, 0x14), [COSINE, SINE | SIGN, 0, 0]);
+    assert_eq!(rotation(QUAD, 0x0B), [0, 0, SINE, COSINE]);
+}
+
+#[test]
+fn vrot_with_one_lane_for_both_writes_the_sine_to_all_others() {
+    assert_eq!(rotation(QUAD, 0x00), [COSINE, SINE, SINE, SINE]);
+    let negative = SINE | SIGN;
+    let results = [negative, negative, negative, COSINE];
+    assert_eq!(rotation(QUAD, 0x1F), results);
+}
+
+#[test]
+fn vrot_of_a_short_vector_ignores_the_lanes_that_it_does_not_have() {
+    assert_eq!(rotation(PAIR, 0x02), [SINE, 0, OLD, OLD]);
+    assert_eq!(rotation(PAIR, 0x0A), [SINE, SINE, OLD, OLD]);
+    assert_eq!(rotation(TRIPLE, 0x0C), [COSINE, 0, 0, OLD]);
+}
+
+#[test]
+fn vrot_stops_if_we_do_not_know_the_result() {
+    let mut vfpu = numbered_floats();
+    assert!(stops(&mut vfpu, VROT | SINGLE | 4 << 8));
+    // S001 is a part of C000.
+    assert!(stops(&mut vfpu, VROT | QUAD | single(0, 0, 1) << 8));
+    for prefix in [vpfxs(0x1_00E4), vpfxt(0x1B), vpfxd(1)] {
+        run(&mut vfpu, &[prefix]);
+        assert!(stops(&mut vfpu, VROT | QUAD | 4 << 8), "{prefix:#x}");
+    }
 }

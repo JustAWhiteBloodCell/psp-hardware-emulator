@@ -22,6 +22,8 @@ const VMMOV: u32 = 0;
 const VMIDT: u32 = 3;
 const VMZERO: u32 = 6;
 const VMONE: u32 = 7;
+const VROT_FIRST: u32 = 0x20;
+const VROT_LAST: u32 = 0x3F;
 
 impl Vfpu {
     pub(super) fn matrix_instruction(&mut self, instruction: u32) -> Result<(), Unknown> {
@@ -32,7 +34,10 @@ impl Vfpu {
             VTFM4 => self.transform(instruction, Size::Quad),
             VMSCL => self.scale_matrix(instruction),
             VCRSP => self.cross_or_quaternion_product(instruction),
-            OTHERS => self.load_matrix(instruction),
+            OTHERS => match instruction >> 16 & 0x7F {
+                VROT_FIRST..=VROT_LAST => self.rotate(instruction),
+                _ => self.load_matrix(instruction),
+            },
             _ => Err(Unknown),
         }
     }
