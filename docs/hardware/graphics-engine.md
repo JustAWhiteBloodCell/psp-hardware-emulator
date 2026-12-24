@@ -218,6 +218,10 @@ Source [5] does not use command `0x15` as a position. There, it is a scale for t
 | 18 to 20 | Number of morph vertices | Minus 1 |
 | 23 | Through mode | 1: there is no transformation |
 
+In through mode, a position of 16 bits has X and Y with a sign, and a depth without a sign. `documented` [5]
+
+After a draw command without indices, the vertex address is the address after the last vertex. `documented` [5]
+
 ### Buffers
 
 The pixel formats are RGB565, RGBA5551, RGBA4444 and RGBA8888, from 0 to 3. `documented` [4] and [5] The [scanout](display.md#pixel-formats) uses different numbers for these formats.
@@ -287,8 +291,10 @@ The modules are in `crates/psp-core/src/graphics_engine`.
 - `mod.rs` has the registers and the interrupt.
 - `list.rs` runs the lists.
 - `state` keeps the last command of each number. Its functions give the values of each command to a renderer. It does not draw.
+- `vertices.rs` decodes the vertices. It knows only through mode with positions of 16 bits and no other parts. All other vertex types are faults.
+- `drawing.rs` gives the work to the renderer. See [Renderer](#renderer).
 
-There is no renderer yet. Thus these commands stop the machine: `0x04` to `0x07`, `0xC4`, `0xEA` and `0xF7`. Commands `0x04`, `0x07` and `0xC4` continue if their number of items is 0, because there is nothing to do.
+These commands stop the machine: `0x05` to `0x07`, `0xC4`, `0xEA` and `0xF7`. Command `0x04` also stops it if there is no renderer. Commands `0x04`, `0x07` and `0xC4` continue if their number of items is 0, because there is nothing to do.
 
 - A list takes no time. It runs to its end or to the stall address during the write to the register. This is a `guess`.
 - A signal or finish command sets its cause immediately. This is a `guess`.
@@ -300,6 +306,18 @@ There is no renderer yet. Thus these commands stop the machine: `0x04` to `0x07`
 - Register `0x1D400004` gives 0. This is a `guess`.
 - At the start, each command register has its number and the argument 0. All other registers are 0. This is a `guess`.
 - The commands of one vertex (`0xF0` to `0xF9`) have no functions in the state yet.
+
+### Renderer
+
+`renderer.rs` has the trait `Renderer`. A renderer draws with the state, and it does not read commands. The machine has no renderer yet. The tests use one that only keeps a record of its calls.
+
+- `draw` receives a primitive, its decoded vertices, the state and the memory. The renderer reads the buffers and textures from the memory.
+- `write_back` writes the changed buffers to the memory. The engine calls it one time when a list ends or stalls, if there was a draw.
+- The CPU can change the memory after `write_back`. Thus the renderer must read the buffers again at the next draw.
+
+The CPU does not run during a list. Thus the CPU and the scanout always see complete pixels in the memory.
+
+A texture can use pixels that an earlier draw in the same list changed. The engine does not call `write_back` for this yet.
 
 ## Open questions
 

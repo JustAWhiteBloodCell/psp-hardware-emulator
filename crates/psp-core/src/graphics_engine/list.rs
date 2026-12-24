@@ -2,6 +2,7 @@
 
 use super::{
     command::{self, Command},
+    drawing::Drawing,
     state::State,
     unsupported,
 };
@@ -65,19 +66,30 @@ impl List {
     }
 
     /// Runs to the end or to the stall address. Returns the causes of an interrupt.
-    pub fn run(&mut self, state: &mut State, memory: &Memory) -> Result<u32, Fault> {
+    pub fn run(
+        &mut self,
+        state: &mut State,
+        drawing: &mut Drawing,
+        memory: &mut Memory,
+    ) -> Result<u32, Fault> {
         let mut causes = 0;
         for _ in 0..LONGEST_LIST {
             if !self.is_running || self.address == self.stall {
                 return Ok(causes);
             }
             let word = memory.read(PhysAddr(self.address))?;
-            causes |= self.execute(Command(u32::from_le_bytes(word)), state)?;
+            causes |= self.execute(Command(u32::from_le_bytes(word)), state, drawing, memory)?;
         }
         Err(unsupported("a list without an end at", self.address))
     }
 
-    fn execute(&mut self, command: Command, state: &mut State) -> Result<u32, Fault> {
+    fn execute(
+        &mut self,
+        command: Command,
+        state: &mut State,
+        drawing: &mut Drawing,
+        memory: &mut Memory,
+    ) -> Result<u32, Fault> {
         state.set(command);
         let argument = command.argument();
         let mut next = self.address.wrapping_add(4);
@@ -104,6 +116,9 @@ impl List {
             command::END => {
                 causes = END_CAUSE;
                 self.is_running = false;
+            }
+            command::DRAW_PRIMITIVE if command.count() != 0 => {
+                self.vertices = drawing.draw(command, self.vertices, state, memory)?;
             }
             command::TEST_BOX if command.count() == 0 => self.skips_jump = false,
             _ if command.is_state() => {}
@@ -147,14 +162,12 @@ impl List {
     }
 }
 
-/// There is no renderer, so each command that draws or copies is a fault.
+/// The other commands that draw or copy are faults.
 fn check_nothing_to_draw(command: Command) -> Result<(), Fault> {
     let what = match command.number() {
-        command::DRAW_PRIMITIVE | command::LOAD_PALETTE if command.count() == 0 => return Ok(()),
-        command::DRAW_PRIMITIVE
-        | command::DRAW_BEZIER
-        | command::DRAW_SPLINE
-        | command::DRAW_VERTEX => "the draw command",
+        command::DRAW_PRIMITIVE => return Ok(()),
+        command::LOAD_PALETTE if command.count() == 0 => return Ok(()),
+        command::DRAW_BEZIER | command::DRAW_SPLINE | command::DRAW_VERTEX => "the draw command",
         command::TEST_BOX => "the box command",
         command::LOAD_PALETTE => "the palette command",
         command::START_COPY => "the copy command",

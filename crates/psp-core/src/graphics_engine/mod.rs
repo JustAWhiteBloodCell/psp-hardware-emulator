@@ -1,11 +1,14 @@
 //! The graphics engine (GE). See docs/hardware/graphics-engine.md.
 
 mod command;
+mod drawing;
 mod list;
 pub mod renderer;
 pub mod state;
+mod vertices;
 
 use crate::{device::Device, fault::Fault, memory::Memory};
+use drawing::Drawing;
 use list::List;
 use renderer::Renderer;
 use state::State;
@@ -42,6 +45,7 @@ const INTERRUPT: u64 = 1 << 25;
 pub struct GraphicsEngine {
     list: List,
     state: State,
+    drawing: Drawing,
     causes: u32,
     enabled: u32,
     geometry_clock: u32,
@@ -50,11 +54,13 @@ pub struct GraphicsEngine {
 
 impl GraphicsEngine {
     /// Without a renderer, a draw command is a fault.
-    pub fn with_renderer(_renderer: Box<dyn Renderer>) -> Self {
-        Self::default()
+    pub fn with_renderer(renderer: Box<dyn Renderer>) -> Self {
+        Self {
+            drawing: Drawing::new(renderer),
+            ..Self::default()
+        }
     }
 
-    /// The state for the renderer.
     pub fn state(&self) -> &State {
         &self.state
     }
@@ -66,9 +72,9 @@ impl GraphicsEngine {
     }
 
     /// A list takes no time. See docs/hardware/graphics-engine.md#emulation
-    fn run(&mut self, memory: &Memory) -> Result<(), Fault> {
-        self.causes |= self.list.run(&mut self.state, memory)?;
-        Ok(())
+    fn run(&mut self, memory: &mut Memory) -> Result<(), Fault> {
+        self.causes |= self.list.run(&mut self.state, &mut self.drawing, memory)?;
+        self.drawing.write_back(memory)
     }
 
     /// The list registers that a program can read and write.
@@ -92,7 +98,7 @@ impl GraphicsEngine {
         &mut self,
         offset: u32,
         value: u32,
-        memory: &Memory,
+        memory: &mut Memory,
     ) -> Result<(), Fault> {
         let register = self
             .list_register(offset)
