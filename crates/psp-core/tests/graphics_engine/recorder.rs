@@ -38,7 +38,7 @@ impl Recorder {
 }
 
 impl Renderer for Recorder {
-    fn draw(&mut self, draw: &Draw<'_>, state: &State, _: &Memory) -> Result<(), Fault> {
+    fn draw(&mut self, draw: &Draw<'_>, state: &State, _: &mut Memory) -> Result<(), Fault> {
         let target = state.color_buffer().address;
         self.target = Some(target);
         self.calls.borrow_mut().push(Call::Draw {

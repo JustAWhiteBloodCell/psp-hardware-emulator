@@ -338,7 +338,7 @@ The CPU does not run during a list. Thus the CPU and the scanout always see comp
 `changes.rs` finds the textures that read a changed buffer. It compares the full memory areas, so it sometimes calls `write_back` when this is not necessary. It does not find these conditions:
 
 - The vertices, the indices or the commands are in a buffer that the same list changed.
-- Two draws use the same memory with a different format or stride. The renderer must find this.
+- Two draws use the same memory with a different format or stride. The renderer must find this. It can write the first buffer back during `draw`.
 
 ## Open questions
 

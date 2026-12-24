@@ -5,8 +5,9 @@ use crate::{fault::Fault, memory::Memory};
 
 pub trait Renderer {
     /// Draws into the buffers of the state. The memory has their contents from before the first
-    /// draw, and the contents of the textures.
-    fn draw(&mut self, draw: &Draw<'_>, state: &State, memory: &Memory) -> Result<(), Fault>;
+    /// draw, and the contents of the textures. The renderer can write an earlier buffer back before
+    /// it reads a different one.
+    fn draw(&mut self, draw: &Draw<'_>, state: &State, memory: &mut Memory) -> Result<(), Fault>;
 
     /// Writes all changed buffers to the memory. After this, the CPU can change them, so the next
     /// draw must read them again.
