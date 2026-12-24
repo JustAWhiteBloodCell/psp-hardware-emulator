@@ -16,6 +16,7 @@ The project is new. It has a CPU and the first devices. It runs the first part o
 - [docs/hardware/nand.md](docs/hardware/nand.md): the NAND and its controller
 - [docs/hardware/kirk.md](docs/hardware/kirk.md): the cryptographic device
 - [docs/hardware/sysreg.md](docs/hardware/sysreg.md): reset, clocks and I/O enable
+- [docs/hardware/kernel-start-1.50.md](docs/hardware/kernel-start-1.50.md): the hardware that the 1.50 kernel uses at its start
 - [docs/hardware/gpio.md](docs/hardware/gpio.md): the general pins
 - [docs/hardware/syscon.md](docs/hardware/syscon.md): the system controller and its serial port
 - [docs/hardware/memory-controller.md](docs/hardware/memory-controller.md): how the main memory starts

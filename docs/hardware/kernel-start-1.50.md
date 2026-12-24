@@ -92,8 +92,7 @@ These are the accesses for the first three rows of the table above.
 | `0x1C000044` | R, W | Writes `0x40` after a read of 0 | `sysreg`, for `ge` |
 | `0x1FC01000` to `0x1FC0100C` | W | Four instructions | `exceptionman` |
 
-- `0x1C000000` to `0x1C00002C` protect the main memory. Each register is for 2 MiB. `documented` [1]
-- `0x1C000030` and `0x1C000044` have no known function. PSPTEK writes "Profiler control?" for the first one. `documented` [1]
+- `0x1C000000` to `0x1C000040` protect the main memory and the devices. See [memory-protection.md](memory-protection.md). The function of `0x1C000044` is unknown.
 - `sysmem` uses the registers `0x10` to `0x2C` only in the static list.
 - `exceptionman` copies the start of an exception handler. A CPU reset or a different exception vector can use this address. This is a `guess`.
 
@@ -157,7 +156,7 @@ The modules after `chnnlsv` operate in user mode, so we did not examine them.
 
 ## Syscon commands
 
-The kernel sends these new commands in the run. The names are `documented` in uOFW [2]. The emulator does not have them.
+The kernel sends these new commands in the run. The names are `documented` in uOFW [1]. The emulator does not have them.
 
 | Command | Data bytes | Name | Position |
 |---|---|---|---|
@@ -193,9 +192,7 @@ The run used these answers. None of them is evidence for a value in a console.
 
 - **What does the kernel do after `umdman`?** The run then has only its idle thread. Probably a thread waits for an interrupt of the UMD drive or of a different device. Run it again when the first devices exist.
 - **Can the kernel start without the second CPU?** `mebooter` waits for it, and `me_wrapper` sends it commands. The answer decides when we must emulate it.
-- **What are the registers `0x1C000030` to `0x1C000044`?** Change them on a console and look for an effect.
 
 ## Sources
 
-1. [PSPTEK](https://uofw.github.io/upspd/docs/hardware/PSPTEK.htm), "Memory Protection"
-2. uOFW, [`include/syscon.h`](https://github.com/uofw/uofw/blob/f7b0623168842f02cddbdbf9437ac0c2380c51c8/include/syscon.h)
+1. uOFW, [`include/syscon.h`](https://github.com/uofw/uofw/blob/f7b0623168842f02cddbdbf9437ac0c2380c51c8/include/syscon.h)
