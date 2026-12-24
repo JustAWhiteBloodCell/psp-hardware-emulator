@@ -1,0 +1,42 @@
+//! Starts the machine with the files of the user.
+
+use psp_core::{
+    kirk::keys::Keys,
+    machine::Machine,
+    memory::BOOT_ROM_SIZE,
+    nand::{IMAGE_SIZE, NandImage},
+};
+use std::{error::Error, fs};
+
+pub fn load(boot_rom: &str, nand: &str, keys: &str) -> Result<Machine, Box<dyn Error>> {
+    let rom = read_boot_rom(boot_rom)?;
+    let nand_image = NandImage::new(read(nand)?)
+        .ok_or_else(|| format!("{nand}: a NAND image must have {IMAGE_SIZE} bytes"))?;
+    let text = String::from_utf8(read(keys)?).map_err(|_| format!("{keys}: this is not text"))?;
+    let keys = Keys::parse(&text).map_err(|error| format!("{keys}: {error}"))?;
+    Ok(Machine::new(rom, nand_image, keys))
+}
+
+/// Runs this number of steps and tells where the CPU is. A stop is an error.
+pub fn run(machine: &mut Machine, steps: u64) -> Result<String, Box<dyn Error>> {
+    for step in 0..steps {
+        machine
+            .step()
+            .map_err(|stop| format!("after {step} steps, {stop}"))?;
+    }
+    Ok(format!("{steps} steps, the CPU is at {}", machine.cpu.pc()))
+}
+
+/// Our boot ROM is smaller than the memory. The other bytes are 0.
+fn read_boot_rom(path: &str) -> Result<[u8; BOOT_ROM_SIZE], Box<dyn Error>> {
+    let bytes = read(path)?;
+    let mut rom = [0; BOOT_ROM_SIZE];
+    rom.get_mut(..bytes.len())
+        .ok_or_else(|| format!("{path}: a boot ROM has a maximum of {BOOT_ROM_SIZE} bytes"))?
+        .copy_from_slice(&bytes);
+    Ok(rom)
+}
+
+fn read(path: &str) -> Result<Vec<u8>, Box<dyn Error>> {
+    Ok(fs::read(path).map_err(|error| format!("{path}: {error}"))?)
+}

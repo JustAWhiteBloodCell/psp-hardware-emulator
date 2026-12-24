@@ -1,11 +1,13 @@
-use psp::{ppm, test_picture, window::Window};
+use psp::{boot, ppm, test_picture, window::Window};
 use psp_core::screen::{HEIGHT, PixelFormat, WIDTH, to_rgb};
 use std::{env, error::Error, fs, process::ExitCode};
 
-const USAGE: &str = "usage: psp [--image FILE | --capture FILE]
+const USAGE: &str = "usage: psp [OPTION]
   no option       show the test picture in a window
   --image FILE    write the picture to a PPM file, with no window
-  --capture FILE  open the window, write its contents to a PPM file and close it";
+  --capture FILE  open the window, write its contents to a PPM file and close it
+  --boot BOOT_ROM NAND KEYS STEPS
+                  start the machine, with no window";
 
 fn main() -> ExitCode {
     match run() {
@@ -26,6 +28,11 @@ fn run() -> Result<(), Box<dyn Error>> {
         [] => Window::open()?.run(&rgb),
         ["--image", file] => Ok(fs::write(file, ppm::encode(&rgb, WIDTH, HEIGHT))?),
         ["--capture", file] => Ok(fs::write(file, Window::open()?.capture(&rgb)?)?),
+        ["--boot", boot_rom, nand, keys, steps] => {
+            let mut machine = boot::load(boot_rom, nand, keys)?;
+            println!("{}", boot::run(&mut machine, steps.parse()?)?);
+            Ok(())
+        }
         _ => Err(USAGE.into()),
     }
 }

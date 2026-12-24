@@ -2,7 +2,7 @@
 
 This project emulates the hardware of the Sony PSP. Its goal is to start existing firmware with no changes. The first target is a PSP-1001 with firmware 1.50.
 
-The project is new. It has memory, a bus and a window, but no CPU yet.
+The project is new. It has a CPU and the first devices. It runs the first part of the 1.50 IPL, and then stops at a register that we do not emulate.
 
 - [AGENTS.md](AGENTS.md): the goal, the decisions and the work rules
 - [docs/targets.md](docs/targets.md): the firmware versions that we test
@@ -36,4 +36,16 @@ You need Rust and the SDL3 development files. On Debian 13, the package is `libs
 cargo run -p psp
 ```
 
-This shows a test picture. The emulator cannot start firmware yet.
+This shows a test picture. The emulator cannot show a firmware yet.
+
+To start an IPL, make our boot ROM and a [NAND image](docs/formats/nand-image.md) first. The boot ROM needs the PSP compiler from pspdev.
+
+```bash
+make -C bootrom build/bootrom.bin
+```
+
+```bash
+cargo run --release -p psp -- --boot bootrom/build/bootrom.bin firmware/nand/NAME.bin firmware/keys.txt 300000000
+```
+
+The last number is the maximum number of steps. The program tells where the CPU stopped, and why.

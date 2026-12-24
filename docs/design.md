@@ -11,6 +11,7 @@ This page gives the parts of the emulator and the interfaces between them.
 
 ## Interfaces
 
+- **Machine.** `Machine` contains the CPU, the bus and all devices. One `step` runs one instruction, moves the time forward by one cycle, and gives the interrupt signal to the CPU.
 - **Addresses.** `PhysAddr` and `VirtAddr` are different types. Only the CPU changes one into the other.
 - **Memory.** `Memory` holds all RAM and the boot ROM. A device receives it as a parameter when it needs to copy data.
 - **Devices.** Each register block implements `Device`. A device uses 32-bit registers with an offset from its base address.
@@ -18,7 +19,7 @@ This page gives the parts of the emulator and the interfaces between them.
 - **Time.** The machine tells the bus how many CPU cycles are complete, and the bus tells each device.
 - **Handles.** If the machine must talk to a device, for example to give it buttons, it keeps an `Rc<RefCell<...>>`. The bus gets a clone.
 - **Two address ranges.** A device with registers and buffers in different locations uses one shared state and two small types that implement `Device`. Only one of them forwards time and interrupts.
-- **CPU reset.** The system registers record the request. After each instruction, the machine takes the request through its handle, hides the boot ROM and restarts the CPU.
+- **CPU reset.** The system registers record the request. After each instruction, `Machine::step` takes the request through its handle, hides the boot ROM and restarts the CPU.
 - **Bus.** `Bus` sends each access to `Memory` or to a device.
 - **Faults.** An access that we do not emulate returns a `Fault` with the address. The machine stops and shows it. A device never invents a value.
 - **Screen.** `screen::to_rgb` changes a framebuffer into RGB pixels. The image file and the window use the same function.
