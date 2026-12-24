@@ -2,7 +2,7 @@
 
 ## Summary
 
-A controller connects the CPU and the UMD drive. Its registers start at `0x1DF00000`. A separate ATA controller at `0x1D600000` connects the chip of the drive, which is called Lepton. This page tells what the driver uses when there is no disc. We did not verify these facts on our console.
+A controller connects the CPU and the UMD drive. Its registers start at `0x1DF00000`. A separate ATA controller at `0x1D600000` connects the chip of the drive, which is called Lepton. This page tells how the driver starts with no disc, and how it finds, authenticates and reads a disc. We did not verify these facts on our console.
 
 All facts on this page are `inferred` from `umdman.prx` and `ata.prx` of 1.50, if the row gives no other label.
 
@@ -24,13 +24,14 @@ All addresses are physical.
 | `0x24` | Clear interrupts | W | 1 clears the interrupt |
 | `0x28` | Enable interrupts | R/W | 1 enables the interrupt |
 | `0x2C` | Disable interrupts | W | 1 disables the interrupt |
-| `0x30` | Error | R | The result of a command. 0 is no error. The driver knows the errors 1 to 13 |
+| `0x30` | Error | R | The result of a command. 0 is no error. The driver knows the errors 1 to 13. See [Refusal](#refusal) |
 | `0x38` | Unknown | R/W | The driver sets bit 2 after command 11 |
 | `0x40` to `0x5C` | Output buffers | W | Four pairs of a physical address and a length |
 | `0x60` to `0x8C` | Input buffers | W | Six pairs of a physical address and a length |
-| `0x90` | Size | R | The driver uses it to calculate a time limit for command 10 |
+| `0x90` | Size | R/W | The size that the drive sends for commands 8 and 10. The driver also uses it for the time limit of command 10 |
+| `0x94` | Unknown | W | The driver writes 1 before commands 8 and 10. Possibly it connects the data of the drive to the controller, which is a `guess` |
 
-The directions of the buffers are a `guess`. Before command 1, the driver puts data in the memory of the input buffers, and the memory of the output buffers contains zeros.
+Commands 8 and 10 write to the output buffers. Command 9 reads the input buffers.
 
 The driver reads `0x24` and `0x2C` before it writes them, and adds one bit to the value.
 
@@ -85,7 +86,8 @@ The handler does not examine the mode register `0x18`.
 | 11 | At the start, after the reset | It does not wait. It reads `0x20` and `0x30` |
 | 1 | After command 11. The two buffer tables have a first length of 28 bytes, and all other lengths are 0 | It waits for bit 0, 1 or 16 to 19 of `0x20`, with no time limit. Then it reads `0x30` |
 | 2 | When Lepton operates, if the state is less than 17 | It waits for the same bits, with a time limit |
-| 3, 4, 5, 8, 9, 10 | Not in a start with no disc | |
+| 3, 4, 5, 8, 9 | When there is a disc. See [Authentication](#authentication) | It waits for the same bits, with a time limit |
+| 10 | To read sectors. See [Sectors](#sectors) | It waits for the same bits, with a time limit that depends on the size |
 
 If command 1 gives no interrupt, its thread waits forever and the kernel does not load the next modules.
 
@@ -105,7 +107,7 @@ If the ID storage has the leaf `0x102`, the driver reads it and sends the packet
 
 ### Packets
 
-The start uses only this packet. The driver polls the status registers, and switches the interrupt of the drive off.
+A start with no disc uses only the packet INQUIRY. This is the sequence of a packet with data. The driver polls the status registers, and switches the interrupt of the drive off.
 
 1. The driver writes `0x0A` to `0x0E`, 0 to `0x01` to `0x04` and to `0x06`, `0x40` to `0x05`, and the packet command `0xA0` to `0x07`.
 2. It waits until the drive asks for the packet. Then it writes 12 bytes to the data register, with 16 bits for each access, and 0 to `0x08`.
@@ -128,6 +130,85 @@ The packet is `0x12` with a length of 56 bytes. The driver keeps only the bytes 
 
 GPIO pin 26 shows if there is a disc. The names in the driver call this signal "UMDDetect". If the pin is 0, the driver reports that there is no disc. If it is 1, the driver starts the disc. The start of the kernel is the same for the two values, up to the driver of the Memory Stick.
 
+### Disc
+
+We found the sequence with a temporary version of the emulator, which accepted each step and logged it. It used the start of 1.50 with the data of an ID storage. The answers of the drive in this test were ours, or were from Jpcsp [3]. Thus the test shows what the driver needs, and not what a console sends.
+
+The driver starts a disc if pin 26 is 1 at the start. It also starts a disc when pin 26 changes from 0 to 1 later. The driver uses the interrupt of the pin for this.
+
+The driver needs the leaf `0x102` of the ID storage. With no ID storage, it sends no packet, so it cannot start a disc.
+
+| Packet | Name | Bytes that the driver sends | What the driver needs |
+|---|---|---|---|
+| `0x00` | TEST UNIT READY | | No error |
+| `0x03` | REQUEST SENSE | Byte 4: length 18 | Byte 2, bits 0 to 3: sense key. Byte 12: sense code |
+| `0xAD` | READ STRUCTURE | Byte 9: length 32 | See the text below |
+| `0xF0` | Unknown | Byte 1: 1 | One byte, `0x08` or `0x47`. Jpcsp also lists `0x48` and `0x50` [3], so other versions possibly accept them |
+| `0xF1` | Unknown | Byte 1: 1. Byte 2: `0x10`. Byte 7: 8, the number of sectors | Data for command 8 |
+| `0xF7` | Unknown | Byte 2: `0x40` | No error |
+| `0x5A` | MODE SENSE | Byte 1: 8. Byte 2: page `0x1A`. Byte 8: length 28 | 28 bytes |
+| `0x55` | MODE SELECT | Byte 1: `0x11`. Byte 8: length 28 | The drive accepts 28 bytes |
+| `0x28` | READ(10) | Bytes 2 to 5: first sector. Bytes 7 and 8: number of sectors | Data for command 10 |
+
+The names without "Unknown" are from Linux [2] [5]. The numbers in a packet have the high byte first. For `0xF1` and `0x28`, bit 0 of the features register is 1, which selects DMA.
+
+In the answer to READ STRUCTURE, bit 7 of byte 4 must be 1. If it is 0, the driver waits and sends the packet again. Bits 5 and 6 of byte 6 give the number of layers less 1. Bytes 13 to 15 give the last sector. The driver subtracts `0x30000` from it.
+
+### Authentication
+
+`umdman` does not use KIRK for these steps. It has no import from the KIRK driver. The UMD controller does the calculations.
+
+1. The driver sends INQUIRY, TEST UNIT READY, REQUEST SENSE, READ STRUCTURE and packet `0xF0`.
+2. It sends command 3, with no new buffers.
+3. It sends command 4, which has an output of 8 bytes, and command 5, which has an output of 16 bytes.
+4. It sends packet `0xF1` and then command 8. Command 8 gets 8 x 2064 bytes from the drive, and writes 16 KiB to memory.
+5. The driver compares the region codes of the disc and of the console.
+6. It sends command 9. The inputs are the region table of the console, two values of 16 bytes from the ID storage, and three values of 16 bytes from the disc.
+7. It sends packet `0xF7`, MODE SENSE and MODE SELECT. After this, it reads sectors.
+
+Command 9 probably calculates the key for the sectors. This is a `guess`.
+
+The output of command 8 contains the regions of the disc:
+
+| Offset | Contents |
+|---|---|
+| `0x0C` | Number of entries |
+| `0x18` | A value of 16 bytes for command 9 |
+| `0x28` | The entries, with 24 bytes each: region code, flags and a value of 16 bytes |
+
+The region table of the console starts at offset `0x8C` of leaf `0x102` and continues in the next leaves. It has pairs of a region code and flags, from offset 44 of the table. After the pairs there is a value of 16 bytes for each pair.
+
+The disc must agree with the console two times. One pair must have 1 in bit 31 of the flags, and one pair must have 0 in this bit. The code and the flags must be equal. Jpcsp has a list of the region codes [4]. The last pair of that list is code 1 with flags 0.
+
+### Refusal
+
+The firmware can see that a disc is refused. In the test, it did not read a sector after these answers:
+
+| Answer | Error code in the driver | Does the driver try again? |
+|---|---|---|
+| Packet `0xF1` has an error. REQUEST SENSE then gives key 9 and code 5 | `0xC0210004` | No |
+| No region agrees | `0xC021A006` | No |
+| Command 9 gives error 9 or 11 | `0xC021A006` | No |
+| Command 9 gives error 1 | `0x80211023` | No |
+| Command 9 gives error 2 to 8, or 10 | `0x80211021` | No |
+| Command 9 gives error 12 or 13 | `0x80211022` | No |
+| Command 8 gives error 2 | | Yes, until the end of the test |
+
+If command 10 gives error 2, the driver also reads the sector again until the end of the test. We tested the errors 1, 2, 9 and 12 of command 9. The other errors come from the code. We do not know which answer a console gives for a copied disc.
+
+Sense key 2 with code `0x3A` means that there is no disc. `documented` [3]
+
+### Sectors
+
+1. The driver sends the packet READ(10).
+2. It writes 1 to `0x94`, the size to `0x90` and the output buffers. The size is 2064 bytes for each sector, but the buffers get 2048 bytes for each sector.
+3. It sends command 10, and waits for bit 0 of `0x20`.
+4. It waits until the drive shows the end of the packet.
+
+The drive must not end the packet before command 10. In the test, the end of the packet came with the end of command 10. The other 16 bytes of each sector do not go to memory. Possibly the controller uses them for the authentication of the sector, which is a `guess`.
+
+With a disc image, the kernel read the sectors 16, 18, 22, 23 and 64. This is the usual sequence of an ISO 9660 file system. Then the start continued as with no disc. We did not start a game.
+
 ## Emulation
 
 The modules are `umd.rs`, `ata.rs` and `ata_drive.rs` in `crates/psp-core/src/`.
@@ -145,7 +226,7 @@ The modules are `umd.rs`, `ata.rs` and `ata_drive.rs` in `crates/psp-core/src/`.
 - Each other packet, and each other value in a register, is a fault.
 - A write of an unknown bit is a fault. For the ATA controller, each value that is not on this page is a fault.
 
-A disc needs more packets of the ATA drive, the commands for its data and a source of sectors. These parts do not exist yet.
+A disc does not exist in the emulator yet. It needs the packets, the commands and the pin of the sections above, and a source of sectors. The owner decided that the drive accepts each disc image as genuine, and that a setting makes the drive refuse it. That a console accepts such a disc is a `guess`.
 
 ## Open questions
 
@@ -155,9 +236,16 @@ A disc needs more packets of the ATA drive, the commands for its data and a sour
 - **How long after the power does pin 24 change?** Measure the time on a console.
 - **What does the drive answer to INQUIRY?** Send the packet on a console with no disc, and read the 56 bytes. Do not commit them if they identify the console.
 - **What is the status of the drive with no disc?** Read `0x1D700007` on a console after the start.
+- **What does command 8 return for a real disc?** Dump the 16 KiB on a console. Do not commit them.
+- **What does the drive do with a copied disc?** We know no test, because we cannot make a UMD.
+- **What happens when the user removes the disc?** In the emulator, change pin 26 to 0 while a program reads the disc.
+- **What do packets `0xF0`, `0xF1` and `0xF7` do?** Send them on a console with a disc, and compare the answers.
 - **What do the ATA registers do?** Read them on a console before and after the start of `umdman`.
 
 ## Sources
 
 1. Linux 6.12, [`include/linux/ata.h`](https://github.com/torvalds/linux/blob/v6.12/include/linux/ata.h)
 2. Linux 6.12, [`include/scsi/scsi_proto.h`](https://github.com/torvalds/linux/blob/v6.12/include/scsi/scsi_proto.h)
+3. Jpcsp, [`MMIOHandlerUmdAta.java`](https://github.com/jpcsp/jpcsp/blob/00ac4d6daedd89c0492093ae83fb0d3d819af414/src/jpcsp/memory/mmio/umd/MMIOHandlerUmdAta.java)
+4. Jpcsp, [`MMIOHandlerUmd.java`](https://github.com/jpcsp/jpcsp/blob/00ac4d6daedd89c0492093ae83fb0d3d819af414/src/jpcsp/memory/mmio/umd/MMIOHandlerUmd.java)
+5. Linux 6.12, [`include/uapi/linux/cdrom.h`](https://github.com/torvalds/linux/blob/v6.12/include/uapi/linux/cdrom.h)
