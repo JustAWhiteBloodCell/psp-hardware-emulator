@@ -13,6 +13,7 @@ const FUSE_CONFIGURATION: u32 = 0x98;
 const RESET_CPU: u32 = 1 << 1;
 const PLL_CHANGE: u32 = 1 << 7;
 const MEMORY_32_MIB: u32 = 1;
+const VERSION_BITS: u32 = 0xFF00_0000;
 
 /// A register that keeps its value. A write to a bit that is not in `bits` is a fault.
 struct Stored {
@@ -106,8 +107,21 @@ impl Device for SystemRegisters {
                 Ok(())
             }
             PLL_FREQUENCY => self.store(offset, value & !PLL_CHANGE),
+            MEMORY_SIZE_AND_VERSION => examine_memory_size(value),
             _ => self.store(offset, value),
         }
+    }
+}
+
+fn examine_memory_size(value: u32) -> Result<(), Fault> {
+    if value & !VERSION_BITS == MEMORY_32_MIB {
+        Ok(())
+    } else {
+        Err(Fault::Unsupported {
+            device: DEVICE,
+            what: "the memory size",
+            value,
+        })
     }
 }
 

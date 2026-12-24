@@ -185,6 +185,10 @@ These index values have a known frequency. `documented` [6]
 | 11 | Unknown. Read-only | `documented` [1] |
 | 24 to 31 | Version of the CPU chip. Read-only | `documented` [1] |
 
+The 1.50 kernel writes the size at its start, and keeps the other bits. It selects 1 or 2. `inferred` from the kernel code that the 1.50 IPL starts
+
+The emulator always has 32 MiB. It accepts only the size 1, and all other sizes are faults. The size is 1 after power-on, which is a `guess`. A write does not change the version.
+
 Drivers call the version the Tachyon version. They move the field right by 8 bits. If the field is 0, they use `0x00100000`. `documented` [3]
 
 | Version | PSP-1000 board | Evidence |
