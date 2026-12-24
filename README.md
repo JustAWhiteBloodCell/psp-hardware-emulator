@@ -19,6 +19,7 @@ The project is new. It has memory, a bus and a window, but no CPU yet.
 - [docs/hardware/gpio.md](docs/hardware/gpio.md): the general pins
 - [docs/hardware/graphics-memory.md](docs/hardware/graphics-memory.md): how the graphics memory starts
 - [docs/hardware/display.md](docs/hardware/display.md): the framebuffer and the LCD timing
+- [docs/hardware/cpu.md](docs/hardware/cpu.md): the CPU, its instructions and exceptions
 
 This repo contains no firmware and no keys. You supply your own files. See [firmware/README.md](firmware/README.md).
 

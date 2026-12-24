@@ -1,0 +1,42 @@
+use super::Cpu;
+use crate::address::VirtAddr;
+
+/// What an instruction decides about the instructions after it.
+/// See docs/hardware/cpu.md#a-branch-in-a-delay-slot
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Control {
+    Next,
+    /// A branch that is not taken. The next instruction is its delay slot.
+    NotTaken,
+    /// A likely branch that is not taken. The next instruction has no effect.
+    Skip,
+    Branch(VirtAddr),
+    Jump(VirtAddr),
+}
+
+impl Cpu {
+    pub(super) fn continue_with(&mut self, next: Control) {
+        use Control::{Branch, Jump};
+        let target = match (self.slot, next) {
+            (Branch(outer), Jump(_)) => Some(outer),
+            (Branch(_) | Jump(_), Branch(inner) | Jump(inner)) => Some(inner),
+            (Branch(outer) | Jump(outer), _) => Some(outer),
+            _ => None,
+        };
+        match target {
+            Some(target) => self.set_pc(target),
+            None => {
+                self.pc = VirtAddr(self.pc.0.wrapping_add(4));
+                self.slot = next;
+            }
+        }
+    }
+
+    /// The address that a jump or branch with link writes.
+    pub(super) fn return_address(&self) -> u32 {
+        match self.slot {
+            Control::Jump(target) => target.0,
+            _ => self.pc.0.wrapping_add(8),
+        }
+    }
+}

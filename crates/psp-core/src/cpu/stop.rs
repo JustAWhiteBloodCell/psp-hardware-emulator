@@ -28,6 +28,40 @@ pub enum Exception {
     Overflow,
 }
 
+/// The reason why an instruction did not complete.
+#[derive(Debug)]
+pub(super) enum Trap {
+    Exception(Exception),
+    Stop(StopCause),
+}
+
+impl Trap {
+    pub fn unknown(instruction: Instruction) -> Self {
+        Self::Stop(StopCause::Unknown(instruction))
+    }
+}
+
+impl From<Exception> for Trap {
+    fn from(exception: Exception) -> Self {
+        Self::Exception(exception)
+    }
+}
+
+impl From<Fault> for Trap {
+    fn from(fault: Fault) -> Self {
+        Self::Stop(StopCause::Fault(fault))
+    }
+}
+
+impl From<Trap> for StopCause {
+    fn from(trap: Trap) -> Self {
+        match trap {
+            Trap::Exception(exception) => Self::Exception(exception),
+            Trap::Stop(cause) => cause,
+        }
+    }
+}
+
 impl fmt::Display for Stop {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "the CPU stopped at {}: ", self.pc)?;
