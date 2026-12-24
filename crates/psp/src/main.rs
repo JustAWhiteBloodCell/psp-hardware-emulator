@@ -1,19 +1,14 @@
-use psp::{boot, ppm, test_picture, window::Window};
+use psp::{ppm, run::Request, test_picture, window::Window};
 use psp_core::screen::{HEIGHT, PixelFormat, WIDTH, to_rgb};
-use std::{
-    env,
-    error::Error,
-    fs,
-    io::{self, Write},
-    process::ExitCode,
-};
+use std::{env, error::Error, fs, process::ExitCode};
 
 const USAGE: &str = "usage: psp [OPTION]
   no option       show the test picture in a window
   --image FILE    write the picture to a PPM file, with no window
   --capture FILE  open the window, write its contents to a PPM file and close it
-  --boot BOOT_ROM NAND KEYS STEPS
-                  start the machine, with no window";
+  --boot BOOT_ROM NAND KEYS STEPS [--picture FILE]
+                  start the machine, with no window. --picture writes the last
+                  picture of the firmware to a PPM file";
 
 fn main() -> ExitCode {
     match run() {
@@ -34,29 +29,9 @@ fn run() -> Result<(), Box<dyn Error>> {
         [] => Window::open()?.run(&rgb),
         ["--image", file] => Ok(fs::write(file, ppm::encode(&rgb, WIDTH, HEIGHT))?),
         ["--capture", file] => Ok(fs::write(file, Window::open()?.capture(&rgb)?)?),
-        ["--boot", boot_rom, nand, keys, steps] => {
-            let steps = steps
-                .parse()
-                .map_err(|error| format!("STEPS is {steps}: {error}"))?;
-            let mut machine = boot::load(boot_rom, nand, keys)?;
-            let result = boot::run(&mut machine, steps);
-            show_debug_text(&machine.take_debug_text())?;
-            for warning in machine.warnings() {
-                eprintln!("warning: {warning}");
-            }
-            println!("{}", result?);
-            Ok(())
+        ["--boot", boot_rom, nand, keys, steps, ref options @ ..] => {
+            Request::new([boot_rom, nand, keys], steps, options)?.run()
         }
         _ => Err(USAGE.into()),
     }
-}
-
-/// The text helps most after a stop, so show it before the reason.
-fn show_debug_text(text: &[u8]) -> io::Result<()> {
-    if text.is_empty() {
-        return Ok(());
-    }
-    let mut output = io::stdout();
-    output.write_all(text)?;
-    writeln!(output)
 }

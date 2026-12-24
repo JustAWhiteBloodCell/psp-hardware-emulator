@@ -7,7 +7,7 @@ This page gives the parts of the emulator and the interfaces between them.
 | Part | Job |
 |---|---|
 | `crates/psp-core` | The hardware. It has no window, no files and no threads |
-| `crates/psp` | The program. It shows the screen in an SDL3 window or writes it to an image. Now it shows only a test picture |
+| `crates/psp` | The program. It shows the screen in an SDL3 window or writes it to an image. With `--boot`, it starts the machine |
 | `crates/gpu` | The GPU calls that the safe interface of `sdl3` does not have. `crates/psp` uses it for the renderer |
 
 ## Interfaces
@@ -46,7 +46,7 @@ The VME, sound and video do not exist. The nine DMA transfers at the start of th
 
 ## Renderer
 
-The renderer is in `crates/psp/src/renderer`. It implements the trait [`Renderer`](hardware/graphics-engine.md#renderer). It is not complete, and the program does not use it yet.
+The renderer is in `crates/psp/src/renderer`. It implements the trait [`Renderer`](hardware/graphics-engine.md#renderer). It is not complete. The program gives it to the machine at the start. If the host has no GPU that SDL can use, the program shows a warning, and the first draw stops the machine.
 
 It draws triangles, strips, fans and rectangles in through mode, with colors and textures. Culling, the scissor area, the write mask, the depth test and clear mode operate. All other states are a fault. Examples are smaller texture levels, blending, the other tests, dithering, points and lines.
 
