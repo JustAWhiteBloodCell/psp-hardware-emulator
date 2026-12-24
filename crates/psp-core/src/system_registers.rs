@@ -11,11 +11,14 @@ const MEMORY_SIZE_AND_VERSION: u32 = 0x40;
 const CPU_INTERRUPT: u32 = 0x44;
 const CPU_SEMAPHORE: u32 = 0x48;
 const RESET: u32 = 0x4C;
+const BUS_CLOCK: u32 = 0x50;
 const PLL_FREQUENCY: u32 = 0x68;
 const FUSE_CONFIGURATION: u32 = 0x98;
 const PLL_MULTIPLIER: u32 = 0xFC;
 
 const RESET_CPU: u32 = 1 << 1;
+const RESET_MEDIA_ENGINE: u32 = 1 << 2;
+const MEDIA_ENGINE_CLOCK: u32 = 1;
 const PLL_CHANGE: u32 = 1 << 7;
 /// See docs/hardware/sysreg.md#pll-multiplier
 const MULTIPLIER_9: u32 = 9 << 8;
@@ -39,11 +42,20 @@ const fn stored(offset: u32, name: &'static str, bits: u32) -> Stored {
     }
 }
 
+/// What the main CPU does with the Media Engine.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum MediaEngineState {
+    Reset,
+    NoClock,
+    Running,
+}
+
 pub struct SystemRegisters {
     chip_version: u8,
     cpu_reset: bool,
     /// The interrupts and the semaphore between the two CPUs.
     pub link: CpuLink,
+    media_engine_state: MediaEngineState,
     stored: [Stored; 12],
 }
 
@@ -54,10 +66,11 @@ impl SystemRegisters {
             chip_version,
             cpu_reset: false,
             link: CpuLink::default(),
+            media_engine_state: MediaEngineState::NoClock,
             stored: [
                 stored(0x3C, "the display timer bits", 0x0000_0001),
                 stored(RESET, "the reset bits", 0x0000_3FFC),
-                stored(0x50, "the bus clock bits", 0x0007_FFFF),
+                stored(BUS_CLOCK, "the bus clock bits", 0x0007_FFFF),
                 stored(0x54, "the device clock 1 bits", 0x0001_1307),
                 stored(0x58, "the device clock 2 bits", 0x01EF_FFFF),
                 stored(0x5C, "the storage clock bits", 0x0000_003F),
@@ -93,6 +106,28 @@ impl SystemRegisters {
         }
     }
 
+    /// The machine needs it for each step, so a write calculates it.
+    pub(crate) fn media_engine_state(&self) -> MediaEngineState {
+        self.media_engine_state
+    }
+
+    /// See docs/hardware/media-engine.md#reset-and-clock
+    fn find_media_engine_state(&self) -> MediaEngineState {
+        if self.has_bit(RESET, RESET_MEDIA_ENGINE) {
+            MediaEngineState::Reset
+        } else if self.has_bit(BUS_CLOCK, MEDIA_ENGINE_CLOCK) {
+            MediaEngineState::Running
+        } else {
+            MediaEngineState::NoClock
+        }
+    }
+
+    fn has_bit(&self, offset: u32, bit: u32) -> bool {
+        self.stored
+            .iter()
+            .any(|register| register.offset == offset && register.value & bit != 0)
+    }
+
     fn store(&mut self, offset: u32, value: u32) -> Result<(), Fault> {
         let register = self
             .stored
@@ -108,6 +143,7 @@ impl SystemRegisters {
             });
         }
         register.value = value;
+        self.media_engine_state = self.find_media_engine_state();
         Ok(())
     }
 }

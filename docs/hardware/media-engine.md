@@ -4,7 +4,7 @@
 
 The Media Engine is the second CPU of the PSP, with a coprocessor for sound and video, the VME. The CPU is an Allegrex, as the main CPU. The kernel of 1.50 starts it and waits for its answer with no time limit. We did not verify these facts on our console.
 
-The emulator does not have this CPU yet. [Design](../design.md#second-cpu) tells how we want to make it.
+[Design](../design.md#second-cpu) tells how the emulator runs this CPU.
 
 The facts have these sources, if a row gives no other label:
 
@@ -111,6 +111,20 @@ The two CPUs exchange commands in the shared RAM:
 4. It writes the result, and then 1 to `0x1C100044`. The main CPU gets interrupt 31.
 
 Between two commands, the Media Engine uses `halt`. In the run, the kernel sent no command before it stopped in its idle thread.
+
+## Emulation
+
+The module is `crates/psp-core/src/media_engine/`.
+
+- The two CPUs have the same speed: each one runs one instruction in each step. This is a `guess`.
+- A reset changes only the CPU. The local RAM and the private registers keep their values. This is a `guess`.
+- The registers with "Probably not" in the [table](#registers) are private. The main CPU cannot see them.
+- `0x1C200000` is also private, and it is 0 at the start. This is a `guess`. It has two fields, bits 0 to 8 and 16 to 24, because the program compares these fields. The clocks have no effect on the speed.
+- The reset of the VME is complete immediately. This is a `guess`.
+- `0x1CC00030`, `0x1CC00040` and `0x1CC00070` accept only the value of the start code. A read of them is a fault.
+- The graphics memory is a fault, because we do not know if the Media Engine can use it.
+- All other addresses go to the devices of the main CPU.
+- A fault of the Media Engine stops the machine.
 
 ## Invented answers in the run
 

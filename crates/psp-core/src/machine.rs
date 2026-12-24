@@ -17,6 +17,7 @@ use crate::{
     interrupt_controller::InterruptController,
     kirk::{Kirk, keys::Keys},
     lcd_controller::LcdController,
+    media_engine::MediaEngine,
     memory::{BOOT_ROM_SIZE, Memory},
     memory_controller::MemoryController,
     memory_protection::MemoryProtection,
@@ -43,11 +44,14 @@ const SYSCON: Syscon = Syscon {
 };
 /// Guesses. The IPL needs the revision 8 or 4. See docs/hardware/i2c.md#emulation
 const CLOCK_REGISTERS: [u8; 3] = [8, 0, 0];
+/// The interrupt that the Media Engine sends.
+const FROM_MEDIA_ENGINE: u32 = 31;
 /// Each run gives the same result. See docs/hardware/kirk.md#emulation
 const RANDOM_SEED: [u8; 32] = [0; 32];
 
 pub struct Machine {
     pub cpu: Cpu,
+    pub media_engine: MediaEngine,
     pub bus: Bus,
     system_registers: Rc<RefCell<SystemRegisters>>,
     interrupt_controller: Rc<RefCell<InterruptController>>,
@@ -57,10 +61,12 @@ pub struct Machine {
 
 impl Machine {
     pub fn new(boot_rom: [u8; BOOT_ROM_SIZE], nand: NandImage, keys: Keys) -> Self {
+        let system_registers = shared(SystemRegisters::new(CHIP_VERSION));
         let mut machine = Self {
             cpu: Cpu::new(Processor::Main),
             bus: Bus::new(Memory::new(boot_rom)),
-            system_registers: shared(SystemRegisters::new(CHIP_VERSION)),
+            media_engine: MediaEngine::new(system_registers.clone()),
+            system_registers,
             interrupt_controller: shared(InterruptController::default()),
             scanout: shared(Scanout::default()),
             debug_uart: shared(Uart::new("debug UART")),
@@ -114,18 +120,26 @@ impl Machine {
         bus.attach(PhysAddr(0x1E50_0000), 0x4C, remote_uart);
     }
 
-    /// Runs one instruction, and then moves the time of all devices forward.
+    /// Runs one instruction of each CPU, and then moves the time of all devices forward.
     pub fn step(&mut self) -> Result<(), Stop> {
         self.cpu.set_interrupt(self.is_interrupt_active());
         self.cpu.step(&mut self.bus)?;
+        self.media_engine.step(&mut self.bus)?;
         self.bus.advance(1);
-        let lines = self.bus.interrupts();
+        let lines = self.interrupt_lines();
         self.interrupt_controller.borrow_mut().set_lines(lines);
         if self.system_registers.borrow_mut().take_cpu_reset() {
             self.bus.memory.hide_boot_rom();
             self.cpu.reset();
         }
         Ok(())
+    }
+
+    fn interrupt_lines(&self) -> u64 {
+        let mut registers = self.system_registers.borrow_mut();
+        let is_called = registers.link.take_interrupt(Processor::Main);
+        drop(registers);
+        self.bus.interrupts() | u64::from(is_called) << FROM_MEDIA_ENGINE
     }
 
     /// The signal from the interrupt controller to the CPU.

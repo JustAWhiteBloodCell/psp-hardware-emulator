@@ -12,6 +12,13 @@ struct Slot {
     device: Box<dyn Device>,
 }
 
+impl Slot {
+    fn contains(&self, at: PhysAddr) -> bool {
+        at.0.checked_sub(self.base)
+            .is_some_and(|offset| offset < self.size)
+    }
+}
+
 /// Sends each access to memory or to a device.
 pub struct Bus {
     pub memory: Memory,
@@ -38,6 +45,11 @@ impl Bus {
             size,
             device,
         });
+    }
+
+    /// Tells if memory or a device is at this address.
+    pub fn contains(&self, at: PhysAddr) -> bool {
+        self.memory.contains(at) || self.slots.iter().any(|slot| slot.contains(at))
     }
 
     /// The active interrupt lines of all devices.
@@ -110,9 +122,6 @@ impl Access for Bus {
 fn find(slots: &mut [Slot], at: PhysAddr) -> Result<&mut Slot, Fault> {
     slots
         .iter_mut()
-        .find(|slot| {
-            at.0.checked_sub(slot.base)
-                .is_some_and(|offset| offset < slot.size)
-        })
+        .find(|slot| slot.contains(at))
         .ok_or(Fault::Unmapped(at))
 }

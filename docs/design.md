@@ -27,26 +27,19 @@ This page gives the parts of the emulator and the interfaces between them.
 
 ## Second CPU
 
-This is a proposal. No code exists yet. [media-engine.md](hardware/media-engine.md) has the facts.
+The module is `crates/psp-core/src/media_engine/`. [media-engine.md](hardware/media-engine.md) has the facts.
 
-- **One type for the two CPUs.** `Cpu::new` gets the value of coprocessor register 22. No other part of `Cpu` changes.
-- **A trait for the memory.** `Cpu::step` now takes `&mut Bus`. It will take a generic `impl Access`, with the read and write functions of `Bus`. The compiler makes one version for each CPU, so the main CPU does not become slower.
-- **`MediaEngine`.** This struct has a `Cpu`, the local RAM, an `InterruptController`, a `MemoryProtection` and its other private registers. For each step, it makes a view from its own parts and `&mut Bus`. The view examines the private addresses first, and sends all others to `Bus`.
+- **One type for the two CPUs.** `Cpu::new` gets a `Processor`. It selects the value of coprocessor register 22, and it tells if there is a VFPU.
+- **A trait for the memory.** `Cpu::step` takes a generic `impl Access`, with the functions that read and write. The compiler makes one version for each CPU, so the main CPU does not become slower.
+- **`MediaEngine`.** This struct has a `Cpu` and a private `Bus` with the local RAM and the private devices. For each step, it makes a `View` from the private `Bus` and the shared one. The view examines the private `Bus` first, and sends all other accesses to the shared one.
 - **Steps.** `Machine::step` runs one instruction of the main CPU, then one of the Media Engine, and then moves the time. The sequence is fixed, so each run gives the same result. The Media Engine does no step if it is in reset or has no clock.
-- **Reset.** `SystemRegisters` tells if the Media Engine runs: reset bit 2 is 0 and clock bit 0 is 1. A reset makes a new `Cpu`, which starts at `0x1FC00000`. The local RAM keeps its contents, which is a `guess`.
+- **Reset.** `SystemRegisters` tells if the Media Engine runs: reset bit 2 is 0 and clock bit 0 is 1. A reset makes a new `Cpu`, which starts at `0x1FC00000`. The local RAM and the private registers keep their contents, which is a `guess`.
 - **Interrupts.** A write of 1 to `0x1C100044` of `Bus` sets line 31 of the Media Engine. The same write in the view sets line 31 of the main CPU. The semaphore also needs to know which CPU writes.
 - **Faults.** A fault of the Media Engine stops the machine, and the message names the CPU.
 
-The changes come in this sequence, each with its tests first:
+The VME, sound and video do not exist. An instruction or a DMA command for them stops the machine.
 
-1. The trait and the CPU number. There is no change of behavior.
-2. The interrupt and the semaphore between the two CPUs.
-3. `MediaEngine` with its memory, reset and clock. The kernel then gets its -4.
-4. The DMA commands `0x1D` and `0x21`, which end immediately and copy nothing. All other commands are a fault. The Media Engine then gets to its command loop.
-
-The VME, sound and video are not in this plan. An instruction or a DMA command for them stops the machine.
-
-**Speed.** We measured a temporary copy with 200 million steps, two times each. It took 10.8 and 11.2 s with the second CPU, and 11.2 and 10.8 s without it. The Media Engine slept most of the time, so this does not show the cost of a decoder.
+**Speed.** While the Media Engine is stopped, it has no cost that we can measure: 5.40 to 5.58 s with it, and 5.55 to 5.70 s without it, for the first 74,414,993 steps of 1.50. We did not measure a decoder.
 
 **Other possibility.** `Bus` can keep a flag that tells which CPU uses it. This needs less code, but each access of the main CPU must examine the flag, and a wrong flag is difficult to find.
 

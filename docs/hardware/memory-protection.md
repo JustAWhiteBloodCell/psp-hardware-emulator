@@ -74,7 +74,7 @@ The module is `crates/psp-core/src/memory_protection.rs`.
 
 - **The protection has no effect.** The registers keep their values, but the emulator does not examine the accesses of the CPU. A program that uses forbidden memory continues, but a console stops it. A firmware that uses this error does not operate correctly.
 - A write to a bit that has no region on this page is a fault. `0x1C000044` keeps only bits 5 and 6.
-- The registers `0x1C000010` to `0x1C00002C` are faults, because we did not see the main CPU use them.
+- The registers `0x1C000010` to `0x1C00002C` are faults for the main CPU, because we did not see it use them. The [Media Engine](media-engine.md#private-registers) has its own block, and there these registers keep all bits.
 - All registers are 0 at the start. This is a `guess`.
 
 ## Open questions

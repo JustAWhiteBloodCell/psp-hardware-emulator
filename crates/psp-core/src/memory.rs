@@ -50,6 +50,13 @@ impl Memory {
         }
     }
 
+    /// The Media Engine has its own RAM at address 0.
+    pub(crate) fn local_ram() -> Self {
+        Self {
+            regions: vec![Region::ram(0, 2 << 20)],
+        }
+    }
+
     pub fn contains(&self, at: PhysAddr) -> bool {
         self.regions
             .iter()

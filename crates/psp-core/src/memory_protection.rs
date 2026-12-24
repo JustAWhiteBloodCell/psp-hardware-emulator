@@ -1,22 +1,47 @@
 //! The access permissions of the bus. See docs/hardware/memory-protection.md.
 
-use crate::{device::Device, fault::Fault, memory::Memory};
+use crate::{device::Device, fault::Fault, memory::Memory, processor::Processor};
 
 const DEVICE: &str = "memory protection";
 const REGISTERS: usize = 0x48 / 4;
 
 /// The registers keep their values. We do not examine the accesses of the CPU.
-#[derive(Default)]
-pub struct MemoryProtection([u32; REGISTERS]);
+pub struct MemoryProtection {
+    processor: Processor,
+    registers: [u32; REGISTERS],
+}
+
+impl Default for MemoryProtection {
+    fn default() -> Self {
+        Self::new(Processor::Main)
+    }
+}
+
+impl MemoryProtection {
+    pub fn new(processor: Processor) -> Self {
+        Self {
+            processor,
+            registers: [0; REGISTERS],
+        }
+    }
+
+    fn known_bits(&self, offset: u32) -> Result<u32, Fault> {
+        match (self.processor, offset) {
+            // We did not see the main CPU use these registers.
+            (Processor::MediaEngine, 0x10..=0x2C) if offset.is_multiple_of(4) => Ok(u32::MAX),
+            _ => known_bits(offset),
+        }
+    }
+}
 
 impl Device for MemoryProtection {
     fn read(&mut self, offset: u32) -> Result<u32, Fault> {
-        known_bits(offset)?;
-        Ok(self.0[offset as usize / 4])
+        self.known_bits(offset)?;
+        Ok(self.registers[offset as usize / 4])
     }
 
     fn write(&mut self, offset: u32, value: u32, _: &mut Memory) -> Result<(), Fault> {
-        let unknown = value & !known_bits(offset)?;
+        let unknown = value & !self.known_bits(offset)?;
         if unknown != 0 {
             return Err(Fault::Unsupported {
                 device: DEVICE,
@@ -24,7 +49,7 @@ impl Device for MemoryProtection {
                 value: unknown,
             });
         }
-        self.0[offset as usize / 4] = value;
+        self.registers[offset as usize / 4] = value;
         Ok(())
     }
 }
