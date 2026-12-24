@@ -31,6 +31,7 @@ The project is new. It has a CPU and the first devices. It runs the first part o
 - [docs/hardware/graphics-memory.md](docs/hardware/graphics-memory.md): how the graphics memory starts
 - [docs/hardware/graphics-engine.md](docs/hardware/graphics-engine.md): the graphics engine, its lists and its commands
 - [docs/hardware/interrupts.md](docs/hardware/interrupts.md): the interrupt controller
+- [docs/hardware/clock-ratio.md](docs/hardware/clock-ratio.md): the CPU clock and the bus clock
 - [docs/hardware/timers.md](docs/hardware/timers.md): the kernel clock and the system timers
 - [docs/hardware/display.md](docs/hardware/display.md): the framebuffer and the LCD timing
 - [docs/hardware/dma.md](docs/hardware/dma.md): the DMA channel that copies memory

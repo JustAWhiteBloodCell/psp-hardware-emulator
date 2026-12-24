@@ -1,0 +1,83 @@
+//! The ratios of the CPU clock and the bus clock. See docs/hardware/clock-ratio.md.
+
+use crate::{
+    device::Device,
+    fault::Fault,
+    memory::Memory,
+    warning::{Warning, Warnings},
+};
+
+const DEVICE: &str = "clock ratio";
+/// The numerator is in the upper half, and the denominator is in the lower half.
+const RATIO_BITS: u32 = 0x01FF_01FF;
+
+/// The registers keep their values, but the speed of the emulator does not change.
+pub struct ClockRatio {
+    cpu: u32,
+    bus: u32,
+    warnings: Warnings,
+}
+
+impl Default for ClockRatio {
+    fn default() -> Self {
+        Self {
+            cpu: RATIO_BITS,
+            bus: RATIO_BITS,
+            warnings: Warnings::new(DEVICE),
+        }
+    }
+}
+
+impl ClockRatio {
+    /// The register, and the warning for a frequency that the emulator does not have.
+    fn register(&mut self, offset: u32) -> Result<(&mut u32, &'static str), Fault> {
+        match offset {
+            0 => Ok((
+                &mut self.cpu,
+                "the emulator keeps 222 MHz for the CPU ratio",
+            )),
+            4 => Ok((
+                &mut self.bus,
+                "the emulator keeps 111 MHz for the bus ratio",
+            )),
+            _ => Err(Fault::Register {
+                device: DEVICE,
+                offset,
+            }),
+        }
+    }
+}
+
+impl Device for ClockRatio {
+    fn read(&mut self, offset: u32) -> Result<u32, Fault> {
+        self.register(offset).map(|(register, _)| *register)
+    }
+
+    fn write(&mut self, offset: u32, value: u32, _: &mut Memory) -> Result<(), Fault> {
+        let (register, warning) = self.register(offset)?;
+        if value & !RATIO_BITS != 0 {
+            return Err(unsupported("the ratio bits", value & !RATIO_BITS));
+        }
+        let (numerator, denominator) = (value >> 16, value & 0xFFFF);
+        if denominator == 0 {
+            return Err(unsupported("the denominator", denominator));
+        }
+        *register = value;
+        if numerator != denominator {
+            self.warnings.add(warning, value);
+        }
+        Ok(())
+    }
+
+    fn warnings(&self) -> Vec<Warning> {
+        self.warnings.list().to_vec()
+    }
+}
+
+fn unsupported(what: &'static str, value: u32) -> Fault {
+    Fault::Unsupported {
+        device: DEVICE,
+        what,
+        value,
+    }
+}

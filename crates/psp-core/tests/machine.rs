@@ -76,6 +76,7 @@ fn each_device_has_its_address() {
     let registers = [
         0x1C00_0000, // memory protection
         0x1C10_0040, // system registers
+        0x1C20_0004, // clock ratio
         0x1C30_0008, // interrupt controller
         0x1C50_0004, // system timers
         0x1C60_0000, // clock

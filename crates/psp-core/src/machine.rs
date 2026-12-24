@@ -10,6 +10,7 @@ use crate::{
     buttons::{Buttons, Stick},
     clock::Clock,
     clock_generator::ClockGenerator,
+    clock_ratio::ClockRatio,
     color_conversion::ColorConversion,
     cpu::{Cpu, Stop, StopCause},
     display_timer::DisplayTimer,
@@ -105,6 +106,7 @@ impl Machine {
         bus.attach(PhysAddr(0x1C00_0000), 0x48, protection);
         let registers = Box::new(self.system_registers.clone());
         bus.attach(PhysAddr(0x1C10_0000), 0x100, registers);
+        bus.attach(PhysAddr(0x1C20_0000), 8, Box::new(ClockRatio::default()));
         let interrupts = Box::new(self.interrupt_controller.clone());
         bus.attach(PhysAddr(0x1C30_0000), 0x30, interrupts);
         let timers = Box::new(SystemTimers::default());
