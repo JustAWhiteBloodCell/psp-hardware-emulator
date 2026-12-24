@@ -129,3 +129,15 @@ fn the_fuse_configuration_is_0_and_read_only() {
     assert_eq!(chip.registers.read(0x98), Ok(0));
     assert_eq!(chip.write(0x98, 0), Err(fault));
 }
+
+/// 37 MHz x 9 = 333 MHz. See docs/hardware/sysreg.md#pll-multiplier
+#[test]
+fn the_pll_multiplier_is_9() {
+    let mut chip = Chip::new();
+    assert_eq!(chip.registers.read(0xFC), Ok(9 << 8));
+    let fault = Fault::Register {
+        device: DEVICE,
+        offset: 0xFC,
+    };
+    assert_eq!(chip.write(0xFC, 0), Err(fault));
+}
