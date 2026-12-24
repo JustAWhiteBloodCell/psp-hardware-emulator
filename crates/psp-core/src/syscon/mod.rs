@@ -1,6 +1,7 @@
 //! Syscon and its serial port. See docs/hardware/syscon.md.
 
 mod chip;
+mod clock;
 mod port;
 
 use crate::{address::PhysAddr, bus::Bus, gpio::Gpio};

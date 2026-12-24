@@ -1,0 +1,61 @@
+//! The clock of syscon, which operates while the console is off.
+//! See docs/hardware/syscon.md#clock-and-alarm.
+
+use crate::warning::{Warning, Warnings};
+
+/// 222 MHz. See docs/hardware/timers.md#emulation
+const CYCLES_PER_HALF_SECOND: u32 = 111_000_000;
+const NO_ALARM: u32 = u32::MAX;
+
+pub(super) struct Clock {
+    half_seconds: u32,
+    /// The part of the present half second.
+    cycles: u32,
+    alarm: u32,
+    warnings: Warnings,
+}
+
+impl Default for Clock {
+    fn default() -> Self {
+        Self {
+            half_seconds: 0,
+            cycles: 0,
+            alarm: NO_ALARM,
+            warnings: Warnings::new("syscon"),
+        }
+    }
+}
+
+impl Clock {
+    pub(super) fn half_seconds(&self) -> u32 {
+        self.half_seconds
+    }
+
+    pub(super) fn set(&mut self, half_seconds: u32) {
+        self.half_seconds = half_seconds;
+        self.cycles = 0;
+    }
+
+    pub(super) fn alarm(&self) -> u32 {
+        self.alarm
+    }
+
+    pub(super) fn set_alarm(&mut self, half_seconds: u32) {
+        self.alarm = half_seconds;
+        if half_seconds != NO_ALARM {
+            self.warnings
+                .add("the alarm does not ring at", half_seconds);
+        }
+    }
+
+    pub(super) fn advance(&mut self, cycles: u32) {
+        let cycles = u64::from(self.cycles) + u64::from(cycles);
+        let period = u64::from(CYCLES_PER_HALF_SECOND);
+        self.half_seconds = self.half_seconds.wrapping_add((cycles / period) as u32);
+        self.cycles = (cycles % period) as u32;
+    }
+
+    pub(super) fn warnings(&self) -> Vec<Warning> {
+        self.warnings.list().to_vec()
+    }
+}

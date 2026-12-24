@@ -96,9 +96,13 @@ These are the commands that the 1.50 IPL, the 1.50 kernel and the 1.50 VSH send.
 | `0x05` | Read the temperature | 2 bytes. The syscon program of [4] always gives 0 |
 | `0x07` | Read the buttons | 4 bytes. See [Buttons](#buttons) |
 | `0x08` | Read the buttons and the stick | 6 bytes. See [Buttons and stick](#buttons-and-stick) |
+| `0x09` | Read the clock | 4 bytes. See [Clock and alarm](#clock-and-alarm) |
+| `0x0A` | Read the alarm | 4 bytes |
 | `0x0B` | Read the status of the power supply | 1 byte in [4]. Bit 1: there is a battery. Bit 7: the battery charges |
 | `0x0E` | Read the start reason | 2 bytes in [4]. Bit 7 shows a resume |
 | `0x11` | Read the build time | 12 digits: the year, month, day, hour and minute |
+| `0x20` | Set the clock | No data. The command has 4 bytes |
+| `0x22` | Set the alarm | No data. The command has 4 bytes |
 | `0x23` | Write the scratchpad | No data. The command has a selection byte, and then 1, 2, 4 or 8 bytes. `inferred` from `syscon.prx` 1.50 at `0x1b6c` |
 | `0x24` | Read the scratchpad | 1, 2, 4 or 8 bytes. See [Scratchpad](#scratchpad) |
 | `0x25` | Set a parameter | No data. The command has 8 bytes. A new syscon also permits a byte with the parameter number. Parameter 0 is for the battery. `documented` [3] The 1.50 IPL sends it with the 8-byte form |
@@ -136,6 +140,20 @@ The active values, and the functions of bits 15, 20 and 21, are `documented` [3]
 ### Buttons and stick
 
 The 1.50 `ctrl` driver has two modes. It sends command `0x07` if the program wants only the buttons, and command `0x08` if the program also wants the stick. `inferred` from the driver at `0x3c4`. The data of `0x08` starts with the 4 bytes of `0x07`. Then it has one byte for the horizontal position and one byte for the vertical position. The driver uses `0x80` for the two positions when it has no stick data. For the horizontal position, 0 is left. For the vertical position, 0 is up. `documented` [8] When the mode changes, the driver sends command `0x33` with the new mode.
+
+### Clock and alarm
+
+Syscon has a clock that continues while the console is off. It counts half seconds in 32 bits. `rtc.prx` multiplies the count by 500,000 to get microseconds. The alarm has the same unit, and `0xFFFFFFFF` is no alarm.
+
+All facts of this section are `inferred` from `rtc.prx` and `syscon.prx` 1.50. The names of the functions, such as `sceSysconReadClock`, agree with the NIDs that `rtc.prx` imports.
+
+The clock does not contain a date. `rtc.prx` keeps these values in the scratchpad:
+
+| First byte | Size | Contents |
+|---|---|---|
+| 8 | 4 | The sum of all changes of the clock. When the user sets the date, the driver adds the old count to it, and sets the clock to 0 |
+| 16 | 8 | The date for the count 0. The driver writes the time in microseconds, divided by 524,288. If it is 0, there is no date |
+| 24 | 8 | A second date in the same unit |
 
 ### Scratchpad
 
@@ -182,6 +200,8 @@ The modules are in `crates/psp-core/src/syscon/`.
 - The power status is 0: no optional part has power. This is a `guess`.
 - The program gives the buttons to the machine. The switches of bits 13 and 14 are off, and there is no remote, no disc and no Memory Stick.
 - The stick stays in the center until the program moves it. The polling command `0x33` has no effect on it, which is a `guess`.
+- The clock is 0 at the start, so the console has no date, and the alarm is off. A new clock value starts a full half second. These are a `guess`. The clock uses the constant 222 MHz of the CPU, and not the time of the host.
+- The alarm keeps its value, but it does not ring. Each value that is not `0xFFFFFFFF` gives a warning.
 - The scratchpad contains only zeros. at the start. This is a `guess`. It loses its contents when the program ends.
 - The temperature is 0, and there is no battery. This is a `guess`.
 - The switch of the UMD controller changes GPIO pin 24. See [umd.md](umd.md#emulation). The other switches have no effect, because we do not emulate their devices yet.
@@ -195,6 +215,7 @@ These conditions are faults, so that we see them: an unknown command, an unknown
 
 ## Open questions
 
+- **How does syscon report the alarm?** Set an alarm on a console, and look at the status byte and at the interrupt pin.
 - **What does syscon answer on our console?** Record the answers to the commands of this page.
 - **Does the firmware use our machine as a development unit?** The sources disagree. [6] gives the type 0 to the retail board TA-079 v1, but [3] uses this type for a development unit. Find the code of the firmware that reads the type, and read the version on a console.
 - **How long does an answer take?** Measure the time between pin 3 and pin 4.

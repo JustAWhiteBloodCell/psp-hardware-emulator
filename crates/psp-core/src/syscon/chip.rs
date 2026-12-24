@@ -1,5 +1,6 @@
 //! The commands of syscon. See docs/hardware/syscon.md#commands.
 
+use super::clock::Clock;
 use crate::{
     buttons::{Buttons, Stick},
     fault::Fault,
@@ -9,9 +10,13 @@ const GET_VERSION: u8 = 0x01;
 const GET_TEMPERATURE: u8 = 0x05;
 const GET_BUTTONS: u8 = 0x07;
 const GET_BUTTONS_AND_STICK: u8 = 0x08;
+const GET_CLOCK: u8 = 0x09;
+const GET_ALARM: u8 = 0x0A;
 const GET_POWER_SUPPLY: u8 = 0x0B;
 const GET_START_REASON: u8 = 0x0E;
 const GET_BUILD_TIME: u8 = 0x11;
+const SET_CLOCK: u8 = 0x20;
+const SET_ALARM: u8 = 0x22;
 const WRITE_SCRATCHPAD: u8 = 0x23;
 const READ_SCRATCHPAD: u8 = 0x24;
 const SET_PARAMETER: u8 = 0x25;
@@ -49,6 +54,7 @@ pub(crate) struct Connections {
     pub buttons: Buttons,
     pub stick: Stick,
     pub umd_has_power: bool,
+    pub(super) clock: Clock,
 }
 
 impl Connections {
@@ -85,7 +91,7 @@ impl Syscon {
         &mut self,
         command: u8,
         data: &[u8],
-        connections: &Connections,
+        connections: &mut Connections,
     ) -> Result<Vec<u8>, Fault> {
         match (command, data) {
             (GET_VERSION, []) => Ok(self.version.to_le_bytes().to_vec()),
@@ -97,6 +103,18 @@ impl Syscon {
             (GET_START_REASON, []) => Ok(COLD_START.to_le_bytes().to_vec()),
             (GET_BUILD_TIME, []) => Ok(self.build_time.to_vec()),
             (GET_TEMPERATURE, []) => Ok(NO_TEMPERATURE.to_le_bytes().to_vec()),
+            (GET_CLOCK, []) => Ok(connections.clock.half_seconds().to_le_bytes().to_vec()),
+            (GET_ALARM, []) => Ok(connections.clock.alarm().to_le_bytes().to_vec()),
+            (SET_CLOCK, &[a, b, c, d]) => {
+                connections.clock.set(u32::from_le_bytes([a, b, c, d]));
+                Ok(Vec::new())
+            }
+            (SET_ALARM, &[a, b, c, d]) => {
+                connections
+                    .clock
+                    .set_alarm(u32::from_le_bytes([a, b, c, d]));
+                Ok(Vec::new())
+            }
             (GET_POWER_SUPPLY, []) => Ok(vec![NO_BATTERY]),
             (READ_SCRATCHPAD, &[selection]) => Ok(self.scratchpad(selection)?.to_vec()),
             (WRITE_SCRATCHPAD, [selection, bytes @ ..]) => self.write_scratchpad(*selection, bytes),
@@ -115,6 +133,10 @@ impl Syscon {
                 | GET_TEMPERATURE
                 | GET_BUTTONS
                 | GET_BUTTONS_AND_STICK
+                | GET_CLOCK
+                | GET_ALARM
+                | SET_CLOCK
+                | SET_ALARM
                 | GET_POWER_SUPPLY
                 | GET_START_REASON
                 | GET_BUILD_TIME

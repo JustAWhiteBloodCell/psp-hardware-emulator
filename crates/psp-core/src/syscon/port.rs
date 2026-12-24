@@ -6,6 +6,7 @@ use crate::{
     device::Device,
     fault::Fault,
     memory::Memory,
+    warning::Warning,
 };
 use std::collections::VecDeque;
 
@@ -152,6 +153,14 @@ impl Device for Port {
             _ => return Err(unknown_register(offset)),
         }
         Ok(())
+    }
+
+    fn advance(&mut self, cycles: u32) {
+        self.connections.clock.advance(cycles);
+    }
+
+    fn warnings(&self) -> Vec<Warning> {
+        self.connections.clock.warnings()
     }
 }
 

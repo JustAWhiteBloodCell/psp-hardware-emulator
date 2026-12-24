@@ -7,6 +7,7 @@ use psp_core::{
     gpio::Gpio,
     memory::Memory,
     syscon::{self, Port, Syscon},
+    warning::Warning,
 };
 use std::{cell::RefCell, rc::Rc};
 
@@ -423,4 +424,51 @@ fn an_incorrect_scratchpad_write_is_a_fault() {
     let fault = Machine::new().request_fault(&with_checksum(&[0x23, 4, 0x09, 1]));
     let expected = unsupported("this data length for command", 0x23);
     assert_eq!(fault, expected);
+}
+
+const HALF_SECOND: u32 = 111_000_000;
+const NO_ALARM: [u8; 4] = [0xFF; 4];
+
+#[test]
+fn the_clock_counts_half_seconds() {
+    let mut machine = Machine::new();
+    assert_eq!(machine.exchange(&[0x09, 2]), answer(&[0; 4]));
+    machine.0.advance(HALF_SECOND - 1);
+    assert_eq!(machine.exchange(&[0x09, 2]), answer(&[0; 4]));
+    machine.0.advance(1);
+    assert_eq!(machine.exchange(&[0x09, 2]), answer(&[1, 0, 0, 0]));
+    machine.0.advance(3 * HALF_SECOND);
+    assert_eq!(machine.exchange(&[0x09, 2]), answer(&[4, 0, 0, 0]));
+}
+
+#[test]
+fn a_new_clock_value_continues_from_there() {
+    let mut machine = Machine::new();
+    machine.0.advance(HALF_SECOND - 1);
+    let request = [0x20, 6, 0xFF, 0xFF, 0x34, 0x12];
+    assert_eq!(machine.exchange(&request), answer(&[]));
+    machine.0.advance(HALF_SECOND - 1);
+    let same = answer(&[0xFF, 0xFF, 0x34, 0x12]);
+    assert_eq!(machine.exchange(&[0x09, 2]), same);
+    machine.0.advance(1);
+    let next = answer(&[0x00, 0x00, 0x35, 0x12]);
+    assert_eq!(machine.exchange(&[0x09, 2]), next);
+}
+
+#[test]
+fn the_alarm_is_off_until_a_program_sets_it() {
+    let mut machine = Machine::new();
+    assert_eq!(machine.exchange(&[0x0A, 2]), answer(&NO_ALARM));
+    let off = [&[0x22, 6], &NO_ALARM[..]].concat();
+    assert_eq!(machine.exchange(&off), answer(&[]));
+    assert_eq!(machine.0.warnings(), []);
+    assert_eq!(machine.exchange(&[0x22, 6, 8, 0, 0, 0]), answer(&[]));
+    assert_eq!(machine.exchange(&[0x0A, 2]), answer(&[8, 0, 0, 0]));
+    let warning = Warning {
+        device: "syscon",
+        what: "the alarm does not ring at",
+        value: 8,
+        count: 1,
+    };
+    assert_eq!(machine.0.warnings(), [warning]);
 }
