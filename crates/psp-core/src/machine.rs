@@ -29,10 +29,10 @@ use std::{cell::RefCell, rc::Rc};
 const CHIP_VERSION: u8 = 0;
 /// Pin 4 is 0, so the boot ROM uses the NAND. See docs/hardware/gpio.md#pins
 const GPIO_INPUTS: u32 = 0;
-/// Guesses. See docs/hardware/syscon.md#emulation
+/// The first PSP-1000 board. See docs/hardware/syscon.md#emulation
 const SYSCON: Syscon = Syscon {
     version: 0x0001_0600,
-    build_time: *b"200401010000",
+    build_time: *b"200409230625",
 };
 /// Guesses. See docs/hardware/i2c.md#emulation
 const CLOCK_REGISTERS: [u8; 3] = [0; 3];

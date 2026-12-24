@@ -120,7 +120,7 @@ The modules are in `crates/psp-core/src/syscon/`.
 - The power status is 0: no optional part has power. This is a `guess`.
 - No button is pressed. The machine cannot change the buttons yet.
 - The voltage command has no effect, and the device does not examine its value.
-- The version and the build time come from the machine, because they are different between models. It uses the version `0x00010600` and an invented time. These are a `guess`.
+- The version and the build time come from the machine, because they are different between models. It uses `0x00010600` and `200409230625`. iplsdk gives these values for the board TA-079 v1. `documented` [6] We do not know the board of our console.
 - The port status never shows a busy port, and the timeout does not occur.
 
 These conditions are faults, so that we see them: an unknown command, an incorrect length or checksum, a request while the port is off, a write to a full queue, and a read of an empty queue. A real syscon gives an error code for some of them.
@@ -138,3 +138,4 @@ These conditions are faults, so that we see them: an unknown command, an incorre
 3. uOFW, [`include/syscon.h`](https://github.com/uofw/uofw/blob/f7b0623168842f02cddbdbf9437ac0c2380c51c8/include/syscon.h) and [`src/syscon/syscon.c`](https://github.com/uofw/uofw/blob/f7b0623168842f02cddbdbf9437ac0c2380c51c8/src/syscon/syscon.c)
 4. uOFW, [`src/syscon_firmware`](https://github.com/uofw/uofw/tree/f7b0623168842f02cddbdbf9437ac0c2380c51c8/src/syscon_firmware). This is the syscon program of a different model, the PSP-E1000 with the board TA-096
 5. The 1.50 IPL, part 2. See [ipl-1.50.md](ipl-1.50.md)
+6. iplsdk, [`src/model`](https://github.com/DaveeFTW/iplsdk/tree/ca02f07c4e068fff84d3336d63d2db7b220e4bd5/src/model). It has a table of boards and versions
