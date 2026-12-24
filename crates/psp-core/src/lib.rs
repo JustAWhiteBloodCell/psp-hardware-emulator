@@ -15,4 +15,5 @@ pub mod memory;
 pub mod nand;
 pub mod scanout;
 pub mod screen;
+pub mod syscon;
 pub mod system_registers;
