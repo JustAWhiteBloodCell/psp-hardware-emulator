@@ -11,6 +11,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import id_storage
 import ipl_image
 import nand_image as tool
 
@@ -120,16 +121,37 @@ class CommandTest(unittest.TestCase):
         environment.start()
         self.addCleanup(environment.stop)
 
-    def run_tool(self, out):
+    def run_tool(self, out, *options):
         self.text = io.StringIO()
         with contextlib.redirect_stdout(self.text), contextlib.redirect_stderr(self.text):
-            return tool.main([str(self.dir / "ipl.bin"), str(self.dir / "flash0"), str(out)])
+            return tool.main([str(self.dir / "ipl.bin"), str(self.dir / "flash0"), str(out),
+                              *options])
 
     def test_writes_the_image_and_compares_it(self):
         out = self.root / "nand/full.bin"
         self.assertEqual(self.run_tool(out), 0)
         self.assertEqual(out.read_bytes(), tool.make_image(IPL, FILES))
         self.assertIn("compared 2 files", self.text.getvalue())
+
+    def test_adds_an_id_storage(self):
+        leaves = {7: b"\x5a" * 512}
+        dump = self.dir / "ids.bin"
+        dump.write_bytes(bytes(7 * 512) + leaves[7] * 313)
+        out = self.root / "nand/ids.bin"
+        self.assertEqual(self.run_tool(out, "--id-storage", str(dump)), 0)
+        image = out.read_bytes()
+        self.assertEqual(id_storage.read_storage(image), leaves)
+        self.assertEqual(tool.read_image(image, len(IPL)), (IPL, FILES))
+        self.assertIn("1 leaf", self.text.getvalue())
+        self.assertIn("identifies a console", self.text.getvalue())
+
+    def test_reports_a_different_leaf_but_not_its_data(self):
+        dump = self.dir / "ids.bin"
+        dump.write_bytes(bytes(7 * 512) + b"\x5a" * 313 * 512)
+        with mock.patch.object(id_storage, "read_storage", return_value={7: b"\x5b" * 512}):
+            self.assertEqual(self.run_tool(self.root / "nand/a.bin", "--id-storage", str(dump)), 1)
+        self.assertIn("ID storage", self.text.getvalue())
+        self.assertNotRegex(self.text.getvalue(), "ZZ|(?i:5a5a|x5a)")
 
     def test_reports_a_file_that_is_different_after_the_read(self):
         changed = {**FILES, "kd/pspbtcnf.txt": b"lost"}

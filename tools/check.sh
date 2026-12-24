@@ -20,6 +20,7 @@ python3 tools/test_ppsspp_keys.py
 python3 tools/test_psar.py
 python3 tools/test_ipl_image.py
 python3 tools/test_fat_image.py
+python3 tools/test_id_storage.py
 python3 tools/test_nand_image.py
 echo "firmware suite: not run (opt-in, see docs/testing.md)"
 echo "check: ok"
