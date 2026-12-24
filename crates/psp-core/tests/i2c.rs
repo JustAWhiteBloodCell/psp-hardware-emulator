@@ -17,6 +17,7 @@ const WRITE_AND_STOP: u32 = 0x87;
 const READ: u32 = 0x8A;
 const CLOCK_WRITE: u32 = 0xD2;
 const CLOCK_READ: u32 = 0xD3;
+const CODEC_WRITE: u32 = 0x34;
 const I2C_LINE: u64 = 1 << 12;
 
 struct Board(I2c, Memory);
@@ -171,4 +172,30 @@ fn an_unknown_command_is_a_fault() {
 fn a_read_of_an_empty_queue_is_a_fault() {
     let fault = unsupported("I2C", "a read of an empty queue after command", 0);
     assert_eq!(Board::new().0.read(DATA), Err(fault));
+}
+
+#[test]
+fn the_audio_codec_accepts_its_43_registers() {
+    let mut board = Board::new();
+    for (register, value) in [(0, 0), (15, 1), (42, 0x1FF)] {
+        board.queue(&[CODEC_WRITE, register << 1 | value >> 8, value & 0xFF]);
+        board.write(COMMAND, WRITE_AND_STOP);
+    }
+}
+
+#[test]
+fn an_unknown_register_of_the_audio_codec_is_a_fault() {
+    let mut board = Board::new();
+    board.queue(&[CODEC_WRITE, 43 << 1, 0]);
+    let fault = board.write_fault(COMMAND, WRITE_AND_STOP);
+    assert_eq!(fault, unsupported("audio codec", "the register", 43));
+}
+
+#[test]
+fn an_audio_codec_write_with_an_incorrect_length_is_a_fault() {
+    let mut board = Board::new();
+    board.queue(&[CODEC_WRITE, 0]);
+    let fault = board.write_fault(COMMAND, WRITE_AND_STOP);
+    let expected = unsupported("audio codec", "a write with this number of bytes:", 1);
+    assert_eq!(fault, expected);
 }
