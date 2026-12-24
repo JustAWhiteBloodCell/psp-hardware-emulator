@@ -206,7 +206,7 @@ fn a_spot_light_has_a_limit_and_an_exponent() {
     for (exponent, limit, expected) in [
         (0.0, 0.5, 204.0),
         (1.0, 0.5, 163.0),
-        (2.0, 0.5, 131.0),
+        (2.0, 0.5, 123.0),
         (0.0, 0.875, 0.0),
     ] {
         let commands = commands
@@ -220,8 +220,27 @@ fn a_spot_light_has_a_limit_and_an_exponent() {
 #[test]
 fn powered_diffuse_uses_the_power_of_the_material() {
     let commands = diffuse(POWERED_DIFFUSE, [0.0, 3.0, 4.0]);
-    assert_eq!(red(&commands.clone().float(POWER, 2.0)), 163.0);
+    // The logarithm of 0.8 is -0.4 on a line from 0.5 to 1. Two times this is -0.8, which gives 0.6.
+    assert_eq!(red(&commands.clone().float(POWER, 2.0)), 153.0);
     assert_eq!(red(&commands.float(POWER, 0.0)), 255.0);
+}
+
+#[test]
+fn a_power_has_5_bits_and_a_limit() {
+    let with_power = |y, power| red(&specular([0.0, y, 1.0], power));
+    for (power, same) in [
+        (2.109375, 2.0),
+        (511.0, 496.0),
+        (512.0, 496.0),
+        (f32::INFINITY, 496.0),
+        (f32::NAN, 496.0),
+        (-f32::NAN, 0.0),
+    ] {
+        assert_eq!(with_power(0.125, power), with_power(0.125, same), "{power}");
+    }
+    for (y, first, second) in [(1.0, 2.0, 2.125), (0.125, 480.0, 496.0)] {
+        assert_ne!(with_power(y, first), with_power(y, second), "{first}");
+    }
 }
 
 #[test]

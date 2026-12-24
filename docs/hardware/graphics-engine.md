@@ -414,6 +414,8 @@ A point follows steps 1 and 3. The depth range also operates on its pixel.
 - A spot light also has the factor (direction * L) ^ exponent. The direction has the length 1. If direction * L is below the limit of the light, the factor is 0.
 - The components are diffuse, diffuse and specular, and powered diffuse, from 0 to 2. For powered diffuse, D becomes D ^ power.
 - If a power is 0 or less, the result is 1. If the base is 0 or less, the result is the base.
+- A power keeps its first 5 bits. A power of 512 or more is 496, also if it is infinite. If it is not a number, it is 496 with a positive sign, and 0 with a negative sign. `documented` [20]
+- The GE does not calculate an exact power. The result is 2 ^ (power * logarithm), with two lines in place of the curves. The bits of a number in floating point, without those of 1, are such a logarithm. The GE multiplies them with the power, drops the last 4 bits of the product, and adds the bits of 1. `documented` [21] For example, 0.8 ^ 2 is 0.6.
 - E is the direction to the viewer: the third row of the view matrix without its last number, with the length 1. It is the same for all vertices. If the length is 0, E is (0, 0, 1). `documented` [10]
 
 Source [4] agrees with the components. It does not give the equations.
@@ -768,3 +770,5 @@ That programs do not do this is a `guess`. Firmware 1.50 gives the same pictures
 17. PPSSPP, the changes for the [depth](https://github.com/hrydgard/ppsspp/commit/df8f1663dd904d37172564033a32eeedeed3e2eb) and the [colors](https://github.com/hrydgard/ppsspp/commit/0f2b5613fbfff1f0305a8483afa8515baf0aefdd) in a triangle of 2026-09-30
 18. PPSSPP, the change for a [normal of 0 with a light](https://github.com/hrydgard/ppsspp/commit/ecaa961850f44f7d70ade7f92bc2c5206276f03c) of 2026-10-02
 19. PPSSPP, the change for a [light without a direction](https://github.com/hrydgard/ppsspp/commit/5aa0faa340bead1a0a73190982e92b8aedabd055) of 2026-10-02
+20. PPSSPP, the change for the [limit of a power](https://github.com/hrydgard/ppsspp/commit/dcaa4d5f167d7a277bffd62e0c877765873d974b) of 2026-10-05
+21. PPSSPP, the changes for the [lines of a power](https://github.com/hrydgard/ppsspp/commit/d7a96875fb6413131c436aaf9bea2768b89b02eb) of 2026-09-30, and for the [bits of its product](https://github.com/hrydgard/ppsspp/commit/e0737c0ac2b64b2f300a243f89e621b78501b6f3) of 2026-10-01

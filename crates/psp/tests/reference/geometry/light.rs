@@ -1,6 +1,9 @@
 //! See docs/hardware/graphics-engine.md#light
 
-use super::vector::{dot, normalize, normalize_or_z};
+use super::{
+    number::shorten,
+    vector::{dot, normalize, normalize_or_z},
+};
 use psp_core::graphics_engine::state::{Light, Material, State};
 
 pub const DIRECTIONAL: u32 = 0;
@@ -134,15 +137,34 @@ fn spot(light: &Light, direction: [f32; 3]) -> f32 {
     raise(angle, light.spot_exponent)
 }
 
+/// The bits of a number are its logarithm, with a line between two powers of 2.
 /// The GE does not change a base of 0 or less.
 fn raise(base: f32, power: f32) -> f32 {
+    let power = short_power(power);
+    let base = shorten(base);
     if power <= 0.0 {
-        1.0
-    } else if base > 0.0 {
-        base.powf(power)
-    } else {
-        base
+        return 1.0;
     }
+    if base <= 0.0 {
+        return base;
+    }
+    let one = f64::from(1.0_f32.to_bits());
+    let logarithm = f64::from(base.to_bits()) - one;
+    // The product loses its last 4 bits.
+    let product = (f64::from(power) * logarithm / 16.0).trunc() * 16.0;
+    let bits = (product + one).clamp(0.0, f64::from(f32::MAX.to_bits()));
+    f32::from_bits(bits as u32)
+}
+
+/// A power has 5 bits, and 496 is the largest one.
+fn short_power(power: f32) -> f32 {
+    if power.is_nan() && power.is_sign_negative() {
+        return 0.0;
+    }
+    if power.is_nan() || power >= 512.0 {
+        return 496.0;
+    }
+    f32::from_bits(power.to_bits() & 0xFFF8_0000)
 }
 
 /// Red, green, blue and alpha.
