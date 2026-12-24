@@ -1,0 +1,182 @@
+//! The lists in these tests are invented.
+
+use crate::device::{check, load, save};
+use psp_core::{
+    access::Access,
+    address::PhysAddr,
+    bus::Bus,
+    device::Device,
+    fault::Fault,
+    graphics_engine::{
+        GraphicsEngine, Stalls,
+        renderer::{Draw, Renderer},
+        state::State,
+    },
+    memory::Memory,
+    saved_state::{StateError, StateFile},
+};
+
+const RUN: u32 = 0x100;
+const LIST: u32 = 0x108;
+const STALL: u32 = 0x10C;
+const START: u32 = 0x1000;
+const SIZE: u32 = 0x1000;
+
+/// Commands that change the state and not the memory.
+const SETTINGS: [u32; 9] = [
+    0x1000_0000, // the high bits of an address
+    0x0100_2000, // vertices
+    0x0200_3000, // indices
+    0x1300_0001, // offset
+    0x5500_1234, // a color of the material
+    0x3A00_0000, // world matrix, value 0
+    0x3B3F_8000,
+    0x3B40_0000,
+    0xB000_4000, // palette address
+];
+/// A call with a second call in it. The engine waits in the second one.
+/// The offsets before the two calls are 0x200 and 0x100.
+const CALL: u32 = 0x0A00_0F00;
+const SECOND_CALL: u32 = 0x0A00_1100;
+const RETURN: u32 = 0x0B00_0000;
+const OFFSET: u32 = 0x1300_0000;
+const SIGNAL: u32 = 0x0E00_0001;
+const LOAD_PALETTE: u32 = 0xC400_0001;
+const SINGLE_VERTEX: u32 = 0xF700_0000;
+const END: u32 = 0x0C00_0000;
+
+struct Bench {
+    engine: GraphicsEngine,
+    memory: Memory,
+}
+
+impl Bench {
+    /// The list stopped at the stall address, in the second call.
+    fn stalled() -> Self {
+        let mut bench = Self {
+            engine: GraphicsEngine::default(),
+            memory: Memory::local_ram(),
+        };
+        let first = [
+            &SETTINGS[..],
+            &[OFFSET | 2, LOAD_PALETTE, SINGLE_VERTEX, CALL],
+        ]
+        .concat();
+        bench.store(START, &first);
+        bench.store(START + 4 * first.len() as u32, &[0x5600_0007, SIGNAL, END]);
+        bench.store(0x1100, &[OFFSET | 1, SECOND_CALL, RETURN]);
+        bench.store(0x1200, &[OFFSET | 3, 0x5800_0002, RETURN]);
+        bench.store(0x4000, &[0x0403_0201, 0x0807_0605]);
+        for (offset, value) in [
+            (0x200, 1),
+            (0x308, 0xF),
+            (0x400, 4),
+            (LIST, START),
+            (STALL, 0x1204),
+            (RUN, 1),
+        ] {
+            bench.write(offset, value);
+        }
+        bench
+    }
+
+    fn store(&mut self, at: u32, commands: &[u32]) {
+        for (at, command) in (at..).step_by(4).zip(commands) {
+            let bytes = command.to_le_bytes();
+            self.memory.write(PhysAddr(at), bytes).unwrap();
+        }
+    }
+
+    fn write(&mut self, offset: u32, value: u32) {
+        write(&mut self.engine, offset, value, &mut self.memory);
+    }
+}
+
+fn write(engine: &mut GraphicsEngine, offset: u32, value: u32, memory: &mut Memory) {
+    engine.write(offset, value, memory).unwrap();
+}
+
+#[test]
+fn a_stalled_list_continues() {
+    let mut bench = Bench::stalled();
+    assert_eq!(bench.engine.read(LIST), Ok(0x1204), "the stall");
+    assert_eq!(bench.engine.read(RUN), Ok(1 | 1 << 9), "two calls");
+    let bytes = save(&mut bench.engine);
+    let mut loaded = load(GraphicsEngine::default(), &bytes).unwrap();
+    for engine in [&mut bench.engine, &mut loaded] {
+        write(engine, STALL, 0, &mut bench.memory);
+        assert_ne!(engine.interrupts(), 0);
+    }
+    assert_eq!(
+        loaded.state().palette_data(),
+        bench.engine.state().palette_data()
+    );
+    assert_ne!(loaded.state().palette_data()[..8], [0; 8]);
+    assert_eq!(save(&mut loaded), save(&mut bench.engine));
+    check(SIZE, GraphicsEngine::default, bench.engine);
+}
+
+#[test]
+fn the_registers_of_a_stalled_list_are_in_the_state() {
+    check(SIZE, GraphicsEngine::default, Bench::stalled().engine);
+}
+
+/// A test of a box sets this flag for the next conditional jump.
+#[test]
+fn the_flag_for_a_jump_is_in_the_state() {
+    let mut engine = GraphicsEngine::default();
+    let memory = &mut Memory::local_ram();
+    for (offset, value) in [(LIST, START), (STALL, START), (RUN, 3)] {
+        write(&mut engine, offset, value, memory);
+    }
+    assert_eq!(engine.read(RUN), Ok(3));
+    check(SIZE, GraphicsEngine::default, engine);
+}
+
+/// Writes one pixel, which a GPU keeps until the engine asks for it.
+struct Gpu;
+
+const PIXEL: PhysAddr = PhysAddr(0x0400_0000);
+
+impl Renderer for Gpu {
+    fn draw(&mut self, _: &Draw<'_>, _: &State, _: &mut Memory) -> Result<(), Fault> {
+        Ok(())
+    }
+
+    fn write_back(&mut self, memory: &mut Memory) -> Result<(), Fault> {
+        memory.write(PIXEL, [1, 2, 3, 4])
+    }
+}
+
+fn bus() -> Bus {
+    let mut bus = Bus::new(Memory::new([0; 0x1000]));
+    let engine = GraphicsEngine::with_renderer(Box::new(Gpu)).with_stalls(Stalls::Fast);
+    bus.attach(PhysAddr(0x1D40_0000), SIZE, Box::new(engine));
+    bus
+}
+
+/// A list draws a point and then waits, so the GPU has pixels that the memory does not have.
+#[test]
+fn a_save_needs_the_pixels_of_the_gpu() {
+    let list = [
+        0x1008_0000,
+        0x0100_2000,
+        0x1280_0100,
+        0x9D04_0200,
+        0xD500_0000 | 271 << 10 | 479,
+        0x0400_0001,
+    ];
+    let mut bus = bus();
+    for (at, command) in (0x0800_1000..).step_by(4).zip(list) {
+        bus.write32(PhysAddr(at), command).unwrap();
+    }
+    for (offset, value) in [(LIST, 0x0800_1000), (STALL, 0x0800_1018), (RUN, 1)] {
+        bus.write32(PhysAddr(0x1D40_0000 + offset), value).unwrap();
+    }
+    assert_eq!(bus.read32(PIXEL), Ok(0), "the pixel is still in the GPU");
+    let error = bus.state(&mut StateFile::save()).unwrap_err();
+    assert!(matches!(error, StateError::Invalid { .. }), "{error}");
+    bus.write_back().unwrap();
+    assert_eq!(bus.read32(PIXEL), Ok(0x0403_0201));
+    assert_eq!(bus.state(&mut StateFile::save()), Ok(()));
+}

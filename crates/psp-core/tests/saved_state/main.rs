@@ -4,6 +4,7 @@ mod bus;
 mod device;
 mod display;
 mod file;
+mod graphics_engine;
 mod machine;
 mod media_engine;
 mod nand;

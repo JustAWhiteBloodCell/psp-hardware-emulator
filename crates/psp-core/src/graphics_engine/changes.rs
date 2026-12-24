@@ -48,6 +48,10 @@ impl Changes {
         self.0.iter().any(overlaps)
     }
 
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
     /// Returns true if there were changes.
     pub fn take(&mut self) -> bool {
         !std::mem::take(&mut self.0).is_empty()

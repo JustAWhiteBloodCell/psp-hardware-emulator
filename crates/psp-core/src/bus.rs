@@ -136,6 +136,14 @@ impl Bus {
         }
     }
 
+    /// Do this before a save. See docs/design.md#saved-states
+    pub fn write_back(&mut self) -> Result<(), Fault> {
+        let memory = &mut self.memory;
+        self.slots
+            .iter_mut()
+            .try_for_each(|slot| slot.device.write_back(memory))
+    }
+
     /// The memories, the time and all devices.
     pub fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
         let Self {

@@ -12,6 +12,7 @@ use super::{
 use crate::{
     fault::Fault,
     memory::Memory,
+    saved_state::{Section, StateError, Value},
     warning::{Warning, Warnings},
 };
 
@@ -198,4 +199,17 @@ fn lacks_coordinates(state: &State) -> bool {
             MATRIX_MODE => mapping.projection == COORDINATE_INPUT,
             mode => mode != ENVIRONMENT_MODE,
         }
+}
+
+impl Value for Drawing {
+    fn transfer(&mut self, section: &mut Section<'_>) -> Result<(), StateError> {
+        let Self {
+            // It has nothing that the memory does not have.
+            renderer: _,
+            changes,
+            warnings,
+        } = self;
+        section.check(changes.is_empty(), "pixels that are not in the memory")?;
+        section.value(warnings)
+    }
 }

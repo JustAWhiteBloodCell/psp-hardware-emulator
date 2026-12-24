@@ -19,7 +19,12 @@ use super::{
     command::{self, Command},
     unsupported,
 };
-use crate::{address::PhysAddr, fault::Fault, screen::PixelFormat};
+use crate::{
+    address::PhysAddr,
+    fault::Fault,
+    saved_state::{Section, StateError, Value},
+    screen::PixelFormat,
+};
 
 const COMMANDS: u32 = 0x800;
 const MATRICES: u32 = 0xC00;
@@ -155,4 +160,20 @@ impl State {
 /// The GE does not have the lowest 8 bits of an `f32`.
 fn float(argument: u32) -> f32 {
     f32::from_bits(argument << 8)
+}
+
+impl Value for State {
+    fn transfer(&mut self, section: &mut Section<'_>) -> Result<(), StateError> {
+        let Self {
+            commands,
+            matrices,
+            palette,
+        } = self;
+        section.value(commands)?;
+        let has_number = |(number, command): (usize, &u32)| *command >> 24 == number as u32;
+        let is_correct = commands.iter().enumerate().all(has_number);
+        section.check(is_correct, "the number of a command")?;
+        section.value(matrices)?;
+        section.value(palette)
+    }
 }

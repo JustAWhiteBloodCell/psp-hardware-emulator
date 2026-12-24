@@ -12,11 +12,22 @@ mod vertex_layout;
 mod vertex_number;
 mod vertices;
 
-use crate::{device::Device, fault::Fault, memory::Memory, warning::Warning};
+use crate::{
+    device::Device,
+    fault::Fault,
+    memory::Memory,
+    saved_state::{SectionId, StateError, StateFile},
+    warning::Warning,
+};
 use drawing::Drawing;
 use list::List;
 use renderer::Renderer;
 use state::State;
+
+const SECTION: SectionId = SectionId {
+    name: DEVICE,
+    version: 1,
+};
 
 const DEVICE: &str = "graphics engine";
 
@@ -189,6 +200,33 @@ impl Device for GraphicsEngine {
         } else {
             0
         }
+    }
+
+    fn write_back(&mut self, memory: &mut Memory) -> Result<(), Fault> {
+        self.drawing.write_back(memory)
+    }
+
+    fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
+        let Self {
+            list,
+            state,
+            drawing,
+            // An option of the program.
+            stalls: _,
+            causes,
+            enabled,
+            geometry_clock,
+            memory_mode,
+        } = self;
+        file.section(SECTION, |section| {
+            section.value(list)?;
+            section.value(state)?;
+            section.value(drawing)?;
+            section.value(causes)?;
+            section.value(enabled)?;
+            section.value(geometry_clock)?;
+            section.value(memory_mode)
+        })
     }
 }
 

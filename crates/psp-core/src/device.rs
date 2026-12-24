@@ -57,6 +57,12 @@ pub trait Device {
         None
     }
 
+    /// Puts the data into the memory that is only in the host, for example in its GPU. The
+    /// machine calls it before a save.
+    fn write_back(&mut self, _memory: &mut Memory) -> Result<(), Fault> {
+        Ok(())
+    }
+
     /// Saves or loads the state in a section with its own name. A handle to a part of a different
     /// device only calls `StateFile::saved_by`. See docs/design.md#saved-states
     ///
@@ -109,6 +115,10 @@ impl<T: Device> Device for Rc<RefCell<T>> {
 
     fn cycles_to_event(&self) -> Option<u64> {
         self.borrow().cycles_to_event()
+    }
+
+    fn write_back(&mut self, memory: &mut Memory) -> Result<(), Fault> {
+        self.borrow_mut().write_back(memory)
     }
 
     fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {

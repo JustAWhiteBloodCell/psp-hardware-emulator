@@ -5,6 +5,7 @@ use crate::{
     address::PhysAddr,
     fault::Fault,
     memory::{Memory, check_alignment},
+    saved_state::{Section, StateError, Value},
 };
 
 const INDEX_8: u32 = 1;
@@ -67,4 +68,12 @@ fn read_indices(
 
 pub fn unknown_type(state: &State) -> Fault {
     unsupported("the vertex type", state.bits(command::VERTEX_TYPE, 0, 24))
+}
+
+impl Value for Addresses {
+    fn transfer(&mut self, section: &mut Section<'_>) -> Result<(), StateError> {
+        let Self { vertices, indices } = self;
+        section.value(vertices)?;
+        section.value(indices)
+    }
 }

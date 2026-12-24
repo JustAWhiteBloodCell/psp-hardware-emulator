@@ -8,7 +8,12 @@ use super::{
     unsupported,
     vertices::Addresses,
 };
-use crate::{address::PhysAddr, fault::Fault, memory::Memory};
+use crate::{
+    address::PhysAddr,
+    fault::Fault,
+    memory::Memory,
+    saved_state::{Section, StateError, Value},
+};
 
 const RUNNING: u32 = 1 << 0;
 const NO_JUMP: u32 = 1 << 1;
@@ -200,4 +205,41 @@ fn refuse(command: Command) -> Fault {
         _ => "the unknown command",
     };
     unsupported(what, command.0)
+}
+
+impl Value for List {
+    fn transfer(&mut self, section: &mut Section<'_>) -> Result<(), StateError> {
+        let Self {
+            address,
+            stall,
+            callers,
+            addresses,
+            offset,
+            depth,
+            is_running,
+            skips_jump,
+        } = self;
+        section.value(address)?;
+        section.value(stall)?;
+        section.value(callers)?;
+        section.value(addresses)?;
+        section.value(offset)?;
+        let mut calls = *depth as u32;
+        section.value(&mut calls)?;
+        section.check(
+            calls as usize <= callers.len(),
+            "the number of nested calls",
+        )?;
+        *depth = calls as usize;
+        section.value(is_running)?;
+        section.value(skips_jump)
+    }
+}
+
+impl Value for Caller {
+    fn transfer(&mut self, section: &mut Section<'_>) -> Result<(), StateError> {
+        let Self { address, offset } = self;
+        section.value(address)?;
+        section.value(offset)
+    }
 }

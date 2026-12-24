@@ -24,6 +24,7 @@ pub struct Loaded {
 impl Machine {
     /// Saves the state after this number of steps.
     pub fn save_state(&mut self, origin: &Origin, mut step: u64) -> Result<Vec<u8>, StateError> {
+        self.bus.write_back().map_err(StateError::WriteBack)?;
         let mut file = StateFile::save();
         origin.clone().state(&mut file)?;
         self.state(&mut file, &mut step)?;

@@ -1,3 +1,4 @@
+use crate::fault::Fault;
 use std::fmt;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -10,6 +11,8 @@ pub enum StateError {
     Image,
     /// The state needs a different boot ROM, because the CPU can read it.
     BootRom,
+    /// The memory did not get the pixels of the renderer.
+    WriteBack(Fault),
     /// This device has no code for its state yet.
     NotWritten(&'static str),
     /// Two sections have this name.
@@ -39,6 +42,7 @@ impl fmt::Display for StateError {
             Self::BootRom => {
                 f.write_str("the state is for a different boot ROM, and the CPU still uses it")
             }
+            Self::WriteBack(fault) => write!(f, "the memory is not complete: {fault}"),
             Self::NotWritten(device) => {
                 write!(f, "the emulator cannot save the state of {device} yet")
             }
