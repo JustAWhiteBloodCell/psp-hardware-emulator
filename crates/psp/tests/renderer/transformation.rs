@@ -131,6 +131,26 @@ fn unusual_positions_follow_the_reference() {
     );
 }
 
+/// The viewport is a small part of the picture, so a shape outside the limits could be visible.
+#[test]
+fn the_limits_of_a_shape_follow_the_reference() {
+    software_gpu::run(
+        "transformation::the_limits_of_a_shape_follow_the_reference",
+        |device| {
+            let sizes = [3.0, -3.0, 8192.0];
+            let viewport = (VIEWPORT..).zip(sizes).map(|(at, size)| float(at, size));
+            let viewport: Vec<u32> = viewport.collect();
+            for seed in 1..=60 {
+                let mut random = Random(seed);
+                let clamp = DEPTH_CLAMP & !1 | (seed % 2);
+                let commands = [&identity()[..], &viewport, &[clamp]].concat();
+                let vertices: Vec<Vertex> = (0..12).map(|_| random.vertex(2.5)).collect();
+                compare(device, &format!("seed {seed}"), &commands, &vertices, 0);
+            }
+        },
+    );
+}
+
 #[test]
 fn a_strip_and_a_fan_have_the_colors_of_through_mode() {
     software_gpu::run(

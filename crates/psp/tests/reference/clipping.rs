@@ -5,7 +5,7 @@ use crate::{
 
 const DEPTH_CLAMP: u32 = 0x1C;
 const SMOOTH: u32 = 0x50;
-/// The first value outside the limit of Z / W.
+/// The first number after 1 that the GE has. A vertex with it and a W of 1 is outside the limit.
 const LIMIT: f32 = 1.0 + 1.0 / 32768.0;
 
 const NOTHING: [[ClipVertex; 3]; 0] = [];
@@ -112,34 +112,60 @@ fn flat_shading_uses_the_last_vertex_of_the_first_triangle() {
     assert_eq!(whole.map(|v| v.color[0]), [200.0; 3]);
 }
 
+/// X, Y and Z have the same limits, with and without the clamp of the depth.
 #[test]
-fn the_clamp_of_the_depth_changes_the_number_of_vertices_that_can_be_outside() {
-    for (depths, is_visible, is_visible_with_clamp) in [
-        ([0.0, 0.0, 1.0], true, true),
-        ([0.0, 0.0, LIMIT], false, true),
-        ([0.0, LIMIT, LIMIT], false, true),
-        ([LIMIT, LIMIT, LIMIT], false, false),
-        ([-LIMIT, 0.0, 0.0], false, true),
-        ([-LIMIT, -LIMIT, -LIMIT], false, false),
-        ([-LIMIT, LIMIT, LIMIT], false, true),
-    ] {
-        let is_drawn =
-            |commands: Commands| !clip(&triangle(depths), commands.run().state()).is_empty();
-        assert_eq!(is_drawn(commands()), is_visible, "{depths:?}");
-        assert_eq!(is_drawn(with_clamp()), is_visible_with_clamp, "{depths:?}");
+fn a_shape_is_invisible_if_all_its_vertices_are_outside_one_limit() {
+    let inside = [0.0, 0.0, 0.0, 2.0];
+    for (axis, sign) in (0..3).flat_map(|axis| [(axis, 1.0), (axis, -1.0)]) {
+        let at = |value: f32| {
+            let mut position = inside;
+            position[axis] = value * sign;
+            vertex(position, 0.0)
+        };
+        let (limit, outside, opposite) = (at(2.0), at(2.0 * LIMIT), at(-2.0 * LIMIT));
+        for (corners, is_visible) in [
+            ([limit; 3], true),
+            ([outside, outside, limit], true),
+            ([outside, outside, opposite], true),
+            ([outside; 3], false),
+        ] {
+            for commands in [commands(), with_clamp()] {
+                let engine = commands.run();
+                let name = format!("axis {axis}, sign {sign}, {corners:?}");
+                let triangles = clip(&corners, engine.state());
+                assert_eq!(!triangles.is_empty(), is_visible, "{name}");
+                let [_, first, last] = corners;
+                let is_drawn = is_rectangle_visible(&[first, last], engine.state());
+                assert_eq!(is_drawn, is_visible, "rectangle: {name}");
+            }
+        }
+    }
+}
+
+#[test]
+fn different_limits_do_not_hide_a_triangle() {
+    let corners = [
+        [4.0, 0.0, 0.0, 2.0],
+        [0.0, 4.0, 0.0, 2.0],
+        [0.0, 0.0, 4.0, 2.0],
+    ];
+    let triangle = corners.map(|position| vertex(position, 0.0));
+    for commands in [commands(), with_clamp()] {
+        assert_eq!(clip(&triangle, commands.run().state()), [triangle]);
     }
 }
 
 #[test]
 fn a_triangle_with_only_negative_w_is_not_visible() {
-    // The first vertex is on the visible side of the near plane.
-    let mut behind = triangle([2.0, 0.5, 0.5]);
-    for vertex in &mut behind {
-        vertex.position[3] = -1.0;
-    }
+    // The vertices are not outside the same limit.
+    let mut behind = [
+        vertex([2.0, 2.0, 2.0, -1.0], 0.0),
+        vertex([-2.0, -2.0, -2.0, -1.0], 0.0),
+        vertex([0.0, 0.0, 0.5, -1.0], 0.0),
+    ];
     let engine = with_clamp().run();
     assert_eq!(clip(&behind, engine.state()), NOTHING);
-    behind[0].position[3] = 1.0;
+    behind[0].position[3] = 3.0;
     assert_ne!(clip(&behind, engine.state()), NOTHING);
 }
 
@@ -160,21 +186,4 @@ fn a_vertex_that_clipping_removes_can_be_outside_the_screen() {
     // The new vertices are now also outside.
     triangle[0].position[0] = -6000.0;
     assert_eq!(clip(&triangle, with_clamp().run().state()), NOTHING);
-}
-
-#[test]
-fn a_rectangle_is_not_clipped() {
-    for (depths, is_visible, is_visible_with_clamp) in [
-        ([0.0, 1.0], true, true),
-        ([0.0, LIMIT], false, true),
-        ([LIMIT, -LIMIT], false, true),
-        ([LIMIT, LIMIT], false, false),
-        ([-LIMIT, -LIMIT], false, false),
-    ] {
-        let [first, second, _] = triangle([depths[0], depths[1], 0.0]);
-        let is_drawn =
-            |commands: Commands| is_rectangle_visible(&[first, second], commands.run().state());
-        assert_eq!(is_drawn(commands()), is_visible, "{depths:?}");
-        assert_eq!(is_drawn(with_clamp()), is_visible_with_clamp, "{depths:?}");
-    }
 }

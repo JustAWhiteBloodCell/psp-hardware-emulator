@@ -34,8 +34,6 @@ const uint RESULT_SIZE = 10;
 const float SCREEN_END = 4095.0 + 15.5 / 16.0;
 const float DEPTH_END = 65536.0;
 const float LAST_DEPTH = 65535.0;
-// The first value of Z / W outside the limits.
-const float DEPTH_LIMIT = 1.0 + 1.0 / 32768.0;
 // The GE rounds up from 0.625 of 1/16 pixel.
 const float ROUNDING = 0.375;
 
@@ -67,21 +65,20 @@ float near_distance(ClipVertex vertex) {
 
 bool is_visible(ClipVertex triangle[3]) {
     int behind = 0;
-    int near = 0;
-    int far = 0;
+    // The vertices outside the limits W and -W of X, Y and Z.
+    ivec3 above = ivec3(0);
+    ivec3 below = ivec3(0);
     for (int i = 0; i < 3; i++) {
         vec4 position = triangle[i].position;
         bool will_be_clipped = is_depth_clamped && near_distance(triangle[i]) <= 0.0;
         if (!will_be_clipped && !is_on_screen(position)) {
             return false;
         }
-        precise float depth = position.z / position.w;
         behind += int(position.w < 0.0);
-        near += int(depth <= -DEPTH_LIMIT);
-        far += int(depth >= DEPTH_LIMIT);
+        above += ivec3(greaterThan(position.xyz, position.www));
+        below += ivec3(greaterThan(-position.xyz, position.www));
     }
-    bool is_in_limits = is_depth_clamped ? near < 3 && far < 3 : near + far == 0;
-    return behind < 3 && is_in_limits;
+    return behind < 3 && all(lessThan(max(above, below), ivec3(3)));
 }
 
 // The part is 0 at the first value and 1 at the second one.

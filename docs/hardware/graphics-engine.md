@@ -354,7 +354,7 @@ For a triangle, the GE does these steps in this sequence:
 
 1. It draws nothing if a vertex is outside the screen coordinates. See [Transformation](#transformation). With the clamp of the depth, a vertex with Z <= -W does not count, because step 4 removes it.
 2. It draws nothing if W is below 0 for all three vertices.
-3. It examines Z / W. The limits are -1 - 2^-15 and 1 + 2^-15, and a value at a limit is outside. Without the clamp of the depth, one vertex outside is sufficient to draw nothing. With the clamp, all three must be outside at the same limit.
+3. It compares X, Y and Z with W and with -W. It draws nothing if all vertices are outside the same one of these six limits. A vertex at a limit is inside. The clamp of the depth has no effect on this. `documented` [12]
 4. If a vertex has Z < -W, the GE clips the triangle at the plane Z = -W. The viewport has no effect on this. The new vertices are on the sides of the triangle, and their values change in a linear way in clip coordinates.
 5. It does not draw a new triangle with a vertex outside the screen coordinates.
 
@@ -364,7 +364,7 @@ A rectangle follows steps 1 and 3, with its two vertices. The GE does not clip i
 
 A line follows steps 1 and 3 with its two vertices, and then steps 4 and 5. Step 2 does not apply. If the GE clips a line without smooth shading, we keep the color of its last vertex. This is a `guess`: source [5] mixes the color for a new last vertex.
 
-A point follows only step 1. Its Z has no other limit, but the depth range operates on its pixel.
+A point follows steps 1 and 3. The depth range also operates on its pixel.
 
 ### Light
 
@@ -739,3 +739,4 @@ That programs do not do this is a `guess`. Firmware 1.50 gives the same pictures
 9. PPSSPP, the change for a [normal of 0](https://github.com/hrydgard/ppsspp/commit/201e1be9efc59750896ba3c6707cc630bba00917) of 2026-11-04
 10. PPSSPP, the change for the [direction to the viewer](https://github.com/hrydgard/ppsspp/commit/6f6d3e2a81f473c0aac90e82b66ea8ab17951a25) of 2026-09-30
 11. PPSSPP, the change for the [light vector of environment textures](https://github.com/hrydgard/ppsspp/commit/a6849661ba4b657a23702b58d6c9258d4f091bc9) of 2026-09-30
+12. PPSSPP, the changes for the limits of [Z](https://github.com/hrydgard/ppsspp/commit/f48251c90ab28be311ac9d86989764bf507afdbc) of 2026-09-30 and of [X and Y](https://github.com/hrydgard/ppsspp/commit/20620da37f61274b8cb10da46ea49265271b7acc) of 2026-10-02

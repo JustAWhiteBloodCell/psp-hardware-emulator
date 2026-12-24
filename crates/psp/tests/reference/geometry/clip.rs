@@ -3,9 +3,6 @@
 use super::{ClipVertex, to_screen, vector::mix};
 use psp_core::graphics_engine::state::State;
 
-/// The first value of Z / W outside the limits.
-const DEPTH_LIMIT: f32 = 1.0 + 1.0 / 32768.0;
-
 pub type Triangle = [ClipVertex; 3];
 
 /// The triangles that the GE draws. The last vertex gives the color for flat shading.
@@ -38,14 +35,17 @@ fn are_visible(vertices: &[ClipVertex], state: &State) -> bool {
     if !vertices.iter().all(is_on_screen) {
         return false;
     }
-    let depths = || vertices.iter().map(|v| v.position[2] / v.position[3]);
-    let near = depths().filter(|&depth| depth <= -DEPTH_LIMIT).count();
-    let far = depths().filter(|&depth| depth >= DEPTH_LIMIT).count();
-    if is_clamped {
-        near < vertices.len() && far < vertices.len()
-    } else {
-        near + far == 0
-    }
+    !is_outside_one_limit(vertices)
+}
+
+/// A vertex at the limit is inside.
+fn is_outside_one_limit(vertices: &[ClipVertex]) -> bool {
+    (0..3).any(|axis| {
+        [1.0, -1.0].into_iter().any(|sign| {
+            let is_outside = |v: &ClipVertex| v.position[axis] * sign > v.position[3];
+            vertices.iter().all(is_outside)
+        })
+    })
 }
 
 /// Below 0 if the vertex is before the plane Z = -W.
