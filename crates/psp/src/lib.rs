@@ -2,6 +2,7 @@
 
 pub mod boot;
 mod graphics;
+pub mod pace;
 pub mod ppm;
 pub mod renderer;
 pub mod run;

@@ -1,7 +1,8 @@
 use std::{
     env, fs,
+    io::{BufRead, BufReader},
     path::PathBuf,
-    process::{Command, Output},
+    process::{Command, Output, Stdio},
 };
 
 fn psp(args: &[&str]) -> Output {
@@ -200,4 +201,27 @@ fn boot_names_an_option_that_it_does_not_know() {
     let text = String::from_utf8(output.stderr).unwrap();
     assert!(!output.status.success());
     assert!(text.contains("--film"), "{text}");
+}
+
+/// The window stays open after the last step, so that the user can see the picture.
+#[test]
+fn the_window_does_not_change_the_result() {
+    let alone = boot("alone", &RED_PIXEL, "20");
+    let line = with_files("window", &RED_PIXEL, |[rom, nand, keys]| {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_psp"))
+            .env("SDL_VIDEODRIVER", "dummy")
+            .args(["--boot", rom, nand, keys, "20", "--window"])
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut line = String::new();
+        let mut output = BufReader::new(child.stdout.take().unwrap());
+        output.read_line(&mut line).unwrap();
+        let is_open = child.try_wait().unwrap().is_none();
+        child.kill().unwrap();
+        child.wait().unwrap();
+        assert!(is_open, "the window is closed: {line}");
+        line
+    });
+    assert_eq!(line.as_bytes(), alone.stdout);
 }

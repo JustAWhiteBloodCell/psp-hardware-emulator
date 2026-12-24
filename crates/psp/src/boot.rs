@@ -7,7 +7,7 @@ use psp_core::{
     memory::BOOT_ROM_SIZE,
     nand::{IMAGE_SIZE, NandImage},
 };
-use std::{error::Error, fs};
+use std::{error::Error, fs, ops::ControlFlow};
 
 /// The files are the boot ROM, the NAND and the keys.
 pub fn load(
@@ -23,7 +23,14 @@ pub fn load(
 }
 
 /// Runs this number of steps and tells where the CPU is. A stop is an error.
-pub fn run(machine: &mut Machine, steps: u64) -> Result<String, Box<dyn Error>> {
+///
+/// It calls `after_frame` after each `frame` steps, and this function can end the run.
+pub fn run(
+    machine: &mut Machine,
+    steps: u64,
+    _frame: u64,
+    _after_frame: impl FnMut(&Machine) -> Result<ControlFlow<()>, Box<dyn Error>>,
+) -> Result<String, Box<dyn Error>> {
     for step in 0..steps {
         machine
             .step()

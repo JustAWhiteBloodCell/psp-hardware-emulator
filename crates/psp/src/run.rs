@@ -9,6 +9,7 @@ use std::{
     error::Error,
     fs,
     io::{self, Write},
+    ops::ControlFlow,
 };
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
@@ -46,7 +47,9 @@ impl<'a> Request<'a> {
 
     pub fn run(&self) -> Result<()> {
         let mut machine = boot::load(self.files, graphics::engine())?;
-        let result = boot::run(&mut machine, self.steps);
+        let result = boot::run(&mut machine, self.steps, self.steps, |_| {
+            Ok(ControlFlow::Continue(()))
+        });
         show_debug_text(&machine.take_debug_text())?;
         for warning in machine.warnings() {
             eprintln!("warning: {warning}");
