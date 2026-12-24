@@ -26,6 +26,7 @@ pub fn clip(triangle: &Triangle, state: &State) -> Vec<Triangle> {
     if !state.has_smooth_shading() {
         for vertex in triangles.iter_mut().flatten() {
             vertex.color = triangle[2].color;
+            vertex.second_color = triangle[2].second_color;
         }
     }
     triangles

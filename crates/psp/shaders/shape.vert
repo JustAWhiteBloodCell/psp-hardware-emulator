@@ -13,9 +13,11 @@ const float LAST_DEPTH = 65535.0;
 layout(location = 0) in vec3 in_position;
 layout(location = 1) in vec4 in_color;
 layout(location = 2) in vec3 in_texture;
+layout(location = 3) in vec3 in_second_color;
 
 layout(location = 0) out vec4 out_color;
 layout(location = 1) out vec3 out_texture;
+layout(location = 2) out vec3 out_second_color;
 
 // The Y axis of SDL points up, and the Y axis of the PSP points down.
 vec2 to_clip_space(vec2 pixels) {
@@ -27,4 +29,5 @@ void main() {
     gl_Position = vec4(to_clip_space(in_position.xy), depth, 1.0);
     out_color = in_color;
     out_texture = in_texture;
+    out_second_color = in_second_color;
 }

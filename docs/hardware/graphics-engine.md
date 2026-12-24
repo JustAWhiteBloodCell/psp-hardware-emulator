@@ -400,6 +400,7 @@ A point follows steps 1 and 3. The depth range also operates on its pixel.
 - Then the GE multiplies the part with its strengths, one after the other: C becomes F(C) * (2 * S + 1) / 2^10. S is 256 * strength without the fraction, from 0 to 256. The first strength is that of the angle, then that of the distance, and then that of the spot. `documented` [22]
 - Alpha comes only from the ambient material and the ambient light of `0x5C`.
 - The specular parts go into the second color if bit 0 of command `0x5E` is 1. If not, the GE adds them to the first color.
+- The GE adds the second color to red, green and blue after the [texture](#texture-effects). If the texture doubles the color, the second color is doubled too. `documented` [23] Clear mode does not add it. Without smooth shading, it comes from the last vertex.
 
 **Strength.** L is the vector from the vertex to the light, with the length 1.
 
@@ -774,3 +775,4 @@ That programs do not do this is a `guess`. Firmware 1.50 gives the same pictures
 20. PPSSPP, the change for the [limit of a power](https://github.com/hrydgard/ppsspp/commit/dcaa4d5f167d7a277bffd62e0c877765873d974b) of 2026-10-05
 21. PPSSPP, the changes for the [lines of a power](https://github.com/hrydgard/ppsspp/commit/d7a96875fb6413131c436aaf9bea2768b89b02eb) of 2026-09-30, and for the [bits of its product](https://github.com/hrydgard/ppsspp/commit/e0737c0ac2b64b2f300a243f89e621b78501b6f3) of 2026-10-01
 22. PPSSPP, the changes for the strengths of [diffuse light](https://github.com/hrydgard/ppsspp/commit/eb5fad4e1050c4004d82d430fad6e45f0a5e62ac) of 2026-09-30, and of [spot lights](https://github.com/hrydgard/ppsspp/commit/c6d345f2fd88dbd44ad1ca8b949662a602206d96) of 2026-10-01
+23. PPSSPP, the change for the [double second color](https://github.com/hrydgard/ppsspp/commit/85d788db065adbee2500ee554a69af7a85a6b5ad) of 2026-10-01

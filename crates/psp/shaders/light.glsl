@@ -37,6 +37,14 @@ struct Lighting {
     uint ambient_light;
     uint count;
     bool is_on;
+    bool has_second_color;
+};
+
+// The colors of a vertex, from 0 to 255.
+struct Colors {
+    ivec4 first;
+    // The specular light, if the texture must not change it.
+    ivec3 second;
 };
 
 // The strengths of one light at a vertex.
@@ -153,19 +161,23 @@ ivec4 light_part(uint material, uint light, float strength, Strengths strengths)
     return scale_color(scale_color(color, strengths.distance), strengths.spot);
 }
 
-// 0 to 255. The position and the normal are in world coordinates.
-ivec4 lit_color(Lighting lighting, uint vertex_color, vec3 position, vec3 normal) {
+// The position and the normal are in world coordinates.
+Colors lit_colors(Lighting lighting, uint vertex_color, vec3 position, vec3 normal) {
     uint colors = lighting.vertex_colors;
     uint ambient = (colors & 1) != 0 ? vertex_color : lighting.ambient;
     uint diffuse = (colors & 2) != 0 ? vertex_color : lighting.diffuse;
     uint specular = (colors & 4) != 0 ? vertex_color : lighting.specular;
     ivec4 sum = to_channels(lighting.emissive) + multiply_colors(ambient, lighting.ambient_light);
+    ivec4 shine = ivec4(0);
     for (uint index = 0; index < lighting.count; index++) {
         Light light = lighting.lights[index];
         Strengths strengths = strengths_at(light, lighting, position, normal);
         sum += light_part(ambient, light.ambient, 1.0, strengths);
         sum += light_part(diffuse, light.diffuse, strengths.diffuse, strengths);
-        sum += light_part(specular, light.specular, strengths.specular, strengths);
+        shine += light_part(specular, light.specular, strengths.specular, strengths);
     }
-    return min(sum, 255);
+    if (lighting.has_second_color) {
+        return Colors(min(sum, 255), min(shine.rgb, 255));
+    }
+    return Colors(min(sum + shine, 255), ivec3(0));
 }

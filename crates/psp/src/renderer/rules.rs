@@ -33,6 +33,7 @@ pub struct Rules {
     stencil_operation: i32,
     lowest_depth: i32,
     highest_depth: i32,
+    second_color_scale: i32,
 }
 
 impl Rules {
@@ -71,7 +72,18 @@ impl Rules {
             stencil_operation: stencil_operation as i32,
             lowest_depth: lowest_depth as i32,
             highest_depth: highest_depth as i32,
+            second_color_scale: second_color_scale(state),
         }
+    }
+}
+
+/// The GE doubles the second color together with the texture. Clear mode does not add it.
+fn second_color_scale(state: &State) -> i32 {
+    let is_doubled = state.texture().is_some_and(|texture| texture.doubles_color);
+    match (state.clear(), is_doubled) {
+        (Some(_), _) => 0,
+        (None, false) => 1,
+        (None, true) => 2,
     }
 }
 

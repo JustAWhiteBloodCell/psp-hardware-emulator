@@ -1,15 +1,17 @@
 //! Light on vertices, compared with the reference in `geometry`.
 
 use crate::{
-    bench::{Bench, FORMAT_8888, SMOOTH, TRIANGLES},
+    bench::{FORMAT_8888, SMOOTH, TRIANGLES},
     geometry::{Vertex, transform},
     model::{
-        Random, TYPE_WITH_NORMAL, VIEW, WORLD, assert_same, deep_bench, draw, draw_reference, fit,
-        float, identity, matrix,
+        GRADIENT_TEXTURE, Random, TYPE_WITH_NORMAL, VIEW, WORLD, assert_same, deep_bench, draw,
+        draw_reference, fit, float, gradient, identity, matrix,
     },
     software_gpu,
 };
-use psp_core::{fault::Fault, graphics_engine::state::State};
+use psp_core::graphics_engine::state::State;
+use sdl3::gpu::Device;
+use std::ops::RangeInclusive;
 
 const LIGHTING: u32 = 0x1700_0001;
 const SEPARATE_SPECULAR: u32 = 0x5E00_0001;
@@ -59,60 +61,92 @@ fn vertices(random: &mut Random) -> Vec<Vertex> {
     let mut vertices: Vec<Vertex> = (0..30).map(|_| random.vertex(1.5)).collect();
     for vertex in &mut vertices {
         vertex.normal = std::array::from_fn(|_| random.float(1.0));
+        // The center of a texel, so all pixels have the same texel.
+        vertex.texture = [90.5 / 128.0, 40.5 / 128.0];
     }
     vertices[0].normal = [0.0; 3];
     vertices
+}
+
+/// Compares the light on random triangles with the reference. Each seed has other lights.
+fn compare(device: &Device, seeds: RangeInclusive<u32>, settings: impl Fn(u32) -> Vec<u32>) {
+    for seed in seeds {
+        let mut random = Random(seed);
+        let lights = lights(&mut random);
+        let settings = settings(seed);
+        let commands = [
+            &identity()[..],
+            &[FORMAT_8888, TYPE_WITH_NORMAL],
+            &lights,
+            &settings,
+        ];
+        let commands = commands.concat();
+        let vertices = vertices(&mut random);
+        let mut bench = deep_bench(device);
+        gradient(&mut bench);
+        draw(&mut bench, &commands, &vertices, TRIANGLES | 30);
+        let triangles = |state: &State| {
+            let triangles = vertices.as_chunks().0.iter();
+            triangles
+                .map(|corners: &[Vertex; 3]| corners.each_ref().map(|v| transform(v, state)))
+                .collect()
+        };
+        let expected = draw_reference(device, &commands, triangles);
+        assert_same(&format!("seed {seed}"), &bench, &expected, 0);
+    }
 }
 
 #[test]
 fn the_light_gives_the_colors_of_the_reference() {
     software_gpu::run(
         "light::the_light_gives_the_colors_of_the_reference",
+        // The color of the last vertex has no rounding.
+        |device| compare(device, 1..=60, |_| vec![SMOOTH & !1]),
+    );
+}
+
+#[test]
+fn a_separate_specular_color_is_added_after_the_texture() {
+    software_gpu::run(
+        "light::a_separate_specular_color_is_added_after_the_texture",
         |device| {
-            for seed in 1..=60 {
-                let mut random = Random(seed);
-                let lights = lights(&mut random);
-                // The color of the last vertex has no rounding.
-                let settings = [FORMAT_8888, SMOOTH & !1, TYPE_WITH_NORMAL];
-                let commands = [&identity()[..], &settings, &lights].concat();
-                let vertices = vertices(&mut random);
-                let mut bench = deep_bench(device);
-                draw(&mut bench, &commands, &vertices, TRIANGLES | 30);
-                let triangles = |state: &State| {
-                    let triangles = vertices.as_chunks().0.iter();
-                    triangles
-                        .map(|corners: &[Vertex; 3]| {
-                            corners.each_ref().map(|v| transform(v, state))
-                        })
-                        .collect()
-                };
-                let expected = draw_reference(device, &commands, triangles);
-                assert_same(&format!("seed {seed}"), &bench, &expected, 0);
-            }
+            compare(device, 1..=40, |seed| {
+                let mut settings = vec![SEPARATE_SPECULAR, SMOOTH & !1 | (seed % 2)];
+                if seed % 4 > 1 {
+                    settings.extend(GRADIENT_TEXTURE);
+                    let is_doubled = seed / 4 % 2;
+                    settings.push(0xC900_0000 | is_doubled << 16 | (seed % 5));
+                }
+                settings
+            });
         },
     );
 }
 
-/// Without a light with a specular part, the second color is 0.
+/// In clear mode, the first color goes into the buffer without a change.
 #[test]
-fn a_separate_specular_color_is_a_fault() {
-    software_gpu::run("light::a_separate_specular_color_is_a_fault", |device| {
-        for (is_on, components, is_fault) in [(1, 1, true), (0, 1, false), (1, 2, false)] {
-            let mut bench = deep_bench(device);
-            let light = [
-                LIGHTING,
-                SEPARATE_SPECULAR,
-                0x1800_0000 | is_on,
-                0x5F00_0000 | components,
+fn clear_mode_has_no_second_color() {
+    software_gpu::run("light::clear_mode_has_no_second_color", |device| {
+        for (clear, is_added) in [(0xD300_0000, true), (0xD300_0101, false)] {
+            let white = 0xFF_FFFF;
+            let commands = [
+                &identity()[..],
+                &[FORMAT_8888, TYPE_WITH_NORMAL, LIGHTING, SEPARATE_SPECULAR],
+                // A directional light to Z with diffuse and specular parts.
+                &[0x1800_0001, 0x5F00_0001, float(0x65, 1.0)],
+                &[0x5400_0000 | 0x40, 0x5700_0000 | white, 0x9100_0000 | white],
+                &[clear],
             ];
-            let commands = [&identity()[..], &[TYPE_WITH_NORMAL], &light].concat();
-            bench.run(&commands).unwrap();
-            let result = run_draw(&mut bench);
-            assert_eq!(result.is_err(), is_fault, "{is_on}, {components}");
+            let corners = [[-1.0, -1.0], [3.0, -1.0], [-1.0, 3.0]];
+            let vertices = corners.map(|[x, y]| Vertex {
+                position: [x, y, 0.0],
+                normal: [0.0, 0.0, 1.0],
+                ..Vertex::default()
+            });
+            let mut bench = deep_bench(device);
+            draw(&mut bench, &commands.concat(), &vertices, TRIANGLES | 3);
+            let color = if is_added { white } else { 0x40 };
+            assert_eq!(bench.pixel(3, 3) & white, color, "{clear:#x}");
         }
     });
-}
-
-fn run_draw(bench: &mut Bench) -> Result<(), Fault> {
-    bench.run(&[0x1008_0000, 0x0120_0000, TRIANGLES | 3])
 }

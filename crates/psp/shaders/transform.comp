@@ -1,6 +1,6 @@
 #version 450
 #extension GL_GOOGLE_include_directive : require
-// Calculates the clip coordinates, the color and the texture coordinates of vertices.
+// Calculates the clip coordinates, the colors and the texture coordinates of vertices.
 // See docs/hardware/graphics-engine.md#transformation
 
 #include "geometry.glsl"
@@ -120,9 +120,12 @@ void main() {
     vec3 world_position = multiply(world, position).xyz;
     vec3 normal = world_normal(to_vector(point.normal));
     vec2 texture_position = texture_coordinates(point, world_position, normal);
-    ivec4 color = lighting.is_on ? lit_color(lighting, point.color, world_position, normal)
-                                 : to_channels(point.color);
+    Colors colors = Colors(to_channels(point.color), ivec3(0));
+    if (lighting.is_on) {
+        colors = lit_colors(lighting, point.color, world_position, normal);
+    }
     results[index].position = clip_position(position);
-    results[index].color = vec4(color);
+    results[index].color = vec4(colors.first);
+    results[index].second_color = vec3(colors.second);
     results[index].texture_position = vec4(texture_position, 1.0, 0.0);
 }

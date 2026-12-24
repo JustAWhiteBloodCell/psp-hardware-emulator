@@ -8,8 +8,9 @@ pub type Triangle = [Vertex; 3];
 
 const COLOR_START: u32 = 12;
 const TEXTURE_START: u32 = COLOR_START + 16;
+const SECOND_COLOR_START: u32 = TEXTURE_START + 12;
 /// The shader `clip.comp` writes vertices with the same size.
-pub const VERTEX_SIZE: u32 = TEXTURE_START + 12;
+pub const VERTEX_SIZE: u32 = SECOND_COLOR_START + 12;
 
 /// All triangles of a strip or a fan have the direction of the first one.
 pub fn triangles(primitive: Primitive, vertices: &[Vertex], is_smooth: bool) -> Vec<Triangle> {
@@ -93,7 +94,7 @@ fn rectangle(&[first, second]: &[Vertex; 2]) -> [Triangle; 2] {
     [[corner(first, first), top, bottom], [bottom, top, second]]
 }
 
-/// The data for the vertex shader.
+/// The data for the vertex shader. Through mode has no second color.
 pub fn bytes<'a>(triangles: impl Iterator<Item = &'a Triangle>) -> Vec<u8> {
     triangles
         .flatten()
@@ -101,7 +102,9 @@ pub fn bytes<'a>(triangles: impl Iterator<Item = &'a Triangle>) -> Vec<u8> {
             let [x, y, depth] = vertex.position;
             let [red, green, blue, alpha] = vertex.color.map(|part| f32::from(part) / 255.0);
             let [u, v] = vertex.texture;
-            [x, y, depth, red, green, blue, alpha, u, v, 1.0]
+            [
+                x, y, depth, red, green, blue, alpha, u, v, 1.0, 0.0, 0.0, 0.0,
+            ]
         })
         .flat_map(f32::to_ne_bytes)
         .collect()
@@ -114,7 +117,7 @@ pub fn vertex_buffer() -> VertexBufferDescription {
         .with_input_rate(VertexInputRate::Vertex)
 }
 
-pub fn vertex_attributes() -> [VertexAttribute; 3] {
+pub fn vertex_attributes() -> [VertexAttribute; 4] {
     [
         VertexAttribute::new()
             .with_location(0)
@@ -127,5 +130,9 @@ pub fn vertex_attributes() -> [VertexAttribute; 3] {
             .with_location(2)
             .with_format(VertexElementFormat::Float3)
             .with_offset(TEXTURE_START),
+        VertexAttribute::new()
+            .with_location(3)
+            .with_format(VertexElementFormat::Float3)
+            .with_offset(SECOND_COLOR_START),
     ]
 }

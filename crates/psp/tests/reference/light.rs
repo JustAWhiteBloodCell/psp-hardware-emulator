@@ -18,6 +18,8 @@ const POWER: u32 = 0x5B;
 const AMBIENT_LIGHT: u32 = 0x5C;
 const AMBIENT_LIGHT_ALPHA: u32 = 0x5D;
 const SEPARATE_SPECULAR: u32 = 0x5E;
+const TEXTURE: u32 = 0x1E;
+const TEXTURE_EFFECT: u32 = 0xC9;
 const LIGHT_TYPE: u32 = 0x5F;
 const POSITION: u32 = 0x63;
 const DIRECTION: u32 = 0x6F;
@@ -288,6 +290,19 @@ fn the_specular_part_can_go_into_the_second_color() {
     let vertex = result(&VERTEX, &commands.number(SEPARATE_SPECULAR, 1));
     assert_eq!(vertex.color[..3], [255.0, 0.0, 0.0]);
     assert_eq!(vertex.second_color, [181.0; 3]);
+}
+
+#[test]
+fn a_texture_that_doubles_also_doubles_the_second_color() {
+    let effect = |number| Commands::new().number(TEXTURE_EFFECT, number);
+    let add = |commands: Commands| {
+        let engine = commands.run();
+        add_second_color([100, 200, 0], [10, 60, 127], engine.state())
+    };
+    let is_doubled = 1 << 16;
+    assert_eq!(add(effect(is_doubled)), [110, 255, 127]);
+    assert_eq!(add(effect(0).number(TEXTURE, 1)), [110, 255, 127]);
+    assert_eq!(add(effect(is_doubled).number(TEXTURE, 1)), [120, 255, 254]);
 }
 
 #[test]

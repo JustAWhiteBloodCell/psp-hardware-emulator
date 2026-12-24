@@ -25,6 +25,9 @@ pub struct Lighting {
     ambient_light: u32,
     count: u32,
     is_on: u32,
+    has_second_color: u32,
+    /// The block ends at a multiple of 16 bytes.
+    unused: [u32; 3],
 }
 
 #[repr(C)]
@@ -72,6 +75,8 @@ impl Lighting {
             ambient_light: state.ambient_light(),
             count,
             is_on: 1,
+            has_second_color: state.has_separate_specular().into(),
+            unused: [0; 3],
         }
     }
 }
@@ -99,13 +104,6 @@ impl LightBlock {
 
 pub fn is_directional(light: &Light) -> bool {
     light.kind == DIRECTIONAL
-}
-
-/// Without a specular part, the second color is 0.
-pub fn has_second_color(state: &State) -> bool {
-    state.is_lighting_on()
-        && state.has_separate_specular()
-        && enabled_lights(state).any(|light| light.components == DIFFUSE_AND_SPECULAR)
 }
 
 fn enabled_lights(state: &State) -> impl Iterator<Item = Light> {

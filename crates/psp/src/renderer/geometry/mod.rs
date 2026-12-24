@@ -21,7 +21,7 @@ pub const RESULTS: u32 = 2;
 /// The shaders have the same number.
 const GROUP_SIZE: u32 = 64;
 const POINT_SIZE: u32 = 36;
-const CLIP_VERTEX_SIZE: u32 = 48;
+const CLIP_VERTEX_SIZE: u32 = 64;
 
 pub struct Geometry {
     surface: ComputePipeline,

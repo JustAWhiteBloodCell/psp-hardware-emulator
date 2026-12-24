@@ -22,4 +22,6 @@ struct ClipVertex {
     vec4 color;
     // S, T and Q.
     vec4 texture_position;
+    // 0 to 255.
+    vec3 second_color;
 };

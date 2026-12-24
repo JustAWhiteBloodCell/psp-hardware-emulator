@@ -63,6 +63,16 @@ pub fn viewer(state: &State) -> [f32; 3] {
     normalize_or_z([view[2], view[5], view[8]])
 }
 
+/// The color of a pixel after the texture. The GE doubles the second color together with the texture.
+pub fn add_second_color(color: [u8; 3], second: [u8; 3], state: &State) -> [u8; 3] {
+    let is_doubled = state.texture().is_some_and(|texture| texture.doubles_color);
+    let scale = if is_doubled { 2 } else { 1 };
+    std::array::from_fn(|part| {
+        let sum = u32::from(color[part]) + u32::from(second[part]) * scale;
+        sum.min(255) as u8
+    })
+}
+
 pub fn unlit_color(vertex_color: [u8; 4], state: &State) -> [f32; 4] {
     if state.vertex_type().color == 0 {
         return state.material().ambient.to_le_bytes().map(f32::from);

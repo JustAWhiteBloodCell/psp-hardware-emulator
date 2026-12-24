@@ -19,6 +19,7 @@ ivec4 drop_fractions(vec4 color) {
 
 layout(location = 0) in vec4 in_color;
 layout(location = 1) in vec3 in_texture;
+layout(location = 2) in vec3 in_second_color;
 
 layout(location = 0) out vec4 out_color;
 
@@ -40,6 +41,11 @@ ivec4 round_to_format(ivec4 color) {
     return result & 255;
 }
 
+ivec3 add_second_color(ivec3 color) {
+    ivec3 second = drop_fractions(vec4(in_second_color, 0.0)).rgb;
+    return min(color + second * second_color_scale, 255);
+}
+
 bool is_in_depth_range() {
     int depth = int(round(gl_FragCoord.z * 65535.0));
     return lowest_depth <= depth && depth <= highest_depth;
@@ -50,6 +56,7 @@ void main() {
         discard;
     }
     ivec4 color = apply_texture(drop_fractions(in_color), to_texels(in_texture));
+    color.rgb = add_second_color(color.rgb);
     if (!passes_alpha_test(color.a) || !passes_color_test(color.rgb)) {
         discard;
     }

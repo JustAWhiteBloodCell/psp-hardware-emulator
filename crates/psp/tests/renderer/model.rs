@@ -5,7 +5,7 @@
 
 use crate::{
     bench::{Bench, SIDE, TARGET, TRIANGLES, scissor_end},
-    geometry::{ClipVertex, Vertex, clip, to_screen},
+    geometry::{ClipVertex, Vertex, add_second_color, clip, to_screen},
 };
 use psp_core::{address::PhysAddr, graphics_engine::state::State};
 use sdl3::gpu::Device;
@@ -20,9 +20,19 @@ pub const VERTICES: u32 = 0x0820_0000;
 pub const VERTEX_TYPE: u32 = 0x1200_019F;
 /// The same with a normal in floating point.
 pub const TYPE_WITH_NORMAL: u32 = VERTEX_TYPE | 3 << 5;
+const NO_TEXTURE: [u32; 1] = [0x1E00_0000];
 const THROUGH_TYPE: u32 = 0x1280_019F;
 const GRADIENT: u32 = 0x0830_0000;
 const GRADIENT_SIDE: u8 = 128;
+/// The texture of `gradient`.
+pub const GRADIENT_TEXTURE: [u32; 6] = [
+    0x1E00_0001,
+    0xA000_0000 | GRADIENT & 0xFF_FFFF,
+    0xA808_0000 | GRADIENT_SIDE as u32,
+    0xB800_0707,
+    0xC300_0003,
+    0xC900_0003,
+];
 const DEPTHS: u32 = TARGET + 0x1000;
 
 /// The highest 24 bits of the number.
@@ -106,14 +116,7 @@ pub fn gradient(bench: &mut Bench) -> [u32; 6] {
     let lines = (0..GRADIENT_SIDE).flat_map(|line| (0..GRADIENT_SIDE).map(move |at| (at, line)));
     let texels = lines.map(|(column, line)| u32::from_le_bytes([column, line, 0, 0xFF]));
     bench.store(GRADIENT, &texels.collect::<Vec<u32>>());
-    [
-        0x1E00_0001,
-        0xA000_0000 | GRADIENT & 0xFF_FFFF,
-        0xA808_0000 | u32::from(GRADIENT_SIDE),
-        0xB800_0707,
-        0xC300_0003,
-        0xC900_0003,
-    ]
+    GRADIENT_TEXTURE
 }
 
 /// The draw command must have the vertex address `VERTICES`.
@@ -125,11 +128,42 @@ pub fn draw(bench: &mut Bench, commands: &[u32], vertices: &[Vertex], command: u
     bench.run(&draw).unwrap();
 }
 
-/// Draws the triangles of the reference with the same state.
+/// Draws the triangles of the reference with the same state. Through mode has no second color, so
+/// the CPU adds it to each pixel.
 pub fn draw_reference(
     device: &Device,
     commands: &[u32],
     triangles: impl Fn(&State) -> Vec<[ClipVertex; 3]>,
+) -> Bench {
+    let mut bench = draw_layer(device, commands, &[], &triangles, |vertex| vertex.color);
+    if !bench.state().has_separate_specular() {
+        return bench;
+    }
+    let second = draw_layer(device, commands, &NO_TEXTURE, &triangles, |vertex| {
+        let [red, green, blue] = vertex.second_color;
+        [red, green, blue, 0.0]
+    });
+    let mask = draw_layer(device, commands, &NO_TEXTURE, &triangles, |_| [255.0; 4]);
+    for at in 0..SIDE * SIDE {
+        let [color, second, mask] = [&bench, &second, &mask].map(|b| b.pixel(at % SIDE, at / SIDE));
+        if mask & 0xFF_FFFF != 0xFF_FFFF {
+            continue;
+        }
+        let [[red, green, blue, alpha], [second @ .., _]] = [color, second].map(u32::to_le_bytes);
+        let [red, green, blue] = add_second_color([red, green, blue], second, bench.state());
+        let color = u32::from_le_bytes([red, green, blue, alpha]);
+        bench.store(TARGET + at * 4, &[color]);
+    }
+    bench
+}
+
+/// Draws one value of the vertices as the color.
+fn draw_layer(
+    device: &Device,
+    commands: &[u32],
+    changes: &[u32],
+    triangles: impl Fn(&State) -> Vec<[ClipVertex; 3]>,
+    color: impl Fn(&ClipVertex) -> [f32; 4],
 ) -> Bench {
     let mut bench = deep_bench(device);
     gradient(&mut bench);
@@ -139,7 +173,7 @@ pub fn draw_reference(
         let screen = to_screen(vertex, state).unwrap();
         Vertex {
             position: [screen.position[0], screen.position[1], screen.depth],
-            color: vertex.color.map(|value| value.round() as u8),
+            color: color(vertex).map(|value| value.round() as u8),
             texture: [vertex.texture[0], vertex.texture[1]].map(|at| at * f32::from(GRADIENT_SIDE)),
             ..Vertex::default()
         }
@@ -148,7 +182,8 @@ pub fn draw_reference(
     let clipped = triangles.iter().flat_map(|corners| clip(corners, state));
     let vertices: Vec<Vertex> = clipped.flatten().map(|vertex| screen(&vertex)).collect();
     let count = vertices.len() as u32;
-    draw(&mut bench, &[THROUGH_TYPE], &vertices, TRIANGLES | count);
+    let commands = [changes, &[THROUGH_TYPE]].concat();
+    draw(&mut bench, &commands, &vertices, TRIANGLES | count);
     bench
 }
 
