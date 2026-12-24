@@ -55,6 +55,8 @@ fn arithmetic_records_its_exceptions() {
     assert_eq!(status_after(MUL, LARGEST, LARGEST), 0x0000_5014);
     assert_eq!(status_after(DIV, ONE, LARGEST), 0x0000_300C);
     assert_eq!(status_after(DIV, ONE, 0x4040_0000), 0x0000_1004);
+    // 24 bits round this product to a normal number, so it is not an underflow.
+    assert_eq!(status_after(MUL, 0x3F80_0001, 0x007F_FFFF), 0x0000_1004);
     assert_eq!(status_after(DIV, ONE, 0), 0x0000_8020);
     assert_eq!(status_after(TRUNC_W, 0x3FC0_0000, 0), 0x0000_1004);
     assert_eq!(status_after(TRUNC_W, NAN, 0), 0x0001_0040);
@@ -128,9 +130,31 @@ fn comparisons_for_each_relation() {
 }
 
 #[test]
-fn a_signaling_comparison_with_a_nan_is_invalid() {
-    assert_eq!(status_after(COMPARE + 2, NAN, ONE), 0);
-    assert_eq!(status_after(COMPARE + 12, NAN, ONE), 0x0001_0040);
+fn each_comparison_with_a_nan_is_invalid() {
+    for number in 0..16 {
+        let status = status_after(COMPARE + number, NAN, ONE);
+        assert_eq!(status & !CONDITION, 0x0001_0040);
+    }
+}
+
+#[test]
+fn abs_and_neg_are_arithmetic_and_mov_is_not() {
+    for function in [ABS, NEG] {
+        assert_eq!(status_after(function, NAN, 0), 0x0001_0040);
+    }
+    assert_eq!(status_after(MOV, NAN, 0), 0);
+}
+
+#[test]
+fn an_exact_denormal_result_is_an_underflow_only_with_the_enable_bit() {
+    const SMALLEST_NORMAL: u32 = 0x0080_0000;
+    const HALF: u32 = 0x3F00_0000;
+    assert_eq!(status_after(MUL, SMALLEST_NORMAL, HALF), 0);
+
+    let mut fpu = with_control(1 << 8);
+    fpu.set_register(0, SMALLEST_NORMAL);
+    fpu.set_register(1, HALF);
+    assert_eq!(fpu.execute(single(MUL), 0), Err(Stop::Exception));
 }
 
 #[test]

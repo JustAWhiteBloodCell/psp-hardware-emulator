@@ -177,7 +177,7 @@ fn denormal_operands_and_results() {
 }
 
 #[test]
-fn the_flush_bit_removes_a_result_that_is_tiny_before_rounding() {
+fn the_flush_bit_removes_a_tiny_result() {
     check_arithmetic(
         FLUSH | NEAREST,
         &[
@@ -201,6 +201,15 @@ fn the_flush_bit_removes_a_result_that_is_tiny_before_rounding() {
             0x00800001, 0x00800000, 0x01000001, 0x00000000, 0x00000000, 0x3F800001,
         ]],
     );
+}
+
+/// This rule is from source 2, not from a console.
+#[test]
+fn the_flush_bit_keeps_a_result_that_24_bits_round_to_a_normal_number() {
+    let instruction = single(MUL);
+    let (a, b) = (0x3F80_0001, 0x007F_FFFF); // The product is just below 2^-126.
+    assert_eq!(run(FLUSH | NEAREST, instruction, a, b), 0x0080_0000);
+    assert_eq!(run(FLUSH | ZERO, instruction, a, b), 0);
 }
 
 #[test]
