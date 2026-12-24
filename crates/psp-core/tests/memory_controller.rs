@@ -69,13 +69,14 @@ fn the_calibration_has_only_the_values_that_we_know() {
     assert_eq!(chip.write(CALIBRATION, 0x2B), fault);
 }
 
+/// The driver writes a CPU register that it does not set, so each value is possible.
 #[test]
-fn a_flush_is_complete_immediately() {
+fn a_flush_with_any_value_is_complete_immediately() {
     let mut chip = Chip::new();
-    assert_eq!(chip.write(0x04, 0x04), Ok(()));
-    assert_eq!(chip.0.read(0x04), Ok(0));
-    let fault = Err(unsupported("the flush bits", 0x10));
-    assert_eq!(chip.write(0x04, 0x14), fault);
+    for value in [0x04, 0x0005_5F20, u32::MAX] {
+        assert_eq!(chip.write(0x04, value), Ok(()), "{value:#x}");
+        assert_eq!(chip.0.read(0x04), Ok(0), "{value:#x}");
+    }
 }
 
 #[test]
