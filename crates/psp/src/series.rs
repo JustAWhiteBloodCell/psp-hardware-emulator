@@ -34,6 +34,13 @@ impl Series {
         }
     }
 
+    /// The run continues after this number of frames.
+    #[must_use]
+    pub fn after(mut self, frames: u64) -> Self {
+        self.frames = frames;
+        self
+    }
+
     /// Gets the picture only if this frame is the last one of an interval.
     pub fn end_frame(&mut self, picture: impl FnOnce() -> Result<Option<Vec<u8>>>) -> Result<()> {
         self.frames += 1;

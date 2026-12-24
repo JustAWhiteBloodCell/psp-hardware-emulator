@@ -107,10 +107,15 @@ fn a_fault_of_the_machine_keeps_the_pictures() {
     let nand = NandImage::new(vec![0xFF; IMAGE_SIZE]).unwrap();
     let keys = Keys::parse("kirk1 = 11111111111111111111111111111111").unwrap();
     let mut machine = Machine::new(rom, nand, keys, GraphicsEngine::default());
-    let result = boot::run(&mut machine, 100, 10, |_| {
-        series.end_frame(|| Ok(Some(gray(1))))?;
-        Ok(ControlFlow::Continue(()))
-    });
+    let result = boot::run(
+        &mut machine,
+        0..100,
+        |step| step + 10,
+        |_, _| {
+            series.end_frame(|| Ok(Some(gray(1))))?;
+            Ok(ControlFlow::Continue(()))
+        },
+    );
     assert!(result.unwrap_err().to_string().contains("25 steps"));
     assert_eq!(folder.names(), ["frame-00000001.ppm", "frame-00000002.ppm"]);
 }

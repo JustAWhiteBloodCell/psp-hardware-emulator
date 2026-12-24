@@ -59,7 +59,7 @@ A device needs its cycles only when a program looks at it, or when time changes 
 
 A saved state has all state of the machine between two steps. A new process can continue from it, also after a change of one device. Thus a trial can start directly before a stop. The [format](formats/saved-state.md) is on its own page. The code is `crates/psp-core/src/saved_state/`.
 
-**This is not complete.** The options of the program come later.
+`--save-state FILE STEP` and `--load-state FILE` are the options of the program. The [README](../README.md) shows how to use them.
 
 - **One function for two directions.** Each part has a function that gives its fields to a `Section`. The section saves them or loads them. Thus the two directions always have the same sequence.
 - **Connections.** `Machine::new` makes all parts and connects them, and the state only fills the values. A part with more than one handle has one owner, which is its slot on the bus. The other handles save nothing and name the owner with `StateFile::saved_by`. A save fails if the owner has no section.
@@ -71,6 +71,8 @@ A saved state has all state of the machine between two steps. A new process can 
 - **Two CPUs.** The names of the parts of the Media Engine start with `Media Engine`. The two buses have devices of the same type.
 - **What is not state.** The keys, the image of the NAND, the disc, the window and the objects of the GPU are not in the file. The seed of the KIRK hardware is the same in each run, but the state has the last random number. We do not emulate the caches.
 - **Renderer.** `Device::write_back` puts the pixels of the GPU into the memory before a save. If the GPU still has pixels, the save fails. The next draw then reads them again. This can change the pictures of the run after the save, so a comparison needs a run with the same write.
+- **Steps and frames.** All steps and frames count from the start of the machine. After a load in the middle of a frame, the first frame is shorter. Thus the frames end at the same steps, and `--press` and the names of the pictures stay correct.
+- **Buttons and stick.** The state has them, but the program replaces them at the load with the input of the new run.
 - **Position.** A save is only between two steps. A step that stops is not complete, so save before it.
 
 **Speed.** A state of the memories has 37 MB, and its SHA-1 needs 0.16 s in a release build.

@@ -74,6 +74,15 @@ Add `--syscon-state firmware/nand/NAME.syscon` to keep the clock of the console 
 
 Add `--disc FILE.iso` to insert the image of a UMD before the start. The program opens the file for reads only. The firmware reads the disc only if the NAND image has the [ID storage](docs/formats/nand-image.md#id-storage-input). See [UMD](docs/hardware/umd.md#disc-image).
 
+Add `--save-state firmware/states/NAME.state STEP` to write the complete state of the machine after this step to a file. The run then continues. You can use the option more than one time. Add `--load-state firmware/states/NAME.state` to continue from that state in a new run, also after a change of the code. This is useful before a stop, because the new run does not do the steps before it.
+
+- The last number of the command, `STEP` and the numbers of the frames always count from the start of the machine, and not from the load.
+- Use the same NAND image and the same disc. The buttons come from the options of the new run.
+- The state has the changes to the NAND and the data of syscon. Thus `--nand-changes` and `--syscon-state` need new files with `--load-state`.
+- The file has 37 MB. It contains data of Sony and of your console, so do not share it or commit it.
+
+See [Saved states](docs/design.md#saved-states).
+
 Add `--accept-certificates` to let KIRK accept each certificate of the console and not examine it. No console does this. See [KIRK](docs/hardware/kirk.md#emulation).
 
 ### Buttons

@@ -9,9 +9,10 @@ Git ignores all files in this folder, but not this one. You do not need them for
 | `bootrom.bin` | A 4096-byte dump of the boot ROM | Optional. The 2.60 IPL needs it |
 | `vfpu/*.bin` | Files of the [VFPU recorder](../tools/vfpu_record/README.md) | Optional. See [Recording of the VFPU](../docs/testing.md#recording-of-the-vfpu) |
 | `nand/*.bin` | A NAND dump with spare data. For a PSP-1000 this is 34,603,008 bytes | Optional |
+| `states/*.state` | [Saved states](../docs/formats/saved-state.md) of the machine. The emulator writes these files | Optional |
 | `nand/*.changes` | The changes that a program made to the NAND. The emulator writes this file | Optional |
 
-A NAND dump contains data that identifies your console. Do not share it. This is also true for a file with [NAND changes](../docs/formats/nand-changes.md).
+A NAND dump contains data that identifies your console. Do not share it. This is also true for a file with [NAND changes](../docs/formats/nand-changes.md) or a [saved state](../docs/formats/saved-state.md).
 
 To list the files that the suite can use, run this command:
 

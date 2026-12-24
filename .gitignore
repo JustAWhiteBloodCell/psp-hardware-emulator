@@ -6,6 +6,7 @@
 # Never commit console dumps or Sony files.
 *.PBP
 *.pbp
+*.state
 # Never commit games.
 *.[iI][sS][oO]
 *.[cC][sS][oO]

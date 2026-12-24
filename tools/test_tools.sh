@@ -76,6 +76,11 @@ git add "innocent name.dat"
 expect 1 "guard: renamed syscon state" "$here/guard.sh"
 git rm -q -f "innocent name.dat"
 expect 0 "gitignore: ignores the syscon state" git -C "$here/.." check-ignore -q firmware/nand/test.syscon
+printf PSPSTATE >"innocent name.dat"
+git add "innocent name.dat"
+expect 1 "guard: renamed saved state" "$here/guard.sh"
+git rm -q -f "innocent name.dat"
+expect 0 "gitignore: ignores saved states" git -C "$here/.." check-ignore -q crates/test.state
 mkdir firmware
 echo x >firmware/keys.txt
 git add -f firmware/keys.txt

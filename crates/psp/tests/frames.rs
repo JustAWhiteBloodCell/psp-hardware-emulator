@@ -23,10 +23,15 @@ fn machine_with(rom: &[u8; 0x1000]) -> Machine {
 #[test]
 fn each_frame_has_the_same_number_of_steps() {
     let mut addresses = Vec::new();
-    let result = boot::run(&mut machine(), 25, 10, |machine| {
-        addresses.push(machine.cpu.pc().0);
-        Ok(ControlFlow::Continue(()))
-    });
+    let result = boot::run(
+        &mut machine(),
+        0..25,
+        |step| step + 10,
+        |machine, _| {
+            addresses.push(machine.cpu.pc().0);
+            Ok(ControlFlow::Continue(()))
+        },
+    );
     assert_eq!(result.unwrap(), "25 steps, the CPU is at 0xbfc00064");
     // The last frame is not complete.
     assert_eq!(addresses, [0xBFC0_0028, 0xBFC0_0050, 0xBFC0_0064]);
@@ -34,8 +39,26 @@ fn each_frame_has_the_same_number_of_steps() {
 
 #[test]
 fn a_frame_can_end_the_run() {
-    let result = boot::run(&mut machine(), 25, 10, |_| Ok(ControlFlow::Break(())));
+    let result = boot::run(
+        &mut machine(),
+        0..25,
+        |step| step + 10,
+        |_, _| Ok(ControlFlow::Break(())),
+    );
     assert_eq!(result.unwrap(), "10 steps, the CPU is at 0xbfc00028");
+}
+
+/// A saved state gives the first step of a run.
+#[test]
+fn a_run_can_start_at_a_later_step() {
+    let mut pauses = Vec::new();
+    let next_pause = |step: u64| (step / 10 + 1) * 10;
+    let result = boot::run(&mut machine(), 15..25, next_pause, |_, step| {
+        pauses.push(step);
+        Ok(ControlFlow::Continue(()))
+    });
+    assert_eq!(result.unwrap(), "25 steps, the CPU is at 0xbfc00028");
+    assert_eq!(pauses, [20, 25]);
 }
 
 /// A jump over idle steps must end at each frame, because the buttons change there.
@@ -56,10 +79,15 @@ fn a_halted_cpu_has_the_same_frames() {
     let mut machine = machine_with(&rom);
     machine.check_events(false);
     let mut times = Vec::new();
-    let result = boot::run(&mut machine, 5000, 2220, |machine| {
-        times.push(machine.bus.read32(PhysAddr(0x1C60_0000)).unwrap());
-        Ok(ControlFlow::Continue(()))
-    });
+    let result = boot::run(
+        &mut machine,
+        0..5000,
+        |step| step + 2220,
+        |machine, _| {
+            times.push(machine.bus.read32(PhysAddr(0x1C60_0000)).unwrap());
+            Ok(ControlFlow::Continue(()))
+        },
+    );
     assert_eq!(result.unwrap(), "5000 steps, the CPU is at 0xbfc00014");
     // The clock counts at 48 MHz, and the CPU at 222 MHz.
     assert_eq!(times, [479, 959, 1080]);

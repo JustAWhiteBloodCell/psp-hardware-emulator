@@ -7,7 +7,11 @@ use psp_core::{
     memory::BOOT_ROM_SIZE,
     nand::{IMAGE_SIZE, NandImage},
 };
-use std::{error::Error, fs, ops::ControlFlow};
+use std::{
+    error::Error,
+    fs,
+    ops::{ControlFlow, Range},
+};
 
 /// The files are the boot ROM, the NAND and the keys.
 pub fn load(
@@ -26,21 +30,21 @@ pub fn load(
     Ok(Machine::new(rom, nand_image, keys, graphics_engine))
 }
 
-/// Runs this number of steps and tells where the CPU is. A stop is an error.
+/// Runs from the first to the last step and tells where the CPU is. A stop is an error.
 ///
-/// It calls `after_frame` after each `frame` steps, and this function can change the
-/// buttons or end the run.
+/// `next_pause` gives the next step at which the run calls `pause`. The last step is always a
+/// pause. This function can change the buttons, save the state or end the run.
 pub fn run(
     machine: &mut Machine,
-    steps: u64,
-    frame: u64,
-    mut after_frame: impl FnMut(&mut Machine) -> Result<ControlFlow<()>, Box<dyn Error>>,
+    steps: Range<u64>,
+    next_pause: impl Fn(u64) -> u64,
+    mut pause: impl FnMut(&mut Machine, u64) -> Result<ControlFlow<()>, Box<dyn Error>>,
 ) -> Result<String, Box<dyn Error>> {
-    let mut step = 0;
-    while step < steps {
-        let end = step + frame.min(steps - step);
+    let mut step = steps.start;
+    while step < steps.end {
+        let end = next_pause(step).min(steps.end);
         run_until(machine, &mut step, end)?;
-        if after_frame(machine)?.is_break() {
+        if pause(machine, step)?.is_break() {
             break;
         }
     }

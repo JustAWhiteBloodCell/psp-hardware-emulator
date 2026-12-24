@@ -1,7 +1,8 @@
 use super::{Section, StateError};
 use crate::crypto::sha1::sha1;
 
-const MAGIC: [u8; 8] = *b"PSPSTATE";
+/// The first bytes of each saved state.
+pub const MAGIC: [u8; 8] = *b"PSPSTATE";
 const FORMAT: u32 = 1;
 const HASH_SIZE: usize = 20;
 

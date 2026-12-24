@@ -1,3 +1,5 @@
+mod saved_states;
+
 use psp::syscon_state::SysconState;
 use psp_core::syscon::KeptState;
 use std::{

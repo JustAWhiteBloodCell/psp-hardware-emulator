@@ -20,6 +20,7 @@ while IFS= read -r f; do
         */keys.txt | keys.txt) refuse "$f" "key file"; continue ;;
     esac
     # NUL, ~ and P are kept by name: PBP "\0PBP", modules "~PSP", archives "PSAR".
+    # Our own files are "PSPNANDC" and "PSPSTATE".
     # Disc images keep the start of "CISO" and "MComprHD". An ISO is over the size limit.
     magic=$(git cat-file blob ":$f" 2>/dev/null | od -An -tx1 -N4 | tr -d ' \n')
     case $magic in
@@ -28,6 +29,7 @@ while IFS= read -r f; do
         50534152) refuse "$f" "PSAR archive" ;;
         5053504e) refuse "$f" "NAND changes" ;;
         50535043) refuse "$f" "syscon state" ;;
+        50535053) refuse "$f" "saved state" ;;
         4349534f | 4d436f6d) refuse "$f" "compressed disc image" ;;
     esac
     size=$(git cat-file -s ":$f" 2>/dev/null || echo 0)

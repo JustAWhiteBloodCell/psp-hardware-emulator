@@ -10,9 +10,9 @@ const USAGE: &str = "usage: psp [OPTION]
          [--pictures FOLDER FRAMES] [--press BUTTON FIRST LAST]... [--window]
          [--nand-changes FILE] [--syscon-state FILE]
          [--add-closed-time] [--disc FILE] [--accept-certificates]
-         [--fast-stalls]
-                  start the machine. --picture writes the last picture of the
-                  firmware to a PPM file. --pictures writes one PPM file
+         [--fast-stalls] [--save-state FILE STEP]... [--load-state FILE]
+                  start the machine and stop it after STEPS. --picture writes
+                  the last picture of the firmware to a PPM file. --pictures writes one PPM file
                   for each FRAMES frames. --press presses a button from
                   the frame FIRST to the frame LAST. --window shows each picture.
                   --nand-changes keeps the changes to the NAND in FILE and
@@ -23,7 +23,11 @@ const USAGE: &str = "usage: psp [OPTION]
                   --disc inserts a disc image, which is an ISO file.
                   --accept-certificates accepts each certificate of the console.
                   --fast-stalls can be faster, but a program that reads the
-                  pixels of a list too early sees old pixels";
+                  pixels of a list too early sees old pixels.
+                  --save-state writes the state after STEP to FILE, and the
+                  run continues. --load-state continues from the state in
+                  FILE. STEPS, STEP and the numbers of the frames always
+                  count from the start of the machine, and not from the load";
 
 fn main() -> ExitCode {
     match run() {

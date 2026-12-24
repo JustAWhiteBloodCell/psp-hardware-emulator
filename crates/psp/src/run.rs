@@ -7,11 +7,12 @@ use crate::{
     ppm,
     presses::Presses,
     series::Series,
+    states::{self, States},
     syscon_state::{LastRun, SysconState},
     window::Window,
 };
 use psp_core::{
-    buttons::Buttons,
+    buttons::{Buttons, Stick},
     graphics_engine::Stalls,
     machine::Machine,
     screen::{HEIGHT, WIDTH},
@@ -45,6 +46,7 @@ pub struct Request<'a> {
     /// The file that keeps the clock and the memory of syscon.
     syscon_state: Option<&'a str>,
     adds_closed_time: bool,
+    states: states::Options<'a>,
     presses: Presses,
     disc: Option<&'a str>,
     has_window: bool,
@@ -66,6 +68,7 @@ impl<'a> Request<'a> {
             nand_changes: None,
             syscon_state: None,
             adds_closed_time: false,
+            states: states::Options::default(),
             presses: Presses::default(),
             disc: None,
             has_window: false,
@@ -106,6 +109,16 @@ impl<'a> Request<'a> {
                 let file = values.next().ok_or("--syscon-state needs a file")?;
                 self.syscon_state = Some(file);
             }
+            "--save-state" => {
+                let (Some(file), Some(step)) = (values.next(), values.next()) else {
+                    return Err("--save-state needs a file and a step".into());
+                };
+                self.states.add_save(file, step)?;
+            }
+            "--load-state" => {
+                let file = values.next().ok_or("--load-state needs a file")?;
+                self.states.set_load(file);
+            }
             "--press" => {
                 let (Some(button), Some(first), Some(last)) =
                     (values.next(), values.next(), values.next())
@@ -129,6 +142,8 @@ impl<'a> Request<'a> {
 
     /// Shows each error of the run itself, because the window can stay open after it.
     pub fn run(&self) -> Result<ExitCode> {
+        let states = States::new(&self.states, self.files[0], self.files[1])?;
+        self.examine_kept_files()?;
         let mut machine = boot::load(
             self.files,
             self.accepts_each_certificate,
@@ -138,13 +153,25 @@ impl<'a> Request<'a> {
         if let Some(file) = self.disc {
             machine.insert_disc(Box::new(IsoFile::open(file)?));
         }
+        let (mut machine, first) = states.load(machine)?;
+        let steps = first..self.steps;
+        states.examine_steps(&steps)?;
         let mut window = self.has_window.then(Window::open).transpose()?;
-        let mut series = self
-            .pictures
-            .map(|(folder, interval)| Series::new(folder.into(), interval));
-        let mut frame = 1;
-        machine.set_buttons(self.presses.join(frame, Buttons::default()));
-        let result = boot::run(&mut machine, self.steps, STEPS_PER_FRAME, |machine| {
+        let mut series = self.pictures.map(|(folder, interval)| {
+            Series::new(folder.into(), interval).after(first / STEPS_PER_FRAME)
+        });
+        // The state has the input of the run before.
+        machine.set_stick(Stick::default());
+        machine.set_buttons(self.presses.join(frame(first), Buttons::default()));
+        let next_pause = |step| {
+            let end = frame(step).saturating_mul(STEPS_PER_FRAME);
+            states.next_after(step).map_or(end, |save| save.min(end))
+        };
+        let result = boot::run(&mut machine, steps, next_pause, |machine, step| {
+            states.save(machine, step)?;
+            if !step.is_multiple_of(STEPS_PER_FRAME) && step != self.steps {
+                return Ok(ControlFlow::Continue(()));
+            }
             if let Some(series) = &mut series {
                 series.end_frame(|| Ok(machine.picture()?))?;
             }
@@ -152,8 +179,7 @@ impl<'a> Request<'a> {
                 Some(window) => show_frame(machine, window)?,
                 None => (ControlFlow::Continue(()), Buttons::default()),
             };
-            frame += 1;
-            machine.set_buttons(self.presses.join(frame, buttons));
+            machine.set_buttons(self.presses.join(frame(step), buttons));
             Ok(flow)
         });
         // Do this first, because the report can fail and the window can stay open.
@@ -171,6 +197,24 @@ impl<'a> Request<'a> {
             window.hold(machine.picture()?.as_deref())?;
         }
         Ok(code)
+    }
+
+    /// A saved state already has the data of these files, so the two together are an error.
+    fn examine_kept_files(&self) -> Result<()> {
+        let files = [
+            ("--nand-changes", self.nand_changes),
+            ("--syscon-state", self.syscon_state),
+        ];
+        for (option, file) in files {
+            if let Some(file) = file
+                && self.states.has_load()
+                && fs::exists(file)?
+            {
+                let reason = "because the state already has this data";
+                return Err(format!("{file}: {option} needs a new file, {reason}").into());
+            }
+        }
+        Ok(())
     }
 
     /// Gives the kept data to the machine. The run writes the files again at its end.
@@ -230,6 +274,11 @@ impl<'a> Request<'a> {
         }
         Ok(code)
     }
+}
+
+/// The number of the frame after this step. The first frame of the machine has the number 1.
+fn frame(step: u64) -> u64 {
+    step / STEPS_PER_FRAME + 1
 }
 
 /// Returns the buttons that the user pressed during this frame.
