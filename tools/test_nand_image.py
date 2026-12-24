@@ -1,0 +1,160 @@
+#!/usr/bin/env python3
+"""Tests for nand_image.py. The IPL and all files are invented."""
+import contextlib
+import io
+import os
+import struct
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import ipl_image
+import nand_image as tool
+
+RAW_PAGE = 528
+RAW_BLOCK = 32 * RAW_PAGE
+IPL = (bytes(0x60) + struct.pack("<I", 1) + bytes(4096 - 0x64)) * 5
+FILES = {"kd/pspbtcnf.txt": b"list", "kd/invented_module.prx": bytes(range(256)) * 100}
+
+
+def sector(image, number):
+    """Read a logical sector. The flash area has 480 of 496 blocks in each segment."""
+    block, page = divmod(number, 32)
+    at = (64 + block // 480 * 496 + block % 480) * RAW_BLOCK + page * RAW_PAGE
+    return image[at:at + 512]
+
+
+def partition(table, number):
+    kind, first, count = struct.unpack_from("<4xB3xII", table, 0x1BE + number * 16)
+    return kind, first, count
+
+
+class ImageTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.image = tool.make_image(IPL, FILES)
+
+    def test_the_blocks_before_the_flash_area_are_from_the_ipl_tool(self):
+        only_ipl = ipl_image.make_image(IPL)
+        self.assertEqual(len(self.image), len(only_ipl))
+        self.assertEqual(self.image[:64 * RAW_BLOCK], only_ipl[:64 * RAW_BLOCK])
+
+    def test_each_page_has_the_logical_number_of_its_block(self):
+        for block, number in ((64, 0), (64 + 479, 479), (64 + 496, 480), (64 + 3 * 496 + 479, 1919)):
+            for page in (0, 31):
+                at = block * RAW_BLOCK + page * RAW_PAGE + 512
+                spare = self.image[at:at + 16]
+                self.assertEqual(spare[:12], b"\xff" * 4 + b"\0\xff" + struct.pack(">H", number)
+                                 + b"\xff" * 4)
+                ecc, = struct.unpack_from("<H", spare, 12)
+                self.assertEqual(ecc, 0xF000 | ipl_image.spare_ecc(spare[4:12]))
+                self.assertEqual(spare[14:], b"\xff\xff")
+
+    def test_the_last_16_blocks_of_each_segment_are_empty(self):
+        for segment in range(4):
+            start = (64 + segment * 496 + 480) * RAW_BLOCK
+            self.assertEqual(self.image[start:start + 16 * RAW_BLOCK], b"\xff" * (16 * RAW_BLOCK))
+
+    def test_the_partition_table_leads_to_flash0_and_flash1(self):
+        table = sector(self.image, 0)
+        self.assertEqual(table[510:], b"\x55\xaa")
+        self.assertEqual(partition(table, 0), (5, 2 * 32, 0x77E * 32))
+        self.assertEqual(partition(table, 1), (0, 0, 0))
+        first = sector(self.image, 2 * 32)
+        self.assertEqual(first[510:], b"\x55\xaa")
+        self.assertEqual(partition(first, 0), (1, 32, 0x5FF * 32))
+        self.assertEqual(partition(first, 1), (5, 0x600 * 32, 0x100 * 32))
+        second = sector(self.image, 0x602 * 32)
+        self.assertEqual(second[510:], b"\x55\xaa")
+        self.assertEqual(partition(second, 0), (1, 32, 0xFF * 32))
+        self.assertEqual(partition(second, 1), (0, 0, 0))
+
+    def test_flash0_is_a_fat_partition_and_flash1_is_empty(self):
+        boot = sector(self.image, 3 * 32)
+        self.assertEqual(boot[54:62], b"FAT12   ")
+        self.assertEqual(struct.unpack_from("<I", boot, 28), (3 * 32,))
+        self.assertEqual(sector(self.image, 0x603 * 32), b"\xff" * 512)
+
+
+class ReadTest(unittest.TestCase):
+    def setUp(self):
+        self.image = bytearray(tool.make_image(IPL, FILES))
+
+    def test_reads_the_ipl_and_the_files_back(self):
+        self.assertEqual(tool.read_image(self.image, len(IPL)), (IPL, FILES))
+
+    def test_follows_the_logical_numbers_and_not_the_sequence(self):
+        first, last = 64 * RAW_BLOCK, (64 + 495) * RAW_BLOCK
+        moved = self.image[first:first + RAW_BLOCK]
+        self.image[first:first + RAW_BLOCK] = b"\xff" * RAW_BLOCK
+        self.image[last:last + RAW_BLOCK] = moved
+        self.assertEqual(tool.read_image(self.image, len(IPL))[1], FILES)
+
+    def test_an_incorrect_spare_ecc_is_an_error(self):
+        self.image[64 * RAW_BLOCK + 512 + 12] ^= 1
+        with self.assertRaisesRegex(ipl_image.ImageError, "ECC"):
+            tool.read_image(self.image, len(IPL))
+
+    def test_an_absent_logical_block_is_an_error(self):
+        self.image[70 * RAW_BLOCK:71 * RAW_BLOCK] = b"\xff" * RAW_BLOCK
+        with self.assertRaisesRegex(ipl_image.ImageError, "logical block 6"):
+            tool.read_image(self.image, len(IPL))
+
+
+class CommandTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.dir = Path(folder.name)
+        self.root = self.dir / "firmware"
+        self.root.mkdir()
+        (self.dir / "ipl.bin").write_bytes(IPL)
+        for name, content in FILES.items():
+            path = self.dir / "flash0" / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(content)
+        environment = mock.patch.dict(os.environ, {"PSP_FIRMWARE_DIR": str(self.root)})
+        environment.start()
+        self.addCleanup(environment.stop)
+
+    def run_tool(self, out):
+        self.text = io.StringIO()
+        with contextlib.redirect_stdout(self.text), contextlib.redirect_stderr(self.text):
+            return tool.main([str(self.dir / "ipl.bin"), str(self.dir / "flash0"), str(out)])
+
+    def test_writes_the_image_and_compares_it(self):
+        out = self.root / "nand/full.bin"
+        self.assertEqual(self.run_tool(out), 0)
+        self.assertEqual(out.read_bytes(), tool.make_image(IPL, FILES))
+        self.assertIn("compared 2 files", self.text.getvalue())
+
+    def test_reports_a_file_that_is_different_after_the_read(self):
+        changed = {**FILES, "kd/pspbtcnf.txt": b"lost"}
+        with mock.patch.object(tool, "read_image", return_value=(IPL, changed)):
+            self.assertEqual(self.run_tool(self.root / "nand/full.bin"), 1)
+        self.assertIn("kd/pspbtcnf.txt", self.text.getvalue())
+
+    def test_does_not_write_over_a_file_or_outside_the_nand_folder(self):
+        old = self.root / "nand/old.bin"
+        old.parent.mkdir()
+        old.write_bytes(b"old")
+        self.assertEqual(self.run_tool(old), 1)
+        self.assertEqual(old.read_bytes(), b"old")
+        self.assertEqual(self.run_tool(self.dir / "x.bin"), 1)
+        self.assertFalse((self.dir / "x.bin").exists())
+
+    def test_an_absent_or_empty_folder_writes_nothing(self):
+        out = self.root / "nand/a.bin"
+        (self.dir / "empty").mkdir()
+        for folder in ("absent", "empty"):
+            with contextlib.redirect_stderr(io.StringIO()):
+                arguments = [str(self.dir / "ipl.bin"), str(self.dir / folder), str(out)]
+                self.assertEqual(tool.main(arguments), 1)
+            self.assertFalse(out.exists())
+
+
+if __name__ == "__main__":
+    unittest.main()
