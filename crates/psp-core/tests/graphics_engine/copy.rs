@@ -49,7 +49,7 @@ fn a_copy_moves_pixels_of_32_bits() {
 fn a_copy_moves_pixels_of_16_bits() {
     let mut bench = Bench::new();
     let pixels: Vec<u32> = (0..12)
-        .map(|index| (index * 2 + 1) << 16 | index * 2)
+        .map(|index| ((index * 2 + 1) << 16) | (index * 2))
         .collect();
     bench.store(SOURCE, &pixels);
     bench.run(&list(SOURCE, TARGET, PIXELS_16)).unwrap();

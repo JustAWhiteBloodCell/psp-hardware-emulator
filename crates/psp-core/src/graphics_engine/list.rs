@@ -2,6 +2,7 @@
 
 use super::{
     command::{self, Command},
+    copy,
     drawing::Drawing,
     state::State,
     unsupported,
@@ -117,16 +118,35 @@ impl List {
                 causes = END_CAUSE;
                 self.is_running = false;
             }
-            command::DRAW_PRIMITIVE if command.count() != 0 => {
-                drawing.draw(command, &mut self.addresses, state, memory)?;
-            }
-            command::TEST_BOX if command.count() == 0 => self.skips_jump = false,
             _ if command.is_state() => {}
             _ if state.set_matrix(command)? => {}
-            _ => check_nothing_to_draw(command)?,
+            _ => self.work(command, state, drawing, memory)?,
         }
         self.address = next;
         Ok(causes)
+    }
+
+    /// The commands that read or write more than the state.
+    fn work(
+        &mut self,
+        command: Command,
+        state: &State,
+        drawing: &mut Drawing,
+        memory: &mut Memory,
+    ) -> Result<(), Fault> {
+        match command.number() {
+            command::DRAW_PRIMITIVE | command::LOAD_PALETTE if command.count() == 0 => {}
+            command::TEST_BOX if command.count() == 0 => self.skips_jump = false,
+            command::DRAW_PRIMITIVE => {
+                drawing.draw(command, &mut self.addresses, state, memory)?;
+            }
+            command::START_COPY => {
+                drawing.write_back(memory)?;
+                copy::run(command, &state.copy(), memory)?;
+            }
+            _ => return Err(refuse(command)),
+        }
+        Ok(())
     }
 
     fn resolve(&self, argument: u32, state: &State) -> u32 {
@@ -162,16 +182,12 @@ impl List {
     }
 }
 
-/// The other commands that draw or copy are faults.
-fn check_nothing_to_draw(command: Command) -> Result<(), Fault> {
+fn refuse(command: Command) -> Fault {
     let what = match command.number() {
-        command::DRAW_PRIMITIVE => return Ok(()),
-        command::LOAD_PALETTE if command.count() == 0 => return Ok(()),
         command::DRAW_BEZIER | command::DRAW_SPLINE | command::DRAW_VERTEX => "the draw command",
         command::TEST_BOX => "the box command",
         command::LOAD_PALETTE => "the palette command",
-        command::START_COPY => "the copy command",
         _ => "the unknown command",
     };
-    Err(unsupported(what, command.0))
+    unsupported(what, command.0)
 }

@@ -235,7 +235,9 @@ The pixel formats are RGB565, RGBA5551, RGBA4444 and RGBA8888, from 0 to 3. `doc
 
 The color buffer and the depth buffer are always in the graphics memory. The GE uses bits 4 to 20 of their address and bits 2 to 10 of their stride. `documented` [5] For a copy, it uses bits 3 to 10 of the stride. `documented` [5]
 
-Source [5] writes that a stride of more than 1024 in a copy operates as 0.
+### Copy
+
+A copy moves the lines from top to bottom. `documented` [5] Source [5] writes that a stride of more than 1024 operates as 0, and that a copy continues at the start of the graphics memory after its end.
 
 ### Blending
 
@@ -300,9 +302,10 @@ The modules are in `crates/psp-core/src/graphics_engine`.
 - `state` keeps the last command of each number. Its functions give the values of each command to a renderer. It does not draw.
 - `vertices.rs` decodes the vertices. It knows only through mode, with or without indices of 8 or 16 bits.
 - `vertex_layout.rs` finds the parts of a vertex.
+- `copy.rs` copies rectangles. It does not use the renderer.
 - `drawing.rs` gives the work to the renderer. See [Renderer](#renderer).
 
-These commands stop the machine: `0x05` to `0x07`, `0xC4`, `0xEA` and `0xF7`. Command `0x04` also stops it if there is no renderer. Commands `0x04`, `0x07` and `0xC4` continue if their number of items is 0, because there is nothing to do.
+These commands stop the machine: `0x05` to `0x07`, `0xC4` and `0xF7`. Command `0x04` also stops it if there is no renderer. Commands `0x04`, `0x07` and `0xC4` continue if their number of items is 0, because there is nothing to do.
 
 - A list takes no time. It runs to its end or to the stall address during the write to the register. This is a `guess`.
 - A signal or finish command sets its cause immediately. This is a `guess`.
@@ -317,6 +320,7 @@ These commands stop the machine: `0x05` to `0x07`, `0xC4`, `0xEA` and `0xF7`. Co
 - A vertex without a color has the ambient color of the material. This is a `guess`.
 - A draw with a texture but without texture coordinates is a fault, because we do not know the result. In clear mode, the texture has no effect.
 - A vertex address must be a multiple of the largest element of the vertex. A different address is a fault.
+- These copies are faults: a stride of more than 1024, an area outside the memory, and a line that changes pixels of its own source before it reads them.
 - The commands of one vertex (`0xF0` to `0xF9`) have no functions in the state yet.
 
 ### Renderer
@@ -324,7 +328,7 @@ These commands stop the machine: `0x05` to `0x07`, `0xC4`, `0xEA` and `0xF7`. Co
 `renderer.rs` has the trait `Renderer`. A renderer draws with the state, and it does not read commands. The machine has no renderer yet. The tests use one that only keeps a record of its calls.
 
 - `draw` receives a primitive, its decoded vertices, the state and the memory. The renderer reads the buffers and textures from the memory.
-- `write_back` writes the changed buffers to the memory. The engine calls it one time when a list ends or stalls, if there was a draw.
+- `write_back` writes the changed buffers to the memory. The engine calls it when a list ends or stalls, and before a copy, if there was a draw.
 - The CPU can change the memory after `write_back`. Thus the renderer must read the buffers again at the next draw.
 
 The CPU does not run during a list. Thus the CPU and the scanout always see complete pixels in the memory.
@@ -333,9 +337,9 @@ A texture can use pixels that an earlier draw in the same list changed. The engi
 
 ## Open questions
 
+- **How does a copy move a line onto itself?** Copy a line with known pixels one pixel to the right, and read it.
 - **Which color does a vertex without a color have?** Draw a point in through mode with different colors of the material.
 - **What does a texture do without texture coordinates?** Draw a rectangle with a texture and a vertex type without coordinates.
-
 - **What does a reset change?** Write the commands and the matrices, reset the GE, and read them.
 - **What is the difference between `0x1D400300` and `0x1D400304`?** Read both with enabled and disabled causes.
 - **Which errors set bit 3 of the causes?** Run a third nested call, a return without a call and an unknown command.
