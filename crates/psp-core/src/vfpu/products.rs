@@ -5,7 +5,7 @@
 use super::{
     Unknown, Vfpu,
     dot::dot,
-    prefix::{Constant, Prefixes},
+    prefix::Constant,
     register::{Matrix, Size, Vector},
 };
 use crate::fpu::float::SIGN;
@@ -27,10 +27,7 @@ impl Vfpu {
         let last = order.lanes() - 1;
         let mut results = [None; 4];
         for (lane, line) in matrix.lines().enumerate() {
-            let mut step = Prefixes::default();
-            if lane == last {
-                step = prefixes;
-            }
+            let mut step = prefixes.only_if(lane == last);
             if size.lanes() < order.lanes() {
                 step.t = step.t.with_constant(1 << last, Constant::One);
             }

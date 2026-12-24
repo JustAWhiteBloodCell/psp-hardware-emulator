@@ -96,3 +96,76 @@ fn vcmov_of_a_short_vector_with_the_prefix_t_or_d_stops() {
         assert!(stops(&mut vfpu, VCMOVT | PAIR | 4 << 8), "{prefix:#x}");
     }
 }
+
+/// The last column of the result with these prefixes. The other columns must be the same as
+/// without prefixes.
+fn last_column(instruction: u32, prefixes: [u32; 3]) -> [u32; 4] {
+    let normal = recorded(instruction, 0, NONE);
+    let changed = recorded(instruction, 0, prefixes);
+    assert_eq!(changed[..3], normal[..3], "{prefixes:x?}");
+    changed[3]
+}
+
+#[test]
+fn only_the_last_number_of_vmmul_uses_the_prefixes() {
+    const VMMUL: u32 = 0xF004_A088;
+    let [x, y, z] = [0x3928_92A8, 0x3AC0_FC19, 0xBD5C_F52C];
+    for (prefixes, last) in [
+        (NONE, 0x3C0F_D720),
+        ([NEGATIVE_Y, 0xE4, 0], 0x3C0F_D764),
+        ([REVERSED, 0xE4, 0], 0x3C97_9DA8),
+        ([0xE4, NEGATIVE_Y, 0], 0x3C0F_D764),
+        ([0xE4, REVERSED, 0], 0x3C97_9DA8),
+        ([0xE4, 0xE4, 0x100], BEFORE[3]),
+        ([0xE4, 0xE4, 0xE00], 0x3C0F_D720),
+    ] {
+        let column = last_column(VMMUL, prefixes);
+        assert_eq!(column, [x, y, z, last], "{prefixes:x?}");
+    }
+}
+
+#[test]
+fn only_the_last_column_of_vmscl_uses_the_prefixes() {
+    const VMSCL: u32 = 0xF204_8088;
+    let [x, y, z, w] = [0x3718_CA68, 0x3940_2E96, 0x357C_5FAC, 0xB686_BAA8];
+    for (prefixes, expected) in [
+        (NONE, [x, y, z, w]),
+        ([NEGATIVE_Y, 0xE4, 0], [x, y | SIGN, z, w]),
+        ([REVERSED, 0xE4, 0], [w, z, y, x]),
+        ([0xE4, NEGATIVE_Y, 0], [x, y | SIGN, z, w]),
+        ([0xE4, REVERSED, 0], [x, y, z, w]),
+        ([0xE4, 0xE4, 0x200], [x, BEFORE[1], z, w]),
+        ([0xE4, 0xE4, 0x040], [x, y, z, 0]),
+    ] {
+        let column = last_column(VMSCL, prefixes);
+        assert_eq!(column, expected, "{prefixes:x?}");
+    }
+}
+
+#[test]
+fn only_the_last_column_of_vmmov_uses_the_prefixes() {
+    let [x, y, z, w] = [0xBDBB_7D92, 0xBFEB_D3F1, 0xBC1A_D845, 0x3D25_53BC];
+    for (prefixes, expected) in [
+        ([NEGATIVE_Y, 0xE4, 0], [x, y ^ SIGN, z, w]),
+        ([REVERSED, 0xE4, 0], [w, z, y, x]),
+        ([0xE4, REVERSED, 0], [x, y, z, w]),
+        ([0xE4, 0xE4, 0x800], [x, y, z, BEFORE[3]]),
+        ([0xE4, 0xE4, 0x001], [0, y, z, w]),
+    ] {
+        let column = last_column(vmmov(QUAD, 8, 0), prefixes);
+        assert_eq!(column, expected, "{prefixes:x?}");
+    }
+}
+
+#[test]
+fn only_the_last_column_of_vmidt_uses_the_prefixes() {
+    const VMIDT: u32 = 0xF383_8088;
+    for (prefixes, expected) in [
+        ([NEGATIVE_Y, 0xE4, 0], [0, SIGN, 0, ONE]),
+        ([REVERSED, 0xE4, 0], [0, 0, 0, ONE]),
+        ([0xE4, NEGATIVE_Y, 0], [0, 0, 0, ONE]),
+        ([0xE4, 0xE4, 0x800], [0, 0, 0, BEFORE[3]]),
+    ] {
+        assert_eq!(last_column(VMIDT, prefixes), expected, "{prefixes:x?}");
+    }
+}

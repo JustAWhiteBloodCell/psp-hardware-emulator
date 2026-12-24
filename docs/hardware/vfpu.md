@@ -116,7 +116,7 @@ If bit 30 of Status is 0, each instruction of the VFPU gives exception 11, and b
 
 These cases stop the machine, because we do not know the result:
 
-- `vmmov`, `vmfvc` or `vmtvc` with a prefix that has an effect.
+- `vmfvc` or `vmtvc` with a prefix that has an effect. For `vmmov`, see [Prefixes of matrices](#prefixes-of-matrices).
 - `vmtvc` to a prefix register.
 - `vmmov` between two matrices that have common registers, but are not the same. The assembler refuses it, and [2] says that the result is not correct.
 
@@ -333,7 +333,20 @@ A vector gets the first number in its last lane. As for the other [instructions 
 
 In the instruction word of `vmmul`, bit 5 of the number of S is inverted. Thus the lines of the number are the rows of S. `documented` [3] The number of S for `vtfm` has no inverted bit, so the lines of the number `M000` are the columns in the register file. Each lane of the result is the [dot product](#dot-product) of one line and T. `documented` [1]
 
-`vmmul`, `vmscl`, `vmidt`, `vmzero`, `vmone` and `vmmov` with a prefix that has an effect stop the machine. The recordings of [1] show only the first line of the result, and this line does not use the prefix. We do not know if a different line uses it. `vmmul` also stops if the result has a register of an operand. `vmscl` permits this only if S and the result are the same matrix.
+`vmmul` stops the machine if the result has a register of an operand. `vmscl` permits this only if S and the result are the same matrix.
+
+### Prefixes of matrices
+
+A matrix instruction calculates one line after the other. Only the last step uses the prefixes. `verified` for the size "quad": PSP-1001, VFPU recorder. The recordings of [1] agree, because their first line does not use the prefix.
+
+| Instruction | Part of the result that uses the prefixes | Effect |
+|---|---|---|
+| `vmmul.q` | The last number of the last line | As for a `vdot.q` of the last row of S and the last line of T. The first lane of the prefix D operates on the result |
+| `vmscl.q` | The last line | As for `vscl.q` |
+| `vmmov.q` | The last line | As for `vmov.q`. T has no effect |
+| `vmidt.q` | The last line | As for `vidt.q`. T has no effect |
+
+For the smaller sizes, and for `vmzero` and `vmone`, a prefix that has an effect stops the machine. We have no recorded result for them.
 
 ### Transforms
 
@@ -359,11 +372,10 @@ Each question needs a test program on a console. The [VFPU recorder](../../tools
 - What are the contents of the registers after a reset? Read them in the first instructions of an IPL.
 - Which bits of register 132 can a program write, and what is its function? Write `0xFFFFFFFF` and read it.
 - Which bits of register 131 exist? Write `0xFFFFFFFF` and read it.
-- Which prefixes does `vmmov` use, and for which column?
 - Which value does `lvl.q` write to the FPU register on a PSP-1000? Use `mtc1` with a known value directly before it.
 - What do `lv.q` and `sv.q` do if bit 1 of the offset is 1?
 
-- Which line, if any, uses the prefixes of `vmmul`, `vmscl`, `vmidt` and `vmmov`? Use a prefix D that prevents the write of one lane.
+- Do `vmzero`, `vmone` and the matrices of a smaller size also use the prefixes only for the last step? Use a prefix D that prevents the write of one lane.
 - Which steps of `vcrsp` and `vqmul` use the prefixes S and T, and what is their fixed part?
 - Does `vadd` round in all cases as we do? Record the results for operands with a large difference between the exponents.
 - Do `vcmovt` and `vcmovf` of a pair or triple use the prefixes T and D as a quad does?

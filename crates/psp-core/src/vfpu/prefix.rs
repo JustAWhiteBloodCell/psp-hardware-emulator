@@ -179,6 +179,12 @@ impl Default for Prefixes {
 }
 
 impl Prefixes {
+    /// Only one step of some instructions uses the prefixes.
+    /// See docs/hardware/vfpu.md#instructions-with-more-than-one-step.
+    pub fn only_if(self, uses_prefixes: bool) -> Self {
+        if uses_prefixes { self } else { Self::default() }
+    }
+
     /// The operands for `dot`, which uses four lanes for each size. A lane without a value is 0.
     /// See docs/hardware/vfpu.md#lanes-outside-the-vector.
     pub fn select_for_dot(

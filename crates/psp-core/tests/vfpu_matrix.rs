@@ -235,12 +235,18 @@ fn an_overlap_with_an_unknown_result_stops_the_machine() {
 #[test]
 fn a_prefix_with_an_unknown_effect_stops_the_machine() {
     let prefixes = [vpfxs(0x1B), vpfxt(0x1B), vpfxd(1)];
-    for opcode in [VMMUL, VMSCL, VMIDT, VMZERO, VMONE] {
+    for opcode in [
+        VMMUL | TRIPLE,
+        VMSCL | TRIPLE,
+        VMIDT | TRIPLE,
+        VMZERO | QUAD,
+        VMONE | QUAD,
+    ] {
         for prefix in prefixes {
             let mut vfpu = numbered();
             run(&mut vfpu, &[prefix]);
             let registers = if opcode < VMIDT { M100 | M200 } else { 0 };
-            let instruction = opcode | QUAD | registers;
+            let instruction = opcode | registers;
             assert!(stops(&mut vfpu, instruction), "{instruction:#010x}");
         }
     }

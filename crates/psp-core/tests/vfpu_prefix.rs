@@ -104,10 +104,10 @@ fn moves_and_waits_do_not_use_the_prefixes() {
 }
 
 #[test]
-fn a_matrix_move_with_a_prefix_stops() {
+fn a_move_of_a_small_matrix_with_a_prefix_stops() {
     let mut vfpu = numbered();
     run(&mut vfpu, &[vpfxs(0x4E)]);
-    assert!(stops(&mut vfpu, vmmov(QUAD, 0, 4)));
+    assert!(stops(&mut vfpu, vmmov(TRIPLE, 0, 4)));
 }
 
 #[test]
