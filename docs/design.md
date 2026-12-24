@@ -63,6 +63,7 @@ The renderer is in `crates/psp/src/renderer`. It is not complete, and the progra
 - The GPU of the host draws the graphics of the PSP. The owner selected this on 2026-12-24. There is no software renderer, so a picture can be a little different on each host.
 - `psp-core` processes the display lists and keeps the state of the graphics engine. It does not use the GPU. The renderer is in `crates/psp`, and `psp-core` gives it the drawing work through an interface.
 - `crates/gpu` is a small separate crate with the few necessary `unsafe` calls. The owner selected this on 2026-12-24. The safe interface of `sdl3` 0.24 cannot read pixels back from the GPU, and it cannot set the stencil reference. We keep SDL3 and add no dependency.
+- The shaders on the GPU calculate the transformation and the light. The owner decided on 2026-12-24 that GPU acceleration has priority. We accept that only tests with a GPU can examine these calculations, so they have a [stricter rule](testing.md#calculations-on-the-gpu). `psp-core` decodes the vertices and gives them to the renderer in model coordinates, together with the matrices, the lights and the material.
 - `glslc` compiles the shaders. The owner permitted this developer tool on 2026-12-24. We commit the GLSL source and the SPIR-V result, so a user does not need `glslc`.
 - The controller and the menu bar are not started.
 - The CPU is a simple interpreter. We measure before we make it faster.

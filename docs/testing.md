@@ -41,6 +41,16 @@ Keep regression tests permanently. If new evidence shows that a test is wrong, c
 
 Tiers 0, 1 and 2 must pass on a new clone. The computer must have Rust, the SDL3 development files and the software Vulkan driver of Mesa. The tests of `crates/gpu` use this driver without a display, so each computer uses the same type of GPU. See [README.md](../README.md#build). Only tier 0 and the firmware inventory exist now. The other tiers are the design for the Rust phase.
 
+## Calculations on the GPU
+
+This rule is for the transformation and the light, which only the shaders calculate. See [design.md](design.md#decisions). This part of the renderer does not exist yet.
+
+- The tests have a small reference in Rust. It calculates the same result on the CPU. It is only test code, and not a second renderer.
+- Write the reference from the formulas in [graphics-engine.md](hardware/graphics-engine.md), and not from the shader. Then one error does not get into both.
+- A test draws with the software Vulkan driver, downloads the pixels and compares them with the reference.
+- Each comparison has a tolerance. The page gives the reason for it.
+- Include unusual values: W of 0 or less, vertices behind the camera, very large coordinates and a scale of 0. Examine all types of light.
+
 ## Tier 2: guest programs
 
 - We write these programs and build them with pspdev. The source is adjacent to the binary.
