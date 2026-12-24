@@ -66,6 +66,11 @@ for magic in CISO MComprHD; do
     expect 1 "guard: renamed $magic disc image" "$here/guard.sh"
     git rm -q -f "innocent name.dat"
 done
+printf PSPNANDC >"innocent name.dat"
+git add "innocent name.dat"
+expect 1 "guard: renamed NAND changes" "$here/guard.sh"
+git rm -q -f "innocent name.dat"
+expect 0 "gitignore: ignores NAND changes" git -C "$here/.." check-ignore -q firmware/nand/test.changes
 mkdir firmware
 echo x >firmware/keys.txt
 git add -f firmware/keys.txt

@@ -1,11 +1,13 @@
 //! The NAND and its controller. See docs/hardware/nand.md.
 
+mod changes;
 mod controller;
 mod image;
 
 use crate::{address::PhysAddr, bus::Bus, device::Device, fault::Fault, memory::Memory};
+pub use changes::ChangedPage;
 use controller::Controller;
-pub use image::{IMAGE_SIZE, NandImage, PAGE_SIZE};
+pub use image::{IMAGE_SIZE, NandImage, PAGE_SIZE, PAGES};
 use std::{cell::RefCell, rc::Rc};
 
 const REGISTERS: PhysAddr = PhysAddr(0x1D10_1000);
@@ -18,12 +20,28 @@ const PAGE_ECC: u32 = 0x800;
 const SPARE: u32 = 0x900;
 const SPARE_END: u32 = 0x90C;
 
+/// The handle of the machine to the contents of the chip.
+pub struct Nand(Rc<RefCell<Controller>>);
+
+impl Nand {
+    /// The pages that are different from the image at the start, in the sequence of their numbers.
+    pub fn changes(&self) -> Vec<ChangedPage> {
+        self.0.borrow().image.changes()
+    }
+
+    /// Continues with the changes of an earlier run. Do this before the first step.
+    pub fn apply(&self, changes: &[ChangedPage]) {
+        self.0.borrow_mut().image.apply(changes);
+    }
+}
+
 /// Put the registers and the buffers of the controller on the bus.
-pub fn attach(image: NandImage, bus: &mut Bus) {
+pub fn attach(image: NandImage, bus: &mut Bus) -> Nand {
     let controller = Rc::new(RefCell::new(Controller::new(image)));
     let buffers = Box::new(Buffers(controller.clone()));
-    bus.attach(REGISTERS, REGISTERS_SIZE, Box::new(controller));
+    bus.attach(REGISTERS, REGISTERS_SIZE, Box::new(controller.clone()));
     bus.attach(BUFFERS, BUFFERS_SIZE, buffers);
+    Nand(controller)
 }
 
 /// A read fills the buffers, and a write uses them.

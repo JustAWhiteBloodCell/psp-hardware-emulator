@@ -67,6 +67,8 @@ Add `--pictures FOLDER 60` to write one picture for each 60 frames, for example 
 
 Add `--press circle 440 449` to press a button in these frames, with or without a window. You can use the option more than one time. The names are `up`, `right`, `down`, `left`, `triangle`, `circle`, `cross`, `square`, `select`, `start`, `l`, `r`, `home`, `volume-up`, `volume-down`, `display` and `sound`. The same options give the same run, if you press nothing in the window.
 
+Add `--nand-changes firmware/nand/NAME.changes` to keep the changes to the NAND for the next run, for example the settings. The image does not change. See [NAND changes](docs/formats/nand-changes.md).
+
 Add `--accept-certificates` to let KIRK accept each certificate of the console and not examine it. No console does this. See [KIRK](docs/hardware/kirk.md#emulation).
 
 ### Buttons

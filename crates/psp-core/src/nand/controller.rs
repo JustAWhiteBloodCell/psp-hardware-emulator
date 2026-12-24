@@ -45,7 +45,7 @@ const CHIP_ID: [u32; 2] = [0xEC, 0x75];
 
 /// Each operation ends immediately.
 pub struct Controller {
-    image: NandImage,
+    pub image: NandImage,
     /// The page buffer, the page ECC and the spare buffer.
     pub page: [u8; PAGE_SIZE],
     control: u32,

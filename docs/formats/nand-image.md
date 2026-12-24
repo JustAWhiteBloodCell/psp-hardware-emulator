@@ -4,6 +4,8 @@ This page gives the data that is necessary to make a NAND image for the PSP-1001
 
 The emulator can also use a dump from a real console. Then a builder is not necessary.
 
+The emulator does not write to the image. A separate file can keep the [changes](nand-changes.md).
+
 ## Parts
 
 | Part | Blocks | Source | Status |

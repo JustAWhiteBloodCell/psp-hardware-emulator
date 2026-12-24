@@ -337,3 +337,48 @@ fn boot_accepts_each_certificate_only_with_the_option() {
         assert!(text.contains(warning), "{text}");
     }
 }
+
+/// Writes the empty page buffer to page 0, but the first word is 0x59.
+const WRITE_NAND: [u32; 9] = [
+    0x3C08_BD10, // lui t0, 0xBD10
+    0x3C09_BFF0, // lui t1, 0xBFF0
+    0x240A_0059, // li t2, 0x59
+    0xAD2A_0000, // sw t2, 0(t1), the page buffer
+    0x240A_0081, // li t2, 0x81
+    0xAD0A_1004, // sw t2, 0x1004(t0), no write protection
+    0x240A_0303, // li t2, 0x303
+    0xAD0A_1024, // sw t2, 0x1024(t0), the write
+    0x4FFF_FFFF, // stop
+];
+
+/// Sends the first byte of page 0 as debug text.
+const READ_NAND: [u32; 11] = [
+    0x3C08_BD10, // lui t0, 0xBD10
+    0x3C09_BFF0, // lui t1, 0xBFF0
+    0x240A_0301, // li t2, 0x301
+    0xAD0A_1024, // sw t2, 0x1024(t0), the read
+    0x8D2B_0000, // lw t3, 0(t1)
+    0x3C08_BE4C, // lui t0, 0xBE4C
+    0xAD0A_0030, // sw t2, 0x30(t0), the UART
+    0x316B_00FF, // andi t3, t3, 0xFF
+    0xAD0B_0000, // sw t3, 0(t0)
+    0x1000_FFFF, // wait
+    0,
+];
+
+/// The first run writes to the NAND and stops with an error.
+#[test]
+fn boot_keeps_the_nand_changes_for_the_next_run() {
+    let file = env::temp_dir().join(format!("psp-nand-changes-{}", std::process::id()));
+    let options = ["--nand-changes", file.to_str().unwrap()];
+    let first = boot_with("nand-1", &WRITE_NAND, "20", &options);
+    let second = boot_with("nand-2", &READ_NAND, "20", &options);
+    let alone = boot_with("nand-3", &READ_NAND, "20", &[]);
+    fs::remove_file(file).unwrap();
+    let text = String::from_utf8_lossy(&first.stderr);
+    assert!(text.contains("0x4fffffff"), "{text}");
+    let text = String::from_utf8_lossy(&second.stderr);
+    assert!(second.status.success(), "{text}");
+    assert_eq!(second.stdout[..2], *b"Y\n");
+    assert_eq!(alone.stdout[..2], [0xFF, b'\n']);
+}

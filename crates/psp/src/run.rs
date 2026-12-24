@@ -1,6 +1,9 @@
 //! Runs the machine and shows what it did.
 
-use crate::{boot, graphics, ppm, presses::Presses, series::Series, window::Window};
+use crate::{
+    boot, graphics, nand_changes::NandChanges, ppm, presses::Presses, series::Series,
+    window::Window,
+};
 use psp_core::{
     buttons::Buttons,
     graphics_engine::Stalls,
@@ -29,6 +32,8 @@ pub struct Request<'a> {
     picture: Option<&'a str>,
     /// The folder and the number of frames for each picture.
     pictures: Option<(&'a str, NonZeroU64)>,
+    /// The file that keeps the changes to the NAND.
+    nand_changes: Option<&'a str>,
     presses: Presses,
     has_window: bool,
     accepts_each_certificate: bool,
@@ -46,6 +51,7 @@ impl<'a> Request<'a> {
             steps,
             picture: None,
             pictures: None,
+            nand_changes: None,
             presses: Presses::default(),
             has_window: false,
             accepts_each_certificate: false,
@@ -74,6 +80,10 @@ impl<'a> Request<'a> {
                     .map_err(|error| format!("FRAMES is {frames}: {error}"))?;
                 self.pictures = Some((folder, interval));
             }
+            "--nand-changes" => {
+                let file = values.next().ok_or("--nand-changes needs a file")?;
+                self.nand_changes = Some(file);
+            }
             "--press" => {
                 let (Some(button), Some(first), Some(last)) =
                     (values.next(), values.next(), values.next())
@@ -97,6 +107,11 @@ impl<'a> Request<'a> {
             self.accepts_each_certificate,
             graphics::engine(self.stalls),
         )?;
+        let open = |file| NandChanges::open(file, self.files[1]);
+        let nand_changes = self.nand_changes.map(open).transpose()?;
+        if let Some(changes) = &nand_changes {
+            machine.nand.apply(changes.pages());
+        }
         let mut window = self.has_window.then(Window::open).transpose()?;
         let mut series = self
             .pictures
@@ -115,7 +130,12 @@ impl<'a> Request<'a> {
             machine.set_buttons(self.presses.join(frame, buttons));
             Ok(flow)
         });
-        let code = self.report(&mut machine, result)?;
+        // Do this first, because the report can fail and the window can stay open.
+        let kept = match &nand_changes {
+            Some(changes) => changes.save(&machine.nand.changes()),
+            None => Ok(()),
+        };
+        let code = self.report(&mut machine, result, kept)?;
         if let Some(series) = &series {
             println!("{series}");
         }
@@ -125,7 +145,12 @@ impl<'a> Request<'a> {
         Ok(code)
     }
 
-    fn report(&self, machine: &mut Machine, result: Result<String>) -> Result<ExitCode> {
+    fn report(
+        &self,
+        machine: &mut Machine,
+        result: Result<String>,
+        kept: Result<()>,
+    ) -> Result<ExitCode> {
         show_debug_text(&machine.take_debug_text())?;
         for warning in machine.warnings() {
             eprintln!("warning: {warning}");
@@ -135,7 +160,7 @@ impl<'a> Request<'a> {
             None => Ok(()),
         };
         let mut code = ExitCode::SUCCESS;
-        for part in [result.map(|text| println!("{text}")), saved] {
+        for part in [result.map(|text| println!("{text}")), saved, kept] {
             if let Err(error) = part {
                 eprintln!("{error}");
                 code = ExitCode::FAILURE;

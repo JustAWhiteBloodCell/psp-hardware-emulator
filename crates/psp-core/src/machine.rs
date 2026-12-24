@@ -32,7 +32,7 @@ use crate::{
     memory_controller::MemoryController,
     memory_protection::MemoryProtection,
     memory_stick::MemoryStick,
-    nand::{self, NandImage},
+    nand::{self, Nand, NandImage},
     processor::Processor,
     pwm::Pwm,
     scanout::Scanout,
@@ -68,6 +68,7 @@ pub struct Machine {
     pub cpu: Cpu,
     pub media_engine: MediaEngine,
     pub bus: Bus,
+    pub nand: Nand,
     system_registers: Rc<RefCell<SystemRegisters>>,
     interrupt_controller: Rc<RefCell<InterruptController>>,
     syscon: Rc<RefCell<syscon::Port>>,
@@ -88,9 +89,11 @@ impl Machine {
         let system_registers = shared(SystemRegisters::new(CHIP_VERSION));
         let mut bus = Bus::new(Memory::new(boot_rom));
         let syscon = syscon::attach(SYSCON, Gpio::new(GPIO_INPUTS), &mut bus);
+        let nand = nand::attach(nand, &mut bus);
         let mut machine = Self {
             cpu: Cpu::new(Processor::Main),
             bus,
+            nand,
             media_engine: MediaEngine::new(system_registers.clone()),
             system_registers,
             interrupt_controller: shared(InterruptController::default()),
@@ -101,7 +104,6 @@ impl Machine {
             debug_uart: shared(Uart::new("debug UART")),
         };
         machine.attach_devices(keys, graphics_engine);
-        nand::attach(nand, &mut machine.bus);
         machine
     }
 

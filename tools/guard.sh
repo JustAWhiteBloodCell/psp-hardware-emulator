@@ -26,6 +26,7 @@ while IFS= read -r f; do
         00504250) refuse "$f" "PBP package" ;;
         7e505350) refuse "$f" "encrypted PSP module" ;;
         50534152) refuse "$f" "PSAR archive" ;;
+        5053504e) refuse "$f" "NAND changes" ;;
         4349534f | 4d436f6d) refuse "$f" "compressed disc image" ;;
     esac
     size=$(git cat-file -s ":$f" 2>/dev/null || echo 0)
