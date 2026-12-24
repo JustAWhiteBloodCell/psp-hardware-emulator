@@ -2,12 +2,35 @@ use std::{cell::RefCell, rc::Rc};
 
 use crate::{fault::Fault, memory::Memory, warning::Warning};
 
-/// One block of 32-bit registers. Offsets start at its base address.
+/// The width of an access that is smaller than 32 bits.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Narrow {
+    Bits8,
+    Bits16,
+}
+
+/// One block of registers. Offsets start at its base address.
 pub trait Device {
     fn read(&mut self, offset: u32) -> Result<u32, Fault>;
 
     /// A write can start a copy, so it also receives the memory.
     fn write(&mut self, offset: u32, value: u32, memory: &mut Memory) -> Result<(), Fault>;
+
+    /// A device that has no such registers returns nothing, and the access is a fault.
+    fn read_narrow(&mut self, _offset: u32, _width: Narrow) -> Option<Result<u32, Fault>> {
+        None
+    }
+
+    /// The bits of the value above the width are 0. A device can refuse it as in `read_narrow`.
+    fn write_narrow(
+        &mut self,
+        _offset: u32,
+        _width: Narrow,
+        _value: u32,
+        _memory: &mut Memory,
+    ) -> Option<Result<(), Fault>> {
+        None
+    }
 
     /// The interrupt lines that are active now. Bit N is interrupt N of the PSP.
     fn interrupts(&self) -> u64 {
@@ -31,6 +54,20 @@ impl<T: Device> Device for Rc<RefCell<T>> {
 
     fn write(&mut self, offset: u32, value: u32, memory: &mut Memory) -> Result<(), Fault> {
         self.borrow_mut().write(offset, value, memory)
+    }
+
+    fn read_narrow(&mut self, offset: u32, width: Narrow) -> Option<Result<u32, Fault>> {
+        self.borrow_mut().read_narrow(offset, width)
+    }
+
+    fn write_narrow(
+        &mut self,
+        offset: u32,
+        width: Narrow,
+        value: u32,
+        memory: &mut Memory,
+    ) -> Option<Result<(), Fault>> {
+        self.borrow_mut().write_narrow(offset, width, value, memory)
     }
 
     fn interrupts(&self) -> u64 {

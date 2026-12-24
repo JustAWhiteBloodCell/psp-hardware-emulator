@@ -1,7 +1,12 @@
 use std::{cell::RefCell, rc::Rc};
 
 use psp_core::{
-    access::Access, address::PhysAddr, bus::Bus, device::Device, fault::Fault, memory::Memory,
+    access::Access,
+    address::PhysAddr,
+    bus::Bus,
+    device::{Device, Narrow},
+    fault::Fault,
+    memory::Memory,
 };
 
 const RAM: PhysAddr = PhysAddr(0x0800_0000);
@@ -79,6 +84,61 @@ fn unknown_accesses_are_faults() {
     );
     let odd = PhysAddr(BASE + 2);
     assert_eq!(bus.read32(odd), Err(Fault::Unaligned(odd)));
+}
+
+/// Keeps the last narrow access. A read gives a value with more bits than the access.
+struct Recorder(Option<(u32, Narrow, u32)>);
+
+impl Device for Recorder {
+    fn read(&mut self, _: u32) -> Result<u32, Fault> {
+        Ok(0)
+    }
+
+    fn write(&mut self, _: u32, _: u32, _: &mut Memory) -> Result<(), Fault> {
+        Ok(())
+    }
+
+    fn read_narrow(&mut self, offset: u32, width: Narrow) -> Option<Result<u32, Fault>> {
+        self.0 = Some((offset, width, 0));
+        Some(Ok(0xABCD))
+    }
+
+    fn write_narrow(
+        &mut self,
+        offset: u32,
+        width: Narrow,
+        value: u32,
+        _: &mut Memory,
+    ) -> Option<Result<(), Fault>> {
+        self.0 = Some((offset, width, value));
+        Some(Ok(()))
+    }
+}
+
+#[test]
+fn a_device_gets_the_width_of_each_access() {
+    let mut bus = bus();
+    let recorder = Rc::new(RefCell::new(Recorder(None)));
+    bus.attach(PhysAddr(0x1000_0000), 8, Box::new(recorder.clone()));
+    assert_eq!(bus.read8(PhysAddr(0x1000_0003)), Ok(0xCD));
+    assert_eq!(recorder.borrow().0, Some((3, Narrow::Bits8, 0)));
+    assert_eq!(bus.read16(PhysAddr(0x1000_0006)), Ok(0xABCD));
+    assert_eq!(recorder.borrow().0, Some((6, Narrow::Bits16, 0)));
+    bus.write8(PhysAddr(0x1000_0001), 0xFE).unwrap();
+    assert_eq!(recorder.borrow().0, Some((1, Narrow::Bits8, 0xFE)));
+    bus.write16(PhysAddr(0x1000_0002), 0x8765).unwrap();
+    assert_eq!(recorder.borrow().0, Some((2, Narrow::Bits16, 0x8765)));
+}
+
+#[test]
+fn a_device_access_that_is_not_aligned_is_a_fault() {
+    let mut bus = bus();
+    let recorder = Rc::new(RefCell::new(Recorder(None)));
+    bus.attach(PhysAddr(0x1000_0000), 8, Box::new(recorder.clone()));
+    let odd = PhysAddr(0x1000_0001);
+    assert_eq!(bus.read16(odd), Err(Fault::Unaligned(odd)));
+    assert_eq!(bus.write16(odd, 0), Err(Fault::Unaligned(odd)));
+    assert_eq!(recorder.borrow().0, None);
 }
 
 /// Keeps the interrupt lines in its bits active.
