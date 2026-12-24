@@ -35,8 +35,11 @@ fn run() -> Result<(), Box<dyn Error>> {
         ["--image", file] => Ok(fs::write(file, ppm::encode(&rgb, WIDTH, HEIGHT))?),
         ["--capture", file] => Ok(fs::write(file, Window::open()?.capture(&rgb)?)?),
         ["--boot", boot_rom, nand, keys, steps] => {
+            let steps = steps
+                .parse()
+                .map_err(|error| format!("STEPS is {steps}: {error}"))?;
             let mut machine = boot::load(boot_rom, nand, keys)?;
-            let result = boot::run(&mut machine, steps.parse()?);
+            let result = boot::run(&mut machine, steps);
             show_debug_text(&machine.take_debug_text())?;
             println!("{}", result?);
             Ok(())
