@@ -61,7 +61,7 @@ python3 -I tools/ipl_image.py IPL_BLOCKS firmware/nand/NAME.bin
 
 ## Full image
 
-This image has the IPL, the partition table and the files of `flash0`. The ID storage and `flash1` are empty.
+This image has the IPL, the partition table and the files of `flash0`. `flash1` is empty. The ID storage is also empty, but you can [add one](#id-storage-input).
 
 ```bash
 python3 -I tools/nand_image.py IPL_BLOCKS FLASH0_FOLDER firmware/nand/NAME.bin
@@ -188,6 +188,33 @@ These are the spare bytes that the IPL needs for the index. All are `inferred` f
 | 8 | 0 or 1 |
 | 9 | 0 or 1. A larger value makes the storage read-only |
 | 12 and 13 | A correct spare ECC |
+
+### Index
+
+These facts are `documented` [1].
+
+- The storage has 16 blocks from block 48. The index is in the first two pages of one block.
+- The index has 512 values of 16 bits. Value N is the leaf number in page N of the storage.
+- `0xFFFF` is a free page, `0xFFF5` is a page of the index block, and `0xFFF0` is a page of a bad block. The largest leaf number is `0xFFEF`.
+- The spare bytes 6 to 9 of the index pages are `73 01 01 01`.
+
+### ID storage input
+
+The tool for the [full image](#full-image) can add the ID storage of a console:
+
+```bash
+python3 -I tools/nand_image.py IPL_BLOCKS FLASH0_FOLDER firmware/nand/NAME.bin --id-storage FILE
+```
+
+`FILE` is `idStorage.bin` from the program Universal-Flash-Dumper. It has 320 sectors of 512 bytes. Sector N is for leaf N.
+
+**The image then identifies a console. Do not share it.** The tool does not show the data.
+
+- **Absent leaves.** The dumper does not examine the result of a read, and it uses one buffer for all leaves. Thus an absent leaf repeats the sector before it. `inferred` from `flash_dumper.c`, function `dump_idStorage`. The tool ignores each sector that is equal to the sector before it. It also ignores sectors of zeros at the start of the file.
+- **A limit of this rule.** If a console has two leaves in sequence with equal data, the tool ignores the second one. The file cannot show the difference.
+- **Other leaves.** The file does not contain leaves above `0x13F`.
+- **Position.** The index is in block 48 and the leaves start in block 49. A real console can have a different sequence. The index gives the page, so this is not important.
+- **Spare data of a leaf.** Bytes 4 to 11 are `0xFF`, with a correct ECC. This is a `guess`.
 
 ### Leaves that the IPL reads
 

@@ -6,10 +6,12 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import id_storage
 import ipl_image
 from fat_image import FatError, make_volume
 from fat_read import read_volume
-from ipl_image import NAND_BLOCKS, PAGE, PAGES_PER_BLOCK, SPARE, ImageError, spare_data, spare_ecc
+from ipl_image import (NAND_BLOCKS, PAGE, PAGES_PER_BLOCK, SPARE, ImageError, spare_data,
+                       spare_ecc)
 
 FLASH_BLOCK = 64
 SEGMENTS = 4
@@ -61,8 +63,10 @@ def make_area(files):
     return area
 
 
-def make_image(ipl, files):
+def make_image(ipl, files, leaves=None):
     image = bytearray(ipl_image.make_image(ipl))
+    if leaves:
+        id_storage.add_storage(image, leaves)
     area = make_area(files)
     for logical in range(AREA_BLOCKS):
         segment, number = divmod(logical, LOGICAL_BLOCKS)
@@ -138,10 +142,12 @@ def read_image(image, ipl_size):
     return ipl, read_volume(area[first * PAGE:(first + size) * PAGE])
 
 
-def compare(image, ipl, files):
+def compare(image, ipl, files, leaves):
     found_ipl, found = read_image(image, len(ipl))
     if found_ipl != ipl:
         raise ImageError("the IPL in the image is different")
+    if id_storage.read_storage(image) != leaves:
+        raise ImageError("the ID storage in the image is different")
     for name in sorted(files.keys() | found.keys()):
         if files.get(name) != found.get(name):
             raise ImageError(f"{name} is different in the image")
@@ -160,15 +166,21 @@ def main(argv):
     parser.add_argument("ipl", type=Path, help="encrypted IPL blocks of 4096 bytes")
     parser.add_argument("flash0", type=Path, help="a folder with the files of flash0")
     parser.add_argument("out", type=Path, help="a new file in firmware/nand")
+    parser.add_argument("--id-storage", type=Path, metavar="FILE",
+                        help="leaves 0 to 0x13F from a console, 512 bytes each")
     args = parser.parse_args(argv)
     try:
         ipl, files = args.ipl.read_bytes(), read_folder(args.flash0)
-        ipl_image.write_image(make_image(ipl, files), args.out)
-        compare(args.out.read_bytes(), ipl, files)
+        leaves = id_storage.read_dump(args.id_storage.read_bytes()) if args.id_storage else {}
+        ipl_image.write_image(make_image(ipl, files, leaves), args.out)
+        compare(args.out.read_bytes(), ipl, files, leaves)
     except (ImageError, FatError, OSError) as error:
         print(f"nand_image: {error}", file=sys.stderr)
         return 1
     print(f"wrote {args.out} and compared {len(files)} files")
+    if leaves:
+        print(f"the ID storage has {len(leaves)} {'leaf' if len(leaves) == 1 else 'leaves'}. "
+              "This image identifies a console, so do not share it")
     return 0
 
 
