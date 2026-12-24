@@ -489,6 +489,13 @@ The CPU does not run during a list. Thus the CPU and the scanout always see comp
 - **What does a texture do without texture coordinates?** Draw a rectangle with a texture and a vertex type without coordinates.
 - **Where is the center of a pixel?** Draw triangles that move in steps of 1/16 pixel, and read which pixels change.
 - **Which location in the memory has a depth?** Clear the depth of one pixel, and read the graphics memory through all its address ranges.
+- **Which value is on the left side of each pixel test?** Draw with the comparison "less" and a reference that is one more and one less than the value. Do this for the alpha test and the stencil test. For the depth test, do the same with the old depth.
+- **Is the mask of a pixel test for the two values?** Use a reference with bits that the mask does not have, and the comparison "equal".
+- **How does a stencil operation change each format?** Do numbers 0 to 7 on all alpha values of formats 4444, 5551 and 8888. Then read alpha. Examine if replace uses the mask, and if increment changes by one step of the format.
+- **What is the stencil value in format 5650?** Compare it with 0 and with 255, and draw a color if it is equal.
+- **What does the write mask do in a 16-bit format?** Set one bit of the mask at a time, and find the bits that stay.
+- **Which test is first?** Draw pixels that fail two tests at the same time. Use a different stencil operation for each result, and read alpha and the depth.
+- **What does each logic operation do?** Draw all 16 numbers on a buffer with 32 bits and on one with 16 bits. Use colors with all pairs of bits.
 - **How does the GE round when it blends?** Draw all pairs of a color and a factor on a buffer with 32 bits. Then do two draws on the same pixels of a buffer with 16 bits, and compare the result.
 - **How does the GE round the steps of DXT5?** Draw a texture with all eight numbers and different pairs of values, and read alpha.
 - **What does a reset change?** Write the commands and the matrices, reset the GE, and read them.
