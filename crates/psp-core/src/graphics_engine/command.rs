@@ -157,4 +157,7 @@ pub const START_COPY: u8 = 0xEA;
 pub const COPY_SOURCE_START: u8 = 0xEB;
 pub const COPY_DESTINATION_START: u8 = 0xEC;
 pub const COPY_SIZE: u8 = 0xEE;
+/// The first and the last command of a single vertex. `DRAW_VERTEX` is between them.
+pub const VERTEX_X: u8 = 0xF0;
 pub const DRAW_VERTEX: u8 = 0xF7;
+pub const VERTEX_SECOND_COLOR: u8 = 0xF9;

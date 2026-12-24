@@ -136,6 +136,11 @@ impl State {
         self.flag(command::REVERSED_NORMALS)
     }
 
+    /// All parts of the single vertex are 0.
+    pub fn has_empty_single_vertex(&self) -> bool {
+        (command::VERTEX_X..=command::VERTEX_SECOND_COLOR).all(|number| self.argument(number) == 0)
+    }
+
     pub fn patch(&self) -> Patch {
         let divisions = |first| self.bits(command::PATCH_DIVISIONS, first, 7);
         Patch {

@@ -189,7 +189,7 @@ fn a_single_vertex_with_a_value_stops_the_machine() {
         let mut bench = Bench::new();
         let fault = bench.run(&[number << 24 | 1, 0xF700_0000, END]);
         assert!(fault.is_err(), "{number:#x}");
-        assert!(bench.engine.warnings().is_empty());
+        assert_eq!(bench.engine.warnings(), []);
     }
 }
 

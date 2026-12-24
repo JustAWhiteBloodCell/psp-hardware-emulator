@@ -130,14 +130,30 @@ The names are ours. The source for each table is in the line before it.
 | `0x13` | Offset | Bits 8 to 31 of the offset |
 | `0x14` | Origin | The offset becomes the address of this command |
 | `0xEA` | Start a copy | Bit 0: 1 for pixels of 32 bits, and 0 for 16 bits |
-| `0xF0` to `0xF6`, `0xF8`, `0xF9` | Parts of one vertex | See [5] |
-| `0xF7` | Draw the vertex of `0xF0` to `0xF9` | See [5] |
+| `0xF0` to `0xF6`, `0xF8`, `0xF9` | Parts of one vertex | See [Single vertex](#single-vertex) |
+| `0xF7` | Draw the vertex of `0xF0` to `0xF9` | See [Single vertex](#single-vertex) |
 
 The primitive types are points, lines, line strip, triangles, triangle strip, triangle fan and rectangles, from 0 to 6. `documented` [4]
 
 A conditional jump clears bit 1 of the run register. `documented` [3] Source [5] does not clear it. A box without vertices also clears the bit. `documented` [5]
 
 The numbers that are not in these tables are unknown.
+
+### Single vertex
+
+`documented` [5]
+
+A list can draw a shape without vertices in the memory. Each command `0xF7` adds one vertex to the shape.
+
+| Number | Part |
+|---|---|
+| `0xF0`, `0xF1`, `0xF2` | X, Y and depth. X and Y are in 1/16 pixel |
+| `0xF3`, `0xF4`, `0xF5` | Texture coordinates U, V and Q |
+| `0xF6` | Color |
+| `0xF7` | Bits 0 to 7: alpha. Bits 8 to 10: primitive, or 7 for the next vertex of the same shape. Bits 11 to 23: switches |
+| `0xF8`, `0xF9` | Fog, and the second color |
+
+Thus `0xF7` with the argument 0 starts a new shape, and this shape is a point with alpha 0. Many programs set all commands to 0 at their start. Source [5] then gets a point with only zeros by accident, and it does not draw this point.
 
 ### State
 
@@ -394,7 +410,7 @@ The modules are in `crates/psp-core/src/graphics_engine`.
 - `copy.rs` copies rectangles. It does not use the renderer.
 - `drawing.rs` gives the work to the renderer. See [Renderer](#renderer).
 
-These commands stop the machine: `0x05` to `0x07` and `0xF7`. Command `0x04` also stops it if there is no renderer. Commands `0x04`, `0x07` and `0xC4` continue if their number of items is 0, because there is nothing to do.
+These commands stop the machine: `0x05` to `0x07`, and `0xF7` if one of the commands `0xF0` to `0xF9` is not 0. Command `0x04` also stops it if there is no renderer. Commands `0x04`, `0x07` and `0xC4` continue if their number of items is 0, because there is nothing to do.
 
 - A list takes no time. It runs to its end or to the stall address during the write to the register. This is a `guess`.
 - A signal or finish command sets its cause immediately. This is a `guess`.
@@ -411,7 +427,7 @@ These commands stop the machine: `0x05` to `0x07` and `0xF7`. Command `0x04` als
 - A vertex address must be a multiple of the largest element of the vertex. A different address is a fault.
 - The palette is 0 at the start. This is a `guess`. A palette address outside the memory is a fault.
 - These copies are faults: a stride of more than 1024, an area outside the memory, and a line that changes pixels of its own source before it reads them.
-- The commands of one vertex (`0xF0` to `0xF9`) have no functions in the state yet.
+- A single vertex with only zeros gives a warning and draws nothing. This is a `guess`. We do not draw other single vertices yet.
 
 ### Renderer
 
@@ -430,6 +446,7 @@ The CPU does not run during a list. Thus the CPU and the scanout always see comp
 
 ## Open questions
 
+- **Does a single vertex with only zeros draw a point?** Fill the color buffer with a known color. Set the commands `0xF0` to `0xF9` to 0, with and without through mode and with different offsets, and look for a changed pixel. Then set `0xF6` to a color and do it again.
 - **How does a copy move a line onto itself?** Copy a line with known pixels one pixel to the right, and read it.
 - **Which color does a vertex without a color have?** Draw a point in through mode with different colors of the material.
 - **What does a texture do without texture coordinates?** Draw a rectangle with a texture and a vertex type without coordinates.

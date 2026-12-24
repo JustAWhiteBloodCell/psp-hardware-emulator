@@ -1,6 +1,7 @@
 //! Gives the draw commands to the renderer. See docs/hardware/graphics-engine.md#renderer.
 
 use super::{
+    DEVICE,
     changes::Changes,
     command::Command,
     renderer::{Draw, Primitive, Renderer},
@@ -8,21 +9,39 @@ use super::{
     unsupported,
     vertices::Addresses,
 };
-use crate::{fault::Fault, memory::Memory};
+use crate::{
+    fault::Fault,
+    memory::Memory,
+    warning::{Warning, Warnings},
+};
 
-#[derive(Default)]
 pub struct Drawing {
     renderer: Option<Box<dyn Renderer>>,
     /// The renderer has pixels that the memory does not have.
     changes: Changes,
+    warnings: Warnings,
+}
+
+impl Default for Drawing {
+    fn default() -> Self {
+        Self {
+            renderer: None,
+            changes: Changes::default(),
+            warnings: Warnings::new(DEVICE),
+        }
+    }
 }
 
 impl Drawing {
     pub fn new(renderer: Box<dyn Renderer>) -> Self {
         Self {
             renderer: Some(renderer),
-            changes: Changes::default(),
+            ..Self::default()
         }
+    }
+
+    pub fn warnings(&self) -> &[Warning] {
+        self.warnings.list()
     }
 
     pub fn draw(
@@ -47,6 +66,17 @@ impl Drawing {
         };
         self.changes.add_draw(state);
         renderer.draw(&draw, state, memory)
+    }
+
+    /// A list that sets all commands to 0 draws a point by accident. This does not draw it.
+    /// See docs/hardware/graphics-engine.md#single-vertex
+    pub fn draw_single_vertex(&mut self, command: Command, state: &State) -> Result<(), Fault> {
+        if !state.has_empty_single_vertex() {
+            return Err(unsupported("the draw command", command.0));
+        }
+        self.warnings
+            .add("did not draw the single vertex", command.0);
+        Ok(())
     }
 
     /// After this, the memory has all pixels.

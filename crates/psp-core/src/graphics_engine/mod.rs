@@ -10,7 +10,7 @@ pub mod state;
 mod vertex_layout;
 mod vertices;
 
-use crate::{device::Device, fault::Fault, memory::Memory};
+use crate::{device::Device, fault::Fault, memory::Memory, warning::Warning};
 use drawing::Drawing;
 use list::List;
 use renderer::Renderer;
@@ -153,6 +153,10 @@ impl Device for GraphicsEngine {
             _ => return self.write_list_register(offset, value, memory),
         }
         Ok(())
+    }
+
+    fn warnings(&self) -> Vec<Warning> {
+        self.drawing.warnings().to_vec()
     }
 
     fn interrupts(&self) -> u64 {
