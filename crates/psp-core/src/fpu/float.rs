@@ -56,6 +56,11 @@ pub fn is_nan(bits: u32) -> bool {
     bits & !SIGN > INFINITY
 }
 
+/// See docs/hardware/fpu.md#nan
+pub fn is_signaling(bits: u32) -> bool {
+    is_nan(bits) && bits & QUIET_BIT == 0
+}
+
 pub fn is_infinite(bits: u32) -> bool {
     bits & !SIGN == INFINITY
 }
@@ -79,7 +84,8 @@ pub fn invalid() -> Computed {
 /// See docs/hardware/fpu.md#nan
 pub fn nan_result(operands: &[u32]) -> Option<Computed> {
     let nan = operands.iter().find(|bits| is_nan(**bits))?;
-    Some((nan | QUIET_BIT, Exceptions::INVALID))
+    let has_signaling = operands.iter().any(|bits| is_signaling(*bits));
+    Some((nan | QUIET_BIT, Exceptions::INVALID.when(has_signaling)))
 }
 
 /// Moves bits to the right. The lowest bit records the lost bits.

@@ -44,13 +44,14 @@ A write to the status register also starts the exception if a cause bit and its 
 | Case | Exceptions | Label |
 |---|---|---|
 | Square root of a negative number, 0 / 0 | Invalid | `documented` [1] |
-| Multiplication with a NaN operand | Invalid | `documented` [1] |
+| Multiplication with a signaling NaN operand | Invalid | `inferred`. See [NaN](#nan) |
 | Overflow | Overflow and inexact | `documented` [1] |
 | A denormal result that is not exact | Underflow and inexact | `documented` [1] |
 | A result that is not exact | Inexact | `documented` [1] |
 | A number that is not zero, divided by zero | Division by zero | `documented` [2] |
 | A conversion of NaN or of a value that is too large | Invalid | `documented` [2] |
-| Other arithmetic and all comparisons with a NaN operand | Invalid | `inferred`. See [NaN](#nan) |
+| Other arithmetic and all comparisons with a signaling NaN operand | Invalid | `documented` [2] |
+| Arithmetic with a quiet NaN operand | None | `documented` [2] |
 | An exact denormal result | None, or underflow if its enable bit is 1 | `documented` [2] |
 | A result that the flush bit removes | Underflow and inexact | `guess` |
 
@@ -64,8 +65,9 @@ The result of `add.s`, `sub.s`, `mul.s`, `div.s` and `sqrt.s` is the exact resul
 
 - An operation that makes a new NaN gives `0x7FC00000`. `documented` [1]
 - If an operand is a NaN, the result is that NaN with bit 22 set. The sign and the other bits stay. If the two operands are NaN, the result comes from the first one. `documented` [1]
-- MIPS has quiet NaN values, which give no exception, and signaling NaN values, which do [2]. On a console, a multiplication with `0x7FC00000` gives the exception "invalid" [1]. Thus we conclude that this value is signaling. `inferred`
-- For a NaN with bit 22 at 0, we also give the exception. This is a `guess`.
+- MIPS has quiet NaN values, which give no exception in arithmetic, and signaling NaN values, which do [2]. On this FPU, a NaN with bit 22 at 1 is quiet, and a NaN with bit 22 at 0 is signaling. `inferred` from two results in [1]:
+  - `c.eq.s` with two values `0x7FC00000` gives no exception.
+  - `mul.s` gives the exception "invalid". The program `fcr.prx` contains `0x7FBFFFFF` as its NaN constant, not `0x7FC00000`.
 - MIPS makes the new NaN `0x7FBFFFFF` [2], but a console makes `0x7FC00000` [1]. We use the value from the console.
 - The test for two NaN operands used only NaN values with bit 22 set. For other pairs, the rule is a `guess`.
 
@@ -94,7 +96,7 @@ The low four bits of the function field select the comparison. `documented` [2]
 | 2 | The first operand is less than the second |
 | 3 | No effect on the condition. If it is 1, a quiet NaN also gives the exception "invalid" |
 
-A console gives these conditions for all 16 comparisons. `documented` [1] A signaling NaN gives the exception in all comparisons. `documented` [2] We use each NaN as a signaling NaN, so bit 3 has no effect. See [NaN](#nan).
+A console gives these conditions for all 16 comparisons. `documented` [1] A signaling NaN gives the exception in all comparisons. `documented` [2]
 
 ## What we do not emulate
 
@@ -107,7 +109,7 @@ Each question needs a test program on a console.
 
 - Which exceptions does a flushed result give? Read the status register after `mul.s`.
 - What is the result of `abs.s` and `neg.s` for `0x7F800001`?
-- Which NaN values are signaling? Read the status register after `c.eq.s` and `mul.s` with `0x7FC00000` and `0x7F800001`.
+- Does `mul.s` with `0x7FC00000` give no exception? Read the status register after it.
 - Does the FPU find a tiny result before or after the rounding? With the flush bit at 1, multiply `0x3F800001` by `0x007FFFFF`.
 - Do `bc1t` and an interrupt between the comparison and the branch give the old or the new condition?
 

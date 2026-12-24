@@ -9,7 +9,7 @@ mod float;
 use arithmetic::{add, divide, multiply, square_root, subtract};
 use control::{Exceptions, Status};
 use convert::{from_integer, to_integer};
-use float::{Computed, Format, Rounding, SIGN, is_nan};
+use float::{Computed, Format, Rounding, SIGN, is_signaling};
 
 const REVISION: u32 = 0x3351;
 const REVISION_REGISTER: usize = 0;
@@ -162,7 +162,7 @@ impl Fpu {
 }
 
 fn change_sign(operand: u32, result: u32) -> Computed {
-    (result, Exceptions::INVALID.when(is_nan(operand)))
+    (result, Exceptions::INVALID.when(is_signaling(operand)))
 }
 
 fn field(instruction: u32, first_bit: u32) -> usize {
