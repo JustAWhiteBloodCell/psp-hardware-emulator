@@ -25,7 +25,8 @@ impl DepthTarget {
         memory: &Memory,
     ) -> Result<Self, Error> {
         let (width, lines) = (part.last_line, part.lines);
-        if width > buffer.stride {
+        // The stride has no effect on the first line.
+        if lines > 1 && width > buffer.stride {
             let what = "a drawing area that is wider than the stride of the depth buffer";
             return Err(unsupported(what, buffer.stride).into());
         }

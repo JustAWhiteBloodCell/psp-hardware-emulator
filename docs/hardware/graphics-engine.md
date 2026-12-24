@@ -445,6 +445,10 @@ Bits 8, 9 and 10 of command `0xD3` select color, alpha and depth. Clear mode ign
 - The write masks do not change the depth.
 - The depth range has no effect in through mode.
 
+The stride has no effect on a buffer with one line. The VSH of 1.50 uses this: its first two draws clear one pixel, and the depth buffer has the stride 0. `inferred` from these draws
+
+These two draws also use the same address for the color and the depth. The renderer writes the color to the memory first and then the depth, so the memory keeps the depth. This is a `guess`. Source [5] puts a depth into a different location, and then the two values do not overlap.
+
 ### Texture filter
 
 `documented` [5]. These facts are for through mode, where the coordinates are in texels.
@@ -659,7 +663,7 @@ The CPU does not run during a list. Thus the CPU and the scanout always see comp
 - **Which pixels does a line have?** Draw lines from one point to all pixels of a square around it, and read the pixels. Do it again with locations between two pixels.
 - **Which color does each pixel of a line have?** Draw a line of 16 pixels with two colors, with and without smooth shading. Do the same with a depth and with a texture.
 - **Where is the center of a pixel?** Draw triangles that move in steps of 1/16 pixel, and read which pixels change.
-- **Which location in the memory has a depth?** Clear the depth of one pixel, and read the graphics memory through all its address ranges.
+- **Which location in the memory has a depth?** Clear the depth of one pixel, and read the graphics memory through all its address ranges. Do it again with the same address for the color and the depth.
 - **Which value is on the left side of each pixel test?** Draw with the comparison "less" and a reference that is one more and one less than the value. Do this for the alpha test and the stencil test. For the depth test, do the same with the old depth.
 - **Is the mask of a pixel test for the two values?** Use a reference with bits that the mask does not have, and the comparison "equal".
 - **How does a stencil operation change each format?** Do numbers 0 to 7 on all alpha values of formats 4444, 5551 and 8888. Then read alpha. Examine if replace uses the mask, and if increment changes by one step of the format.
