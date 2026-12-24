@@ -1,7 +1,7 @@
 //! Textures and their palette.
 
 use super::State;
-use crate::{address::PhysAddr, screen::PixelFormat};
+use crate::{address::PhysAddr, graphics_engine::command, screen::PixelFormat};
 
 /// One size of the texture. All numbers are in pixels.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -55,19 +55,62 @@ pub struct Palette {
 impl State {
     /// Returns `None` when textures are off.
     pub fn texture(&self) -> Option<Texture> {
-        todo!()
+        let bit = |number, bit| self.bits(number, bit, 1) != 0;
+        self.flag(command::TEXTURE_ON).then(|| Texture {
+            format: self.bits(command::TEXTURE_FORMAT, 0, 4),
+            is_swizzled: bit(command::TEXTURE_MODE, 0),
+            has_palette_for_each_level: bit(command::TEXTURE_MODE, 8),
+            last_level: self.bits(command::TEXTURE_MODE, 16, 3),
+            minify: self.bits(command::TEXTURE_FILTER, 0, 3),
+            magnify: self.bits(command::TEXTURE_FILTER, 8, 1),
+            is_clamped: (
+                bit(command::TEXTURE_CLAMP, 0),
+                bit(command::TEXTURE_CLAMP, 8),
+            ),
+            level_mode: self.bits(command::TEXTURE_LEVEL, 0, 2),
+            level_bias: self.bits(command::TEXTURE_LEVEL, 16, 8) as i8,
+            level_slope: self.float(command::TEXTURE_LEVEL_SLOPE),
+            effect: self.bits(command::TEXTURE_EFFECT, 0, 3),
+            uses_alpha: bit(command::TEXTURE_EFFECT, 8),
+            doubles_color: bit(command::TEXTURE_EFFECT, 16),
+            environment_color: self.argument(command::TEXTURE_COLOR),
+        })
     }
 
     /// The index is 0 to 7.
-    pub fn texture_level(&self, _index: u8) -> TextureLevel {
-        todo!()
+    pub fn texture_level(&self, index: u8) -> TextureLevel {
+        let stride = command::TEXTURE_STRIDE + index;
+        let size = |first| 1 << self.bits(command::TEXTURE_SIZE + index, first, 4);
+        TextureLevel {
+            address: self.address(command::TEXTURE_ADDRESS + index, stride),
+            stride: self.bits(stride, 0, 16),
+            width: size(0),
+            height: size(8),
+        }
     }
 
     pub fn texture_mapping(&self) -> TextureMapping {
-        todo!()
+        let bits = |number, first| self.bits(number, first, 2);
+        TextureMapping {
+            mode: bits(command::TEXTURE_MAPPING, 0),
+            projection: bits(command::TEXTURE_MAPPING, 8),
+            lights: (
+                bits(command::TEXTURE_MAPPING_LIGHTS, 0),
+                bits(command::TEXTURE_MAPPING_LIGHTS, 8),
+            ),
+            scale: self.floats::<2>(command::TEXTURE_SCALE).into(),
+            offset: self.floats::<2>(command::TEXTURE_OFFSET).into(),
+        }
     }
 
     pub fn palette(&self) -> Palette {
-        todo!()
+        let bits = |first, count| self.bits(command::PALETTE_FORMAT, first, count);
+        Palette {
+            address: self.address(command::PALETTE_ADDRESS, command::PALETTE_ADDRESS_HIGH),
+            format: self.pixel_format(command::PALETTE_FORMAT),
+            shift: bits(2, 5),
+            mask: bits(8, 8),
+            start: bits(16, 5) * 16,
+        }
     }
 }

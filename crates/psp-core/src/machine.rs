@@ -10,6 +10,7 @@ use crate::{
     display_timer::DisplayTimer,
     fault::Fault,
     gpio::Gpio,
+    graphics_engine::GraphicsEngine,
     graphics_memory::GraphicsMemory,
     i2c::I2c,
     interrupt_controller::InterruptController,
@@ -74,6 +75,8 @@ impl Machine {
         bus.attach(PhysAddr(0x1C60_0000), 0x14, Box::new(Clock::default()));
         let scanout = Box::new(self.scanout.clone());
         bus.attach(PhysAddr(0x1C80_0100), 0x14, scanout);
+        let graphics_engine = Box::new(GraphicsEngine::default());
+        bus.attach(PhysAddr(0x1D40_0000), 0x1000, graphics_engine);
         bus.attach(PhysAddr(0x1D50_0000), 0x100, Box::new(GraphicsMemory));
         let kirk = Box::new(Kirk::new(keys, RANDOM_SEED));
         bus.attach(PhysAddr(0x1DE0_0000), 0x54, kirk);

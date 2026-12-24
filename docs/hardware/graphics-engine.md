@@ -1,0 +1,322 @@
+# Graphics engine
+
+## Summary
+
+The graphics engine (GE) draws points, lines, triangles and rectangles. It also copies rectangles in memory. The CPU writes commands to a list in memory, and the GE reads this list. The usual target is the [graphics memory](graphics-memory.md).
+
+We did not verify these facts on our console. This page describes the PSP-1000.
+
+## Registers
+
+All addresses are physical. Each register has 32 bits. The block starts at `0x1D400000`.
+
+| Address | Name | Access | Function | Evidence |
+|---|---|---|---|---|
+| `0x1D400000` | Reset | R/W | A write of 1 starts the reset. Bit 0 becomes 0 at the end | `documented` [1] and `inferred` from [2] |
+| `0x1D400004` | Unknown | R | The interrupt handler reads it, but does not use the value | `inferred` from [2] |
+| `0x1D400008` | Memory size | R | Bits 0 to 15 are the size of the graphics memory in KiB | `documented` [1] and `inferred` from [2] |
+| `0x1D400100` | Run | R/W | See [Run register](#run-register) | `inferred` from [2] |
+| `0x1D400108` | List address | R/W | The address of the next command | `inferred` from [2] |
+| `0x1D40010C` | Stall address | R/W | The GE waits at this address. 0 means that there is no stall address | `inferred` from [2] |
+| `0x1D400110` | Return address 1 | R/W | The address after the first call | `documented` [3] |
+| `0x1D400114` | Return address 2 | R/W | The address after the second, nested call | `documented` [3] |
+| `0x1D400118` | Vertex address | R/W | The result of command `0x01` | `documented` [3] |
+| `0x1D40011C` | Index address | R/W | The result of command `0x02` | `documented` [3] |
+| `0x1D400120` | Offset | R/W | The GE adds it to addresses. See [Addresses](#addresses) | `documented` [3] |
+| `0x1D400124` | Offset 1 | R/W | The offset before the first call | `documented` [3] |
+| `0x1D400128` | Offset 2 | R/W | The offset before the second call | `documented` [3] |
+| `0x1D400200` | Geometry clock | R/W | Bit 0 changes the clock of the geometry part. The function is unknown | `documented` [3] |
+| `0x1D400300` | Causes, copy | R | It has the same bits as `0x1D400304`. The difference is unknown | `inferred` from [2] |
+| `0x1D400304` | Causes | R | See [Interrupt](#interrupt) | `inferred` from [2] |
+| `0x1D400308` | Enable | R/W | A write of 1 to a bit enables that cause | `inferred` from [2] and [3] |
+| `0x1D40030C` | Disable | W | A write of 1 to a bit disables that cause | `inferred` from [2] and [3] |
+| `0x1D400310` | Acknowledge | W | A write of 1 to a bit clears that cause | `inferred` from [2] |
+| `0x1D400400` | Memory mode | R/W | 4 for 2 MiB of graphics memory, and 2 for 4 MiB | `documented` [3] and `inferred` from [2] |
+| `0x1D400800` to `0x1D400BFC` | Commands | R | The last command of each of the 256 numbers | `documented` [3] and `inferred` from [2] |
+| `0x1D400C00` to `0x1D400E4C` | Matrices | R | See [Matrices](#matrices) | `inferred` from [2] |
+
+Source [7] disagrees about two registers. In [7], a write to `0x1D400308` clears a pending interrupt, and `0x1D40030C` inverts it. That does not agree with [2] and [3], which save the value of `0x1D400308` and write it again later.
+
+## Behavior
+
+### Run register
+
+| Bit | Function | Evidence |
+|---|---|---|
+| 0 | The list runs. The CPU sets it to start a list, and clears it to stop one | `inferred` from [2] |
+| 1 | The next conditional jump does not jump | `documented` [3] |
+| 8 | The list is in one call | `documented` [3] |
+| 9 | The list is in two calls. Then bit 8 is 0 | `inferred` from [3] |
+
+- Bit 0 stays 1 while the GE waits at the stall address. `inferred` from [2], which looks for a running list at that address.
+- A write replaces bits 8 and 9. `inferred` from [3], which writes `0x101` to put the GE in one call.
+
+After a signal, the driver of 1.50 continues with the value 1. The later driver of [3] keeps the other bits. Thus a signal in a call is possibly an error in 1.50.
+
+### Lists
+
+A command has 32 bits. Bits 24 to 31 are the number of the command, and bits 0 to 23 are the argument. `documented` [4]
+
+The driver writes the list address, the stall address and then the run register. The GE stops after command `0x0C` (end). Then the list address is the address after this command. `inferred` from [2], which reads the signal command 8 bytes before the list address.
+
+To add commands to a list, a program writes them after the stall address. Then it moves the stall address. `inferred` from [2]
+
+### Addresses
+
+Some commands contain an address of 24 bits. The GE calculates the address in this way:
+
+1. Bits 16 to 19 of command `0x10` (base) become bits 24 to 27. `documented` [4] and [5]
+2. The GE adds the offset. `documented` [3] and [5]
+3. The result has 28 bits. `documented` [5]
+
+Source [3] uses eight bits of the base, and not four. This has no effect on the lowest 28 bits.
+
+Commands `0x13` and `0x14` set the offset. A call keeps the offset, and the return restores it. The base does not change. `documented` [3] and [5]
+
+### Interrupt
+
+The GE uses interrupt 25. `inferred` from [2] The interrupt is active while an enabled cause is 1. This is a `guess`.
+
+| Bit | Cause | Evidence |
+|---|---|---|
+| 0 | Command `0x0E` (signal) | `inferred` from [2] |
+| 1 | Command `0x0C` (end) | `documented` [3] |
+| 2 | Command `0x0F` (finish) | `inferred` from [2] |
+| 3 | An error | `inferred` from [2] |
+
+A list ends with `0x0F` and `0x0C`. A list that waits for the CPU has `0x0E` and `0x0C`. `inferred` from [2] We do not know which errors set bit 3.
+
+The driver of 1.50 enables bits 1, 2 and 3, but not bit 0. The interrupt for a signal thus comes from the end command after it. `inferred` from [2]
+
+### Reset
+
+The driver saves the commands, the matrices and the list registers after the reset, and then runs them again as a list. `inferred` from [2] Thus these registers probably keep their values during a reset, but the drawing part does not. This is a `guess`.
+
+### Matrices
+
+Two commands write a matrix. The first one selects a value, and the second one writes it and selects the next value. `documented` [5]
+
+| Address | Matrix | Commands | Values | Evidence |
+|---|---|---|---|---|
+| `0x1D400C00` | Bones, 8 matrices | `0x2A`, `0x2B` | 96 | `inferred` from [2] |
+| `0x1D400D80` | World | `0x3A`, `0x3B` | 12 | `inferred` from [2] |
+| `0x1D400DB0` | View | `0x3C`, `0x3D` | 12 | `inferred` from [2] |
+| `0x1D400DE0` | Projection | `0x3E`, `0x3F` | 16 | `inferred` from [2] |
+| `0x1D400E20` | Texture | `0x40`, `0x41` | 12 | `inferred` from [2] |
+
+A value is the highest 24 bits of a 32-bit floating-point number. `documented` [4]
+
+## Commands
+
+The names are ours. The source for each table is in the line before it.
+
+### List and drawing
+
+`documented` [4] and [5]
+
+| Number | Name | Argument |
+|---|---|---|
+| `0x00` | No operation | |
+| `0x01`, `0x02` | Vertex address, index address | An address |
+| `0x04` | Draw a primitive | Bits 0 to 15: number of vertices. Bits 16 to 18: type |
+| `0x05`, `0x06` | Draw a Bezier or spline surface | Bits 0 to 7 and 8 to 15: number of points. For a spline, bits 16 to 19: edges |
+| `0x07` | Test a box | Bits 0 to 15: number of vertices. The result goes to bit 1 of the run register |
+| `0x08`, `0x09` | Jump, conditional jump | An address |
+| `0x0A`, `0x0B` | Call, return | An address for the call |
+| `0x0C` | End | A number for the driver |
+| `0x0E` | Signal | A number for the driver |
+| `0x0F` | Finish | A number for the driver |
+| `0x10` | Base | Bits 16 to 19: bits 24 to 27 of an address |
+| `0x13` | Offset | Bits 8 to 31 of the offset |
+| `0x14` | Origin | The offset becomes the address of this command |
+| `0xEA` | Start a copy | Bit 0: 1 for pixels of 32 bits, and 0 for 16 bits |
+| `0xF0` to `0xF6`, `0xF8`, `0xF9` | Parts of one vertex | See [5] |
+| `0xF7` | Draw the vertex of `0xF0` to `0xF9` | See [5] |
+
+The primitive types are points, lines, line strip, triangles, triangle strip, triangle fan and rectangles, from 0 to 6. `documented` [4]
+
+A conditional jump clears bit 1 of the run register. `documented` [3] Source [5] does not clear it. A box without vertices also clears the bit. `documented` [5]
+
+The numbers that are not in these tables are unknown.
+
+### State
+
+`documented` [4], [5] and [6]
+
+| Number | Name | Argument |
+|---|---|---|
+| `0x12` | Vertex type | See [Vertex type](#vertex-type) |
+| `0x15`, `0x16` | Region start and end | Bits 0 to 9: X. Bits 10 to 19: Y |
+| `0x17` | Lighting | Bit 0 is the switch |
+| `0x18` to `0x1B` | Lights 0 to 3 | Bit 0 is the switch |
+| `0x1C` | Clamp of the depth | Bit 0 is the switch |
+| `0x1D`, `0x1E`, `0x1F` | Culling, texture, fog | Bit 0 is the switch |
+| `0x20`, `0x21` | Dither, blending | Bit 0 is the switch |
+| `0x22`, `0x23`, `0x24` | Alpha test, depth test, stencil test | Bit 0 is the switch |
+| `0x25`, `0x26` | Smooth edges, culling of surfaces | Bit 0 is the switch |
+| `0x27`, `0x28` | Color test, logic operation | Bit 0 is the switch |
+| `0x2C` to `0x33` | Morph weights | A floating-point number |
+| `0x36` | Divisions of a surface | Bits 0 to 6 and 8 to 14 |
+| `0x37`, `0x38` | Primitive and front of a surface | Bits 0 and 1. Bit 0 |
+| `0x42` to `0x47` | Viewport scale and center | X, Y and Z, as floating-point numbers |
+| `0x48` to `0x4B` | Texture scale and offset | U and V, as floating-point numbers |
+| `0x4C`, `0x4D` | Screen offset X and Y | Bits 0 to 15, in 1/16 pixel |
+| `0x50`, `0x51` | Smooth shading, reversed normals | Bit 0 is the switch |
+| `0x53` | Vertex colors in the material | Bit 0: ambient. Bit 1: diffuse. Bit 2: specular |
+| `0x54` to `0x57` | Emissive, ambient, diffuse and specular color | Red is in bits 0 to 7 |
+| `0x58`, `0x5B` | Ambient alpha, specular power | Bits 0 to 7. A floating-point number |
+| `0x5C`, `0x5D` | Ambient light, its alpha | A color. Bits 0 to 7 |
+| `0x5E` | Separate specular color | Bit 0 is the switch |
+| `0x5F` to `0x62` | Type of each light | Bits 0 and 1: components. Bits 8 and 9: directional, point or spot |
+| `0x63` to `0x6E` | Position of each light | X, Y and Z |
+| `0x6F` to `0x7A` | Direction of each light | X, Y and Z |
+| `0x7B` to `0x86` | Attenuation of each light | Constant, linear and quadratic |
+| `0x87` to `0x8A` | Exponent of each spot light | A floating-point number |
+| `0x8B` to `0x8E` | Limit of each spot light | The cosine of the angle |
+| `0x8F` to `0x9A` | Colors of each light | Ambient, diffuse and specular |
+| `0x9B` | Culling order | Bit 0 |
+| `0x9C`, `0x9D` | Color buffer address and stride | See [Buffers](#buffers) |
+| `0x9E`, `0x9F` | Depth buffer address and stride | See [Buffers](#buffers) |
+| `0xB2`, `0xB3` | Source address and stride of a copy | Bits 16 to 23 of the stride have the high bits of the address |
+| `0xB4`, `0xB5` | Target address and stride of a copy | Same as the source |
+| `0xCD`, `0xCE`, `0xCF` | Fog end, slope and color | Two floating-point numbers and a color |
+| `0xD2` | Pixel format | See [Buffers](#buffers) |
+| `0xD3` | Clear mode | Bit 0 is the switch. Bits 8, 9 and 10: write color, alpha and depth |
+| `0xD4`, `0xD5` | Scissor start and end | Bits 0 to 9: X. Bits 10 to 19: Y |
+| `0xD6`, `0xD7` | Depth range | Bits 0 to 15 |
+| `0xD8`, `0xD9`, `0xDA` | Color test, reference and mask | Bits 0 and 1: comparison. Two colors |
+| `0xDB`, `0xDC` | Alpha test, stencil test | Bits 0 to 2: comparison. Bits 8 to 15: reference. Bits 16 to 23: mask |
+| `0xDD` | Stencil operations | See [Stencil operations](#stencil-operations) |
+| `0xDE` | Depth test | Bits 0 to 2: comparison |
+| `0xDF`, `0xE0`, `0xE1` | Blending and its fixed colors | See [Blending](#blending) |
+| `0xE2` to `0xE5` | Dither rows | Four values of 4 bits with a sign |
+| `0xE6` | Logic operation | Bits 0 to 3 |
+| `0xE7` | No depth writes | Bit 0 is the switch |
+| `0xE8`, `0xE9` | Color mask, alpha mask | The GE does not write the bits that are 1 |
+| `0xEB`, `0xEC` | Source and target position of a copy | Bits 0 to 9: X. Bits 10 to 19: Y |
+| `0xEE` | Size of a copy | Bits 0 to 9: width minus 1. Bits 10 to 19: height minus 1 |
+
+The texture commands are in [Texture](#texture).
+
+The comparisons are never, always, equal, not equal, less, less or equal, greater, and greater or equal, from 0 to 7. The color test has only the first four. `documented` [4]
+
+Source [5] does not use command `0x15` as a position. There, it is a scale for the coordinates. Source [6] always writes 0.
+
+### Vertex type
+
+`documented` [4] and [5]
+
+| Bits | Part | Values |
+|---|---|---|
+| 0, 1 | Texture coordinates | 0: none. 1: 8 bits. 2: 16 bits. 3: floating point |
+| 2 to 4 | Color | 0: none. 4: RGB565. 5: RGBA5551. 6: RGBA4444. 7: RGBA8888 |
+| 5, 6 | Normal | Same as the texture coordinates |
+| 7, 8 | Position | Same as the texture coordinates |
+| 9, 10 | Weight | Same as the texture coordinates |
+| 11, 12 | Index | 0: none. 1: 8 bits. 2: 16 bits. Only [5] gives 3: 32 bits |
+| 14 to 16 | Number of weights | Minus 1 |
+| 18 to 20 | Number of morph vertices | Minus 1 |
+| 23 | Through mode | 1: there is no transformation |
+
+### Buffers
+
+The pixel formats are RGB565, RGBA5551, RGBA4444 and RGBA8888, from 0 to 3. `documented` [4] and [5] The [scanout](display.md#pixel-formats) uses different numbers for these formats.
+
+The color buffer and the depth buffer are always in the graphics memory. The GE uses bits 4 to 20 of their address and bits 2 to 10 of their stride. `documented` [5] For a copy, it uses bits 3 to 10 of the stride. `documented` [5]
+
+Source [5] writes that a stride of more than 1024 in a copy operates as 0.
+
+### Blending
+
+| Bits | Function in [5] and [6] | Function in [4] |
+|---|---|---|
+| 0 to 3 | Source factor | Operation |
+| 4 to 7 | Target factor | Source factor |
+| 8 to 11 | Operation | Target factor |
+
+The sources disagree. We use [5] and [6], because [6] is the library that homebrew programs use. `documented` [5] and [6]
+
+| Factor | Source | Target |
+|---|---|---|
+| 0, 1 | Target color, and its inverse | Source color, and its inverse |
+| 2, 3 | Source alpha, and its inverse | Same |
+| 4, 5 | Target alpha, and its inverse | Same |
+| 6, 7 | Double source alpha, and its inverse | Same |
+| 8, 9 | Double target alpha, and its inverse | Same |
+| 10 | Fixed color of command `0xE0` | Fixed color of command `0xE1` |
+
+The operations are add, subtract, reverse subtract, minimum, maximum and absolute difference, from 0 to 5. `documented` [5]
+
+### Stencil operations
+
+Bits 0 to 2 are for a stencil failure, bits 8 to 10 for a depth failure, and bits 16 to 18 for a pass. `documented` [5] and [6] Source [4] has a different sequence.
+
+The operations are keep, zero, replace, invert, increment and decrement, from 0 to 5. `documented` [4] and [5]
+
+### Texture
+
+`documented` [4], [5] and [6]
+
+| Number | Name | Argument |
+|---|---|---|
+| `0xA0` to `0xA7` | Address of each level | Bits 0 to 23 of the address |
+| `0xA8` to `0xAF` | Stride of each level | Bits 0 to 15: pixels. Bits 16 to 19: bits 24 to 27 of the address |
+| `0xB0`, `0xB1` | Palette address | Bits 0 to 23. Bits 16 to 19: bits 24 to 27 of the address |
+| `0xB8` to `0xBF` | Size of each level | Bits 0 to 3 and 8 to 11: width and height as powers of 2 |
+| `0xC0` | Mapping | Bits 0 and 1: coordinates, matrix or environment. Bits 8 and 9: input of the matrix |
+| `0xC1` | Lights of the environment | Bits 0 and 1. Bits 8 and 9 |
+| `0xC2` | Mode | Bit 0: swizzled. Bit 8: one palette for each level. Bits 16 to 18: last level |
+| `0xC3` | Format | See the next list |
+| `0xC4` | Load the palette | Bits 0 to 5: number of 32-byte blocks |
+| `0xC5` | Palette format | Bits 0 and 1: format. Bits 2 to 6: shift. Bits 8 to 15: mask. Bits 16 to 20: start, divided by 16 |
+| `0xC6` | Filter | Bits 0 to 2: for a smaller picture. Bit 8: for a larger picture |
+| `0xC7` | Clamp | Bit 0: U. Bit 8: V |
+| `0xC8` | Level | Bits 0 and 1: automatic, constant or slope. Bits 16 to 23: bias in 1/16 level, with a sign |
+| `0xC9` | Effect | Bits 0 to 2: effect. Bit 8: use alpha. Bit 16: double the color |
+| `0xCA` | Environment color | A color |
+| `0xCB`, `0xCC` | Flush and synchronize | |
+| `0xD0` | Slope of the level | A floating-point number |
+
+- Formats 0 to 3 are the pixel formats. Formats 4 to 7 are indexes of 4, 8, 16 and 32 bits. Formats 8, 9 and 10 are DXT1, DXT3 and DXT5.
+- The effects are modulate, decal, blend, replace and add, from 0 to 4.
+
+## Emulation
+
+The modules are in `crates/psp-core/src/graphics_engine`.
+
+- `mod.rs` has the registers and the interrupt.
+- `list.rs` runs the lists.
+- `state` keeps the last command of each number. Its functions give the values of each command to a renderer. It does not draw.
+
+There is no renderer yet. Thus these commands stop the machine: `0x04` to `0x07`, `0xC4`, `0xEA` and `0xF7`. Commands `0x04`, `0x07` and `0xC4` continue if their number of items is 0, because there is nothing to do.
+
+- A list takes no time. It runs to its end or to the stall address during the write to the register. This is a `guess`.
+- A signal or finish command sets its cause immediately. This is a `guess`.
+- A list that is longer than the main memory is a fault, because it has a loop.
+- A third nested call, a return without a call and an unknown command are faults. On a console, they possibly set bit 3 of the causes.
+- A matrix value after the last one is a fault.
+- A list address or stall address that is not a multiple of 4 is a fault.
+- The reset ends immediately. It stops the list, and it clears the causes and the enabled causes. All other registers keep their values.
+- Register `0x1D400004` gives 0. This is a `guess`.
+- At the start, each command register has its number and the argument 0. All other registers are 0. This is a `guess`.
+- The commands of one vertex (`0xF0` to `0xF9`) have no functions in the state yet.
+
+## Open questions
+
+- **What does a reset change?** Write the commands and the matrices, reset the GE, and read them.
+- **What is the difference between `0x1D400300` and `0x1D400304`?** Read both with enabled and disabled causes.
+- **Which errors set bit 3 of the causes?** Run a third nested call, a return without a call and an unknown command.
+- **Do bits 8 and 9 of the run register stay after a write of 1?** End a list in a call and write 1. Then read the register.
+- **Does a conditional jump clear bit 1 of the run register?** Read the register after the jump.
+- **How long does a list take?** Read the kernel clock before and after lists of different lengths.
+- **What does command `0x15` do?** Draw the same triangle with different values.
+
+## Sources
+
+1. [PSPTEK](https://uofw.github.io/upspd/docs/hardware/PSPTEK.htm), "GraphicsEngine I/O Registers"
+2. The module `ge.prx` of firmware 1.50
+3. uOFW, [`src/kd/ge/ge.c`](https://github.com/uofw/uofw/blob/f7b0623168842f02cddbdbf9437ac0c2380c51c8/src/kd/ge/ge.c) and [`include/common/hardware.h`](https://github.com/uofw/uofw/blob/f7b0623168842f02cddbdbf9437ac0c2380c51c8/include/common/hardware.h). They describe a later firmware
+4. YAPSPD, [chapter 11](http://hitmen.c02.at/files/yapspd/psp_doc/chap11.html), "3D Graphics Processing"
+5. PPSSPP 1.18.1, [`GPU`](https://github.com/hrydgard/ppsspp/tree/v1.18.1/GPU): `GPUState.h`, `ge_constants.h`, `GPUCommon.cpp` and `Software/SoftGpu.cpp`
+6. PSPSDK, [`src/gu`](https://github.com/pspdev/pspsdk/tree/master/src/gu)
+7. JPCSP, [`MMIOHandlerGe.java`](https://github.com/jpcsp/jpcsp/blob/master/src/jpcsp/memory/mmio/MMIOHandlerGe.java)

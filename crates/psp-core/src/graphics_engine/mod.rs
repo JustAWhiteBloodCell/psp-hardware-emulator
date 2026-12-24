@@ -1,13 +1,49 @@
 //! The graphics engine (GE). See docs/hardware/graphics-engine.md.
 
+mod command;
+mod list;
 pub mod state;
 
 use crate::{device::Device, fault::Fault, memory::Memory};
+use list::List;
 use state::State;
+
+const DEVICE: &str = "graphics engine";
+
+const RESET: u32 = 0x000;
+const UNKNOWN_004: u32 = 0x004;
+const MEMORY_SIZE: u32 = 0x008;
+const RUN: u32 = 0x100;
+const LIST: u32 = 0x108;
+const STALL: u32 = 0x10C;
+const RETURN_1: u32 = 0x110;
+const RETURN_2: u32 = 0x114;
+const VERTICES: u32 = 0x118;
+const INDICES: u32 = 0x11C;
+const OFFSET: u32 = 0x120;
+const OFFSET_1: u32 = 0x124;
+const OFFSET_2: u32 = 0x128;
+const GEOMETRY_CLOCK: u32 = 0x200;
+const CAUSES_COPY: u32 = 0x300;
+const CAUSES: u32 = 0x304;
+const ENABLE: u32 = 0x308;
+const DISABLE: u32 = 0x30C;
+const ACKNOWLEDGE: u32 = 0x310;
+const MEMORY_MODE: u32 = 0x400;
+
+const MEMORY_KIB: u32 = 2048;
+const MEMORY_MODE_2_MIB: u32 = 4;
+const ALL_CAUSES: u32 = 0xF;
+const INTERRUPT: u64 = 1 << 25;
 
 #[derive(Default)]
 pub struct GraphicsEngine {
+    list: List,
     state: State,
+    causes: u32,
+    enabled: u32,
+    geometry_clock: u32,
+    memory_mode: u32,
 }
 
 impl GraphicsEngine {
@@ -15,14 +51,114 @@ impl GraphicsEngine {
     pub fn state(&self) -> &State {
         &self.state
     }
+
+    fn reset(&mut self) {
+        self.list.stop();
+        self.causes = 0;
+        self.enabled = 0;
+    }
+
+    /// A list takes no time. See docs/hardware/graphics-engine.md#emulation
+    fn run(&mut self, memory: &Memory) -> Result<(), Fault> {
+        self.causes |= self.list.run(&mut self.state, memory)?;
+        Ok(())
+    }
+
+    /// The list registers that a program can read and write.
+    fn list_register(&mut self, offset: u32) -> Option<&mut u32> {
+        let [first, second] = &mut self.list.callers;
+        Some(match offset {
+            LIST => &mut self.list.address,
+            STALL => &mut self.list.stall,
+            RETURN_1 => &mut first.address,
+            RETURN_2 => &mut second.address,
+            VERTICES => &mut self.list.vertices,
+            INDICES => &mut self.list.indices,
+            OFFSET => &mut self.list.offset,
+            OFFSET_1 => &mut first.offset,
+            OFFSET_2 => &mut second.offset,
+            _ => return None,
+        })
+    }
+
+    fn write_list_register(
+        &mut self,
+        offset: u32,
+        value: u32,
+        memory: &Memory,
+    ) -> Result<(), Fault> {
+        let register = self
+            .list_register(offset)
+            .ok_or_else(|| unknown_register(offset))?;
+        if matches!(offset, LIST | STALL) && !value.is_multiple_of(4) {
+            return Err(unsupported("the list address", value));
+        }
+        *register = value;
+        self.run(memory)
+    }
 }
 
 impl Device for GraphicsEngine {
-    fn read(&mut self, _: u32) -> Result<u32, Fault> {
-        Ok(0)
+    fn read(&mut self, offset: u32) -> Result<u32, Fault> {
+        match offset {
+            RESET | UNKNOWN_004 => Ok(0),
+            MEMORY_SIZE => Ok(MEMORY_KIB),
+            RUN => Ok(self.list.control()),
+            GEOMETRY_CLOCK => Ok(self.geometry_clock),
+            CAUSES_COPY | CAUSES => Ok(self.causes),
+            ENABLE => Ok(self.enabled),
+            MEMORY_MODE => Ok(self.memory_mode),
+            _ => self
+                .list_register(offset)
+                .copied()
+                .or_else(|| self.state.register(offset))
+                .ok_or_else(|| unknown_register(offset)),
+        }
     }
 
-    fn write(&mut self, _: u32, _: u32, _: &mut Memory) -> Result<(), Fault> {
+    fn write(&mut self, offset: u32, value: u32, memory: &mut Memory) -> Result<(), Fault> {
+        match (offset, value) {
+            (RESET, 1) => self.reset(),
+            (RESET, _) => return Err(unsupported("the reset value", value)),
+            (RUN, _) => {
+                self.list.set_control(value)?;
+                self.run(memory)?;
+            }
+            (GEOMETRY_CLOCK, 0 | 1) => self.geometry_clock = value,
+            (GEOMETRY_CLOCK, _) => return Err(unsupported("the geometry clock", value)),
+            (ENABLE, 0..=ALL_CAUSES) => self.enabled |= value,
+            (DISABLE, 0..=ALL_CAUSES) => self.enabled &= !value,
+            (ACKNOWLEDGE, 0..=ALL_CAUSES) => self.causes &= !value,
+            (ENABLE | DISABLE | ACKNOWLEDGE, _) => {
+                return Err(unsupported("the interrupt cause", value));
+            }
+            (MEMORY_MODE, MEMORY_MODE_2_MIB) => self.memory_mode = value,
+            (MEMORY_MODE, _) => return Err(unsupported("the memory mode", value)),
+            _ => return self.write_list_register(offset, value, memory),
+        }
         Ok(())
+    }
+
+    fn interrupts(&self) -> u64 {
+        if self.causes & self.enabled != 0 {
+            INTERRUPT
+        } else {
+            0
+        }
+    }
+}
+
+fn unknown_register(offset: u32) -> Fault {
+    Fault::Register {
+        device: DEVICE,
+        offset,
+    }
+}
+
+fn unsupported(what: &'static str, value: u32) -> Fault {
+    Fault::Unsupported {
+        device: DEVICE,
+        what,
+        value,
     }
 }
