@@ -171,3 +171,12 @@ fn operations_that_we_do_not_emulate_are_faults() {
     };
     assert_eq!(nand.0.read32(PhysAddr(SPARE + 12)), Err(buffer));
 }
+
+#[test]
+fn the_unknown_register_keeps_only_the_value_of_the_ipl() {
+    let mut nand = Machine::new();
+    nand.write(REGISTERS + 0x200, 0x0B04_0205);
+    assert_eq!(nand.read(REGISTERS + 0x200), 0x0B04_0205);
+    let fault = unsupported("the value of register 0x200:", 0x0B06_0309);
+    assert_eq!(nand.write_fault(REGISTERS + 0x200, 0x0B06_0309), fault);
+}

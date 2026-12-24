@@ -95,3 +95,14 @@ fn the_fuse_id_and_unknown_registers_are_faults() {
         assert_eq!(chip.write(offset, 0), Err(fault));
     }
 }
+
+#[test]
+fn the_fuse_configuration_is_0_and_read_only() {
+    let mut chip = Chip::new();
+    let fault = Fault::Register {
+        device: DEVICE,
+        offset: 0x98,
+    };
+    assert_eq!(chip.registers.read(0x98), Ok(0));
+    assert_eq!(chip.write(0x98, 0), Err(fault));
+}
