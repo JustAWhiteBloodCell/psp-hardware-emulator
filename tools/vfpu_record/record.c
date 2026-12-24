@@ -108,8 +108,9 @@ int write_start(uint32_t firmware)
     return write_file(&start, sizeof start);
 }
 
-int write_section(const struct section *section)
+int write_section(const struct section *section, uint32_t most)
 {
+    (void)most;
     checksum = 0xFFFFFFFF;
     if (!put((const uint32_t *)&section->header, sizeof section->header / 4))
         return 0;
@@ -121,5 +122,5 @@ int write_section(const struct section *section)
 int write_end(void)
 {
     static const struct section end = {{.name = "END"}, 0};
-    return write_section(&end);
+    return write_section(&end, FULL_COUNT);
 }

@@ -116,12 +116,53 @@ class ProgramTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         here = Path(__file__).resolve().parent
-        with tempfile.TemporaryDirectory() as folder:
-            program = Path(folder, "copy_operands")
-            sources = [here / "test_copy_operands.c", here / "record.c"]
-            subprocess.run(["cc", "-O2", "-Wall", "-Werror", "-o", program, *sources], check=True)
-            cls.data = subprocess.run([program], check=True, capture_output=True).stdout
+        folder = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(folder.cleanup)
+        cls.program = Path(folder.name, "copy_operands")
+        sources = [here / name for name in ("test_copy_operands.c", "record.c", "output.c")]
+        command = ["cc", "-O2", "-Wall", "-Werror", "-o", cls.program, *sources]
+        subprocess.run(command, check=True)
+        cls.data = cls.run_program("full").stdout
         cls.recording = recording.read(cls.data)
+
+    @classmethod
+    def run_program(cls, *arguments):
+        return subprocess.run([cls.program, *arguments], capture_output=True)
+
+    def output_path(self, program, file="vfpu.bin"):
+        """The path, or None if the program refuses the folder."""
+        result = self.run_program("path", program, file)
+        return result.stdout.decode().rstrip("\n") if result.returncode == 0 else None
+
+    def test_the_output_goes_to_the_folder_of_the_program(self):
+        for program, expected in [
+            ("ms0:/PSP/GAME/VFPUREC/EBOOT.PBP", "ms0:/PSP/GAME/VFPUREC/vfpu.bin"),
+            ("host0:/vfpu_record.prx", "host0:/vfpu.bin"),
+            ("host0:/build/vfpu_record.prx", "host0:/build/vfpu.bin"),
+        ]:
+            self.assertEqual(self.output_path(program), expected)
+
+    def test_other_devices_and_long_paths_have_no_output(self):
+        for program in [
+            "", "EBOOT.PBP", "flash0:/a.prx", "flash1:/a.prx", "ef0:/PSP/GAME/a/EBOOT.PBP",
+            "ms0:", "disc0:/ms0:/a", "ms0:/" + "a" * 300 + "/EBOOT.PBP",
+        ]:
+            self.assertIsNone(self.output_path(program), program)
+
+    def test_the_longest_path_fits(self):
+        folder = "ms0:/" + "a" * (255 - len("ms0:/") - len("/vfpu.bin"))
+        self.assertEqual(self.output_path(folder + "/x"), folder + "/vfpu.bin")
+        self.assertIsNone(self.output_path(folder + "a/x"))
+
+    def test_a_short_recording_has_the_first_results_of_each_section(self):
+        found = recording.read(self.run_program("short").stdout)
+        self.assertTrue(found.is_complete)
+        self.assertEqual(len(found.sections), len(self.recording.sections))
+        for small, full in zip(found.sections, self.recording.sections):
+            self.assertEqual(small.count, min(full.count, 16), full.name)
+            for index in range(small.count):
+                self.assertEqual(small.operands(index), full.operands(index))
+                self.assertEqual(small.results(index), full.results(index))
 
     def test_the_file_is_complete(self):
         self.assertTrue(self.recording.is_complete)

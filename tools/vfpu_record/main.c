@@ -49,7 +49,7 @@ static int record(void)
         return 0;
     for (int i = 0; i < section_count; i++) {
         show_part(i + 1);
-        if (!write_section(&sections[i]))
+        if (!write_section(&sections[i], FULL_COUNT))
             return 0;
     }
     return write_end();
