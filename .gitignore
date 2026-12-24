@@ -6,4 +6,8 @@
 # Never commit console dumps or Sony files.
 *.PBP
 *.pbp
+# Never commit games.
+*.[iI][sS][oO]
+*.[cC][sS][oO]
+*.[cC][hH][dD]
 __pycache__/

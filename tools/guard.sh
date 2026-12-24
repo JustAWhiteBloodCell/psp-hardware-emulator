@@ -1,5 +1,5 @@
 #!/bin/sh
-# Refuse firmware, dumps and key files in git. Checks the index, so it sees
+# Refuse firmware, dumps, games and key files in git. Checks the index, so it sees
 # exactly what a commit would contain, including files forced past .gitignore.
 set -eu
 cd "$(git rev-parse --show-toplevel)"
@@ -16,14 +16,17 @@ while IFS= read -r f; do
         firmware/readme.md) ;;
         firmware/*) refuse "$f" "firmware/ is for local files only"; continue ;;
         *.pbp | *.prx | *.psar) refuse "$f" "firmware file type"; continue ;;
+        *.iso | *.cso | *.chd) refuse "$f" "disc image"; continue ;;
         */keys.txt | keys.txt) refuse "$f" "key file"; continue ;;
     esac
     # NUL, ~ and P are kept by name: PBP "\0PBP", modules "~PSP", archives "PSAR".
+    # Disc images keep the start of "CISO" and "MComprHD". An ISO is over the size limit.
     magic=$(git cat-file blob ":$f" 2>/dev/null | od -An -tx1 -N4 | tr -d ' \n')
     case $magic in
         00504250) refuse "$f" "PBP package" ;;
         7e505350) refuse "$f" "encrypted PSP module" ;;
         50534152) refuse "$f" "PSAR archive" ;;
+        4349534f | 4d436f6d) refuse "$f" "compressed disc image" ;;
     esac
     size=$(git cat-file -s ":$f" 2>/dev/null || echo 0)
     [ "$size" -le 4194304 ] || refuse "$f" "over 4 MiB, possible dump"
