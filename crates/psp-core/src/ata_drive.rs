@@ -1,6 +1,7 @@
 //! The ATAPI drive for UMD discs, with no disc. See docs/hardware/umd.md#ata-drive.
 
 use crate::{
+    ata_packet::{self, INQUIRY, PACKET_SIZE, Packet, REQUEST_SENSE, Sense, TEST_UNIT_READY},
     device::{Device, Narrow},
     fault::Fault,
     memory::Memory,
@@ -46,49 +47,10 @@ const IS_COMMAND: u32 = 1 << 0;
 /// The drive sends, and does not receive.
 const TO_CPU: u32 = 1 << 1;
 
-const PACKET_SIZE: usize = 12;
-const TEST_UNIT_READY: [u8; PACKET_SIZE] = [0; PACKET_SIZE];
-const REQUEST_SENSE: [u8; PACKET_SIZE] = with_length(0x03, SENSE_SIZE);
-const INQUIRY: [u8; PACKET_SIZE] = with_length(0x12, INQUIRY_SIZE);
-const SENSE_SIZE: usize = 18;
-const INQUIRY_SIZE: usize = 56;
-const OPTICAL_DRIVE: u8 = 5;
-
-const fn with_length(command: u8, length: usize) -> [u8; PACKET_SIZE] {
-    [command, 0, 0, 0, length as u8, 0, 0, 0, 0, 0, 0, 0]
-}
-
-/// The reason for the last error. See docs/hardware/umd.md#errors
-#[derive(Clone, Copy, PartialEq)]
-struct Sense {
-    key: u8,
-    code: u8,
-}
-
-impl Sense {
-    const NO_ERROR: Self = Self { key: 0, code: 0 };
-    const NO_DISC: Self = Self { key: 2, code: 0x3A };
-
-    fn answer(self) -> Vec<u8> {
-        let mut bytes = vec![0; SENSE_SIZE];
-        bytes[0] = 0x70;
-        bytes[2] = self.key;
-        bytes[7] = 10;
-        bytes[12] = self.code;
-        bytes
-    }
-}
-
 enum Phase {
     AfterReset,
-    Packet {
-        bytes: [u8; PACKET_SIZE],
-        received: usize,
-    },
-    Answer {
-        bytes: Vec<u8>,
-        sent: usize,
-    },
+    Packet { bytes: Packet, received: usize },
+    Answer { bytes: Vec<u8>, sent: usize },
     Complete,
 }
 
@@ -187,7 +149,7 @@ impl AtaDrive {
         self.run(packet)
     }
 
-    fn run(&mut self, packet: [u8; PACKET_SIZE]) -> Result<(), Fault> {
+    fn run(&mut self, packet: Packet) -> Result<(), Fault> {
         let command = u32::from(packet[0]);
         // The drive forgets the last error at each packet, but this one asks for it.
         let last = std::mem::replace(&mut self.sense, Sense::NO_ERROR);
@@ -199,9 +161,7 @@ impl AtaDrive {
             REQUEST_SENSE => self.answer(last.answer()),
             INQUIRY => {
                 self.warnings.add("invented the answer to packet", command);
-                let mut bytes = vec![0; INQUIRY_SIZE];
-                bytes[0] = OPTICAL_DRIVE;
-                self.answer(bytes);
+                self.answer(ata_packet::identity());
             }
             _ => return Err(unsupported("the packet", command)),
         }

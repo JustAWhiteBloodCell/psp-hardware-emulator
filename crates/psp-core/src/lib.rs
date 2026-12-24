@@ -13,6 +13,7 @@ pub mod access;
 pub mod address;
 pub mod ata;
 pub mod ata_drive;
+mod ata_packet;
 pub mod audio;
 mod audio_codec;
 pub mod bus;
