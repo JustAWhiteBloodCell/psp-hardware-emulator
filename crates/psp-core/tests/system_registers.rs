@@ -26,12 +26,15 @@ impl Chip {
 fn enable_registers_keep_their_known_bits() {
     let mut chip = Chip::new();
     for (offset, value) in [
+        (0x3C, 0x0000_0001),
         (0x4C, 0x0000_0408),
         (0x50, 0x0000_608E),
         (0x54, 0x0000_0100),
         (0x58, 0x0080_0000),
+        (0x5C, 0x0000_003F),
         (0x60, 0x0010_0001),
         (0x64, 0x0000_0010),
+        (0x70, 0x0000_0004),
         (0x78, 0x0000_0802),
         (0x7C, 0x8000_0010),
     ] {
@@ -109,7 +112,7 @@ fn there_is_no_active_nmi() {
 #[test]
 fn the_fuse_id_and_unknown_registers_are_faults() {
     let mut chip = Chip::new();
-    for offset in [0x90, 0x94, 0x5C] {
+    for offset in [0x90, 0x94, 0x74] {
         let fault = Fault::Register {
             device: DEVICE,
             offset,
