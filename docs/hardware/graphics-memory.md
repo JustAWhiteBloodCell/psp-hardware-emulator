@@ -21,11 +21,27 @@ All addresses are physical.
 
 ## Emulation
 
-The module is `crates/psp-core/src/graphics_memory.rs`. It emulates only the two registers that the boot ROM uses.
+The module is `crates/psp-core/src/graphics_memory.rs`. It emulates the registers that the boot ROM uses, and those that `ge.prx` of firmware 1.50 uses when it starts.
 
 - The reset ends immediately and does not change the memory. This is a `guess`.
 - The graphics memory also operates before the reset. On a console, it probably does not. This is a `guess`.
-- For the enable register, the device permits only the value 1. All other values and registers are faults.
+- The device permits only the values of the table below. All other values and registers are faults.
+- The registers at `0x20` and `0x70` keep their value. A read before the first write is a fault, because we do not know the start value.
+- The register at `0x90` is write-only here, because the driver does not read it.
+
+| Offset | Permitted value |
+|---|---|
+| `0x10` | All values |
+| `0x20` | `0x6C4` |
+| `0x40` | 1 |
+| `0x70` | 1, which is no address translation |
+| `0x90` | 3 |
+
+The driver of firmware 1.50 uses more registers and values after its start. `inferred` from `ge.prx`. These accesses are faults:
+
+- To set the address translation, it writes `0x80` and writes 0 to `0x70`.
+- To change the refresh, it uses `0x00`, `0x20`, `0x30` and `0x40`.
+- To save and restore its registers, it also uses `0x00`, `0x30` and `0x80`.
 
 ## Open questions
 

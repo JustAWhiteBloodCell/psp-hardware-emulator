@@ -81,7 +81,11 @@ impl Machine {
         bus.attach(PhysAddr(0x1C80_0100), 0x14, scanout);
         let graphics_engine = Box::new(GraphicsEngine::default());
         bus.attach(PhysAddr(0x1D40_0000), 0x1000, graphics_engine);
-        bus.attach(PhysAddr(0x1D50_0000), 0x100, Box::new(GraphicsMemory));
+        bus.attach(
+            PhysAddr(0x1D50_0000),
+            0x100,
+            Box::<GraphicsMemory>::default(),
+        );
         let kirk = Box::new(Kirk::new(keys, RANDOM_SEED));
         bus.attach(PhysAddr(0x1DE0_0000), 0x54, kirk);
         let memory_controller = Box::new(MemoryController::default());
