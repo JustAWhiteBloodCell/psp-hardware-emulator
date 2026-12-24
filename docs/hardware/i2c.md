@@ -1,8 +1,8 @@
-# I2C port and clock generator
+# I2C port, clock generator and audio codec
 
 ## Summary
 
-The CPU uses this port to talk to small chips on the board. The 1.50 IPL reads only the clock generator. The registers start at `0x1E200000`. We did not verify these facts on our console.
+The CPU uses this port to talk to small chips on the board. The 1.50 IPL uses only the clock generator. The kernel also uses the audio codec. The registers start at `0x1E200000`. We did not verify these facts on our console.
 
 ## Registers
 
@@ -49,15 +49,29 @@ The low 4 bits of the revision select the values for the spread spectrum. The 1.
 
 If leaf 5 of the ID storage is correct, the IPL sets the spread spectrum. If this returns an error, the IPL stays in an endless loop at `0x04000860`. `inferred` from [1]
 
+## Audio codec
+
+The write address is `0x34`. `codec.prx` 1.50 sends two data bytes to it: `inferred`
+
+| Byte | Contents |
+|---|---|
+| 0 | Bits 1 to 7 are the register, and bit 0 is bit 8 of the value |
+| 1 | Bits 0 to 7 of the value |
+
+Each register has 9 bits. The driver uses registers 0 to 42. It writes 1 to register 15 first, which is probably a reset, and then it writes the registers that have a start value. It never reads the chip. It keeps a copy of all values in memory.
+
+Our `guess` is that the chip is a Wolfson WM8750, or a chip with the same registers. We did not compare the values with its data sheet.
+
 ## Emulation
 
-The modules are `crates/psp-core/src/i2c.rs` and `crates/psp-core/src/clock_generator.rs`.
+The modules are `crates/psp-core/src/i2c.rs`, `crates/psp-core/src/clock_generator.rs` and `crates/psp-core/src/audio_codec.rs`.
 
 - Each transfer ends immediately, and the port is never busy.
 - The answer of the clock generator has zeros after its three registers. This is a `guess`.
 - The values of the clock registers come from the machine. It uses 8 for the revision, and 0 for the two others. This is a `guess`. We found no source for the revision of a board.
 - A write changes the clock control or the spread spectrum. The new values have no effect on other devices.
 - A write to the revision, or to a register that is not in the table, is a fault.
+- A write to the audio codec has no effect, because we make no sound yet. Thus the volume has no effect. A register after 42 is a fault.
 - The device does not need the enable register for a transfer.
 - These are faults: a different chip address, a different command of the port or of the clock generator, an incorrect length, and a read of an empty queue.
 
@@ -65,6 +79,7 @@ The modules are `crates/psp-core/src/i2c.rs` and `crates/psp-core/src/clock_gene
 
 - **What does the clock generator answer on our console?** Do the read sequence of the IPL.
 - **What occurs if no chip has the address?** Send an address that no chip uses, and read the status.
+- **Which chip is the audio codec?** Read the text on the chip of a PSP-1001.
 
 ## Sources
 

@@ -1,6 +1,8 @@
 //! The I2C port. See docs/hardware/i2c.md.
 
-use crate::{clock_generator::ClockGenerator, device::Device, fault::Fault, memory::Memory};
+use crate::{
+    audio_codec, clock_generator::ClockGenerator, device::Device, fault::Fault, memory::Memory,
+};
 use std::collections::VecDeque;
 
 const DEVICE: &str = "I2C";
@@ -19,6 +21,7 @@ const WRITE_AND_STOP: u32 = 0x87;
 const READ: u32 = 0x8A;
 const CLOCK_WRITE: u8 = 0xD2;
 const CLOCK_READ: u8 = 0xD3;
+const CODEC_WRITE: u8 = 0x34;
 const TRANSFER_END: u32 = 1;
 const INTERRUPT_LINE: u64 = 1 << 12;
 const MAX_LENGTH: u32 = 15;
@@ -76,6 +79,7 @@ impl I2c {
         self.is_reading_clock = bytes[0] == CLOCK_READ;
         match bytes[0] {
             CLOCK_WRITE => self.clock.write(&bytes[1..]),
+            CODEC_WRITE => audio_codec::write(&bytes[1..]),
             CLOCK_READ if bytes.len() == 1 => Ok(()),
             address => Err(unsupported("the chip address", address.into())),
         }

@@ -11,6 +11,7 @@
 
 pub mod address;
 pub mod audio;
+mod audio_codec;
 pub mod bus;
 pub mod clock;
 pub mod clock_generator;
