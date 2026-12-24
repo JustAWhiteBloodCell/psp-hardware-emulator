@@ -1,6 +1,7 @@
 //! Gives the draw commands to the renderer. See docs/hardware/graphics-engine.md#renderer.
 
 use super::{
+    changes::Changes,
     command::Command,
     renderer::{Draw, Primitive, Renderer},
     state::State,
@@ -13,14 +14,14 @@ use crate::{fault::Fault, memory::Memory};
 pub struct Drawing {
     renderer: Option<Box<dyn Renderer>>,
     /// The renderer has pixels that the memory does not have.
-    has_changes: bool,
+    changes: Changes,
 }
 
 impl Drawing {
     pub fn new(renderer: Box<dyn Renderer>) -> Self {
         Self {
             renderer: Some(renderer),
-            has_changes: false,
+            changes: Changes::default(),
         }
     }
 
@@ -29,8 +30,11 @@ impl Drawing {
         command: Command,
         addresses: &mut Addresses,
         state: &State,
-        memory: &Memory,
+        memory: &mut Memory,
     ) -> Result<(), Fault> {
+        if self.changes.are_in_texture(state) {
+            self.write_back(memory)?;
+        }
         let renderer = self
             .renderer
             .as_mut()
@@ -41,14 +45,14 @@ impl Drawing {
             primitive,
             vertices: &vertices,
         };
-        self.has_changes = true;
+        self.changes.add_draw(state);
         renderer.draw(&draw, state, memory)
     }
 
     /// After this, the memory has all pixels.
     pub fn write_back(&mut self, memory: &mut Memory) -> Result<(), Fault> {
         match &mut self.renderer {
-            Some(renderer) if std::mem::take(&mut self.has_changes) => renderer.write_back(memory),
+            Some(renderer) if self.changes.take() => renderer.write_back(memory),
             _ => Ok(()),
         }
     }

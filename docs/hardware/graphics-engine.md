@@ -302,6 +302,7 @@ The modules are in `crates/psp-core/src/graphics_engine`.
 - `state` keeps the last command of each number, the matrices and the palette. Its functions give the values of each command to a renderer. It does not draw.
 - `vertices.rs` decodes the vertices. It knows only through mode, with or without indices of 8 or 16 bits.
 - `vertex_layout.rs` finds the parts of a vertex.
+- `changes.rs` finds the memory that the renderer changed.
 - `copy.rs` copies rectangles. It does not use the renderer.
 - `drawing.rs` gives the work to the renderer. See [Renderer](#renderer).
 
@@ -329,12 +330,15 @@ These commands stop the machine: `0x05` to `0x07` and `0xF7`. Command `0x04` als
 `renderer.rs` has the trait `Renderer`. A renderer draws with the state, and it does not read commands. The machine has no renderer yet. The tests use one that only keeps a record of its calls.
 
 - `draw` receives a primitive, its decoded vertices, the state and the memory. The renderer reads the buffers and textures from the memory.
-- `write_back` writes the changed buffers to the memory. The engine calls it when a list ends or stalls, and before a copy or a palette load, if there was a draw.
+- `write_back` writes the changed buffers to the memory. The engine calls it when a list ends or stalls, and before a copy or a palette load, if there was a draw. It also calls it before a draw with a texture that reads a changed buffer.
 - The CPU can change the memory after `write_back`. Thus the renderer must read the buffers again at the next draw.
 
 The CPU does not run during a list. Thus the CPU and the scanout always see complete pixels in the memory.
 
-A texture can use pixels that an earlier draw in the same list changed. The engine does not call `write_back` for this yet.
+`changes.rs` finds the textures that read a changed buffer. It compares the full memory areas, so it sometimes calls `write_back` when this is not necessary. It does not find these conditions:
+
+- The vertices, the indices or the commands are in a buffer that the same list changed.
+- Two draws use the same memory with a different format or stride. The renderer must find this.
 
 ## Open questions
 

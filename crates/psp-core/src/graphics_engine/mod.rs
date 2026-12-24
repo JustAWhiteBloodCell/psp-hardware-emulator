@@ -1,5 +1,6 @@
 //! The graphics engine (GE). See docs/hardware/graphics-engine.md.
 
+mod changes;
 mod command;
 mod copy;
 mod drawing;
