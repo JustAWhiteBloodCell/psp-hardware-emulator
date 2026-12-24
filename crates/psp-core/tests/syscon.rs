@@ -222,6 +222,13 @@ fn the_temperature_and_the_power_supply_status_are_zero() {
 }
 
 #[test]
+fn syscon_accepts_a_battery_parameter_and_sends_no_data() {
+    let mut machine = Machine::new();
+    let received = machine.exchange(&[0x25, 10, 1, 2, 3, 4, 5, 6, 7, 8]);
+    assert_eq!(received, answer(&[]));
+}
+
+#[test]
 fn the_ready_pin_follows_the_request_pin() {
     let mut machine = Machine::new();
     machine.put(&with_checksum(&[0x01, 2]));
