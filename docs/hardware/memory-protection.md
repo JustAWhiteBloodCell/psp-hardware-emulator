@@ -19,7 +19,7 @@ All addresses are physical. Each register has 32 bits.
 | `0x1C000038` | Permissions for the devices from `0x1E000000` | `inferred` from the 1.50 kernel |
 | `0x1C00003C` | Permissions for the devices from `0x1E400000` | `inferred` from the 1.50 kernel |
 | `0x1C000040` | Permissions for other regions | `inferred` from the 1.50 kernel |
-| `0x1C000044` | Unknown. The 1.50 kernel only clears bits 5 and 6 | `inferred` from the 1.50 kernel |
+| `0x1C000044` | Unknown. The 1.50 kernel clears bits 5 and 6 at its start. Later, `sysreg.prx` sets bit 6 for `ge.prx`. See [kernel-start-1.50.md](kernel-start-1.50.md#first-steps) | `inferred` from the 1.50 kernel |
 
 ### Main memory
 
@@ -73,7 +73,7 @@ It does not write to `0x1C000010` to `0x1C00002C`. A different path of the code 
 The module is `crates/psp-core/src/memory_protection.rs`.
 
 - **The protection has no effect.** The registers keep their values, but the emulator does not examine the accesses of the CPU. A program that uses forbidden memory continues, but a console stops it. A firmware that uses this error does not operate correctly.
-- A write to a bit that has no region on this page is a fault. For `0x1C000044`, only 0 is permitted.
+- A write to a bit that has no region on this page is a fault. `0x1C000044` keeps only bits 5 and 6.
 - The registers `0x1C000010` to `0x1C00002C` are faults, because we did not see the main CPU use them.
 - All registers are 0 at the start. This is a `guess`.
 

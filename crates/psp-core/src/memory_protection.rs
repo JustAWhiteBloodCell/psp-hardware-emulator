@@ -38,8 +38,8 @@ fn known_bits(offset: u32) -> Result<u32, Fault> {
         0x38 => Ok(0x0F3F_0F0F),
         0x3C => Ok(u32::MAX),
         0x40 => Ok(0x0000_03F3),
-        // The 1.50 kernel only clears bits here.
-        0x44 => Ok(0),
+        // The function is unknown, but the 1.50 kernel changes these bits.
+        0x44 => Ok(0x60),
         _ => Err(Fault::Register {
             device: DEVICE,
             offset,
