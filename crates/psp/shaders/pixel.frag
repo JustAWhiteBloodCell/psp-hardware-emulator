@@ -30,7 +30,8 @@ ivec4 round_to_format(ivec4 color) {
     ivec4 result = color & (ivec4(255) << (8 - bits));
     result |= result >> bits;
     result |= result >> 2 * bits;
-    result |= result >> 4 * bits;
+    // With 8 bits, the shift would be 32, and GLSL does not define its result.
+    result |= result >> min(4 * bits, 31);
     return result & 255;
 }
 
