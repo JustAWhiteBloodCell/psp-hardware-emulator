@@ -95,19 +95,34 @@ fn a_dma_read_after_the_last_page_is_a_fault() {
     }
 }
 
+/// The 1.50 IPL waits for this pair of bits. See docs/hardware/nand.md#interrupt
 #[test]
-fn the_end_of_a_transfer_starts_an_interrupt() {
+fn the_end_of_a_transfer_sets_the_event_next_to_its_enable_bit() {
     let mut nand = Machine::new();
-    nand.write(INTERRUPT, 0x303);
+    nand.write(INTERRUPT, 0x200);
     nand.write(DMA_CONTROL, READ_PAGE);
-    assert_eq!(nand.0.interrupts(), 0, "bit 0 stops the interrupt");
-    assert_eq!(nand.read(INTERRUPT), 0x103);
-
-    nand.write(INTERRUPT, 0x002);
+    assert_eq!(nand.read(INTERRUPT), 0x202);
     assert_eq!(nand.0.interrupts(), 1 << 20);
-    nand.write(INTERRUPT, 0x102);
-    assert_eq!(nand.0.interrupts(), 0, "a 1 in bit 8 clears the event");
-    assert_eq!(nand.read(INTERRUPT), 0x002);
+}
+
+#[test]
+fn a_1_clears_an_event_and_a_0_keeps_it() {
+    let mut nand = Machine::new();
+    nand.write(DMA_CONTROL, READ_PAGE);
+    nand.write(INTERRUPT, 0x300);
+    assert_eq!(nand.read(INTERRUPT), 0x302);
+    nand.write(INTERRUPT, 0x302);
+    assert_eq!(nand.read(INTERRUPT), 0x300);
+    assert_eq!(nand.0.interrupts(), 0);
+}
+
+#[test]
+fn an_event_with_no_enable_bit_does_not_use_the_line() {
+    let mut nand = Machine::new();
+    nand.write(INTERRUPT, 0x100);
+    nand.write(DMA_CONTROL, READ_PAGE);
+    assert_eq!(nand.read(INTERRUPT), 0x102);
+    assert_eq!(nand.0.interrupts(), 0);
 }
 
 #[test]
