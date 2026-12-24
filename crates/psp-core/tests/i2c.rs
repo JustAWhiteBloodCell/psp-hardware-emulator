@@ -13,6 +13,7 @@ const INTERRUPT_STATE: u32 = 0x28;
 const INTERRUPT_ENABLE: u32 = 0x2C;
 
 const WRITE: u32 = 0x85;
+const WRITE_AND_STOP: u32 = 0x87;
 const READ: u32 = 0x8A;
 const CLOCK_WRITE: u32 = 0xD2;
 const CLOCK_READ: u32 = 0xD3;
@@ -44,6 +45,15 @@ impl Board {
         }
     }
 
+    fn clock_registers(&mut self) -> [u32; 3] {
+        self.send(&[CLOCK_WRITE, 0]);
+        self.send(&[CLOCK_READ]);
+        self.write(LENGTH, 15);
+        self.write(COMMAND, READ);
+        let bytes: Vec<u32> = (0..16).map(|_| self.0.read(DATA).unwrap()).collect();
+        [bytes[1], bytes[2], bytes[3]]
+    }
+
     fn send(&mut self, bytes: &[u32]) {
         self.queue(bytes);
         self.write(COMMAND, WRITE);
@@ -68,6 +78,29 @@ fn a_read_gives_the_number_of_clock_registers_and_their_values() {
     let bytes: Vec<u32> = (0..16).map(|_| board.0.read(DATA).unwrap()).collect();
     assert_eq!(bytes[..4], [3, 0x11, 0x22, 0x33]);
     assert_eq!(bytes[4..], [0; 12]);
+}
+
+/// The 1.50 IPL writes to one register with this sequence. See docs/hardware/i2c.md
+#[test]
+fn a_write_changes_one_clock_register() {
+    let mut board = Board::new();
+    board.queue(&[CLOCK_WRITE, 0x82, 0x44]);
+    board.write(COMMAND, WRITE_AND_STOP);
+    assert_eq!(board.0.read(INTERRUPT_STATE), Ok(1));
+    assert_eq!(board.clock_registers(), [0x11, 0x22, 0x44]);
+    board.queue(&[CLOCK_WRITE, 0x81, 0x18]);
+    board.write(COMMAND, WRITE_AND_STOP);
+    assert_eq!(board.clock_registers(), [0x11, 0x18, 0x44]);
+}
+
+#[test]
+fn a_write_to_a_different_clock_register_is_a_fault() {
+    for command in [0x80, 0x83, 0xFF] {
+        let mut board = Board::new();
+        board.queue(&[CLOCK_WRITE, command, 0]);
+        let fault = unsupported("clock generator", "a write with the command", command);
+        assert_eq!(board.write_fault(COMMAND, WRITE_AND_STOP), fault);
+    }
 }
 
 #[test]
@@ -130,8 +163,8 @@ fn a_length_that_does_not_agree_with_the_data_is_a_fault() {
 
 #[test]
 fn an_unknown_command_is_a_fault() {
-    let fault = unsupported("I2C", "the command", 0x87);
-    assert_eq!(Board::new().write_fault(COMMAND, 0x87), fault);
+    let fault = unsupported("I2C", "the command", 0x86);
+    assert_eq!(Board::new().write_fault(COMMAND, 0x86), fault);
 }
 
 #[test]
