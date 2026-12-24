@@ -14,11 +14,12 @@ cargo run --profile fast -p psp -- --boot BOOT_ROM firmware/nand/NAME.bin firmwa
 - **End.** The program writes the file at the same times as the [NAND changes](nand-changes.md#use).
 - **Without the option**, the clock is 0 at each start, and its value is lost at the end.
 - **Use the two files together.** The NAND has the settings, and this file has the date. If only one of them continues, the firmware can ask for the date again.
-- **Equal runs stay equal.** The clock moves only with the CPU cycles of the emulator. Two runs with a copy of the same file give the same result.
+- **Equal runs stay equal.** The clock moves only with the CPU cycles of the emulator. Two runs with a copy of the same file give the same result. Only the time of the host in the new files is different.
+- **`--add-closed-time`** adds the time of the host that passed after the end of the last run, as on a real console that is off. Then two runs are not equal. If the time of the host went back, the program adds nothing and gives a warning.
 
 ## Layout
 
-All numbers are little-endian and 32 bits long.
+All numbers are little-endian.
 
 | Offset | Size | Contents |
 |---|---|---|
@@ -28,8 +29,9 @@ All numbers are little-endian and 32 bits long.
 | `0x10` | 4 | The part of the present half second, in cycles of 222 MHz. It is less than 111,000,000 |
 | `0x14` | 4 | The alarm, or `0xFFFFFFFF` if it is off |
 | `0x18` | 32 | The [scratchpad](../hardware/syscon.md#scratchpad) |
-| `0x38` | 20 | The SHA-1 of all bytes before it |
+| `0x38` | 8 | The time of the host at the end of the run, in microseconds after 1 January 1970 UTC. Only `--add-closed-time` uses it |
+| `0x40` | 20 | The SHA-1 of all bytes before it |
 
 ## Errors
 
-The run does not start if the file is damaged or has a different version. A failure during the write keeps the old file, as for the [NAND changes](nand-changes.md#errors).
+The run does not start if the file is damaged or has a different version. If the time of the host is before 1970 at the end, the program gives an error and does not write the file. A failure during the write keeps the old file, as for the [NAND changes](nand-changes.md#errors).

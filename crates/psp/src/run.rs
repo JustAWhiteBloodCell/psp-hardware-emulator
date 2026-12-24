@@ -1,14 +1,21 @@
 //! Runs the machine and shows what it did.
 
 use crate::{
-    boot, graphics, iso_file::IsoFile, nand_changes::NandChanges, ppm, presses::Presses,
-    series::Series, syscon_state::SysconState, window::Window,
+    boot, graphics,
+    iso_file::IsoFile,
+    nand_changes::NandChanges,
+    ppm,
+    presses::Presses,
+    series::Series,
+    syscon_state::{LastRun, SysconState},
+    window::Window,
 };
 use psp_core::{
     buttons::Buttons,
     graphics_engine::Stalls,
     machine::Machine,
     screen::{HEIGHT, WIDTH},
+    syscon::KeptState,
 };
 use std::{
     error::Error,
@@ -18,6 +25,7 @@ use std::{
     ops::ControlFlow,
     process::ExitCode,
     slice::Iter,
+    time::SystemTime,
 };
 
 /// 525 x 286 pixels at 9 MHz, with a CPU of 222 MHz. See docs/hardware/display.md.
@@ -36,6 +44,7 @@ pub struct Request<'a> {
     nand_changes: Option<&'a str>,
     /// The file that keeps the clock and the memory of syscon.
     syscon_state: Option<&'a str>,
+    adds_closed_time: bool,
     presses: Presses,
     disc: Option<&'a str>,
     has_window: bool,
@@ -56,6 +65,7 @@ impl<'a> Request<'a> {
             pictures: None,
             nand_changes: None,
             syscon_state: None,
+            adds_closed_time: false,
             presses: Presses::default(),
             disc: None,
             has_window: false,
@@ -65,6 +75,9 @@ impl<'a> Request<'a> {
         let mut options = options.iter();
         while let Some(&option) = options.next() {
             request.add_option(option, &mut options)?;
+        }
+        if request.adds_closed_time && request.syscon_state.is_none() {
+            return Err("--add-closed-time needs --syscon-state".into());
         }
         Ok(request)
     }
@@ -105,6 +118,7 @@ impl<'a> Request<'a> {
                 let file = values.next().ok_or("--disc needs a file")?;
                 self.disc = Some(file);
             }
+            "--add-closed-time" => self.adds_closed_time = true,
             "--accept-certificates" => self.accepts_each_certificate = true,
             "--window" => self.has_window = true,
             "--fast-stalls" => self.stalls = Stalls::Fast,
@@ -145,7 +159,9 @@ impl<'a> Request<'a> {
         // Do this first, because the report can fail and the window can stay open.
         let kept = [
             nand_changes.map_or(Ok(()), |file| file.save(&machine.nand.changes())),
-            syscon_state.map_or(Ok(()), |file| file.save(&machine.syscon_state())),
+            syscon_state.map_or(Ok(()), |file| {
+                file.save(&machine.syscon_state(), SystemTime::now())
+            }),
         ];
         let code = self.report(&mut machine, result, kept)?;
         if let Some(series) = &series {
@@ -168,10 +184,26 @@ impl<'a> Request<'a> {
             machine.nand.apply(changes.pages());
         }
         let syscon_state = self.syscon_state.map(SysconState::open).transpose()?;
-        if let Some(state) = syscon_state.as_ref().and_then(SysconState::state) {
-            machine.set_syscon_state(state);
+        if let Some(last_run) = syscon_state.as_ref().and_then(SysconState::last_run) {
+            machine.set_syscon_state(&self.state_at_start(last_run));
         }
         Ok((nand_changes, syscon_state))
+    }
+
+    /// The time of the host changes the run only with the option of the user.
+    fn state_at_start(&self, last_run: &LastRun) -> KeptState {
+        let mut state = last_run.state.clone();
+        if self.adds_closed_time {
+            match last_run.closed_time(SystemTime::now()) {
+                Ok(time) => state.add_time(time),
+                Err(difference) => eprintln!(
+                    "warning: the time of the host went back by {} seconds, so the clock of \
+                     the console continues from the last run",
+                    difference.as_secs()
+                ),
+            }
+        }
+        state
     }
 
     fn report(

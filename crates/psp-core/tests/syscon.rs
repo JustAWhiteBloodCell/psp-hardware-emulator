@@ -9,7 +9,7 @@ use psp_core::{
     syscon::{self, KeptState, Port, Syscon},
     warning::Warning,
 };
-use std::{cell::RefCell, rc::Rc};
+use std::{cell::RefCell, rc::Rc, time::Duration};
 
 const CONTROL_0: u32 = 0x1E58_0000;
 const CONTROL_1: u32 = 0x1E58_0004;
@@ -474,6 +474,27 @@ fn a_different_console_continues_from_the_kept_state() {
     assert_eq!(second.exchange(&[0x24, 3, 0]), answer(&[0x5A]));
     second.0.advance(1);
     assert_eq!(second.exchange(&[0x09, 2]), answer(&[8, 0, 0, 0]));
+}
+
+#[test]
+fn the_kept_clock_can_move_while_the_console_is_off() {
+    let state = |half_seconds: u32, cycles: u32| {
+        let mut bytes = [0xFF; KeptState::SIZE];
+        bytes[..4].copy_from_slice(&half_seconds.to_le_bytes());
+        bytes[4..8].copy_from_slice(&cycles.to_le_bytes());
+        KeptState::from_bytes(&bytes).unwrap()
+    };
+    let last = HALF_SECOND - 222;
+    for (before, micros, after) in [
+        (state(7, 5), 0, state(7, 5)),
+        (state(7, last), 1, state(8, 0)),
+        (state(7, last), 1_500_002, state(11, 222)),
+        (state(u32::MAX, 0), 500_000, state(0, 0)),
+    ] {
+        let mut moved = before;
+        moved.add_time(Duration::from_micros(micros));
+        assert_eq!(moved, after, "{micros} microseconds");
+    }
 }
 
 #[test]

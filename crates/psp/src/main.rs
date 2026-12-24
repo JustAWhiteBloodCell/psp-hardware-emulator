@@ -8,8 +8,9 @@ const USAGE: &str = "usage: psp [OPTION]
   --capture FILE  open the window, write its contents to a PPM file and close it
   --boot BOOT_ROM NAND KEYS STEPS [--picture FILE]
          [--pictures FOLDER FRAMES] [--press BUTTON FIRST LAST]... [--window]
-         [--nand-changes FILE] [--syscon-state FILE] [--disc FILE]
-         [--accept-certificates] [--fast-stalls]
+         [--nand-changes FILE] [--syscon-state FILE]
+         [--add-closed-time] [--disc FILE] [--accept-certificates]
+         [--fast-stalls]
                   start the machine. --picture writes the last picture of the
                   firmware to a PPM file. --pictures writes one PPM file
                   for each FRAMES frames. --press presses a button from
@@ -17,7 +18,8 @@ const USAGE: &str = "usage: psp [OPTION]
                   --nand-changes keeps the changes to the NAND in FILE and
                   continues with them in the next run.
                   --syscon-state keeps the clock of the console in FILE and
-                  continues with it in the next run.
+                  continues with it in the next run. --add-closed-time also
+                  adds the time that passed after the last run.
                   --disc inserts a disc image, which is an ISO file.
                   --accept-certificates accepts each certificate of the console.
                   --fast-stalls can be faster, but a program that reads the

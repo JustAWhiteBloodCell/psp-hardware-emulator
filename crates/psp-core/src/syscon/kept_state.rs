@@ -1,6 +1,9 @@
 //! The data that syscon keeps while the console is off. See docs/formats/syscon-state.md
 
 use super::clock::CYCLES_PER_HALF_SECOND;
+use std::time::Duration;
+
+const CYCLES_PER_MICROSECOND: u128 = 222;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct KeptState {
@@ -13,6 +16,14 @@ pub struct KeptState {
 
 impl KeptState {
     pub const SIZE: usize = 44;
+
+    /// The clock continues while the console is off.
+    pub fn add_time(&mut self, time: Duration) {
+        let cycles = u128::from(self.cycles) + time.as_micros() * CYCLES_PER_MICROSECOND;
+        let period = u128::from(CYCLES_PER_HALF_SECOND);
+        self.half_seconds = self.half_seconds.wrapping_add((cycles / period) as u32);
+        self.cycles = (cycles % period) as u32;
+    }
 
     pub fn to_bytes(&self) -> [u8; Self::SIZE] {
         let mut bytes = [0; Self::SIZE];

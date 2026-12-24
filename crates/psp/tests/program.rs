@@ -1,8 +1,11 @@
+use psp::syscon_state::SysconState;
+use psp_core::syscon::KeptState;
 use std::{
     env, fs,
     io::{BufRead, BufReader},
     path::{Path, PathBuf},
     process::{Command, Output, Stdio},
+    time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
 fn psp(args: &[&str]) -> Output {
@@ -401,6 +404,50 @@ fn boot_continues_the_clock_of_the_last_run() {
     assert!(!second.status.success());
     assert_eq!(kept_cycles(&file), 23);
     fs::remove_file(file).unwrap();
+}
+
+/// Runs 20 steps after a run that ended with the clock 0 at this time. Gives the half
+/// seconds at the end and the text of the errors.
+fn run_after(name: &str, end: SystemTime, options: &[&str]) -> (u32, String) {
+    let file = env::temp_dir().join(format!("psp-{name}-{}", std::process::id()));
+    let path = file.to_str().unwrap();
+    let state = KeptState::from_bytes(&[0; KeptState::SIZE]).unwrap();
+    SysconState::open(path).unwrap().save(&state, end).unwrap();
+    let options = [&["--syscon-state", path], options].concat();
+    let output = boot_with(name, &[0x1000_FFFF, 0], "20", &options);
+    let error = String::from_utf8(output.stderr).unwrap();
+    assert!(output.status.success(), "{error}");
+    let bytes = fs::read(&file).unwrap();
+    fs::remove_file(file).unwrap();
+    (u32::from_le_bytes(bytes[12..16].try_into().unwrap()), error)
+}
+
+#[test]
+fn boot_adds_the_closed_time_only_with_its_option() {
+    let option = ["--add-closed-time"];
+    let (clock, _) = run_after("closed-1", UNIX_EPOCH, &[]);
+    assert_eq!(clock, 0);
+    let (clock, error) = run_after("closed-2", UNIX_EPOCH, &option);
+    assert_ne!(clock, 0);
+    assert!(!error.contains("went back"), "{error}");
+    let year_2500 = UNIX_EPOCH + Duration::from_hours(4_645_896);
+    let (clock, error) = run_after("closed-3", year_2500, &option);
+    assert_eq!(clock, 0);
+    assert!(
+        error.contains("warning: the time of the host went back"),
+        "{error}"
+    );
+}
+
+#[test]
+fn the_closed_time_needs_the_syscon_state() {
+    let output = boot_with("closed-4", &[0x1000_FFFF, 0], "1", &["--add-closed-time"]);
+    let text = String::from_utf8(output.stderr).unwrap();
+    assert!(!output.status.success());
+    assert!(
+        text.contains("--add-closed-time needs --syscon-state"),
+        "{text}"
+    );
 }
 
 /// The boot ROM sends pin 26, which shows that there is a disc, as one byte.
