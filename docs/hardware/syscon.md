@@ -128,6 +128,7 @@ These conditions are faults, so that we see them: an unknown command, an incorre
 ## Open questions
 
 - **What does syscon answer on our console?** Record the answers to the commands of this page.
+- **Does the firmware use our machine as a development unit?** Our version has the type 0, and [3] uses this type for a development unit. Find the code of the firmware that reads the type, and read the version on a console.
 - **How long does an answer take?** Measure the time between pin 3 and pin 4.
 - **When does pin 4 become low?** Read the pin after each step of an exchange.
 
