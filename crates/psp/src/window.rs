@@ -1,6 +1,6 @@
 use crate::{input::Input, pace::Pace, ppm};
 use psp_core::{
-    buttons::Buttons,
+    buttons::{Buttons, Stick},
     screen::{HEIGHT, WIDTH},
 };
 use sdl3::{
@@ -76,6 +76,10 @@ impl Window {
     /// The buttons that the user pressed since the last call.
     pub fn take_buttons(&mut self) -> Buttons {
         self.input.take()
+    }
+
+    pub fn stick(&self) -> Stick {
+        self.input.stick()
     }
 
     /// Draw one picture and return the window contents as a PPM file.

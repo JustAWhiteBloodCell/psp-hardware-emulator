@@ -1,8 +1,8 @@
 use psp::input::{Input, KEYS, PAD};
-use psp_core::buttons::{Button, Buttons};
+use psp_core::buttons::{Button, Buttons, Stick};
 use sdl3::{
     event::Event,
-    gamepad::Button as PadButton,
+    gamepad::{Axis, Button as PadButton},
     joystick::JoystickId,
     keyboard::{Mod, Scancode},
 };
@@ -117,4 +117,46 @@ fn a_removed_controller_releases_its_buttons() {
         which: JoystickId::new(1),
     });
     assert_eq!(input.take(), buttons(&[Button::Triangle]));
+}
+
+fn axis(axis: Axis, value: i16) -> Event {
+    Event::GamepadAxisMotion {
+        timestamp: 0,
+        which: JoystickId::new(1),
+        axis,
+        value,
+    }
+}
+
+#[test]
+fn the_left_stick_of_the_controller_moves_the_stick() {
+    let mut input = Input::default();
+    assert_eq!(input.stick(), Stick { x: 0x80, y: 0x80 });
+    input.handle(&axis(Axis::LeftX, i16::MIN));
+    input.handle(&axis(Axis::LeftY, i16::MAX));
+    assert_eq!(input.stick(), Stick { x: 0, y: 0xFF });
+    input.handle(&axis(Axis::LeftX, 0));
+    assert_eq!(input.stick(), Stick { x: 0x80, y: 0xFF });
+}
+
+#[test]
+fn the_other_axes_do_not_move_the_stick() {
+    let mut input = Input::default();
+    input.handle(&axis(Axis::LeftX, i16::MAX));
+    for other in [Axis::RightX, Axis::RightY, Axis::TriggerLeft] {
+        input.handle(&axis(other, i16::MIN));
+    }
+    assert_eq!(input.stick(), Stick { x: 0xFF, y: 0x80 });
+}
+
+#[test]
+fn a_removed_controller_centers_the_stick() {
+    let mut input = Input::default();
+    input.handle(&axis(Axis::LeftX, i16::MAX));
+    assert_eq!(input.stick(), Stick { x: 0xFF, y: 0x80 });
+    input.handle(&Event::GamepadRemoved {
+        timestamp: 0,
+        which: JoystickId::new(1),
+    });
+    assert_eq!(input.stick(), Stick::default());
 }

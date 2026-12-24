@@ -1,7 +1,11 @@
 //! Changes the keys and the controller of the user into the buttons of the PSP.
 
-use psp_core::buttons::{Button, Buttons};
-use sdl3::{event::Event, gamepad::Button as PadButton, keyboard::Scancode};
+use psp_core::buttons::{Button, Buttons, Stick};
+use sdl3::{
+    event::Event,
+    gamepad::{Axis, Button as PadButton},
+    keyboard::Scancode,
+};
 
 /// The keys are positions on a US keyboard, so a different layout does not move them.
 pub const KEYS: [(Scancode, Button); 17] = [
@@ -53,6 +57,7 @@ pub struct Input {
     held: Vec<(Source, Button)>,
     /// The new presses of this frame. The user possibly released them already.
     pressed: Buttons,
+    stick: Stick,
 }
 
 impl Input {
@@ -63,10 +68,28 @@ impl Input {
                 self.held.push((source, button));
                 self.pressed = self.pressed.with(button);
             }
+        } else if let Event::GamepadAxisMotion { axis, value, .. } = event {
+            self.move_stick(*axis, *value);
         } else if let Event::GamepadRemoved { .. } = event {
+            self.stick = Stick::default();
             self.held
                 .retain(|(source, _)| !matches!(source, Source::Pad(_)));
         }
+    }
+
+    /// The left stick of the controller has the same directions as the stick of the PSP.
+    fn move_stick(&mut self, axis: Axis, value: i16) {
+        let position = ((i32::from(value) + 0x8000) >> 8) as u8;
+        if axis == Axis::LeftX {
+            self.stick.x = position;
+        } else if axis == Axis::LeftY {
+            self.stick.y = position;
+        }
+    }
+
+    /// The position of the stick now.
+    pub fn stick(&self) -> Stick {
+        self.stick
     }
 
     /// The buttons for the next frame.

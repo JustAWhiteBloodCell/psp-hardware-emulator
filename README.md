@@ -71,5 +71,6 @@ The last number is the maximum number of steps. The program shows the debug text
 | HOME | Home | Guide |
 | Volume up, volume down | Page Up, Page Down | |
 | Display, sound | D, M | |
+| Analog stick | | The left stick |
 
-A letter is a position on a US keyboard. The emulator does not have the analog stick yet. The table of the keys is in [`crates/psp/src/input.rs`](crates/psp/src/input.rs).
+A letter is a position on a US keyboard. The keyboard has no keys for the analog stick. The table of the keys is in [`crates/psp/src/input.rs`](crates/psp/src/input.rs).

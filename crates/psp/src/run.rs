@@ -65,6 +65,7 @@ impl<'a> Request<'a> {
                     Some(window) => {
                         let flow = window.show(machine.picture()?.as_deref())?;
                         machine.set_buttons(window.take_buttons());
+                        machine.set_stick(window.stick());
                         Ok(flow)
                     }
                     None => Ok(ControlFlow::Continue(())),
