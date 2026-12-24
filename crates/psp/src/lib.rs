@@ -4,6 +4,7 @@ pub mod boot;
 mod graphics;
 pub mod input;
 pub mod iso_file;
+mod kept_file;
 pub mod nand_changes;
 pub mod pace;
 pub mod ppm;
