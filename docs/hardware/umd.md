@@ -162,7 +162,7 @@ The driver needs the leaf `0x102` of the ID storage. With no ID storage, it send
 | `0xF7` | Unknown | Byte 2: `0x40` | No error |
 | `0x5A` | MODE SENSE | Byte 1: 8. Byte 2: page `0x1A`. Byte 8: length 28 | 28 bytes |
 | `0x55` | MODE SELECT | Byte 1: `0x11`. Byte 8: length 28 | The drive accepts 28 bytes |
-| `0x28` | READ(10) | Bytes 2 to 5: first sector. Bytes 7 and 8: number of sectors | Data for command 10 |
+| `0x28` | READ(10) | Bytes 2 to 5: first sector. Bytes 7 and 8: number of sectors. Byte 9: unknown, `0x80` or `0xE0` in the test | Data for command 10 |
 
 The names without "Unknown" are from Linux [2] [5]. The numbers in a packet have the high byte first. For `0xF1` and `0x28`, bit 0 of the features register is 1, which selects DMA.
 
@@ -236,6 +236,8 @@ The drive must not end the packet before command 10. In the test, the end of the
 
 With a disc image, the kernel read the sectors 16, 18, 22, 23 and 64. This is the usual sequence of an ISO 9660 file system. Then the start continued as with no disc. We did not start a game.
 
+We also tested the drive of the emulator with an image that ends too early. After an error for sector 23, the start continued. After an error for sector 16, the kernel read this sector again until the end of the test, and the start continued also.
+
 ## Disc image
 
 A disc image is an ISO file: the sectors of the disc in sequence, with 2048 bytes for each. It does not contain the other 16 bytes of a sector, the region codes or the data for the authentication.
@@ -251,6 +253,8 @@ The modules are `umd.rs`, `ata.rs` and `ata_drive.rs` in `crates/psp-core/src/`.
 - The commands 1 and 2 end immediately with no error and with bit 0 of `0x20`. Command 11 gives no interrupt. These results are a `guess`.
 - The commands 3, 4, 5 and 9 also end immediately with no error and with bit 0 of `0x20`. This is a `guess`.
 - Command 8 writes the number of regions and the regions of the disc to the output buffers. All other bytes are 0. This is a `guess` and gives a warning. The command also ends the packet `0xF1`. If that packet did not come before, or a size is different, it is a fault.
+- The drive reads all sectors of READ(10) when it gets the packet, and ignores byte 9. If a sector does not exist, the packet has an error with sense key 5 and code `0x21`. If the host cannot read a sector, the key is 3 and the code is `0x11`. These are the usual values of an optical drive. `documented` [2] [7] That a UMD drive also gives them is a `guess`.
+- Command 10 writes 2048 bytes of each sector to the output buffers, and ends the packet. It must have the size of the packet, or it is a fault. It is complete immediately, which is a `guess`.
 - The commands 1 to 5, 9 and 11 do no work, so the output buffers do not change. Each of these commands gives a warning, which the program shows at the end.
 - All other commands are faults.
 - The cancel register, the mode and the state are always 0. A command is never active when the driver reads them, so a write to the cancel register is a fault. This is a `guess`.
@@ -259,7 +263,7 @@ The modules are `umd.rs`, `ata.rs` and `ata_drive.rs` in `crates/psp-core/src/`.
 - The drive has its signature and is never busy. Before the first packet, all its status bits are 0. This is a `guess`, because a usual drive also shows that it is ready.
 - A software reset ends a packet, and the drive then has the state after power-on. It is complete immediately. This is a `guess`, because a usual drive is busy for some time.
 - The drive sends no interrupt, also after the driver writes 0 to `0x0E`.
-- The drive accepts all packets of the table in [Disc](#disc), but not READ(10).
+- The drive accepts all packets of the table in [Disc](#disc).
 - With no disc, each packet has the error for "no disc", but INQUIRY and REQUEST SENSE have no error. This is a `guess`. REQUEST SENSE gives the last error, and the next packet or a software reset clears it. This is a `guess`.
 - In the answer to REQUEST SENSE, byte 0 is `0x70`, byte 7 is 10, and all bytes with no function on this page are 0. This is a `guess`.
 - READ STRUCTURE gives one layer, and the last sector from the size of the image. All bytes with no function on this page are 0. Packet `0xF0` gives `0x08`. MODE SENSE gives 26 in byte 1, which is the number of the bytes after it, and 0 in all other bytes. These answers are a `guess` and give warnings.
@@ -268,7 +272,7 @@ The modules are `umd.rs`, `ata.rs` and `ata_drive.rs` in `crates/psp-core/src/`.
 - Each other packet, and each other value in a register, is a fault.
 - A write of an unknown bit is a fault. For the ATA controller, each value that is not on this page is a fault.
 
-The program cannot insert a disc yet. It needs the packet READ(10), command 10 and the pin of the sections above. The owner decided that the drive accepts each disc image as genuine, and that a setting makes the drive refuse it. That a console accepts such a disc is a `guess`.
+The program cannot insert a disc yet. It needs the pin of the sections above. The owner decided that the drive accepts each disc image as genuine, and that a setting makes the drive refuse it. That a console accepts such a disc is a `guess`.
 
 ## Open questions
 
@@ -292,3 +296,4 @@ The program cannot insert a disc yet. It needs the packet READ(10), command 10 a
 4. Jpcsp, [`MMIOHandlerUmd.java`](https://github.com/jpcsp/jpcsp/blob/00ac4d6daedd89c0492093ae83fb0d3d819af414/src/jpcsp/memory/mmio/umd/MMIOHandlerUmd.java)
 5. Linux 6.12, [`include/uapi/linux/cdrom.h`](https://github.com/torvalds/linux/blob/v6.12/include/uapi/linux/cdrom.h)
 6. Linux 6.12, [`drivers/ata/libata-eh.c`](https://github.com/torvalds/linux/blob/v6.12/drivers/ata/libata-eh.c)
+7. Linux 6.12, [`drivers/scsi/sense_codes.h`](https://github.com/torvalds/linux/blob/v6.12/drivers/scsi/sense_codes.h)

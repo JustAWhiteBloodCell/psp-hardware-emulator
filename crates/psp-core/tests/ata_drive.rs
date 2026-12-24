@@ -56,8 +56,21 @@ impl Disc for TestDisc {
         self.0
     }
 
-    fn read_sector(&mut self, _: u32, _: &mut [u8; SECTOR_SIZE]) -> Result<(), SectorError> {
-        Err(SectorError::Unreadable)
+    /// Each byte of a sector has the number of the sector. The host cannot read sector 9.
+    fn read_sector(
+        &mut self,
+        number: u32,
+        bytes: &mut [u8; SECTOR_SIZE],
+    ) -> Result<(), SectorError> {
+        if number >= self.0 {
+            return Err(SectorError::Missing);
+        }
+        bytes.fill(number as u8);
+        if number == 9 {
+            Err(SectorError::Unreadable)
+        } else {
+            Ok(())
+        }
     }
 
     fn regions(&self) -> Vec<Region> {
@@ -262,8 +275,8 @@ fn a_zero_after_the_packet_has_no_effect() {
 #[test]
 fn a_different_packet_is_a_fault() {
     let mut read = INQUIRY;
-    read[0] = 0x28;
-    let fault = unsupported("the packet", 0x28);
+    read[0] = 0x2A;
+    let fault = unsupported("the packet", 0x2A);
     assert_eq!(Drive::new().send(read), Err(fault));
     let mut short = INQUIRY;
     short[4] = 36;
@@ -391,10 +404,12 @@ fn the_controller_gets_the_data_of_the_disc_check() {
 }
 
 #[test]
-fn only_the_disc_check_uses_dma() {
+fn only_the_disc_check_and_reads_use_dma() {
     let mut drive = Drive::with_disc(1);
     let fault = unsupported("the packet without DMA", 0xF1);
     assert_eq!(drive.send(DISC_CHECK), Err(fault));
+    let fault = unsupported("the packet without DMA", 0x28);
+    assert_eq!(Drive::with_disc(20).send(read(0, 1)), Err(fault));
     let mut drive = Drive::with_disc(1);
     let fault = unsupported("the packet with DMA", 0x12);
     assert_eq!(drive.send_with_dma(INQUIRY), Err(fault));
@@ -431,5 +446,71 @@ fn each_invented_answer_and_each_ignored_packet_gives_a_warning() {
         assert_eq!(warnings.len(), 1);
         assert_eq!(warnings[0].what, what);
         assert_eq!(warnings[0].value, u32::from(packet[0]));
+    }
+}
+
+fn read(first: u32, count: u16) -> [u8; 12] {
+    let mut packet = [0x28, 0, 0, 0, 0, 0, 0, 0, 0, 0xE0, 0, 0];
+    packet[2..6].copy_from_slice(&first.to_be_bytes());
+    packet[7..9].copy_from_slice(&count.to_be_bytes());
+    packet
+}
+
+/// See docs/hardware/umd.md#sectors
+#[test]
+fn the_controller_gets_the_sectors_of_a_read() {
+    let mut drive = Drive::with_disc(0x201);
+    for (first, count) in [(0x1FF, 2), (4, 1)] {
+        assert_eq!(drive.0.send_sectors(), None);
+        drive.send_with_dma(read(first, count)).unwrap();
+        assert_eq!(drive.state(), (0b10, 0x48));
+        assert_eq!(drive.read_data(), Err(unknown_register(DATA)));
+        assert_eq!(drive.0.send_disc_check(), None);
+        let sectors = drive.0.send_sectors().unwrap();
+        assert_eq!(sectors.len(), usize::from(count) * SECTOR_SIZE);
+        for (number, sector) in (first..).zip(sectors.chunks(SECTOR_SIZE)) {
+            assert!(sector.iter().all(|byte| *byte == number as u8));
+        }
+        assert_eq!(drive.state(), (0b11, 0x40));
+    }
+}
+
+#[test]
+fn a_sector_that_the_drive_cannot_read_is_an_error_of_the_packet() {
+    let mut drive = Drive::with_disc(20);
+    let errors = [
+        (read(20, 1), 0x05, 0x21),
+        (read(18, 3), 0x05, 0x21),
+        (read(u32::MAX, 2), 0x05, 0x21),
+        (read(8, 2), 0x03, 0x11),
+    ];
+    for (packet, key, code) in errors {
+        drive.send_with_dma(packet).unwrap();
+        assert_eq!(drive.state(), (0b11, 0x41));
+        assert_eq!(drive.0.send_sectors(), None);
+        assert_eq!(drive.read(ERROR), Ok(u32::from(key) << 4));
+        drive.write(0x01, 0).unwrap();
+        drive.send(REQUEST_SENSE).unwrap();
+        let sense = drive.receive(18);
+        assert_eq!((sense[2], sense[12]), (key, code));
+    }
+}
+
+#[test]
+fn a_read_without_a_disc_is_an_error() {
+    let mut drive = Drive::new();
+    drive.send_with_dma(read(0, 1)).unwrap();
+    assert_eq!(drive.state(), (0b11, 0x41));
+    assert_eq!(drive.read(ERROR), Ok(0x20));
+}
+
+#[test]
+fn a_read_with_an_unknown_option_is_a_fault() {
+    let fault = unsupported("the packet", 0x28);
+    assert_eq!(Drive::with_disc(20).send_with_dma(read(0, 0)), Err(fault));
+    for index in [1, 6, 10, 11] {
+        let mut packet = read(0, 1);
+        packet[index] = 1;
+        assert_eq!(Drive::with_disc(20).send_with_dma(packet), Err(fault));
     }
 }

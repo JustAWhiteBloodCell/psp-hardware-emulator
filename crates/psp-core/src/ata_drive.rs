@@ -3,10 +3,10 @@
 use crate::{
     ata_packet::{
         self, AFTER_CHECK, DISC_CHECK, DISC_TYPE, INQUIRY, MODE_SELECT, MODE_SENSE, MODE_SIZE,
-        PACKET_SIZE, Packet, READ_STRUCTURE, REQUEST_SENSE, Sense, TEST_UNIT_READY,
+        PACKET_SIZE, Packet, READ, READ_STRUCTURE, REQUEST_SENSE, Sense, TEST_UNIT_READY,
     },
     device::{Device, Narrow},
-    disc::{Disc, Region},
+    disc::{Disc, Region, SECTOR_SIZE, SectorError},
     fault::Fault,
     memory::Memory,
     warning::{Warning, Warnings},
@@ -77,6 +77,8 @@ enum Phase {
     },
     /// The controller must get the data of the disc check.
     DiscCheck,
+    /// The controller must get these sectors.
+    Sectors(Vec<u8>),
     Settings {
         received: usize,
     },
@@ -117,6 +119,16 @@ impl AtaDrive {
         Some(disc.regions())
     }
 
+    /// The sectors of the last read, or nothing if there was no read.
+    pub fn send_sectors(&mut self) -> Option<Vec<u8>> {
+        let Phase::Sectors(bytes) = &mut self.phase else {
+            return None;
+        };
+        let bytes = std::mem::take(bytes);
+        self.phase = Phase::Complete;
+        Some(bytes)
+    }
+
     fn read_register(&self, offset: u32) -> Result<u32, Fault> {
         match (offset, &self.phase) {
             (COMMAND | ALTERNATE_STATUS, _) => Ok(self.status()),
@@ -135,6 +147,7 @@ impl AtaDrive {
             Phase::Packet { .. }
             | Phase::Answer { .. }
             | Phase::DiscCheck
+            | Phase::Sectors(_)
             | Phase::Settings { .. } => READY | HAS_TRANSFER,
             Phase::Complete if self.sense == Sense::NO_ERROR => READY,
             Phase::Complete => READY | HAS_ERROR,
@@ -144,7 +157,7 @@ impl AtaDrive {
     fn reason(&self) -> u32 {
         match self.phase {
             Phase::AfterReset | Phase::Packet { .. } => IS_COMMAND,
-            Phase::Answer { .. } | Phase::DiscCheck => TO_CPU,
+            Phase::Answer { .. } | Phase::DiscCheck | Phase::Sectors(_) => TO_CPU,
             Phase::Settings { .. } => 0,
             Phase::Complete => TO_CPU | IS_COMMAND,
         }
@@ -213,7 +226,11 @@ impl AtaDrive {
                     self.phase = Phase::Complete;
                 }
             }
-            Phase::AfterReset | Phase::Answer { .. } | Phase::DiscCheck | Phase::Complete => {
+            Phase::AfterReset
+            | Phase::Answer { .. }
+            | Phase::DiscCheck
+            | Phase::Sectors(_)
+            | Phase::Complete => {
                 return Err(unknown_register(DATA));
             }
         }
@@ -222,7 +239,7 @@ impl AtaDrive {
 
     fn run(&mut self, packet: Packet) -> Result<(), Fault> {
         let command = u32::from(packet[0]);
-        match (packet == DISC_CHECK, self.uses_dma) {
+        match (packet == DISC_CHECK || packet[0] == READ, self.uses_dma) {
             (true, false) => return Err(unsupported("the packet without DMA", command)),
             (false, true) => return Err(unsupported("the packet with DMA", command)),
             _ => {}
@@ -232,6 +249,7 @@ impl AtaDrive {
         match packet {
             REQUEST_SENSE => self.answer(last.answer()),
             INQUIRY => self.invent(command, ata_packet::identity()),
+            _ if packet[0] == READ => return self.read_sectors(&packet),
             _ if DISC_PACKETS.contains(&packet) => return self.run_with_disc(packet),
             _ => return Err(unsupported("the packet", command)),
         }
@@ -241,8 +259,7 @@ impl AtaDrive {
     fn run_with_disc(&mut self, packet: Packet) -> Result<(), Fault> {
         let command = u32::from(packet[0]);
         let Some(disc) = &self.disc else {
-            self.sense = Sense::NO_DISC;
-            self.phase = Phase::Complete;
+            self.fail(Sense::NO_DISC);
             return Ok(());
         };
         match packet {
@@ -260,6 +277,25 @@ impl AtaDrive {
             _ => self.phase = Phase::Complete,
         }
         Ok(())
+    }
+
+    fn read_sectors(&mut self, packet: &Packet) -> Result<(), Fault> {
+        let (first, count) =
+            ata_packet::read_range(packet).ok_or(unsupported("the packet", READ.into()))?;
+        let Some(disc) = &mut self.disc else {
+            self.fail(Sense::NO_DISC);
+            return Ok(());
+        };
+        match read_from(disc.as_mut(), first, count) {
+            Ok(bytes) => self.phase = Phase::Sectors(bytes),
+            Err(error) => self.fail(Sense::of_sector(error)),
+        }
+        Ok(())
+    }
+
+    fn fail(&mut self, sense: Sense) {
+        self.sense = sense;
+        self.phase = Phase::Complete;
     }
 
     fn invent(&mut self, command: u32, answer: Vec<u8>) {
@@ -326,6 +362,16 @@ impl Device for AtaDrive {
     fn warnings(&self) -> Vec<Warning> {
         self.warnings.list().to_vec()
     }
+}
+
+fn read_from(disc: &mut dyn Disc, first: u32, count: u16) -> Result<Vec<u8>, SectorError> {
+    let mut bytes = vec![0; usize::from(count) * SECTOR_SIZE];
+    let (sectors, _) = bytes.as_chunks_mut();
+    for (index, sector) in (0..).zip(sectors) {
+        let number = first.checked_add(index).ok_or(SectorError::Missing)?;
+        disc.read_sector(number, sector)?;
+    }
+    Ok(bytes)
 }
 
 fn unknown_register(offset: u32) -> Fault {

@@ -1,5 +1,7 @@
 //! The packets of the ATAPI drive and its answers. See docs/hardware/umd.md#packets
 
+use crate::disc::SectorError;
+
 pub const PACKET_SIZE: usize = 12;
 pub type Packet = [u8; PACKET_SIZE];
 
@@ -13,6 +15,8 @@ pub const DISC_CHECK: Packet = [0xF1, 1, 0x10, 0, 0, 0, 0, 8, 0, 0, 0, 0];
 pub const AFTER_CHECK: Packet = [0xF7, 0, 0x40, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 pub const MODE_SENSE: Packet = [0x5A, 8, 0x1A, 0, 0, 0, 0, 0, MODE_SIZE as u8, 0, 0, 0];
 pub const MODE_SELECT: Packet = [0x55, 0x11, 0, 0, 0, 0, 0, 0, MODE_SIZE as u8, 0, 0, 0];
+
+pub const READ: u8 = 0x28;
 
 pub const MODE_SIZE: usize = 28;
 const STRUCTURE_LENGTH: usize = 32;
@@ -37,6 +41,13 @@ impl Sense {
     pub const NO_ERROR: Self = Self { key: 0, code: 0 };
     pub const NO_DISC: Self = Self { key: 2, code: 0x3A };
 
+    pub fn of_sector(error: SectorError) -> Self {
+        match error {
+            SectorError::Missing => Self { key: 5, code: 0x21 },
+            SectorError::Unreadable => Self { key: 3, code: 0x11 },
+        }
+    }
+
     pub fn answer(self) -> Vec<u8> {
         let mut bytes = vec![0; SENSE_SIZE];
         bytes[0] = 0x70;
@@ -44,6 +55,19 @@ impl Sense {
         bytes[7] = 10;
         bytes[12] = self.code;
         bytes
+    }
+}
+
+/// The first sector and the number of sectors of a READ packet.
+///
+/// The driver can also set byte 9, and we do not know its work.
+pub fn read_range(packet: &Packet) -> Option<(u32, u16)> {
+    match *packet {
+        [READ, 0, a, b, c, d, 0, high, low, _, 0, 0] => {
+            let count = u16::from_be_bytes([high, low]);
+            (count != 0).then_some((u32::from_be_bytes([a, b, c, d]), count))
+        }
+        _ => None,
     }
 }
 

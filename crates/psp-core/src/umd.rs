@@ -4,7 +4,7 @@ use crate::{
     address::PhysAddr,
     ata_drive::AtaDrive,
     device::Device,
-    disc::Region,
+    disc::{Region, SECTOR_SIZE},
     fault::Fault,
     memory::Memory,
     warning::{Warning, Warnings},
@@ -45,10 +45,12 @@ const AFTER_RESET: u32 = 0x10B;
 const BEFORE_CHECK: [u32; 3] = [0x103, 0x104, 0x105];
 const CHECK_DISC: u32 = 0x108;
 const AFTER_CHECK: u32 = 0x109;
+/// See docs/hardware/umd.md#sectors
+const READ_SECTORS: u32 = 0x10A;
 
-/// The drive sends 8 sectors of 2064 bytes, and the memory gets 2048 bytes of each one.
-const CHECK_TRANSFER_SIZE: u32 = 8 * 2064;
-const CHECK_SIZE: usize = 8 * 2048;
+/// The memory gets only 2048 bytes of each sector.
+const SECTOR_TRANSFER_SIZE: usize = 2064;
+const CHECK_SIZE: usize = 8 * SECTOR_SIZE;
 
 const COMMAND_END: u32 = 1;
 const INTERRUPT_LINE: u64 = 1 << 6;
@@ -83,35 +85,46 @@ impl Umd {
         }
     }
 
-    /// The driver waits for the end of the first two commands, but not of the last one.
+    /// The driver waits for the end of each command, but not of the one after a reset.
     fn start(&mut self, command: u32, memory: &mut Memory) -> Result<(), Fault> {
-        let mut warning = "did no work for command";
         match command {
-            AFTER_START | AFTER_POWER_ON | AFTER_CHECK => self.interrupts |= COMMAND_END,
-            _ if BEFORE_CHECK.contains(&command) => self.interrupts |= COMMAND_END,
+            AFTER_START | AFTER_POWER_ON | AFTER_CHECK | AFTER_RESET => self.ignore(command),
+            _ if BEFORE_CHECK.contains(&command) => self.ignore(command),
             CHECK_DISC => {
-                self.check_disc(memory)?;
-                self.interrupts |= COMMAND_END;
-                warning = "invented the data of command";
+                let regions = self.drive.borrow_mut().send_disc_check();
+                let data = regions.map(|regions| check_data(&regions));
+                self.write_from_drive(command, data, memory)?;
+                self.warnings.add("invented the data of command", command);
             }
-            AFTER_RESET => {}
+            READ_SECTORS => {
+                let data = self.drive.borrow_mut().send_sectors();
+                self.write_from_drive(command, data, memory)?;
+            }
             _ => return Err(unsupported("the command", command)),
         }
+        if command != AFTER_RESET {
+            self.interrupts |= COMMAND_END;
+        }
         self.command = command;
-        self.warnings.add(warning, command);
         Ok(())
     }
 
-    fn check_disc(&mut self, memory: &mut Memory) -> Result<(), Fault> {
-        if self.size != CHECK_TRANSFER_SIZE {
+    fn ignore(&mut self, command: u32) {
+        self.warnings.add("did no work for command", command);
+    }
+
+    fn write_from_drive(
+        &self,
+        command: u32,
+        data: Option<Vec<u8>>,
+        memory: &mut Memory,
+    ) -> Result<(), Fault> {
+        let what = "the command without data from the drive";
+        let data = data.ok_or(unsupported(what, command))?;
+        if self.size as usize != data.len() / SECTOR_SIZE * SECTOR_TRANSFER_SIZE {
             return Err(unsupported("the size of the data", self.size));
         }
-        let regions = self.drive.borrow_mut().send_disc_check();
-        let regions = regions.ok_or(unsupported(
-            "the command without data from the drive",
-            CHECK_DISC,
-        ))?;
-        self.write_output(&check_data(&regions), memory)
+        self.write_output(&data, memory)
     }
 
     /// Fills the output buffers in sequence. Together they must have the size of the data.

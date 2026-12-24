@@ -130,7 +130,7 @@ fn each_command_with_no_known_work_gives_a_warning() {
 #[test]
 fn all_other_commands_are_faults() {
     let mut umd = new_umd();
-    for command in [0, 1, 0x100, 0x106, 0x107, 0x10A, 0x10C, 0x201] {
+    for command in [0, 1, 0x100, 0x106, 0x107, 0x10C, 0x201] {
         assert_eq!(
             write(&mut umd, COMMAND, command),
             Err(unsupported("the command", command))
@@ -182,11 +182,16 @@ struct TestDisc;
 
 impl Disc for TestDisc {
     fn sector_count(&self) -> u32 {
-        1
+        8
     }
 
-    fn read_sector(&mut self, _: u32, _: &mut [u8; SECTOR_SIZE]) -> Result<(), SectorError> {
-        Err(SectorError::Unreadable)
+    fn read_sector(
+        &mut self,
+        number: u32,
+        bytes: &mut [u8; SECTOR_SIZE],
+    ) -> Result<(), SectorError> {
+        bytes.fill(number as u8);
+        Ok(())
     }
 
     fn regions(&self) -> Vec<Region> {
@@ -199,6 +204,11 @@ impl Disc for TestDisc {
         ]
     }
 }
+
+/// The packets as values of the data register.
+const DISC_CHECK: [u32; 6] = [0x01F1, 0x0010, 0, 0x0800, 0, 0];
+/// Three sectors from sector 5.
+const READ: [u32; 6] = [0x0028, 0, 0x0500, 0, 0xE003, 0];
 
 struct Check {
     umd: Umd,
@@ -220,11 +230,11 @@ impl Check {
             drive,
             memory,
         };
-        check.send_packet();
+        check.send_packet(DISC_CHECK);
         check
     }
 
-    fn send_packet(&mut self) {
+    fn send_packet(&mut self, packet: [u32; 6]) {
         let mut write = |offset, width, value| {
             let mut drive = self.drive.borrow_mut();
             drive
@@ -234,18 +244,35 @@ impl Check {
         };
         write(0x01, Narrow::Bits8, 1);
         write(0x07, Narrow::Bits8, 0xA0);
-        for value in [0x01F1, 0x0010, 0, 0x0800, 0, 0] {
+        for value in packet {
             write(0x00, Narrow::Bits16, value);
         }
     }
 
+    /// The driver asked the drive for three sectors.
+    fn with_read() -> Self {
+        let mut check = Self::new();
+        check.drive.borrow_mut().send_disc_check().unwrap();
+        check.send_packet(READ);
+        check
+    }
+
     fn run(&mut self, size: u32, buffers: &[(PhysAddr, usize)]) -> Result<(), Fault> {
+        self.run_command(0x108, size, buffers)
+    }
+
+    fn run_command(
+        &mut self,
+        command: u32,
+        size: u32,
+        buffers: &[(PhysAddr, usize)],
+    ) -> Result<(), Fault> {
         let mut writes = vec![(CONNECT, 1), (SIZE, size)];
         for (index, (at, length)) in (0..).zip(buffers) {
             writes.push((0x40 + 8 * index, at.0));
             writes.push((0x44 + 8 * index, *length as u32));
         }
-        writes.push((COMMAND, 0x108));
+        writes.push((COMMAND, command));
         writes
             .into_iter()
             .try_for_each(|(offset, value)| self.umd.write(offset, value, &mut self.memory))
@@ -323,4 +350,31 @@ fn command_8_can_not_write_outside_the_memory() {
     let outside = PhysAddr(0x1000_0000);
     let result = Check::new().run(TRANSFER_SIZE, &[(outside, DATA_SIZE)]);
     assert_eq!(result, Err(Fault::Unmapped(outside)));
+}
+
+/// See docs/hardware/umd.md#sectors
+#[test]
+fn command_10_writes_the_sectors_to_the_buffers() {
+    let mut check = Check::with_read();
+    let buffers = [(SECOND, 0x804), (FIRST, 3 * SECTOR_SIZE - 0x804)];
+    check.run_command(0x10A, 3 * 2064, &buffers).unwrap();
+    let mut expected = vec![5; SECTOR_SIZE];
+    expected.resize(2 * SECTOR_SIZE, 6);
+    expected.resize(3 * SECTOR_SIZE, 7);
+    assert!(check.bytes(SECOND, 0x804) == &expected[..0x804]);
+    assert!(check.bytes(FIRST, 3 * SECTOR_SIZE - 0x804) == &expected[0x804..]);
+    assert_eq!(check.umd.read(INTERRUPTS), Ok(1));
+    assert_eq!(check.umd.read(ERROR), Ok(0));
+    assert_eq!(check.umd.warnings(), []);
+}
+
+#[test]
+fn command_10_needs_the_data_and_the_size_of_a_read() {
+    let buffers = [(FIRST, 3 * SECTOR_SIZE)];
+    let fault = unsupported("the command without data from the drive", 0x10A);
+    let result = Check::new().run_command(0x10A, 3 * 2064, &buffers);
+    assert_eq!(result, Err(fault));
+    let fault = unsupported("the size of the data", 2 * 2064);
+    let result = Check::with_read().run_command(0x10A, 2 * 2064, &buffers);
+    assert_eq!(result, Err(fault));
 }
