@@ -70,12 +70,21 @@ fn the_calibration_has_only_the_values_that_we_know() {
 }
 
 #[test]
+fn a_flush_is_complete_immediately() {
+    let mut chip = Chip::new();
+    assert_eq!(chip.write(0x04, 0x04), Ok(()));
+    assert_eq!(chip.0.read(0x04), Ok(0));
+    let fault = Err(unsupported("the flush bits", 0x10));
+    assert_eq!(chip.write(0x04, 0x14), fault);
+}
+
+#[test]
 fn an_unknown_register_is_a_fault() {
     let mut chip = Chip::new();
     let fault = Fault::Register {
         device: "memory controller",
-        offset: 0x04,
+        offset: 0x08,
     };
-    assert_eq!(chip.0.read(0x04), Err(fault));
-    assert_eq!(chip.write(0x04, 0), Err(fault));
+    assert_eq!(chip.0.read(0x08), Err(fault));
+    assert_eq!(chip.write(0x08, 0), Err(fault));
 }
