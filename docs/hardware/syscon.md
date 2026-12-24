@@ -99,6 +99,7 @@ These are the commands that the 1.50 IPL and the 1.50 kernel send. The names are
 | `0x0E` | Read the start reason | 2 bytes in [4]. Bit 7 shows a resume |
 | `0x11` | Read the build time | 12 digits: the year, month, day, hour and minute |
 | `0x24` | Read the scratchpad | 1, 2, 4 or 8 bytes. See [Scratchpad](#scratchpad) |
+| `0x31` | Set the watchdog timer | No data. See [Watchdog](#watchdog) |
 | `0x32` | Reset a device | No data. See [Switches](#switches) |
 | `0x33` | Set the polling of the analog stick | No data |
 | `0x34` | Set the power of the headphone remote | No data |
@@ -138,6 +139,19 @@ Each of these commands has one data byte.
 | `0x33`, `0x34` and `0x4B` | 0 is off and 1 is on. `documented` [3] For `0x33`, bit 2 has a function that we do not know. `documented` [4] |
 | `0x47` | Bit 7 selects the WLAN LED, bit 6 the Memory Stick LED, and bit 5 the power LED. Bit 4 switches the LED on. For a different type of syscon, bit 4 selects the Bluetooth LED, and bit 0 is the switch. `documented` [3] |
 
+### Watchdog
+
+Syscon has a timer that finds a CPU that does not operate. Command `0x31` has one data byte:
+
+| Data | Function |
+|---|---|
+| 0 | The timer is off |
+| `0x81` to `0xFF` | The timer starts. Bits 0 to 6 are the time |
+
+`documented` [3] [4] The unit of the time is unknown. In [4], the counter starts at two times the value of bits 0 to 6, and a different part of that program can start it again.
+
+Our `guess` is that syscon resets the CPU if the counter gets to 0. [4] has a note about the end of the counter, but not the code. The 1.50 IPL sets the timer after it reads leaf 5 of the ID storage. `inferred` from [5]
+
 ## Emulation
 
 The modules are in `crates/psp-core/src/syscon/`.
@@ -151,6 +165,7 @@ The modules are in `crates/psp-core/src/syscon/`.
 - The scratchpad contains only zeros. This is a `guess`. A program cannot write to it yet.
 - The temperature is 0, and there is no battery. This is a `guess`.
 - The switches have no effect, because we do not emulate their devices yet.
+- The watchdog has no effect. The device examines the data byte and does not start a timer. Thus a CPU that does not operate gets no reset.
 - The voltage command has no effect, and the device does not examine its value.
 - The version and the build time come from the machine, because they are different between models. It uses `0x00010600` and `200409230625`. iplsdk gives these values for the board TA-079 v1. `documented` [6] We do not know the board of our console.
 - The port status never shows a busy port, and the timeout does not occur.

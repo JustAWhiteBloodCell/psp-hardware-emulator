@@ -9,6 +9,7 @@ const GET_POWER_SUPPLY: u8 = 0x0B;
 const GET_START_REASON: u8 = 0x0E;
 const GET_BUILD_TIME: u8 = 0x11;
 const READ_SCRATCHPAD: u8 = 0x24;
+const SET_WATCHDOG: u8 = 0x31;
 const RESET_DEVICE: u8 = 0x32;
 const SET_STICK_POLLING: u8 = 0x33;
 const SET_REMOTE_POWER: u8 = 0x34;
@@ -20,6 +21,8 @@ const SET_UMD_POWER: u8 = 0x4B;
 const RESET_UMD: u8 = 1 << 1;
 const RESET_MODE: u8 = 1 << 7;
 const LED_BITS: u8 = 0xF0;
+const WATCHDOG_OFF: u8 = 0;
+const WATCHDOG_ON: u8 = 1 << 7;
 
 const HEADER_SIZE: usize = 2;
 const ANSWER_HEADER_SIZE: u8 = 3;
@@ -64,13 +67,15 @@ impl Syscon {
             // The voltage has no effect on the emulator.
             (SET_VOLTAGE, [_, _, _]) => Ok(Vec::new()),
             (
-                RESET_DEVICE | SET_STICK_POLLING | SET_REMOTE_POWER | SET_LEDS | SET_UMD_POWER,
+                SET_WATCHDOG | RESET_DEVICE | SET_STICK_POLLING | SET_REMOTE_POWER | SET_LEDS
+                | SET_UMD_POWER,
                 &[value],
             ) => accept_switch(command, value),
             (
                 GET_VERSION | GET_TEMPERATURE | GET_BUTTONS | GET_POWER_SUPPLY | GET_START_REASON
-                | GET_BUILD_TIME | READ_SCRATCHPAD | RESET_DEVICE | SET_STICK_POLLING
-                | SET_REMOTE_POWER | SET_VOLTAGE | GET_POWER_STATUS | SET_LEDS | SET_UMD_POWER,
+                | GET_BUILD_TIME | READ_SCRATCHPAD | SET_WATCHDOG | RESET_DEVICE
+                | SET_STICK_POLLING | SET_REMOTE_POWER | SET_VOLTAGE | GET_POWER_STATUS | SET_LEDS
+                | SET_UMD_POWER,
                 _,
             ) => Err(unsupported("this data length for command", command.into())),
             _ => Err(unsupported("the command", command.into())),
@@ -93,6 +98,7 @@ impl Syscon {
 fn accept_switch(command: u8, value: u8) -> Result<Vec<u8>, Fault> {
     let is_known = match command {
         RESET_DEVICE => value & !RESET_MODE == RESET_UMD,
+        SET_WATCHDOG => value == WATCHDOG_OFF || value > WATCHDOG_ON,
         SET_LEDS => value & !LED_BITS == 0,
         _ => value <= 1,
     };
