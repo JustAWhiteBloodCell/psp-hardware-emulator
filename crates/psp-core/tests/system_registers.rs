@@ -141,3 +141,13 @@ fn the_pll_multiplier_is_9() {
     };
     assert_eq!(chip.write(0xFC, 0), Err(fault));
 }
+
+/// sysreg.prx 1.50 has one bit for each audio clock. See docs/hardware/sysreg.md#clock-select
+#[test]
+fn the_audio_clocks_have_a_source() {
+    let mut chip = Chip::new();
+    for bit in [16, 17] {
+        assert_eq!(chip.write(0x60, 1 << bit), Ok(()), "bit {bit}");
+        assert_eq!(chip.registers.read(0x60), Ok(1 << bit), "bit {bit}");
+    }
+}
