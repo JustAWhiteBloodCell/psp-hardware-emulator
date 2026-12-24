@@ -221,6 +221,12 @@ The drive must not end the packet before command 10. In the test, the end of the
 
 With a disc image, the kernel read the sectors 16, 18, 22, 23 and 64. This is the usual sequence of an ISO 9660 file system. Then the start continued as with no disc. We did not start a game.
 
+## Disc image
+
+A disc image is an ISO file: the sectors of the disc in sequence, with 2048 bytes for each. It does not contain the other 16 bytes of a sector, the region codes or the data for the authentication.
+
+The program opens the file of the user for reads only, and reads each sector from it at the time of the request. It makes no copy. A file with an incomplete sector is not an image. A sector that does not exist, or that the host cannot read, is an error of the drive and does not stop the emulator.
+
 ## Emulation
 
 The modules are `umd.rs`, `ata.rs` and `ata_drive.rs` in `crates/psp-core/src/`.
@@ -243,7 +249,7 @@ The modules are `umd.rs`, `ata.rs` and `ata_drive.rs` in `crates/psp-core/src/`.
 - Each other packet, and each other value in a register, is a fault.
 - A write of an unknown bit is a fault. For the ATA controller, each value that is not on this page is a fault.
 
-A disc does not exist in the emulator yet. It needs the packets, the commands and the pin of the sections above, and a source of sectors. The owner decided that the drive accepts each disc image as genuine, and that a setting makes the drive refuse it. That a console accepts such a disc is a `guess`.
+The drive cannot use a disc yet. It needs the packets, the commands and the pin of the sections above. The owner decided that the drive accepts each disc image as genuine, and that a setting makes the drive refuse it. That a console accepts such a disc is a `guess`.
 
 ## Open questions
 

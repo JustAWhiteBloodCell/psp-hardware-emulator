@@ -1,0 +1,84 @@
+use psp::iso_file::IsoFile;
+use psp_core::disc::{Disc, SECTOR_SIZE, SectorError};
+use std::{env, fs, fs::File, path::PathBuf};
+
+const SECTORS: u8 = 3;
+
+/// An invented image. Each byte of a sector has the number of the sector plus 1.
+struct Image(PathBuf);
+
+impl Image {
+    fn new(name: &str, size: usize) -> Self {
+        let path = env::temp_dir().join(format!("psp-iso-{name}-{}", std::process::id()));
+        let bytes: Vec<u8> = (0..size).map(|at| (at / SECTOR_SIZE) as u8 + 1).collect();
+        fs::write(&path, bytes).unwrap();
+        Self(path)
+    }
+
+    fn open(&self) -> Result<IsoFile, String> {
+        IsoFile::open(self.0.to_str().unwrap()).map_err(|error| error.to_string())
+    }
+}
+
+impl Drop for Image {
+    fn drop(&mut self) {
+        fs::remove_file(&self.0).unwrap();
+    }
+}
+
+#[test]
+fn it_reads_each_sector_in_any_sequence() {
+    let image = Image::new("sectors", usize::from(SECTORS) * SECTOR_SIZE);
+    let mut disc = image.open().unwrap();
+    assert_eq!(disc.sector_count(), 3);
+    for number in [2, 0, 1, 1] {
+        let mut bytes = [0; SECTOR_SIZE];
+        assert_eq!(disc.read_sector(number, &mut bytes), Ok(()));
+        assert_eq!(bytes, [number as u8 + 1; SECTOR_SIZE]);
+    }
+}
+
+#[test]
+fn a_sector_after_the_end_is_an_error() {
+    let image = Image::new("end", usize::from(SECTORS) * SECTOR_SIZE);
+    let mut disc = image.open().unwrap();
+    for number in [3, u32::MAX] {
+        let result = disc.read_sector(number, &mut [0; SECTOR_SIZE]);
+        assert_eq!(result, Err(SectorError::Missing));
+    }
+}
+
+#[test]
+fn a_file_that_becomes_shorter_is_an_error() {
+    let image = Image::new("shorter", usize::from(SECTORS) * SECTOR_SIZE);
+    let mut disc = image.open().unwrap();
+    File::create(&image.0).unwrap();
+    let result = disc.read_sector(0, &mut [0; SECTOR_SIZE]);
+    assert_eq!(result, Err(SectorError::Unreadable));
+}
+
+#[test]
+fn a_file_without_complete_sectors_is_not_an_image() {
+    for size in [0, SECTOR_SIZE - 1, SECTOR_SIZE + 1] {
+        let image = Image::new(&format!("size-{size}"), size);
+        let error = image.open().err().unwrap();
+        assert!(error.contains("2048"), "{error}");
+        assert!(error.contains("psp-iso-size"), "{error}");
+    }
+}
+
+#[test]
+fn a_file_that_does_not_exist_is_an_error_with_its_name() {
+    let error = IsoFile::open("/no/such/image").err().unwrap().to_string();
+    assert!(error.starts_with("/no/such/image: "), "{error}");
+}
+
+#[cfg(unix)]
+#[test]
+fn it_opens_a_file_that_the_user_cannot_write() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let image = Image::new("read-only", SECTOR_SIZE);
+    fs::set_permissions(&image.0, fs::Permissions::from_mode(0o400)).unwrap();
+    assert_eq!(image.open().unwrap().sector_count(), 1);
+}

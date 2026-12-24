@@ -3,6 +3,7 @@
 pub mod boot;
 mod graphics;
 pub mod input;
+pub mod iso_file;
 pub mod pace;
 pub mod ppm;
 pub mod presses;

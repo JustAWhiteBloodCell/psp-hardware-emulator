@@ -25,6 +25,7 @@ pub mod cpu;
 pub mod cpu_link;
 pub mod crypto;
 pub mod device;
+pub mod disc;
 pub mod display_timer;
 pub mod dma_controller;
 pub mod dma_copy;
