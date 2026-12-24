@@ -15,6 +15,7 @@ This page gives the parts of the emulator and the interfaces between them.
 - **Addresses.** `PhysAddr` and `VirtAddr` are different types. Only the CPU changes one into the other.
 - **Memory.** `Memory` holds all RAM and the boot ROM. A device receives it as a parameter when it needs to copy data.
 - **Devices.** Each register block implements `Device`. A device uses 32-bit registers with an offset from its base address.
+- **Interrupts.** A device shows its active interrupt lines as bits. The bus joins them. The interrupt controller reads them and the CPU gets one signal. A line stays active until the program clears its cause in the device.
 - **Bus.** `Bus` sends each access to `Memory` or to a device.
 - **Faults.** An access that we do not emulate returns a `Fault` with the address. The machine stops and shows it. A device never invents a value.
 - **Screen.** `screen::to_rgb` changes a framebuffer into RGB pixels. The image file and the window use the same function.

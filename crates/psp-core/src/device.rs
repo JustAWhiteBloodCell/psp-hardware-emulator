@@ -6,4 +6,9 @@ pub trait Device {
 
     /// A write can start a copy, so it also receives the memory.
     fn write(&mut self, offset: u32, value: u32, memory: &mut Memory) -> Result<(), Fault>;
+
+    /// The interrupt lines that are active now. Bit N is interrupt N of the PSP.
+    fn interrupts(&self) -> u64 {
+        0
+    }
 }

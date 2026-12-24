@@ -76,3 +76,32 @@ fn unknown_accesses_are_faults() {
     let odd = PhysAddr(BASE + 2);
     assert_eq!(bus.read32(odd), Err(Fault::Unaligned(odd)));
 }
+
+/// Keeps the interrupt lines in its bits active.
+struct Lines(u64);
+
+impl Device for Lines {
+    fn read(&mut self, _: u32) -> Result<u32, Fault> {
+        Ok(0)
+    }
+
+    fn write(&mut self, _: u32, _: u32, _: &mut Memory) -> Result<(), Fault> {
+        self.0 = 0;
+        Ok(())
+    }
+
+    fn interrupts(&self) -> u64 {
+        self.0
+    }
+}
+
+#[test]
+fn the_bus_joins_the_interrupts_of_all_devices() {
+    let mut bus = bus();
+    assert_eq!(bus.interrupts(), 0);
+    bus.attach(PhysAddr(0x1000_0000), 4, Box::new(Lines(1 << 4)));
+    bus.attach(PhysAddr(0x1000_0010), 4, Box::new(Lines(1 << 63)));
+    assert_eq!(bus.interrupts(), 1 << 63 | 1 << 4);
+    bus.write32(PhysAddr(0x1000_0000), 0).unwrap();
+    assert_eq!(bus.interrupts(), 1 << 63);
+}

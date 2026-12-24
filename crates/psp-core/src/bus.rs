@@ -33,6 +33,11 @@ impl Bus {
         });
     }
 
+    /// The active interrupt lines of all devices.
+    pub fn interrupts(&self) -> u64 {
+        0
+    }
+
     pub fn read8(&mut self, at: PhysAddr) -> Result<u8, Fault> {
         self.read_memory(at).map(u8::from_le_bytes)
     }
