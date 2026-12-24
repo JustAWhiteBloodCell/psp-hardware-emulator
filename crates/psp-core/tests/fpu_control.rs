@@ -6,7 +6,8 @@ use psp_core::fpu::{Action, Fpu, Stop};
 
 const ONE: u32 = 0x3F80_0000;
 const LARGEST: u32 = 0x7F7F_FFFF;
-const NAN: u32 = 0x7FC0_0000;
+const QUIET_NAN: u32 = 0x7FC0_0000;
+const SIGNALING_NAN: u32 = 0x7FBF_FFFF;
 const CONDITION: u32 = 1 << 23;
 const DIVIDE_BY_ZERO_ENABLE: u32 = 1 << 10;
 
@@ -51,7 +52,7 @@ fn status_after(function: u32, a: u32, b: u32) -> u32 {
 fn arithmetic_records_its_exceptions() {
     assert_eq!(status_after(SQRT, 0xBF80_0000, 0), 0x0001_0040);
     assert_eq!(status_after(DIV, 0, 0), 0x0001_0040);
-    assert_eq!(status_after(MUL, NAN, NAN), 0x0001_0040);
+    assert_eq!(status_after(MUL, SIGNALING_NAN, SIGNALING_NAN), 0x0001_0040);
     assert_eq!(status_after(MUL, LARGEST, LARGEST), 0x0000_5014);
     assert_eq!(status_after(DIV, ONE, LARGEST), 0x0000_300C);
     assert_eq!(status_after(DIV, ONE, 0x4040_0000), 0x0000_1004);
@@ -59,7 +60,7 @@ fn arithmetic_records_its_exceptions() {
     assert_eq!(status_after(MUL, 0x3F80_0001, 0x007F_FFFF), 0x0000_1004);
     assert_eq!(status_after(DIV, ONE, 0), 0x0000_8020);
     assert_eq!(status_after(TRUNC_W, 0x3FC0_0000, 0), 0x0000_1004);
-    assert_eq!(status_after(TRUNC_W, NAN, 0), 0x0001_0040);
+    assert_eq!(status_after(TRUNC_W, QUIET_NAN, 0), 0x0001_0040);
 }
 
 #[test]
@@ -125,24 +126,52 @@ fn comparisons_for_each_relation() {
         0xF0F0,
         "two negative values"
     );
-    assert_eq!(comparisons(NAN, ONE), 0xAAAA, "NaN first");
-    assert_eq!(comparisons(ONE, NAN), 0xAAAA, "NaN second");
+    assert_eq!(comparisons(QUIET_NAN, ONE), 0xAAAA, "NaN first");
+    assert_eq!(comparisons(ONE, QUIET_NAN), 0xAAAA, "NaN second");
+}
+
+/// Regression: `c.eq.s` started an exception that a console does not start.
+#[test]
+fn only_the_last_8_comparisons_report_a_quiet_nan() {
+    const INVALID_ENABLE: u32 = 1 << 11;
+    for number in 0..8 {
+        let mut fpu = with_control(INVALID_ENABLE);
+        fpu.set_register(0, QUIET_NAN);
+        fpu.set_register(1, QUIET_NAN);
+        assert_eq!(
+            fpu.execute(single(COMPARE + number), 0),
+            Ok(Action::Continue)
+        );
+        let status = read_control(&mut fpu, 31);
+        assert_eq!(status & !CONDITION, INVALID_ENABLE);
+    }
+    for number in 8..16 {
+        let status = status_after(COMPARE + number, QUIET_NAN, ONE);
+        assert_eq!(status & !CONDITION, 0x0001_0040);
+    }
 }
 
 #[test]
-fn each_comparison_with_a_nan_is_invalid() {
+fn all_comparisons_report_a_signaling_nan() {
     for number in 0..16 {
-        let status = status_after(COMPARE + number, NAN, ONE);
+        let status = status_after(COMPARE + number, ONE, SIGNALING_NAN);
         assert_eq!(status & !CONDITION, 0x0001_0040);
+    }
+}
+
+#[test]
+fn arithmetic_does_not_report_a_quiet_nan() {
+    for function in [ADD, SUB, MUL, DIV, SQRT, ABS, NEG] {
+        assert_eq!(status_after(function, QUIET_NAN, ONE), 0, "{function}");
     }
 }
 
 #[test]
 fn abs_and_neg_are_arithmetic_and_mov_is_not() {
     for function in [ABS, NEG] {
-        assert_eq!(status_after(function, NAN, 0), 0x0001_0040);
+        assert_eq!(status_after(function, SIGNALING_NAN, 0), 0x0001_0040);
     }
-    assert_eq!(status_after(MOV, NAN, 0), 0);
+    assert_eq!(status_after(MOV, SIGNALING_NAN, 0), 0);
 }
 
 #[test]
