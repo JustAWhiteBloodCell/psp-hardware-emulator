@@ -1,5 +1,6 @@
 //! The special functions. See docs/hardware/vfpu.md#special-functions.
 
+mod angles;
 mod powers;
 mod roots;
 mod segment;
@@ -17,10 +18,14 @@ pub mod operation {
     pub const FIRST: u32 = VRCP;
     pub const VRCP: u32 = 0x010;
     pub const VRSQ: u32 = 0x011;
+    pub const VSIN: u32 = 0x012;
+    pub const VCOS: u32 = 0x013;
     pub const VEXP2: u32 = 0x014;
     pub const VLOG2: u32 = 0x015;
     pub const VSQRT: u32 = 0x016;
+    pub const VASIN: u32 = 0x017;
     pub const VNRCP: u32 = 0x018;
+    pub const VNSIN: u32 = 0x01A;
     pub const VREXP2: u32 = 0x01C;
     pub const LAST: u32 = VREXP2;
 }
@@ -41,6 +46,13 @@ impl Vfpu {
                 s_must_have_no_effect(prefixes)?;
                 |s| roots::reciprocal(s) ^ SIGN
             }
+            operation::VSIN => angles::sine,
+            operation::VCOS => angles::cosine,
+            operation::VNSIN => {
+                s_must_have_no_effect(prefixes)?;
+                |s| angles::sine(s) ^ SIGN
+            }
+            operation::VASIN => angles::arcsine,
             operation::VEXP2 => powers::power,
             operation::VREXP2 => {
                 s_must_have_no_effect(prefixes)?;

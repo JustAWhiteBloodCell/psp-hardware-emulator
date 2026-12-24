@@ -10,10 +10,14 @@ use vfpu_program::*;
 
 const VRCP: u32 = 0xD010_0000;
 const VRSQ: u32 = 0xD011_0000;
+const VSIN: u32 = 0xD012_0000;
+const VCOS: u32 = 0xD013_0000;
 const VEXP2: u32 = 0xD014_0000;
 const VLOG2: u32 = 0xD015_0000;
 const VSQRT: u32 = 0xD016_0000;
+const VASIN: u32 = 0xD017_0000;
 const VNRCP: u32 = 0xD018_0000;
+const VNSIN: u32 = 0xD01A_0000;
 const VREXP2: u32 = 0xD01C_0000;
 
 const NEGATIVE_NAN: u32 = SIGN | NAN;
@@ -153,7 +157,7 @@ fn a_function_that_changes_a_sign_stops_with_a_prefix_s() {
         run(&mut vfpu, &[prefix]);
         stops(&mut vfpu, instruction | 4 << 8)
     };
-    for instruction in [VNRCP, VREXP2] {
+    for instruction in [VNRCP, VNSIN, VREXP2] {
         assert!(stops_with(vpfxs(0x1_00E4), instruction));
         assert!(!stops_with(vpfxd(1), instruction));
     }
@@ -214,6 +218,84 @@ fn a_logarithm_of_a_special_number() {
             (0x3F00_0001, 0xBF7F_FE00),
             (0x0080_0000, 0xC2FC_0000),
             (0x7F7F_FFFF, 0x42FF_FFFE),
+        ],
+    );
+}
+
+#[test]
+fn an_angle_has_the_bits_of_the_console() {
+    agrees_with_the_console(VSIN, [0x77D3_3076, 0xB519_9BDC]);
+    agrees_with_the_console(VCOS, [0xE82D_DBB9, 0x05CA_F647]);
+    agrees_with_the_console(VNSIN, [0x9E57_5928, 0x48D4_3AE2]);
+    agrees_with_the_console(VASIN, [0x6969_7AE9, 0x459C_29DB]);
+}
+
+#[test]
+fn a_sine_of_a_special_number() {
+    let cases = [
+        (0, 0),
+        (SIGN, SIGN),
+        (SIGN | DENORMAL, SIGN),
+        (0x0080_0000, 0),
+        (INFINITY, NAN),
+        (MINUS_INFINITY, NEGATIVE_NAN),
+        (0xFFC0_0000, NEGATIVE_NAN),
+        // 1, 2, -2 and 3 quarters of a circle
+        (ONE, ONE),
+        (0x4000_0000, SIGN),
+        (0xC000_0000, 0),
+        (0x4040_0000, SIGN | ONE),
+        (0x3FFF_FFFF, 0x3448_0000),
+    ];
+    gives(VSIN, &cases);
+    gives(VNSIN, &cases.map(|(s, expected)| (s, expected ^ SIGN)));
+}
+
+#[test]
+fn a_cosine_of_a_special_number() {
+    gives(
+        VCOS,
+        &[
+            (0, ONE),
+            (SIGN | DENORMAL, ONE),
+            (MINUS_INFINITY, NAN),
+            (0xFFC0_0000, NAN),
+            (ONE, SIGN),
+            (0xBF80_0000, SIGN),
+            (0x4000_0000, SIGN | ONE),
+            (0x4040_0000, 0),
+        ],
+    );
+}
+
+/// The console uses 5 bits of the exponent, so these are not correct angles.
+#[test]
+fn a_sine_of_a_large_number_has_the_error_of_the_console() {
+    gives(
+        VSIN,
+        &[
+            (0x514E_28B7, 0x3F7B_D484),
+            // The distance is a multiple of 32.
+            (0x5FEB_459A, 0),
+            (0xCFFD_9E93, SIGN),
+        ],
+    );
+}
+
+#[test]
+fn an_arcsine_of_a_special_number() {
+    gives(
+        VASIN,
+        &[
+            (0, 0),
+            (SIGN | DENORMAL, SIGN),
+            (ONE, ONE),
+            (SIGN | ONE, SIGN | ONE),
+            (0x3F7F_FFFF, 0x3F7F_FFE8),
+            (0x3F80_0001, NAN),
+            (0xC000_0000, NEGATIVE_NAN),
+            (INFINITY, NAN),
+            (0xFFC0_0000, NEGATIVE_NAN),
         ],
     );
 }
