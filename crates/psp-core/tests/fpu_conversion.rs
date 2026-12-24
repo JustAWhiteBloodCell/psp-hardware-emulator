@@ -2,6 +2,7 @@
 
 mod fpu_program;
 use fpu_program::*;
+use psp_core::fpu::{Action, Fpu};
 
 #[test]
 fn the_fixed_conversions_ignore_the_rounding_mode() {
@@ -89,4 +90,18 @@ fn an_integer_becomes_a_float() {
             assert_eq!(run(mode, convert_word(), value as u32, 0), bits, "{value}");
         }
     }
+}
+
+/// `psp-as` gave these words. An incorrect number in the test helper cannot hide an error here.
+#[test]
+fn the_words_of_the_assembler_convert() {
+    let mut fpu = Fpu::new();
+    fpu.set_register(1, 3);
+    let cvt_s_w = 0x4680_08E0; // cvt.s.w $f3, $f1
+    assert_eq!(fpu.execute(cvt_s_w, 0), Ok(Action::Continue));
+    assert_eq!(fpu.register(3), 0x4040_0000);
+    fpu.set_register(1, 0x4040_0000);
+    let cvt_w_s = 0x4600_08E4; // cvt.w.s $f3, $f1
+    assert_eq!(fpu.execute(cvt_w_s, 0), Ok(Action::Continue));
+    assert_eq!(fpu.register(3), 3);
 }

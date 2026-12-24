@@ -35,7 +35,7 @@ pub fn single(function: u32) -> u32 {
 
 /// `cvt.s.w $f2, $f0`
 pub fn convert_word() -> u32 {
-    COP1 | WORD | 2 << 6 | 0x21
+    COP1 | WORD | 2 << 6 | 0x20
 }
 
 /// `mfc1`, `cfc1`, `mtc1` and `ctc1` are the moves 0, 2, 4 and 6. The CPU register is $2.
