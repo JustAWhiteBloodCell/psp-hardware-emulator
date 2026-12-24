@@ -29,9 +29,9 @@ Use `<type>/<name>` in lowercase, with hyphens.
 1. Make the worktree: `tools/wt.sh new fix/nand-ecc`.
 2. Go to the new folder and do the task there. Use tests first.
 3. Run `tools/check.sh`.
-4. Ask for a review. The reviewer runs `tools/wt.sh review fix/nand-ecc`.
-5. If `main` changed, run `git rebase main` in the worktree. Then run `tools/check.sh` again.
-6. The owner runs `git merge --ff-only fix/nand-ecc` in the main folder. This makes no merge commit.
+4. If `main` changed, run `git rebase main` in the worktree. Then run `tools/check.sh` again.
+5. Ask for a review. The reviewer runs `tools/wt.sh review fix/nand-ecc`.
+6. The owner runs `git merge --ff-only fix/nand-ecc` in the main folder. This makes no merge commit. If it fails, do step 4 again. If that rebase had a conflict, the reviewer examines the change again.
 7. Remove the worktrees: `tools/wt.sh done fix/nand-ecc`, then `tools/wt.sh done review-fix-nand-ecc`.
 
 `tools/wt.sh list` shows all worktrees.
