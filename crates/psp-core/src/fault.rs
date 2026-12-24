@@ -12,6 +12,12 @@ pub enum Fault {
         device: &'static str,
         offset: u32,
     },
+    /// A device operation that we do not emulate.
+    Unsupported {
+        device: &'static str,
+        what: &'static str,
+        value: u32,
+    },
     /// A device access that is not 32 bits wide.
     Width(PhysAddr),
 }
@@ -25,6 +31,11 @@ impl fmt::Display for Fault {
             Self::Register { device, offset } => {
                 write!(f, "unknown {device} register at offset {offset:#x}")
             }
+            Self::Unsupported {
+                device,
+                what,
+                value,
+            } => write!(f, "{device} does not support {what} {value:#x}"),
             Self::Width(at) => write!(f, "device access at {at} is not 32 bits wide"),
         }
     }

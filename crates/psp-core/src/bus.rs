@@ -40,6 +40,8 @@ impl Bus {
             .fold(0, |lines, slot| lines | slot.device.interrupts())
     }
 
+    pub fn advance(&mut self, _cycles: u32) {}
+
     pub fn read8(&mut self, at: PhysAddr) -> Result<u8, Fault> {
         self.read_memory(at).map(u8::from_le_bytes)
     }

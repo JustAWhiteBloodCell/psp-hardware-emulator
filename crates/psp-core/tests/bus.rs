@@ -1,3 +1,5 @@
+use std::{cell::RefCell, rc::Rc};
+
 use psp_core::{address::PhysAddr, bus::Bus, device::Device, fault::Fault, memory::Memory};
 
 const RAM: PhysAddr = PhysAddr(0x0800_0000);
@@ -104,4 +106,46 @@ fn the_bus_joins_the_interrupts_of_all_devices() {
     assert_eq!(bus.interrupts(), 1 << 63 | 1 << 4);
     bus.write32(PhysAddr(0x1000_0000), 0).unwrap();
     assert_eq!(bus.interrupts(), 1 << 63);
+}
+
+/// Counts cycles in register 0.
+struct Clock(u32);
+
+impl Device for Clock {
+    fn read(&mut self, _: u32) -> Result<u32, Fault> {
+        Ok(self.0)
+    }
+
+    fn write(&mut self, _: u32, value: u32, _: &mut Memory) -> Result<(), Fault> {
+        self.0 = value;
+        Ok(())
+    }
+
+    fn advance(&mut self, cycles: u32) {
+        self.0 += cycles;
+    }
+}
+
+#[test]
+fn the_machine_can_keep_a_handle_to_a_device() {
+    let mut bus = bus();
+    let at = PhysAddr(0x1000_0000);
+    let clock = Rc::new(RefCell::new(Clock(0)));
+    bus.attach(at, 4, Box::new(clock.clone()));
+    bus.advance(3);
+    assert_eq!(bus.read32(at), Ok(3));
+    bus.write32(at, 10).unwrap();
+    assert_eq!(clock.borrow().0, 10);
+}
+
+#[test]
+#[should_panic(expected = "overlaps")]
+fn two_devices_cannot_share_an_address() {
+    bus().attach(PhysAddr(BASE + 0xFC), 8, Box::new(Clock(0)));
+}
+
+#[test]
+#[should_panic(expected = "overlaps")]
+fn a_device_cannot_be_on_top_of_memory() {
+    bus().attach(PhysAddr(RAM.0 - 4), 8, Box::new(Clock(0)));
 }
