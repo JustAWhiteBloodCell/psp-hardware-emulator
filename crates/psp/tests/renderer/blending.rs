@@ -277,17 +277,23 @@ fn an_addition_needs_no_copy() {
         };
         let (mut added, mut copied) = (Bench::new(device), Bench::new(device));
         let side = SIDE as i16;
+        // With the last factor, the new part is equal to the new color.
+        let factors =
+            [SOURCE_ALPHA, INVERSE_SOURCE_ALPHA, 6, 7, FIXED].map(|it| (it, FIXED_SOURCE));
+        let factors = factors.into_iter().chain([(FIXED, 0xFF_FFFF)]);
         for value in 0..=255 {
             // The alpha is different for each value, and the three colors are different.
             let new =
                 value | (255 - value) << 8 | (value * 7 % 256) << 16 | (value * 3 % 256) << 24;
-            for factor in [SOURCE_ALPHA, INVERSE_SOURCE_ALPHA, 6, 7, FIXED] {
+            for (factor, fixed) in factors.clone() {
                 // The second rectangle covers a part of the first one.
                 let corners = [(0, 0, 0), (side, side, new), (3, 3, 0), (side, 9, new)];
-                draw(&mut added, &addition(factor), &corners);
-                let commands = [&addition(factor)[..], &WITH_COPY].concat();
+                let mut commands = addition(factor).to_vec();
+                commands.push(0xE000_0000 | fixed);
+                draw(&mut added, &commands, &corners);
+                commands.extend(WITH_COPY);
                 draw(&mut copied, &commands, &corners);
-                added.assert_pixels(&format!("{new:#x}, factor {factor}"), |x, y| {
+                added.assert_pixels(&format!("{new:#x}, factor {factor}, {fixed:#x}"), |x, y| {
                     copied.pixel(x, y)
                 });
             }
