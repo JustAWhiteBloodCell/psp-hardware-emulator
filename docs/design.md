@@ -49,7 +49,7 @@ The VME, sound and video do not exist. The nine DMA transfers at the start of th
 
 The renderer is in `crates/psp/src/renderer`. It implements the trait [`Renderer`](hardware/graphics-engine.md#renderer). It is not complete. The program gives it to the machine at the start. If the host has no GPU that SDL can use, the program shows a warning, and the first draw stops the machine.
 
-It draws triangles, strips, fans and rectangles in through mode, with colors and textures. Culling, the scissor area, the write mask, the pixel tests and clear mode operate. All other states are a fault. Examples are smaller texture levels, blending, logic operations, dithering, points and lines.
+It draws triangles, strips, fans and rectangles in through mode, with colors and textures. Culling, the scissor area, the write mask, the pixel tests, blending, the logic operations and clear mode operate. All other states are a fault. Examples are smaller texture levels, dithering, points and lines.
 
 - `target.rs` reads a color buffer from the memory into an image, and writes it back. The image has 8 bits for each color. A pixel that no draw changed gets its exact bits back. A drawn pixel loses the low bits that its format does not have.
 - The image has the width of the stride, because a line of the buffer has this length in the memory. Its height comes from the drawing area. The renderer reads and writes the last line only to the end of this area, because the buffer can end there.
@@ -66,11 +66,11 @@ Each draw has its own command buffer, and the end of each list waits for the GPU
 
 ### Pixel shader
 
-`pixel.frag` calculates each pixel with integers, and it includes one file for the texture and one for the pixel tests. As its last step, it drops the low bits that the [format](hardware/graphics-engine.md#blending) does not have, and repeats the high bits. Thus the image always has the colors that the memory would have.
+`pixel.frag` calculates each pixel with integers, and it includes one file each for the texture, the pixel tests and the blending. As its last step, it drops the low bits that the [format](hardware/graphics-engine.md#blending) does not have, and repeats the high bits. Thus the image always has the colors that the memory would have.
 
 ### Old colors
 
-The stencil test and a write mask for single bits need the present pixel. A shader cannot read the image that it draws on, so it reads a copy.
+Blending, the logic operations, the stencil test and a write mask for single bits need the present pixel. A shader cannot read the image that it draws on, so it reads a copy.
 
 - Shapes that cover the same pixels must see each other. `groups.rs` divides a draw into groups of triangles that do not overlap, and the renderer makes a new copy before each group.
 - Two triangles with only an edge in common can be in the same group, because the GPU draws a pixel on the edge one time.
@@ -89,9 +89,9 @@ The renderer does not make a draw that has no effect. The usual operation after 
 
 We could also keep the depth in a color image and let the shader do the depth test. Then each draw with a depth test needs copies and groups. The depth test of the GPU needs no copy, also when shapes overlap, and the tests show that it is exact for all 16 bits.
 
-### Plan for blending
+### Blending
 
-There is no code for this yet. The shader will calculate the blending with integers from the old colors. The blending of the host rounds in a different way, and it does not know the 16-bit formats. The logic operations will also use the old colors.
+The shader blends with integers and then does the logic operation. The blending of the host rounds in a different way, and it does not know the 16-bit formats. If the factors or the operation drop the old color, there is no copy.
 
 ## Decisions
 

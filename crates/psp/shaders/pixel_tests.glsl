@@ -1,20 +1,6 @@
 // The tests for one pixel, and its new stencil value.
 // See docs/hardware/graphics-engine.md#pixel-tests
 
-// The structure Rules in rules.rs has the same sequence.
-layout(set = 3, binding = 1) uniform Rules {
-    // The bits of each color in the format of the buffer.
-    ivec4 bits;
-    // The bits of the old color that stay.
-    ivec4 kept;
-    // The comparison, the reference and the mask.
-    ivec3 alpha_test;
-    ivec3 color_test;
-    ivec3 stencil_test;
-    bool draws_stencil_failures;
-    int stencil_operation;
-};
-
 bool compare(int comparison, int left, int right) {
     switch (comparison) {
         case 0: return false;

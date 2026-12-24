@@ -6,8 +6,10 @@ ivec4 to_integers(vec4 color) {
     return ivec4(round(color * 255.0));
 }
 
+#include "rules.glsl"
 #include "texture.glsl"
 #include "pixel_tests.glsl"
+#include "blending.glsl"
 
 layout(location = 0) in vec4 in_color;
 // In texels.
@@ -41,7 +43,7 @@ void main() {
     if (passes_stencil_test(old.a) == draws_stencil_failures) {
         discard;
     }
-    color.a = new_alpha(color.a, old.a);
+    color = ivec4(mix_with_old_color(color, old), new_alpha(color.a, old.a));
     color = color & ~kept | old & kept;
     out_color = vec4(round_to_format(color)) / 255.0;
 }

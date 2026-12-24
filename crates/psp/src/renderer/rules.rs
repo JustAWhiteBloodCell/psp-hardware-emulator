@@ -1,12 +1,16 @@
-//! The pixel tests of a draw, for the shader `pixel_tests.glsl`.
+//! The rules of a draw for each pixel, for the shader `rules.glsl`.
 
 use psp_core::{
-    graphics_engine::state::{Comparison, State, Test},
+    graphics_engine::state::{Blend, Comparison, State, Test},
     screen::PixelFormat,
 };
 
 /// Not a number of the GE. The new alpha is the alpha of the shape.
 pub const SHAPE_ALPHA: u32 = 8;
+/// This operation of the GE does not blend.
+const NO_BLENDING: u32 = 6;
+/// This logic operation keeps the new color.
+const COPY: u32 = 3;
 
 /// The block in the shader has the same sequence. A test is a comparison, a reference and a mask,
 /// and the shader starts each test at a multiple of 16 bytes.
@@ -19,14 +23,29 @@ pub struct Rules {
     color_test: [i32; 4],
     stencil_test: [i32; 3],
     draws_stencil_failures: i32,
+    fixed_source: [i32; 3],
+    source_factor: i32,
+    fixed_destination: [i32; 3],
+    destination_factor: i32,
+    blend_operation: i32,
+    logic_operation: i32,
     stencil_operation: i32,
 }
 
 impl Rules {
-    /// Clear mode has no tests.
+    /// Clear mode has no tests, no blending and no logic operation.
     pub fn new(state: &State, draws_stencil_failures: bool, stencil_operation: u32) -> Self {
-        let used = |test: Option<Test>| test.filter(|_| state.clear().is_none());
+        let is_clear = state.clear().is_some();
+        let used = |test: Option<Test>| test.filter(|_| !is_clear);
         let [comparison, reference, mask, _] = numbers(used(state.stencil_test()));
+        let blend = state.blend().filter(|_| !is_clear).unwrap_or(Blend {
+            source: 0,
+            destination: 0,
+            operation: NO_BLENDING,
+            fixed_source: 0,
+            fixed_destination: 0,
+        });
+        let logic = state.logic_operation().filter(|_| !is_clear);
         Self {
             bits: bits(state.color_buffer().format),
             kept: state.write_mask().to_le_bytes().map(i32::from),
@@ -34,6 +53,12 @@ impl Rules {
             color_test: numbers(used(state.color_test())),
             stencil_test: [comparison, reference, mask],
             draws_stencil_failures: draws_stencil_failures.into(),
+            fixed_source: color(blend.fixed_source),
+            source_factor: blend.source as i32,
+            fixed_destination: color(blend.fixed_destination),
+            destination_factor: blend.destination as i32,
+            blend_operation: blend.operation as i32,
+            logic_operation: logic.unwrap_or(COPY) as i32,
             stencil_operation: stencil_operation as i32,
         }
     }
@@ -50,6 +75,11 @@ fn numbers(test: Option<Test>) -> [i32; 4] {
             0,
         ],
     }
+}
+
+fn color(number: u32) -> [i32; 3] {
+    let [red, green, blue, _] = number.to_le_bytes();
+    [red, green, blue].map(i32::from)
 }
 
 fn bits(format: PixelFormat) -> [i32; 4] {

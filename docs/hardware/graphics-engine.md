@@ -206,7 +206,7 @@ Thus `0xF7` with the argument 0 starts a new shape, and this shape is a point wi
 | `0xDE` | Depth test | Bits 0 to 2: comparison |
 | `0xDF`, `0xE0`, `0xE1` | Blending and its fixed colors | See [Blending](#blending) |
 | `0xE2` to `0xE5` | Dither rows | Four values of 4 bits with a sign |
-| `0xE6` | Logic operation | Bits 0 to 3 |
+| `0xE6` | Logic operation | Bits 0 to 3. See [Logic operations](#logic-operations) |
 | `0xE7` | No depth writes | Bit 0 is the switch |
 | `0xE8`, `0xE9` | Color mask, alpha mask | The GE does not write the bits that are 1 |
 | `0xEB`, `0xEC` | Source and target position of a copy | Bits 0 to 9: X. Bits 10 to 19: Y |
@@ -338,6 +338,25 @@ The GE calculates with integers. `documented` [5]
 - A color buffer with 16 bits for each pixel drops the low bits of each color when the GE writes it. It does not round up.
 - The next pixel at the same location reads this shorter color. The GE fills its low bits again: it repeats the high bits.
 - This also occurs between two shapes of one draw.
+- A double alpha can be more than 255, but the inverse of a double alpha is not less than 0. Factors higher than 10 operate as 10.
+- The factors have no effect on minimum, maximum and absolute difference. Operations 6 and 7 do not blend.
+- The target alpha is 0 in format 5650.
+- Blending does not change alpha.
+
+### Logic operations
+
+`documented` [5]. N is the new color after the blending, and O is the old color. The GE calculates with 8 bits for each color, and alpha does not change.
+
+| Number | Result | Number | Result |
+|---|---|---|---|
+| 0 | 0 | 8 | not (N or O) |
+| 1 | N and O | 9 | not (N xor O) |
+| 2 | N and not O | 10 | not O |
+| 3 | N | 11 | N or not O |
+| 4 | not N and O | 12 | not N |
+| 5 | O | 13 | not N or O |
+| 6 | N xor O | 14 | not (N and O) |
+| 7 | N or O | 15 | All bits 1 |
 
 ### Pixel tests
 

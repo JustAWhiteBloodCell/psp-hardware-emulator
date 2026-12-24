@@ -5,9 +5,12 @@ use psp_core::{
     fault::Fault,
     graphics_engine::{
         renderer::Primitive,
-        state::{Area, Comparison, State},
+        state::{Area, Blend, Comparison, State},
     },
 };
+
+/// This factor and all higher ones are the fixed color.
+const FIXED_FACTOR: u32 = 10;
 
 pub fn unsupported(what: &'static str, value: u32) -> Fault {
     Fault::Unsupported {
@@ -22,11 +25,6 @@ pub fn examine(state: &State) -> Result<(), Fault> {
     let is_drawing = state.clear().is_none();
     let unknown = [
         (state.dither().is_some(), "dithering"),
-        (is_drawing && state.blend().is_some(), "blending"),
-        (
-            is_drawing && state.logic_operation().is_some(),
-            "logic operations",
-        ),
         (is_drawing && state.has_smooth_edges(), "smooth edges"),
     ];
     match unknown.into_iter().find(|(is_on, _)| *is_on) {
@@ -56,7 +54,26 @@ pub fn has_stencil_test(state: &State) -> bool {
 /// The result of a pixel depends on the present pixel.
 pub fn reads_old_colors(state: &State) -> bool {
     let is_part = |kept: u8| kept != 0 && kept != 0xFF;
-    has_stencil_test(state) || state.write_mask().to_le_bytes().into_iter().any(is_part)
+    has_stencil_test(state)
+        || state.write_mask().to_le_bytes().into_iter().any(is_part)
+        || state.clear().is_none()
+            && (state.blend().is_some_and(|blend| blends_old_color(&blend))
+                || state.logic_operation().is_some_and(uses_old_bits))
+}
+
+/// The factors have no effect on the operations 3 to 5, and there are no operations 6 and 7.
+fn blends_old_color(blend: &Blend) -> bool {
+    let is_source_from_old = matches!(blend.source, 0 | 1 | 4 | 5 | 8 | 9);
+    let drops_old = blend.destination >= FIXED_FACTOR && blend.fixed_destination == 0;
+    match blend.operation {
+        0..=2 => is_source_from_old || !drops_old,
+        operation => operation <= 5,
+    }
+}
+
+/// All bits 0, the new color, its inverse and all bits 1 do not need the old color.
+fn uses_old_bits(operation: u32) -> bool {
+    !matches!(operation, 0 | 3 | 12 | 15)
 }
 
 /// The direction that the GE does not draw.
