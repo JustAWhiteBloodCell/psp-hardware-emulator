@@ -248,7 +248,7 @@ The program opens the file of the user for reads only, and reads each sector fro
 
 The modules are `umd.rs`, `ata.rs` and `ata_drive.rs` in `crates/psp-core/src/`.
 
-- There is no disc, so GPIO pin 26 is always 0.
+- GPIO pin 26 is 1 after the program inserts a disc. The program can do this only before the first step, with the option `--disc`. It cannot remove the disc.
 - Pin 24 is 1 while syscon gives power to Lepton. On a console, the chip probably needs some time first. This is a `guess`.
 - The commands 1 and 2 end immediately with no error and with bit 0 of `0x20`. Command 11 gives no interrupt. These results are a `guess`.
 - The commands 3, 4, 5 and 9 also end immediately with no error and with bit 0 of `0x20`. This is a `guess`.
@@ -272,7 +272,7 @@ The modules are `umd.rs`, `ata.rs` and `ata_drive.rs` in `crates/psp-core/src/`.
 - Each other packet, and each other value in a register, is a fault.
 - A write of an unknown bit is a fault. For the ATA controller, each value that is not on this page is a fault.
 
-The program cannot insert a disc yet. It needs the pin of the sections above. The owner decided that the drive accepts each disc image as genuine, and that a setting makes the drive refuse it. That a console accepts such a disc is a `guess`.
+The owner decided that the drive accepts each disc image as genuine, and that a setting makes the drive refuse it. This setting does not exist yet. That a console accepts such a disc is a `guess`.
 
 ## Open questions
 

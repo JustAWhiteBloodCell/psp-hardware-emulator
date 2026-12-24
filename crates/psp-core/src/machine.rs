@@ -15,6 +15,7 @@ use crate::{
     clock_ratio::ClockRatio,
     color_conversion::ColorConversion,
     cpu::{Cpu, Stop, StopCause},
+    disc::Disc,
     display_timer::DisplayTimer,
     dma_controller::{DmaController, Transfer},
     dma_copy,
@@ -72,6 +73,8 @@ pub struct Machine {
     system_registers: Rc<RefCell<SystemRegisters>>,
     interrupt_controller: Rc<RefCell<InterruptController>>,
     syscon: Rc<RefCell<syscon::Port>>,
+    pins: Rc<RefCell<Gpio>>,
+    umd_drive: Rc<RefCell<AtaDrive>>,
     scanout: Rc<RefCell<Scanout>>,
     audio: Rc<RefCell<Audio>>,
     dma_controller: Rc<RefCell<DmaController>>,
@@ -88,7 +91,8 @@ impl Machine {
     ) -> Self {
         let system_registers = shared(SystemRegisters::new(CHIP_VERSION));
         let mut bus = Bus::new(Memory::new(boot_rom));
-        let syscon = syscon::attach(SYSCON, Gpio::new(GPIO_INPUTS), &mut bus);
+        let pins = shared(Gpio::new(GPIO_INPUTS));
+        let syscon = syscon::attach(SYSCON, pins.clone(), &mut bus);
         let nand = nand::attach(nand, &mut bus);
         let mut machine = Self {
             cpu: Cpu::new(Processor::Main),
@@ -98,6 +102,8 @@ impl Machine {
             system_registers,
             interrupt_controller: shared(InterruptController::default()),
             syscon,
+            pins,
+            umd_drive: shared(AtaDrive::default()),
             scanout: shared(Scanout::default()),
             audio: shared(Audio::default()),
             dma_controller: shared(DmaController::default()),
@@ -145,9 +151,13 @@ impl Machine {
             Box::new(MemoryStick::default()),
         );
         bus.attach(PhysAddr(0x1D60_0000), 0x48, Box::new(Ata::default()));
-        let drive = shared(AtaDrive::default());
-        bus.attach(PhysAddr(0x1D70_0000), 0x10, Box::new(drive.clone()));
-        bus.attach(PhysAddr(0x1DF0_0000), 0x98, Box::new(Umd::new(drive)));
+        bus.attach(
+            PhysAddr(0x1D70_0000),
+            0x10,
+            Box::new(self.umd_drive.clone()),
+        );
+        let umd = Box::new(Umd::new(self.umd_drive.clone()));
+        bus.attach(PhysAddr(0x1DF0_0000), 0x98, umd);
         let kirk = Box::new(Kirk::new(keys, RANDOM_SEED));
         bus.attach(PhysAddr(0x1DE0_0000), 0x54, kirk);
         let memory_controller = Box::new(MemoryController::default());
@@ -224,6 +234,13 @@ impl Machine {
     /// The signal from the interrupt controller to the CPU.
     pub fn is_interrupt_active(&self) -> bool {
         self.interrupt_controller.borrow().is_active()
+    }
+
+    /// The firmware sees the disc through a pin. See docs/hardware/umd.md#disc
+    pub fn insert_disc(&mut self, disc: Box<dyn Disc>) {
+        self.umd_drive.borrow_mut().insert(disc);
+        self.pins.borrow_mut().insert_disc();
+        self.bus.find_next_event();
     }
 
     /// The firmware gets the position when it asks syscon for it.

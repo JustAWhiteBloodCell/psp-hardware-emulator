@@ -2,6 +2,7 @@ use psp_core::{
     access::Access,
     address::{PhysAddr, VirtAddr},
     buttons::{Button, Stick},
+    disc::{Disc, SECTOR_SIZE, SectorError},
     fault::Fault,
     graphics_engine::{
         GraphicsEngine,
@@ -385,4 +386,49 @@ fn syscon_gets_the_stick_of_the_machine() {
     machine.set_stick(Stick { x: 0x12, y: 0x34 });
     let expected = [0x0009, 0x82FF, 0x7F0F, 0x0212];
     assert_eq!(syscon_answer(&mut machine), expected);
+}
+
+struct TestDisc;
+
+impl Disc for TestDisc {
+    fn sector_count(&self) -> u32 {
+        1
+    }
+
+    fn read_sector(&mut self, _: u32, bytes: &mut [u8; SECTOR_SIZE]) -> Result<(), SectorError> {
+        bytes.fill(0);
+        Ok(())
+    }
+}
+
+const DISC_PIN: u32 = 1 << 26;
+const PINS: PhysAddr = PhysAddr(0x1E24_0004);
+const PIN_RISING: u32 = 0x1E24_0018;
+const PIN_INTERRUPT: u32 = 0x1E24_001C;
+const PIN_INPUT: u32 = 0x1E24_0040;
+
+/// See docs/hardware/umd.md#no-disc
+#[test]
+fn a_disc_changes_its_pin_and_makes_the_drive_ready() {
+    let mut machine = machine(&[
+        (PIN_INPUT, DISC_PIN),
+        (PIN_RISING, DISC_PIN),
+        (PIN_INTERRUPT, DISC_PIN),
+        (0x1C30_0008, 1 << 4),
+    ]);
+    run(&mut machine, 30);
+    assert_eq!(machine.bus.read32(PINS), Ok(0));
+    assert!(!machine.is_interrupt_active());
+
+    machine.insert_disc(Box::new(TestDisc));
+    run(&mut machine, 1);
+    assert_eq!(machine.bus.read32(PINS), Ok(DISC_PIN));
+    assert!(machine.is_interrupt_active());
+
+    // TEST UNIT READY
+    machine.bus.write8(PhysAddr(0x1D70_0007), 0xA0).unwrap();
+    for _ in 0..6 {
+        machine.bus.write16(PhysAddr(0x1D70_0000), 0).unwrap();
+    }
+    assert_eq!(machine.bus.read8(PhysAddr(0x1D70_0007)), Ok(0x40));
 }

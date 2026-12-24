@@ -45,7 +45,7 @@ impl Machine {
             build_time: *b"200102030405",
             scratchpad: std::array::from_fn(|index| index as u8),
         };
-        let port = syscon::attach(chip, Gpio::new(0), &mut bus);
+        let port = syscon::attach(chip, Rc::new(RefCell::new(Gpio::new(0))), &mut bus);
         let mut machine = Self(bus, port);
         machine.write(CONTROL_0, 0xCF);
         machine.write(CONTROL_1, PORT_OFF);

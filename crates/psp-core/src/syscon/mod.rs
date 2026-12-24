@@ -17,9 +17,9 @@ const PINS_SIZE: u32 = 0x100;
 /// Connect syscon to its two pins, and put the pins and the serial port on the bus.
 ///
 /// The handle gives the buttons to syscon.
-pub fn attach(chip: Syscon, mut gpio: Gpio, bus: &mut Bus) -> Rc<RefCell<Port>> {
+pub fn attach(chip: Syscon, gpio: Rc<RefCell<Gpio>>, bus: &mut Bus) -> Rc<RefCell<Port>> {
     let port = Rc::new(RefCell::new(Port::new(chip)));
-    gpio.connect_syscon(port.clone());
+    gpio.borrow_mut().connect_syscon(port.clone());
     bus.attach(PORT, PORT_SIZE, Box::new(port.clone()));
     bus.attach(PINS, PINS_SIZE, Box::new(gpio));
     port

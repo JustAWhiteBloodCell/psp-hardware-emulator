@@ -382,3 +382,46 @@ fn boot_keeps_the_nand_changes_for_the_next_run() {
     assert_eq!(second.stdout[..2], *b"Y\n");
     assert_eq!(alone.stdout[..2], [0xFF, b'\n']);
 }
+
+/// The boot ROM sends pin 26, which shows that there is a disc, as one byte.
+const SEND_DISC_PIN: [u32; 13] = [
+    0x3C08_BE24, // lui t0, 0xBE24
+    0x3C09_0400, // lui t1, 0x0400
+    0xAD09_0040, // sw t1, 0x40(t0), the pin is an input
+    0x8D0A_0004, // lw t2, 4(t0)
+    0,
+    0x000A_5682, // srl t2, t2, 26
+    0x3C08_BE4C, // lui t0, 0xBE4C
+    0x3409_0301, // ori t1, zero, 0x301
+    0xAD09_0030, // sw t1, 0x30(t0)
+    0x254A_0041, // addiu t2, t2, 'A'
+    0xAD0A_0000, // sw t2, 0(t0)
+    0x1000_FFFF, // wait
+    0,
+];
+
+#[test]
+fn boot_inserts_a_disc() {
+    let disc = env::temp_dir().join(format!("psp-disc-{}", std::process::id()));
+    fs::write(&disc, vec![0; 2048]).unwrap();
+    let options = ["--disc", disc.to_str().unwrap()];
+    let with_disc = boot_with("disc", &SEND_DISC_PIN, "20", &options);
+    let without_disc = boot("no-disc", &SEND_DISC_PIN, "20");
+    fs::remove_file(disc).unwrap();
+    let error = String::from_utf8(with_disc.stderr).unwrap();
+    assert!(with_disc.status.success(), "{error}");
+    assert!(with_disc.stdout.starts_with(b"B\n"));
+    assert!(without_disc.stdout.starts_with(b"A\n"));
+}
+
+#[test]
+fn boot_names_a_disc_that_it_cannot_use() {
+    let idle = [0x1000_FFFF, 0];
+    let output = boot_with("bad-disc", &idle, "1", &["--disc", "/no/such/disc"]);
+    let text = String::from_utf8(output.stderr).unwrap();
+    assert!(!output.status.success());
+    assert!(text.contains("/no/such/disc: "), "{text}");
+    let output = boot_with("disc-name", &idle, "1", &["--disc"]);
+    let text = String::from_utf8(output.stderr).unwrap();
+    assert!(text.contains("--disc needs a file"), "{text}");
+}

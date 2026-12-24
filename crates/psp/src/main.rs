@@ -8,7 +8,7 @@ const USAGE: &str = "usage: psp [OPTION]
   --capture FILE  open the window, write its contents to a PPM file and close it
   --boot BOOT_ROM NAND KEYS STEPS [--picture FILE]
          [--pictures FOLDER FRAMES] [--press BUTTON FIRST LAST]... [--window]
-         [--nand-changes FILE] [--accept-certificates]
+         [--nand-changes FILE] [--disc FILE] [--accept-certificates]
          [--fast-stalls]
                   start the machine. --picture writes the last picture of the
                   firmware to a PPM file. --pictures writes one PPM file
@@ -16,6 +16,7 @@ const USAGE: &str = "usage: psp [OPTION]
                   the frame FIRST to the frame LAST. --window shows each picture.
                   --nand-changes keeps the changes to the NAND in FILE and
                   continues with them in the next run.
+                  --disc inserts a disc image, which is an ISO file.
                   --accept-certificates accepts each certificate of the console.
                   --fast-stalls can be faster, but a program that reads the
                   pixels of a list too early sees old pixels";

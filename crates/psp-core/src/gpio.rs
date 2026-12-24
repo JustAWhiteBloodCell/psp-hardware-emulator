@@ -25,6 +25,7 @@ const CAPTURE_PIN_BITS: u32 = 0x1F1F_1F1F;
 const SYSCON_REQUEST: u32 = 1 << 3;
 const SYSCON_READY: u32 = 1 << 4;
 const UMD_ALIVE: u32 = 1 << 24;
+const DISC_PRESENT: u32 = 1 << 26;
 
 const INTERRUPT_LINE: u64 = 1 << 4;
 
@@ -65,6 +66,10 @@ impl Gpio {
         self.inputs = inputs;
         let new = self.pins();
         self.interrupt_state |= new & !old & self.rising_edge | old & !new & self.falling_edge;
+    }
+
+    pub fn insert_disc(&mut self) {
+        self.set_inputs(self.inputs | DISC_PRESENT);
     }
 
     pub(crate) fn connect_syscon(&mut self, port: Rc<RefCell<Port>>) {

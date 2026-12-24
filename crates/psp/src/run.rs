@@ -1,8 +1,8 @@
 //! Runs the machine and shows what it did.
 
 use crate::{
-    boot, graphics, nand_changes::NandChanges, ppm, presses::Presses, series::Series,
-    window::Window,
+    boot, graphics, iso_file::IsoFile, nand_changes::NandChanges, ppm, presses::Presses,
+    series::Series, window::Window,
 };
 use psp_core::{
     buttons::Buttons,
@@ -35,6 +35,7 @@ pub struct Request<'a> {
     /// The file that keeps the changes to the NAND.
     nand_changes: Option<&'a str>,
     presses: Presses,
+    disc: Option<&'a str>,
     has_window: bool,
     accepts_each_certificate: bool,
     stalls: Stalls,
@@ -53,6 +54,7 @@ impl<'a> Request<'a> {
             pictures: None,
             nand_changes: None,
             presses: Presses::default(),
+            disc: None,
             has_window: false,
             accepts_each_certificate: false,
             stalls: Stalls::default(),
@@ -92,6 +94,10 @@ impl<'a> Request<'a> {
                 };
                 self.presses.add(button, first, last)?;
             }
+            "--disc" => {
+                let file = values.next().ok_or("--disc needs a file")?;
+                self.disc = Some(file);
+            }
             "--accept-certificates" => self.accepts_each_certificate = true,
             "--window" => self.has_window = true,
             "--fast-stalls" => self.stalls = Stalls::Fast,
@@ -111,6 +117,9 @@ impl<'a> Request<'a> {
         let nand_changes = self.nand_changes.map(open).transpose()?;
         if let Some(changes) = &nand_changes {
             machine.nand.apply(changes.pages());
+        }
+        if let Some(file) = self.disc {
+            machine.insert_disc(Box::new(IsoFile::open(file)?));
         }
         let mut window = self.has_window.then(Window::open).transpose()?;
         let mut series = self
