@@ -74,6 +74,7 @@ fn each_device_has_its_address() {
         0x1E14_0000, // LCD controller
         0x1E20_0000, // I2C
         0x1E24_0004, // GPIO
+        0x1E30_0004, // PWM
         0x1E58_000C, // syscon port
         0x1E74_0004, // display timer
         0x1FF0_0000, // NAND buffer
