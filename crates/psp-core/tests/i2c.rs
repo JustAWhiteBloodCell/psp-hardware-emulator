@@ -1,0 +1,141 @@
+use psp_core::{
+    clock_generator::ClockGenerator, device::Device, fault::Fault, i2c::I2c, memory::Memory,
+};
+
+const STATUS: u32 = 0x00;
+const COMMAND: u32 = 0x04;
+const LENGTH: u32 = 0x08;
+const DATA: u32 = 0x0C;
+const SPEED_1: u32 = 0x10;
+const SPEED_2: u32 = 0x14;
+const ENABLE: u32 = 0x1C;
+const INTERRUPT_STATE: u32 = 0x28;
+const INTERRUPT_ENABLE: u32 = 0x2C;
+
+const WRITE: u32 = 0x85;
+const READ: u32 = 0x8A;
+const CLOCK_WRITE: u32 = 0xD2;
+const CLOCK_READ: u32 = 0xD3;
+const I2C_LINE: u64 = 1 << 12;
+
+struct Board(I2c, Memory);
+
+impl Board {
+    fn new() -> Self {
+        let clock = ClockGenerator::new([0x11, 0x22, 0x33]);
+        let mut board = Self(I2c::new(clock), Memory::new([0; 0x1000]));
+        board.write(ENABLE, 1);
+        board
+    }
+
+    fn write(&mut self, offset: u32, value: u32) {
+        self.0.write(offset, value, &mut self.1).unwrap();
+    }
+
+    fn write_fault(&mut self, offset: u32, value: u32) -> Fault {
+        self.0.write(offset, value, &mut self.1).unwrap_err()
+    }
+
+    /// Put the address byte and the data in the queue. The length does not count the address.
+    fn queue(&mut self, bytes: &[u32]) {
+        self.write(LENGTH, bytes.len() as u32 - 1);
+        for byte in bytes {
+            self.write(DATA, *byte);
+        }
+    }
+
+    fn send(&mut self, bytes: &[u32]) {
+        self.queue(bytes);
+        self.write(COMMAND, WRITE);
+    }
+}
+
+fn unsupported(device: &'static str, what: &'static str, value: u32) -> Fault {
+    Fault::Unsupported {
+        device,
+        what,
+        value,
+    }
+}
+
+#[test]
+fn a_read_gives_the_number_of_clock_registers_and_their_values() {
+    let mut board = Board::new();
+    board.send(&[CLOCK_WRITE, 0]);
+    board.send(&[CLOCK_READ]);
+    board.write(LENGTH, 15);
+    board.write(COMMAND, READ);
+    let bytes: Vec<u32> = (0..16).map(|_| board.0.read(DATA).unwrap()).collect();
+    assert_eq!(bytes[..4], [3, 0x11, 0x22, 0x33]);
+    assert_eq!(bytes[4..], [0; 12]);
+}
+
+#[test]
+fn a_transfer_makes_an_event_until_the_program_clears_it() {
+    let mut board = Board::new();
+    board.write(INTERRUPT_ENABLE, 1);
+    assert_eq!(board.0.read(INTERRUPT_STATE), Ok(0));
+    board.send(&[CLOCK_WRITE, 0]);
+    assert_eq!(board.0.read(INTERRUPT_STATE), Ok(1));
+    assert_eq!(board.0.interrupts(), I2C_LINE);
+    assert_eq!(board.0.read(STATUS), Ok(0));
+    board.write(INTERRUPT_STATE, 1);
+    assert_eq!(board.0.read(INTERRUPT_STATE), Ok(0));
+    assert_eq!(board.0.interrupts(), 0);
+}
+
+#[test]
+fn a_disabled_event_does_not_use_the_interrupt_line() {
+    let mut board = Board::new();
+    board.send(&[CLOCK_WRITE, 0]);
+    assert_eq!(board.0.interrupts(), 0);
+}
+
+#[test]
+fn the_port_is_never_busy() {
+    let mut board = Board::new();
+    board.write(SPEED_1, 4);
+    board.write(SPEED_2, 4);
+    board.write(LENGTH, 1);
+    for (offset, value) in [(SPEED_1, 4), (SPEED_2, 4), (LENGTH, 1), (ENABLE, 1)] {
+        assert_eq!(board.0.read(offset), Ok(value), "{offset:#x}");
+    }
+    assert_eq!(board.0.read(COMMAND), Ok(0));
+}
+
+#[test]
+fn a_chip_that_we_do_not_emulate_is_a_fault() {
+    let mut board = Board::new();
+    board.queue(&[0x20, 0]);
+    let fault = unsupported("I2C", "the chip address", 0x20);
+    assert_eq!(board.write_fault(COMMAND, WRITE), fault);
+}
+
+#[test]
+fn an_unknown_clock_command_is_a_fault() {
+    let mut board = Board::new();
+    board.queue(&[CLOCK_WRITE, 0x81]);
+    let fault = unsupported("clock generator", "the command", 0x81);
+    assert_eq!(board.write_fault(COMMAND, WRITE), fault);
+}
+
+#[test]
+fn a_length_that_does_not_agree_with_the_data_is_a_fault() {
+    let mut board = Board::new();
+    board.queue(&[CLOCK_WRITE, 0]);
+    board.write(LENGTH, 2);
+    let fault = unsupported("I2C", "the length", 2);
+    assert_eq!(board.write_fault(COMMAND, WRITE), fault);
+}
+
+#[test]
+fn an_unknown_command_is_a_fault() {
+    let fault = unsupported("I2C", "the command", 0x87);
+    assert_eq!(Board::new().write_fault(COMMAND, 0x87), fault);
+}
+
+#[test]
+fn a_read_of_an_empty_queue_is_a_fault() {
+    let fault = unsupported("I2C", "a read of an empty queue after command", 0);
+    assert_eq!(Board::new().0.read(DATA), Err(fault));
+}

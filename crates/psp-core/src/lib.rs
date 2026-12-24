@@ -2,6 +2,7 @@
 
 pub mod address;
 pub mod bus;
+pub mod clock_generator;
 pub mod cpu;
 pub mod crypto;
 pub mod device;
@@ -9,6 +10,7 @@ pub mod fault;
 pub mod fpu;
 pub mod gpio;
 pub mod graphics_memory;
+pub mod i2c;
 pub mod kirk;
 pub mod lcd_controller;
 pub mod memory;
