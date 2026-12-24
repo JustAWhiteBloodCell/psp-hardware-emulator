@@ -1,0 +1,71 @@
+//! See docs/design.md#saved-states
+
+use super::Machine;
+use crate::saved_state::{Origin, SectionId, StateError, StateFile};
+
+const CPU: SectionId = SectionId {
+    name: "CPU",
+    version: 1,
+};
+const RUN: SectionId = SectionId {
+    name: "run",
+    version: 1,
+};
+
+/// A machine that continues from a saved state.
+pub struct Loaded {
+    pub machine: Machine,
+    /// The steps before the save.
+    pub step: u64,
+    /// The boot ROM of this run is not the one of the state. The CPU cannot read it now.
+    pub has_different_boot_rom: bool,
+}
+
+impl Machine {
+    /// Saves the state after this number of steps.
+    pub fn save_state(&mut self, origin: &Origin, mut step: u64) -> Result<Vec<u8>, StateError> {
+        let mut file = StateFile::save();
+        origin.clone().state(&mut file)?;
+        self.state(&mut file, &mut step)?;
+        file.into_bytes()
+    }
+
+    /// Takes a new machine, so that nobody can use it after an error.
+    pub fn load_state(mut self, origin: &Origin, bytes: &[u8]) -> Result<Loaded, StateError> {
+        let mut file = StateFile::load(bytes)?;
+        let mut saved = origin.clone();
+        saved.state(&mut file)?;
+        let mut step = 0;
+        self.state(&mut file, &mut step)?;
+        file.end()?;
+        let has_same_rom = origin.check(&saved, self.bus.memory.has_boot_rom())?;
+        Ok(Loaded {
+            machine: self,
+            step,
+            has_different_boot_rom: !has_same_rom,
+        })
+    }
+
+    fn state(&mut self, file: &mut StateFile<'_>, step: &mut u64) -> Result<(), StateError> {
+        let Self {
+            cpu,
+            media_engine,
+            bus,
+            // The slots on the bus save these parts.
+            nand: _,
+            system_registers: _,
+            interrupt_controller: _,
+            syscon: _,
+            scanout: _,
+            audio: _,
+            dma_controller: _,
+            debug_uart: _,
+            pins: _,
+            umd_drive: _,
+        } = self;
+        file.section(RUN, |section| section.value(step))?;
+        file.section(CPU, |section| cpu.state(section))?;
+        bus.state(file)?;
+        file.scope("Media Engine ", |file| media_engine.saved_state(file))
+    }
+}

@@ -1,6 +1,7 @@
 //! The second CPU and its private devices. See docs/hardware/media-engine.md.
 
 mod private_devices;
+mod saved_state;
 mod view;
 mod vme;
 mod vme_dma;

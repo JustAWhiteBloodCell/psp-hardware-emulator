@@ -58,16 +58,20 @@ A device needs its cycles only when a program looks at it, or when time changes 
 
 A saved state has all state of the machine between two steps. A new process can continue from it, also after a change of one device. Thus a trial can start directly before a stop. The [format](formats/saved-state.md) is on its own page. The code is `crates/psp-core/src/saved_state/`.
 
-**This is not complete.** The CPUs have their state. The memories, the devices and the options of the program come later.
+**This is not complete.** The CPUs, the memories and the bus have their state. A device without its state gives an error with its name, so no incomplete file can exist. The devices and the options of the program come later.
 
 - **One function for two directions.** Each part has a function that gives its fields to a `Section`. The section saves them or loads them. Thus the two directions always have the same sequence.
 - **Connections.** `Machine::new` makes all parts and connects them, and the state only fills the values. A part with more than one handle has one owner, which is its slot on the bus. The other handles save nothing and name the owner with `StateFile::saved_by`. A save fails if the owner has no section.
 - **No forgotten state.** The function takes all fields with `let Self { ... } = self` and without `..`. The compiler finds a new field, and `tools/check.sh` finds a field that the function does not use. A field that is not state has `: _` and a comment with the reason.
 - **Versions.** Each part has its own section with a version. If the state of a part changes, its version must change. An absent, old or unknown section is an error that names the part. A part can read its old version with explicit code. There is never a silent default.
 - **Incorrect files.** The loader makes a new machine or gives an error, and it never causes a panic. Each list has a limit, and each index and enum has a check.
+- **Files of the user.** The state has only the SHA-1 of the boot ROM and of the NAND image. A different image is an error. A different boot ROM is an error only while the CPU can read it. After that, the program gives a warning, because we change our boot ROM sometimes.
+- **Two CPUs.** The names of the parts of the Media Engine start with `Media Engine`. The two buses have devices of the same type.
 - **What is not state.** The keys, the image of the NAND, the window and the objects of the GPU are not in the file. The random numbers of KIRK have a fixed seed. We do not emulate the caches.
 - **Renderer.** The machine writes the pixels of the GPU to the memory before a save. The next draw then reads them again. This can change the pictures of the run after the save, so a comparison needs a run with the same write.
 - **Position.** A save is only between two steps. A step that stops is not complete, so save before it.
+
+**Speed.** A state of the memories has 37 MB, and its SHA-1 needs 0.16 s in a release build.
 
 **Other possibilities.** `serde` is a dependency. A function for each direction is easy to write, but the two can become different.
 

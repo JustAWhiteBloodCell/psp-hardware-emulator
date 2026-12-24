@@ -1,0 +1,30 @@
+//! See docs/design.md#saved-states
+
+use super::MediaEngine;
+use crate::saved_state::{SectionId, StateError, StateFile};
+
+const CPU: SectionId = SectionId {
+    name: "CPU",
+    version: 1,
+};
+const RESET: SectionId = SectionId {
+    name: "reset",
+    version: 1,
+};
+
+impl MediaEngine {
+    /// The machine gives a scope to the file, because the names are the same as for the main CPU.
+    pub(crate) fn saved_state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
+        let Self {
+            cpu,
+            private,
+            // A slot of each bus saves these parts.
+            interrupt_controller: _,
+            system_registers: _,
+            is_in_reset,
+        } = self;
+        file.section(RESET, |section| section.value(is_in_reset))?;
+        file.section(CPU, |section| cpu.state(section))?;
+        private.state(file)
+    }
+}

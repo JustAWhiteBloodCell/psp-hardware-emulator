@@ -1,6 +1,9 @@
 //! All parts of a PSP-1000. See docs/design.md.
 
 mod idle;
+mod saved_state;
+
+pub use saved_state::Loaded;
 
 use crate::{
     access::Access,

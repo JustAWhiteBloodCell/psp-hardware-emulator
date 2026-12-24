@@ -1,19 +1,30 @@
-use crate::{address::PhysAddr, fault::Fault};
+use crate::{
+    address::PhysAddr,
+    fault::Fault,
+    saved_state::{SectionId, StateError, StateFile},
+};
 
 pub const BOOT_ROM_SIZE: usize = 0x1000;
 const RESET_VECTOR: u32 = 0x1FC0_0000;
 const SHARED_RAM: u32 = 0x1FD0_0000;
 
+const MAP: SectionId = SectionId {
+    name: "memory map",
+    version: 1,
+};
+
 struct Region {
+    name: &'static str,
     base: u32,
     data: Vec<u8>,
     writable: bool,
 }
 
 impl Region {
-    fn ram(base: u32, size: usize) -> Self {
+    fn ram(name: &'static str, base: u32, size: usize) -> Self {
         let data = vec![0; size];
         Self {
+            name,
             base,
             data,
             writable: true,
@@ -34,6 +45,7 @@ pub struct Memory {
 impl Memory {
     pub fn new(boot_rom: [u8; BOOT_ROM_SIZE]) -> Self {
         let rom = Region {
+            name: "boot ROM",
             base: RESET_VECTOR,
             data: boot_rom.to_vec(),
             writable: false,
@@ -41,19 +53,19 @@ impl Memory {
         Self {
             // Main RAM is first because the CPU uses it most.
             regions: vec![
-                Region::ram(0x0800_0000, 32 << 20),
-                Region::ram(0x0001_0000, 16 << 10),
-                Region::ram(0x0400_0000, 2 << 20),
-                Region::ram(SHARED_RAM, 8 << 10),
+                Region::ram("main RAM", 0x0800_0000, 32 << 20),
+                Region::ram("scratchpad", 0x0001_0000, 16 << 10),
+                Region::ram("graphics memory", 0x0400_0000, 2 << 20),
+                Region::ram("shared RAM", SHARED_RAM, 8 << 10),
                 rom,
             ],
         }
     }
 
     /// The Media Engine has its own RAM at address 0.
-    pub(crate) fn local_ram() -> Self {
+    pub fn local_ram() -> Self {
         Self {
-            regions: vec![Region::ram(0, 2 << 20)],
+            regions: vec![Region::ram("local RAM", 0, 2 << 20)],
         }
     }
 
@@ -103,6 +115,35 @@ impl Memory {
             }
         }
         Err(Fault::Unmapped(at))
+    }
+
+    /// Tells if a program can read the boot ROM.
+    pub fn has_boot_rom(&self) -> bool {
+        self.regions.iter().any(|region| !region.writable)
+    }
+
+    /// The boot ROM is not in the state, because it is a file of the user.
+    pub fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
+        let had_boot_rom = self.has_boot_rom();
+        let mut has_boot_rom = had_boot_rom;
+        file.section(MAP, |section| {
+            section.value(&mut has_boot_rom)?;
+            section.check(had_boot_rom || !has_boot_rom, "a boot ROM")
+        })?;
+        if !has_boot_rom {
+            self.hide_boot_rom();
+        }
+        for region in self.regions.iter_mut().filter(|region| region.writable) {
+            let Region {
+                name,
+                base: _,
+                data,
+                writable: _,
+            } = region;
+            let id = SectionId { name, version: 1 };
+            file.section(id, |section| section.bytes(data))?;
+        }
+        Ok(())
     }
 
     /// A CPU reset removes the boot ROM. See docs/hardware/memory.md

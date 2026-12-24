@@ -1,6 +1,11 @@
 use std::{cell::RefCell, rc::Rc};
 
-use crate::{fault::Fault, memory::Memory, warning::Warning};
+use crate::{
+    fault::Fault,
+    memory::Memory,
+    saved_state::{StateError, StateFile},
+    warning::Warning,
+};
 
 /// The width of an access that is smaller than 32 bits.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -52,6 +57,14 @@ pub trait Device {
         None
     }
 
+    /// Saves or loads the state in a section with its own name. A handle to a part of a different
+    /// device only calls `StateFile::saved_by`. See docs/design.md#saved-states
+    ///
+    /// This default is temporary. Write the function for each new device.
+    fn state(&mut self, _file: &mut StateFile<'_>) -> Result<(), StateError> {
+        Err(StateError::NotWritten(self.name()))
+    }
+
     /// The bus uses it in a message about an error in the device.
     fn name(&self) -> &'static str {
         std::any::type_name::<Self>()
@@ -96,6 +109,10 @@ impl<T: Device> Device for Rc<RefCell<T>> {
 
     fn cycles_to_event(&self) -> Option<u64> {
         self.borrow().cycles_to_event()
+    }
+
+    fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
+        self.borrow_mut().state(file)
     }
 
     fn name(&self) -> &'static str {

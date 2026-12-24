@@ -4,6 +4,7 @@ use crate::{
     device::{Device, Narrow},
     fault::Fault,
     memory::{Memory, check_alignment},
+    saved_state::{SectionId, StateError, StateFile},
     warning::Warning,
 };
 
@@ -24,6 +25,11 @@ impl Slot {
 
 /// The devices get their cycles at least after this number.
 const LONGEST_WAIT: u32 = 1 << 24;
+
+const SECTION: SectionId = SectionId {
+    name: "bus",
+    version: 1,
+};
 
 /// Sends each access to memory or to a device. The devices get their cycles only before an
 /// access or at an event. See docs/design.md#events
@@ -128,6 +134,38 @@ impl Bus {
             self.move_devices(cycles);
             self.find_next_event();
         }
+    }
+
+    /// The memories, the time and all devices.
+    pub fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
+        let Self {
+            memory,
+            slots,
+            // The devices give the lines again.
+            lines,
+            pending,
+            until_event,
+            has_change,
+            // The user of the machine selects it.
+            checks_events: _,
+        } = self;
+        memory.state(file)?;
+        file.section(SECTION, |section| {
+            section.value(pending)?;
+            section.value(until_event)?;
+            let has_limit = *pending <= LONGEST_WAIT && *until_event <= LONGEST_WAIT;
+            section.check(has_limit, "the cycles until the next event")?;
+            section.value(has_change)
+        })?;
+        for slot in &mut *slots {
+            slot.device.state(file)?;
+        }
+        *lines = 0;
+        for slot in slots {
+            slot.lines = slot.device.interrupts();
+            *lines |= slot.lines;
+        }
+        Ok(())
     }
 
     /// Gives the devices the cycles that they did not get yet.

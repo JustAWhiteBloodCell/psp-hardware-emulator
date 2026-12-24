@@ -6,6 +6,12 @@ pub enum StateError {
     Damaged,
     /// The version of the file structure.
     Format(u32),
+    /// The state is for a different NAND image.
+    Image,
+    /// The state needs a different boot ROM, because the CPU can read it.
+    BootRom,
+    /// This device has no code for its state yet.
+    NotWritten(&'static str),
     /// Two sections have this name.
     Repeated(String),
     /// No part of this machine has this name.
@@ -29,6 +35,13 @@ impl fmt::Display for StateError {
         match self {
             Self::Damaged => f.write_str("this is not a saved state, or it is damaged"),
             Self::Format(version) => write!(f, "the file has the unknown format {version}"),
+            Self::Image => f.write_str("the state is for a different NAND image"),
+            Self::BootRom => {
+                f.write_str("the state is for a different boot ROM, and the CPU still uses it")
+            }
+            Self::NotWritten(device) => {
+                write!(f, "the emulator cannot save the state of {device} yet")
+            }
             Self::Repeated(name) => write!(f, "there are two sections with the name {name}"),
             Self::Unknown(name) => write!(f, "this machine has no part with the name {name}"),
             Self::Absent(section) => write!(f, "there is no state of {section}"),
