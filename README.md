@@ -2,7 +2,7 @@
 
 This project emulates the hardware of the Sony PSP. Its goal is to start existing firmware with no changes. The first target is a PSP-1001 with firmware 1.00.
 
-The project is in the setup phase. There is no emulator to run yet.
+The project is new. It has memory, a bus and a window, but no CPU yet.
 
 - [AGENTS.md](AGENTS.md): the goal, the decisions and the work rules
 - [docs/targets.md](docs/targets.md): the firmware versions that we test
@@ -18,3 +18,13 @@ The project is in the setup phase. There is no emulator to run yet.
 - [docs/hardware/sysreg.md](docs/hardware/sysreg.md): reset, clocks and I/O enable
 
 This repo contains no firmware and no keys. You supply your own files. See [firmware/README.md](firmware/README.md).
+
+## Build
+
+You need Rust and the SDL3 development files. On Debian 13, the package is `libsdl3-dev`.
+
+```bash
+cargo run -p psp
+```
+
+This shows a test picture. The emulator cannot start firmware yet.

@@ -1,1 +1,21 @@
-fn main() {}
+use psp::{ppm, test_picture, window::Window};
+use psp_core::screen::{HEIGHT, PixelFormat, WIDTH, to_rgb};
+use std::{env, error::Error, fs};
+
+const USAGE: &str = "usage: psp [--image FILE | --capture FILE]
+  no option       show the test picture in a window
+  --image FILE    write the picture to a PPM file, with no window
+  --capture FILE  open the window, write its contents to a PPM file and close it";
+
+fn main() -> Result<(), Box<dyn Error>> {
+    let bars = test_picture::color_bars();
+    let rgb = to_rgb(&bars, test_picture::STRIDE, PixelFormat::Rgba8888)
+        .ok_or("the framebuffer is too small")?;
+    let args: Vec<String> = env::args().skip(1).collect();
+    match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
+        [] => Window::open()?.run(&rgb),
+        ["--image", file] => Ok(fs::write(file, ppm::encode(&rgb, WIDTH, HEIGHT))?),
+        ["--capture", file] => Ok(fs::write(file, Window::open()?.capture(&rgb)?)?),
+        _ => Err(USAGE.into()),
+    }
+}

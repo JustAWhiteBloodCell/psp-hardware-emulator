@@ -7,8 +7,7 @@ This page gives the parts of the emulator and the interfaces between them.
 | Part | Job |
 |---|---|
 | `crates/psp-core` | The hardware. It has no window, no files and no threads |
-| `crates/psp` | A program with no window. It loads files, runs the machine and writes the screen to an image |
-| SDL3 window | Not started. It will show the same picture, read the controller and draw a small menu bar |
+| `crates/psp` | The program. It shows the screen in an SDL3 window or writes it to an image. Now it shows only a test picture |
 
 ## Interfaces
 
@@ -27,6 +26,7 @@ This page gives the parts of the emulator and the interfaces between them.
 ## Decisions
 
 - The window uses the Rust `sdl3` package. There is no other UI toolkit, because a menu bar in the window is sufficient.
+- The controller and the menu bar are not started.
 - The CPU is a simple interpreter. We measure before we make it faster.
 - All devices run in one thread and in a fixed sequence, so each run gives the same result.
 - `psp-core` has no dependencies. Ask the owner before you add one.

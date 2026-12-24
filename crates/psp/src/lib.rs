@@ -2,3 +2,4 @@
 
 pub mod ppm;
 pub mod test_picture;
+pub mod window;
