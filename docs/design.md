@@ -27,8 +27,10 @@ This page gives the parts of the emulator and the interfaces between them.
 ## Decisions
 
 - The window uses the Rust `sdl3` package. There is no other UI toolkit, because a menu bar in the window is sufficient.
+- The GPU of the host draws the graphics of the PSP. The owner selected this on 2026-12-24. There is no software renderer, so a picture can be a little different on each host.
+- `psp-core` processes the display lists and keeps the state of the graphics engine. It does not use the GPU. The renderer is in `crates/psp`, and `psp-core` gives it the drawing work through an interface.
 - The controller and the menu bar are not started.
 - The CPU is a simple interpreter. We measure before we make it faster.
-- All devices run in one thread and in a fixed sequence, so each run gives the same result.
+- All devices run in one thread and in a fixed sequence, so each run gives the same result. The pixels that the GPU draws are the only exception.
 - `psp-core` has no dependencies. Ask the owner before you add one.
 - The main CPU comes first. The second CPU (Media Engine) comes when a firmware needs it.
