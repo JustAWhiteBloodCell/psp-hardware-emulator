@@ -2,6 +2,7 @@
 
 use super::{
     super::{shapes, switches::unsupported},
+    matrix::{Matrix, combine},
     surface::Grid,
 };
 use psp_core::{
@@ -33,9 +34,9 @@ pub struct Model {
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct Transformation {
-    world: [[f32; 4]; 4],
-    view: [[f32; 4]; 4],
-    projection: [[f32; 4]; 4],
+    world: Matrix,
+    /// From model coordinates to clip coordinates.
+    clip: Matrix,
     /// The lights for S and T of an environment texture.
     lights: [[f32; 4]; 2],
     viewers: [[f32; 4]; 2],
@@ -123,14 +124,17 @@ impl Clipping {
 }
 
 fn transformation(state: &State) -> Transformation {
-    let (texture, projection) = (state.texture_mapping(), state.projection_matrix());
+    let (texture, values) = (state.texture_mapping(), state.projection_matrix());
+    let projection =
+        std::array::from_fn(|column| std::array::from_fn(|row| values[column * 4 + row]));
+    let world = columns(&state.world_matrix());
     let lights = [texture.lights.0, texture.lights.1].map(|light| state.light(light as u8));
     Transformation {
-        world: columns(&state.world_matrix()),
-        view: columns(&state.view_matrix()),
-        projection: std::array::from_fn(|column| {
-            std::array::from_fn(|row| projection[column * 4 + row])
-        }),
+        world,
+        clip: combine(
+            &combine(&world, &columns(&state.view_matrix())),
+            &projection,
+        ),
         lights: lights.map(|light| place_or_direction(&light)),
         viewers: lights.map(|light| viewer(&light, state)),
         texture_scale: texture.scale.into(),
@@ -164,11 +168,11 @@ fn viewer(light: &Light, state: &State) -> [f32; 4] {
     [x / length, y / length, z / length, 0.0]
 }
 
-/// The shader does not use the fourth row.
-fn columns(matrix: &[f32; 12]) -> [[f32; 4]; 4] {
+/// The fourth row is 0, 0, 0, 1.
+fn columns(matrix: &[f32; 12]) -> Matrix {
     std::array::from_fn(|column| {
         let [x, y, z] = std::array::from_fn(|row| matrix[column * 3 + row]);
-        [x, y, z, 0.0]
+        [x, y, z, if column == 3 { 1.0 } else { 0.0 }]
     })
 }
 

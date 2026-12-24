@@ -1,5 +1,5 @@
 use crate::{
-    commands::{Commands, PROJECTION, VIEW, VIEWPORT_CENTER, VIEWPORT_SCALE, WORLD},
+    commands::{Commands, IDENTITY, PROJECTION, VIEW, VIEWPORT_CENTER, VIEWPORT_SCALE, WORLD},
     geometry::*,
 };
 use psp_core::graphics_engine::GraphicsEngine;
@@ -48,6 +48,72 @@ fn a_position_goes_through_the_world_the_view_and_the_projection() {
     // The world position is (3, 5, 7), and the view position is (5, 3, -3).
     let vertex = transform(&VERTEX, engine.state());
     assert_eq!(vertex.position, [5.0, 6.0, 1.0, 3.0]);
+}
+
+/// X in clip coordinates. The world matrix has these numbers in the row for X, and the view adds
+/// `view` to the result.
+fn clip_x(position: [f32; 3], [x, y, z, translation]: [f32; 4], view: f32) -> f32 {
+    let mut world = IDENTITY;
+    (world[0], world[3], world[6], world[9]) = (x, y, z, translation);
+    let mut matrix = IDENTITY;
+    matrix[9] = view;
+    let engine = Commands::new()
+        .matrix(WORLD, &world)
+        .matrix(VIEW, &matrix)
+        .run();
+    let vertex = Vertex { position, ..VERTEX };
+    transform(&vertex, engine.state()).position[0]
+}
+
+/// 2^-15 is the last bit of 1.
+const BIT: f32 = 1.0 / 32768.0;
+
+#[test]
+fn a_position_has_16_bits() {
+    let row = [1.0, 0.0, 0.0, 0.0];
+    for (x, expected) in [
+        (1.0 + BIT, 1.0 + BIT),
+        (1.0 + BIT * 0.75, 1.0),
+        (-1.0 - BIT * 0.75, -1.0),
+    ] {
+        assert_eq!(clip_x([x, 0.0, 0.0], row, 0.0), expected, "{x}");
+    }
+}
+
+#[test]
+fn a_product_in_a_row_has_16_or_17_bits() {
+    // (1 + BIT)^2 is 1 + 2 * BIT + a smaller part.
+    let row = [1.0 + BIT, 0.0, 0.0, -1.0];
+    assert_eq!(clip_x([1.0 + BIT, 0.0, 0.0], row, 0.0), 2.0 * BIT);
+    // The products are 2 + 5 * BIT and -2 - BIT / 2. A result near 2 has only multiples of 2 * BIT.
+    let row = [43694.0 * BIT, -43691.0 * BIT, 0.0, 0.0];
+    assert_eq!(clip_x([1.5, 1.5, 0.0], row, 0.0), 5.0 * BIT);
+}
+
+/// The last bit of 1024 is 1/32. The sum is exact after the GE removes the smaller bits.
+#[test]
+fn the_largest_term_of_a_row_gives_the_last_bit() {
+    let small = 3.0 / 64.0;
+    for (position, expected) in [
+        ([1.0, 1.0, 1.0], 1.0 / 32.0),
+        ([-1.0, 1.0, 1.0], -1.0 / 32.0),
+        ([1.0, 0.0, 0.0], small),
+    ] {
+        let row = [small, 1024.0, -1024.0, 0.0];
+        assert_eq!(clip_x(position, row, 0.0), expected, "{position:?}");
+    }
+    let row = [1024.0, small, -1024.0, 0.0];
+    assert_eq!(clip_x([1.0; 3], row, 0.0), 1.0 / 32.0);
+}
+
+/// Two translations become one number, and it has only 16 bits.
+#[test]
+fn the_three_matrices_become_one_matrix_first() {
+    let row = |translation| [0.0, 0.0, 0.0, translation];
+    assert_eq!(clip_x([0.0; 3], row(1.0 / 64.0), 1024.0), 1024.0);
+    // The vertex moves the world position back to a small number, but the bits are lost.
+    let x = clip_x([-1024.0, 0.0, 0.0], [1.0, 0.0, 0.0, 1.0 / 64.0], 1024.0);
+    assert_eq!(x, 0.0);
 }
 
 #[test]

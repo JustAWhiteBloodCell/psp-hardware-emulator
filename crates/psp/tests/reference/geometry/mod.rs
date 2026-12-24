@@ -12,6 +12,7 @@ mod clip;
 mod curve;
 mod fog;
 mod light;
+mod matrix;
 mod screen;
 mod surface;
 mod texture;
@@ -58,7 +59,7 @@ pub fn transform_after_bones(vertex: &Vertex, state: &State) -> ClipVertex {
         (light::unlit_color(vertex.color, state), [0.0; 3])
     };
     ClipVertex {
-        position: vector::project(&state.projection_matrix(), view),
+        position: matrix::to_clip(vertex.position, state),
         color,
         second_color,
         texture: texture::coordinates(vertex, &surface, state),

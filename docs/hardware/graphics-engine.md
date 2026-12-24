@@ -346,6 +346,18 @@ Between the vertices, the values change in these ways: `documented` [5]
 | Color, second color, fog, depth | Linear on the screen, without perspective |
 | S, T and Q of the texture | With 1/W, so they have the correct perspective. Then the GE divides S and T by Q. This is also correct for a Q that is not 1 |
 
+#### Precision of the matrices
+
+`documented` [14]. Its author tells that these rules give each bit of the clip coordinates of a console. We did not measure them.
+
+- The GE makes one matrix from the three: first world and view, and then the projection.
+- A number has 16 bits, and the first one is always 1. The position of the vertex loses its other bits. A number below 2^-126 is 0.
+- Each result is a sum of four products. A product of two numbers keeps the bits down to 2^-15 of the two powers of 2. Thus it has 16 or 17 bits.
+- The term with the largest last bit sets the last bit of the sum. All other terms lose their smaller bits, so they go nearer to 0. The GE then adds them exactly, so their sequence has no effect.
+- The result keeps 16 bits.
+
+Our normals, the positions for the light, and the division by W have more bits than those of the GE. For the division, the GE uses a table with 128 parts. See [15].
+
 ### Clipping
 
 `documented` [5], without through mode. The GE clips only at one plane, and only with the clamp of the depth. All other limits remove the full shape.
@@ -741,3 +753,5 @@ That programs do not do this is a `guess`. Firmware 1.50 gives the same pictures
 11. PPSSPP, the change for the [light vector of environment textures](https://github.com/hrydgard/ppsspp/commit/a6849661ba4b657a23702b58d6c9258d4f091bc9) of 2026-09-30
 12. PPSSPP, the changes for the limits of [Z](https://github.com/hrydgard/ppsspp/commit/f48251c90ab28be311ac9d86989764bf507afdbc) of 2026-09-30 and of [X and Y](https://github.com/hrydgard/ppsspp/commit/20620da37f61274b8cb10da46ea49265271b7acc) of 2026-10-02
 13. PPSSPP, the changes for the [near plane](https://github.com/hrydgard/ppsspp/commit/3d4f945054a24c5880e284d7163b2e22e0f0d92e) of 2026-09-30 and for a [vertex on it](https://github.com/hrydgard/ppsspp/commit/8ca6f7697fb828f407d8d6c0384a9913c7c5e561) of 2026-10-02
+14. PPSSPP, the change for the [sums of the matrices](https://github.com/hrydgard/ppsspp/commit/913777f948be1ffb5e1490482bfd910e45c48b49) of 2026-09-30
+15. PPSSPP, the change for the [precision of the depth](https://github.com/hrydgard/ppsspp/commit/64fce1bb3fda82bf7c15c220e889856a56d7371e) of 2026-09-30

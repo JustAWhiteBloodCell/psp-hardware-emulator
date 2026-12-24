@@ -16,8 +16,8 @@ layout(std430, set = 1, binding = 0) writeonly buffer Results {
 layout(set = 2, binding = 0) uniform Transformation {
     // The columns of the matrices.
     vec4 world[4];
-    vec4 view[4];
-    vec4 projection[4];
+    // From model coordinates to clip coordinates.
+    vec4 clip[4];
     // The lights for S and T. The fourth number is 1 for a place and 0 for a direction.
     vec4 lights[2];
     // The direction to the viewer, or 0 for a light without a specular part.
@@ -38,6 +38,47 @@ vec4 multiply(vec4 matrix[4], vec3 vector) {
     sum += matrix[2] * vector.z;
     sum += matrix[3];
     return sum;
+}
+
+// The sum of the products, with the precision of the GE. All terms lose the bits below the last bit
+// of the largest term, and the result has 16 bits.
+// See docs/hardware/graphics-engine.md#precision-of-the-matrices
+float sum_products(ivec4 first, ivec4 second) {
+    ivec4 first_exponents = first >> 23 & 0xFF;
+    ivec4 second_exponents = second >> 23 & 0xFF;
+    bvec4 are_zero = equal(min(first_exponents, second_exponents), ivec4(0));
+    ivec4 exponents = mix(first_exponents + second_exponents, ivec4(0), are_zero);
+    int exponent = max(max(exponents.x, exponents.y), max(exponents.z, exponents.w));
+
+    uvec4 products = uvec4(first >> 8 & 0x7FFF | 0x8000) * uvec4(second >> 8 & 0x7FFF | 0x8000);
+    ivec4 terms = ivec4(products >> 15) >> min(exponent - exponents, 31);
+    terms = mix(terms, ivec4(0), are_zero);
+    terms = mix(terms, -terms, lessThan(first ^ second, ivec4(0)));
+    int sum = terms.x + terms.y + terms.z + terms.w;
+    if (sum == 0) {
+        return 0.0;
+    }
+    uint digits = uint(abs(sum));
+    int first_bit = findMSB(digits);
+    // Each exponent has an offset of 127, and a term has 15 bits after its first bit.
+    exponent += first_bit - 127 - 15;
+    if (exponent <= 0) {
+        return 0.0;
+    }
+    int bits = int(digits << (31 - first_bit) >> 16) & 0x7FFF;
+    // The largest exponent is infinity.
+    bits = exponent >= 0xFF ? 0xFF << 23 : exponent << 23 | bits << 8;
+    return intBitsToFloat(sum < 0 ? bits | 1 << 31 : bits);
+}
+
+vec4 clip_position(vec3 position) {
+    ivec4 point = floatBitsToInt(vec4(position, 1.0));
+    vec4 result;
+    for (int row = 0; row < 4; row++) {
+        vec4 factors = vec4(clip[0][row], clip[1][row], clip[2][row], clip[3][row]);
+        result[row] = sum_products(point, floatBitsToInt(factors));
+    }
+    return result;
 }
 
 // Gives the length 1. A vector with the length 0 does not change.
@@ -93,9 +134,9 @@ void main() {
     }
     uint index = first_result + gl_GlobalInvocationID.x;
     Point point = points[first_point + gl_GlobalInvocationID.x];
-    vec3 world_position = multiply(world, to_vector(point.position)).xyz;
-    vec4 view_position = multiply(view, world_position);
-    results[index].position = multiply(projection, view_position.xyz);
+    vec3 position = to_vector(point.position);
+    vec3 world_position = multiply(world, position).xyz;
+    results[index].position = clip_position(position);
     results[index].color = round(unpackUnorm4x8(point.color) * 255.0);
     results[index].texture_position = vec4(texture_coordinates(point, world_position), 1.0, 0.0);
 }

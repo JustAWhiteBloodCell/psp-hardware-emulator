@@ -131,6 +131,38 @@ fn unusual_positions_follow_the_reference() {
     );
 }
 
+/// The last bits of a position are lost beside a large translation, and this moves pixels.
+#[test]
+fn large_translations_have_the_pixels_of_the_reference() {
+    software_gpu::run(
+        "transformation::large_translations_have_the_pixels_of_the_reference",
+        |device| {
+            for seed in 1..=40 {
+                let mut random = Random(seed);
+                let mut near = |change: f32| {
+                    let turn = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0];
+                    turn.map(|value| fit(value + random.float(change)))
+                };
+                let (world, view) = (near(0.2), near(0.2));
+                let away = [(); 3].map(|()| random.float(900.0));
+                // The view moves the vertices back to the center.
+                let back = [0, 1, 2].map(|row| {
+                    let parts = (0..3).map(|column| view[column * 3 + row] * away[column]);
+                    fit(random.float(0.5) - parts.sum::<f32>())
+                });
+                let commands = [
+                    random_view(&mut random),
+                    matrix(WORLD, &[&world[..], &away].concat()),
+                    matrix(VIEW, &[&view[..], &back].concat()),
+                ]
+                .concat();
+                let vertices: Vec<Vertex> = (0..30).map(|_| random.vertex(1.5)).collect();
+                compare(device, &format!("seed {seed}"), &commands, &vertices, 0);
+            }
+        },
+    );
+}
+
 /// The viewport is a small part of the picture, so a shape outside the limits could be visible.
 #[test]
 fn the_limits_of_a_shape_follow_the_reference() {
