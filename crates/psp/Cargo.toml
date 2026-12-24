@@ -1,0 +1,12 @@
+[package]
+name = "psp"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+psp-core = { path = "../psp-core" }
+sdl3 = { version = "0.24", features = ["use-pkg-config"] }
+
+[lints]
+workspace = true
