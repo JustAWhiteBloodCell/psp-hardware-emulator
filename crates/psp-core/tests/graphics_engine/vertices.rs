@@ -88,6 +88,15 @@ fn a_vertex_has_texture_coordinates_a_color_and_a_position() {
     assert_eq!(draw(&data, kind, 2), expected);
 }
 
+/// The position has 3 bytes after the color, so the size is 8 bytes.
+#[test]
+fn a_position_of_8_bits_is_0() {
+    let data = [0xFFFF_FFFF, 0x0003_0201, 0x0403_0201, 0x0003_0201];
+    let vertices = draw(&data, THROUGH | 1 << 7 | 7 << 2, 2);
+    assert_eq!(vertices[1].color, [1, 2, 3, 4]);
+    assert_eq!([vertices[0].position, vertices[1].position], [[0.0; 3]; 2]);
+}
+
 #[test]
 fn a_floating_point_depth_has_limits() {
     let kind = THROUGH | POSITION_FLOAT | TEXTURE_FLOAT;
@@ -146,7 +155,6 @@ fn a_vertex_type_that_we_do_not_emulate_is_a_fault() {
     let cases = [
         POSITION_16,
         THROUGH,
-        THROUGH | 1 << 7,
         THROUGH | POSITION_16 | 1,
         THROUGH | POSITION_16 | 1 << 2,
         THROUGH | POSITION_16 | 3 << 2,
