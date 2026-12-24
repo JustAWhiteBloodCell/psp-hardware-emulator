@@ -10,8 +10,11 @@ use vfpu_program::*;
 
 const VRCP: u32 = 0xD010_0000;
 const VRSQ: u32 = 0xD011_0000;
+const VEXP2: u32 = 0xD014_0000;
+const VLOG2: u32 = 0xD015_0000;
 const VSQRT: u32 = 0xD016_0000;
 const VNRCP: u32 = 0xD018_0000;
+const VREXP2: u32 = 0xD01C_0000;
 
 const NEGATIVE_NAN: u32 = SIGN | NAN;
 const MINUS_INFINITY: u32 = SIGN | INFINITY;
@@ -145,13 +148,15 @@ fn a_short_vector_uses_the_prefixes_in_its_last_lane() {
 
 #[test]
 fn a_function_that_changes_a_sign_stops_with_a_prefix_s() {
-    let stops_with = |prefix| {
+    let stops_with = |prefix, instruction| {
         let mut vfpu = numbered_floats();
         run(&mut vfpu, &[prefix]);
-        stops(&mut vfpu, VNRCP | 4 << 8)
+        stops(&mut vfpu, instruction | 4 << 8)
     };
-    assert!(stops_with(vpfxs(0x1_00E4)));
-    assert!(!stops_with(vpfxd(1)));
+    for instruction in [VNRCP, VREXP2] {
+        assert!(stops_with(vpfxs(0x1_00E4), instruction));
+        assert!(!stops_with(vpfxd(1), instruction));
+    }
 }
 
 #[test]
@@ -162,4 +167,53 @@ fn a_result_can_replace_the_operand_but_not_a_part_of_it() {
     assert_eq!(column(&mut vfpu, 0), [X, Y, Z, W]);
     // R000 and C000 have one common register.
     assert!(stops(&mut vfpu, VRCP | QUAD | 1 << 5));
+}
+
+#[test]
+fn a_power_and_a_logarithm_have_the_bits_of_the_console() {
+    agrees_with_the_console(VEXP2, [0x1907_F2C0, 0xC513_F6FB]);
+    agrees_with_the_console(VREXP2, [0x2E2C_2F11, 0xBB8C_ADC0]);
+    agrees_with_the_console(VLOG2, [0xF53E_F2D6, 0x3B8B_EEDD]);
+}
+
+#[test]
+fn a_power_of_a_special_number() {
+    let cases = [
+        (0, ONE),
+        (SIGN | DENORMAL, ONE),
+        (0x8080_0000, 0x3F7F_FFFC),
+        (INFINITY, INFINITY),
+        (MINUS_INFINITY, 0),
+        (0xFFC0_0000, NAN),
+        (0xBF80_0000, 0x3EFF_FFFC),
+        // 127.99999, 128 and -126
+        (0x42FF_FFFF, 0x7F7F_FFA4),
+        (0x4300_0000, INFINITY),
+        (0xC2FC_0000, 0),
+        (0x4B80_0000, INFINITY),
+        (0xFF7F_FFFF, 0),
+    ];
+    gives(VEXP2, &cases);
+    gives(VREXP2, &cases.map(|(s, expected)| (s ^ SIGN, expected)));
+}
+
+#[test]
+fn a_logarithm_of_a_special_number() {
+    gives(
+        VLOG2,
+        &[
+            (0, MINUS_INFINITY),
+            (SIGN | DENORMAL, MINUS_INFINITY),
+            (0x8080_0000, NAN),
+            (INFINITY, INFINITY),
+            (MINUS_INFINITY, NAN),
+            (0xFFC0_0000, NAN),
+            (ONE, 0),
+            // The largest number below 1
+            (0x3F7F_FFFF, SIGN),
+            (0x3F00_0001, 0xBF7F_FE00),
+            (0x0080_0000, 0xC2FC_0000),
+            (0x7F7F_FFFF, 0x42FF_FFFE),
+        ],
+    );
 }

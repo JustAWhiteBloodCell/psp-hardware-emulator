@@ -2,7 +2,7 @@
 
 use crate::{
     fpu::float::{INFINITY, SIGN},
-    vfpu::exponent::{BIAS, FRACTION, FRACTION_BITS, LARGEST_EXPONENT},
+    vfpu::exponent::{BIAS, FRACTION, FRACTION_BITS, HIDDEN_BIT, LARGEST_EXPONENT},
 };
 
 const OFFSET_BITS: u32 = 16;
@@ -64,6 +64,19 @@ impl Segment {
             exponent: self.unit,
         }
     }
+
+    /// Adds an integer to the function, and removes some low bits of all numbers.
+    #[must_use]
+    pub fn with_integer(self, integer: i32, lost_bits: u32) -> Self {
+        // The start has 2 bits more than the significand.
+        let integer = integer << (2 - self.unit);
+        Self {
+            start: (self.start >> lost_bits) + (integer >> lost_bits),
+            slope: self.slope >> lost_bits,
+            curve: self.curve >> lost_bits,
+            unit: self.unit + lost_bits as i32,
+        }
+    }
 }
 
 impl Number {
@@ -104,4 +117,18 @@ pub fn sign_of(bits: u32) -> u32 {
 pub fn parts(bits: u32) -> (i32, u32) {
     let exponent = (bits >> FRACTION_BITS & LARGEST_EXPONENT) as i32 - BIAS as i32;
     (exponent, bits & FRACTION)
+}
+
+/// The low 32 bits of |number| * 2^23, rounded down.
+/// See docs/hardware/vfpu.md#positions for the distance to the left.
+pub fn steps(bits: u32) -> u32 {
+    let (exponent, fraction) = parts(bits);
+    let significand = fraction | HIDDEN_BIT;
+    let distance = exponent.unsigned_abs();
+    let moved = if exponent > 0 {
+        significand.checked_shl((distance - 1) % 32 + 1)
+    } else {
+        significand.checked_shr(distance)
+    };
+    moved.unwrap_or(0)
 }

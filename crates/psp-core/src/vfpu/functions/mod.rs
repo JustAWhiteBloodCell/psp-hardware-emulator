@@ -1,5 +1,6 @@
 //! The special functions. See docs/hardware/vfpu.md#special-functions.
 
+mod powers;
 mod roots;
 mod segment;
 mod tables;
@@ -16,9 +17,12 @@ pub mod operation {
     pub const FIRST: u32 = VRCP;
     pub const VRCP: u32 = 0x010;
     pub const VRSQ: u32 = 0x011;
+    pub const VEXP2: u32 = 0x014;
+    pub const VLOG2: u32 = 0x015;
     pub const VSQRT: u32 = 0x016;
     pub const VNRCP: u32 = 0x018;
-    pub const LAST: u32 = 0x01C;
+    pub const VREXP2: u32 = 0x01C;
+    pub const LAST: u32 = VREXP2;
 }
 
 type Function = fn(u32) -> u32;
@@ -37,6 +41,12 @@ impl Vfpu {
                 s_must_have_no_effect(prefixes)?;
                 |s| roots::reciprocal(s) ^ SIGN
             }
+            operation::VEXP2 => powers::power,
+            operation::VREXP2 => {
+                s_must_have_no_effect(prefixes)?;
+                |s| powers::power(s ^ SIGN)
+            }
+            operation::VLOG2 => powers::logarithm,
             _ => return Err(Unknown),
         };
         self.lane_after_lane_of_one(instruction, prefixes, function)
