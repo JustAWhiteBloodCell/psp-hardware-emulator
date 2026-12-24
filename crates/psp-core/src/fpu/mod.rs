@@ -127,7 +127,7 @@ impl Fpu {
     }
 
     fn execute_word(&mut self, instruction: u32) -> Result<(), Stop> {
-        const CONVERT_TO_SINGLE: u32 = 0x21;
+        const CONVERT_TO_SINGLE: u32 = 0x20;
         if instruction & 0x3F != CONVERT_TO_SINGLE {
             return Err(Stop::Unknown);
         }
