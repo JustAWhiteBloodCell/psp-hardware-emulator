@@ -1,0 +1,113 @@
+# GE division recorder
+
+This program runs on a PSP with PSPLINK. It draws points and small triangles with the graphics engine (GE), reads the pixels, and writes them to a file. We use the file to find how the GE divides by W. The present rules are on the [page of the GE](../../docs/hardware/graphics-engine.md#division-by-w).
+
+We did not run this program on a console. We only tested it with a [model](#tests).
+
+## For the owner of the console
+
+What the program does:
+
+- It writes one file into its own folder on the computer: `short.bin` or `full.bin`. If the file is there from a previous run, the program replaces it.
+- It uses its own memory, the graphics memory from `0x04100000` to `0x041FFFFF`, and the GE. The screen shows a text.
+- It saves the settings of the GE at the start and restores them at the end. It then shows the earlier picture again.
+- It prevents the sleep mode during the run.
+
+What the program does not do:
+
+- It does not use the flash memory, the Memory Stick, the clock or the settings of the console. It refuses to start if it is not on `host0:`.
+- It is a usual program in user mode, with no access to the kernel.
+- It does not read data that identifies you or your console. The file contains only our inputs and the pixels.
+
+**Time.** We expect some seconds, but we did not measure it. After 90 seconds, the program draws no more lists. It waits not more than 2 seconds for each list. If the GE does not answer, the program cancels the list and ends with "ERROR". There is no time limit for a write to the computer, so do not remove the cable during the run.
+
+### Start through PSPLINK
+
+Start `usbhostfs_pc` in a folder that has only `ge_division_record.prx`. Then use these commands in `pspsh`:
+
+| Command | Function | Size of the file |
+|---|---|---|
+| `./ge_division_record.prx short` | One of 16 measurements | 505,316 bytes |
+| `./ge_division_record.prx full` | All measurements | 6,111,716 bytes |
+| `modstun UID` | Removes the program from the memory after a run. `modlist` shows its UID | |
+
+The screen shows "Complete" for 3 seconds. Then the program ends, and PSPLINK continues to operate. Do the short run first, and [examine its file](#examine-the-file) before the full run.
+
+If the console does not react, hold the power switch up until it goes off. Do not put the files in git.
+
+## Build
+
+You need pspdev in `~/pspdev`. Git ignores the results.
+
+```bash
+PSPDEV=~/pspdev PATH=$PATH:~/pspdev/bin make -C tools/ge_division_record
+```
+
+## Examine the file
+
+This command compares the file with a division that has no error:
+
+```bash
+python3 -I tools/ge_division_record/measurement.py full.bin
+```
+
+Each line shows a section, the number of its measurements, and how often each difference occurs. `+0` is no difference. A depth has steps of 1, and a location has steps of 1/16 pixel. The last line tells if the file is complete.
+
+To compare the file with the table that our renderer uses, add `--table crates/psp/shaders/reciprocal.glsl`. The table has no effect on the measurement. Do this comparison last.
+
+Examine these results first:
+
+- `ORDER` must have the usual sequence. If not, the program reads the depth from an incorrect address, and the depths are not in the correct sequence.
+- If all locations of a section have the same difference, the rule for the pixels is different from our prediction.
+- `NOT CLEAR` counts the shapes that have no pixels, or pixels in more than one place.
+
+## Sections
+
+The numbers of the GE have 16 bits, so there are 32,768 of them from 1 to 2. The full run uses all of them as W.
+
+| Section | Measurement |
+|---|---|
+| `ORDER` | The depth of each pixel is its number + 1. This finds the sequence of the depths in the memory |
+| `W 2^0`, `W 2^1`, `W 2^-1`, `W 2^7`, `W 2^-12` | All W from this power of 2. Z is the power of 2, and the depth is Z / W * 65536. Thus the depth has all 16 bits of 1 / W |
+| `HALF` | The same with a scale of 32768, so W = 1 also has a depth |
+| `NEGATIVE Z` | The same as the first one, but Z and the scale are negative |
+| `CENTER` | Z is -1, and the scale and the center are 32768. This shows how the GE rounds the sum |
+| `PRODUCT` | Random W, Z, scales and centers |
+| `X`, `Y` | Points at random locations from 2048 to 4014, with a center of 0 |
+| `X CENTER`, `Y CENTER` | Points on the two sides of a center of 2048 |
+| `NEW CORNER` | Triangles that the GE cuts at the plane Z = -W. The two new corners have the same X, so their side is vertical |
+| `NEGATIVE W` | Triangles with two corners that have a negative W. The GE does not cut them, because Z is more than -W |
+
+A pixel shows only a location of 16 steps. Thus the program draws each location 16 times, and the screen offset moves it by 1/16 pixel each time. The number of times that the shape is in the next pixel gives the step.
+
+## What the program does not prove
+
+- It does not show 1 / W directly for a negative W, because the GE does not draw a point with a negative W. `NEGATIVE W` gives only X / W, in steps of 1/16 pixel.
+- It does not show the bits of a new corner directly. The location after the division is the only result, so different bits can give the same result. We do not measure its Y, Z, color or texture.
+- It does not measure infinity, numbers that are not a number, a W of 0, or numbers near the limits of the exponent.
+- It does not show which diagonal the GE uses when it cuts a triangle.
+- It measures one console. Other models can be different.
+- The model of the GE in the tests has our rules. It can find an error in the program, but it cannot show that the rules are correct.
+
+## File format
+
+All numbers have 32 bits, with the low byte first.
+
+| Part | Contents |
+|---|---|
+| Start | `GEDIV01` and a zero byte |
+| Section | The name in 16 bytes, the number of records, the number of words in a record, the records, a CRC-32 of all these bytes |
+| End | A section with the name `END` and no records |
+
+| Record | Words |
+|---|---|
+| `ORDER` | The depth |
+| Depths, from `W 2^0` to `PRODUCT` | W, Z, scale, center, depth. The depth is 0 if there is no pixel |
+| Points, from `X` to `Y CENTER` | X or Y, W, scale, center, the expected location in 1/16 pixel, 16 groups of 16 pixels |
+| Triangles, `NEW CORNER` and `NEGATIVE W` | X and W of the pair, X and W of the single corner, slope and constant of Z, scale, the expected location, 16 groups of 32 pixels |
+
+The first four words of a point or a depth, and the first seven words of a triangle, are bits in floating point. Z of a triangle is slope * W + constant. In a group of pixels, bit 0 is the first pixel, and 1 is a drawn pixel. Pixel 8 of a point and pixel 16 of a triangle are at the expected location for the first group. Each subsequent group is 1/16 pixel more to the right or down.
+
+## Tests
+
+`test_measurement.py` tests the reader. It also builds the program for the computer with `test_ge.c`, a small model of the GE, and compares the results with the prediction. `main.c`, which has all functions of the PSP, has no test.
