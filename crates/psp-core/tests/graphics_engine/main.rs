@@ -2,6 +2,7 @@
 
 mod copy;
 mod drawing;
+mod feedback;
 mod list;
 mod palette;
 mod recorder;
