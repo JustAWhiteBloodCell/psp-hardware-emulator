@@ -1,6 +1,6 @@
 # NAND image
 
-This page gives the data that is necessary to make a NAND image for the PSP-1001. There is no image builder yet.
+This page gives the data that is necessary to make a NAND image for the PSP-1001. There is no full image builder yet. One tool makes an [image with only the IPL](#image-with-only-the-ipl).
 
 The emulator can also use a dump from a real console. Then a builder is not necessary.
 
@@ -39,6 +39,25 @@ These are the possible sources of an IPL for 1.00:
 
 - A dump of a console with firmware 1.00.
 - The IPL of 1.50 with the files of 1.00. We do not know if this combination operates. A test in the emulator can answer this.
+
+### Image with only the IPL
+
+This image is for the first start of the IPL in the emulator. It has no ID storage and no flash file system.
+
+```bash
+python3 -I tools/ipl_image.py IPL_BLOCKS firmware/nand/NAME.bin
+```
+
+`IPL_BLOCKS` is a file with the encrypted blocks of 4 KiB. The tool writes only into `firmware/nand`, and it does not write over a file.
+
+| Blocks | Contents |
+|---|---|
+| 4 | The block table, in the first page |
+| From 5 | The IPL blocks, four in each NAND block |
+| All others | `0xFF` in all bytes, also in the spare data |
+
+- Table entries after the last block are `0xFFFF`. This block is not in the chip, so a read there is a visible error. The value in a real chip is unknown.
+- The page ECC of all pages is `0xFF`, because its algorithm is unknown. See [ECC](#ecc).
 
 ## Flash file system
 
