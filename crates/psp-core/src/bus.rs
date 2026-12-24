@@ -62,7 +62,10 @@ impl Bus {
 
     /// The warnings of all devices.
     pub fn warnings(&self) -> Vec<Warning> {
-        Vec::new()
+        self.slots
+            .iter()
+            .flat_map(|slot| slot.device.warnings())
+            .collect()
     }
 
     pub fn advance(&mut self, cycles: u32) {

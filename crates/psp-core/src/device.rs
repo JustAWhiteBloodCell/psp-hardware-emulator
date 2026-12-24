@@ -38,7 +38,7 @@ impl<T: Device> Device for Rc<RefCell<T>> {
     }
 
     fn warnings(&self) -> Vec<Warning> {
-        Vec::new()
+        self.borrow().warnings()
     }
 
     fn advance(&mut self, cycles: u32) {

@@ -13,7 +13,11 @@ pub struct Warning {
 
 impl fmt::Display for Warning {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}", self.device)
+        write!(f, "{}: {} {:#x}", self.device, self.what, self.value)?;
+        if self.count > 1 {
+            write!(f, " ({} times)", self.count)?;
+        }
+        Ok(())
     }
 }
 
@@ -32,7 +36,21 @@ impl Warnings {
         }
     }
 
-    pub fn add(&mut self, _what: &'static str, _value: u32) {}
+    /// Equal warnings use one entry, so use a value that has few possibilities.
+    /// An address or a sample can fill the list.
+    pub fn add(&mut self, what: &'static str, value: u32) {
+        let is_equal = |old: &&mut Warning| old.what == what && old.value == value;
+        if let Some(old) = self.list.iter_mut().find(is_equal) {
+            old.count += 1;
+            return;
+        }
+        self.list.push(Warning {
+            device: self.device,
+            what,
+            value,
+            count: 1,
+        });
+    }
 
     pub fn list(&self) -> &[Warning] {
         &self.list
