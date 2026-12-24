@@ -6,6 +6,7 @@ use crate::{
     clock::Clock,
     clock_generator::ClockGenerator,
     cpu::{Cpu, Stop},
+    display_timer::DisplayTimer,
     fault::Fault,
     gpio::Gpio,
     graphics_memory::GraphicsMemory,
@@ -73,13 +74,18 @@ impl Machine {
         bus.attach(PhysAddr(0x1D50_0000), 0x100, Box::new(GraphicsMemory));
         let kirk = Box::new(Kirk::new(keys, RANDOM_SEED));
         bus.attach(PhysAddr(0x1DE0_0000), 0x54, kirk);
-        let lcd = Box::new(LcdController::default());
-        bus.attach(PhysAddr(0x1E14_0000), 0x74, lcd);
         let memory_controller = Box::new(MemoryController::default());
         bus.attach(PhysAddr(0x1D00_0000), 0x100, memory_controller);
         let i2c = Box::new(I2c::new(ClockGenerator::new(CLOCK_REGISTERS)));
         bus.attach(PhysAddr(0x1E20_0000), 0x100, i2c);
         syscon::attach(SYSCON, Gpio::new(GPIO_INPUTS), bus);
+        let lcd = shared(LcdController::default());
+        bus.attach(PhysAddr(0x1E14_0000), 0x74, Box::new(lcd.clone()));
+        bus.attach(
+            PhysAddr(0x1E74_0000),
+            0x28,
+            Box::new(DisplayTimer::new(lcd)),
+        );
     }
 
     /// Runs one instruction, and then moves the time of all devices forward.

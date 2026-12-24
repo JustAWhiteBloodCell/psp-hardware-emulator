@@ -20,6 +20,7 @@ pub mod machine;
 pub mod memory;
 pub mod memory_controller;
 pub mod nand;
+mod raster;
 mod rate;
 pub mod scanout;
 pub mod screen;
