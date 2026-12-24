@@ -62,6 +62,7 @@ impl Cpu {
             | cache::STORE_TAG_I1
             | cache::INVALIDATE_I
             | cache::HIT_INVALIDATE_I
+            | cache::FILL_I
             | cache::STORE_TAG_D0
             | cache::STORE_TAG_D1
             | cache::WRITE_BACK_INVALIDATE_D

@@ -131,6 +131,7 @@ pub mod cache {
     pub const STORE_TAG_I1: u32 = 0x03;
     pub const INVALIDATE_I: u32 = 0x04;
     pub const HIT_INVALIDATE_I: u32 = 0x08;
+    pub const FILL_I: u32 = 0x0A;
     pub const LOAD_TAG_D0: u32 = 0x10;
     pub const STORE_TAG_D0: u32 = 0x11;
     pub const LOAD_TAG_D1: u32 = 0x12;
