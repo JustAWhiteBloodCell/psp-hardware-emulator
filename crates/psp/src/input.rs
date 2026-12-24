@@ -41,15 +41,67 @@ pub const PAD: [(PadButton, Button); 13] = [
     (PadButton::Guide, Button::Home),
 ];
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Source {
+    Key(Scancode),
+    Pad(PadButton),
+}
+
 /// The buttons between two frames.
 #[derive(Default)]
-pub struct Input;
+pub struct Input {
+    held: Vec<(Source, Button)>,
+    /// The new presses of this frame. The user possibly released them already.
+    pressed: Buttons,
+}
 
 impl Input {
-    pub fn handle(&mut self, _event: &Event) {}
+    pub fn handle(&mut self, event: &Event) {
+        if let Some((source, is_down)) = change(event) {
+            self.held.retain(|&(held, _)| held != source);
+            if let (true, Some(button)) = (is_down, button(source)) {
+                self.held.push((source, button));
+                self.pressed = self.pressed.with(button);
+            }
+        } else if let Event::GamepadRemoved { .. } = event {
+            self.held
+                .retain(|(source, _)| !matches!(source, Source::Pad(_)));
+        }
+    }
 
     /// The buttons for the next frame.
     pub fn take(&mut self) -> Buttons {
-        Buttons::default()
+        let pressed = std::mem::take(&mut self.pressed);
+        self.held
+            .iter()
+            .fold(pressed, |buttons, &(_, button)| buttons.with(button))
     }
+}
+
+/// The key or the button of an event, and if the user presses it.
+fn change(event: &Event) -> Option<(Source, bool)> {
+    if let Event::KeyDown { scancode, .. } = event {
+        scancode.map(|key| (Source::Key(key), true))
+    } else if let Event::KeyUp { scancode, .. } = event {
+        scancode.map(|key| (Source::Key(key), false))
+    } else if let Event::GamepadButtonDown { button, .. } = event {
+        Some((Source::Pad(*button), true))
+    } else if let Event::GamepadButtonUp { button, .. } = event {
+        Some((Source::Pad(*button), false))
+    } else {
+        None
+    }
+}
+
+fn button(source: Source) -> Option<Button> {
+    match source {
+        Source::Key(key) => find(&KEYS, key),
+        Source::Pad(button) => find(&PAD, button),
+    }
+}
+
+fn find<T: Copy + PartialEq>(table: &[(T, Button)], wanted: T) -> Option<Button> {
+    table
+        .iter()
+        .find_map(|&(source, button)| (source == wanted).then_some(button))
 }

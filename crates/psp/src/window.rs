@@ -1,8 +1,12 @@
-use crate::{pace::Pace, ppm};
-use psp_core::screen::{HEIGHT, WIDTH};
+use crate::{input::Input, pace::Pace, ppm};
+use psp_core::{
+    buttons::Buttons,
+    screen::{HEIGHT, WIDTH},
+};
 use sdl3::{
-    EventPump,
+    EventPump, GamepadSubsystem,
     event::Event,
+    gamepad::Gamepad,
     pixels::{Color, PixelFormat},
     render::{ScaleMode, WindowCanvas},
     sys::render::SDL_LOGICAL_PRESENTATION_LETTERBOX,
@@ -14,6 +18,10 @@ const SCALE: u32 = 2;
 pub struct Window {
     canvas: WindowCanvas,
     events: EventPump,
+    gamepads: GamepadSubsystem,
+    /// SDL sends the buttons of a controller only while it is open.
+    open_gamepads: Vec<Gamepad>,
+    input: Input,
     start: Instant,
     pace: Pace,
     is_closed: bool,
@@ -34,6 +42,9 @@ impl Window {
         Ok(Self {
             canvas,
             events: sdl.event_pump()?,
+            gamepads: sdl.gamepad()?,
+            open_gamepads: Vec::new(),
+            input: Input::default(),
             start: Instant::now(),
             pace: Pace::default(),
             is_closed: false,
@@ -54,12 +65,17 @@ impl Window {
         }
         self.canvas.present();
         std::thread::sleep(self.pace.delay(self.start.elapsed()));
-        self.is_closed |= self.has_close_event();
+        self.handle_events();
         Ok(if self.is_closed {
             ControlFlow::Break(())
         } else {
             ControlFlow::Continue(())
         })
+    }
+
+    /// The buttons that the user pressed since the last call.
+    pub fn take_buttons(&mut self) -> Buttons {
+        self.input.take()
     }
 
     /// Draw one picture and return the window contents as a PPM file.
@@ -81,10 +97,20 @@ impl Window {
         Ok(ppm::encode(&pixels, width, height))
     }
 
-    fn has_close_event(&mut self) -> bool {
-        self.events
-            .poll_iter()
-            .any(|event| matches!(event, Event::Quit { .. }))
+    fn handle_events(&mut self) {
+        for event in self.events.poll_iter() {
+            self.input.handle(&event);
+            if let Event::Quit { .. } = event {
+                self.is_closed = true;
+            } else if let Event::GamepadAdded { which, .. } = event {
+                match self.gamepads.open(which) {
+                    Ok(gamepad) => self.open_gamepads.push(gamepad),
+                    Err(error) => eprintln!("warning: cannot use the controller: {error}"),
+                }
+            } else if let Event::GamepadRemoved { .. } = event {
+                self.open_gamepads.retain(Gamepad::connected);
+            }
+        }
     }
 
     fn clear(&mut self) {

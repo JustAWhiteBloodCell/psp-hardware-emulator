@@ -24,12 +24,13 @@ pub fn load(
 
 /// Runs this number of steps and tells where the CPU is. A stop is an error.
 ///
-/// It calls `after_frame` after each `frame` steps, and this function can end the run.
+/// It calls `after_frame` after each `frame` steps, and this function can change the
+/// buttons or end the run.
 pub fn run(
     machine: &mut Machine,
     steps: u64,
     frame: u64,
-    mut after_frame: impl FnMut(&Machine) -> Result<ControlFlow<()>, Box<dyn Error>>,
+    mut after_frame: impl FnMut(&mut Machine) -> Result<ControlFlow<()>, Box<dyn Error>>,
 ) -> Result<String, Box<dyn Error>> {
     let mut step = 0;
     while step < steps {

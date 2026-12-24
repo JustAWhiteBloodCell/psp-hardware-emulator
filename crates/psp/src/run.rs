@@ -62,7 +62,11 @@ impl<'a> Request<'a> {
                 self.steps,
                 STEPS_PER_FRAME,
                 |machine| match &mut window {
-                    Some(window) => window.show(machine.picture()?.as_deref()),
+                    Some(window) => {
+                        let flow = window.show(machine.picture()?.as_deref())?;
+                        machine.set_buttons(window.take_buttons());
+                        Ok(flow)
+                    }
                     None => Ok(ControlFlow::Continue(())),
                 },
             );
