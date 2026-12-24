@@ -10,6 +10,8 @@ We did not verify these facts on our console yet.
 4. The boot ROM finds the IPL, decrypts each block with KIRK and copies it to its load address. [boot-rom.md](boot-rom.md) gives all details.
 5. The boot ROM jumps to the entry point. In the 2.60 IPL, this is `0x040F0000`. `documented` [3]
 
+[ipl-1.50.md](ipl-1.50.md) lists the hardware that the 1.50 IPL uses after that.
+
 ## Why the boot ROM is important
 
 It is a mask ROM in the CPU, so no updater contains it. We recreate its behavior. But some firmware also uses its exact bytes.
