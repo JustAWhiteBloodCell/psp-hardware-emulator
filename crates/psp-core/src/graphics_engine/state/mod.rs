@@ -23,6 +23,7 @@ use crate::{address::PhysAddr, fault::Fault, screen::PixelFormat};
 const COMMANDS: u32 = 0x800;
 const MATRICES: u32 = 0xC00;
 const MATRIX_VALUES: usize = 148;
+const PALETTE_SIZE: usize = 1024;
 
 /// The location of a matrix in the matrix registers.
 struct Matrix {
@@ -49,6 +50,7 @@ const fn matrix(select: u8, first: usize, count: u32) -> Matrix {
 pub struct State {
     commands: [u32; 256],
     matrices: [u32; MATRIX_VALUES],
+    palette: [u8; PALETTE_SIZE],
 }
 
 impl Default for State {
@@ -56,6 +58,7 @@ impl Default for State {
         Self {
             commands: std::array::from_fn(|number| (number as u32) << 24),
             matrices: [0; MATRIX_VALUES],
+            palette: [0; PALETTE_SIZE],
         }
     }
 }

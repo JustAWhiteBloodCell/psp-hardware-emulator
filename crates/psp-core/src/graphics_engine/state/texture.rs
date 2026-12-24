@@ -1,6 +1,6 @@
 //! Textures and their palette.
 
-use super::State;
+use super::{PALETTE_SIZE, State};
 use crate::{address::PhysAddr, graphics_engine::command, screen::PixelFormat};
 
 /// One size of the texture. All numbers are in pixels.
@@ -105,6 +105,11 @@ impl State {
             scale: self.floats::<2>(command::TEXTURE_SCALE).into(),
             offset: self.floats::<2>(command::TEXTURE_OFFSET).into(),
         }
+    }
+
+    /// The colors that the last loads copied from the memory.
+    pub fn palette_data(&self) -> &[u8; PALETTE_SIZE] {
+        &self.palette
     }
 
     pub fn palette(&self) -> Palette {

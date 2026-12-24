@@ -3,6 +3,7 @@
 mod copy;
 mod drawing;
 mod list;
+mod palette;
 mod recorder;
 mod registers;
 mod state;
