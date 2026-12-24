@@ -98,9 +98,9 @@ python3 -I tools/vfpu_record/recording.py vfpu.bin
 | `vlog2` | 0.5 to 2 | The result is near 0 on the two sides of 1 |
 | `vexp2`, `vsin`, `vasin` | 0 to 1, in steps of 2^-23 | One period, or one quarter of a circle |
 
-The table of a function probably has 128 segments, each with a polynomial of degree 2. The [PPSSPP project](https://github.com/hrydgard/ppsspp/issues/16946) gives this form. It is `documented`, but we did not measure it. Each segment gets 4096 operands. A small offset, which looks random, makes sure that all low bits occur. Two parts of 65,536 operands have no gaps. They show how the hardware removes the low bits.
+The table of a function has 128 segments. Each segment gets 4096 operands. A small offset, which looks random, makes sure that all low bits occur. Two parts of 65,536 operands have no gaps. They show how the hardware removes the low bits.
 
-`vcos`, `vnrcp`, `vnsin`, `vrexp2` and `vrot` probably use the same tables, so they have only operands for a test.
+`vcos`, `vnrcp`, `vnsin`, `vrexp2` and `vrot` use the same tables, so they have only operands for a test.
 
 **The operands for the test are separate.** They are the sections of the kind `RANDOM` and `CASE`. Each function with a table has 196,608 random operands and 48 special numbers. Do not use them to calculate a table. If an operand is also in a different section, remove it from the calculation.
 
@@ -113,6 +113,16 @@ The other sections answer these questions:
 - The rounding of `vadd`, `vsub`, `vmul`, `vdiv` and `vdot`
 
 This run does not answer the questions about the registers 131 and 132, the state after a reset, `lvl.q`, and bit 1 of the offset of `lv.q` and `sv.q`. Those tests need a different program.
+
+## Calculate the tables
+
+This command calculates the seven tables again. It needs approximately 40 seconds:
+
+```bash
+python3 tools/vfpu_record/find_tables.py firmware/vfpu/vfpu.bin crates/psp-core/src/vfpu/functions/tables
+```
+
+[Special functions](../../docs/hardware/vfpu.md#special-functions) gives the calculation of the hardware. The program finds all integers for the table that give each recorded result of a segment. It stops if a segment does not have exactly one solution. The bits of the operand and of the result are exact, so there is no approximation. It does not use the operands for the test.
 
 ## File format
 
@@ -139,4 +149,4 @@ Before each calculation, the operands go to the registers M000 and M100. The ope
 
 ## Tests
 
-`test_recording.py` tests the reader. It also builds `record.c` and `output.c` for the computer. It makes sure that the program and the reader use the same operands, and that the output goes only to the folder of the program.
+`test_find_tables.py` tests the calculation of the tables. `test_recording.py` tests the reader. It also builds `record.c` and `output.c` for the computer. It makes sure that the program and the reader use the same operands, and that the output goes only to the folder of the program.

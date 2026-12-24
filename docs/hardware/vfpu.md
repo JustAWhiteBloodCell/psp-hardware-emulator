@@ -303,6 +303,91 @@ These instructions have only a form for single values. Other sizes stop the mach
 - `vlgb` of a NaN keeps the sign, and moves the 7 low bits of the fraction to its 7 high bits. The other bits of the fraction become 0. Thus `0x7F800001` gives `0x7F810000`, `0xFFC00000` gives `0xFF800000`, and `0x7FFFFFFF` gives `0x7FFF0000`. These three results are `verified`: PSP-1001, VFPU recorder. The rule for all other NaN values is `inferred` from them.
 - `vwbn` moves the significand, with its hidden bit, by the difference between the two exponents. It moves to the left if the old exponent is larger or equal, and to the right if not. The console uses only the low 4 bits of the difference. `documented` [2], and the results in [1] agree. If the old exponent is 0 or 255, the result is a bitwise OR of S and the new exponent. `documented` [1]
 
+## Special functions
+
+| Instruction | Function | Table | Label |
+|---|---|---|---|
+| `vrcp`, `vnrcp` | 1 / S, -1 / S | `vrcp` | `verified` |
+| `vsqrt` | The square root of S | `vsqrt` | `verified` |
+| `vrsq` | 1 / the square root of S | `vrsq` | `verified` |
+| `vexp2`, `vrexp2` | 2^S, 2^-S | `vexp2` | `verified` |
+| `vlog2` | The logarithm of S to the base 2 | `vlog2` | `verified` |
+| `vsin`, `vcos`, `vnsin` | The sine, the cosine and the negative sine. S is in quarters of a circle | `vsin` | `verified` |
+| `vasin` | The arcsine of S, in quarters of a circle | `vasin` | `verified` |
+| `vrot` | A line of a rotation matrix, see [Rotations](#rotations) | `vsin` | `verified` |
+
+`verified` in this section means: PSP-1001, VFPU recorder. The rules below give the same bits as all recorded results of these instructions. The operands for the test are not a part of the calculation of the tables. The 4,048 results in the file `exact` of [1] also agree.
+
+### Tables
+
+Each table has 128 segments, and each segment has a parabola. A row of the table has three integers and a unit: `start`, `slope`, `curve` and the exponent of the unit. The position has 23 bits: the high 7 bits select the segment, and the low 16 bits are the offset in it. `verified`
+
+1. `part` is the offset >> 6. `bend` is (`part` * (1024 - `part`)) >> 8. It is 0 at the ends of the segment and 1024 in the middle.
+2. `sum` is ((`start` + ((`curve` * `bend`) >> 9)) << 15) + `slope` * offset.
+3. The significand is `sum` >> 17. The result is the significand * 2^unit.
+
+Each `>>` rounds down, also for a negative number. There is no other rounding. Thus the last two bits of most results are 0.
+
+`tools/vfpu_record/find_tables.py` calculates the integers from our recording. For each segment, only one row gives all recorded results. The integers are thus exact and are not an approximation. They are in `crates/psp-core/src/vfpu/functions/tables`.
+
+### Positions
+
+| Table | Position | Exponent of the result |
+|---|---|---|
+| `vrcp` | The fraction of S | The negative exponent of S |
+| `vsqrt`, `vrsq` | The fraction of S >> 1. If the exponent of S is odd, 2^22 is added | One half of the exponent of S, rounded down. It is negative for `vrsq` |
+| `vexp2` | S * 2^23, rounded down, without its integer part | The integer part. For a negative S, the bits of \|S\| * 2^23, rounded down, are inverted. Thus `vexp2` of -1 is `0x3EFFFFFC`, and not 1/2 |
+| `vlog2` | The fraction of S | See below |
+| `vsin` | The distance from the nearest maximum or minimum of the function, as for a cosine. At a distance of 1, the result is 0 | The unit |
+| `vasin` | \|S\| * 2^23, rounded down | The unit |
+
+- `vlog2` adds the exponent of S to the result of the table. The console first removes the low bits of `start`, `slope`, `curve` and of the exponent, and makes the unit larger. It removes 7 bits for a negative exponent, and floor(log2(exponent)) bits for a positive one. The magnitude of a negative result is rounded down. Thus a result for S < 1 is a multiple of 2^-15.
+- `vsin` and its relatives use |S| * 2^23, rounded down. If the exponent of S is larger than 0, the significand moves to the left by this distance. The console uses only 5 bits of the distance, and the distance 32 stays 32. Thus the result for |S| >= 2^33 is usually not the correct sine. The next two bits after the 23 bits of the position select the quarter.
+
+### Special numbers
+
+A denormal operand counts as zero. A result that is too small is zero with its sign.
+
+| Instruction | 0 | Infinity | Negative number | NaN |
+|---|---|---|---|---|
+| `vrcp` | Infinity with the sign of S | 0 with the sign of S | | `0x7F800001` with the sign of S |
+| `vsqrt` | +0 | Infinity | `0x7F800001` | `0x7F800001` |
+| `vrsq` | Infinity with the sign of S | 0 | `0xFF800001` | `0x7F800001` with the sign of S |
+| `vexp2` | 1 | Infinity, and 0 for -infinity | | `0x7F800001` |
+| `vlog2` | -Infinity | Infinity | `0x7F800001` | `0x7F800001` |
+| `vsin` | 0 with the sign of S | As for a NaN | | `0x7F800001` with the sign of S |
+| `vcos` | 1 | `0x7F800001` | | `0x7F800001` |
+| `vasin` | 0 with the sign of S | As for a NaN | | `0x7F800001` with the sign of S |
+
+`vasin` of 1 or -1 is exact. If |S| > 1, the result is that of a NaN. `vnrcp` and `vnsin` change the sign of the result, also for a NaN. `vrexp2` changes the sign of the operand.
+
+### Vectors and prefixes
+
+The special functions calculate one lane after the other, from the last lane to the first. The last lane uses the first lane of the prefixes S and D, as for the other [instructions with more than one step](#instructions-with-more-than-one-step). T has no effect. `documented` [1] for `vrcp`, `vsin`, `vsqrt`, `vlog2` and `vexp2` in the file `prefix_sat`. It is `inferred` for `vrsq`, `vcos` and `vasin`.
+
+These cases stop the machine:
+
+- `vnrcp`, `vnsin` and `vrexp2` with a prefix S that has an effect. They possibly use its sign bit for their own function.
+- A result that has some registers of S, but is not the same vector.
+
+### Rotations
+
+`vrot` writes the cosine of the single value S to one lane, and the sine to one or more lanes. Its field T is not a register:
+
+| Bits | Function |
+|---|---|
+| 16 to 17 | The lane of the cosine |
+| 18 to 19 | The lane of the sine. If it is the lane of the cosine, all other lanes get the sine |
+| 20 | Change the sign of the sine |
+
+The other lanes are 0. `verified` for four different fields of `vrot.q` with 4096 operands each. `documented` [1] for all 32 fields of the three sizes in the file `vrot`. A field can select a lane that the vector does not have. That lane is not written.
+
+These cases stop the machine:
+
+- A prefix that has an effect.
+- A result that contains the register S. On a console, some steps then use the result of an earlier step. `documented` [1]
+- The size "single".
+
 ## Random numbers
 
 | Instruction | Function | Label |
@@ -381,11 +466,12 @@ Each question needs a test program on a console. The [VFPU recorder](../../tools
 - Do `vmzero`, `vmone` and the matrices of a smaller size also use the prefixes only for the last step? Use a prefix D that prevents the write of one lane.
 - Does the prefix T have an effect on `vcrsp` and `vqmul`? Record a constant, an absolute value and a negative sign for each lane.
 - Do `vcmovt` and `vcmovf` of a pair or triple use the prefixes T and D as a quad does?
+- How do `vnrcp`, `vnsin` and `vrexp2` use the prefix S? Record a negative sign and an absolute value.
 - Which bits of a NaN does `vlgb` use? Record a NaN for each bit of the fraction.
 
 ## Sources
 
-1. pspautotests, [`tests/cpu/vfpu`](https://github.com/hrydgard/pspautotests/tree/49ed32cd5890d3817d18d253fa7ea95b7faa8279/tests/cpu/vfpu). We used the results in the files `colors`, `convert`, `convert_scaled`, `fcr31`, `matrix`, `minmax`, `minmax_tie`, `minmax_zero`, `nan_gen`, `overlap`, `overlap_vcrsp`, `prefix_branch`, `prefix_consume`, `prefix_ctrl`, `prefix_lanes`, `prefix_load`, `prefix_sat`, `prefix_unpack`, `prefixes`, `signed_zero`, `specials`, `undefined`, `vavg`, `vbranch`, `vbranch_hazard`, `vector`, `vfim` and `vrnd`
+1. pspautotests, [`tests/cpu/vfpu`](https://github.com/hrydgard/pspautotests/tree/49ed32cd5890d3817d18d253fa7ea95b7faa8279/tests/cpu/vfpu). We used the results in the files `colors`, `convert`, `convert_scaled`, `exact`, `fcr31`, `matrix`, `minmax`, `minmax_tie`, `minmax_zero`, `nan_gen`, `overlap`, `overlap_vcrsp`, `prefix_branch`, `prefix_consume`, `prefix_ctrl`, `prefix_lanes`, `prefix_load`, `prefix_sat`, `prefix_unpack`, `prefixes`, `signed_zero`, `specials`, `undefined`, `vavg`, `vbranch`, `vbranch_hazard`, `vector`, `vfim`, `vrnd` and `vrot`
 2. [vfpu-docs](https://github.com/pspdev/vfpu-docs/tree/f283bbb8d2ed39b6fa3414bd9f62632143b63e06), the text and the test programs. The license is GPLv3, so we use only its facts
 3. pspdev binutils, [mips-opc.c](https://github.com/pspdev/binutils-gdb/blob/allegrex-v2.44/opcodes/mips-opc.c), and the output of its assembler
 4. PPSSPP, [issue 21070](https://github.com/hrydgard/ppsspp/issues/21070). It contains recordings of a console by danzel, and an analysis of the dot product by fp64. We used the recordings only for a comparison outside this repository
