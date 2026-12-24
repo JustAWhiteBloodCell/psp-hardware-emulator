@@ -310,6 +310,31 @@ The operations are keep, zero, replace, invert, increment and decrement, from 0 
 - Formats 0 to 3 are the pixel formats. Formats 4 to 7 are indexes of 4, 8, 16 and 32 bits. Formats 8, 9 and 10 are DXT1, DXT3 and DXT5.
 - The effects are modulate, decal, blend, replace and add, from 0 to 4.
 
+### Texture data
+
+`documented` [5]
+
+- A line has a multiple of 16 bytes. The GE uses 11 bits of the stride and ignores the smaller part. A stride of 0 operates as 16 bytes.
+- An index of 4 bits has the left texel in the low bits.
+- The GE uses 9 bits of a texel coordinate. Thus a larger texture shows only its first 512 texels in each direction.
+- Color number = ((index >> shift) AND mask) OR start. After the end of the palette, the number starts at 0 again.
+- A swizzled texture has blocks of 16 bytes and 8 lines. The blocks of the first 8 lines come first, from left to right.
+
+### Compressed textures
+
+`documented` [5]. The formats have blocks of 4 x 4 texels. The switch for swizzled textures has no effect on them.
+
+| Bytes | Contents |
+|---|---|
+| 0 to 3 | One byte for each line. The left texel has the lowest 2 bits |
+| 4 to 7 | Two colors of 16 bits. Red is in bits 11 to 15, green in bits 5 to 10 and blue in bits 0 to 4 |
+| 8 to 15 | DXT3: 4 bits of alpha for each texel. DXT5: 3 bits for each texel, and then two alpha values |
+
+- The low bits that a color or an alpha value does not have are 0. All other formats repeat the high bits.
+- Numbers 0 and 1 are the two colors. If the first color is larger, numbers 2 and 3 are the mixtures 2:1 and 1:2.
+- If the first color is not larger, number 2 is the mean value. Number 3 is black, and in DXT1 it has alpha 0.
+- In DXT5, numbers 0 and 1 are the two alpha values. If the first value is larger, the other six numbers are steps between them. If not, there are four steps, and then 0 and 255.
+
 ## Emulation
 
 The modules are in `crates/psp-core/src/graphics_engine`.
@@ -363,6 +388,7 @@ The CPU does not run during a list. Thus the CPU and the scanout always see comp
 - **Which color does a vertex without a color have?** Draw a point in through mode with different colors of the material.
 - **What does a texture do without texture coordinates?** Draw a rectangle with a texture and a vertex type without coordinates.
 - **Where is the center of a pixel?** Draw triangles that move in steps of 1/16 pixel, and read which pixels change.
+- **How does the GE round the steps of DXT5?** Draw a texture with all eight numbers and different pairs of values, and read alpha.
 - **What does a reset change?** Write the commands and the matrices, reset the GE, and read them.
 - **What is the difference between `0x1D400300` and `0x1D400304`?** Read both with enabled and disabled causes.
 - **Which errors set bit 3 of the causes?** Run a third nested call, a return without a call and an unknown command.

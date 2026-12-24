@@ -324,3 +324,14 @@ fn an_unknown_format_and_an_address_outside_the_memory_are_faults() {
     };
     assert_eq!(read(5, short), None);
 }
+
+#[test]
+fn a_compressed_texture_without_a_stride_has_16_bytes_in_a_line() {
+    // A line of texels has 32 texels of 4 bits or 16 texels of 8 bits.
+    for (format, block_size, blocks) in [(8, 8, 8), (9, 16, 4)] {
+        let mut bytes = vec![0; 256];
+        bytes[blocks * block_size + 5] = 0x40;
+        let texels = read(format, level(4, 8, 0), &bytes);
+        assert_eq!(indexes(&texels)[16], 0x40, "{format}");
+    }
+}
