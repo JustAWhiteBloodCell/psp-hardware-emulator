@@ -1,7 +1,15 @@
 use psp_core::{
-    graphics_engine::GraphicsEngine,
+    access::Access,
+    address::PhysAddr,
+    fault::Fault,
+    graphics_engine::{
+        GraphicsEngine, Stalls,
+        renderer::{Draw, Renderer},
+        state::State,
+    },
     kirk::keys::Keys,
     machine::Machine,
+    memory::Memory,
     nand::{IMAGE_SIZE, NandImage},
     saved_state::{Origin, StateError, StateFile},
 };
@@ -35,15 +43,67 @@ fn a_state_needs_its_boot_rom_only_while_the_cpu_can_read_it() {
     assert_eq!(load(&saved, &other, false), Ok(false));
 }
 
-/// Not all devices have their state yet. The error names the first one of them.
-#[test]
-fn a_machine_does_not_save_an_incomplete_state() {
+/// Each draw writes one pixel, which a GPU keeps until the engine asks for it.
+struct Gpu;
+
+const PIXEL: PhysAddr = PhysAddr(0x0400_0000);
+
+impl Renderer for Gpu {
+    fn draw(&mut self, _: &Draw<'_>, _: &State, _: &mut Memory) -> Result<(), Fault> {
+        Ok(())
+    }
+
+    fn write_back(&mut self, memory: &mut Memory) -> Result<(), Fault> {
+        memory.write(PIXEL, [1, 2, 3, 4])
+    }
+}
+
+fn machine() -> Machine {
     let nand = NandImage::new(vec![0xFF; IMAGE_SIZE]).unwrap();
     let keys = Keys::parse("kirk1 = 11111111111111111111111111111111").unwrap();
-    let mut machine = Machine::new([0; 0x1000], nand, keys, GraphicsEngine::default());
-    let error = machine.save_state(&Origin::new(b"rom", b"image"), 0);
-    let StateError::NotWritten(name) = error.unwrap_err() else {
-        panic!("a different error");
-    };
-    assert!(name.contains("psp_core"), "{name}");
+    let engine = GraphicsEngine::with_renderer(Box::new(Gpu)).with_stalls(Stalls::Fast);
+    Machine::new([0; 0x1000], nand, keys, engine)
+}
+
+fn origin() -> Origin {
+    Origin::new(b"rom", b"image")
+}
+
+/// A list draws a point and then waits. The save puts the pixels into the memory first.
+#[test]
+fn a_saved_machine_has_the_pixels_of_the_gpu() {
+    let list = [
+        0x1008_0000,
+        0x0100_2000,
+        0x1280_0100,
+        0x9D04_0200,
+        0xD500_0000 | 271 << 10 | 479,
+        0x0400_0001,
+    ];
+    let mut machine = machine();
+    for (at, command) in (0x0800_1000..).step_by(4).zip(list) {
+        machine.bus.write32(PhysAddr(at), command).unwrap();
+    }
+    for (offset, value) in [(0x108, 0x0800_1000), (0x10C, 0x0800_1018), (0x100, 1)] {
+        let at = PhysAddr(0x1D40_0000 + offset);
+        machine.bus.write32(at, value).unwrap();
+    }
+    let bytes = machine.save_state(&origin(), 5).unwrap();
+    let mut loaded = self::machine().load_state(&origin(), &bytes).unwrap();
+    assert_eq!(loaded.step, 5);
+    assert_eq!(loaded.machine.bus.read32(PIXEL), Ok(0x0403_0201));
+}
+
+/// Each load gives a new machine or an error.
+#[test]
+fn a_machine_refuses_a_state_that_is_not_for_it() {
+    let bytes = machine().save_state(&origin(), 0).unwrap();
+    let other_rom = Origin::new(b"new rom", b"image");
+    let error = machine().load_state(&other_rom, &bytes).err();
+    assert_eq!(error, Some(StateError::BootRom));
+    let other_image = Origin::new(b"rom", b"other");
+    let error = machine().load_state(&other_image, &bytes).err();
+    assert_eq!(error, Some(StateError::Image));
+    let error = machine().load_state(&origin(), &bytes[1..]).err();
+    assert_eq!(error, Some(StateError::Damaged));
 }

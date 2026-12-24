@@ -1,6 +1,10 @@
 //! How the two CPUs talk to each other. See docs/hardware/sysreg.md#two-cpus
 
-use crate::{fault::Fault, processor::Processor};
+use crate::{
+    fault::Fault,
+    processor::Processor,
+    saved_state::{Section, StateError, Value},
+};
 
 const DEVICE: &str = "system registers";
 const SEND: u32 = 1;
@@ -72,4 +76,17 @@ fn refuse(unknown: u32, what: &'static str) -> Result<(), Fault> {
         what,
         value: unknown,
     })
+}
+
+impl Value for CpuLink {
+    fn transfer(&mut self, section: &mut Section<'_>) -> Result<(), StateError> {
+        let Self {
+            to_main,
+            to_media_engine,
+            semaphore,
+        } = self;
+        section.value(to_main)?;
+        section.value(to_media_engine)?;
+        section.value(semaphore)
+    }
 }

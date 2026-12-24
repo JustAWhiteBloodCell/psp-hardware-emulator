@@ -6,6 +6,7 @@ use crate::{
     fault::Fault,
     memory::Memory,
     processor::Processor,
+    saved_state::{Section, SectionId, StateError, StateFile, Value},
     warning::{Warning, Warnings},
 };
 
@@ -205,6 +206,31 @@ impl Device for SystemRegisters {
     fn warnings(&self) -> Vec<Warning> {
         self.warnings.list().to_vec()
     }
+
+    fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
+        let id = SectionId {
+            name: DEVICE,
+            version: 1,
+        };
+        let Self {
+            // The construction of the machine gives it.
+            chip_version: _,
+            cpu_reset,
+            link,
+            // It follows from the registers.
+            media_engine_state: _,
+            stored,
+            warnings,
+        } = self;
+        file.section(id, |section| {
+            section.value(cpu_reset)?;
+            section.value(link)?;
+            section.value(stored)?;
+            section.value(warnings)
+        })?;
+        self.media_engine_state = self.find_media_engine_state();
+        Ok(())
+    }
 }
 
 /// There is no change to clear, because a person cannot connect a stick yet.
@@ -237,5 +263,19 @@ fn unknown_register(offset: u32) -> Fault {
     Fault::Register {
         device: DEVICE,
         offset,
+    }
+}
+
+impl Value for Stored {
+    fn transfer(&mut self, section: &mut Section<'_>) -> Result<(), StateError> {
+        let Self {
+            // The construction gives them.
+            offset: _,
+            name: _,
+            bits: _,
+            value,
+        } = self;
+        section.value(value)?;
+        section.check(*value & !self.bits == 0, self.name)
     }
 }

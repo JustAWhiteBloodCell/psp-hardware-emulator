@@ -8,6 +8,7 @@ use crate::{
     device::Device,
     fault::Fault,
     memory::Memory,
+    saved_state::{SectionId, StateError, StateFile},
     warning::{Warning, Warnings},
 };
 use commands::Job;
@@ -123,6 +124,39 @@ impl Device for Kirk {
         } else {
             INTERRUPT
         }
+    }
+
+    fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
+        let id = SectionId {
+            name: DEVICE,
+            version: 1,
+        };
+        let Self {
+            // The file must never contain the keys of the user.
+            keys: _,
+            // Each run has the same one.
+            random_seed: _,
+            random,
+            command,
+            result,
+            status,
+            pending,
+            enabled,
+            source,
+            target,
+            warnings,
+        } = self;
+        file.section(id, |section| {
+            section.value(random)?;
+            section.value(command)?;
+            section.value(result)?;
+            section.value(status)?;
+            section.value(pending)?;
+            section.value(enabled)?;
+            section.value(source)?;
+            section.value(target)?;
+            section.value(warnings)
+        })
     }
 }
 

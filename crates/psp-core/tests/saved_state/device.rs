@@ -2,7 +2,7 @@
 
 use psp_core::{
     crypto::sha1::sha1,
-    device::Device,
+    device::{Device, Narrow},
     fault::Fault,
     memory::Memory,
     saved_state::{StateError, StateFile},
@@ -34,13 +34,20 @@ pub fn write(device: &mut impl Device, writes: &[(u32, u32)]) {
     }
 }
 
-type Observation = (u64, Option<u64>, Vec<Result<u32, Fault>>);
+/// An interrupt line, the next event and the registers with each width.
+type Observation = (u64, Option<u64>, Vec<[Option<Result<u32, Fault>>; 3]>);
 
 /// All that a program can see, at some moments.
 fn observe(device: &mut impl Device, size: u32) -> Vec<Observation> {
     let observe_now = |cycles| {
         device.advance(cycles);
-        let registers = (0..size).step_by(4).map(|offset| device.read(offset));
+        let registers = (0..size).map(|offset| {
+            let word = offset.is_multiple_of(4).then(|| device.read(offset));
+            let half = offset.is_multiple_of(2);
+            let half = half.then(|| device.read_narrow(offset, Narrow::Bits16));
+            let byte = device.read_narrow(offset, Narrow::Bits8);
+            [word, half.flatten(), byte]
+        });
         let registers = registers.collect();
         (device.interrupts(), device.cycles_to_event(), registers)
     };

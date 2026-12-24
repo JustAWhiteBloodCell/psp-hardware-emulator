@@ -4,6 +4,7 @@ use crate::{
     device::{Device, Narrow},
     fault::Fault,
     memory::Memory,
+    saved_state::{Section, SectionId, StateError, StateFile, Value},
 };
 
 const DEVICE: &str = "Memory Stick controller";
@@ -104,11 +105,33 @@ impl Device for MemoryStick {
         (width == Narrow::Bits16)
             .then(|| self.find(offset).and_then(|register| register.write(value)))
     }
+
+    fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
+        let id = SectionId {
+            name: DEVICE,
+            version: 1,
+        };
+        let Self(registers) = self;
+        file.section(id, |section| section.value(registers))
+    }
 }
 
 fn unknown_register(offset: u32) -> Fault {
     Fault::Register {
         device: DEVICE,
         offset,
+    }
+}
+
+impl Value for Register {
+    fn transfer(&mut self, section: &mut Section<'_>) -> Result<(), StateError> {
+        let Self {
+            // The construction gives them.
+            offset: _,
+            reset: _,
+            known: _,
+            value,
+        } = self;
+        section.value(value)
     }
 }

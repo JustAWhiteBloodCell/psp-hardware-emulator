@@ -3,6 +3,7 @@
 
 mod outside;
 mod program;
+mod saved_state;
 
 use program::{CONTROLLER, RECORDS, SWITCH, TIMER, Task, boot_rom};
 use psp_core::{

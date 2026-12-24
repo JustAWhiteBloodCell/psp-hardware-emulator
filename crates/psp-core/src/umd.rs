@@ -2,11 +2,12 @@
 
 use crate::{
     address::PhysAddr,
-    ata_drive::AtaDrive,
+    ata_drive::{self, AtaDrive},
     device::Device,
     disc::{Region, SECTOR_SIZE},
     fault::Fault,
     memory::Memory,
+    saved_state::{SectionId, StateError, StateFile},
     warning::{Warning, Warnings},
 };
 use std::{cell::RefCell, rc::Rc};
@@ -202,6 +203,36 @@ impl Device for Umd {
         } else {
             INTERRUPT_LINE
         }
+    }
+
+    fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
+        let id = SectionId {
+            name: DEVICE,
+            version: 1,
+        };
+        let Self {
+            reset,
+            command,
+            interrupts,
+            enabled,
+            setting,
+            buffers,
+            size,
+            // The drive has its own slot.
+            drive: _,
+            warnings,
+        } = self;
+        file.saved_by(ata_drive::DEVICE);
+        file.section(id, |section| {
+            section.value(reset)?;
+            section.value(command)?;
+            section.value(interrupts)?;
+            section.value(enabled)?;
+            section.value(setting)?;
+            section.value(buffers)?;
+            section.value(size)?;
+            section.value(warnings)
+        })
     }
 }
 

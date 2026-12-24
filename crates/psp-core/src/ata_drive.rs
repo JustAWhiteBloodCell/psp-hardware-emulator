@@ -1,5 +1,7 @@
 //! The ATAPI drive for UMD discs. See docs/hardware/umd.md#ata-drive.
 
+mod saved_state;
+
 use crate::{
     ata_packet::{
         self, AFTER_CHECK, DISC_CHECK, DISC_TYPE, INQUIRY, MODE_SELECT, MODE_SENSE, MODE_SIZE,
@@ -9,10 +11,11 @@ use crate::{
     disc::{Disc, Region, SECTOR_SIZE, SectorError},
     fault::Fault,
     memory::Memory,
+    saved_state::{SectionId, StateError, StateFile},
     warning::{Warning, Warnings},
 };
 
-const DEVICE: &str = "ATA drive";
+pub(crate) const DEVICE: &str = "ATA drive";
 
 const DATA: u32 = 0x00;
 const ERROR: u32 = 0x01;
@@ -361,6 +364,14 @@ impl Device for AtaDrive {
 
     fn warnings(&self) -> Vec<Warning> {
         self.warnings.list().to_vec()
+    }
+
+    fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
+        let id = SectionId {
+            name: DEVICE,
+            version: 1,
+        };
+        file.section(id, |section| section.value(self))
     }
 }
 

@@ -1,0 +1,124 @@
+//! The system registers, the Memory Stick controller and KIRK.
+
+use crate::device::{check, load, save, write};
+use psp_core::{
+    address::PhysAddr,
+    device::{Device, Narrow},
+    kirk::{Kirk, keys::Keys},
+    memory::Memory,
+    memory_stick::MemoryStick,
+    processor::Processor,
+    system_registers::SystemRegisters,
+};
+
+fn registers() -> SystemRegisters {
+    SystemRegisters::new(0x14)
+}
+
+#[test]
+fn the_system_registers_keep_their_values() {
+    let mut registers = registers();
+    let clocks = [
+        (0x50, 1),
+        (0x54, 1),
+        (0x58, 2),
+        (0x5C, 3),
+        (0x60, 4),
+        (0x64, 5),
+    ];
+    let other = [
+        (0x3C, 1),
+        (0x70, 4),
+        (0x74, 1),
+        (0x78, 2),
+        (0x7C, 3),
+        (0x68, 2),
+    ];
+    write(&mut registers, &clocks);
+    write(&mut registers, &other);
+    write(&mut registers, &[(0x48, 1)]);
+    assert_eq!(registers.warnings().len(), 1);
+    check(0x100, self::registers, registers);
+}
+
+/// The machine does these requests at the next step.
+#[test]
+fn a_request_between_the_cpus_waits() {
+    let mut registers = registers();
+    write(&mut registers, &[(0x44, 1), (0x4C, 1 << 1)]);
+    let mut loaded = load(self::registers(), &save(&mut registers)).unwrap();
+    assert!(loaded.take_cpu_reset());
+    assert!(loaded.link.take_interrupt(Processor::MediaEngine));
+    assert!(!loaded.link.take_interrupt(Processor::Main));
+
+    let mut registers = self::registers();
+    registers
+        .write_from(Processor::MediaEngine, 0x44, 1)
+        .unwrap();
+    let mut loaded = load(self::registers(), &save(&mut registers)).unwrap();
+    assert!(!loaded.take_cpu_reset());
+    assert!(loaded.link.take_interrupt(Processor::Main));
+}
+
+#[test]
+fn the_memory_stick_controller_keeps_its_registers() {
+    let mut stick = MemoryStick::default();
+    let memory = &mut Memory::local_ram();
+    for (offset, value) in [(0x04, 0x0204), (0x3C, 0x2005)] {
+        let result = stick.write_narrow(offset, Narrow::Bits16, value, memory);
+        assert_eq!(result, Some(Ok(())));
+    }
+    check(0x44, MemoryStick::default, stick);
+}
+
+/// An invented key.
+const KEY: u128 = 0x0123_4567_89AB_CDEF_1122_3344_5566_7788;
+
+fn kirk() -> Kirk {
+    let keys = Keys::parse(&format!("kirk1 = {KEY:032x}\nkirk7-21 = {KEY:032x}")).unwrap();
+    Kirk::new(keys, [7; 32])
+}
+
+/// The command refuses a certificate, because there is no key for it.
+#[test]
+fn kirk_keeps_its_result_and_no_keys() {
+    let mut kirk = kirk();
+    let command = [(0x10, 18), (0x2C, 0x1000), (0x30, 0x2000), (0x0C, 1)];
+    write(&mut kirk, &[(0x20, 1)]);
+    write(&mut kirk, &command);
+    assert_ne!(kirk.interrupts(), 0);
+    assert_eq!(kirk.warnings().len(), 1);
+    let bytes = save(&mut kirk);
+    assert!(!bytes.windows(16).any(|window| window == KEY.to_be_bytes()));
+    check(0x34, self::kirk, kirk);
+}
+
+/// Command 15 makes the seed, and command 14 makes the next number.
+#[test]
+fn kirk_continues_its_random_numbers() {
+    let number = |kirk: &mut Kirk| {
+        let mut memory = Memory::local_ram();
+        for (offset, value) in [(0x10, 14), (0x2C, 0x1000), (0x30, 0x2000), (0x0C, 1)] {
+            kirk.write(offset, value, &mut memory).unwrap();
+        }
+        kirk.write(0x28, 1, &mut memory).unwrap();
+        memory.slice(PhysAddr(0x2000), 20).unwrap().to_vec()
+    };
+    let mut kirk = kirk();
+    write(
+        &mut kirk,
+        &[
+            (0x10, 15),
+            (0x2C, 0x1000),
+            (0x30, 0x1000),
+            (0x0C, 1),
+            (0x28, 1),
+        ],
+    );
+    let mut loaded = load(self::kirk(), &save(&mut kirk)).unwrap();
+    let next = number(&mut loaded);
+    assert_ne!(next, [0; 20]);
+    assert_eq!(next, number(&mut kirk));
+    assert_ne!(next, number(&mut loaded));
+    check(0x34, self::kirk, kirk);
+}

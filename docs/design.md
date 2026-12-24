@@ -59,7 +59,7 @@ A device needs its cycles only when a program looks at it, or when time changes 
 
 A saved state has all state of the machine between two steps. A new process can continue from it, also after a change of one device. Thus a trial can start directly before a stop. The [format](formats/saved-state.md) is on its own page. The code is `crates/psp-core/src/saved_state/`.
 
-**This is not complete.** These parts do not have their state yet: the system registers, KIRK, the UMD drive and the Memory Stick. A device without its state gives an error with its name, so no incomplete file can exist. The options of the program also come later.
+**This is not complete.** The options of the program come later.
 
 - **One function for two directions.** Each part has a function that gives its fields to a `Section`. The section saves them or loads them. Thus the two directions always have the same sequence.
 - **Connections.** `Machine::new` makes all parts and connects them, and the state only fills the values. A part with more than one handle has one owner, which is its slot on the bus. The other handles save nothing and name the owner with `StateFile::saved_by`. A save fails if the owner has no section.
@@ -67,8 +67,9 @@ A saved state has all state of the machine between two steps. A new process can 
 - **Versions.** Each part has its own section with a version. If the state of a part changes, its version must change. An absent, old or unknown section is an error that names the part. A part can read its old version with explicit code. There is never a silent default.
 - **Incorrect files.** The loader makes a new machine or gives an error, and it never causes a panic. Each list has a limit, and each index and enum has a check.
 - **Files of the user.** The state has only the SHA-1 of the boot ROM and of the NAND image. A different image is an error. A different boot ROM is an error only while the CPU can read it. After that, the program gives a warning, because we change our boot ROM sometimes.
+- **Disc.** The state has the number of sectors and the SHA-1 of sector 16, which is the volume descriptor. A load needs the same disc. The hash of a complete disc is slow, so a load cannot find a change in a different sector.
 - **Two CPUs.** The names of the parts of the Media Engine start with `Media Engine`. The two buses have devices of the same type.
-- **What is not state.** The keys, the image of the NAND, the window and the objects of the GPU are not in the file. The random numbers of KIRK have a fixed seed. We do not emulate the caches.
+- **What is not state.** The keys, the image of the NAND, the disc, the window and the objects of the GPU are not in the file. The seed of the KIRK hardware is the same in each run, but the state has the last random number. We do not emulate the caches.
 - **Renderer.** `Device::write_back` puts the pixels of the GPU into the memory before a save. If the GPU still has pixels, the save fails. The next draw then reads them again. This can change the pictures of the run after the save, so a comparison needs a run with the same write.
 - **Position.** A save is only between two steps. A step that stops is not complete, so save before it.
 

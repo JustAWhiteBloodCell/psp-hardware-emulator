@@ -1,6 +1,9 @@
 //! The packets of the ATAPI drive and its answers. See docs/hardware/umd.md#packets
 
-use crate::disc::SectorError;
+use crate::{
+    disc::SectorError,
+    saved_state::{Section, StateError, Value},
+};
 
 pub const PACKET_SIZE: usize = 12;
 pub type Packet = [u8; PACKET_SIZE];
@@ -118,4 +121,17 @@ pub fn mode() -> Vec<u8> {
     let mut bytes = vec![0; MODE_SIZE];
     bytes[1] = MODE_SIZE as u8 - 2;
     bytes
+}
+
+impl Value for Sense {
+    fn transfer(&mut self, section: &mut Section<'_>) -> Result<(), StateError> {
+        let Self {
+            key,
+            code,
+            qualifier,
+        } = self;
+        section.value(key)?;
+        section.value(code)?;
+        section.value(qualifier)
+    }
 }
