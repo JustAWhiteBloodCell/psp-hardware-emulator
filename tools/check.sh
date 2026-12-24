@@ -4,6 +4,7 @@ set -eu
 cd "$(git rev-parse --show-toplevel)"
 tools/guard.sh
 tools/test_tools.sh
+tools/shaders.sh check
 python3 -I tools/test_pbp.py
 bootrom/test.sh
 # rustup does not always put cargo on the PATH.
