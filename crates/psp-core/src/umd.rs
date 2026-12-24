@@ -1,15 +1,20 @@
-//! The controller of the UMD drive, with no disc. See docs/hardware/umd.md.
+//! The controller of the UMD drive. See docs/hardware/umd.md.
 
 use crate::{
+    address::PhysAddr,
+    ata_drive::AtaDrive,
     device::Device,
+    disc::Region,
     fault::Fault,
     memory::Memory,
     warning::{Warning, Warnings},
 };
+use std::{cell::RefCell, rc::Rc};
 
 const DEVICE: &str = "UMD controller";
 const RESET: u32 = 0x08;
 const COMMAND: u32 = 0x10;
+const CANCEL: u32 = 0x14;
 const MODE: u32 = 0x18;
 const STATE: u32 = 0x1C;
 const INTERRUPTS: u32 = 0x20;
@@ -20,9 +25,15 @@ const ERROR: u32 = 0x30;
 const SETTING: u32 = 0x38;
 const BUFFERS: u32 = 0x40;
 const BUFFERS_END: u32 = 0x90;
+const SIZE: u32 = 0x90;
+const CONNECT: u32 = 0x94;
 const BUFFER_REGISTERS: usize = ((BUFFERS_END - BUFFERS) / 4) as usize;
 
+/// Four pairs of an address and a length. The other pairs are inputs.
+const OUTPUT_REGISTERS: usize = 8;
+
 const RESET_BITS: u32 = 1;
+const CONNECT_BITS: u32 = 1;
 const SETTING_BITS: u32 = 1 << 2;
 const INTERRUPT_BITS: u32 = 0xF_00F3;
 
@@ -30,6 +41,14 @@ const INTERRUPT_BITS: u32 = 0xF_00F3;
 const AFTER_START: u32 = 0x101;
 const AFTER_POWER_ON: u32 = 0x102;
 const AFTER_RESET: u32 = 0x10B;
+/// See docs/hardware/umd.md#authentication
+const BEFORE_CHECK: [u32; 3] = [0x103, 0x104, 0x105];
+const CHECK_DISC: u32 = 0x108;
+const AFTER_CHECK: u32 = 0x109;
+
+/// The drive sends 8 sectors of 2064 bytes, and the memory gets 2048 bytes of each one.
+const CHECK_TRANSFER_SIZE: u32 = 8 * 2064;
+const CHECK_SIZE: usize = 8 * 2048;
 
 const COMMAND_END: u32 = 1;
 const INTERRUPT_LINE: u64 = 1 << 6;
@@ -42,12 +61,15 @@ pub struct Umd {
     setting: u32,
     /// Pairs of an address and a length.
     buffers: [u32; BUFFER_REGISTERS],
+    /// The size of the data from the drive.
+    size: u32,
+    drive: Rc<RefCell<AtaDrive>>,
     warnings: Warnings,
 }
 
-/// All registers are 0 at the start.
-impl Default for Umd {
-    fn default() -> Self {
+impl Umd {
+    /// All registers are 0 at the start.
+    pub fn new(drive: Rc<RefCell<AtaDrive>>) -> Self {
         Self {
             reset: 0,
             command: 0,
@@ -55,21 +77,59 @@ impl Default for Umd {
             enabled: 0,
             setting: 0,
             buffers: [0; BUFFER_REGISTERS],
+            size: 0,
+            drive,
             warnings: Warnings::new(DEVICE),
         }
     }
-}
 
-impl Umd {
     /// The driver waits for the end of the first two commands, but not of the last one.
-    fn start(&mut self, command: u32) -> Result<(), Fault> {
+    fn start(&mut self, command: u32, memory: &mut Memory) -> Result<(), Fault> {
+        let mut warning = "did no work for command";
         match command {
-            AFTER_START | AFTER_POWER_ON => self.interrupts |= COMMAND_END,
+            AFTER_START | AFTER_POWER_ON | AFTER_CHECK => self.interrupts |= COMMAND_END,
+            _ if BEFORE_CHECK.contains(&command) => self.interrupts |= COMMAND_END,
+            CHECK_DISC => {
+                self.check_disc(memory)?;
+                self.interrupts |= COMMAND_END;
+                warning = "invented the data of command";
+            }
             AFTER_RESET => {}
             _ => return Err(unsupported("the command", command)),
         }
         self.command = command;
-        self.warnings.add("did no work for command", command);
+        self.warnings.add(warning, command);
+        Ok(())
+    }
+
+    fn check_disc(&mut self, memory: &mut Memory) -> Result<(), Fault> {
+        if self.size != CHECK_TRANSFER_SIZE {
+            return Err(unsupported("the size of the data", self.size));
+        }
+        let regions = self.drive.borrow_mut().send_disc_check();
+        let regions = regions.ok_or(unsupported(
+            "the command without data from the drive",
+            CHECK_DISC,
+        ))?;
+        self.write_output(&check_data(&regions), memory)
+    }
+
+    /// Fills the output buffers in sequence. Together they must have the size of the data.
+    fn write_output(&self, mut data: &[u8], memory: &mut Memory) -> Result<(), Fault> {
+        let (buffers, _) = self.buffers[..OUTPUT_REGISTERS].as_chunks();
+        let size = buffers
+            .iter()
+            .fold(0, |size: u32, [_, length]| size.saturating_add(*length));
+        if size as usize != data.len() {
+            return Err(unsupported("the size of the buffers", size));
+        }
+        for &[at, length] in buffers.iter().filter(|[_, length]| *length != 0) {
+            let (part, rest) = data.split_at(length as usize);
+            memory
+                .slice_mut(PhysAddr(at), part.len())?
+                .copy_from_slice(part);
+            data = rest;
+        }
         Ok(())
     }
 
@@ -90,24 +150,30 @@ impl Device for Umd {
             RESET => Ok(self.reset),
             COMMAND => Ok(self.command),
             // No command is active, and no command has an error.
-            MODE | STATE | ERROR => Ok(0),
+            CANCEL | MODE | STATE | ERROR => Ok(0),
             INTERRUPTS => Ok(self.interrupts),
             // The driver writes the value back with one more bit.
             CLEAR | DISABLE => Ok(0),
             ENABLE => Ok(self.enabled),
             SETTING => Ok(self.setting),
+            SIZE => Ok(self.size),
             _ => self.buffer(offset).copied(),
         }
     }
 
-    fn write(&mut self, offset: u32, value: u32, _: &mut Memory) -> Result<(), Fault> {
+    fn write(&mut self, offset: u32, value: u32, memory: &mut Memory) -> Result<(), Fault> {
         match offset {
             RESET => self.reset = known(value, RESET_BITS)?,
-            COMMAND => self.start(value)?,
+            COMMAND => self.start(value, memory)?,
             CLEAR => self.interrupts &= !known(value, INTERRUPT_BITS)?,
             ENABLE => self.enabled |= known(value, INTERRUPT_BITS)?,
             DISABLE => self.enabled &= !known(value, INTERRUPT_BITS)?,
             SETTING => self.setting = known(value, SETTING_BITS)?,
+            SIZE => self.size = value,
+            // The drive is always connected.
+            CONNECT => {
+                known(value, CONNECT_BITS)?;
+            }
             _ => *self.buffer(offset)? = value,
         }
         Ok(())
@@ -124,6 +190,22 @@ impl Device for Umd {
             INTERRUPT_LINE
         }
     }
+}
+
+/// See docs/hardware/umd.md#authentication
+fn check_data(regions: &[Region]) -> Vec<u8> {
+    const COUNT: usize = 0x0C;
+    const ENTRIES: usize = 0x28;
+    const ENTRY_SIZE: usize = 24;
+    let mut data = vec![0; CHECK_SIZE];
+    let count = regions.len() as u32;
+    data[COUNT..][..4].copy_from_slice(&count.to_le_bytes());
+    let (entries, _) = data[ENTRIES..].as_chunks_mut::<ENTRY_SIZE>();
+    for (entry, region) in entries.iter_mut().zip(regions) {
+        entry[..4].copy_from_slice(&region.code.to_le_bytes());
+        entry[4..8].copy_from_slice(&region.flags.to_le_bytes());
+    }
+    data
 }
 
 fn known(value: u32, bits: u32) -> Result<u32, Fault> {

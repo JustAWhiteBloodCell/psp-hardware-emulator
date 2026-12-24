@@ -17,7 +17,7 @@ All addresses are physical.
 | `0x00` | Unknown | R | The driver has a function that reads it. The start does not use it |
 | `0x08` | Reset | R/W | If it is 0, the driver writes 1 to bit 0. The name is a `guess` |
 | `0x10` | Command | R/W | Bits 0 to 3 are the command, from 1 to 12. Bit 8 is 1 in each write, and probably starts the command |
-| `0x14` | Cancel | R/W | The driver writes 1 to bit 0 to stop a command, and then waits until the register is 0 |
+| `0x14` | Cancel | R/W | The driver writes 1 to bit 0 to stop an active command, and then waits until the register is 0. It also reads it when no command is active |
 | `0x18` | Mode | R/W | If bits 0 to 8 are `0x111`, the driver uses a second mode. If bit 4 is 0, it uses the usual mode |
 | `0x1C` | State | R | Bit 0 is 1 while a command is active. If the register is not 0 at the start, the driver does not send command 11 |
 | `0x20` | Active interrupts | R | See [Interrupts](#interrupts) |
@@ -247,9 +247,11 @@ The modules are `umd.rs`, `ata.rs` and `ata_drive.rs` in `crates/psp-core/src/`.
 - There is no disc, so GPIO pin 26 is always 0.
 - Pin 24 is 1 while syscon gives power to Lepton. On a console, the chip probably needs some time first. This is a `guess`.
 - The commands 1 and 2 end immediately with no error and with bit 0 of `0x20`. Command 11 gives no interrupt. These results are a `guess`.
-- The three commands do no work, so the output buffers do not change. Each of these commands gives a warning, which the program shows at the end.
+- The commands 3, 4, 5 and 9 also end immediately with no error and with bit 0 of `0x20`. This is a `guess`.
+- Command 8 writes the number of regions and the regions of the disc to the output buffers. All other bytes are 0. This is a `guess` and gives a warning. The command also ends the packet `0xF1`. If that packet did not come before, or a size is different, it is a fault.
+- The commands 1 to 5, 9 and 11 do no work, so the output buffers do not change. Each of these commands gives a warning, which the program shows at the end.
 - All other commands are faults.
-- The mode and the state are always 0. This is a `guess`.
+- The cancel register, the mode and the state are always 0. A command is never active when the driver reads them, so a write to the cancel register is a fault. This is a `guess`.
 - `0x24` and `0x2C` read as 0. This is a `guess`.
 - Each register is 0 at the start. This is a `guess`.
 - The drive has its signature and is never busy. Before the first packet, all its status bits are 0. This is a `guess`, because a usual drive also shows that it is ready.
@@ -264,7 +266,7 @@ The modules are `umd.rs`, `ata.rs` and `ata_drive.rs` in `crates/psp-core/src/`.
 - Each other packet, and each other value in a register, is a fault.
 - A write of an unknown bit is a fault. For the ATA controller, each value that is not on this page is a fault.
 
-The drive cannot use a disc yet. It needs the packets, the commands and the pin of the sections above. The owner decided that the drive accepts each disc image as genuine, and that a setting makes the drive refuse it. That a console accepts such a disc is a `guess`.
+The program cannot insert a disc yet. It needs the packet READ(10), command 10 and the pin of the sections above. The owner decided that the drive accepts each disc image as genuine, and that a setting makes the drive refuse it. That a console accepts such a disc is a `guess`.
 
 ## Open questions
 
