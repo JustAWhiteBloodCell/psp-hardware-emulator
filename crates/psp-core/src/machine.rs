@@ -1,34 +1,101 @@
+//! All parts of a PSP-1000. See docs/design.md.
+
 use crate::{
+    address::PhysAddr,
     bus::Bus,
+    clock::Clock,
     cpu::{Cpu, Stop},
     fault::Fault,
-    kirk::keys::Keys,
+    gpio::Gpio,
+    graphics_memory::GraphicsMemory,
+    interrupt_controller::InterruptController,
+    kirk::{Kirk, keys::Keys},
+    lcd_controller::LcdController,
     memory::{BOOT_ROM_SIZE, Memory},
-    nand::NandImage,
+    nand::{self, NandImage},
+    scanout::Scanout,
+    system_registers::SystemRegisters,
+    system_timers::SystemTimers,
 };
+use std::{cell::RefCell, rc::Rc};
+
+/// Not verified on our console. See docs/hardware/sysreg.md#memory-size-and-version
+const CHIP_VERSION: u8 = 0;
+/// Pin 4 is 0, so the boot ROM uses the NAND. See docs/hardware/gpio.md#pins
+const GPIO_INPUTS: u32 = 0;
+/// Each run gives the same result. See docs/hardware/kirk.md#emulation
+const RANDOM_SEED: [u8; 32] = [0; 32];
 
 pub struct Machine {
     pub cpu: Cpu,
     pub bus: Bus,
+    system_registers: Rc<RefCell<SystemRegisters>>,
+    interrupt_controller: Rc<RefCell<InterruptController>>,
+    scanout: Rc<RefCell<Scanout>>,
 }
 
 impl Machine {
-    pub fn new(boot_rom: [u8; BOOT_ROM_SIZE], _: NandImage, _: Keys) -> Self {
-        Self {
+    pub fn new(boot_rom: [u8; BOOT_ROM_SIZE], nand: NandImage, keys: Keys) -> Self {
+        let mut machine = Self {
             cpu: Cpu::new(),
             bus: Bus::new(Memory::new(boot_rom)),
-        }
+            system_registers: shared(SystemRegisters::new(CHIP_VERSION)),
+            interrupt_controller: shared(InterruptController::default()),
+            scanout: shared(Scanout::default()),
+        };
+        machine.attach_devices(keys);
+        nand::attach(nand, &mut machine.bus);
+        machine
     }
 
+    fn attach_devices(&mut self, keys: Keys) {
+        let bus = &mut self.bus;
+        let registers = Box::new(self.system_registers.clone());
+        bus.attach(PhysAddr(0x1C10_0000), 0x100, registers);
+        let interrupts = Box::new(self.interrupt_controller.clone());
+        bus.attach(PhysAddr(0x1C30_0000), 0x30, interrupts);
+        let timers = Box::new(SystemTimers::default());
+        bus.attach(PhysAddr(0x1C50_0000), 0x140, timers);
+        bus.attach(PhysAddr(0x1C60_0000), 0x14, Box::new(Clock::default()));
+        let scanout = Box::new(self.scanout.clone());
+        bus.attach(PhysAddr(0x1C80_0100), 0x14, scanout);
+        bus.attach(PhysAddr(0x1D50_0000), 0x100, Box::new(GraphicsMemory));
+        let kirk = Box::new(Kirk::new(keys, RANDOM_SEED));
+        bus.attach(PhysAddr(0x1DE0_0000), 0x54, kirk);
+        let lcd = Box::new(LcdController::default());
+        bus.attach(PhysAddr(0x1E14_0000), 0x74, lcd);
+        let gpio = Box::new(Gpio::new(GPIO_INPUTS));
+        bus.attach(PhysAddr(0x1E24_0000), 0x44, gpio);
+    }
+
+    /// Runs one instruction, and then moves the time of all devices forward.
     pub fn step(&mut self) -> Result<(), Stop> {
+        self.cpu.set_interrupt(self.is_interrupt_active());
+        self.cpu.step(&mut self.bus)?;
+        self.bus.advance(1);
+        let lines = self.bus.interrupts();
+        self.interrupt_controller.borrow_mut().set_lines(lines);
+        if self.system_registers.borrow_mut().take_cpu_reset() {
+            self.bus.memory.hide_boot_rom();
+            self.cpu.reset();
+        }
         Ok(())
     }
 
+    /// The signal from the interrupt controller to the CPU.
     pub fn is_interrupt_active(&self) -> bool {
-        false
+        self.interrupt_controller.borrow().is_active()
     }
 
+    /// The picture as RGB bytes, or nothing if the scanout is off.
     pub fn picture(&self) -> Result<Option<Vec<u8>>, Fault> {
-        Ok(None)
+        let framebuffer = self.scanout.borrow().framebuffer();
+        framebuffer
+            .map(|framebuffer| framebuffer.rgb(&self.bus.memory))
+            .transpose()
     }
+}
+
+fn shared<T>(device: T) -> Rc<RefCell<T>> {
+    Rc::new(RefCell::new(device))
 }
