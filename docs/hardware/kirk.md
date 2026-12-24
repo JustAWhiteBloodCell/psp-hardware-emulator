@@ -123,7 +123,7 @@ To verify this, write different masks on a console, and read the two registers a
 | 15 | Set the seed of the random number generator | No |
 | 16 | Make an ECDSA signature | Yes |
 | 17 | Examine an ECDSA signature | No |
-| 18 | Examine a certificate of this console | No |
+| 18 | Examine a certificate of this console. See [Data layout of command 18](#data-layout-of-command-18) | No |
 
 Any other number gives the result `0xD`. `documented` [4]
 
@@ -266,6 +266,19 @@ The input and the output have the same layout of `0x1C` bytes.
 5. The output is the new counter and the seed that is in the generator at that time.
 
 All steps are `documented` [4]. The generator changes its seed when it runs. `inferred` from the self-test in [4] Thus the output seed is not only the XOR value of step 3. No source gives the algorithm of the generator.
+
+### Data layout of command 18
+
+This command examines a certificate of the ID storage. It does not use ECDSA and has no public key. It has no output.
+
+| Offset | Size | Contents | Evidence |
+|---|---|---|---|
+| `0x00` | `0xA8` | The certificate data | `documented` [4] |
+| `0xA8` | `0x10` | CMAC of the certificate data | `documented` [4] |
+
+The CMAC uses AES-128 and a key of this console. KIRK makes this key from three values in its hardware, which are different for each console. `documented` [4] If the CMAC is correct, the result is 0. If not, the result is 5. `documented` [4]
+
+Thus a console accepts only a certificate that was made for it. `inferred` from [4] An emulator needs the three hardware values of that console, or the key that comes from them. These values identify the console, so do not commit them.
 
 ### Result codes
 
