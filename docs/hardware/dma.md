@@ -23,6 +23,8 @@ Bit 4 is this channel in each register. This is `inferred`: the driver connects 
 | `0x1C800014` | End, without the mask of the channel | R |
 | `0x1C800018` | Error, without the mask of the channel | R |
 
+The driver of the PSP uses all of them. Interrupt 21 is active while an end or an error is not cleared.
+
 ### Channel
 
 | Address | Name | Function |
@@ -54,6 +56,10 @@ A descriptor has four words: source, destination, next and control. After each p
 3. It waits for interrupt 21. Only the last descriptor has bit 31.
 4. The handler reads the bit in `0x1C800004` and clears it.
 
+### Addresses
+
+The driver removes bits 28 to 31 of the source and of the destination. Then it sets bit 30 if bit 31 of the original address was 0. Thus bit 30 marks an address of a user program. `inferred` from `dmacplus.prx` 1.50. It probably makes the memory protection use the permissions of user programs, which is a `guess`. The driver does not set this bit in the address of a descriptor.
+
 A size of less than 257 bytes does not use the channel. The CPU copies it.
 
 ## Emulation
@@ -63,6 +69,7 @@ The module is `crates/psp-core/src/dma_copy.rs`.
 - The full list is complete immediately after the start. The time on a console is unknown.
 - After the copy, the start bit is 0, the number of units is 0 and the addresses are after the data. This is a `guess`.
 - The burst size has no effect.
+- Bit 30 of the source and of the destination has no effect. The channel does not examine the [memory protection](memory-protection.md).
 - These are faults: a bus bit, a protection bit, a constant address, two different units, a unit larger than 16 bytes, an address that is not aligned to its unit, a next address that is not aligned to 4, and a configuration that is not `0xC001` or 0.
 - A list with more than 65,536 descriptors is a fault, because a list can have no end.
 - An access to an address with no memory is a fault. The error bits are thus always 0.

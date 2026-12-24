@@ -11,6 +11,7 @@ use crate::{
     color_conversion::ColorConversion,
     cpu::{Cpu, Stop},
     display_timer::DisplayTimer,
+    dma_copy,
     fault::Fault,
     gpio::Gpio,
     graphics_engine::GraphicsEngine,
@@ -106,6 +107,9 @@ impl Machine {
         bus.attach(PhysAddr(0x1C80_0100), 0x14, scanout);
         let conversion = Box::new(ColorConversion::default());
         bus.attach(PhysAddr(0x1C80_0150), 0x14, conversion);
+        let (copy, interrupts) = dma_copy::new();
+        bus.attach(PhysAddr(0x1C80_0000), 0x1C, Box::new(interrupts));
+        bus.attach(PhysAddr(0x1C80_01C0), 0x14, Box::new(copy));
         let graphics_engine = Box::new(graphics_engine);
         bus.attach(PhysAddr(0x1D40_0000), 0x1000, graphics_engine);
         bus.attach(

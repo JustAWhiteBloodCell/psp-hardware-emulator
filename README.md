@@ -33,6 +33,7 @@ The project is new. It has a CPU and the first devices. It runs the first part o
 - [docs/hardware/interrupts.md](docs/hardware/interrupts.md): the interrupt controller
 - [docs/hardware/timers.md](docs/hardware/timers.md): the kernel clock and the system timers
 - [docs/hardware/display.md](docs/hardware/display.md): the framebuffer and the LCD timing
+- [docs/hardware/dma.md](docs/hardware/dma.md): the DMA channel that copies memory
 - [docs/hardware/cpu.md](docs/hardware/cpu.md): the CPU, its instructions and exceptions
 
 This repo contains no firmware and no keys. You supply your own files. See [firmware/README.md](firmware/README.md).

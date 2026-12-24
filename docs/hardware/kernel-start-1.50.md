@@ -106,27 +106,14 @@ We continued the run in a temporary copy with more invented answers. The kernel 
 |---|---|---|
 | System registers `0x80` and `0x74` | `0x1C100080` | It kept the values |
 | Memory Stick controller. Its registers have 16 bits | `0x1D20003C`, then `0x1D200004` | It kept the values. There was no Memory Stick |
-| Two reads of the ATA controller and the drive | `0x1D70000E` with 8 bits, `0x1D600000` | It gave 0 |
+| Two reads of the ATA controller and the drive | `0x1D70000E` with 8 bits, `0x1D600000` | It gave 0. For `0x1D600000` this was wrong, and the start of `umdman` failed. See [umd.md](umd.md#ata-controller) |
 | Command `0xF7` of the graphics engine with the argument 0. The first list of the VSH writes 0 to all commands from `0xF0` to `0xF9` | The first list | It ignored the command. If the list stops there, the thread `SCE_VSH_GRAPHICS` waits forever |
 | A clear of the depth | The first draw | It did not clear the depth |
-| A DMA channel of DMACplus that copies memory. See the next table | `0x1C8001C0` | It copied the data and sent interrupt 21 |
+| A DMA channel of DMACplus that copies memory. See [dma.md](dma.md) | `0x1C8001C0` | It copied the data and sent interrupt 21 |
 | Commands `0x05` and `0x06`, Bezier and spline patches | | It ignored them. Thus the picture is possibly black |
 | Command `0xFF` | | It ignored it |
 | Audio: samples in the queue, and the start of the channels | `0x1E000060`, `0x1E000004` | It ignored them |
 | A DMA controller for the audio samples | `0x1C900030` | It kept the values |
-
-The registers of the DMA channel are `inferred` from `dmacplus.prx` 1.50 and from the values in the run:
-
-| Address | Function |
-|---|---|
-| `0x1C800004` | Bit N is 1 when channel N finished. The number 4 for this channel is a `guess` |
-| `0x1C800008` | 1 clears the bit of `0x1C800004` |
-| `0x1C80000C`, `0x1C800010` | The same two registers for errors |
-| `0x1C8001C0` | Source |
-| `0x1C8001C4` | Destination |
-| `0x1C8001C8` | The physical address of the next descriptor, or 0 |
-| `0x1C8001CC` | Control. Bits 0 to 11 are the number of units. Bits 18 to 20 are the size of a unit. This is a `guess` from the format of the PL080 |
-| `0x1C8001D0` | Bit 0 starts the copy. The driver writes `0xC001` |
 
 The accesses to the DMA controller at `0x1C900000` agree with the registers of the PL080. This is a `guess`.
 
@@ -224,7 +211,7 @@ The run used these answers. None of them is evidence for a value in a console. T
 
 ## Open questions
 
-- **What does the kernel need after `umdman`?** In the first run, a thread of `umdman` waited forever for interrupt 6. With the [UMD controller](umd.md), the kernel continues to `mscm`, the driver of the Memory Stick. With the [Memory Stick controller](memory-stick.md), it continues until `umdman` uses the ATA drive. With the signature of that drive, the two images continue in different ways. An image with an ID storage stops at a packet for the drive. See [umd.md](umd.md#start). An image with no ID storage gets to the VSH and draws. If the renderer accepts these draws, the next stop is the DMA channel at `0x1C8001C0`.
+- **What does the kernel need after `umdman`?** In the first run, a thread of `umdman` waited forever for interrupt 6. With the [UMD controller](umd.md), the kernel continues to `mscm`, the driver of the Memory Stick. With the [Memory Stick controller](memory-stick.md), it continues until `umdman` uses the ATA drive. With the signature of that drive, the two images continue in different ways. An image with an ID storage stops at a packet for the drive. See [umd.md](umd.md#start). An image with no ID storage gets to the VSH and draws. If the renderer accepts these draws, it then uses the [DMA copy channel](dma.md), and stops at the graphics engine command `0x05`, which draws a curved patch.
 - **Can the kernel start without the second CPU?** `mebooter` waits for it, and `me_wrapper` sends it commands. The answer decides when we must emulate it.
 
 ## Sources
