@@ -45,19 +45,19 @@ Do not put the files in git.
 
 ## Firmware that can start the program
 
-We did not start the program on a console. These facts are from the sources.
+We did not start the program on a console.
 
-| Firmware | File | Source |
+| Firmware | File | Evidence |
 |---|---|---|
-| 6.60 and 6.61 with PRO | `EBOOT.PBP` | [Infinity](https://github.com/DaveeFTW/Infinity) supports PRO on 6.60 and 6.61. `documented`. That the PRX format operates there is `inferred` from the next line |
-| 3.x OE | `EBOOT.PBP` | The [manual of PSPLINK](https://github.com/pspdev/psplinkusb/blob/master/psplink_manual.pdf) says that 3.x OE only supports PRX files. `documented` |
-| 6.61 with ARK-4 | `EBOOT.PBP` | The [ARK-4 README](https://github.com/PSP-Archive/ARK-4) says that it supports homebrew. `documented` |
-| 1.50 with no changes | The two folders of `kxploit` | The kxploit method needs [two folders](https://playstationdev.wiki/pspdevwiki/Homebrew). `documented`, but we read this only through a search result |
-| PSPLINK | `vfpu_record.prx` | [pspdev, Debugging](https://pspdev.github.io/debugging.html). `documented` |
+| 6.60 and 6.61 with PRO | `EBOOT.PBP` | `inferred`. The README of [Infinity](https://github.com/DaveeFTW/Infinity) says that PRO operates on 6.60 and 6.61. It does not tell which programs PRO starts. For the PRX format, see 3.x OE |
+| 3.x OE | `EBOOT.PBP` | `documented`. The [manual of PSPLINK](https://github.com/pspdev/psplinkusb/blob/master/psplink_manual.odt) says that 3.x OE only supports PRX files |
+| 6.61 with ARK-4 | `EBOOT.PBP` | `inferred`. The [ARK-4 README](https://github.com/PSP-Archive/ARK-4) says that it supports homebrew. It does not tell the format |
+| 1.50 with no changes | The two folders of `kxploit` | `guess`. [build.mak](https://github.com/pspdev/pspsdk/blob/master/src/base/build.mak) of pspsdk makes these two folders, but it does not tell which firmware starts them |
+| PSPLINK | `vfpu_record.prx` | `documented` in [pspdev, Debugging](https://pspdev.github.io/debugging.html) |
 
 Official firmware from 2.00 needs a signed program, and we do not make one. `guess`
 
-The program uses only 12 functions of the firmware, for the screen, the buttons, the files, the threads and the sleep mode. It does not use the C library of pspdev, because that library needs functions that firmware 1.50 does not have.
+The program uses only 12 functions of the firmware, for the screen, the buttons, the files, the threads and the sleep mode. The modules of firmware 1.50 contain the numbers of all 12. `inferred` from these modules. The C library of pspdev also needs the function `sceKernelCreateLwMutex`, and no module of 1.50 contains its number. Thus the program does not use that library.
 
 ## Build
 
