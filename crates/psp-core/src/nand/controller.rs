@@ -26,7 +26,7 @@ const PAGE_SHIFT: u32 = 10;
 
 const DMA_START: u32 = 1 << 0;
 const DMA_READ_PAGE_AND_SPARE: u32 = 0x300;
-const TRANSFER_END: u32 = 1 << 0;
+const TRANSFER_END: u32 = 1 << 1;
 const INTERRUPT_LINE: u64 = 1 << 20;
 
 /// The IPL and the driver of 1.50 write this value. Its function is not known.
@@ -50,7 +50,7 @@ pub struct Controller {
     serial_data: VecDeque<u32>,
     dma_page: u32,
     dma_control: u32,
-    interrupt_stops: u32,
+    interrupt_enable: u32,
     interrupt_events: u32,
     unknown_200: u32,
 }
@@ -66,7 +66,7 @@ impl Controller {
             serial_data: VecDeque::new(),
             dma_page: 0,
             dma_control: 0,
-            interrupt_stops: 0b11,
+            interrupt_enable: 0,
             interrupt_events: 0,
             unknown_200: 0,
         }
@@ -107,8 +107,8 @@ impl Controller {
     }
 
     fn set_interrupt(&mut self, value: u32) {
-        self.interrupt_stops = value & 0b11;
-        self.interrupt_events &= !(value >> 8);
+        self.interrupt_enable = value >> 8;
+        self.interrupt_events &= !value;
     }
 }
 
@@ -121,7 +121,7 @@ impl Device for Controller {
             DMA_CONTROL => Ok(self.dma_control),
             // We do not examine the page ECC. See docs/hardware/nand.md#what-we-do-not-emulate
             DMA_STATUS => Ok(0),
-            INTERRUPT => Ok(self.interrupt_events << 8 | self.interrupt_stops),
+            INTERRUPT => Ok(self.interrupt_enable << 8 | self.interrupt_events),
             UNKNOWN_200 => Ok(self.unknown_200),
             SERIAL_DATA => self
                 .serial_data
@@ -153,7 +153,7 @@ impl Device for Controller {
     }
 
     fn interrupts(&self) -> u64 {
-        if self.interrupt_events & !self.interrupt_stops != 0 {
+        if self.interrupt_events & self.interrupt_enable != 0 {
             INTERRUPT_LINE
         } else {
             0

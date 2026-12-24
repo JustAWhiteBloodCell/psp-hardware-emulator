@@ -127,22 +127,24 @@ After an erase, the driver sends `0x70`. Bit 0 of the answer must be 0 and bit 7
 
 ### Interrupt
 
-The controller uses interrupt 20. `documented` [1] No source gives the function of the bits in its register. This table is a `guess`, but it agrees with the two drivers:
+The controller uses interrupt 20. `documented` [1] No source gives the function of the bits in its register. This table is `inferred` from the 1.50 IPL, part 3:
 
 | Bits | Function |
 |---|---|
-| 0 | 1 stops the interrupt for the end of a DMA transfer |
-| 1 | 1 stops the interrupt for the change from busy to ready |
-| 8 | 1 shows the end of a DMA transfer. Write 1 to clear it |
-| 9 | 1 shows the change from busy to ready. Write 1 to clear it |
+| 0 | 1 shows the change from busy to ready. Write 1 to clear it |
+| 1 | 1 shows the end of a DMA transfer. Write 1 to clear it |
+| 8 | 1 enables the interrupt for the change to ready |
+| 9 | 1 enables the interrupt for the end of a DMA transfer |
 
-These steps of the drivers are the reason for the table:
+These steps are the reason for the table:
 
-- At the start, the driver writes `0x303`. `documented` [3] This stops the two interrupts and clears old events.
-- Before a transfer, it clears bits 0, 1 and 8 of the value that it read. `inferred` from [2] and [3] This permits the interrupts.
-- The interrupt handler writes 1 to bits 8 and 9. `inferred` from [2] and [3] This clears the events.
-- If the chip becomes ready before the driver waits, the driver writes 1 to bits 1 and 9. `inferred` from [2] and [3] The interrupt is then not necessary.
-- The driver of [3] can also wait without an interrupt. It waits until the two bits of a pair are 1. `inferred` from [3]
+- At the start, the driver writes `0x303`. `documented` [3] This clears the old events and enables the two interrupts.
+- If the chip is busy before a transfer, the IPL clears bits 0, 1 and 9 of the value that it read. This keeps the events and enables only the change to ready. If the chip becomes ready before the wait, the IPL writes 1 to bits 1 and 9.
+- Before a transfer, it clears bits 0, 1 and 8 of the value that it read. This enables only the end of the transfer.
+- The IPL can wait without an interrupt. It then waits until the two bits of a pair are 1, for example bits 1 and 9.
+- The interrupt handler writes 1 to the low bit of each pair where the two bits are 1, and writes 1 to bits 8 and 9. This clears only the events that it handles.
+
+An earlier version of this page had the opposite `guess`: the low bits stopped the interrupts, and the high bits showed the events. With that guess, the wait of the IPL never ends.
 
 To verify this, read the register during a transfer on a console, and then write each bit separately.
 
@@ -232,7 +234,7 @@ The device uses these values, which a console can disprove:
 - The chip ID is `0xEC`, `0x75`. It is one of the known IDs for 2048 blocks.
 - `0x1FF00800` gives the ECC from the dump, as uOFW uses it.
 - Command `0x70` always gives `0x80`, which means that there is no error.
-- After power-on, the control register is 0, writes are not permitted and the two interrupts are stopped. This is a `guess`.
+- After power-on, the control register is 0, writes are not permitted and the two interrupts are not enabled. This is a `guess`.
 
 ## Open questions
 
