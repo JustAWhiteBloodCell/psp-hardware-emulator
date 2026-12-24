@@ -297,7 +297,7 @@ These instructions have only a form for single values. Other sizes stop the mach
 
 - `vsbn` keeps zero, infinity and NaN. `documented` [1] and [2] `vsbz` keeps zero and NaN. `documented` [2]
 - `vlgb` of zero, a denormal, infinity or a NaN stops the machine. We have no recorded result.
-- `vwbn` moves the significand, with its hidden bit, by the difference between the two exponents. It moves to the left if the old exponent is larger or equal, and to the right if not. The console uses only the low 4 bits of the difference. `documented` [2], and the results in [1] agree. If the old exponent is 0 or 255, the result is the bits of S or the new exponent. `documented` [1]
+- `vwbn` moves the significand, with its hidden bit, by the difference between the two exponents. It moves to the left if the old exponent is larger or equal, and to the right if not. The console uses only the low 4 bits of the difference. `documented` [2], and the results in [1] agree. If the old exponent is 0 or 255, the result is a bitwise OR of S and the new exponent. `documented` [1]
 
 ## Random numbers
 
