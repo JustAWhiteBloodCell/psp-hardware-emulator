@@ -20,7 +20,7 @@ mod vector;
 pub use instruction::Instruction;
 pub use stop::{Exception, Stop, StopCause};
 
-use crate::{access::Access, address::VirtAddr, fpu::Fpu, vfpu::Vfpu};
+use crate::{access::Access, address::VirtAddr, fpu::Fpu, processor::Processor, vfpu::Vfpu};
 use control::Control;
 use cop0::Cop0;
 use names::opcode;
@@ -30,6 +30,7 @@ use stop::Trap;
 const RESET_VECTOR: VirtAddr = VirtAddr(0xBFC0_0000);
 
 pub struct Cpu {
+    processor: Processor,
     registers: Registers,
     pc: VirtAddr,
     /// What the last instruction decided about the instruction at `pc`.
@@ -43,15 +44,10 @@ pub struct Cpu {
     vfpu: Vfpu,
 }
 
-impl Default for Cpu {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
 impl Cpu {
-    pub fn new() -> Self {
+    pub fn new(processor: Processor) -> Self {
         Self {
+            processor,
             registers: Registers::default(),
             pc: RESET_VECTOR,
             slot: Control::Next,
@@ -64,7 +60,7 @@ impl Cpu {
     }
 
     pub fn reset(&mut self) {
-        *self = Self::new();
+        *self = Self::new(self.processor);
     }
 
     pub fn pc(&self) -> VirtAddr {
@@ -127,7 +123,11 @@ impl Cpu {
     }
 
     fn stop(&self, cause: StopCause) -> Stop {
-        Stop { pc: self.pc, cause }
+        Stop {
+            processor: self.processor,
+            pc: self.pc,
+            cause,
+        }
     }
 
     fn run_instruction(&mut self, bus: &mut impl Access) -> Result<Control, Trap> {

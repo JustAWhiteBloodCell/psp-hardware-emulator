@@ -11,6 +11,7 @@ mod floating_point;
 mod interrupts;
 mod loads;
 mod machine;
+mod media_engine;
 mod multiply;
 mod stops;
 mod vector;

@@ -1,11 +1,12 @@
 use std::fmt;
 
 use super::Instruction;
-use crate::{address::VirtAddr, fault::Fault};
+use crate::{address::VirtAddr, fault::Fault, processor::Processor};
 
 /// The CPU cannot continue. `pc` is the address of the instruction.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Stop {
+    pub processor: Processor,
     pub pc: VirtAddr,
     pub cause: StopCause,
 }

@@ -1,6 +1,7 @@
 use psp_core::{
     address::VirtAddr,
     cpu::{Cpu, Instruction, StopCause},
+    processor::Processor,
 };
 
 use crate::{
@@ -10,7 +11,7 @@ use crate::{
 
 #[test]
 fn the_cpu_starts_at_the_reset_vector() {
-    let mut cpu = Cpu::new();
+    let mut cpu = Cpu::new(Processor::Main);
     assert_eq!(cpu.pc(), VirtAddr(0xBFC0_0000));
     cpu.set_pc(VirtAddr(CODE));
     cpu.reset();

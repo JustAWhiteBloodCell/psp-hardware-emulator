@@ -5,6 +5,7 @@ use psp_core::{
     bus::Bus,
     cpu::{Cpu, StopCause},
     memory::Memory,
+    processor::Processor,
 };
 
 /// The programs of the tests start here.
@@ -23,8 +24,12 @@ pub struct Machine {
 
 impl Machine {
     pub fn new(program: &[u32]) -> Self {
+        Self::for_processor(Processor::Main, program)
+    }
+
+    pub fn for_processor(processor: Processor, program: &[u32]) -> Self {
         let mut machine = Self {
-            cpu: Cpu::new(),
+            cpu: Cpu::new(processor),
             bus: Bus::new(Memory::new([0; 0x1000])),
         };
         for (address, &word) in (CODE..).step_by(4).zip(program) {

@@ -21,6 +21,7 @@ use crate::{
     memory_controller::MemoryController,
     memory_protection::MemoryProtection,
     nand::{self, NandImage},
+    processor::Processor,
     pwm::Pwm,
     scanout::Scanout,
     syscon::{self, Syscon},
@@ -57,7 +58,7 @@ pub struct Machine {
 impl Machine {
     pub fn new(boot_rom: [u8; BOOT_ROM_SIZE], nand: NandImage, keys: Keys) -> Self {
         let mut machine = Self {
-            cpu: Cpu::new(),
+            cpu: Cpu::new(Processor::Main),
             bus: Bus::new(Memory::new(boot_rom)),
             system_registers: shared(SystemRegisters::new(CHIP_VERSION)),
             interrupt_controller: shared(InterruptController::default()),
