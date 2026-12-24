@@ -6,6 +6,8 @@ These rules are for each person and each agent that works in this repo. This fil
 
 Make an accurate hardware emulator of the Sony PSP. It must start existing firmware with no changes to that firmware. The first target is the PSP-1001 with firmware 1.50. The other versions are 1.00, 2.71, 3.52, 5.50 and 6.61. See [docs/targets.md](docs/targets.md).
 
+The emulator must run official firmware and custom firmware. The first custom firmware is PRO on 6.61, and then ARK-4.
+
 **Phase: first screen.** The owner permitted Rust on 2026-12-24. Make the emulator start firmware 1.50 until it shows a picture. See [docs/design.md](docs/design.md). Change this line when the phase changes.
 
 ## The five habits
@@ -28,6 +30,7 @@ Make an accurate hardware emulator of the Sony PSP. It must start existing firmw
 ## Do not commit
 
 - Sony code or data. Examples are updaters, NAND dumps, boot ROM dumps and decrypted modules.
+- Games and files of custom firmware are also Sony code or data. Do not commit them.
 - Cryptographic keys, in code, tests or documents. This includes KIRK keys. Users supply keys in `firmware/keys.txt`.
 - Data that identifies one console. Examples are IDStorage, the MAC address and the fuse ID.
 
