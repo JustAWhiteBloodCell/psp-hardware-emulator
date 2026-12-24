@@ -86,7 +86,10 @@ impl Vfpu {
     pub(super) fn with_one_operand(&mut self, instruction: u32) -> Result<(), Unknown> {
         let prefixes = self.take_prefixes();
         match instruction >> 16 & 0x3FF {
-            VMOV => self.move_vector(instruction, prefixes),
+            VMOV => {
+                self.move_vector(instruction, prefixes);
+                Ok(())
+            }
             VABS | VNEG | VSAT0 | VSAT1 | VOCP | VSGN => {
                 self.change_each_lane(instruction, prefixes)
             }

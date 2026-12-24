@@ -75,7 +75,7 @@ If the constant bit is 1, the two lane bits and the bit from 8 to 11 select the 
 
 1/3 is `0x3EAAAAAB`, and 1/6 is `0x3E2AAAAB`. `documented` [2]
 
-A prefix can select a lane that a short vector does not have, for example `z` for a pair. For `vmov` we do not know the result, so the machine stops. For the others, see [Lanes outside the vector](#lanes-outside-the-vector).
+A prefix can select a lane that a short vector does not have, for example `z` for a pair. See [Lanes outside the vector](#lanes-outside-the-vector).
 
 ### Destination prefix
 
@@ -157,7 +157,7 @@ Some instructions replace a part of a prefix. The other part of the prefix of th
 
 ### Lanes outside the vector
 
-If a prefix selects a lane that a short vector does not have, the result of a calculation in this lane is 0. `documented` [1] for the instructions in the file `prefix_lanes`. It is `inferred` for the other instructions of the table in [Arithmetic](#arithmetic).
+If a prefix selects a lane that a short vector does not have, the result of this lane is 0. This is `verified` for `vmov.p` with the lanes `z` and `w`: PSP-1001, VFPU recorder. It is `documented` [1] for the instructions in the file `prefix_lanes`. It is `inferred` for the other instructions of the table in [Arithmetic](#arithmetic).
 
 The [dot product](#dot-product) always uses four lanes. For a short vector, the operands of the other lanes are 0, but a constant from a prefix has an effect. `documented` [1] If the prefix of such a lane selects a register of the vector and the product is not zero, the machine stops.
 
@@ -205,7 +205,7 @@ The assembler has only one size for `vdet`, `vcrsp` and `vqmul`. The console acc
 | `vzero`, `vone` | 0 or 1 in all lanes | `documented` [1] |
 | `vidt.q` | One line of the identity matrix. The line of the register number gives the lane that is 1 | `documented` [2] |
 | `vidt.p` | The same with bit 0 of the line | `inferred` from `vidt.q` |
-| `vcst` | A constant of the table in [2], with a number from 1 to 19. The others stop the machine | `documented` [2] |
+| `vcst` | A constant of the table in [2], with a number from 1 to 19. The numbers 0 and 20 to 31 give 0 | `documented` [2]. `verified` for 0, 1 and 19 to 31: PSP-1001, VFPU recorder |
 | `viim` | An integer with 16 bits and a sign | `documented` [2] |
 | `vfim` | A [half-precision number](#half-precision-numbers) | `documented` [1] |
 
@@ -296,7 +296,8 @@ These instructions have only a form for single values. Other sizes stop the mach
 | `vwbn` | Replaces the exponent of S with the 8 bits of the instruction, and moves the fraction | `documented` [2] |
 
 - `vsbn` keeps zero, infinity and NaN. `documented` [1] and [2] `vsbz` keeps zero, denormals and NaN with their sign, and infinity gives 1. `verified`: PSP-1001, VFPU recorder
-- `vlgb` of zero, a denormal, infinity or a NaN stops the machine. We have no recorded result.
+- `vlgb` of zero or a denormal is minus infinity, and infinity stays as it is. `verified`: PSP-1001, VFPU recorder
+- `vlgb` of a NaN keeps the sign, and moves the 7 low bits of the fraction to its 7 high bits. The other bits of the fraction become 0. Thus `0x7F800001` gives `0x7F810000`, `0xFFC00000` gives `0xFF800000`, and `0x7FFFFFFF` gives `0x7FFF0000`. These three results are `verified`: PSP-1001, VFPU recorder. The rule for all other NaN values is `inferred` from them.
 - `vwbn` moves the significand, with its hidden bit, by the difference between the two exponents. It moves to the left if the old exponent is larger or equal, and to the right if not. The console uses only the low 4 bits of the difference. `documented` [2], and the results in [1] agree. If the old exponent is 0 or 255, the result is a bitwise OR of S and the new exponent. `documented` [1]
 
 ## Random numbers
@@ -358,7 +359,6 @@ Each question needs a test program on a console. The [VFPU recorder](../../tools
 - What are the contents of the registers after a reset? Read them in the first instructions of an IPL.
 - Which bits of register 132 can a program write, and what is its function? Write `0xFFFFFFFF` and read it.
 - Which bits of register 131 exist? Write `0xFFFFFFFF` and read it.
-- What is the result of `vmov.p` with the lanes `z` and `w` in the prefix?
 - Which prefixes does `vmmov` use, and for which column?
 - Which value does `lvl.q` write to the FPU register on a PSP-1000? Use `mtc1` with a known value directly before it.
 - What do `lv.q` and `sv.q` do if bit 1 of the offset is 1?
@@ -367,8 +367,7 @@ Each question needs a test program on a console. The [VFPU recorder](../../tools
 - Which steps of `vcrsp` and `vqmul` use the prefixes S and T, and what is their fixed part?
 - Does `vadd` round in all cases as we do? Record the results for operands with a large difference between the exponents.
 - Do `vcmovt` and `vcmovf` use the prefixes T and D?
-- What does `vlgb` give for zero, a denormal, infinity and a NaN?
-- What does `vcst` give for the numbers 0 and 20 to 31?
+- Which bits of a NaN does `vlgb` use? Record a NaN for each bit of the fraction.
 
 ## Sources
 

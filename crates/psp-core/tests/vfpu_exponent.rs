@@ -3,7 +3,7 @@
 mod vfpu_program;
 
 use psp_core::vfpu::Vfpu;
-use vfpu_program::{INFINITY, NAN, ONE, PAIR, SIGN, one, set, stops, two};
+use vfpu_program::{INFINITY, NAN, ONE, PAIR, SIGN, one, stops, two};
 
 const VSBN: u32 = 0x6100_0000;
 const VSBZ: u32 = 0xD036_0000;
@@ -54,6 +54,27 @@ fn vlgb_gives_the_exponent() {
 }
 
 #[test]
+fn vlgb_of_zero_and_denormals_is_minus_infinity() {
+    for number in [0, SIGN, 1, 0x007F_FFFF, 0x807F_FFFF] {
+        assert_eq!(single(VLGB, number), SIGN | INFINITY, "{number:#x}");
+    }
+}
+
+#[test]
+fn vlgb_keeps_the_sign_of_infinity_and_nan() {
+    let cases = [
+        (INFINITY, INFINITY),
+        (SIGN | INFINITY, SIGN | INFINITY),
+        (0x7F80_0001, 0x7F81_0000),
+        (0xFFC0_0000, 0xFF80_0000),
+        (0x7FFF_FFFF, 0x7FFF_0000),
+    ];
+    for (number, result) in cases {
+        assert_eq!(single(VLGB, number), result, "{number:#x}");
+    }
+}
+
+#[test]
 fn vwbn_sets_the_exponent_and_moves_the_fraction() {
     let vwbn = |exponent: u32, number| single(VWBN | exponent << 16, number);
     assert_eq!(vwbn(0, 0x1E3C_E508), 0x0050_8000);
@@ -75,10 +96,5 @@ fn unknown_operands_and_sizes_stop() {
     for instruction in [VSBN, VSBZ, VLGB, VWBN] {
         let is_stop = stops(&mut Vfpu::new(), instruction | PAIR);
         assert!(is_stop, "{instruction:#x}");
-    }
-    for number in [0, 1, INFINITY, NAN] {
-        let mut vfpu = Vfpu::new();
-        set(&mut vfpu, 0, number);
-        assert!(stops(&mut vfpu, VLGB), "vlgb {number:#x}");
     }
 }

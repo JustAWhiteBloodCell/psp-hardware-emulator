@@ -6,8 +6,9 @@ use super::{
     register::{Size, Vector},
 };
 
-/// The numbers of `vcst` start at 1.
-const CONSTANTS: [u32; 19] = [
+/// The other numbers of `vcst` give 0.
+const CONSTANTS: [u32; 20] = [
+    0,
     0x7F7F_FFFF, // The largest number
     0x3FB5_04F3, // sqrt(2)
     0x3F35_04F3, // sqrt(1/2)
@@ -80,9 +81,8 @@ impl Vfpu {
     ) -> Result<(), Unknown> {
         has_no_operand(instruction)?;
         let number = (instruction >> 16 & 0x1F) as usize;
-        let index = number.checked_sub(1).ok_or(Unknown)?;
-        let constant = CONSTANTS.get(index).ok_or(Unknown)?;
-        self.write_lanes(instruction, prefixes.d, [*constant; 4]);
+        let constant = CONSTANTS.get(number).copied().unwrap_or_default();
+        self.write_lanes(instruction, prefixes.d, [constant; 4]);
         Ok(())
     }
 

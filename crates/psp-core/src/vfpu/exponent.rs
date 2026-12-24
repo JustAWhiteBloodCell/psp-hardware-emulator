@@ -1,11 +1,7 @@
 //! Instructions that change or read only the exponent. See docs/hardware/vfpu.md#exponents.
 
-use super::{
-    Unknown, Vfpu, number,
-    prefix::Prefixes,
-    register::{Size, Vector},
-};
-use crate::fpu::float::{SIGN, is_nan, is_zero};
+use super::{Unknown, Vfpu, number, prefix::Prefixes, register::Size};
+use crate::fpu::float::{INFINITY, SIGN, is_nan, is_zero};
 
 const FRACTION_BITS: u32 = 23;
 const FRACTION: u32 = (1 << FRACTION_BITS) - 1;
@@ -63,16 +59,7 @@ impl Vfpu {
         prefixes: Prefixes,
     ) -> Result<(), Unknown> {
         must_be_single(instruction)?;
-        let [operand, ..] = self.read(Vector::new(instruction >> 8, Size::Single));
-        let [operand, ..] = prefixes.s.select([operand, 0, 0, 0], Size::Single);
-        if !operand.is_none_or(is_normal) {
-            return Err(Unknown);
-        }
-        self.each_lane_of_one(instruction, prefixes.s, prefixes.d, |number| {
-            // This integer has 8 bits, so the conversion is exact.
-            let exponent = exponent_of(number) as i16 - BIAS as i16;
-            f32::from(exponent).to_bits()
-        });
+        self.each_lane_of_one(instruction, prefixes.s, prefixes.d, exponent_as_number);
         Ok(())
     }
 
@@ -92,6 +79,18 @@ fn must_be_single(instruction: u32) -> Result<(), Unknown> {
         Ok(())
     } else {
         Err(Unknown)
+    }
+}
+
+fn exponent_as_number(number: u32) -> u32 {
+    match exponent_of(number) {
+        0 => SIGN | INFINITY,
+        LARGEST_EXPONENT => {
+            let low_bits = number & 0x7F;
+            number & SIGN | INFINITY | low_bits << 16
+        }
+        // This integer has 8 bits, so the conversion is exact.
+        exponent => f32::from(exponent as i16 - BIAS as i16).to_bits(),
     }
 }
 

@@ -104,13 +104,18 @@ fn moves_and_waits_do_not_use_the_prefixes() {
 }
 
 #[test]
-fn a_prefix_that_we_do_not_know_stops() {
-    // vmov.p with the lanes z and w, and vmmov with a prefix.
-    for instruction in [vmov(PAIR, 0, 4), vmmov(QUAD, 0, 4)] {
-        let mut vfpu = numbered();
-        run(&mut vfpu, &[vpfxs(0x4E)]);
-        assert!(stops(&mut vfpu, instruction), "{instruction:#010x}");
-    }
+fn a_matrix_move_with_a_prefix_stops() {
+    let mut vfpu = numbered();
+    run(&mut vfpu, &[vpfxs(0x4E)]);
+    assert!(stops(&mut vfpu, vmmov(QUAD, 0, 4)));
+}
+
+#[test]
+fn vmov_reads_0_from_a_lane_outside_the_vector() {
+    let mut vfpu = numbered();
+    // vpfxs z, w, z, w
+    run(&mut vfpu, &[vpfxs(0xEE), vmov(PAIR, 0, 4)]);
+    assert_eq!(column(&mut vfpu, 0), [0, 0, 1002, 1003]);
 }
 
 #[test]

@@ -56,15 +56,8 @@ impl Vfpu {
     }
 
     /// `vmov`.
-    pub(super) fn move_vector(
-        &mut self,
-        instruction: u32,
-        prefixes: Prefixes,
-    ) -> Result<(), Unknown> {
-        let size = Size::of(instruction);
-        let source = self.read(Vector::new(instruction >> 8, size));
-        self.write_lanes(instruction, prefixes.d, prefixes.s.apply(source, size)?);
-        Ok(())
+    pub(super) fn move_vector(&mut self, instruction: u32, prefixes: Prefixes) {
+        self.each_lane_of_one(instruction, prefixes.s, prefixes.d, |value| value);
     }
 
     /// `vmfvc`.

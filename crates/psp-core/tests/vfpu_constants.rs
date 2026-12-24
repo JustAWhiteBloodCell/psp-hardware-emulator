@@ -59,8 +59,13 @@ fn vcst_loads_one_of_19_constants() {
     assert_eq!(constant(1), [0x7F7F_FFFF; 4], "the largest number");
     assert_eq!(constant(9), [PI; 4]);
     assert_eq!(constant(19), [0x3F5D_B3D7; 4], "sqrt(3) / 2");
-    for number in [0, 20, 31] {
-        assert!(stops(&mut Vfpu::new(), VCST | QUAD | number << 16));
+}
+
+#[test]
+fn vcst_gives_0_for_the_numbers_without_a_constant() {
+    for number in [0].into_iter().chain(20..32) {
+        let loaded = load(&[VCST | QUAD | number << 16]);
+        assert_eq!(loaded, [0; 4], "vcst {number}");
     }
 }
 
