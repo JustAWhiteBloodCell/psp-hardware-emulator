@@ -5,7 +5,7 @@ use psp_core::{
     fault::Fault,
     graphics_engine::{
         renderer::Primitive,
-        state::{Area, Comparison, State, Test},
+        state::{Area, Comparison, State},
     },
 };
 
@@ -19,25 +19,10 @@ pub fn unsupported(what: &'static str, value: u32) -> Fault {
 
 /// Clear mode ignores most of the switches. See docs/hardware/graphics-engine.md#clear-mode.
 pub fn examine(state: &State) -> Result<(), Fault> {
-    let is_active = |test: Option<Test>| {
-        test.is_some_and(|test| !matches!(test.comparison, Comparison::Always))
-    };
     let is_drawing = state.clear().is_none();
     let unknown = [
         (state.dither().is_some(), "dithering"),
         (is_drawing && state.blend().is_some(), "blending"),
-        (
-            is_drawing && is_active(state.alpha_test()),
-            "the alpha test",
-        ),
-        (
-            is_drawing && is_active(state.color_test()),
-            "the color test",
-        ),
-        (
-            is_drawing && state.stencil_test().is_some(),
-            "the stencil test",
-        ),
         (
             is_drawing && state.logic_operation().is_some(),
             "logic operations",
@@ -51,22 +36,27 @@ pub fn examine(state: &State) -> Result<(), Fault> {
 }
 
 /// The parts of a pixel that the draw changes: red, green, blue and alpha.
-pub fn writes(state: &State) -> Result<[bool; 4], Fault> {
+pub fn writes(state: &State) -> [bool; 4] {
     let (color, alpha) = match state.clear() {
         Some(clear) => (clear.color, clear.alpha),
         // Only the stencil test changes alpha.
-        None => (true, false),
+        None => (true, has_stencil_test(state)),
     };
     let mut writes = [color, color, color, alpha];
-    let mask = state.write_mask();
-    for (write, mask_byte) in writes.iter_mut().zip(mask.to_le_bytes()) {
-        match mask_byte {
-            0 => {}
-            0xFF => *write = false,
-            _ => return Err(unsupported("a part of a color in the write mask", mask)),
-        }
+    for (write, kept) in writes.iter_mut().zip(state.write_mask().to_le_bytes()) {
+        *write &= kept != 0xFF;
     }
-    Ok(writes)
+    writes
+}
+
+pub fn has_stencil_test(state: &State) -> bool {
+    state.clear().is_none() && state.stencil_test().is_some()
+}
+
+/// The result of a pixel depends on the present pixel.
+pub fn reads_old_colors(state: &State) -> bool {
+    let is_part = |kept: u8| kept != 0 && kept != 0xFF;
+    has_stencil_test(state) || state.write_mask().to_le_bytes().into_iter().any(is_part)
 }
 
 /// The direction that the GE does not draw.

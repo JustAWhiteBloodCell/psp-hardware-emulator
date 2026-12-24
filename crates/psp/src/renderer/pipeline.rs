@@ -19,7 +19,6 @@ pub struct Key {
     /// Red, green, blue and alpha.
     pub writes: [bool; 4],
     pub culling: Option<Direction>,
-    pub is_textured: bool,
     /// Nothing if the draw does not use the depth buffer.
     pub depth: Option<DepthRule>,
 }
@@ -39,20 +38,17 @@ pub enum Direction {
 
 pub struct Pipelines {
     vertex: Shader,
-    color: Shader,
-    texture: Shader,
+    pixel: Shader,
     made: HashMap<Key, GraphicsPipeline>,
 }
 
 impl Pipelines {
     pub fn new(device: &Device) -> Result<Self, Error> {
         let vertex = include_bytes!("../../shaders/shape.vert.spv");
-        let color = include_bytes!("../../shaders/shape.frag.spv");
-        let texture = include_bytes!("../../shaders/texture.frag.spv");
+        let pixel = include_bytes!("../../shaders/pixel.frag.spv");
         Ok(Self {
             vertex: shader(device, vertex, ShaderStage::Vertex, 0)?,
-            color: shader(device, color, ShaderStage::Fragment, 0)?,
-            texture: shader(device, texture, ShaderStage::Fragment, 1)?,
+            pixel: shader(device, pixel, ShaderStage::Fragment, 2)?,
             made: HashMap::new(),
         })
     }
@@ -75,15 +71,10 @@ impl Pipelines {
                     .with_enable_color_write_mask(true)
                     .with_color_write_mask(components(key.writes)),
             );
-        let fragment = if key.is_textured {
-            &self.texture
-        } else {
-            &self.color
-        };
         let pipeline = device
             .create_graphics_pipeline()
             .with_vertex_shader(&self.vertex)
-            .with_fragment_shader(fragment)
+            .with_fragment_shader(&self.pixel)
             .with_primitive_type(PrimitiveType::TriangleList)
             .with_vertex_input_state(
                 VertexInputState::new()
@@ -102,19 +93,14 @@ impl Pipelines {
     }
 }
 
-/// A shader with a texture also has one block of settings.
-fn shader(
-    device: &Device,
-    code: &[u8],
-    stage: ShaderStage,
-    textures: u32,
-) -> Result<Shader, Error> {
+/// The pixel shader has two images and two blocks of settings.
+fn shader(device: &Device, code: &[u8], stage: ShaderStage, inputs: u32) -> Result<Shader, Error> {
     let shader = device
         .create_shader()
         .with_code(ShaderFormat::SPIRV, code, stage)
         .with_entrypoint(c"main")
-        .with_samplers(textures)
-        .with_uniform_buffers(textures)
+        .with_samplers(inputs)
+        .with_uniform_buffers(inputs)
         .build()?;
     Ok(shader)
 }

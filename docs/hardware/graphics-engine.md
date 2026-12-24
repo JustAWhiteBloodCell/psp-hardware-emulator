@@ -339,11 +339,29 @@ The GE calculates with integers. `documented` [5]
 - The next pixel at the same location reads this shorter color. The GE fills its low bits again: it repeats the high bits.
 - This also occurs between two shapes of one draw.
 
+### Pixel tests
+
+`documented` [5]
+
+- The sequence is alpha test, fog, color test, stencil test, depth test. A pixel that fails the alpha test or the color test changes no buffer.
+- The alpha test and the color test have the new value on the left side of the comparison. The stencil test has the reference on the left side.
+- The mask of a test is for the two values.
+- The stencil value of a pixel is its alpha in the color buffer. In format 5650 it is always 0, and nothing changes it.
+- Only a pixel that passes all tests changes the color and the depth. The stencil operation also changes the pixels that fail the stencil test or the depth test.
+- The write mask of alpha is also for the stencil value.
+- The write masks have 8 bits for each color. A format with fewer bits uses the high bits of the mask.
+
 ### Stencil operations
 
 Bits 0 to 2 are for a stencil failure, bits 8 to 10 for a depth failure, and bits 16 to 18 for a pass. `documented` [5] and [6] Source [4] has a different sequence.
 
 The operations are keep, zero, replace, invert, increment and decrement, from 0 to 5. `documented` [4] and [5]
+
+`documented` [5]
+
+- Numbers 6 and 7 operate as keep.
+- Replace writes the reference without the mask.
+- Increment and decrement change the lowest bit of alpha that the format has. They stop at the largest value and at 0.
 
 ### Texture
 

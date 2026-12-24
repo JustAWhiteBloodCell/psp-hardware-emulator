@@ -1,0 +1,47 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+// Calculates one pixel. See docs/design.md#pixel-shader
+
+ivec4 to_integers(vec4 color) {
+    return ivec4(round(color * 255.0));
+}
+
+#include "texture.glsl"
+#include "pixel_tests.glsl"
+
+layout(location = 0) in vec4 in_color;
+// In texels.
+layout(location = 1) in vec2 in_texture;
+
+layout(location = 0) out vec4 out_color;
+
+// A copy of the color buffer from before this group of shapes.
+layout(set = 2, binding = 1) uniform sampler2D old_colors;
+
+ivec4 read_old_color() {
+    ivec4 old = to_integers(texelFetch(old_colors, ivec2(gl_FragCoord.xy), 0));
+    return ivec4(old.rgb, bits.a == 0 ? 0 : old.a);
+}
+
+// Drops the low bits that the format does not have, and repeats the high bits.
+ivec4 round_to_format(ivec4 color) {
+    ivec4 result = color & (ivec4(255) << (8 - bits));
+    result |= result >> bits;
+    result |= result >> 2 * bits;
+    result |= result >> 4 * bits;
+    return result & 255;
+}
+
+void main() {
+    ivec4 color = apply_texture(to_integers(in_color), in_texture);
+    if (!passes_alpha_test(color.a) || !passes_color_test(color.rgb)) {
+        discard;
+    }
+    ivec4 old = read_old_color();
+    if (passes_stencil_test(old.a) == draws_stencil_failures) {
+        discard;
+    }
+    color.a = new_alpha(color.a, old.a);
+    color = color & ~kept | old & kept;
+    out_color = vec4(round_to_format(color)) / 255.0;
+}

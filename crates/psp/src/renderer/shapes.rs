@@ -7,7 +7,7 @@ use psp_core::{
 };
 use sdl3::gpu::{VertexAttribute, VertexBufferDescription, VertexElementFormat, VertexInputRate};
 
-type Triangle = [Vertex; 3];
+pub type Triangle = [Vertex; 3];
 
 const POSITION_SIZE: u32 = 12;
 const LARGEST_DEPTH: f32 = 65535.0;

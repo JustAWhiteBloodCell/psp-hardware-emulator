@@ -5,12 +5,14 @@ use super::{
     depth_target::DepthTarget,
     target::{Part, Target},
 };
+use gpu::{Image, Kind};
 use psp_core::{
     graphics_engine::state::{ColorBuffer, DepthBuffer},
     memory::Memory,
 };
 use sdl3::gpu::{
-    ColorTargetInfo, CommandBuffer, DepthStencilTargetInfo, Device, LoadOp, RenderPass, StoreOp,
+    BlitInfo, ColorTargetInfo, CommandBuffer, DepthStencilTargetInfo, Device, Filter, LoadOp,
+    RenderPass, StoreOp,
 };
 
 /// The memory does not have the new pixels. The two images have the same size.
@@ -18,6 +20,8 @@ use sdl3::gpu::{
 pub struct Targets {
     color: Option<Target>,
     depth: Option<DepthTarget>,
+    /// The colors from before a group of shapes. It has the size of the color image.
+    old_colors: Option<Image>,
 }
 
 impl Targets {
@@ -32,6 +36,7 @@ impl Targets {
         let is_correct = |target: &Target| target.contains(buffer, part);
         if !self.color.as_ref().is_some_and(is_correct) {
             self.write(memory)?;
+            self.old_colors = None;
             self.color = Some(Target::read(device, buffer, part, memory)?);
         }
         Ok(())
@@ -65,12 +70,42 @@ impl Targets {
         write_depth(&mut self.depth, memory)
     }
 
+    /// Copies all colors. The color buffer must be there.
+    pub fn copy_colors(&mut self, device: &Device, command: &CommandBuffer) -> Result<(), Error> {
+        let Some(color) = &self.color else {
+            return Ok(());
+        };
+        let source = color.image().texture();
+        let (width, height) = (source.width(), source.height());
+        let copy = match self.old_colors.take() {
+            Some(copy) => copy,
+            None => Image::new(device, Kind::Color, width, height)?,
+        };
+        command.blit_texture(
+            BlitInfo::default()
+                .with_source_texture(source)
+                .with_source_region(0, 0, 0, width, height)
+                .with_destination_texture(copy.texture())
+                .with_destination_region(0, 0, 0, width, height)
+                .with_load_op(LoadOp::DONT_CARE)
+                .with_filter(Filter::Nearest),
+        );
+        self.old_colors = Some(copy);
+        Ok(())
+    }
+
+    /// Nothing if no draw needed them.
+    pub fn old_colors(&self) -> Option<&Image> {
+        self.old_colors.as_ref()
+    }
+
     /// Runs `record` in a render pass that keeps the present pixels.
     pub fn render(
         &self,
         device: &Device,
+        command: &CommandBuffer,
         has_depth: bool,
-        record: impl FnOnce(&CommandBuffer, &RenderPass),
+        record: impl FnOnce(&RenderPass),
     ) -> Result<(), Error> {
         let Some(color) = &self.color else {
             return Ok(());
@@ -85,18 +120,10 @@ impl Targets {
                 .with_load_op(LoadOp::LOAD)
                 .with_store_op(StoreOp::STORE)
         });
-        let command = device.acquire_command_buffer()?;
-        match device.begin_render_pass(&command, &[color], depth.as_ref()) {
-            Ok(pass) => {
-                record(&command, &pass);
-                device.end_render_pass(pass);
-                Ok(command.submit()?)
-            }
-            Err(error) => {
-                command.cancel();
-                Err(error.into())
-            }
-        }
+        let pass = device.begin_render_pass(command, &[color], depth.as_ref())?;
+        record(&pass);
+        device.end_render_pass(pass);
+        Ok(())
     }
 }
 

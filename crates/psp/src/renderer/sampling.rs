@@ -1,4 +1,4 @@
-//! The texture of a draw and its settings.
+//! The texture of a draw and its settings, for the shader `texture.glsl`.
 
 use super::{Error, switches::unsupported, texture::Source};
 use gpu::{Image, Kind};
@@ -7,20 +7,21 @@ use psp_core::{
     graphics_engine::state::{State, Texture},
     memory::Memory,
 };
-use sdl3::gpu::{CommandBuffer, Device, RenderPass, Sampler, TextureSamplerBinding};
+use sdl3::gpu::Device;
 
 const AUTOMATIC_LEVEL: u32 = 0;
 const LEVEL_FROM_SLOPE: u32 = 2;
 
 pub struct Sampling {
-    image: Image,
-    settings: Settings,
+    /// Nothing if the draw has no texture.
+    pub image: Option<Image>,
+    pub settings: Settings,
 }
 
-/// The block in texture.frag has the same sequence. Each number is 1 or 0 if it is a switch.
+/// The block in the shader has the same sequence. Each number is 1 or 0 if it is a switch.
 #[repr(C)]
-#[derive(Clone, Copy)]
-struct Settings {
+#[derive(Clone, Copy, Default)]
+pub struct Settings {
     effect: i32,
     uses_alpha: i32,
     doubles_color: i32,
@@ -29,13 +30,16 @@ struct Settings {
     is_linear: [i32; 2],
     environment: [i32; 3],
     level_bias: i32,
+    is_textured: i32,
 }
 
 impl Sampling {
-    /// Returns nothing if the draw has no texture.
-    pub fn read(device: &Device, state: &State, memory: &Memory) -> Result<Option<Self>, Error> {
+    pub fn read(device: &Device, state: &State, memory: &Memory) -> Result<Self, Error> {
         let Some(texture) = state.texture().filter(|_| state.clear().is_none()) else {
-            return Ok(None);
+            return Ok(Self {
+                image: None,
+                settings: Settings::default(),
+            });
         };
         let settings = settings(&texture)?;
         let texels = Source {
@@ -48,16 +52,10 @@ impl Sampling {
         .read(memory)?;
         let image = Image::new(device, Kind::Color, texels.width, texels.height)?;
         image.upload(&texels.rgba)?;
-        Ok(Some(Self { image, settings }))
-    }
-
-    /// The shader reads single texels, so the settings of the sampler have no effect.
-    pub fn bind(&self, sampler: &Sampler, command: &CommandBuffer, pass: &RenderPass) {
-        let binding = TextureSamplerBinding::new()
-            .with_texture(self.image.texture())
-            .with_sampler(sampler);
-        pass.bind_fragment_samplers(0, &[binding]);
-        command.push_fragment_uniform_data(0, &self.settings);
+        Ok(Self {
+            image: Some(image),
+            settings,
+        })
     }
 }
 
@@ -82,5 +80,6 @@ fn settings(texture: &Texture) -> Result<Settings, Fault> {
         is_linear: is_linear.map(|number| number as i32),
         environment: [red, green, blue].map(i32::from),
         level_bias: texture.level_bias.into(),
+        is_textured: 1,
     })
 }

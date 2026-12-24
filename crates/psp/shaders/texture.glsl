@@ -1,12 +1,5 @@
-#version 450
 // Mixes a texel with the color of a pixel.
 // See docs/hardware/graphics-engine.md#texture-filter and #texture-effects
-
-layout(location = 0) in vec4 in_color;
-// In texels.
-layout(location = 1) in vec2 in_texture;
-
-layout(location = 0) out vec4 out_color;
 
 layout(set = 2, binding = 0) uniform sampler2D texels;
 
@@ -22,6 +15,7 @@ layout(set = 3, binding = 0) uniform Settings {
     ivec3 environment;
     // In 1/16 of a level.
     int level_bias;
+    bool is_textured;
 };
 
 const int DECAL = 1;
@@ -34,10 +28,6 @@ ivec2 to_texel(ivec2 position) {
     ivec2 size = textureSize(texels, 0);
     ivec2 clamped = clamp(position, ivec2(0), size - 1);
     return mix(position & (size - 1), clamped, is_clamped);
-}
-
-ivec4 to_integers(vec4 color) {
-    return ivec4(round(color * 255.0));
 }
 
 ivec4 read_texel(ivec2 position) {
@@ -65,16 +55,16 @@ int logarithm(float number) {
 }
 
 // The level is more than 0 when the texture is larger than its picture.
-bool is_picture_smaller() {
-    float texels_for_pixel = max(abs(dFdx(in_texture.x)), abs(dFdy(in_texture.y)));
+bool is_picture_smaller(vec2 coordinates) {
+    float texels_for_pixel = max(abs(dFdx(coordinates.x)), abs(dFdy(coordinates.y)));
     int level = is_level_automatic ? logarithm(texels_for_pixel) : 0;
     return level + level_bias > 0;
 }
 
-ivec4 read_texture() {
+ivec4 read_texture(vec2 coordinates) {
     // The coordinates have 8 bits after the point.
-    ivec2 position = ivec2(in_texture * 256.0);
-    bool linear = is_picture_smaller() ? is_linear.x : is_linear.y;
+    ivec2 position = ivec2(coordinates * 256.0);
+    bool linear = is_picture_smaller(coordinates) ? is_linear.x : is_linear.y;
     return linear ? read_linear(position) : read_nearest(position);
 }
 
@@ -104,9 +94,8 @@ int mix_alpha(int alpha, int texel) {
     return effect == REPLACE ? texel : (alpha + 1) * texel / 256;
 }
 
-void main() {
-    ivec4 color = to_integers(in_color);
-    ivec4 texel = read_texture();
-    ivec4 result = ivec4(mix_colors(color.rgb, texel), mix_alpha(color.a, texel.a));
-    out_color = vec4(clamp(result, 0, 255)) / 255.0;
+ivec4 apply_texture(ivec4 color, vec2 coordinates) {
+    ivec4 texel = read_texture(coordinates);
+    ivec4 mixed = ivec4(mix_colors(color.rgb, texel), mix_alpha(color.a, texel.a));
+    return is_textured ? clamp(mixed, 0, 255) : color;
 }

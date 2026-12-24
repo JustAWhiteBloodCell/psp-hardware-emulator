@@ -49,14 +49,14 @@ The VME, sound and video do not exist. The nine DMA transfers at the start of th
 
 The renderer is in `crates/psp/src/renderer`. It implements the trait [`Renderer`](hardware/graphics-engine.md#renderer). It is not complete. The program gives it to the machine at the start. If the host has no GPU that SDL can use, the program shows a warning, and the first draw stops the machine.
 
-It draws triangles, strips, fans and rectangles in through mode, with colors and textures. Culling, the scissor area, the write mask, the depth test and clear mode operate. All other states are a fault. Examples are smaller texture levels, blending, the other tests, dithering, points and lines.
+It draws triangles, strips, fans and rectangles in through mode, with colors and textures. Culling, the scissor area, the write mask, the pixel tests and clear mode operate. All other states are a fault. Examples are smaller texture levels, blending, logic operations, dithering, points and lines.
 
 - `target.rs` reads a color buffer from the memory into an image, and writes it back. The image has 8 bits for each color. A pixel that no draw changed gets its exact bits back. A drawn pixel loses the low bits that its format does not have.
 - The image has the width of the stride, because a line of the buffer has this length in the memory. Its height comes from the drawing area. The renderer reads and writes the last line only to the end of this area, because the buffer can end there.
 - `depth_target.rs` does the same for the depth buffer. Its image has 16 bits, so each depth keeps its value. It has the size of the color image, and only the draws that use the depth read it.
 - The renderer has one color buffer and one depth buffer at a time. `targets.rs` keeps them. If a draw needs a different address, format or stride, or more lines, it writes the old one back and reads again.
 - `texture` reads all texture formats from the memory and changes them into 8 bits for each color. It does not use the GPU, so its tests are fast.
-- `sampling.rs` gives a texture and its settings to the shader `texture.frag`. The shader reads single texels and calculates with integers. Thus each GPU gives the same result, and the filter of the host has no effect.
+- `sampling.rs` gives a texture and its settings to the shader `texture.glsl`. The shader reads single texels and calculates with integers. Thus each GPU gives the same result, and the filter of the host has no effect.
 - `switches.rs` reads the state and finds the parts that the renderer does not know.
 - `shapes.rs` changes each primitive into triangles. It also gives them the color for flat shading, because GPUs use different vertices for it.
 - `pipeline.rs` keeps one GPU pipeline for each set of write masks, culling and depth rules.
@@ -64,17 +64,33 @@ It draws triangles, strips, fans and rectangles in through mode, with colors and
 
 Each draw has its own command buffer, and the end of each list waits for the GPU. Each draw also reads its texture again. This is slow, but simple. Measure it before you change it. Only `targets.rs` and the two targets know when the pixels move, so a faster version can keep the buffers on the GPU.
 
+### Pixel shader
+
+`pixel.frag` calculates each pixel with integers, and it includes one file for the texture and one for the pixel tests. As its last step, it drops the low bits that the [format](hardware/graphics-engine.md#blending) does not have, and repeats the high bits. Thus the image always has the colors that the memory would have.
+
+### Old colors
+
+The stencil test and a write mask for single bits need the present pixel. A shader cannot read the image that it draws on, so it reads a copy.
+
+- Shapes that cover the same pixels must see each other. `groups.rs` divides a draw into groups of triangles that do not overlap, and the renderer makes a new copy before each group.
+- Two triangles with only an edge in common can be in the same group, because the GPU draws a pixel on the edge one time.
+- A draw that does not need the present pixels makes no copy and has one group.
+
+### Stencil test
+
+The stencil value is the alpha of the color buffer, so the shader does this test. The GPU does the depth test. The two tests need one result, so `steps.rs` makes a maximum of three draws for each group:
+
+1. The pixels that fail the stencil test.
+2. The pixels that fail only the depth test. This draw has the opposite comparison.
+3. The pixels that pass. Only this draw changes the color and the depth.
+
+The renderer does not make a draw that has no effect. The usual operation after a failure is keep, so there is usually one draw.
+
+We could also keep the depth in a color image and let the shader do the depth test. Then each draw with a depth test needs copies and groups. The depth test of the GPU needs no copy, also when shapes overlap, and the tests show that it is exact for all 16 bits.
+
 ### Plan for blending
 
-There is no code for this yet. Blending reads the color buffer, so each pixel must have only the bits of the [format](hardware/graphics-engine.md#blending).
-
-- The fragment shader calculates the blending with integers. The blending of the host rounds in a different way, and it does not know the 16-bit formats.
-- The shader reads the old color from a copy of the color image, because it cannot read the image that it draws on.
-- As its last step, the shader drops the low bits that the format does not have, and repeats the high bits. It does this for all draws, also without blending. Thus the image always has the colors that the memory would have.
-- Shapes that cover the same pixels must see each other. The renderer divides a draw into groups of shapes that do not overlap, and makes a new copy before each group.
-- A draw that does not need the old color makes no copy and has one group.
-
-The stencil test, the logic operations and a write mask for single bits also need the old color, so they can use the same copy. The copies can be slow for many small shapes that overlap. Measure this with a real program.
+There is no code for this yet. The shader will calculate the blending with integers from the old colors. The blending of the host rounds in a different way, and it does not know the 16-bit formats. The logic operations will also use the old colors.
 
 ## Decisions
 
