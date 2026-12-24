@@ -4,7 +4,21 @@
 
 DMACplus has a channel that copies memory to memory. The kernel function `sceDmacMemcpy` uses it. Its registers start at `0x1C8001C0`. They have the layout of a channel of the ARM PL080, but the PSP adds larger units. We did not verify these facts on our console. The other parts of DMACplus are in [display.md](display.md).
 
-The layout of the registers and bits is `documented` for the PL080 [1]. That the PSP has the same layout is `inferred` from `dmacplus.prx` 1.50, which uses all the bits in this way. We could not read the manual of ARM.
+The layout of the registers and bits is `documented` for the PL080 [1]. That the PSP has the same layout is `inferred` from `dmacplus.prx` 1.50, which uses all the bits in this way. The manual of ARM is [2], but we did not compare it.
+
+## Channels of DMACplus
+
+Interrupt 21 and its registers are for all channels. Bit N is for channel N.
+
+| Channel | Registers | Use |
+|---|---|---|
+| 0 | `0x1C800100` to `0x1C800110` | The [scanout](display.md#scanout). The number is a `guess` from the address, because the driver ignores this bit |
+| 1 | `0x1C800120` to `0x1C800160` | The [color conversion](display.md#color-conversion) |
+| 2 | `0x1C800180` to `0x1C800190` | A copy with a constant control value. It is probably from the main CPU to the Media Engine, which is a `guess` |
+| 3 | `0x1C8001A0` to `0x1C8001B0` | A copy with a constant control value, or a list. It is probably from the Media Engine to the main CPU, which is a `guess` |
+| 4 | `0x1C8001C0` to `0x1C8001D0` | The copy channel of this page |
+
+All other facts of the table are `inferred` from `dmacplus.prx` 1.50. The emulator does not have channels 2 and 3.
 
 ## Registers
 
@@ -56,6 +70,8 @@ A descriptor has four words: source, destination, next and control. After each p
 3. It waits for interrupt 21. Only the last descriptor has bit 31.
 4. The handler reads the bit in `0x1C800004` and clears it.
 
+The handler examines the channels 0 to 4 in this sequence. For each channel, it does the end first, and then the error. One function of the driver waits without interrupts: it reads the bits without the mask, and then clears the bit. `inferred` from `dmacplus.prx` 1.50
+
 ### Addresses
 
 The driver removes bits 28 to 31 of the source and of the destination. Then it sets bit 30 if bit 31 of the original address was 0. Thus bit 30 marks an address of a user program. `inferred` from `dmacplus.prx` 1.50. It probably makes the memory protection use the permissions of user programs, which is a `guess`. The driver does not set this bit in the address of a descriptor.
@@ -68,6 +84,7 @@ The module is `crates/psp-core/src/dma_copy.rs`.
 
 - The full list is complete immediately after the start. The time on a console is unknown.
 - After the copy, the start bit is 0, the number of units is 0 and the addresses are after the data. This is a `guess`.
+- We called the copy function of `dmacplus.prx` 1.50 in a test run. It returned success and all bytes were correct, with kernel and user addresses, and with a list.
 - The burst size has no effect.
 - Bit 30 of the source and of the destination has no effect. The channel does not examine the [memory protection](memory-protection.md).
 - These are faults: a bus bit, a protection bit, a constant address, two different units, a unit larger than 16 bytes, an address that is not aligned to its unit, a next address that is not aligned to 4, and a configuration that is not `0xC001` or 0.
@@ -84,3 +101,4 @@ The module is `crates/psp-core/src/dma_copy.rs`.
 ## Sources
 
 1. Linux 6.12, [`include/linux/amba/pl080.h`](https://github.com/torvalds/linux/blob/v6.12/include/linux/amba/pl080.h)
+2. [ARM PrimeCell DMA Controller PL080](https://developer.arm.com/documentation/ddi0196/latest/), technical reference manual
