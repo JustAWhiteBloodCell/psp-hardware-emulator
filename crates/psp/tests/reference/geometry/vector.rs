@@ -43,3 +43,15 @@ pub fn normalize_or_z(vector: [f32; 3]) -> [f32; 3] {
         (direction, _) => direction,
     }
 }
+
+pub fn add_scaled<const N: usize>(sum: [f32; N], vector: [f32; N], scale: f32) -> [f32; N] {
+    std::array::from_fn(|lane| sum[lane] + vector[lane] * scale)
+}
+
+pub fn cross(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
+}

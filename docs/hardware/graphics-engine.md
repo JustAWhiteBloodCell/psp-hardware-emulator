@@ -275,12 +275,34 @@ Command `0x05` draws a Bezier surface, and command `0x06` draws a spline. `docum
 - With less than 4 points in one direction, the GE draws nothing, and the addresses do not move. `documented` [5], but source [5] is not sure.
 - If not, the address moves after all control points, as for a primitive. `documented` [5]
 
+The GE changes the surface into triangles. `documented` [5]
+
+- Command `0x36` gives the number of divisions of each patch along U and V. 0 operates as 1.
+- A patch uses 4 x 4 control points. A Bezier patch starts 3 points after the last one, and a spline patch starts 1 point after it.
+- Along U and along V, the four weights are the cubic B-spline functions. The knots have a distance of 1. The knots before an open first edge move to this edge, and the knots after an open last edge move to that one. Thus the surface goes to its last control points. For a Bezier patch, the weights are the Bernstein polynomials.
+- The position, the color and the texture coordinates are the sum of the control points with these weights.
+- If the vertices have no texture coordinates, U is the number of the patch + the part of the patch, and V is the same. The scale and the offset operate on it. If they have no color, the surface has the color of its first control point.
+- The normals of the control points have no effect. If the vertices have normals or the light is on, the normal is the cross product of the direction along U and the direction along V. Bit 0 of command `0x38` changes its sign. If not, the normal is (0, 0, 1).
+- Each division has two triangles. With the corners (u, v), they are (0, 0), (0, 1), (1, 0) and (1, 0), (0, 1), (1, 1).
+- The triangles of a spline are in rows along U. For a Bezier surface, all triangles of one patch come first. The next patch is the next one along V.
+- Command `0x37` selects triangles, lines or points, from 0 to 2.
+
+A color of a surface is a rounded number. This is a `guess`, because source [5] rounds in different ways on different computers. For a spline with only one patch and two open edges, source [5] uses weights that are not a B-spline. We use the B-spline. This is a `guess`.
+
 The VSH of firmware 1.50 uses such a surface for the wave behind its menu. `inferred` from `paf` and from the models in `system_plugin_bg.rco` and `opening_plugin.rco`:
 
 - The wave is one spline of 22 x 11 points. The bits for the edges are 3 in the two directions.
 - The vertex type has positions in floating point and indices of 16 bits. It has no through mode, no color, no normals and no texture coordinates.
 - Each point has 2 morph vertices in the menu and 5 in the opening.
 - For a surface without texture coordinates, `paf` sets the texture scale to 1 / patches. Thus the GE makes texture coordinates with one unit for each patch.
+
+### Bones
+
+`documented` [5], without through mode. If the vertex type has weights, the bones come before all other steps.
+
+- The position is the sum of the positions from each bone matrix, each multiplied by its weight. The sum of the weights can be different from 1.
+- A normal is a sum in the same way, but it uses only the first three columns of each matrix.
+- For a surface, the bones change the control points.
 
 ### Transformation
 
@@ -296,7 +318,14 @@ A matrix with 12 values has four columns of three values, and the projection has
 6. With the clamp of the depth, the depth stays between 0 and 65535. Without it, a depth below 0 or from 65536 has the effect of step 4. The GE ignores the fraction of the depth.
 7. The GE does not draw a pixel with a depth outside the depth range of the commands `0xD6` and `0xD7`. The two limits are in the range.
 
-Without light, a vertex keeps its color. If the vertex type has no color, the GE uses the ambient color of the material. The color, the second color and the fog change in a linear way on the screen. The texture coordinates change with 1/W, so they have the correct perspective.
+Without light, a vertex keeps its color. If the vertex type has no color, the GE uses the ambient color of the material.
+
+Between the vertices, the values change in these ways: `documented` [5]
+
+| Value | Change |
+|---|---|
+| Color, second color, fog, depth | Linear on the screen, without perspective |
+| S, T and Q of the texture | With 1/W, so they have the correct perspective. Then the GE divides S and T by Q |
 
 ### Clipping
 
@@ -581,7 +610,7 @@ The modules are in `crates/psp-core/src/graphics_engine`.
 - `copy.rs` copies rectangles. It does not use the renderer.
 - `drawing.rs` gives the work to the renderer. See [Renderer](#renderer).
 
-The calculations of [Transformation](#transformation), [Clipping](#clipping), [Light](#light), [Texture coordinates](#texture-coordinates) and [Fog](#fog) are in a small reference in `crates/psp/tests/reference`. It is only for tests. See [testing.md](../testing.md#calculations-on-the-gpu). If W is 0, the reference draws nothing. This is a `guess`.
+The calculations of the triangles of [Curved surfaces](#curved-surfaces), [Bones](#bones), [Transformation](#transformation), [Clipping](#clipping), [Light](#light), [Texture coordinates](#texture-coordinates) and [Fog](#fog) are in a small reference in `crates/psp/tests/reference`. It is only for tests. See [testing.md](../testing.md#calculations-on-the-gpu). It does not clip lines, and it does not make the lines or points of a surface. If W is 0, the reference draws nothing. This is a `guess`.
 
 These commands stop the machine: `0x07`, and `0xF7` if one of the commands `0xF0` to `0xF9` is not 0. Commands `0x04` to `0x06` also stop it if there is no renderer. Commands `0x04`, `0x07` and `0xC4` continue if their number of items is 0, because there is nothing to do.
 
@@ -622,6 +651,8 @@ The CPU does not run during a list. Thus the CPU and the scanout always see comp
 - **Does command `0xFF` do nothing?** Run it with the arguments 0 and 0xFFFFFF. Compare all registers, the causes and the color buffer before and after it.
 - **Does a single vertex with only zeros draw a point?** Fill the color buffer with a known color. Set the commands `0xF0` to `0xF9` to 0, with and without through mode and with different offsets, and look for a changed pixel. Then set `0xF6` to a color and do it again.
 - **How does a copy move a line onto itself?** Copy a line with known pixels one pixel to the right, and read it.
+- **Which form has a spline with one patch and two open edges?** Draw a spline and a Bezier surface with the same 4 x 4 points, and compare the pixels.
+- **Which normal does a vertex without a normal have?** Source [5] uses the last normal of an earlier vertex, and we use 0, 0, 0. Draw a vertex with a normal and then one without it, with a light.
 - **What does a surface with less than 4 control points do?** Draw one with 3 x 4 points, and read the vertex address.
 - **Which color does a vertex without a color have?** Draw a point in through mode with different colors of the material.
 - **What does a texture do without texture coordinates?** Draw a rectangle with a texture and a vertex type without coordinates.

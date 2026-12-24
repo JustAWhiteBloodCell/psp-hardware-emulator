@@ -4,6 +4,7 @@
 
 mod bones;
 mod clip;
+mod curve;
 mod fog;
 mod light;
 mod screen;
