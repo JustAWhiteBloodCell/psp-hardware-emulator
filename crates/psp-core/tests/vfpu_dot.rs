@@ -97,8 +97,8 @@ fn constants_outside_the_vector_are_a_part_of_the_sum() {
     assert_sum(&two_constants, VDOT | TRIPLE, 7.5);
     assert_sum(&two_constants[..1], VDOT | TRIPLE, 6.0);
     assert_sum(&two_constants, VHDP | TRIPLE, 5.5);
-    assert_sum(&two_constants[..1], VFAD | TRIPLE, 9.0);
-    assert_sum(&two_constants[..1], VAVG | TRIPLE, 3.0);
+    let sum = |opcode| one_with(&two_constants[..1], opcode | TRIPLE, numbers(S))[0];
+    assert_eq!([VFAD, VAVG].map(sum), numbers([9.0, 3.0]));
     let pair = [vpfxs(0xC4C4), vpfxt(0xC064)];
     assert_sum(&pair, VDOT | PAIR, 9.5);
     assert_sum(&pair, VDET | PAIR, 5.5);
@@ -107,7 +107,7 @@ fn constants_outside_the_vector_are_a_part_of_the_sum() {
 #[test]
 fn a_lane_after_the_vector_cannot_use_its_registers() {
     let mut vfpu = numbered();
-    run(&mut vfpu, &[vpfxs(0x24)]);
+    run(&mut vfpu, &[vpfxs(0x24), vpfxt(0x24)]);
     assert!(stops(&mut vfpu, VDOT | TRIPLE | 8 << 16 | 4 << 8));
 }
 

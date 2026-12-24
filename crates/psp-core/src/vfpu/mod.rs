@@ -1,14 +1,24 @@
 //! The vector unit of the Allegrex, which is coprocessor 2. See docs/hardware/vfpu.md.
 
+mod constants;
 mod control;
+mod dot;
+mod lanes;
+mod matrix;
+mod mix;
 mod moves;
+mod number;
+mod operations;
 mod prefix;
+mod products;
 mod register;
+mod sums;
 
 pub use crate::fpu::Action;
 pub use register::{Size, Vector};
 
 use control::Control;
+use prefix::Prefixes;
 use register::Registers;
 
 /// We do not know the instruction, or its result for this state.
@@ -18,6 +28,9 @@ pub struct Unknown;
 /// Bits 26 to 31 of the instructions.
 mod opcode {
     pub const MOVE: u32 = 0x12;
+    pub const VECTORS_1: u32 = 0x18;
+    pub const VECTORS_2: u32 = 0x19;
+    pub const VECTORS_3: u32 = 0x1B;
     pub const VECTOR: u32 = 0x34;
     pub const PREFIX: u32 = 0x37;
     pub const MATRIX: u32 = 0x3C;
@@ -53,13 +66,21 @@ impl Vfpu {
     pub fn execute(&mut self, instruction: u32, rt: u32) -> Result<Action, Unknown> {
         match instruction >> 26 {
             opcode::MOVE => return self.move_cpu_register(instruction, rt),
-            opcode::VECTOR => self.move_vector(instruction)?,
-            opcode::PREFIX => self.set_prefix(instruction)?,
-            opcode::MATRIX => self.move_matrix(instruction)?,
+            opcode::VECTORS_1 | opcode::VECTORS_2 | opcode::VECTORS_3 => {
+                self.with_two_operands(instruction)?;
+            }
+            opcode::VECTOR => self.with_one_operand(instruction)?,
+            opcode::PREFIX => self.prefix_instruction(instruction)?,
+            opcode::MATRIX => self.matrix_instruction(instruction)?,
             // Each instruction is complete immediately, so there is nothing to wait for.
             opcode::WAIT if matches!(instruction, VNOP | VSYNC | VFLUSH) => {}
             _ => return Err(Unknown),
         }
         Ok(Action::Continue)
+    }
+
+    /// Each instruction that calculates uses the prefixes one time.
+    fn take_prefixes(&mut self) -> Prefixes {
+        std::mem::take(&mut self.control.prefixes)
     }
 }

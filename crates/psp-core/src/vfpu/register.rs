@@ -31,7 +31,10 @@ impl Size {
 
     /// The first lane of a vector if bit 6 of its number is 1.
     fn second_start(self) -> usize {
-        if self == Self::Triple { 1 } else { 2 }
+        match self {
+            Self::Single | Self::Triple => 1,
+            Self::Pair | Self::Quad => 2,
+        }
     }
 }
 
@@ -65,6 +68,37 @@ impl Vector {
 
     pub fn size(self) -> Size {
         self.size
+    }
+
+    /// The console uses the size of the instruction for this vector, although it has another size.
+    /// See docs/hardware/vfpu.md#transforms.
+    #[must_use]
+    pub fn starting_as(self, size: Size) -> Self {
+        let first = if self.first == 0 {
+            0
+        } else {
+            size.second_start()
+        };
+        Self { first, ..self }
+    }
+
+    /// One bit for each register.
+    pub fn registers(self) -> u128 {
+        self.places()
+            .fold(0, |registers, place| registers | 1 << place)
+    }
+
+    #[must_use]
+    pub fn lane(self, lane: usize) -> Self {
+        Self {
+            first: self.first + lane,
+            size: Size::Single,
+            ..self
+        }
+    }
+
+    pub fn line(self) -> usize {
+        self.line
     }
 
     /// The positions of the lanes in the register file.
@@ -102,9 +136,10 @@ impl Matrix {
         })
     }
 
-    pub fn shares_registers(self, other: Self) -> bool {
-        let mut places = self.lines().flat_map(Vector::places);
-        places.any(|place| other.lines().flat_map(Vector::places).any(|x| x == place))
+    /// One bit for each register.
+    pub fn registers(self) -> u128 {
+        self.lines()
+            .fold(0, |registers, line| registers | line.registers())
     }
 }
 

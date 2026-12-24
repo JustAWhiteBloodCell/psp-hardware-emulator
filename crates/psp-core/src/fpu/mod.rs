@@ -1,10 +1,10 @@
 //! The FPU of the Allegrex, which is coprocessor 1. See docs/hardware/fpu.md.
 
-mod arithmetic;
+pub(crate) mod arithmetic;
 mod compare;
 mod control;
 mod convert;
-mod float;
+pub(crate) mod float;
 
 use arithmetic::{add, divide, multiply, square_root, subtract};
 use control::{Exceptions, Status};

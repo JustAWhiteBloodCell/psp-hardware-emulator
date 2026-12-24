@@ -18,6 +18,19 @@ const CONSTANTS: [u32; 8] = [
     0x3E2A_AAAB,
 ];
 
+/// The numbers are positions in the table.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Constant {
+    Zero = 0,
+    One = 1,
+    Half = 3,
+    Third = 5,
+    Quarter = 6,
+}
+
+/// A set of lanes has one bit for each lane.
+pub const ALL_LANES: u32 = 0xF;
+
 /// Changes an operand. The control registers 128 and 129 contain it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Source(u32);
@@ -34,13 +47,49 @@ impl Source {
         self.0
     }
 
-    /// Stops if a lane uses a lane that the vector does not have.
+    /// The first lanes always use these lanes of the register.
+    pub fn with_lanes<const N: usize>(self, selected: [u32; N]) -> Self {
+        let bits = (0..).zip(selected).fold(self.0, |bits, (lane, selected)| {
+            bits & !(3 << (lane * 2)) | selected << (lane * 2)
+        });
+        Self(bits)
+    }
+
+    /// The other bits of the program stay, so it can change the sign, or 1 to 1/3.
+    pub fn with_constant(self, lanes: u32, constant: Constant) -> Self {
+        let (selected, second_half) = (constant as u32 & 3, constant as u32 >> 2);
+        let bits = (0..4)
+            .filter(|lane| lanes >> lane & 1 != 0)
+            .fold(self.0, |bits, lane| {
+                bits & !(3 << (lane * 2)) | selected << (lane * 2) | second_half << (8 + lane)
+            });
+        Self(bits | lanes << 12)
+    }
+
+    pub fn with_absolute(self, lanes: u32) -> Self {
+        Self(self.0 | lanes << 8)
+    }
+
+    pub fn with_negative(self, lanes: u32) -> Self {
+        Self(self.0 | lanes << 16)
+    }
+
+    /// A lane has no value if it uses a lane that the vector does not have.
+    pub fn select(self, values: [u32; 4], size: Size) -> [Option<u32>; 4] {
+        std::array::from_fn(|lane| self.lane(lane, &values[..size.lanes()]))
+    }
+
+    /// Stops if a lane of the vector has no value.
     pub fn apply(self, values: [u32; 4], size: Size) -> Result<[u32; 4], Unknown> {
-        let mut result = [0; 4];
-        for (lane, value) in result.iter_mut().enumerate().take(size.lanes()) {
-            *value = self.lane(lane, &values[..size.lanes()]).ok_or(Unknown)?;
+        let selected = self.select(values, size);
+        if selected[..size.lanes()].contains(&None) {
+            return Err(Unknown);
         }
-        Ok(result)
+        Ok(selected.map(Option::unwrap_or_default))
+    }
+
+    fn uses_register(self, lane: usize) -> bool {
+        self.0 >> (12 + lane) & 1 == 0
     }
 
     fn lane(self, lane: usize, values: &[u32]) -> Option<u32> {
@@ -54,6 +103,13 @@ impl Source {
         };
         Some(value ^ if negative { SIGN } else { 0 })
     }
+}
+
+/// The numbers are those of the prefix bits.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Limit {
+    From0 = 1,
+    FromMinus1 = 3,
 }
 
 /// Changes a result. The control register 130 contains it.
@@ -72,6 +128,16 @@ impl Destination {
         self.0
     }
 
+    /// Replaces the limits of the program.
+    pub fn with_limit(self, limit: Limit) -> Self {
+        const LIMIT_BITS: u32 = 0xFF;
+        Self(self.0 & !LIMIT_BITS | (limit as u32 * 0x55))
+    }
+
+    pub fn apply_to_single(self, value: u32) -> Option<u32> {
+        self.apply([value, 0, 0, 0])[0]
+    }
+
     /// A lane without a value keeps its old value in the register.
     pub fn apply(self, values: [u32; 4]) -> [Option<u32>; 4] {
         std::array::from_fn(|lane| {
@@ -82,8 +148,8 @@ impl Destination {
 }
 
 fn limit(bits: u32, limit_type: u32) -> u32 {
-    const FROM_0: u32 = 1;
-    const FROM_MINUS_1: u32 = 3;
+    const FROM_0: u32 = Limit::From0 as u32;
+    const FROM_MINUS_1: u32 = Limit::FromMinus1 as u32;
     let magnitude = bits & !SIGN;
     let is_nan = magnitude > INFINITY;
     match limit_type {
@@ -113,9 +179,37 @@ impl Default for Prefixes {
 }
 
 impl Prefixes {
+    /// The operands for `dot`, which uses four lanes for each size. A lane without a value is 0.
+    /// See docs/hardware/vfpu.md#lanes-outside-the-vector.
+    pub fn select_for_dot(
+        self,
+        s: [u32; 4],
+        t: [u32; 4],
+        size: Size,
+    ) -> Result<([u32; 4], [u32; 4]), Unknown> {
+        let s = self.s.select(s, size).map(Option::unwrap_or_default);
+        let t = self.t.select(t, size).map(Option::unwrap_or_default);
+        for lane in size.lanes()..4 {
+            let uses_register = self.s.uses_register(lane) || self.t.uses_register(lane);
+            if uses_register && s[lane] != 0 && t[lane] != 0 {
+                return Err(Unknown);
+            }
+        }
+        Ok((s, t))
+    }
+
     /// For an instruction whose use of the prefixes we do not know.
     pub fn must_have_no_effect(self) -> Result<(), Unknown> {
-        if self == Self::default() {
+        self.sources_must_have_no_effect()?;
+        if self.d == Destination::NO_EFFECT {
+            Ok(())
+        } else {
+            Err(Unknown)
+        }
+    }
+
+    pub fn sources_must_have_no_effect(self) -> Result<(), Unknown> {
+        if (self.s, self.t) == (Source::NO_EFFECT, Source::NO_EFFECT) {
             Ok(())
         } else {
             Err(Unknown)

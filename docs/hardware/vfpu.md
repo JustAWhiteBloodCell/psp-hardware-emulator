@@ -75,7 +75,7 @@ If the constant bit is 1, the two lane bits and the bit from 8 to 11 select the 
 
 1/3 is `0x3EAAAAAB`, and 1/6 is `0x3E2AAAAB`. `documented` [2]
 
-A prefix can select a lane that a short vector does not have, for example `z` for a pair. For `vmov` we do not know the result, so the machine stops.
+A prefix can select a lane that a short vector does not have, for example `z` for a pair. For `vmov` we do not know the result, so the machine stops. For the others, see [Lanes outside the vector](#lanes-outside-the-vector).
 
 ### Destination prefix
 
@@ -122,6 +122,133 @@ These cases stop the machine, because we do not know the result:
 
 `vnop`, `vsync` and `vflush` wait. Each instruction of our VFPU is complete immediately, so they have no effect.
 
+## Arithmetic
+
+| Instruction | Function in each lane | Label |
+|---|---|---|
+| `vadd`, `vsub`, `vmul`, `vdiv` | S + T, S - T, S * T, S / T | `documented` [1] |
+| `vscl` | S * the single value T | `documented` [1] |
+| `vcrs.t` | The half cross product: (Sy * Tz, Sz * Tx, Sx * Ty) | `documented` [2] |
+| `vmin`, `vmax` | The smaller or larger of S and T | `documented` [1] |
+| `vabs`, `vneg` | A move that sets the bits "absolute" or "change the sign" of the prefix S | `documented` [1] |
+| `vsat0`, `vsat1` | A move that limits the result to 0 to 1, or to -1 to 1 | `documented` [1] |
+| `vocp` | 1 - S | `documented` [1] |
+| `vsgn` | -1, 0 or 1. The result for a NaN is -1 or 1 | `documented` [1] |
+
+- A denormal operand counts as zero with the same sign. A result that is too small becomes zero with the same sign. `documented` [1]
+- The result is rounded to the nearest number, and to an even number if two are equally near. The status register of the FPU has no effect. `documented` [1] for all four calculations. Our `vmul` and `vdiv` agree with 118,416 and 110,224 recorded results of [4]. For `vadd` and `vsub`, we have only the smaller recordings of [1].
+- A NaN result is always `0x7F800001` for `vadd` and `vsub`. For `vmul`, `vdiv` and `vscl`, its sign is the sign of S times the sign of T. `documented` [1]
+- `vmin`, `vmax` and the instructions that sort do not change the bits of the value. For the comparison, a denormal is zero. If the two are equal, the result is T. A NaN is larger than infinity, and a NaN with a sign is smaller than -infinity. `documented` [1]
+
+### Prefixes with a fixed part
+
+Some instructions replace a part of a prefix. The other part of the prefix of the program stays active. For example, `vone` with the prefix "change the sign" gives -1. The files `prefix_consume` and `prefix_sat` of [1] agree with this rule for the instructions that they contain. For the others, it is `inferred`.
+
+| Instruction | Fixed part |
+|---|---|
+| `vscl` | T uses the first lane in all lanes |
+| `vcrs.t` | S uses the lanes y, z, x, and T uses z, x, y |
+| `vocp` | S changes the sign, and the constant 1 is the other operand |
+| `vzero`, `vone`, `vidt` | S contains constants |
+| `vsat0`, `vsat1`, `vsocp` | D contains the limits |
+| `vfad`, `vavg` | T contains the constant 1, 1/2, 1/3 or 1/4 in four lanes |
+| `vhdp` | The last lane of S is the constant 1 |
+| `vdet` | T uses the lanes y, x, and changes the sign of the second one |
+
+### Lanes outside the vector
+
+If a prefix selects a lane that a short vector does not have, the result of a calculation in this lane is 0. `documented` [1] for the instructions in the file `prefix_lanes`. It is `inferred` for the other instructions of the table in [Arithmetic](#arithmetic).
+
+The [dot product](#dot-product) always uses four lanes. For a short vector, the operands of the other lanes are 0, but a constant from a prefix has an effect. `documented` [1] If the prefix of such a lane selects a register of the vector and the product is not zero, the machine stops.
+
+### Instructions with more than one step
+
+`vdiv`, `vtfm`, `vhtfm`, `vcrsp` and `vqmul` calculate one lane after the other, from the last lane to the first. Only the first step uses the prefixes. Thus the first lane of each prefix has an effect on the last lane of the result. `documented` [1] for `vdiv` and for the order of `vcrsp`. It is `inferred` for the others.
+
+These cases stop the machine:
+
+- `vdiv` if the result has some registers of an operand, but is not the same vector.
+- `vcrsp` if the result has registers of T, and `vqmul`, `vtfm` and `vhtfm` if it has registers of an operand. For `vcrsp`, a common register of the result and S is permitted: each step finds the results of the steps before it. `documented` [1]
+- `vcrsp` and `vqmul` with a prefix S or T that has an effect.
+
+## Dot product
+
+| Instruction | Function | Label |
+|---|---|---|
+| `vdot` | The sum of S * T for all lanes | `documented` [1] |
+| `vhdp` | The same, but the last lane of S is 1 | `documented` [1] |
+| `vdet.p` | Sx * Ty - Sy * Tx | `documented` [2] |
+| `vfad` | The sum of the lanes of S | `documented` [2] |
+| `vavg` | The mean of the lanes of S | `documented` [1] |
+| `vcrsp.t` | The cross product | `documented` [1] |
+| `vqmul.q` | The product of two quaternions | `documented` [2] |
+
+The console does not round after each addition. It uses these steps. `documented` [4]
+
+1. A denormal operand becomes zero.
+2. Each product keeps 2 bits more than a number has. If a lost bit was 1, the last bit that stays becomes 1.
+3. The products move to the largest exponent of the four. The bits that move out are lost.
+4. The sum is exact.
+5. The 2 additional bits are lost, without rounding. If the result is then 0, it is `-0` for a negative sum and `+0` for the others.
+6. The result is rounded to the nearest number, as for `vadd`.
+
+If the result is a NaN, it is always `0x7F800001`.
+
+We compared 214,530 recorded results of `vdot.q`, 65,536 vectors of `vtfm4.q` and 262,144 columns of `vmmul.q` from [4]. All agree. For the other instructions that make a sum, the steps are `inferred`. The smaller recordings of [1] agree with them.
+
+The assembler has only one size for `vdet`, `vcrsp` and `vqmul`. The console accepts `vdet` with all sizes. `documented` [1] for `vdet.s` and `vcrsp.p`, which is `vqmul` with two lanes.
+
+## Constants
+
+| Instruction | Function | Label |
+|---|---|---|
+| `vzero`, `vone` | 0 or 1 in all lanes | `documented` [1] |
+| `vidt.q` | One line of the identity matrix. The line of the register number gives the lane that is 1 | `documented` [2] |
+| `vidt.p` | The same with bit 0 of the line | `inferred` from `vidt.q` |
+| `vcst` | A constant of the table in [2], with a number from 1 to 19. The others stop the machine | `documented` [2] |
+| `viim` | An integer with 16 bits and a sign | `documented` [2] |
+| `vfim` | A half-precision number | `documented` [1] |
+
+For `vfim`, a denormal half-precision number gives zero with the same sign. The fraction of a NaN does not move: `0x7E01` gives `0x7F800201`. `documented` [1]
+
+`vcst`, `viim` and `vfim` use the prefix D. S and T have no effect. This is `inferred`.
+
+## Instructions that mix the lanes
+
+| Instruction | Result | Label |
+|---|---|---|
+| `vsrt1.q` | min(x, y), max(x, y), min(z, w), max(z, w) | `documented` [1] |
+| `vsrt2.q` | min(x, w), min(y, z), max(y, z), max(x, w) | `documented` [1] |
+| `vsrt3.q` | max(x, y), min(x, y), max(z, w), min(z, w) | `documented` [1] |
+| `vsrt4.q` | max(x, w), max(y, z), min(y, z), min(x, w) | `documented` [1] |
+| `vbfy1` | x + y, x - y, z + w, z - w | `documented` [1] |
+| `vbfy2.q` | x + z, y + w, x - z, y - w | `documented` [1] |
+| `vsocp` | 1 - x, x, 1 - y, y, with the limits 0 and 1 | `documented` [1] |
+
+If two lanes are equal but have different bits, `vsrt1` and `vsrt2` give the first lane two times. `vsrt3` and `vsrt4` give the second lane two times. This is important only for `-0` and denormals. `documented` [1]
+
+With a prefix S or T that has an effect, these instructions stop the machine.
+
+## Matrices
+
+| Instruction | Function | Label |
+|---|---|---|
+| `vmmul` | S * T | `documented` [1] |
+| `vmscl` | Each number of S * the single value T | `documented` [1] |
+| `vmidt`, `vmzero`, `vmone` | The identity matrix, or 0 or 1 in all registers | `documented` [1] |
+| `vtfm` | The matrix S * the vector T | `documented` [1] |
+| `vhtfm` | The same, but the last lane of T is 1 | `documented` [1] |
+
+In the instruction word of `vmmul`, bit 5 of the number of S is inverted. Thus the lines of the number are the rows of S. `documented` [3] The number of S for `vtfm` has no inverted bit, so the lines of the number `M000` are the columns in the register file. Each lane of the result is the [dot product](#dot-product) of one line and T. `documented` [1]
+
+`vmmul`, `vmscl`, `vmidt`, `vmzero`, `vmone` and `vmmov` with a prefix that has an effect stop the machine. The recordings of [1] show only the first line of the result, and this line does not use the prefix. We do not know if a different line uses it. `vmmul` also stops if the result has a register of an operand. `vmscl` permits this only if S and the result are the same matrix.
+
+### Transforms
+
+The opcode gives the size of the matrix, and bits 7 and 15 give the size of the vector. `vhtfm` is the same instruction as `vtfm`, with a vector that is one lane shorter. If the vector is shorter by more than one lane, the other lanes of T are 0. `documented` [1]
+
+The result of `vhtfm` has one lane more than the size in the instruction. If the result starts in the lower half of the register file, the console uses the size in the instruction to find its first lane. `vhtfm4.t` thus starts in lane 1 and not in lane 2, and `vhtfm3.p` starts in lane 2 and not in lane 1. After lane 3 comes lane 0. All models have this error. `documented` [2]
+
 ## Differences between models
 
 On a PSP-1000, `lvl.q` and `lvr.q` also change a register of the FPU. The low 5 bits of the VFPU register number give the number of the FPU register. Later models do not have this error. `documented` [2] The new value is probably the last value on the bus of the coprocessors, but the authors are not sure. See the next section.
@@ -145,8 +272,14 @@ Each question needs a test program on a console.
 - Which value does `lvl.q` write to the FPU register on a PSP-1000? Use `mtc1` with a known value directly before it.
 - What do `lv.q` and `sv.q` do if bit 1 of the offset is 1?
 
+- Which line, if any, uses the prefixes of `vmmul`, `vmscl`, `vmidt` and `vmmov`? Use a prefix D that prevents the write of one lane.
+- Which steps of `vcrsp` and `vqmul` use the prefixes S and T, and what is their fixed part?
+- Does `vadd` round in all cases as we do? Record the results for operands with a large difference between the exponents.
+- What does `vcst` give for the numbers 0 and 20 to 31?
+
 ## Sources
 
-1. pspautotests, [`tests/cpu/vfpu`](https://github.com/hrydgard/pspautotests/tree/49ed32cd5890d3817d18d253fa7ea95b7faa8279/tests/cpu/vfpu). We used the results in the files `overlap`, `prefix_branch`, `prefix_consume`, `prefix_ctrl`, `prefix_load`, `prefixes`, `undefined`, `vbranch`, `vbranch_hazard` and `vrnd`
+1. pspautotests, [`tests/cpu/vfpu`](https://github.com/hrydgard/pspautotests/tree/49ed32cd5890d3817d18d253fa7ea95b7faa8279/tests/cpu/vfpu). We used the results in the files `fcr31`, `matrix`, `minmax`, `minmax_tie`, `minmax_zero`, `nan_gen`, `overlap`, `overlap_vcrsp`, `prefix_branch`, `prefix_consume`, `prefix_ctrl`, `prefix_lanes`, `prefix_load`, `prefix_sat`, `prefixes`, `signed_zero`, `specials`, `undefined`, `vavg`, `vbranch`, `vbranch_hazard`, `vector`, `vfim` and `vrnd`
 2. [vfpu-docs](https://github.com/pspdev/vfpu-docs/tree/f283bbb8d2ed39b6fa3414bd9f62632143b63e06), the text and the test programs. The license is GPLv3, so we use only its facts
 3. pspdev binutils, [mips-opc.c](https://github.com/pspdev/binutils-gdb/blob/allegrex-v2.44/opcodes/mips-opc.c), and the output of its assembler
+4. PPSSPP, [issue 21070](https://github.com/hrydgard/ppsspp/issues/21070). It contains recordings of a console by danzel, and an analysis of the dot product by fp64. We used the recordings only for a comparison outside this repository

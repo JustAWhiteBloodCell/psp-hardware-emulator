@@ -78,7 +78,7 @@ pub fn numbered_floats() -> Vfpu {
     let mut vfpu = numbered();
     for number in 0..128 {
         let value = get(&mut vfpu, number);
-        set(&mut vfpu, number, (value as f32).to_bits());
+        set(&mut vfpu, number, f32::from(value as u16).to_bits());
     }
     vfpu
 }

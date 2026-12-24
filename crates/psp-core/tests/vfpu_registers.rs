@@ -136,8 +136,8 @@ fn an_unknown_overlap_of_matrices_stops() {
 
 #[test]
 fn unknown_instructions_stop() {
-    // vmmov.s, an unknown function of vmov, vadd.q, `vsync 5` and `mfv` with bit 8
-    let unknown = [0xF380_0400, 0xD00F_0000, 0x6000_8080, 0xFFFF_0005];
+    // vmmov.s, unknown functions with one and two operands, `vsync 5` and `mfv` with bit 8
+    let unknown = [0xF380_0400, 0xD00F_0000, 0x6180_8080, 0xFFFF_0005];
     for instruction in unknown.into_iter().chain([mfv(1 << 8), 0x4800_0000]) {
         assert!(stops(&mut numbered(), instruction), "{instruction:#010x}");
     }
