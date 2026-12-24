@@ -461,3 +461,34 @@ fn a_shape_can_go_out_of_the_drawing_area() {
         },
     );
 }
+
+#[test]
+fn the_renderer_copies_only_the_necessary_pixels() {
+    software_gpu::run(
+        "pixel_tests::the_renderer_copies_only_the_necessary_pixels",
+        |device| {
+            let copied = |commands: &[u32], corners: &[(i16, i16, u32)]| {
+                let mut bench = Bench::new(device);
+                bench.draw(commands, RECTANGLES, corners).unwrap();
+                bench.renderer.borrow().copied_pixels()
+            };
+            // Two rectangles that overlap.
+            let corners = [(1, 2, 0), (5, 5, 0), (3, 3, 0), (90, 90, 0)];
+            let without_old_colors = [
+                vec![],
+                alpha_test(GREATER, 0, 0xFF).to_vec(),
+                vec![0xD300_0301, 0xE8FF_0000],
+            ];
+            for commands in without_old_colors {
+                assert_eq!(copied(&commands, &corners), 0, "{commands:x?}");
+            }
+            let [on, test] = stencil_test(ALWAYS, 0, 0xFF);
+            let area = scissor_end(9, 8);
+            let commands = [on, test, operations(KEEP, KEEP, INCREMENT), area];
+            // 4 x 3 pixels, and the pixels from (3, 3) to (9, 8).
+            assert_eq!(copied(&commands, &corners), 12 + 42);
+            // One group with a rectangle that has no pixels in the area.
+            assert_eq!(copied(&commands, &[(50, 50, 0), (60, 60, 0)]), 0);
+        },
+    );
+}

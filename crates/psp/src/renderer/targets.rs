@@ -22,6 +22,7 @@ pub struct Targets {
     depth: Option<DepthTarget>,
     /// The colors from before a group of shapes. It has the size of the color image.
     old_colors: Option<Image>,
+    copied_pixels: u64,
 }
 
 impl Targets {
@@ -91,7 +92,12 @@ impl Targets {
                 .with_filter(Filter::Nearest),
         );
         self.old_colors = Some(copy);
+        self.copied_pixels += u64::from(width) * u64::from(height);
         Ok(())
+    }
+
+    pub fn copied_pixels(&self) -> u64 {
+        self.copied_pixels
     }
 
     /// Nothing if no draw needed them.

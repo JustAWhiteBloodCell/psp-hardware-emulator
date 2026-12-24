@@ -78,6 +78,11 @@ impl GpuRenderer {
         })
     }
 
+    /// All pixels that the renderer copied for draws that need the present pixels.
+    pub fn copied_pixels(&self) -> u64 {
+        self.targets.copied_pixels()
+    }
+
     fn draw_shapes(
         &mut self,
         draw: &Draw<'_>,

@@ -2,10 +2,18 @@
 
 use psp::renderer::GpuRenderer;
 use psp_core::{
-    address::PhysAddr, device::Device as _, fault::Fault, graphics_engine::GraphicsEngine,
+    address::PhysAddr,
+    device::Device as _,
+    fault::Fault,
+    graphics_engine::{
+        GraphicsEngine,
+        renderer::{Draw, Renderer},
+        state::State,
+    },
     memory::Memory,
 };
 use sdl3::gpu::Device;
+use std::{cell::RefCell, rc::Rc};
 
 const LIST_REGISTER: u32 = 0x108;
 const RUN_REGISTER: u32 = 0x100;
@@ -35,7 +43,21 @@ pub type TexturedCorner = (u16, u16, Corner);
 /// X, Y and the color. The highest byte of the color is alpha.
 pub type Corner = (i16, i16, u32);
 
+/// The tests read the counter, and the engine draws.
+struct Shared(Rc<RefCell<GpuRenderer>>);
+
+impl Renderer for Shared {
+    fn draw(&mut self, draw: &Draw<'_>, state: &State, memory: &mut Memory) -> Result<(), Fault> {
+        self.0.borrow_mut().draw(draw, state, memory)
+    }
+
+    fn write_back(&mut self, memory: &mut Memory) -> Result<(), Fault> {
+        self.0.borrow_mut().write_back(memory)
+    }
+}
+
 pub struct Bench {
+    pub renderer: Rc<RefCell<GpuRenderer>>,
     engine: GraphicsEngine,
     pub memory: Memory,
 }
@@ -44,8 +66,10 @@ impl Bench {
     /// The color buffer has `SIDE` x `SIDE` pixels in RGBA8888.
     pub fn new(device: &Device) -> Self {
         let renderer = GpuRenderer::new(device.clone()).unwrap();
+        let renderer = Rc::new(RefCell::new(renderer));
         let mut bench = Self {
-            engine: GraphicsEngine::with_renderer(Box::new(renderer)),
+            engine: GraphicsEngine::with_renderer(Box::new(Shared(renderer.clone()))),
+            renderer,
             memory: Memory::new([0; 0x1000]),
         };
         bench.store(TARGET, &[OLD; (SIDE * SIDE) as usize]);
