@@ -30,6 +30,7 @@ pub struct Request<'a> {
     pictures: Option<(&'a str, NonZeroU64)>,
     presses: Presses,
     has_window: bool,
+    accepts_each_certificate: bool,
 }
 
 impl<'a> Request<'a> {
@@ -45,6 +46,7 @@ impl<'a> Request<'a> {
             pictures: None,
             presses: Presses::default(),
             has_window: false,
+            accepts_each_certificate: false,
         };
         let mut options = options.iter();
         while let Some(&option) = options.next() {
@@ -77,6 +79,7 @@ impl<'a> Request<'a> {
                 };
                 self.presses.add(button, first, last)?;
             }
+            "--accept-certificates" => self.accepts_each_certificate = true,
             "--window" => self.has_window = true,
             _ => return Err(format!("unknown option of --boot: {option}").into()),
         }
@@ -85,7 +88,11 @@ impl<'a> Request<'a> {
 
     /// Shows each error of the run itself, because the window can stay open after it.
     pub fn run(&self) -> Result<ExitCode> {
-        let mut machine = boot::load(self.files, graphics::engine())?;
+        let mut machine = boot::load(
+            self.files,
+            self.accepts_each_certificate,
+            graphics::engine(),
+        )?;
         let mut window = self.has_window.then(Window::open).transpose()?;
         let mut series = self
             .pictures

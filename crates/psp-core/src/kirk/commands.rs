@@ -1,4 +1,7 @@
-use super::{keys::Keys, unsupported};
+use super::{
+    keys::{Certificates, Keys},
+    unsupported,
+};
 use crate::{
     address::PhysAddr,
     crypto::{
@@ -151,22 +154,28 @@ impl Job<'_> {
         Ok(Outcome::Success)
     }
 
-    /// Without a key in the hardware, no certificate is for the emulated console.
     fn examine_certificate(&mut self) -> Result<Outcome, Fault> {
         let data = self.input(0, CERTIFICATE_SIZE)?;
         let expected = self.block(CERTIFICATE_SIZE)?;
-        let Some(key) = self.keys.certificate() else {
-            self.warnings.add(
-                "the emulated console has no key for a certificate, command",
-                18,
-            );
-            return Ok(Outcome::IncorrectCertificate);
+        let (is_correct, warning) = match self.keys.certificates() {
+            Certificates::Key(key) => (cmac(key, data) == expected, None),
+            Certificates::NoKey => (
+                false,
+                Some("the emulated console has no key for a certificate, command"),
+            ),
+            Certificates::AcceptEach => (
+                true,
+                Some("accepted a certificate and did not examine it, command"),
+            ),
         };
-        if cmac(key, data) == expected {
-            Ok(Outcome::Success)
-        } else {
-            Ok(Outcome::IncorrectCertificate)
+        if let Some(warning) = warning {
+            self.warnings.add(warning, 18);
         }
+        Ok(if is_correct {
+            Outcome::Success
+        } else {
+            Outcome::IncorrectCertificate
+        })
     }
 
     /// Work in blocks from the start, because the output can be on top of the input.

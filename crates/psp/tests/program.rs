@@ -304,3 +304,29 @@ fn the_window_does_not_change_the_result() {
     });
     assert_eq!(line.as_bytes(), alone.stdout);
 }
+
+/// Starts KIRK command 18 with the start of the memory as its input.
+const EXAMINE_CERTIFICATE: [u32; 9] = [
+    0x3C08_BDE0, // lui t0, 0xBDE0
+    0x3C09_0800, // lui t1, 0x0800
+    0xAD09_002C, // sw t1, 0x2C(t0)
+    0x2409_0012, // li t1, 18
+    0xAD09_0010, // sw t1, 0x10(t0)
+    0x2409_0001, // li t1, 1
+    0xAD09_000C, // sw t1, 0x0C(t0)
+    0x1000_FFFF, // b .
+    0,
+];
+
+#[test]
+fn boot_accepts_each_certificate_only_with_the_option() {
+    for (name, options, warning) in [
+        ("refuse", &[][..], "has no key for a certificate"),
+        ("accept", &["--accept-certificates"], "did not examine it"),
+    ] {
+        let output = boot_with(name, &EXAMINE_CERTIFICATE, "20", options);
+        let text = String::from_utf8(output.stderr).unwrap();
+        assert!(output.status.success(), "{text}");
+        assert!(text.contains(warning), "{text}");
+    }
+}

@@ -280,6 +280,27 @@ fn command_18_without_its_key_refuses_with_a_warning() {
 }
 
 #[test]
+fn command_18_accepts_each_certificate_if_the_user_selects_it() {
+    for more_keys in [
+        "",
+        "kirk18 = 55555555555555555555555555555555
+",
+    ] {
+        let mut bench = Bench::new(&[1; 0xB8]);
+        let mut keys = Keys::parse(&format!("{KEYS}{more_keys}")).unwrap();
+        keys.accept_each_certificate();
+        bench.kirk = Kirk::new(keys, [7; 32]);
+        assert_eq!(bench.run(18), 0);
+        let warnings = bench.kirk.warnings();
+        assert_eq!(warnings.len(), 1);
+        assert_eq!(
+            warnings[0].what,
+            "accepted a certificate and did not examine it, command"
+        );
+    }
+}
+
+#[test]
 fn a_certificate_outside_memory_is_a_fault() {
     let mut bench = Bench::new(&[]);
     bench.write(COMMAND, 18).unwrap();

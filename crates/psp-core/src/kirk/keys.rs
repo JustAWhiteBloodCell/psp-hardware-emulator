@@ -7,7 +7,16 @@ const SLOTS: u8 = 0x80;
 pub struct Keys {
     command_1: Block,
     slots: BTreeMap<u8, Block>,
-    certificate: Option<Block>,
+    certificates: Certificates,
+}
+
+/// How command 18 examines a certificate. See docs/hardware/kirk.md#emulation
+pub enum Certificates {
+    NoKey,
+    /// The key of one console.
+    Key(Block),
+    /// The user selected this. No hardware does it.
+    AcceptEach,
 }
 
 /// This error does not contain the text of the line, because that can be a key.
@@ -52,7 +61,7 @@ impl Keys {
         Ok(Self {
             command_1,
             slots,
-            certificate,
+            certificates: certificate.map_or(Certificates::NoKey, Certificates::Key),
         })
     }
 
@@ -60,9 +69,12 @@ impl Keys {
         &self.command_1
     }
 
-    /// The key of one console for command 18.
-    pub fn certificate(&self) -> Option<&Block> {
-        self.certificate.as_ref()
+    pub fn certificates(&self) -> &Certificates {
+        &self.certificates
+    }
+
+    pub fn accept_each_certificate(&mut self) {
+        self.certificates = Certificates::AcceptEach;
     }
 
     pub fn slot(&self, number: u8) -> Option<&Block> {

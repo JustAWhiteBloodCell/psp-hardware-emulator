@@ -8,10 +8,12 @@ const USAGE: &str = "usage: psp [OPTION]
   --capture FILE  open the window, write its contents to a PPM file and close it
   --boot BOOT_ROM NAND KEYS STEPS [--picture FILE]
          [--pictures FOLDER FRAMES] [--press BUTTON FIRST LAST]... [--window]
+         [--accept-certificates]
                   start the machine. --picture writes the last picture of the
                   firmware to a PPM file. --pictures writes one PPM file
                   for each FRAMES frames. --press presses a button from
-                  the frame FIRST to the frame LAST. --window shows each picture";
+                  the frame FIRST to the frame LAST. --window shows each picture.
+                  --accept-certificates accepts each certificate of the console";
 
 fn main() -> ExitCode {
     match run() {

@@ -12,13 +12,17 @@ use std::{error::Error, fs, ops::ControlFlow};
 /// The files are the boot ROM, the NAND and the keys.
 pub fn load(
     [boot_rom, nand, keys]: [&str; 3],
+    accepts_each_certificate: bool,
     graphics_engine: GraphicsEngine,
 ) -> Result<Machine, Box<dyn Error>> {
     let rom = read_boot_rom(boot_rom)?;
     let nand_image = NandImage::new(read(nand)?)
         .ok_or_else(|| format!("{nand}: a NAND image must have {IMAGE_SIZE} bytes"))?;
     let text = String::from_utf8(read(keys)?).map_err(|_| format!("{keys}: this is not text"))?;
-    let keys = Keys::parse(&text).map_err(|error| format!("{keys}: {error}"))?;
+    let mut keys = Keys::parse(&text).map_err(|error| format!("{keys}: {error}"))?;
+    if accepts_each_certificate {
+        keys.accept_each_certificate();
+    }
     Ok(Machine::new(rom, nand_image, keys, graphics_engine))
 }
 
