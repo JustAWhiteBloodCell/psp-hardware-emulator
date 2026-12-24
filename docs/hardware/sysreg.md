@@ -1,0 +1,306 @@
+# System registers
+
+## Summary
+
+The system registers control the parts of the CPU chip. They reset devices, switch clocks on and off, and connect devices to pins. They also hold the memory size, the chip version and the non-maskable interrupts (NMI). The block starts at `0x1C100000`.
+
+We did not verify these facts on our console. This page describes the PSP-1000.
+
+## Registers
+
+All addresses are physical. Each register has 32 bits. Access is R/W for all rows, because the drivers read and write most of them. We do not know which bits are read-only, but the table shows the known ones.
+
+| Address | Name | Function | Evidence |
+|---|---|---|---|
+| `0x1C100000` | NMI state | Bits 0 to 15 and 16 to 31. See [NMI](#nmi) | `documented` [1] |
+| `0x1C100004` | NMI flags | Write 1 to a bit to clear that NMI | `documented` [1] |
+| `0x1C10000C` to `0x1C100034` | NMI control | One register for each NMI. See [NMI](#nmi) | `documented` [1] |
+| `0x1C10003C` | Unknown | iplsdk sets bit 0 for its display timer | `documented` [3] |
+| `0x1C100040` | Memory size and version | See [Memory size and version](#memory-size-and-version) | `documented` [1] |
+| `0x1C100044` | CPU interrupt | Write 1 to bit 0 to send an interrupt to the other CPU | `documented` [1] |
+| `0x1C100048` | CPU semaphore | See [Two CPUs](#two-cpus) | `documented` [1] |
+| `0x1C10004C` | Reset | See [Reset](#reset) | `documented` [1] |
+| `0x1C100050` | Bus clock enable | See [Bus clock](#bus-clock) | `documented` [1] |
+| `0x1C100054` | Device clock enable 1 | See [Device clock](#device-clock) | `documented` [3] |
+| `0x1C100058` | Device clock enable 2 | See [Device clock](#device-clock) | `documented` [3] |
+| `0x1C100060` | Clock select | See [Clock select](#clock-select) | `documented` [3] |
+| `0x1C100064` | SPI clock select | Three bits for each port, at bit 4 × port | `documented` [2] |
+| `0x1C100068` | PLL frequency | See [Clock select](#clock-select) | `documented` [4] |
+| `0x1C100070` | Unknown | The driver of the Media Engine sets bit 2 after it switches on the AVC power | `inferred` from [5] |
+| `0x1C100078` | I/O enable | See [I/O enable](#io-enable) | `documented` [1] |
+| `0x1C10007C` | GPIO enable | One bit for each pin | `documented` [1] |
+| `0x1C100080` | Unknown | Possibly the memory protection exceptions. 7 stops them | `documented` [1] |
+| `0x1C100088`, `0x1C1000A0`, `0x1C1000A4`, `0x1C1000E0`, `0x1C1000E4` | NMI control | See [NMI](#nmi) | `documented` [1] |
+| `0x1C100090`, `0x1C100094` | Fuse ID | A number that identifies the console. Never commit it | `documented` [6] |
+| `0x1C100098` | Fuse configuration | iplsdk uses bits 8 to 10 to select a voltage | `documented` [3] |
+
+## Behavior
+
+### Reset
+
+`0x1C10004C`. 1 keeps the device in reset. 0 lets it operate. `documented` [1]
+
+| Bit | Device | Evidence |
+|---|---|---|
+| 0 | The full chip ("Top") | `documented` [1] |
+| 1 | Main CPU (SC) | `documented` [1] |
+| 2 | Media Engine CPU (ME) | `documented` [1] |
+| 3 | Graphics (AW) | `documented` [1] |
+| 4 | VME | `documented` [1] |
+| 5 | AVC | `documented` [1] |
+| 6 | USB | `documented` [1] |
+| 7 | ATA, for the UMD drive | `documented` [1] |
+| 8 and 9 | Memory Stick interfaces 0 and 1 | `documented` [1] |
+| 10 | KIRK | `documented` [1] |
+| 11 | ATA HDD in iplsdk only | `documented` [3] |
+| 12 | ATA HDD, or USB host in iplsdk | `documented` [1] |
+| 13 | USB host | `documented` [1] |
+| 14 and 15 | Unknown. Possibly for the Memory Stick | `documented` [1] |
+| 16 | Unknown. Possibly read-only | `documented` [1] |
+
+### CPU reset
+
+Bit 1 resets the CPU that runs the code. The 2.60 IPL and iplsdk use it to remove the boot ROM:
+
+1. Write a jump instruction to the SRAM at `0x1FD00000`.
+2. Set bit 1 of the reset register.
+3. Wait in an endless loop. The CPU then starts at the reset vector and finds the jump instruction.
+
+This sequence is `inferred` from [7] and [8]. After the reset, the SRAM is at `0x1FC00000`. `documented` [9] [boot.md](boot.md) gives the effect on the boot sequence.
+
+- The code after the reset does not clear bit 1. Thus the hardware clears it, or the bit only starts a reset. `inferred` from [7] and [8]
+- The code after the reset writes `0xFFFFFFFF` to `0x1C100004`. `inferred` from [7] and [8]
+- The SRAM keeps its contents during this reset. `inferred` from [7] and [8]
+- Data that is only in the cache is lost. `documented` [9]
+
+### Bus clock
+
+`0x1C100050`. 1 switches the clock on. `documented` [1]
+
+| Bit | Device | Evidence |
+|---|---|---|
+| 0 | Media Engine | `documented` [1] |
+| 1 | Graphics, register block A | `documented` [1] |
+| 2 | Graphics, register block B | `documented` [1] |
+| 3 | Graphics memory | `documented` [1] |
+| 4 | DMACplus | `documented` [1] |
+| 5 and 6 | DMA controllers 0 and 1 | `documented` [1] |
+| 7 | KIRK | `documented` [1] |
+| 8 | ATA | `documented` [1] |
+| 9 | USB | `documented` [1] |
+| 10 and 11 | Memory Stick interfaces 0 and 1 | `documented` [1] |
+| 12 | DDR memory controller | `documented` [3] |
+| 13 | NAND | `documented` [1] |
+| 14 | Peripheral bus (APB) | `documented` [3] |
+| 15 and 16 | Audio 0 and 1 | `documented` [1] |
+| 17 | ATA HDD | `documented` [3] |
+| 18 | USB host | `documented` [3] |
+
+### Device clock
+
+1 switches the clock on. PSPTEK does not describe these two registers.
+
+`0x1C100054`:
+
+| Bit | Device | Evidence |
+|---|---|---|
+| 0 | ATA | `documented` [3] |
+| 1 | ATA HDD | `documented` [3] |
+| 2 | USB | `documented` [3] |
+| 8 and 9 | Memory Stick interfaces 0 and 1 | `documented` [3] |
+| 12 | DDR memory controller | `documented` [3] |
+| 16 | USB host | `documented` [3] |
+
+`0x1C100058`:
+
+| Bit | Device | Evidence |
+|---|---|---|
+| 0 to 5 | SPI 0 to 5 | `documented` [3] |
+| 6 to 11 | UART 0 to 5 | `documented` [3] |
+| 12 to 15 | Peripheral bus timers 0 to 3 | `documented` [3] |
+| 16 and 17 | Audio 0 and 1 | `documented` [3] |
+| 18 | LCD controller | `documented` [3] |
+| 19 | PWM | `documented` [3] |
+| 21 | I2C | `documented` [3] |
+| 22 | SIRCS (infrared) | `documented` [3] |
+| 23 | GPIO | `documented` [3] |
+| 24 | Audio clock output | `documented` [3] |
+
+### I/O enable
+
+`0x1C100078`. 1 connects the device to its pins. This table uses the iplsdk positions. PSPTEK moves most devices, as [Where the sources disagree](#where-the-sources-disagree) shows.
+
+| Bit | Device | Evidence |
+|---|---|---|
+| 1 | NAND | `documented` [3] |
+| 2 | USB | `documented` [3] |
+| 3 | ATA | `documented` [3] |
+| 4 and 5 | Memory Stick interfaces 0 and 1 | `documented` [3] |
+| 6 | LCD controller | `documented` [3] |
+| 7 and 8 | Audio 0 and 1 | `documented` [3] |
+| 9 | I2C | `documented` [3] |
+| 10 | SIRCS (infrared) | `documented` [3] |
+| 11 | Audio clock output | `documented` [3] |
+| 12 | Unknown. Possibly a keypad | `documented` [3] |
+| 13 | PWM | `documented` [3] |
+| 14 | ATA HDD | `documented` [3] |
+| 16 to 21 | UART 0 to 5 | `documented` [3] |
+| 24 to 29 | SPI 0 to 5 | `documented` [3] |
+
+Three other drivers agree with these positions. Boot ROM code uses bit 1 for the NAND [10]. The 6.61 audio functions use bits 7, 8 and 11 [11]. The uOFW Memory Stick code uses bit 4 [12].
+
+### Clock select
+
+`0x1C100060` selects the source of some clocks.
+
+| Bits | Function | Evidence |
+|---|---|---|
+| 0 to 15 | Peripheral bus timers 0 to 3. Each one has three bits, at bit 4 × timer | `documented` [3] |
+| 18 | Unknown. A 6.61 audio function changes it | `documented` [11] |
+| 20 to 22 | LCD controller | `documented` [3] |
+
+`0x1C100068` controls the PLL, which supplies the main clock. The DDR start code writes a value with bit 7 set. `inferred` from [3] Our `guess` is that bit 7 starts the change, and that bits 0 to 3 contain the frequency index. Change the index on a console and measure the frequency to answer this. The meaning of the upper 16 bits is unknown.
+
+These index values have a known frequency. `documented` [6]
+
+| Index | MHz | Index | MHz |
+|---|---|---|---|
+| 0 | 37 | 8 | 19 |
+| 1 | 148 | 9 | 74 |
+| 2 | 190 | 10 | 96 |
+| 3 | 222 | 11 | 111 |
+| 4 | 266 | 12 | 133 |
+| 5 | 333 | 13 | 166 |
+
+### Memory size and version
+
+`0x1C100040`:
+
+| Bits | Function | Evidence |
+|---|---|---|
+| 0 and 1 | Main memory size. 0 is 16 MiB, 1 is 32 MiB, 2 is 64 MiB and 3 is 128 MiB | `documented` [1] |
+| 11 | Unknown. Read-only | `documented` [1] |
+| 24 to 31 | Version of the CPU chip. Read-only | `documented` [1] |
+
+Drivers call the version the Tachyon version. They move the field right by 8 bits. If the field is 0, they use `0x00100000`. `documented` [3]
+
+| Version | PSP-1000 board | Evidence |
+|---|---|---|
+| `0x00140000` | TA-079 v1 to v3 | `documented` [3] |
+| `0x00200000` | TA-079 v4 and v5 | `documented` [3] |
+| `0x00300000` | TA-081 | `documented` [3] |
+| `0x00400000` | TA-082 and TA-086 | `documented` [3] |
+
+PSPTEK gives `0x40` in this field for a PSP-1001. `documented` [1] Our own console can have a different value.
+
+iplsdk identifies the model from this version and two versions from syscon. `inferred` from [3] Thus the emulator must use values from the same board.
+
+### Two CPUs
+
+The PSP has a main CPU and a Media Engine CPU. The two CPUs use the registers `0x1C100044` and `0x1C100048` for communication.
+
+- A write of 1 to `0x1C100044` causes an interrupt on the other CPU. `documented` [1] On the main CPU, this is interrupt 31. `documented` [1]
+- To lock the semaphore, a CPU writes its bit and reads the register again. The main CPU uses bit 0 and the Media Engine uses bit 1. `inferred` from the 6.61 `lowio.prx`, as [11] describes it
+- If the other CPU has the lock, the write has no effect. `inferred` from the same code
+- To unlock the semaphore, a CPU writes 0. `inferred` from the same code
+
+The driver stops the Media Engine when it sets reset bit 2 and clears bus clock bit 0. `inferred` from [5] The opposite steps start it. The start code of the Media Engine reads `0x1C100000` first. If the value is not zero, the code jumps to an NMI handler. `inferred` from [5]
+
+### NMI
+
+There are 16 NMIs. The control register of each NMI has this address:
+
+| NMI | Address | Evidence |
+|---|---|---|
+| 0 to 7 | `0x1C100034` − 4 × number | `documented` [1] |
+| 8 | `0x1C100010` | `documented` [1] |
+| 9 | `0x1C100014` | `documented` [1] |
+| 10 | `0x1C1000A0` | `documented` [1] |
+| 11 | `0x1C1000A4` | `documented` [1] |
+| 12 | `0x1C10000C` | `documented` [1] |
+| 13 | `0x1C100088` | `documented` [1] |
+| 14 | `0x1C1000E0` | `documented` [1] |
+| 15 | `0x1C1000E4` | `documented` [1] |
+
+No source tells which event causes each NMI. The kernel handler does these steps, which are `inferred` from [13]:
+
+1. Read `0x1C100000`. The number of the lowest bit that is 1 gives the NMI.
+2. If the bit is in the upper half, subtract 16 from the number.
+3. Read the control register of that NMI. Bit 31 goes to the handler as a parameter.
+4. Write the value from step 1 to `0x1C100004`.
+
+Thus `0x1C100000` shows active NMIs, and it is not only a mask. The boot ROM and the Media Engine code also use it to find if an NMI caused the entry. `inferred` from [5] and [10]
+
+Usual interrupts use a different block at `0x1C300000`. The NAND is interrupt 20, KIRK is interrupt 24 and the system registers are interrupt 31. `documented` [1]
+
+### Values after a power-on reset
+
+No source gives these values. The boot ROM clears the reset bits of graphics and KIRK, and enables the clocks that it needs. `inferred` from [10] Thus these devices are possibly in reset, with no clock, after power-on. This is a `guess`. Dump all registers in the first code that runs on a console to answer this.
+
+`0x1C100000` must be zero after a power-on reset. If not, the boot ROM does not start the IPL. `inferred` from [10]
+
+### Devices in reset or without a clock
+
+No source tells what a register of a stopped device returns. The emulator must log an access to a device that is in reset or has no bus clock. As a `guess`, the access has no effect. Read a KIRK register with bus clock bit 7 at 0 to answer this.
+
+## Differences between models
+
+- From version `0x00500000`, the chip is in a PSP-2000 or later. `documented` [3]
+- Bits 0 and 1 of `0x1C100040` are 1 on a console with 32 MiB. Later models have 64 MiB and can use 2. `documented` [4]
+
+## What we do not emulate
+
+There is no emulation yet. Log each access to an unknown register or bit. Store no invented value.
+
+The emulator must not contain a real fuse ID. The user supplies the value, or the emulator uses a value that is clearly artificial.
+
+## Open questions
+
+- **Which I/O enable positions are correct?** On a console, clear bit 0 and then bit 1, and read a NAND page after each change.
+- **Which reset bits are ATA HDD and USB host?** Log bits 11 to 13 if firmware changes them. The name of the driver function then shows the device.
+- **What are the values after power-on?** Dump all registers as early as possible.
+- **Does reset bit 1 read as 1 after a CPU reset?** Read it in the first instructions after the reset.
+- **Which registers does a CPU reset change?** Dump the block before and after the reset.
+- **What do the upper 16 bits of `0x1C100068` mean?** The boot ROM examines them. Read the register on a console and after a change of the frequency.
+- **Which event causes each NMI?** Enable one NMI at a time on a console.
+- **What is the version of our PSP-1001?** Read bits 24 to 31 of `0x1C100040`.
+
+### Where the sources disagree
+
+| Subject | First value | Second value |
+|---|---|---|
+| `0x1C100000` | PSPTEK: a mask that enables NMIs [1] | The uOFW kernel handler reads the active NMIs from it [13] |
+| Reset, ATA HDD | PSPTEK and the uOFW driver: bit 12 [1] [14] | iplsdk: bit 11 [3] |
+| Reset, USB host | PSPTEK and the uOFW driver: bit 13 [1] [14] | iplsdk: bit 12 [3] |
+| I/O enable, NAND to audio | PSPTEK: bits 0 to 7 [1] | iplsdk: bits 1 to 8 [3] |
+| I/O enable, I2C and SIRCS | PSPTEK: bits 8 and 9 [1] | iplsdk: bits 9 and 10 [3] |
+| I/O enable, PWM | PSPTEK: bit 12 [1] | iplsdk: bit 13 [3] |
+| I/O enable, UART | PSPTEK: bits 13 to 18 [1] | iplsdk: bits 16 to 21 [3] |
+| I/O enable, SPI | PSPTEK: bits 19 to 24 [1] | iplsdk: bits 24 to 29 [3] |
+| Device clock 2, LCD controller | iplsdk header: bit 18 [3] | iplsdk function: bit 2 [3] |
+| Device clock 2, PWM | iplsdk header: bit 19 [3] | iplsdk function: bit 3 [3] |
+| Device clock 2, I2C | iplsdk header: bit 21 [3] | iplsdk function: bit 5 [3] |
+| Version when the field is 0 | iplsdk: `0x00100000` [3] | uOFW: `0x10` [15] |
+
+For the device clock, we use the header. The functions use bits that the same header gives to SPI, and the LCD driver of iplsdk uses the header.
+
+**An error in a source.** uOFW `dmacman.c` changes bits 5 and 6 of `0x1C100000`, `0x1C100010` and `0x1C100080`. These bits are the DMA controllers in the bus clock register. Decimal 80 is `0x50`, so the correct address is probably `0x1C100050`. `inferred` from [16]
+
+## Sources
+
+1. [PSPTEK](https://uofw.github.io/upspd/docs/hardware/PSPTEK.htm), "PSP System Controller" and "PSP Interrupt Management Controller"
+2. uOFW, [`src/debug/sysreg.c`](https://github.com/uofw/uofw/blob/f7b0623168842f02cddbdbf9437ac0c2380c51c8/src/debug/sysreg.c)
+3. iplsdk, [`src`](https://github.com/DaveeFTW/iplsdk/tree/ca02f07c4e068fff84d3336d63d2db7b220e4bd5/src): `sysreg`, `lcdc`, `display`, `emcddr` and `model`
+4. uOFW, [`include/common/hardware.h`](https://github.com/uofw/uofw/blob/f7b0623168842f02cddbdbf9437ac0c2380c51c8/include/common/hardware.h)
+5. uOFW, [`src/kd/me_wrapper`](https://github.com/uofw/uofw/tree/f7b0623168842f02cddbdbf9437ac0c2380c51c8/src/kd/me_wrapper)
+6. uOFW, [`include/lowio_sysreg.h`](https://github.com/uofw/uofw/blob/f7b0623168842f02cddbdbf9437ac0c2380c51c8/include/lowio_sysreg.h)
+7. uOFW, [`src/ipl/ipl.c`](https://github.com/uofw/uofw/blob/f7b0623168842f02cddbdbf9437ac0c2380c51c8/src/ipl/ipl.c)
+8. iplsdk, [`src/crt/crt0.S`](https://github.com/DaveeFTW/iplsdk/blob/ca02f07c4e068fff84d3336d63d2db7b220e4bd5/src/crt/crt0.S)
+9. iplsdk, [`make_ipl.py`](https://github.com/DaveeFTW/iplsdk/blob/ca02f07c4e068fff84d3336d63d2db7b220e4bd5/make_ipl.py). It contains keys. Do not copy them.
+10. uOFW, `src/preipl/loader.S` and `src/preipl/payload.S`. The author of our boot ROM must not open them.
+11. PPSSPP, [`Core/HLE/sceSysreg.cpp`](https://github.com/hrydgard/ppsspp/blob/96a3b9134c58dc2760afe3b9f7fe12bd8efe0580/Core/HLE/sceSysreg.cpp) and [`Core/HW/MeMMIO.cpp`](https://github.com/hrydgard/ppsspp/blob/96a3b9134c58dc2760afe3b9f7fe12bd8efe0580/Core/HW/MeMMIO.cpp)
+12. uOFW, [`src/debug/memstk.c`](https://github.com/uofw/uofw/blob/f7b0623168842f02cddbdbf9437ac0c2380c51c8/src/debug/memstk.c)
+13. uOFW, [`src/kd/exceptionman/excep.S`](https://github.com/uofw/uofw/blob/f7b0623168842f02cddbdbf9437ac0c2380c51c8/src/kd/exceptionman/excep.S)
+14. uOFW, [`src/kd/lowio/sysreg_driver.c`](https://github.com/uofw/uofw/blob/f7b0623168842f02cddbdbf9437ac0c2380c51c8/src/kd/lowio/sysreg_driver.c)
+15. uOFW, [`src/reboot/unk.c`](https://github.com/uofw/uofw/blob/f7b0623168842f02cddbdbf9437ac0c2380c51c8/src/reboot/unk.c)
+16. uOFW, [`src/kd/dmacman/dmacman.c`](https://github.com/uofw/uofw/blob/f7b0623168842f02cddbdbf9437ac0c2380c51c8/src/kd/dmacman/dmacman.c)

@@ -13,5 +13,8 @@ The project is in the setup phase. There is no emulator to run yet.
 - [docs/review.md](docs/review.md): how we review changes
 - [docs/language.md](docs/language.md): how we write
 - [docs/hardware/boot.md](docs/hardware/boot.md): the boot sequence and its limits
+- [docs/hardware/nand.md](docs/hardware/nand.md): the NAND and its controller
+- [docs/hardware/kirk.md](docs/hardware/kirk.md): the cryptographic device
+- [docs/hardware/sysreg.md](docs/hardware/sysreg.md): reset, clocks and I/O enable
 
 This repo contains no firmware and no keys. You supply your own files. See [firmware/README.md](firmware/README.md).

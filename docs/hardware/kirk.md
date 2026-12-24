@@ -1,0 +1,265 @@
+# KIRK
+
+## Summary
+
+KIRK is the cryptographic device in the CPU chip. It decrypts the IPL and the firmware modules, calculates hashes and makes random numbers. The CPU gives it a command, a source address and a destination address. KIRK then reads and writes the memory without the CPU.
+
+KIRK is a small processor with its own ROM. `documented` [4] We did not verify the facts on this page on our console. This page contains no keys.
+
+## Registers
+
+All addresses are physical. Each register has 32 bits.
+
+| Address | Name | Access | Function | Evidence |
+|---|---|---|---|---|
+| `0x1DE00000` | Signature | R | The text `KIRK`, or `0x00000001`. See [Where the sources disagree](#where-the-sources-disagree) | `documented` [1] |
+| `0x1DE00004` | Version | R | The text `0010`, or `0x00000001` | `documented` [1] |
+| `0x1DE00008` | Error | R/W | The driver writes 1 after an error. See [Error register](#error-register) | `documented` [1] |
+| `0x1DE0000C` | Start | R/W | 1 starts phase 1. 2 starts phase 2 | `documented` [1] |
+| `0x1DE00010` | Command | R/W | Bits 0 to 4 contain the command number | `documented` [1] |
+| `0x1DE00014` | Result | R/W | Zero means no error. See [Result codes](#result-codes) | `documented` [1] |
+| `0x1DE00018` | Unknown | R/W | Unknown | `documented` [1] |
+| `0x1DE0001C` | Status | R/W | See [Status bits](#status-bits) | `documented` [1] |
+| `0x1DE00020` | Interrupt start | R/W | The driver writes a status mask here before a start with an interrupt | `inferred` from [3] |
+| `0x1DE00024` | Interrupt end | R/W | The driver writes the same mask here after the interrupt | `inferred` from [3] |
+| `0x1DE00028` | Command end | R/W | Write the status here to complete a phase | `inferred` from [3] and [5] |
+| `0x1DE0002C` | Source | R/W | Physical address of the input | `documented` [1] |
+| `0x1DE00030` | Destination | R/W | Physical address of the output | `documented` [1] |
+| `0x1DE0004C` | Unknown | R/W | Unknown | `documented` [1] |
+| `0x1DE00050` | Unknown | R/W | Unknown | `documented` [1] |
+
+### Status bits
+
+| Bit | Function | Evidence |
+|---|---|---|
+| 0 | Phase 1 is complete | `documented` [1] |
+| 1 | After phase 1: an error. After phase 2: phase 2 is complete | `documented` [1] |
+| 4 | Phase 2 is necessary | `documented` [1] |
+| 5 | Possibly an error of phase 1 | `documented` [1] |
+
+All bits are 0 while KIRK operates. `documented` [1] The kernel driver uses the mask `0x33` to wait for the end, and the mask `0x22` to find an error. `inferred` from [3]
+
+## Behavior
+
+### Preparation
+
+1. Clear bit 10 of the reset register.
+2. Set bit 7 of the bus clock register.
+
+The boot ROM does these steps. `inferred` from [5]
+
+[sysreg.md](sysreg.md) describes the two registers. The kernel driver sets the clock before each command and clears it after the command. `inferred` from [3]
+
+KIRK uses the memory directly, so the driver writes the data cache back first. `inferred` from [3]
+
+### Command sequence
+
+1. Write the command, the source and the destination.
+2. Write 1 to the start register. This starts phase 1.
+3. Wait until the status is not zero.
+4. Read the result.
+5. Write the status to the command end register.
+
+This sequence is `inferred` from [3] and [5]. A write to the start register clears the status. `documented` [1]
+
+### Phase 2
+
+If status bit 4 is 1 after phase 1, the driver writes 2 to the start register. It then waits for the status again. The kernel driver and the boot ROM return an error after phase 2, also if phase 2 is complete. `inferred` from [3] and [5] Thus phase 2 looks like a method to end a command that failed.
+
+The KIRK ROM has an internal state with three values. We do not know how they agree with the status bits.
+
+| Internal state | When the ROM sets it | Evidence |
+|---|---|---|
+| 1 | Commands 1 to 18 end, with or without an error | `documented` [4] |
+| 2 | Command 0 ends without an error | `documented` [4] |
+| 3 | A fatal error. The KIRK processor then stops in an endless loop | `documented` [4] |
+
+Our `guess` is that state 1 sets bit 0, and that state 3 sets bit 4. Send a command with an unknown number on a console and read the status to answer this.
+
+### Error register
+
+After an error, the kernel driver writes 1 to `0x1DE00008`. `inferred` from [3] When the console resumes from sleep, it writes 1 and waits until the register is not 1. It then sends command 15. `inferred` from [3] Our `guess` is that this write resets KIRK. A test can write 1 after a fatal error, and then send a new command.
+
+### Interrupt
+
+KIRK uses interrupt 24. `documented` [1] The kernel driver writes `0x33` to `0x1DE00020` before phase 1, and 2 before phase 2. After the interrupt, it writes the same value to `0x1DE00024`. `inferred` from [3] The boot ROM does not use the interrupt. `inferred` from [5]
+
+### Commands
+
+"Seed" means that command 15 must run first. If not, the result is `0xC`. All rows are `documented` [4].
+
+| Number | Function | Seed |
+|---|---|---|
+| 0 | Decrypt a special boot program. Development consoles use it | No |
+| 1 | Examine and decrypt a signed block. The IPL uses it | No |
+| 2 | Decrypt a signed block and encrypt it for this console | Yes |
+| 3 | Decrypt the output of command 2 | No |
+| 4 | Encrypt with a key from a slot | Yes |
+| 5 | Encrypt with a key of this console | Yes |
+| 6 | Encrypt with a user key | Yes |
+| 7 | Decrypt the output of command 4 | No |
+| 8 | Decrypt the output of command 5 | No |
+| 9 | Decrypt the output of command 6 | No |
+| 10 | Examine the header of a signed block, without decryption | No |
+| 11 | Calculate a SHA-1 hash | No |
+| 12 | Make a pair of ECDSA keys | Yes |
+| 13 | Multiply an ECDSA point | No |
+| 14 | Make a random number of 20 bytes | Yes |
+| 15 | Set the seed of the random number generator | No |
+| 16 | Make an ECDSA signature | Yes |
+| 17 | Examine an ECDSA signature | No |
+| 18 | Examine a certificate of this console | No |
+
+Any other number gives the result `0xD`. `documented` [4]
+
+### Commands for the start sequence
+
+| Step | Commands | Evidence |
+|---|---|---|
+| The boot ROM decrypts the IPL | 1 | `documented` [5] |
+| The kernel starts its KIRK driver | 15 | `inferred` from [3], `InitSys` |
+| The kernel decrypts and examines modules | 7 and 11. Some module types also use 8 | `inferred` from [3] |
+| A different driver decrypts modules and updaters | 1, 3, 7, 11 and 17 | `inferred` from [6] |
+| The kernel examines the console ID | 11 and 18 | `inferred` from [7] |
+
+The drivers in [3], [6] and [7] are from later firmware than our first targets. Our `guess` is that the kernels of 1.00 and 1.50 need only a part of this list. Log each command during the start of the two versions to answer this.
+
+Implement command 1 first. Then add 15, 7 and 11.
+
+### Data layout of command 1
+
+The input starts with a header of `0x90` bytes. All numbers are little-endian. `inferred` from [4], which changes the byte sequence of each number
+
+The first `0x60` bytes depend on the signature mode.
+
+| Offset | Size | CMAC mode | Evidence |
+|---|---|---|---|
+| `0x00` | `0x10` | Encrypted data key | `documented` [2] |
+| `0x10` | `0x10` | Encrypted CMAC key | `documented` [2] |
+| `0x20` | `0x10` | CMAC of the header | `documented` [2] |
+| `0x30` | `0x10` | CMAC of the header and the data | `documented` [2] |
+| `0x40` | `0x20` | Not used | `documented` [2] |
+
+| Offset | Size | ECDSA mode | Evidence |
+|---|---|---|---|
+| `0x00` | `0x10` | Encrypted data key | `documented` [2] |
+| `0x10` | `0x28` | Signature of the header: `r`, then `s` | `documented` [2] |
+| `0x38` | `0x28` | Signature of the header and the data: `r`, then `s` | `documented` [2] |
+
+The remaining part is the same for the two modes.
+
+| Offset | Size | Contents | Evidence |
+|---|---|---|---|
+| `0x60` | 4 | Mode. It must be 1 | `documented` [4] |
+| `0x64` | 4 | Bit 0 selects ECDSA. If it is 0, KIRK uses CMAC | `documented` [4] |
+| `0x68` | 4 | Bit 0 erases the input if the data signature is incorrect | `documented` [4] |
+| `0x6C` | 4 | Unknown | `documented` [2] |
+| `0x70` | 4 | Data size in bytes | `documented` [4] |
+| `0x74` | 4 | Data offset: the number of bytes between the header and the data | `documented` [4] |
+| `0x78` | `0x18` | Unknown. The signatures include these bytes | `documented` [2] |
+| `0x90` | Data offset | Padding. The data signature includes these bytes | `documented` [4] |
+| `0x90` + data offset | Data size | Encrypted data | `documented` [4] |
+
+### Operation of command 1
+
+KIRK does these steps in sequence. All steps are `documented` [4].
+
+1. If KIRK is not enabled, the result is 1. This is a fatal error.
+2. If the mode is not 1, the result is 2.
+3. If the data size is 0, the result is `0x10`.
+4. Get the fixed AES key for command 1.
+5. Examine the header signature. If it is incorrect, the result is 3.
+6. Examine the data signature. If it is incorrect, the result is 4.
+7. Decrypt the data key with the fixed key.
+8. Decrypt the data with the data key and write it to the destination. The result is 0.
+
+The two signatures use these ranges of the input:
+
+| Signature | Start | Size | Evidence |
+|---|---|---|---|
+| Header | `0x60` | `0x30` | `documented` [4] |
+| Data | `0x60` | `0x30` + data offset + data size, rounded up to 16 bytes | `documented` [4] |
+
+- All encryption is AES-128 in CBC mode, and the first IV is zero. `documented` [4]
+- In CMAC mode, the data key and the CMAC key are one CBC sequence of 32 bytes. `documented` [4]
+- In ECDSA mode, the hash is SHA-1. The curve and the public key are fixed. `documented` [4]
+- KIRK writes only the number of bytes in the data size, without the header. `documented` [4]
+- The source and the destination can be the same address. The boot ROM does this. `documented` [5]
+
+Decrypt in blocks of 16 bytes, from the start to the end. If the addresses are the same, each write goes to data that KIRK read before. `inferred` from [4]
+
+The user must supply the fixed AES key and the ECDSA public key in `firmware/keys.txt`. Without the ECDSA key, the emulator cannot examine an ECDSA signature. It must then log this and stop.
+
+### Result codes
+
+| Code | Meaning | Evidence |
+|---|---|---|
+| `0x0` | No error | `documented` [4] |
+| `0x1` | KIRK is not enabled | `documented` [4] |
+| `0x2` | Incorrect mode in the header | `documented` [4] |
+| `0x3` | Incorrect signature of the header | `documented` [4] |
+| `0x4` | Incorrect signature of the data | `documented` [4] |
+| `0x5` | Incorrect ECDSA data or certificate | `documented` [4] |
+| `0x6` to `0xB` | Unknown. The KIRK ROM does not use them | `inferred` from [4] |
+| `0xC` | The random number generator has no seed | `documented` [4] |
+| `0xD` | Unknown command | `documented` [4] |
+| `0xE` | Incorrect key slot for command 4 | `documented` [4] |
+| `0xF` | Incorrect key slot for command 7 | `documented` [4] |
+| `0x10` | The data size is zero | `documented` [4] |
+
+### Timing
+
+No source gives the time of a command. As a `guess`, a command that ends immediately is sufficient for the start sequence. Measure command 1 with one IPL block on a console to get the real time.
+
+## Differences between models
+
+- The third version of the boot ROM changes the mode word before it uses command 1. It also uses commands 7, 11 and 17 to examine the IPL. `documented` [5] We do not know which boot ROM version is in our PSP-1001.
+- The KIRK ROM changes the keys of some slots if one internal value has bit 31 set. `documented` [4] We do not know which models have this bit.
+
+## What we do not emulate
+
+- **The KIRK processor and its ROM.** We emulate KIRK at the protocol level. The registers, the memory contents and the result codes must be correct.
+- **The self-test.** The CPU cannot start it with a command. `inferred` from [4]
+- **Unknown registers and results.** Log them or stop. Do not invent a value.
+
+There is no emulation yet.
+
+## Open questions
+
+- **How do the status bits agree with the internal states?** Send correct, incorrect and unknown commands on a console. Record the status after each one.
+- **When does KIRK need phase 2?** The same test answers this.
+- **Which value do the signature and version registers have?** Read them two times on a console: first with the bus clock on, then with it off.
+- **What do `0x1DE00020` and `0x1DE00024` do?** Read them before and after a write, with different masks.
+- **When does start register bit 0 become 0?** iplsdk waits for this, but the boot ROM does not. Read the register continuously during a command.
+- **Do 1.00 and 1.50 have IPL blocks with ECDSA signatures?** Examine offset `0x64` of each IPL block in a NAND dump. This word is not encrypted, so no key is necessary.
+- **Which commands do 1.00 and 1.50 use?** Log them in the emulator.
+
+### Where the sources disagree
+
+| Subject | First value | Second value |
+|---|---|---|
+| Signature register | PSPTEK: the text `KIRK` [1] | The author of PSPTEK read `0x00000001` on a PSP-1001 [1] |
+| Version register | PSPTEK: the text `0010` [1] | The same author read `0x00000001` [1] |
+| `0x1DE00020` | uOFW: a mask that the driver writes [3] | iplsdk: a mask that the driver reads. It combines it with the status [8] |
+| `0x1DE00028` | PSPTEK: a register that contains the previous status [1] | uOFW: the write completes the command [5] |
+| Command 1 without a seed | KIRK ROM: permitted [4] | libkirk: result `0xC` [2] |
+| Bit 0 of offset `0x64` | KIRK ROM: examines only this bit [4] | libkirk: compares the full first byte with 1 [2] |
+| Size of the ECDSA data hash | KIRK ROM: uses the data size and offset [4] | libkirk: uses the size of the input buffer [2] |
+| Result `0xE` | KIRK ROM: incorrect slot for encryption [4] | libkirk and the uOFW header: incorrect seed code [2] [9] |
+| Result `0xF` | KIRK ROM: incorrect slot for decryption [4] | libkirk and the uOFW header: incorrect size [2] [9] |
+
+For the behavior of a command, prefer the KIRK ROM, because it comes from the hardware. libkirk is a different implementation.
+
+## Sources
+
+Some of these files contain keys. Do not copy keys from them.
+
+1. [PSPTEK](https://uofw.github.io/upspd/docs/hardware/PSPTEK.htm), "PSP KIRK Crypto Controller" and "PSP Interrupt Management Controller"
+2. PPSSPP, [`ext/libkirk`](https://github.com/hrydgard/ppsspp/tree/96a3b9134c58dc2760afe3b9f7fe12bd8efe0580/ext/libkirk)
+3. uOFW, [`src/kd/memlmd/memlmd_02.c`](https://github.com/uofw/uofw/blob/f7b0623168842f02cddbdbf9437ac0c2380c51c8/src/kd/memlmd/memlmd_02.c)
+4. uOFW, [`src/kirk/kirk-rom.c`](https://github.com/uofw/uofw/blob/f7b0623168842f02cddbdbf9437ac0c2380c51c8/src/kirk/kirk-rom.c), a description of the KIRK ROM
+5. uOFW, `src/preipl/payload.S`. The author of our boot ROM must not open it.
+6. uOFW, [`src/kd/mesg_led/mesg_led.c`](https://github.com/uofw/uofw/blob/f7b0623168842f02cddbdbf9437ac0c2380c51c8/src/kd/mesg_led/mesg_led.c)
+7. uOFW, [`src/kd/chkreg/chkreg.c`](https://github.com/uofw/uofw/blob/f7b0623168842f02cddbdbf9437ac0c2380c51c8/src/kd/chkreg/chkreg.c)
+8. iplsdk, [`src/kirk/kirk.c`](https://github.com/DaveeFTW/iplsdk/blob/ca02f07c4e068fff84d3336d63d2db7b220e4bd5/src/kirk/kirk.c)
+9. uOFW, [`include/crypto/kirk.h`](https://github.com/uofw/uofw/blob/f7b0623168842f02cddbdbf9437ac0c2380c51c8/include/crypto/kirk.h)

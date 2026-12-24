@@ -1,0 +1,252 @@
+# NAND
+
+## Summary
+
+The NAND is the internal flash memory of the console. It holds the IPL, the ID storage and the firmware files. The CPU does not access the chip directly. It uses a controller with registers, a page buffer and a spare buffer. Firmware calls this controller EMCSM.
+
+This page describes the PSP-1000. We did not verify these facts on our console. The label `documented` means that a source gives the fact. The label `inferred` means that we concluded it from driver code.
+
+## Registers
+
+All addresses are physical. Each register has 32 bits.
+
+| Address | Name | Access | Function | Evidence |
+|---|---|---|---|---|
+| `0x1D101000` | Control | R/W | See [Control bits](#control-bits) | `documented` [1] |
+| `0x1D101004` | Status | R/W | See [Status bits](#status-bits) | `documented` [1] |
+| `0x1D101008` | Command | W | The command byte for the chip | `documented` [1] |
+| `0x1D10100C` | Address | W | The page number, moved left by 10 bits. Used with direct commands | `documented` [1] |
+| `0x1D101014` | Controller reset | W | Write 1. Drivers do this after a direct read | `documented` [1] |
+| `0x1D101020` | DMA address | W | The page number, moved left by 10 bits | `documented` [1] |
+| `0x1D101024` | DMA control | R/W | See [DMA control bits](#dma-control-bits) | `documented` [1] |
+| `0x1D101028` | DMA status | R | Zero means no error | `documented` [1] |
+| `0x1D101038` | Interrupt | R/W | See [Interrupt](#interrupt) | `documented` [1] |
+| `0x1D101200` | Unknown | R/W | PSP-1000 drivers write `0x0B040205` at the start | `documented` [3] |
+| `0x1D101300` | Serial data | R/W | The data bytes of a direct command | `documented` [1] |
+| `0x1FF00000` | Page buffer | R/W | 512 bytes of page data | `documented` [1] |
+| `0x1FF00800` | Page ECC | R/W | The ECC of the page data | `documented` [1] |
+| `0x1FF00900` | Spare buffer | R/W | Bytes 4 to 15 of the spare data | `inferred` from [2] and [3] |
+
+uOFW also reserves space for the offsets `0x10`, `0x18`, `0x1C`, `0x2C`, `0x30`, `0x34` and `0x3C`. It gives them no function. `documented` [2]
+
+The page number has 17 bits, at bits 10 to 26. `documented` [1] This is sufficient for 64 MiB.
+
+### Control bits
+
+| Bit | Function | Evidence |
+|---|---|---|
+| 16 | 1 examines the page ECC during a read | `documented` [1] |
+| 17 | 1 calculates the page ECC during a write | `documented` [1] |
+
+### Status bits
+
+| Bit | Function | Evidence |
+|---|---|---|
+| 0 | 1 when the chip is ready, 0 when it is busy | `documented` [1] |
+| 7 | Write protection. 1 permits writes | `documented` [3]. PSPTEK gives the opposite value |
+
+The driver changes bit 7 with a write to this register. After it sets the bit, it waits until the bit reads as 1. `inferred` from [2], `sceNandSetWriteProtect`
+
+### DMA control bits
+
+| Bit | Function | Evidence |
+|---|---|---|
+| 0 | Write 1 to start. It stays 1 until the end of the transfer | `documented` [1] |
+| 1 | Direction. 0 reads from the NAND, 1 writes to the NAND | `documented` [1] |
+| 8 | 1 transfers the page data | `documented` [1] |
+| 9 | 1 transfers the spare data | `documented` [1] |
+
+Known drivers use only `0x301` for a read and `0x303` for a write. `inferred` from [2] and [3]
+
+## Behavior
+
+### Geometry
+
+| Item | Value | Evidence |
+|---|---|---|
+| Page | 512 bytes of data and 16 bytes of spare data | `documented` [2] |
+| Block | 32 pages, thus 16 KiB of data | `documented` [2] |
+| PSP-1000 chip | 2048 blocks, thus 32 MiB of data | `documented` [3] |
+| Dump with spare data | 34,603,008 bytes | `inferred` from the three values above |
+
+The driver reads two ID bytes from the chip: the manufacturer and the device. It stops if they are not in its table. `inferred` from [2], `sceNandDetectChip`
+
+These IDs in the table have 2048 blocks of 32 pages. `documented` [2]
+
+| Manufacturer | Device |
+|---|---|
+| `0x98` | `0x75` |
+| `0xEC` | `0x75` or `0x35` |
+| `0x20` | `0x35` |
+| `0xAD` | `0x35` |
+
+### Read with DMA
+
+1. Wait until status bit 0 is 1.
+2. Set or clear control bit 16.
+3. Write the page number, moved left by 10 bits, to the DMA address.
+4. Write `0x301` to the DMA control.
+5. Wait until bit 0 of the DMA control is 0, or wait for the interrupt.
+6. Read the DMA status. If it is not zero, the page has an error.
+7. Read the data from the two buffers.
+
+This sequence is `documented` [1], but step 2 is `inferred` from [2]. The boot ROM omits step 2. `inferred` from [4] Thus the value of bit 16 after a reset is important. See [Open questions](#open-questions).
+
+One transfer moves one page. To read a block, the driver starts 32 transfers. `inferred` from [2], `sceNandIntrHandler`
+
+The page buffer operates through the data cache also. The kernel driver reads it at `0x9FF00000` and invalidates the cache lines first. `inferred` from [2]
+
+### Write with DMA
+
+1. Write the page data to the page buffer. Then write the spare data to the spare buffer.
+2. Set control bit 17. The controller then makes the page ECC.
+3. If the driver supplies the ECC, clear bit 17 and write the ECC to `0x1FF00800`.
+4. Write the DMA address. Then write `0x303` to the DMA control.
+5. Wait for the end of the transfer. If the DMA status is not zero, the write has an error.
+
+This sequence is `inferred` from [2] and [3]. For a page with no data, the driver writes `0xFFFFFFFF` to all words of the buffer. `inferred` from [2]
+
+### Direct commands
+
+| Command | Function | Evidence |
+|---|---|---|
+| `0x50` | Read spare data. Then write the address | `documented` [3] |
+| `0x60`, then `0xD0` | Erase a block. Write the address between the two commands | `documented` [1] |
+| `0x70` | Read the status of the chip | `documented` [1] |
+| `0x90` | Read the ID. Then write 0 to the address | `documented` [1] |
+| `0xFF` | Reset the chip | `documented` [1] |
+| `0x00` or `0x01` | Read a page | `documented` [1] |
+| `0x80`, then `0x10` | Write a page | `documented` [1] |
+| `0x00`, then `0x8A` | Copy a page in the chip | `documented` [1] |
+
+We found no driver that uses the last three commands directly.
+
+For `0x50`, the driver reads the serial data register four times. Each read gives four bytes, with the first byte in bits 0 to 7. `inferred` from [3] For `0x90`, it reads the register one time for each ID byte and uses only the low byte. `inferred` from [2] and [3]
+
+After an erase, the driver sends `0x70`. Bit 0 of the answer must be 0 and bit 7 must be 1. `inferred` from [2], `sceNandEraseBlock`
+
+### Interrupt
+
+The controller uses interrupt 20. `documented` [1] Its register has two pairs of bits.
+
+| Bits | Function | Evidence |
+|---|---|---|
+| 0 and 8 | The end of a DMA transfer | `inferred` from [3], `read_access` |
+| 1 and 9 | The change from busy to ready | `inferred` from [3], `read_access` |
+
+- At the start, the driver writes `0x303`. `documented` [3]
+- Before a transfer, it clears bits 0, 1 and 8. `inferred` from [2] and [3]
+- Before it waits for the ready condition, it clears bits 0, 1 and 9. `inferred` from [2] and [3]
+- The driver of [3] waits until the two bits of a pair are 1. Thus the hardware must set the two bits at the end. `inferred` from [3]
+
+Our `guess` is that bits 0 and 1 show the events, and that 1 in bits 8 and 9 stops the interrupt. Trace this register during a transfer to answer this.
+
+### Spare data
+
+The table shows the 16 bytes as they are in the chip.
+
+| Bytes | Contents | Address | Evidence |
+|---|---|---|---|
+| 0 to 2 | ECC of the page data | `0x1FF00800` | `documented` [2] |
+| 3 | Reserved | `0x1FF00803` | `documented` [2] |
+| 4 | Block format. `0xFF` for the IPL and `0x00` for the flash file system | `0x1FF00900` | `documented` [3] |
+| 5 | Block status. `0xFF` is a good block | `0x1FF00901` | `documented` [3] |
+| 6 and 7 | Logical block number, with the high byte first | `0x1FF00902` | `documented` [3] |
+| 8 to 11 | ID of the area. The IPL uses `38 4A C6 6D` | `0x1FF00904` | `documented` [2] |
+| 12 and 13 | ECC of bytes 4 to 11, in the low 12 bits | `0x1FF00908` | `documented` [2] |
+| 14 and 15 | Reserved | `0x1FF0090A` | `documented` [2] |
+
+As a little-endian word, the IPL ID is `0x6DC64A38`. The ID storage uses bytes 6 to 9 for its own data. `documented` [2]
+
+### ECC
+
+There are two different codes.
+
+**The page ECC** has 3 bytes for 512 bytes of data. The controller calculates it. `documented` [2] No source gives the algorithm. Our `guess` is a Hamming code of 24 bits for the full page. To answer this, compare a calculated value with a page and its spare data from a dump.
+
+**The spare ECC** has 12 bits for bytes 4 to 11. The driver calculates it, not the controller. `inferred` from [2], `sceNandTransferDataFromNandBuf`
+
+To calculate the spare ECC, read the 8 bytes as a little-endian number of 64 bits. Each ECC bit is the parity of half of those bits. `documented` [3]
+
+| ECC bit | Data bits with this index bit equal to 1 | ECC bit | Data bits with this index bit equal to 0 |
+|---|---|---|---|
+| 11 | Bit 5 of the index | 5 | Bit 5 of the index |
+| 10 | Bit 4 of the index | 4 | Bit 4 of the index |
+| 9 | Bit 3 of the index | 3 | Bit 3 of the index |
+| 8 | Bit 2 of the index | 2 | Bit 2 of the index |
+| 7 | Bit 1 of the index | 1 | Bit 1 of the index |
+| 6 | Bit 0 of the index | 0 | Bit 0 of the index |
+
+When the driver writes the spare ECC, it sets all bits above bit 11 to 1. `inferred` from [2] and [3]
+
+### Areas of the chip
+
+| Blocks | Pages | Contents | Evidence |
+|---|---|---|---|
+| 0 to 3 | 0 to 127 | Unknown. The boot ROM does not read them | `inferred` from [4] |
+| From 4 | From 128 | The IPL area | `documented` [4] |
+| From 48 | From 1536 | The ID storage. It contains data that identifies the console | `inferred` from [5] |
+| From 64 | From 2048 | The flash file system | `documented` [3] |
+
+We do not know the last block of the IPL area. It must be before block 48 if the ID storage starts there. `inferred` from [5]
+
+### IPL area
+
+The area contains one or more block tables, and the blocks of the IPL.
+
+- The spare ID of each page is `0x6DC64A38`. `documented` [4]
+- A block table is the first page of a block. The boot ROM uses the first correct table from page 128, in steps of 32 pages. `documented` [4]
+- The table has 256 little-endian values of 16 bits. Each value is a physical block number. `documented` [4]
+- One NAND block holds four IPL blocks of 4 KiB. Each IPL block has 8 pages in sequence. `documented` [4]
+- Each IPL block is the input of KIRK command 1. See [kirk.md](kirk.md#data-layout-of-command-1). `documented` [4]
+
+Thus the blocks of the IPL can be in any sequence, and a bad block is not a problem. We do not know how the table shows its end. The boot ROM does not use an end mark, because it stops at the entry point of the last IPL block. [boot.md](boot.md) shows the full start sequence.
+
+### Timing
+
+No source gives the time of a read, a write or an erase. As a `guess`, a transfer that ends immediately is sufficient to start the firmware. A trace of the DMA control register on a console gives the real time.
+
+## Differences between models
+
+- The PSP-2000 and the PSP-3000 have 64 MiB. `documented` [1]
+- From CPU version `0x00500000`, the driver writes `0x0B060309` to `0x1D101200`. `inferred` from [2], `sceNandInit2`
+- From firmware 3.00, software scrambles the page data of some areas. The controller does not do this. `documented` [2]
+
+## What we do not emulate
+
+There is no emulation yet. These limits are a proposal:
+
+- Do not emulate the failure of blocks. A dump supplies its own bad blocks.
+- Stop when the guest uses an unknown register or command.
+
+## Open questions
+
+- **What is the value of control bit 16 after a reset?** Read the register in the first code that runs on a console.
+- **Which value of status bit 7 permits writes?** Read the bit on a console before and after the driver enables writes.
+- **Does the controller correct a page with one incorrect bit?** Write a page with an incorrect ECC to an unused block. Read it with bit 16 set, and compare the data.
+- **What does `0x1FF00800` contain after a read?** It is the ECC from the chip or the calculated ECC. The same test answers this.
+- **What does the controller report for an erased page?** Read an erased page with bit 16 set.
+- **How does the serial data register operate after `0x90`?** Read it as bytes and as words, and compare the results.
+- **What is in blocks 0 to 3?** Examine a dump from the console of the owner. Do not commit it.
+- **How many block tables does a real chip have, and where?** The same dump answers this.
+- **What does `0x1D101200` do?** Change it on a console and measure the time of a transfer.
+
+### Where the sources disagree
+
+| Subject | First value | Second value |
+|---|---|---|
+| Status bit 7 | PSPTEK: 1 is protected [1] | iplsdk: 1 permits writes [3]. The uOFW driver agrees [2] |
+| Control register | PSPTEK: read-only [1] | uOFW and iplsdk write it [2] [3] |
+| Status register | PSPTEK: read-only [1] | uOFW writes bit 7 [2] |
+| Size of the spare buffer | PSPTEK: 16 bytes [1] | Drivers use 12 bytes [2] [3] |
+| `0x1FF00800` after a read | PSPTEK and iplsdk: the calculated ECC [1] [3] | uOFW returns it as spare bytes 0 to 3 [2] |
+| Spare byte 14 | uOFW: reserved [2] | iplsdk: flags of the flash file system [3] |
+| Bit 7 of the chip status | iplsdk: ready [3] | uOFW uses a different error code from an erase failure, so it is possibly write protection [2] |
+
+## Sources
+
+1. [PSPTEK](https://uofw.github.io/upspd/docs/hardware/PSPTEK.htm), "PSP NAND Flash Controller" and "PSP Interrupt Management Controller"
+2. uOFW, [`src/kd/lowio/nand.c`](https://github.com/uofw/uofw/blob/f7b0623168842f02cddbdbf9437ac0c2380c51c8/src/kd/lowio/nand.c)
+3. iplsdk, [`src/emcsm`](https://github.com/DaveeFTW/iplsdk/tree/ca02f07c4e068fff84d3336d63d2db7b220e4bd5/src/emcsm) and [`src/lflash/lflash.c`](https://github.com/DaveeFTW/iplsdk/blob/ca02f07c4e068fff84d3336d63d2db7b220e4bd5/src/lflash/lflash.c)
+4. uOFW, `src/preipl/payload.S`. The author of our boot ROM must not open it.
+5. uOFW, [`src/kd/idstorage/idstorage.c`](https://github.com/uofw/uofw/blob/f7b0623168842f02cddbdbf9437ac0c2380c51c8/src/kd/idstorage/idstorage.c)
