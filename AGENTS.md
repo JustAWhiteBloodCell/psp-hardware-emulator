@@ -18,7 +18,7 @@ Make an accurate hardware emulator of the Sony PSP. It must start existing firmw
 
 ## Decisions
 
-- The emulator uses Rust. SDL3, through the Rust `sdl3` package, does the window, the rendering and the controller input. We do not use GPUI or iced. A small menu bar in the SDL window is sufficient. The GPU of the host draws the graphics of the PSP.
+- The emulator uses Rust. SDL3, through the Rust `sdl3` package, does the window, the rendering and the controller input. We do not use GPUI or iced. A small menu bar in the SDL window is sufficient. The GPU of the host draws the graphics of the PSP. Only `crates/gpu` can have `unsafe` code, for the few GPU calls that `sdl3` does not have.
 - Emulate hardware, not firmware behavior. Do not patch firmware or replace its functions. Do not add special code for one version.
 - The Python tools can use libcrypto from OpenSSL. They have no other dependencies.
 - The owner supplies firmware as updater `EBOOT.PBP` files.

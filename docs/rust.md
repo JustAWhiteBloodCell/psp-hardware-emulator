@@ -9,7 +9,8 @@ These rules are for all Rust code. [code.md](code.md) has the rules for all lang
 | Rule | Tool |
 |---|---|
 | The standard format | `cargo fmt` |
-| No `unsafe` code | `unsafe_code` |
+| No `unsafe` code, but `crates/gpu` is an exception. See [Unsafe code](#unsafe-code) | `unsafe_code` |
+| In `crates/gpu`, one operation and one `SAFETY:` comment for each `unsafe` block | Clippy |
 | The groups `all` and `pedantic` of Clippy, without the exceptions below | Clippy |
 | No `unwrap`, `expect`, `panic!`, `unreachable!` or output to the terminal in `psp-core`. Tests can use them | Clippy, set in `lib.rs` |
 | No `todo!`, `unimplemented!` or `dbg!` | Clippy |
@@ -47,6 +48,17 @@ Do not add an exception to `Cargo.toml` to make a change pass. Such a change nee
 | `struct_excessive_bools` | A register has many switches that do not depend on each other |
 | `verbose_bit_mask` | A mask shows the bits of the hardware better than `trailing_zeros` |
 | `unreadable_literal` | Test data from a console is easier to compare without separators |
+
+## Unsafe code
+
+Only `crates/gpu` can have `unsafe` code. The owner permitted it on 2026-12-24. See [design.md](design.md#decisions).
+
+- Add a call only if the safe interface of `sdl3` does not have it and we use it now.
+- The public functions are safe. No caller can cause undefined behavior with the calls of this crate.
+- The `SAFETY:` comment tells why each condition of the call is true. It does not only repeat the condition.
+- Use the types in `sdl3::sys`. Do not add `sdl3-sys` as a dependency.
+- Cargo cannot change one lint of the workspace for one crate, so `crates/gpu/Cargo.toml` has a copy of the table. When you change the table of the workspace, also change the copy. No tool compares them.
+- A review examines each `unsafe` block.
 
 ## Errors
 

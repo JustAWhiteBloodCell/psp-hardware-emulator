@@ -37,7 +37,7 @@ This repo contains no firmware and no keys. You supply your own files. See [firm
 
 ## Build
 
-You need Rust and the SDL3 development files. On Debian 13, the package is `libsdl3-dev`.
+You need Rust and the SDL3 development files. On Debian 13, the package is `libsdl3-dev`. The tests also need the software Vulkan driver of Mesa, from the package `mesa-vulkan-drivers`.
 
 ```bash
 cargo run -p psp

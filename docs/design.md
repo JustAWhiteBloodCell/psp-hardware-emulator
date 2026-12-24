@@ -8,6 +8,7 @@ This page gives the parts of the emulator and the interfaces between them.
 |---|---|
 | `crates/psp-core` | The hardware. It has no window, no files and no threads |
 | `crates/psp` | The program. It shows the screen in an SDL3 window or writes it to an image. Now it shows only a test picture |
+| `crates/gpu` | The GPU calls that the safe interface of `sdl3` does not have. No other crate uses it yet |
 
 ## Interfaces
 
@@ -54,6 +55,7 @@ The VME, sound and video are not in this plan. An instruction or a DMA command f
 - The window uses the Rust `sdl3` package. There is no other UI toolkit, because a menu bar in the window is sufficient.
 - The GPU of the host draws the graphics of the PSP. The owner selected this on 2026-12-24. There is no software renderer, so a picture can be a little different on each host.
 - `psp-core` processes the display lists and keeps the state of the graphics engine. It does not use the GPU. The renderer is in `crates/psp`, and `psp-core` gives it the drawing work through an interface.
+- `crates/gpu` is a small separate crate with the few necessary `unsafe` calls. The owner selected this on 2026-12-24. The safe interface of `sdl3` 0.24 cannot read pixels back from the GPU, and it cannot set the stencil reference. We keep SDL3 and add no dependency.
 - The controller and the menu bar are not started.
 - The CPU is a simple interpreter. We measure before we make it faster.
 - All devices run in one thread and in a fixed sequence, so each run gives the same result. The pixels that the GPU draws, and a program that reads them, are the exceptions.
