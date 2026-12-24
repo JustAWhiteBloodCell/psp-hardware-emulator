@@ -4,16 +4,20 @@ use crate::{
     address::PhysAddr,
     bus::Bus,
     clock::Clock,
+    clock_generator::ClockGenerator,
     cpu::{Cpu, Stop},
     fault::Fault,
     gpio::Gpio,
     graphics_memory::GraphicsMemory,
+    i2c::I2c,
     interrupt_controller::InterruptController,
     kirk::{Kirk, keys::Keys},
     lcd_controller::LcdController,
     memory::{BOOT_ROM_SIZE, Memory},
+    memory_controller::MemoryController,
     nand::{self, NandImage},
     scanout::Scanout,
+    syscon::{self, Syscon},
     system_registers::SystemRegisters,
     system_timers::SystemTimers,
 };
@@ -23,6 +27,13 @@ use std::{cell::RefCell, rc::Rc};
 const CHIP_VERSION: u8 = 0;
 /// Pin 4 is 0, so the boot ROM uses the NAND. See docs/hardware/gpio.md#pins
 const GPIO_INPUTS: u32 = 0;
+/// Guesses. See docs/hardware/syscon.md#emulation
+const SYSCON: Syscon = Syscon {
+    version: 0x0001_0600,
+    build_time: *b"200401010000",
+};
+/// Guesses. See docs/hardware/i2c.md#emulation
+const CLOCK_REGISTERS: [u8; 3] = [0; 3];
 /// Each run gives the same result. See docs/hardware/kirk.md#emulation
 const RANDOM_SEED: [u8; 32] = [0; 32];
 
@@ -64,8 +75,11 @@ impl Machine {
         bus.attach(PhysAddr(0x1DE0_0000), 0x54, kirk);
         let lcd = Box::new(LcdController::default());
         bus.attach(PhysAddr(0x1E14_0000), 0x74, lcd);
-        let gpio = Box::new(Gpio::new(GPIO_INPUTS));
-        bus.attach(PhysAddr(0x1E24_0000), 0x44, gpio);
+        let memory_controller = Box::new(MemoryController::default());
+        bus.attach(PhysAddr(0x1D00_0000), 0x100, memory_controller);
+        let i2c = Box::new(I2c::new(ClockGenerator::new(CLOCK_REGISTERS)));
+        bus.attach(PhysAddr(0x1E20_0000), 0x100, i2c);
+        syscon::attach(SYSCON, Gpio::new(GPIO_INPUTS), bus);
     }
 
     /// Runs one instruction, and then moves the time of all devices forward.

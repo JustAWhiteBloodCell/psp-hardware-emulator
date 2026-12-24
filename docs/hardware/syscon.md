@@ -120,7 +120,7 @@ The modules are in `crates/psp-core/src/syscon/`.
 - The power status is 0: no optional part has power. This is a `guess`.
 - No button is pressed. The machine cannot change the buttons yet.
 - The voltage command has no effect, and the device does not examine its value.
-- The version and the build time come from the machine, because they are different between models.
+- The version and the build time come from the machine, because they are different between models. It uses the version `0x00010600` and an invented time. These are a `guess`.
 - The port status never shows a busy port, and the timeout does not occur.
 
 These conditions are faults, so that we see them: an unknown command, an incorrect length or checksum, a request while the port is off, a write to a full queue, and a read of an empty queue. A real syscon gives an error code for some of them.

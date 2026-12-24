@@ -51,7 +51,7 @@ The modules are `crates/psp-core/src/i2c.rs` and `crates/psp-core/src/clock_gene
 
 - Each transfer ends immediately, and the port is never busy.
 - The answer of the clock generator has zeros after its three registers. This is a `guess`.
-- The values of the clock registers come from the machine.
+- The values of the clock registers come from the machine, which uses 0 for all three. This is a `guess`.
 - The device does not need the enable register for a transfer.
 - These are faults: a different chip address, a different command of the port or of the clock generator, a write to a clock register, an incorrect length, and a read of an empty queue.
 
