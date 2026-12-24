@@ -35,7 +35,9 @@ impl Bus {
 
     /// The active interrupt lines of all devices.
     pub fn interrupts(&self) -> u64 {
-        0
+        self.slots
+            .iter()
+            .fold(0, |lines, slot| lines | slot.device.interrupts())
     }
 
     pub fn read8(&mut self, at: PhysAddr) -> Result<u8, Fault> {
