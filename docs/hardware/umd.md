@@ -131,6 +131,7 @@ When the VSH starts the system again, the driver resets the drive:
 1. It writes 4 to `0x0E`. Bit 2 is the software reset of an ATA drive. `documented` [1]
 2. It waits in a loop of 6,000 turns, and writes 0 to `0x0E`.
 3. It waits in a loop of 200,000 turns. Then it waits until the drive is not busy.
+4. It sends TEST UNIT READY. If the drive reports an error, it sends REQUEST SENSE. It repeats this until the drive is ready, or has key 2, code `0x3A` and qualifier 2. With a different answer, it stops after 10 seconds, and the restart waits for all this time. `inferred` from `umdman.prx` 1.50 at `0xcd98`
 
 ### Errors
 
@@ -223,7 +224,7 @@ The firmware can see that a disc is refused. In the test, it did not read a sect
 
 If command 10 gives error 2, the driver also reads the sector again until the end of the test. We tested the errors 1, 2, 9 and 12 of command 9. The other errors come from the code. We do not know which answer a console gives for a copied disc.
 
-Sense key 2 with code `0x3A` means that there is no disc. `documented` [3]
+Sense key 2 with code `0x3A` means that there is no disc. `documented` [3] Byte 13 of REQUEST SENSE, the qualifier, is then 2. `inferred` from the [software reset](#software-reset)
 
 ### Sectors
 

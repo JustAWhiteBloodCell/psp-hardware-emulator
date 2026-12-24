@@ -35,16 +35,33 @@ const fn with_length(command: u8, length: usize) -> Packet {
 pub struct Sense {
     pub key: u8,
     code: u8,
+    qualifier: u8,
 }
 
 impl Sense {
-    pub const NO_ERROR: Self = Self { key: 0, code: 0 };
-    pub const NO_DISC: Self = Self { key: 2, code: 0x3A };
+    pub const NO_ERROR: Self = Self {
+        key: 0,
+        code: 0,
+        qualifier: 0,
+    };
+    pub const NO_DISC: Self = Self {
+        key: 2,
+        code: 0x3A,
+        qualifier: 2,
+    };
 
     pub fn of_sector(error: SectorError) -> Self {
         match error {
-            SectorError::Missing => Self { key: 5, code: 0x21 },
-            SectorError::Unreadable => Self { key: 3, code: 0x11 },
+            SectorError::Missing => Self {
+                key: 5,
+                code: 0x21,
+                qualifier: 0,
+            },
+            SectorError::Unreadable => Self {
+                key: 3,
+                code: 0x11,
+                qualifier: 0,
+            },
         }
     }
 
@@ -54,6 +71,7 @@ impl Sense {
         bytes[2] = self.key;
         bytes[7] = 10;
         bytes[12] = self.code;
+        bytes[13] = self.qualifier;
         bytes
     }
 }

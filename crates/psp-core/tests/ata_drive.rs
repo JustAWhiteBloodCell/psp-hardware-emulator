@@ -226,6 +226,7 @@ fn without_a_disc_the_drive_is_not_ready() {
     expected[2] = 0x02;
     expected[7] = 10;
     expected[12] = 0x3A;
+    expected[13] = 0x02;
     assert_eq!(drive.receive(18), expected);
     assert_eq!(drive.read(ERROR), Ok(0));
 }
