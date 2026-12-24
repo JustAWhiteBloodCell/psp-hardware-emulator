@@ -39,10 +39,13 @@ def spare_ecc(data):
     return high << 6 | low
 
 
+def spare_data(area):
+    """Give the 16 spare bytes that have these 8 bytes from byte 4."""
+    return b"\xff" * 4 + area + struct.pack("<HH", 0xF000 | spare_ecc(area), 0xFFFF)
+
+
 def ipl_spare():
-    area = b"\xff" * 4 + struct.pack("<I", IPL_SPARE_ID)
-    ecc = 0xF000 | spare_ecc(area)
-    return b"\xff" * 4 + area + struct.pack("<HH", ecc, 0xFFFF)
+    return spare_data(b"\xff" * 4 + struct.pack("<I", IPL_SPARE_ID))
 
 
 def check_ipl(ipl):

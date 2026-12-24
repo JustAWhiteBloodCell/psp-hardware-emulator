@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ipl_image
 from fat_image import FatError, make_volume
 from fat_read import read_volume
-from ipl_image import NAND_BLOCKS, PAGE, PAGES_PER_BLOCK, SPARE, ImageError, spare_ecc
+from ipl_image import NAND_BLOCKS, PAGE, PAGES_PER_BLOCK, SPARE, ImageError, spare_data, spare_ecc
 
 FLASH_BLOCK = 64
 SEGMENTS = 4
@@ -32,8 +32,7 @@ MARK = b"\x55\xaa"
 
 
 def flash_spare(logical):
-    area = b"\0" + bytes([GOOD_BLOCK]) + struct.pack(">H", logical) + EMPTY * 4
-    return EMPTY * 4 + area + struct.pack("<HH", 0xF000 | spare_ecc(area), 0xFFFF)
+    return spare_data(b"\0" + bytes([GOOD_BLOCK]) + struct.pack(">H", logical) + EMPTY * 4)
 
 
 def table(*records):
