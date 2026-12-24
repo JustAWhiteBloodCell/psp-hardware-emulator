@@ -79,6 +79,21 @@ fn the_interrupt_switch() {
 }
 
 #[test]
+fn the_interrupt_switch_is_a_status_bit() {
+    let program = [
+        mtc0(1, cop0::STATUS),
+        mfic(2),
+        mtic(0),
+        mfc0(3, cop0::STATUS),
+        mtic(1),
+        mfc0(4, cop0::STATUS),
+    ];
+    let machine = Machine::new(&program).with(&[(1, 0x401)]).run(6);
+    let values = [2, 3, 4].map(|register| machine.cpu.register(register));
+    assert_eq!(values, [1, 0x400, 0x401]);
+}
+
+#[test]
 fn count_increases_with_each_instruction() {
     let mut machine = Machine::new(&[mtc0(0, cop0::COUNT), NOP, NOP, mfc0(2, cop0::COUNT)]);
     machine = machine.run(4);

@@ -1,7 +1,7 @@
 use psp_core::address::VirtAddr;
 
 use crate::{
-    encode::{HALT, NOP, jump, mtic},
+    encode::{ERET, HALT, NOP, jump, mtc0, mtic},
     machine::{CODE, HANDLER, Machine, cop0},
 };
 
@@ -52,6 +52,32 @@ fn each_condition_can_stop_an_interrupt() {
     let mut switched_off = Machine::new(&[NOP]).with_status(on);
     switched_off.cpu.set_interrupt(true);
     assert!(!is_in_handler(&switched_off.run(1)));
+}
+
+/// The kernel does this in its interrupt handler.
+#[test]
+fn the_switch_permits_a_nested_interrupt() {
+    let mut machine = Machine::new(&[mtic(1), NOP]).with_status(CONTROLLER_MASK);
+    machine.cpu.set_interrupt(true);
+    assert!(is_in_handler(&machine.with(&[(1, 1)]).run(2)));
+}
+
+/// The kernel does this at the end of its interrupt handler.
+#[test]
+fn a_handler_that_turns_the_switch_off_gets_the_next_interrupt() {
+    let mut machine = machine(ENABLE | CONTROLLER_MASK, &[NOP, NOP]);
+    let old_status = ENABLE | CONTROLLER_MASK | EXCEPTION_LEVEL;
+    let handler = [mtic(0), mtc0(2, cop0::STATUS), ERET];
+    for (address, word) in (HANDLER..).step_by(4).zip(handler) {
+        machine.store(address, word);
+    }
+    machine.cpu.set_interrupt(true);
+    machine = machine.with(&[(2, old_status)]).run(1);
+    machine.cpu.set_interrupt(false);
+    machine = machine.run(3);
+    assert_eq!(machine.cpu.pc(), VirtAddr(CODE + 4));
+    machine.cpu.set_interrupt(true);
+    assert!(is_in_handler(&machine.run(1)));
 }
 
 #[test]
