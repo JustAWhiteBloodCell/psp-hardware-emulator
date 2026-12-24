@@ -56,6 +56,12 @@ impl Memory {
             .any(|region| region.offset(at, 1).is_some())
     }
 
+    pub(crate) fn overlaps(&self, start: u32, end: u32) -> bool {
+        self.regions
+            .iter()
+            .any(|region| start < region.base + region.data.len() as u32 && region.base < end)
+    }
+
     pub fn read<const N: usize>(&self, at: PhysAddr) -> Result<[u8; N], Fault> {
         check_alignment(at, N)?;
         let mut data = [0; N];

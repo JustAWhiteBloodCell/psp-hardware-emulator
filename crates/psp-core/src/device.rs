@@ -20,11 +20,19 @@ pub trait Device {
 
 /// The machine keeps one handle, and the bus has the other one.
 impl<T: Device> Device for Rc<RefCell<T>> {
-    fn read(&mut self, _offset: u32) -> Result<u32, Fault> {
-        Ok(0)
+    fn read(&mut self, offset: u32) -> Result<u32, Fault> {
+        self.borrow_mut().read(offset)
     }
 
-    fn write(&mut self, _offset: u32, _value: u32, _memory: &mut Memory) -> Result<(), Fault> {
-        Ok(())
+    fn write(&mut self, offset: u32, value: u32, memory: &mut Memory) -> Result<(), Fault> {
+        self.borrow_mut().write(offset, value, memory)
+    }
+
+    fn interrupts(&self) -> u64 {
+        self.borrow().interrupts()
+    }
+
+    fn advance(&mut self, cycles: u32) {
+        self.borrow_mut().advance(cycles);
     }
 }

@@ -26,6 +26,12 @@ impl Bus {
     }
 
     pub fn attach(&mut self, base: PhysAddr, size: u32, device: Box<dyn Device>) {
+        let end = base.0 + size;
+        let is_free = |slot: &Slot| end <= slot.base || slot.base + slot.size <= base.0;
+        assert!(
+            self.slots.iter().all(is_free) && !self.memory.overlaps(base.0, end),
+            "the device at {base} overlaps a different one or memory"
+        );
         self.slots.push(Slot {
             base: base.0,
             size,
@@ -40,7 +46,11 @@ impl Bus {
             .fold(0, |lines, slot| lines | slot.device.interrupts())
     }
 
-    pub fn advance(&mut self, _cycles: u32) {}
+    pub fn advance(&mut self, cycles: u32) {
+        for slot in &mut self.slots {
+            slot.device.advance(cycles);
+        }
+    }
 
     pub fn read8(&mut self, at: PhysAddr) -> Result<u8, Fault> {
         self.read_memory(at).map(u8::from_le_bytes)
