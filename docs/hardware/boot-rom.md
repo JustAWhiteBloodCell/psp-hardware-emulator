@@ -107,7 +107,7 @@ Do these steps in sequence. "Set" and "clear" change only the bits in the table.
 4. If the DMA status is not zero, the read has an error.
 5. Read the page from the page buffer. Read the ID from the spare buffer. The real ROM reads three spare words, but it uses only the ID.
 
-A page is an IPL page if the word at `0x1FF00904` is `0x6DC64A38`.
+A page is an IPL page if the word at `0x1FF00904` is `0x6DC64A38`. A comment in source [1] says that the ID is the third spare word, but its code compares the second word. This page follows the code.
 
 ### 5. Block table
 
@@ -135,7 +135,7 @@ Start with `n = 0` and a checksum of 0. Then do these steps for each block:
 | `0xC` | Checksum of the previous block |
 
 4. If the word at `0xC` is not equal to the checksum, stop.
-5. If the load address is not zero, copy the data from offset `0x10` of the buffer to the load address. Copy full words until the number of copied bytes is equal to or more than the size. Always copy a minimum of one word. The new checksum is the 32-bit sum of these words. Ignore overflow.
+5. If the load address is not zero, copy the data from offset `0x10` of the buffer to the load address. Copy full words until the number of copied bytes is equal to or more than the size. Always copy a minimum of one word. The new checksum is the 32-bit sum of these words. Ignore overflow. A comment in source [1] says XOR, but its code adds. This page follows the code.
 6. If the load address is zero, do not copy. The checksum does not change.
 7. If the entry point is zero, continue with the next block. If not, go to [Jump to the IPL](#8-jump-to-the-ipl).
 
@@ -143,7 +143,7 @@ Start with `n = 0` and a checksum of 0. Then do these steps for each block:
 
 1. Write 1 to the command register.
 2. Write `0x1FD00000` to the source and to the destination.
-3. Make sure that all writes are complete with a `sync` instruction. Write 1 to the start register.
+3. Write 1 to the start register. See [Changes that we make](#changes-that-we-make) for the `sync` instruction before it.
 4. Read the status until bit 0 or bit 4 is 1. Write the value of these two bits to the command end register.
 5. If bit 4 is 1, write 2 to the start register. Wait until bit 1 of the status is 1, and write that value to the command end register. This is an error.
 6. If the result register is not zero, this is an error.
@@ -154,7 +154,7 @@ If there is an error, stop.
 
 1. Write the data cache back to memory and invalidate it.
 2. Invalidate the instruction cache.
-3. Jump to the entry point. Use the address from the block without a change.
+3. Jump to the entry point. Use the address from the block without a change. The real ROM uses a call, and continues with the next block if the IPL returns. Our ROM must do the same.
 
 The IPL sets its own stack. We know of no register values that it expects. `guess`: start the 1.00 and 1.50 IPLs to answer this.
 
@@ -182,13 +182,14 @@ Later boot ROM versions have more initialization steps. The third version also e
 
 - **The exact bytes.** Firmware from 2.60 needs them. See [boot.md](boot.md#why-the-boot-rom-is-important).
 - **The Memory Stick source.** If GPIO pin 4 is 1, stop.
-- **The NMI entry.** The real ROM jumps to a handler that the firmware installed. If the NMI enable register is not zero, stop.
+- **The NMI entry.** The real ROM saves one CPU register in COP0 control register 4. Then it jumps to a handler that the firmware installed, or to the exception base if there is no handler. If the NMI enable register is not zero, stop.
 - **The copyright text of Sony.**
 
 ## Changes that we make
 
 These changes do not have an effect on a correct NAND:
 
+- **A `sync` instruction before KIRK starts.** It makes sure that all writes are complete. The first two ROM versions do not have it. The third version does.
 - **An error code.** Before each stop, write a code to physical address `0x00013FFC`. The table gives the codes. A debugger or a test can then read the cause. Write it through an uncached address. The stack is cached, so it must not use the same 64-byte cache line. Start the stack at `0x00013FC0` or lower.
 - **A last page.** The real ROM looks for the block table with no limit. Stop after page 65535.
 - **A block limit.** The table has space for 1024 IPL blocks. The real ROM does not examine this limit. Stop if block 1023 has no entry point.
