@@ -5,6 +5,7 @@ mod list;
 mod recorder;
 mod registers;
 mod state;
+mod vertices;
 
 use psp_core::{
     address::PhysAddr, device::Device, fault::Fault, graphics_engine::GraphicsEngine,

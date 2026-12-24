@@ -15,7 +15,7 @@ use std::{cell::RefCell, rc::Rc};
 pub enum Call {
     Draw {
         primitive: Primitive,
-        positions: Vec<[f32; 3]>,
+        vertices: Vec<Vertex>,
         target: PhysAddr,
     },
     WriteBack,
@@ -43,7 +43,7 @@ impl Renderer for Recorder {
         self.target = Some(target);
         self.calls.borrow_mut().push(Call::Draw {
             primitive: draw.primitive,
-            positions: draw.vertices.iter().map(position).collect(),
+            vertices: draw.vertices.to_vec(),
             target,
         });
         Ok(())
@@ -56,8 +56,4 @@ impl Renderer for Recorder {
             None => Ok(()),
         }
     }
-}
-
-fn position(vertex: &Vertex) -> [f32; 3] {
-    vertex.position
 }

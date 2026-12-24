@@ -32,6 +32,10 @@ pub enum Primitive {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Vertex {
-    /// Screen coordinates in through mode.
+    /// Screen coordinates in through mode. The depth is 0 to 65535.
     pub position: [f32; 3],
+    /// In pixels in through mode. 0 if the vertex type has no texture coordinates.
+    pub texture: [f32; 2],
+    /// Red, green, blue and alpha.
+    pub color: [u8; 4],
 }

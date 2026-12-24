@@ -2,7 +2,7 @@ use super::{
     recorder::{Call, Recorder},
     *,
 };
-use psp_core::graphics_engine::renderer::Primitive;
+use psp_core::graphics_engine::renderer::{Primitive, Vertex};
 
 const VERTICES: u32 = 0x118;
 const VERTEX_DATA: u32 = START + 0x1000;
@@ -37,10 +37,18 @@ fn list(commands: &[u32]) -> Vec<u32> {
     [&[BASE, VERTEX_ADDRESS, VERTEX_TYPE, COLOR_BUFFER], commands].concat()
 }
 
+fn vertex(position: [f32; 3]) -> Vertex {
+    Vertex {
+        position,
+        texture: [0.0; 2],
+        color: [0; 4],
+    }
+}
+
 fn rectangle(positions: [[f32; 3]; 2]) -> Call {
     Call::Draw {
         primitive: Primitive::Rectangles,
-        positions: positions.to_vec(),
+        vertices: positions.map(vertex).to_vec(),
         target: TARGET,
     }
 }
@@ -116,21 +124,11 @@ fn each_number_selects_a_primitive() {
 }
 
 #[test]
-fn a_draw_that_we_do_not_emulate_is_a_fault() {
-    let cases = [
-        (VERTEX_TYPE, DRAW | 7 << 16 | 1, "primitive"),
-        (0x1200_0100, DRAW | 1, "vertex type"),
-        (0x1280_0000, DRAW | 1, "vertex type"),
-        (0x1280_0180, DRAW | 1, "vertex type"),
-        (0x1280_011C, DRAW | 1, "vertex type"),
-        (0x1280_0900, DRAW | 1, "vertex type"),
-    ];
-    for (vertex_type, draw, expected) in cases {
-        let (mut bench, recorder) = bench();
-        let fault = bench.run(&list(&[vertex_type, draw, END])).unwrap_err();
-        assert!(fault.to_string().contains(expected), "{draw:#x}: {fault}");
-        assert_eq!(recorder.take(), []);
-    }
+fn an_unknown_primitive_is_a_fault() {
+    let (mut bench, recorder) = bench();
+    let fault = bench.run(&list(&[DRAW | 7 << 16 | 1, END])).unwrap_err();
+    assert!(fault.to_string().contains("primitive"), "{fault}");
+    assert_eq!(recorder.take(), []);
 }
 
 #[test]
@@ -140,12 +138,4 @@ fn vertices_outside_the_memory_are_a_fault() {
     let fault = bench.run(&commands).unwrap_err();
     assert_eq!(fault, Fault::Unmapped(PhysAddr(0x0F00_2000)));
     assert_eq!(recorder.take(), []);
-}
-
-#[test]
-fn vertices_that_are_not_aligned_are_a_fault() {
-    let (mut bench, _) = bench();
-    let commands = list(&[VERTEX_ADDRESS | 1, DRAW | 1, END]);
-    let fault = bench.run(&commands).unwrap_err();
-    assert_eq!(fault, Fault::Unaligned(PhysAddr(VERTEX_DATA + 1)));
 }

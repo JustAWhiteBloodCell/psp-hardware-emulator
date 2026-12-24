@@ -39,5 +39,7 @@ fn through_16_bit([x0, x1, y0, y1, z0, z1]: [u8; VERTEX_SIZE as usize]) -> Verte
             i16::from_le_bytes([y0, y1]).into(),
             u16::from_le_bytes([z0, z1]).into(),
         ],
+        texture: [0.0; 2],
+        color: [0; 4],
     }
 }
