@@ -78,7 +78,11 @@ fn uses_old_bits(operation: u32) -> bool {
 
 /// The direction that the GE does not draw.
 pub fn culling(primitive: Primitive, state: &State) -> Option<Direction> {
-    if primitive == Primitive::Rectangles || state.clear().is_some() {
+    let is_triangle = matches!(
+        primitive,
+        Primitive::Triangles | Primitive::TriangleStrip | Primitive::TriangleFan
+    );
+    if !is_triangle || state.clear().is_some() {
         return None;
     }
     state.culling().map(|order| match order {

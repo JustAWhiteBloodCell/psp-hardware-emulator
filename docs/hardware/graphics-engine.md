@@ -265,8 +265,19 @@ These facts are `documented` [5]. We examined only through mode.
 - A rectangle has the color and the depth of its second corner, also with smooth shading.
 - Culling order 0 does not draw the triangles that are clockwise on the screen. Order 1 does not draw the other ones. [6] agrees with this.
 - All triangles of a strip or a fan have the direction of the first one.
-- Culling has no effect on rectangles and in clear mode.
+- Culling has no effect on points, lines, rectangles and in clear mode.
 - A draw changes alpha in the color buffer only with the stencil test or in clear mode.
+
+### Lines and points
+
+`documented` [5]. This source tells that its method for lines is not exact.
+
+- A point is one pixel. It has the location without the fraction of X and Y.
+- A line has one pixel for each step along its longer axis. The first vertex has a pixel, and the last one has none. Thus the lines of a strip do not draw a common pixel two times.
+- The GE calculates the shorter axis at the start of each step and ignores its fraction.
+- If a line goes back along an axis, it starts 1/16 pixel before its first vertex. Thus its first pixel is the one before the vertex.
+
+A line without smooth shading has the color of its last vertex. With smooth shading, the color changes between the two vertices. We use the value at the center of each pixel. This is a `guess`: source [5] uses the start of each step, and it gives a line with two different colors only the last color.
 
 ### Clear mode
 
@@ -487,6 +498,8 @@ The CPU does not run during a list. Thus the CPU and the scanout always see comp
 - **How does a copy move a line onto itself?** Copy a line with known pixels one pixel to the right, and read it.
 - **Which color does a vertex without a color have?** Draw a point in through mode with different colors of the material.
 - **What does a texture do without texture coordinates?** Draw a rectangle with a texture and a vertex type without coordinates.
+- **Which pixels does a line have?** Draw lines from one point to all pixels of a square around it, and read the pixels. Do it again with locations between two pixels.
+- **Which color does each pixel of a line have?** Draw a line of 16 pixels with two colors, with and without smooth shading. Do the same with a depth and with a texture.
 - **Where is the center of a pixel?** Draw triangles that move in steps of 1/16 pixel, and read which pixels change.
 - **Which location in the memory has a depth?** Clear the depth of one pixel, and read the graphics memory through all its address ranges.
 - **Which value is on the left side of each pixel test?** Draw with the comparison "less" and a reference that is one more and one less than the value. Do this for the alpha test and the stencil test. For the depth test, do the same with the old depth.

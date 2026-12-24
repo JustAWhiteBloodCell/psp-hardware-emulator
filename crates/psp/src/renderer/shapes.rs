@@ -1,10 +1,7 @@
 //! Changes each primitive into triangles. See docs/hardware/graphics-engine.md#shapes.
 
-use super::switches::unsupported;
-use psp_core::{
-    fault::Fault,
-    graphics_engine::renderer::{Draw, Primitive, Vertex},
-};
+use super::lines;
+use psp_core::graphics_engine::renderer::{Draw, Primitive, Vertex};
 use sdl3::gpu::{VertexAttribute, VertexBufferDescription, VertexElementFormat, VertexInputRate};
 
 pub type Triangle = [Vertex; 3];
@@ -15,16 +12,22 @@ const TEXTURE_START: u32 = POSITION_SIZE + 4;
 const VERTEX_SIZE: u32 = TEXTURE_START + 8;
 
 /// All triangles of a strip or a fan have the direction of the first one.
-pub fn triangles(draw: &Draw<'_>, is_smooth: bool) -> Result<Vec<Triangle>, Fault> {
+pub fn triangles(draw: &Draw<'_>, is_smooth: bool) -> Vec<Triangle> {
     let vertices = draw.vertices;
     let mut triangles: Vec<Triangle> = match draw.primitive {
         Primitive::Triangles => vertices.as_chunks().0.to_vec(),
         Primitive::TriangleStrip => strip(vertices),
         Primitive::TriangleFan => fan(vertices),
         Primitive::Rectangles => vertices.as_chunks().0.iter().flat_map(rectangle).collect(),
-        Primitive::Points => return Err(unsupported("points", 0)),
-        Primitive::Lines => return Err(unsupported("lines", 1)),
-        Primitive::LineStrip => return Err(unsupported("lines", 2)),
+        Primitive::Points => vertices.iter().flat_map(lines::point).collect(),
+        Primitive::Lines => {
+            let ends = vertices.as_chunks().0.iter();
+            ends.filter_map(lines::line).flatten().collect()
+        }
+        Primitive::LineStrip => {
+            let ends = vertices.array_windows();
+            ends.filter_map(lines::line).flatten().collect()
+        }
     };
     if !is_smooth {
         for triangle in &mut triangles {
@@ -34,7 +37,7 @@ pub fn triangles(draw: &Draw<'_>, is_smooth: bool) -> Result<Vec<Triangle>, Faul
             }
         }
     }
-    Ok(triangles)
+    triangles
 }
 
 /// The last vertex must stay the last one, because it gives the color.

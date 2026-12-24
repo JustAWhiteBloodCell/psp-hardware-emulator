@@ -3,6 +3,7 @@
 mod depth_target;
 mod error;
 mod groups;
+mod lines;
 mod pipeline;
 mod rules;
 mod sampling;
@@ -90,7 +91,7 @@ impl GpuRenderer {
         memory: &mut Memory,
     ) -> Result<(), Error> {
         switches::examine(state)?;
-        let triangles = shapes::triangles(draw, state.has_smooth_shading())?;
+        let triangles = shapes::triangles(draw, state.has_smooth_shading());
         let sampling = Sampling::read(&self.device, state, memory)?;
         let steps = steps::steps(draw.primitive, state);
         let Some(area) = switches::drawing_area(state)? else {
