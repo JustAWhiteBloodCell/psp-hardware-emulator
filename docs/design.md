@@ -1,0 +1,27 @@
+# Design
+
+This page gives the parts of the emulator and the interfaces between them.
+
+## Parts
+
+| Part | Job |
+|---|---|
+| `crates/psp-core` | The hardware. It has no window, no files and no threads |
+| `crates/psp` | A program with no window. It loads files, runs the machine and writes the screen to an image |
+| SDL window | Not started. It will show the same picture and read the controller |
+
+## Interfaces
+
+- **Addresses.** `PhysAddr` and `VirtAddr` are different types. Only the CPU changes one into the other.
+- **Memory.** `Memory` holds all RAM and the boot ROM. A device receives it as a parameter when it needs to copy data.
+- **Devices.** Each register block implements `Device`. A device uses 32-bit registers with an offset from its base address.
+- **Bus.** `Bus` sends each access to `Memory` or to a device.
+- **Faults.** An access that we do not emulate returns a `Fault` with the address. The machine stops and shows it. A device never invents a value.
+- **Screen.** `screen::to_rgb` changes a framebuffer into RGB pixels. The image file and the window use the same function.
+
+## Decisions
+
+- The CPU is a simple interpreter. We measure before we make it faster.
+- All devices run in one thread and in a fixed sequence, so each run gives the same result.
+- `psp-core` has no dependencies. Ask the owner before you add one.
+- The main CPU comes first. The second CPU (Media Engine) comes when a firmware needs it.

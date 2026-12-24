@@ -6,7 +6,7 @@ These rules are for each person and each agent that works in this repo. This fil
 
 Make an accurate hardware emulator of the Sony PSP. It must start existing firmware with no changes to that firmware. The first target is the PSP-1001 with firmware 1.00. The next versions are 1.50, 2.71, 3.52, 5.50 and 6.61. See [docs/targets.md](docs/targets.md).
 
-**Phase: setup.** Do not write Rust until the owner tells you to. Change this line when the phase changes.
+**Phase: first screen.** The owner permitted Rust on 2026-12-24. Make the emulator start firmware 1.00 or 1.50 until it shows a picture. See [docs/design.md](docs/design.md). Change this line when the phase changes.
 
 ## The five habits
 
@@ -72,5 +72,7 @@ Give each register, timing or unusual behavior one of these labels. Put the fact
 | `docs/targets.md` | The firmware versions that we test |
 | `docs/hardware/` | Hardware facts with evidence labels |
 | `docs/formats/` | File formats |
+| `docs/design.md` | The parts of the emulator and their interfaces |
+| `crates/` | The emulator |
 | `firmware/` | Your firmware files. Git ignores them |
 | `tools/` | Checks and scripts |

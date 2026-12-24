@@ -5,6 +5,8 @@ cd "$(git rev-parse --show-toplevel)"
 tools/guard.sh
 tools/test_tools.sh
 python3 -I tools/test_pbp.py
+# rustup does not always put cargo on the PATH.
+PATH=$PATH:$HOME/.cargo/bin
 if git ls-files --error-unmatch Cargo.toml >/dev/null 2>&1; then
     cargo fmt --all --check
     cargo clippy --all-targets -- -D warnings
