@@ -317,11 +317,12 @@ No source gives the time of a command. As a `guess`, a command that ends immedia
 
 ## Emulation
 
-The module is `crates/psp-core/src/kirk`. It has the commands 1, 7, 11 and 15.
+The module is `crates/psp-core/src/kirk`. It has the commands 1, 7, 11, 15 and 18.
 
 - A command ends immediately. This is a `guess`. See [Timing](#timing).
 - The status is 1 after each command, also after an error result. This is a `guess`. The KIRK ROM sets internal state 1 in the two cases, and [Phase 2](#phase-2) gives the limits of this.
 - A write to the command end register does not change the status. The next start clears it. This is a `guess`. The write also stops the interrupt line. See [Interrupt](#interrupt).
+- Command 18 always gives the result 5 and a warning. The emulated console has no values in its hardware, so no certificate is for it. In a test run of 1.50, the results 0 and 5 gave the same picture. That this result has no other effect on the firmware is a `guess`.
 - A fixed seed replaces the random hardware, so that each run gives the same result.
 - The output seed of command 15 is only the XOR value. A console gives a different value. Firmware probably cannot find the difference, because the value is random. This is a `guess`.
 

@@ -3,7 +3,13 @@
 mod commands;
 pub mod keys;
 
-use crate::{address::PhysAddr, device::Device, fault::Fault, memory::Memory};
+use crate::{
+    address::PhysAddr,
+    device::Device,
+    fault::Fault,
+    memory::Memory,
+    warning::{Warning, Warnings},
+};
 use commands::Job;
 use keys::Keys;
 
@@ -35,6 +41,7 @@ pub struct Kirk {
     enabled: u32,
     source: u32,
     target: u32,
+    warnings: Warnings,
 }
 
 impl Kirk {
@@ -50,6 +57,7 @@ impl Kirk {
             enabled: 0,
             source: 0,
             target: 0,
+            warnings: Warnings::new(DEVICE),
         }
     }
 
@@ -65,6 +73,7 @@ impl Kirk {
             source: PhysAddr(self.source),
             target: PhysAddr(self.target),
             memory,
+            warnings: &mut self.warnings,
         };
         self.result = job.run(self.command)? as u32;
         self.status = PHASE_1_COMPLETE;
@@ -98,6 +107,10 @@ impl Device for Kirk {
             _ => return Err(unknown_register(offset)),
         }
         Ok(())
+    }
+
+    fn warnings(&self) -> Vec<Warning> {
+        self.warnings.list().to_vec()
     }
 
     fn interrupts(&self) -> u64 {

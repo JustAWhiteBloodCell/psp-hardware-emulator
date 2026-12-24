@@ -8,6 +8,7 @@ use crate::{
     },
     fault::Fault,
     memory::Memory,
+    warning::Warnings,
 };
 
 /// The values of the result register.
@@ -17,6 +18,7 @@ pub enum Outcome {
     IncorrectMode = 0x2,
     IncorrectHeader = 0x3,
     IncorrectData = 0x4,
+    IncorrectCertificate = 0x5,
     IncorrectSlot = 0xF,
     NoData = 0x10,
 }
@@ -28,6 +30,7 @@ pub struct Job<'a> {
     pub source: PhysAddr,
     pub target: PhysAddr,
     pub memory: &'a mut Memory,
+    pub warnings: &'a mut Warnings,
 }
 
 /// The header of command 1. See docs/hardware/kirk.md#data-layout-of-command-1
@@ -53,6 +56,9 @@ mod slot {
     pub const DECRYPT: u32 = 5;
 }
 
+/// The data and the CMAC. See docs/hardware/kirk.md#data-layout-of-command-18
+const CERTIFICATE_SIZE: u32 = 0xB8;
+
 const ERASE_INPUT: u32 = 1;
 const ECDSA: u32 = 1;
 
@@ -63,6 +69,7 @@ impl Job<'_> {
             7 => self.decrypt_with_slot(),
             11 => self.hash(),
             15 => self.seed(),
+            18 => self.refuse_certificate(),
             _ => Err(unsupported("command", command)),
         }
     }
@@ -142,6 +149,16 @@ impl Job<'_> {
         self.output(0, &counter.to_be_bytes())?;
         self.output(8, &seed)?;
         Ok(Outcome::Success)
+    }
+
+    /// No certificate is for the emulated console, because its hardware has no key.
+    fn refuse_certificate(&mut self) -> Result<Outcome, Fault> {
+        self.input(0, CERTIFICATE_SIZE)?;
+        self.warnings.add(
+            "the emulated console has no key for a certificate, command",
+            18,
+        );
+        Ok(Outcome::IncorrectCertificate)
     }
 
     /// Work in blocks from the start, because the output can be on top of the input.

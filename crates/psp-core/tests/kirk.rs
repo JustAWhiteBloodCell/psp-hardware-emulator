@@ -223,6 +223,30 @@ fn command_15_increments_the_counter_and_changes_the_seed() {
     assert_eq!(second.bytes(TARGET, 0x1C), first, "each run is equal");
 }
 
+/// See docs/hardware/kirk.md#data-layout-of-command-18
+#[test]
+fn command_18_refuses_each_certificate_with_a_warning() {
+    let mut bench = Bench::new(&[1; 0xB8]);
+    assert_eq!(bench.kirk.warnings().len(), 0);
+    assert_eq!(bench.run(18), 5);
+    assert_eq!(bench.bytes(TARGET, 0xB8), [0; 0xB8]);
+    let warnings = bench.kirk.warnings();
+    assert_eq!(warnings.len(), 1);
+    assert_eq!(
+        warnings[0].what,
+        "the emulated console has no key for a certificate, command"
+    );
+    assert_eq!(warnings[0].value, 18);
+}
+
+#[test]
+fn a_certificate_outside_memory_is_a_fault() {
+    let mut bench = Bench::new(&[]);
+    bench.write(COMMAND, 18).unwrap();
+    bench.write(SOURCE_ADDRESS, 0x0A00_0000 - 0xB4).unwrap();
+    assert!(matches!(bench.write(START, 1), Err(Fault::Unmapped(_))));
+}
+
 #[test]
 fn a_new_start_clears_the_old_result() {
     let mut bench = Bench::new(&slot_block(0x80));
