@@ -49,6 +49,17 @@ fn an_error_is_readable() {
 
 /// Run a boot ROM of these instructions, with an empty NAND and an invented key.
 fn boot(name: &str, code: &[u32], steps: &str) -> Output {
+    boot_with(name, code, steps, &[])
+}
+
+fn boot_with(name: &str, code: &[u32], steps: &str, options: &[&str]) -> Output {
+    with_files(name, code, |files| {
+        psp(&[&["--boot", files[0], files[1], files[2], steps], options].concat())
+    })
+}
+
+/// Makes the boot ROM, the NAND and the keys for one test.
+fn with_files<T>(name: &str, code: &[u32], test: impl FnOnce([&str; 3]) -> T) -> T {
     let folder = env::temp_dir().join(format!("psp-boot-{name}-{}", std::process::id()));
     fs::create_dir(&folder).unwrap();
     let rom: Vec<u8> = code.iter().flat_map(|word| word.to_le_bytes()).collect();
@@ -65,9 +76,9 @@ fn boot(name: &str, code: &[u32], steps: &str) -> Output {
         fs::write(&path, contents).unwrap();
         path.to_str().unwrap().to_owned()
     });
-    let output = psp(&["--boot", &paths[0], &paths[1], &paths[2], steps]);
+    let result = test([&paths[0], &paths[1], &paths[2]]);
     fs::remove_dir_all(folder).unwrap();
-    output
+    result
 }
 
 #[test]
@@ -121,4 +132,72 @@ fn boot_names_a_number_of_steps_that_is_not_correct() {
     let text = String::from_utf8(output.stderr).unwrap();
     assert!(!output.status.success());
     assert!(text.contains("STEPS") && text.contains("many"), "{text}");
+}
+
+/// Makes the first pixel red and switches the scanout on.
+const RED_PIXEL: [u32; 14] = [
+    0x3C08_A400, // lui t0, 0xA400
+    0x2409_00FF, // addiu t1, zero, 0xFF
+    0xAD09_0000, // sw t1, 0(t0)
+    0x3C08_BC80, // lui t0, 0xBC80
+    0x3C09_0400, // lui t1, 0x0400
+    0xAD09_0100, // sw t1, 0x100(t0), the address
+    0x2409_01E0, // addiu t1, zero, 480
+    0xAD09_0108, // sw t1, 0x108(t0), the width
+    0x2409_0200, // addiu t1, zero, 512
+    0xAD09_010C, // sw t1, 0x10C(t0), the stride
+    0x2409_0001, // addiu t1, zero, 1
+    0xAD09_0110, // sw t1, 0x110(t0), on
+    0x1000_FFFF, // wait
+    0,
+];
+
+fn boot_picture(name: &str, code: &[u32]) -> (Output, Option<Vec<u8>>) {
+    let file = env::temp_dir().join(format!("psp-{name}-{}.ppm", std::process::id()));
+    let output = boot_with(name, code, "20", &["--picture", file.to_str().unwrap()]);
+    let picture = fs::read(&file).ok();
+    if picture.is_some() {
+        fs::remove_file(file).unwrap();
+    }
+    (output, picture)
+}
+
+#[test]
+fn boot_writes_the_picture_of_the_scanout() {
+    let (output, picture) = boot_picture("picture", &RED_PIXEL);
+    assert!(output.status.success());
+    let picture = picture.unwrap();
+    let pixels = picture.strip_prefix(b"P6\n480 272\n255\n").unwrap();
+    assert_eq!(pixels.len(), 480 * 272 * 3);
+    assert_eq!(pixels[..6], [0xFF, 0, 0, 0, 0, 0]);
+}
+
+/// The last picture is important after a stop.
+#[test]
+fn boot_writes_the_picture_also_after_a_stop() {
+    let mut code = RED_PIXEL;
+    code[12] = 0x4FFF_FFFF;
+    let (output, picture) = boot_picture("picture-stop", &code);
+    let text = String::from_utf8(output.stderr).unwrap();
+    assert!(!output.status.success());
+    assert!(text.contains("0x4fffffff"), "{text}");
+    assert!(picture.is_some());
+}
+
+#[test]
+fn boot_tells_that_the_scanout_is_off() {
+    let (output, picture) = boot_picture("no-picture", &[0x1000_FFFF, 0]);
+    let text = String::from_utf8(output.stderr).unwrap();
+    assert!(!output.status.success(), "there is no file");
+    assert!(text.contains("the scanout is off"), "{text}");
+    assert!(output.stdout.starts_with(b"20 steps"));
+    assert_eq!(picture, None);
+}
+
+#[test]
+fn boot_names_an_option_that_it_does_not_know() {
+    let output = boot_with("option", &[0x1000_FFFF, 0], "1", &["--film"]);
+    let text = String::from_utf8(output.stderr).unwrap();
+    assert!(!output.status.success());
+    assert!(text.contains("--film"), "{text}");
 }
