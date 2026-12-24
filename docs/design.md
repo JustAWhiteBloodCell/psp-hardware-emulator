@@ -115,6 +115,8 @@ The waiting draws go to the GPU in these conditions:
 
 Draws after each other share a render pass. A new pass starts if a group needs a copy of the [old colors](#old-colors), or if only one of two draws uses the depth buffer. `GpuRenderer::render_passes` counts the passes.
 
+A possible later step makes [fast stalls](hardware/graphics-engine.md#fast-stalls) exact. The bus writes the pixels back before the CPU or a device reads or writes the graphics memory. A color buffer in the main memory keeps the write-back at each stall, so an access to the main memory has no new cost.
+
 ### Pixel shader
 
 `pixel.frag` calculates each pixel with integers, and it includes one file each for the texture, the pixel tests and the blending. As its last step, it drops the low bits that the [format](hardware/graphics-engine.md#blending) does not have, and repeats the high bits. Thus the image always has the colors that the memory would have.
