@@ -5,7 +5,7 @@ Git ignores all files in this folder, but not this one. You do not need them for
 | Path | Contents | Use |
 |---|---|---|
 | `updaters/*.PBP` | Sony updater `EBOOT.PBP` files, with names of your choice | Firmware suite |
-| `keys.txt` | KIRK keys. The format is not decided | Decrypts updaters and IPLs |
+| `keys.txt` | KIRK keys. See [Keys](#keys) | Decrypts updaters and IPLs |
 | `bootrom.bin` | A 4096-byte dump of the boot ROM | Optional. The 2.60 IPL needs it |
 | `nand/*.bin` | A NAND dump with spare data. For a PSP-1000 this is 34,603,008 bytes | Optional |
 
@@ -16,3 +16,24 @@ To list the files that the suite can use, run this command:
 ```bash
 python3 -I tools/fw_inventory.py
 ```
+
+## Keys
+
+`keys.txt` is a text file with one key on each line, as `name = value`. The value is hexadecimal. A line that starts with `#` is a comment.
+
+| Name | Size in bytes | Use |
+|---|---|---|
+| `kirk1` | 16 | The fixed key of KIRK command 1 |
+| `kirk1-ecdsa` | 147 | Seven numbers of 21 bytes: `p`, `a`, the order, the base point and the public point. They verify signatures |
+| `kirk7-NN` | 16 | Key number `NN` of KIRK command 4 and command 7 |
+| `module-TTTTTTTT-NN` | 144 | The table for `~PSP` modules with tag `TTTTTTTT`. It uses the key `kirk7-NN` |
+
+`NN` and `TTTTTTTT` are hexadecimal. The page [~PSP module](../docs/formats/psp-module.md) tells how a tool uses them.
+
+If you have the source of PPSSPP, this command makes the file:
+
+```bash
+python3 -I tools/ppsspp_keys.py PPSSPP_FOLDER
+```
+
+The command does not write over an existing file. It shows the tags that it cannot convert. Do not share `keys.txt`.

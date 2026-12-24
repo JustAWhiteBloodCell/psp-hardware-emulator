@@ -14,5 +14,7 @@ if git ls-files --error-unmatch Cargo.toml >/dev/null 2>&1; then
 else
     echo "rust: skipped, no committed workspace yet"
 fi
+python3 tools/test_decrypt_psp.py
+python3 tools/test_ppsspp_keys.py
 echo "firmware suite: not run (opt-in, see docs/testing.md)"
 echo "check: ok"

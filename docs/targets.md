@@ -19,5 +19,5 @@ Firmware from 2.60 needs the exact bytes of the real boot ROM. Thus a dump is pr
 
 ## Open questions
 
-- Does 1.00 contain debug symbols or log messages? Its modules are encrypted, and the headers that we can read show no sign of them. Decrypt the updater to answer this.
+- Do the modules of 1.00 contain debug symbols? The updater program has no symbol table and no debug sections. It has log messages. The modules in `DATA.PSAR` are still encrypted. Decrypt them to answer this.
 - Which IPLs use the boot ROM as key material? Decrypt the first stage of each IPL to answer this.

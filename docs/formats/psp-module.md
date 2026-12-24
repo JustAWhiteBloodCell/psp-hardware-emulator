@@ -1,0 +1,87 @@
+# ~PSP module
+
+A `~PSP` file is an encrypted program or module. It has a header of `0x150` bytes and then the encrypted data. The updaters contain one as `DATA.PSP`.
+
+This page describes the type 0 format only. The updater programs of our six targets use it, with tag `0x0B000000`. The other types put the header fields in different locations.
+
+## Evidence
+
+All facts on this page are `documented`. The source is PPSSPP: [PrxDecrypter.cpp](https://github.com/hrydgard/ppsspp/blob/96a3b9134c/Core/ELF/PrxDecrypter.cpp), [PrxDecrypter.h](https://github.com/hrydgard/ppsspp/blob/96a3b9134c/Core/ELF/PrxDecrypter.h) and [kirk_engine.c](https://github.com/hrydgard/ppsspp/blob/96a3b9134c/ext/libkirk/kirk_engine.c). Our tool uses these facts, and all hashes and signatures agree for the six targets. We did not measure this on a console.
+
+## Header
+
+All values are little-endian.
+
+| Offset | Size | Contents |
+|---|---|---|
+| `0x00` | 4 | The text `~PSP` |
+| `0x04` | 2 | Module attributes |
+| `0x06` | 2 | Compression. It is 0 in the six targets |
+| `0x0A` | 28 | Module name |
+| `0x28` | 4 | Size of the decrypted program |
+| `0x2C` | 4 | Size of this file |
+| `0x7C` | 1 | Decrypt mode. It is 12 in the six targets |
+| `0x80` | `0x50` | The last part of the KIRK header. It is partially encrypted |
+| `0xD0` | 4 | Tag. It selects the keys |
+| `0xD4` | `0x14` | SHA-1 of the header |
+| `0xE8` | `0x28` | Other data. The SHA-1 includes it |
+| `0x110` | `0x40` | The first part of the KIRK header. It is encrypted |
+| `0x150` | | The encrypted program |
+
+## First layer
+
+This layer hides the KIRK header. Each tag has a table of `0x90` bytes and a key number for KIRK command 7. This command is AES-128 in CBC mode with an IV of zero.
+
+1. Join the bytes from `0x110` to `0x150` and the bytes from `0x80` to `0xD0`. The result is a block of `0x90` bytes.
+2. Calculate the SHA-1 of this data, in this sequence:
+   1. The first `0x14` bytes of the table.
+   2. The header from `0xE8` to `0x110`.
+   3. The block.
+   4. The header from `0x00` to `0x80`.
+3. Compare the result with the SHA-1 at `0xD4`.
+4. XOR the first `0x70` bytes of the block with the table from `0x14`.
+5. Decrypt these `0x70` bytes with KIRK command 7.
+6. XOR them with the table from `0x20`.
+
+The last `0x20` bytes of the block are not encrypted. The block is now a header for KIRK command 1.
+
+## Second layer
+
+KIRK command 1 gets the header from the first layer, the first `0x80` bytes of the module and the encrypted program. It ignores the `0x80` bytes when it decrypts, but the hashes include them.
+
+| Offset | Contents with CMAC | Contents with ECDSA |
+|---|---|---|
+| `0x00` | AES key, encrypted | AES key, encrypted |
+| `0x10` | CMAC key, encrypted | Signature of the header, 40 bytes |
+| `0x20` | CMAC of the header | |
+| `0x30` | CMAC of the header and data | |
+| `0x38` | | Signature of the header and data, 40 bytes |
+| `0x60` | Mode. It must be 1 | The same |
+| `0x64` | 0 | 1 |
+| `0x70` | Size of the program | The same |
+| `0x74` | Offset of the program after this header | The same |
+
+The two encrypted keys use the fixed key of KIRK command 1. The hashes start at `0x60`. The first one stops at `0x90`. The second one stops at the end of the data, which has full blocks of 16 bytes.
+
+ECDSA uses a curve of 160 bits and SHA-1. Each signature is `r` and then `s`, with the high byte first.
+
+## Results
+
+The program is an ELF file for each target. The size agrees with the header.
+
+| Updater | Hash of the KIRK header and data |
+|---|---|
+| 1.00, 1.50, 2.71, 3.52, 5.50 | CMAC, correct |
+| 6.61 | ECDSA, correct |
+
+## Tool
+
+Get the keys first. See [firmware/README.md](../../firmware/README.md#keys). Then extract `DATA.PSP` from the updater and run this command:
+
+```bash
+python3 -I tools/decrypt_psp.py firmware/DATA.PSP firmware/updater.elf
+```
+
+The tool writes only into the firmware folder of the main folder, and not over an existing file. In a worktree, give the full path. It stops if a hash or signature is incorrect. It does not decompress a program.
+
+The tool uses `libcrypto` from OpenSSL for AES, because Python has no AES.
