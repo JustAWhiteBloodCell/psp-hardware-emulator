@@ -1,0 +1,140 @@
+# Syscon
+
+## Summary
+
+Syscon is a small chip with its own CPU. It controls the power, the buttons and the lights. The main CPU sends commands to it through a serial port and two GPIO pins. We did not verify these facts on our console.
+
+**We emulate syscon at the protocol level.** The emulator does not run the program of the syscon chip. It answers each command directly.
+
+## Registers
+
+All addresses are physical. The port has the register layout of the ARM PL022. `documented` [1] PL022 names are in [2].
+
+| Address | Name | Access | Function | Evidence |
+|---|---|---|---|---|
+| `0x1E580000` | Control 0 | R/W | The word size and the clock mode. All programs write `0xCF`: 16-bit words | `documented` [1] [3] |
+| `0x1E580004` | Control 1 | R/W | Bit 1 switches the port on. Bit 2 makes syscon the master of the clock | `documented` [1] [2] |
+| `0x1E580008` | Data | R/W | A write puts a word in the transmit queue. A read takes a word from the receive queue | `documented` [1] [2] |
+| `0x1E58000C` | Status | R | See [Status](#status) | `documented` [1] [2] |
+| `0x1E580014` | Interrupt enable | R/W | The 1.50 IPL writes 0 | `inferred` from [5]. The name is `documented` [2] |
+| `0x1E580018` | Raw interrupts | R | Bit 0 shows an overrun, and bit 1 a timeout. Bits 2 and 3 show that a queue is half full or half empty | `documented` [2] |
+| `0x1E580020` | Interrupt clear | W | Bit 0 clears the overrun, and bit 1 the timeout | `documented` [1] [2] |
+| `0x1E580024` | DMA control | R/W | The 1.50 IPL writes 0 | `inferred` from [5]. The name is `documented` [2] |
+
+### Status
+
+| Bit | Function |
+|---|---|
+| 0 | The transmit queue is empty |
+| 1 | The transmit queue has space |
+| 2 | The receive queue has data |
+| 3 | The receive queue is full |
+| 4 | The port is busy |
+
+`documented` [1] [2]
+
+## Pins
+
+| Pin | Direction | Function |
+|---|---|---|
+| GPIO 3 | To syscon | The CPU makes it 1 when a command is ready |
+| GPIO 4 | From syscon | Syscon makes an interrupt with it when the answer is ready |
+
+`documented` [1]
+
+## Serial port
+
+One exchange has these steps. `documented` [1], and `inferred` from [5]
+
+1. The CPU makes pin 3 low and empties the receive queue.
+2. It writes the command to the transmit queue. Each word has two bytes, and the first byte is in bits 8 to 15.
+3. It switches the port on and makes pin 3 high.
+4. Syscon moves the data, does the command and changes pin 4.
+5. The CPU clears the interrupt of pin 4 and reads the answer.
+6. It switches the port off and makes pin 3 low.
+
+Each queue has 8 words. This is `inferred` from [5], which reads a maximum of 8 words for an answer.
+
+### Command
+
+| Byte | Contents |
+|---|---|
+| 0 | The command |
+| 1 | The length: 2 and the number of data bytes |
+| 2 and more | The data |
+| Last | The checksum: the sum of all bytes before it, with all bits inverted |
+
+### Answer
+
+| Byte | Contents |
+|---|---|
+| 0 | A status byte. Its bits show, for example, the power adapter and the wireless power |
+| 1 | The length: 3 and the number of data bytes |
+| 2 | The result code |
+| 3 and more | The data |
+| Last | The checksum |
+
+The two formats are `documented` [1] [3]. The bits of the status byte are `documented` [3].
+
+### Result codes
+
+| Code | Meaning | Evidence |
+|---|---|---|
+| `0x80`, `0x81` | Send the command again | `documented` [1] |
+| `0x82` | Success | `documented` [4] |
+| `0x83` | Error | `documented` [4] |
+| `0x84` | The command is not supported | `documented` [4] |
+| `0x87` | An incorrect number in the data | `documented` [4] |
+
+## Commands
+
+These are the commands that the 1.50 IPL sends. The names are `documented` [3]. All numbers have the low byte first.
+
+| Command | Name | Answer data |
+|---|---|---|
+| `0x01` | Read the version | 4 bytes. The type is in bits 0 to 7, and 0 is a development unit in [3]. The version is in bits 16 to 23 |
+| `0x07` | Read the buttons | 4 bytes. See [Buttons](#buttons) |
+| `0x0E` | Read the start reason | 2 bytes in [4]. Bit 7 shows a resume |
+| `0x11` | Read the build time | 12 digits: the year, month, day, hour and minute |
+| `0x42` | Set a voltage | No data. The command has a selection byte and a value of 16 bits |
+| `0x46` | Read the power status | 4 bytes. In the PSP-1000, the bits show which parts have power |
+
+### Buttons
+
+| Bits | When the bit is 0 | Bits | When the bit is 1 |
+|---|---|---|---|
+| 0 to 14 | A button is pressed, or a switch is on | 15 | A headphone remote is connected |
+| 16 to 19 | A volume, display or sound button is pressed | 20 and 21 | The UMD and the Memory Stick switches |
+| 25 | Unknown | 24 | Unknown |
+
+`documented` [3]
+
+## Emulation
+
+The modules are in `crates/psp-core/src/syscon/`.
+
+- Syscon answers immediately. On a console, it needs time. This is a `guess` that no program needs the delay.
+- Pin 4 becomes high with the answer, and low when pin 3 becomes low. This is `inferred` from the edge mode that [5] selects. The time of the low edge is a `guess`.
+- The status byte is always 0. This is a `guess`.
+- The start reason is 0, a cold start. This is a `guess`.
+- The power status is 0: no optional part has power. This is a `guess`.
+- No button is pressed. The machine cannot change the buttons yet.
+- The voltage command has no effect, and the device does not examine its value.
+- The version and the build time come from the machine, because they are different between models.
+- The port status never shows a busy port, and the timeout does not occur.
+
+These conditions are faults, so that we see them: an unknown command, an incorrect length or checksum, a request while the port is off, a write to a full queue, and a read of an empty queue. A real syscon gives an error code for some of them.
+
+## Open questions
+
+- **What does syscon answer on our console?** Record the answers to the commands of this page.
+- **How long does an answer take?** Measure the time between pin 3 and pin 4.
+- **When does pin 4 become low?** Read the pin after each step of an exchange.
+
+## Sources
+
+1. iplsdk, [`src/syscon`](https://github.com/DaveeFTW/iplsdk/tree/ca02f07c4e068fff84d3336d63d2db7b220e4bd5/src/syscon)
+2. iplsdk, [`src/spi`](https://github.com/DaveeFTW/iplsdk/tree/ca02f07c4e068fff84d3336d63d2db7b220e4bd5/src/spi). It uses the names of the [ARM PL022](https://developer.arm.com/documentation/ddi0194/latest/)
+3. uOFW, [`include/syscon.h`](https://github.com/uofw/uofw/blob/f7b0623168842f02cddbdbf9437ac0c2380c51c8/include/syscon.h) and [`src/syscon/syscon.c`](https://github.com/uofw/uofw/blob/f7b0623168842f02cddbdbf9437ac0c2380c51c8/src/syscon/syscon.c)
+4. uOFW, [`src/syscon_firmware`](https://github.com/uofw/uofw/tree/f7b0623168842f02cddbdbf9437ac0c2380c51c8/src/syscon_firmware). This is the syscon program of a different model, the PSP-E1000 with the board TA-096
+5. The 1.50 IPL, part 2. See [ipl-1.50.md](ipl-1.50.md)

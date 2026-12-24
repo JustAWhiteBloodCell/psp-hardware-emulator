@@ -1,6 +1,7 @@
 //! The general input and output pins. See docs/hardware/gpio.md.
 
-use crate::{device::Device, fault::Fault, memory::Memory};
+use crate::{device::Device, fault::Fault, memory::Memory, syscon::Port};
+use std::{cell::RefCell, rc::Rc};
 
 const DEVICE: &str = "GPIO";
 const OUTPUT_ENABLE: u32 = 0x00;
@@ -16,6 +17,9 @@ const INTERRUPT_CLEAR: u32 = 0x24;
 const INPUT_ENABLE: u32 = 0x40;
 const CAPTURE_STATE: u32 = 0x48;
 
+const SYSCON_REQUEST: u32 = 1 << 3;
+const SYSCON_READY: u32 = 1 << 4;
+
 const INTERRUPT_LINE: u64 = 1 << 4;
 
 /// Bit N of each field is pin N.
@@ -29,6 +33,7 @@ pub struct Gpio {
     rising_edge: u32,
     interrupt_enable: u32,
     interrupt_state: u32,
+    syscon: Option<Rc<RefCell<Port>>>,
 }
 
 impl Gpio {
@@ -42,6 +47,7 @@ impl Gpio {
             rising_edge: 0,
             interrupt_enable: 0,
             interrupt_state: 0,
+            syscon: None,
         }
     }
 
@@ -51,6 +57,31 @@ impl Gpio {
         self.inputs = inputs;
         let new = self.pins();
         self.interrupt_state |= new & !old & self.rising_edge | old & !new & self.falling_edge;
+    }
+
+    pub(crate) fn connect_syscon(&mut self, port: Rc<RefCell<Port>>) {
+        self.syscon = Some(port);
+    }
+
+    /// Syscon answers immediately. See docs/hardware/syscon.md#pins
+    fn change_outputs(&mut self, outputs: u32, output_enable: u32) -> Result<(), Fault> {
+        let old = self.pins();
+        self.outputs = outputs;
+        self.output_enable = output_enable;
+        let new = self.pins();
+        if (old ^ new) & SYSCON_REQUEST == 0 {
+            return Ok(());
+        }
+        let Some(port) = &self.syscon else {
+            return Ok(());
+        };
+        if new & SYSCON_REQUEST != 0 {
+            port.borrow_mut().request()?;
+            self.set_inputs(self.inputs | SYSCON_READY);
+        } else {
+            self.set_inputs(self.inputs & !SYSCON_READY);
+        }
+        Ok(())
     }
 
     fn pins(&self) -> u32 {
@@ -76,9 +107,9 @@ impl Device for Gpio {
 
     fn write(&mut self, offset: u32, value: u32, _: &mut Memory) -> Result<(), Fault> {
         match offset {
-            OUTPUT_ENABLE => self.output_enable = value,
-            SET => self.outputs |= value,
-            CLEAR => self.outputs &= !value,
+            OUTPUT_ENABLE => self.change_outputs(self.outputs, value)?,
+            SET => self.change_outputs(self.outputs | value, self.output_enable)?,
+            CLEAR => self.change_outputs(self.outputs & !value, self.output_enable)?,
             LEVEL_MODE if value == 0 => {}
             LEVEL_MODE => {
                 return Err(Fault::Unsupported {

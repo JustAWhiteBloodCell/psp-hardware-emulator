@@ -1,0 +1,157 @@
+//! The serial port between the CPU and syscon. See docs/hardware/syscon.md#serial-port.
+
+use super::Syscon;
+use crate::{device::Device, fault::Fault, memory::Memory};
+use std::collections::VecDeque;
+
+const DEVICE: &str = "syscon port";
+const CONTROL_0: u32 = 0x00;
+const CONTROL_1: u32 = 0x04;
+const DATA: u32 = 0x08;
+const STATUS: u32 = 0x0C;
+const INTERRUPT_ENABLE: u32 = 0x14;
+const RAW_INTERRUPTS: u32 = 0x18;
+const INTERRUPT_CLEAR: u32 = 0x20;
+const DMA_CONTROL: u32 = 0x24;
+
+/// 16-bit words, with syscon as the master of the clock.
+const SYSCON_MODE: u32 = 0xCF;
+const SLAVE: u32 = 1 << 2;
+const ON: u32 = 1 << 1;
+
+const TRANSMIT_EMPTY: u32 = 1;
+const TRANSMIT_HAS_SPACE: u32 = 1 << 1;
+const RECEIVE_HAS_DATA: u32 = 1 << 2;
+const RECEIVE_FULL: u32 = 1 << 3;
+
+const OVERRUN: u32 = 1;
+const TIMEOUT: u32 = 1 << 1;
+const RECEIVE_HALF_FULL: u32 = 1 << 2;
+const TRANSMIT_HALF_EMPTY: u32 = 1 << 3;
+
+const QUEUE_WORDS: usize = 8;
+
+pub(crate) struct Port {
+    chip: Syscon,
+    control_0: u32,
+    control_1: u32,
+    transmit: VecDeque<u16>,
+    receive: VecDeque<u16>,
+    overrun: bool,
+}
+
+impl Port {
+    pub(super) fn new(chip: Syscon) -> Self {
+        Self {
+            chip,
+            control_0: 0,
+            control_1: 0,
+            transmit: VecDeque::new(),
+            receive: VecDeque::new(),
+            overrun: false,
+        }
+    }
+
+    /// The CPU asks syscon to do the command in the transmit queue.
+    pub(crate) fn request(&mut self) -> Result<(), Fault> {
+        if self.control_1 != SLAVE | ON {
+            return Err(unsupported("a request with control value", self.control_1));
+        }
+        let request: Vec<u8> = self.transmit.drain(..).flat_map(u16::to_be_bytes).collect();
+        for &pair in self.chip.exchange(&request)?.as_chunks().0 {
+            self.accept(u16::from_be_bytes(pair));
+        }
+        Ok(())
+    }
+
+    fn accept(&mut self, word: u16) {
+        if self.receive.len() < QUEUE_WORDS {
+            self.receive.push_back(word);
+        } else {
+            self.overrun = true;
+        }
+    }
+
+    fn send(&mut self, value: u32) -> Result<(), Fault> {
+        if self.transmit.len() == QUEUE_WORDS {
+            return Err(unsupported("data for a full queue:", value));
+        }
+        self.transmit.push_back(value as u16);
+        Ok(())
+    }
+
+    fn status(&self) -> u32 {
+        flag(self.transmit.is_empty(), TRANSMIT_EMPTY)
+            | flag(self.transmit.len() < QUEUE_WORDS, TRANSMIT_HAS_SPACE)
+            | flag(!self.receive.is_empty(), RECEIVE_HAS_DATA)
+            | flag(self.receive.len() == QUEUE_WORDS, RECEIVE_FULL)
+    }
+
+    fn raw_interrupts(&self) -> u32 {
+        flag(self.overrun, OVERRUN)
+            | flag(self.receive.len() >= QUEUE_WORDS / 2, RECEIVE_HALF_FULL)
+            | flag(self.transmit.len() <= QUEUE_WORDS / 2, TRANSMIT_HALF_EMPTY)
+    }
+
+    fn clear_interrupts(&mut self, value: u32) -> Result<(), Fault> {
+        if value & !(OVERRUN | TIMEOUT) != 0 {
+            return Err(unsupported("the interrupt clear value", value));
+        }
+        self.overrun &= value & OVERRUN == 0;
+        Ok(())
+    }
+}
+
+impl Device for Port {
+    fn read(&mut self, offset: u32) -> Result<u32, Fault> {
+        match offset {
+            CONTROL_0 => Ok(self.control_0),
+            CONTROL_1 => Ok(self.control_1),
+            DATA => self.receive.pop_front().map(u32::from).ok_or(unsupported(
+                "a read of an empty queue, status",
+                self.status(),
+            )),
+            STATUS => Ok(self.status()),
+            // We refuse all other values of these two registers.
+            INTERRUPT_ENABLE | DMA_CONTROL => Ok(0),
+            RAW_INTERRUPTS => Ok(self.raw_interrupts()),
+            _ => Err(unknown_register(offset)),
+        }
+    }
+
+    fn write(&mut self, offset: u32, value: u32, _: &mut Memory) -> Result<(), Fault> {
+        match offset {
+            CONTROL_0 if value == SYSCON_MODE => self.control_0 = value,
+            CONTROL_0 => return Err(unsupported("the control 0 value", value)),
+            CONTROL_1 if value & !ON == SLAVE => self.control_1 = value,
+            CONTROL_1 => return Err(unsupported("the control 1 value", value)),
+            DATA => self.send(value)?,
+            INTERRUPT_ENABLE if value == 0 => {}
+            INTERRUPT_ENABLE => return Err(unsupported("the interrupt enable value", value)),
+            INTERRUPT_CLEAR => self.clear_interrupts(value)?,
+            DMA_CONTROL if value == 0 => {}
+            DMA_CONTROL => return Err(unsupported("the DMA value", value)),
+            _ => return Err(unknown_register(offset)),
+        }
+        Ok(())
+    }
+}
+
+fn flag(is_active: bool, bit: u32) -> u32 {
+    if is_active { bit } else { 0 }
+}
+
+fn unknown_register(offset: u32) -> Fault {
+    Fault::Register {
+        device: DEVICE,
+        offset,
+    }
+}
+
+fn unsupported(what: &'static str, value: u32) -> Fault {
+    Fault::Unsupported {
+        device: DEVICE,
+        what,
+        value,
+    }
+}
