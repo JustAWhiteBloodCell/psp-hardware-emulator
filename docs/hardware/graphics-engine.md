@@ -280,6 +280,22 @@ The VSH of firmware 1.50 uses such a surface for the wave behind its menu. `infe
 - Each point has 2 morph vertices in the menu and 5 in the opening.
 - For a surface without texture coordinates, `paf` sets the texture scale to 1 / patches. Thus the GE makes texture coordinates with one unit for each patch.
 
+### Transformation
+
+`documented` [5], without through mode. The positions and the normals of the vertices are in model coordinates.
+
+A matrix with 12 values has four columns of three values, and the projection has four columns of four values. The commands write one column after the other. For a position V and the columns A, B, C and D, the result is A * V.x + B * V.y + C * V.z + D.
+
+1. The world matrix gives the world coordinates, the view matrix gives the view coordinates, and the projection matrix gives the clip coordinates X, Y, Z and W.
+2. A normal uses only the first three columns of the world matrix. With reversed normals, its sign changes first. Then its length becomes 1. A normal with the length 0 becomes (0, 0, 1).
+3. The screen coordinates are X * scale / W + center, for X, Y and the depth. The scale and the center are from the viewport.
+4. X and Y of the screen must be from 0 to 4095 and 15.5/16. If not, the GE does not draw the shape. Source [5] is not sure about the exact limit.
+5. The GE subtracts the screen offset from X and Y, and uses 1/16 pixel. It rounds up from 0.625 of this unit. The result is the position in the color buffer.
+6. With the clamp of the depth, the depth stays between 0 and 65535. Without it, a depth below 0 or from 65536 has the effect of step 4. The GE ignores the fraction of the depth.
+7. The GE does not draw a pixel with a depth outside the depth range of the commands `0xD6` and `0xD7`. The two limits are in the range.
+
+Without light, a vertex keeps its color. The color, the second color and the fog change in a linear way on the screen. The texture coordinates change with 1/W, so they have the correct perspective.
+
 ### Buffers
 
 The pixel formats are RGB565, RGBA5551, RGBA4444 and RGBA8888, from 0 to 3. `documented` [4] and [5] The [scanout](display.md#pixel-formats) uses different numbers for these formats.
@@ -494,6 +510,8 @@ The modules are in `crates/psp-core/src/graphics_engine`.
 - `copy.rs` copies rectangles. It does not use the renderer.
 - `drawing.rs` gives the work to the renderer. See [Renderer](#renderer).
 
+The calculations of [Transformation](#transformation) are in a small reference in `crates/psp/tests/reference`. It is only for tests. See [testing.md](../testing.md#calculations-on-the-gpu). If W is 0, the reference draws nothing. This is a `guess`.
+
 These commands stop the machine: `0x07`, and `0xF7` if one of the commands `0xF0` to `0xF9` is not 0. Commands `0x04` to `0x06` also stop it if there is no renderer. Commands `0x04`, `0x07` and `0xC4` continue if their number of items is 0, because there is nothing to do.
 
 - A list takes no time. It runs to its end or to the stall address during the write to the register. This is a `guess`.
@@ -554,6 +572,8 @@ The CPU does not run during a list. Thus the CPU and the scanout always see comp
 - **Do bits 8 and 9 of the run register stay after a write of 1?** End a list in a call and write 1. Then read the register.
 - **Does a conditional jump clear bit 1 of the run register?** Read the register after the jump.
 - **How long does a list take?** Read the kernel clock before and after lists of different lengths.
+- **Which positions are outside the screen coordinates?** Draw triangles near 0 and near 4096, in steps of 1/16 pixel.
+- **What does the GE do if W is 0?** Draw a triangle with one such vertex.
 - **What does command `0x15` do?** Draw the same triangle with different values.
 
 ## Sources

@@ -1,0 +1,140 @@
+use crate::{
+    commands::{Commands, PROJECTION, VIEW, VIEWPORT_CENTER, VIEWPORT_SCALE, WORLD},
+    geometry::*,
+};
+use psp_core::graphics_engine::GraphicsEngine;
+
+const SCREEN_OFFSET: u32 = 0x4C;
+const DEPTH_CLAMP: u32 = 0x1C;
+const VERTEX: ModelVertex = ModelVertex {
+    position: [1.0, 1.0, 1.0],
+    normal: [0.0, 0.0, 1.0],
+    texture: [0.0, 0.0],
+    color: [10, 20, 30, 40],
+};
+
+fn clip_vertex(position: [f32; 4]) -> ClipVertex {
+    ClipVertex {
+        position,
+        ..transform(&VERTEX, Commands::new().run().state())
+    }
+}
+
+/// The viewport moves the point 0 to this position.
+fn center(x: f32, y: f32, depth: f32) -> Commands {
+    Commands::new().floats(VIEWPORT_CENTER, &[x, y, depth])
+}
+
+fn screen(engine: &GraphicsEngine) -> Option<ScreenVertex> {
+    to_screen(&clip_vertex([0.0, 0.0, 0.0, 1.0]), engine.state())
+}
+
+#[test]
+fn a_position_goes_through_the_world_the_view_and_the_projection() {
+    let world = [2.0, 0.0, 0.0, 0.0, 3.0, 0.0, 0.0, 0.0, 4.0, 1.0, 2.0, 3.0];
+    let view = [0.0, 1.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, -10.0];
+    let mut projection = [0.0; 16];
+    projection[0] = 1.0;
+    projection[5] = 2.0;
+    projection[10] = -1.0;
+    projection[11] = -1.0;
+    projection[14] = -2.0;
+    let engine = Commands::new()
+        .matrix(WORLD, &world)
+        .matrix(VIEW, &view)
+        .matrix(PROJECTION, &projection)
+        .run();
+    // The world position is (3, 5, 7), and the view position is (5, 3, -3).
+    let vertex = transform(&VERTEX, engine.state());
+    assert_eq!(vertex.position, [5.0, 6.0, 1.0, 3.0]);
+}
+
+#[test]
+fn a_vertex_without_light_keeps_its_color() {
+    let engine = Commands::new().number(0x12, 7 << 2).run();
+    let vertex = transform(&VERTEX, engine.state());
+    assert_eq!(vertex.color, [10.0, 20.0, 30.0, 40.0]);
+}
+
+#[test]
+fn the_viewport_and_the_offset_give_the_position_in_the_buffer() {
+    let engine = center(2048.0, 2048.0, 32767.0)
+        .floats(VIEWPORT_SCALE, &[240.0, -136.0, 32767.0])
+        .number(SCREEN_OFFSET, 1808 * 16)
+        .number(SCREEN_OFFSET + 1, 1912 * 16)
+        .run();
+    let expected = ScreenVertex {
+        position: [360.0, 68.0],
+        depth: 16383.0,
+        inverse_w: 0.5,
+    };
+    let vertex = clip_vertex([1.0, 1.0, -1.0, 2.0]);
+    assert_eq!(to_screen(&vertex, engine.state()), Some(expected));
+}
+
+#[test]
+fn a_position_is_a_multiple_of_one_sixteenth() {
+    for (x, expected) in [
+        (100.0 + 9.0 / 256.0, 100.0),
+        (100.0 + 10.0 / 256.0, 100.0 + 1.0 / 16.0),
+        (100.0 + 25.0 / 256.0, 100.0 + 1.0 / 16.0),
+        (100.0 + 26.0 / 256.0, 100.0 + 2.0 / 16.0),
+    ] {
+        let vertex = screen(&center(x, x, 0.0).run()).unwrap();
+        assert_eq!(vertex.position, [expected; 2], "X and Y of {x}");
+    }
+}
+
+#[test]
+fn a_position_before_the_offset_is_negative() {
+    let engine = center(100.0, 100.0, 0.0)
+        .number(SCREEN_OFFSET, 101 * 16)
+        .run();
+    assert_eq!(screen(&engine).unwrap().position, [-1.0, 100.0]);
+}
+
+#[test]
+fn a_position_outside_the_screen_coordinates_has_no_result() {
+    for (x, y, is_inside) in [
+        (0.0, 0.0, true),
+        (4095.9375, 4095.9375, true),
+        (4096.0, 0.0, false),
+        (0.0, 4096.0, false),
+        (-1.0 / 256.0, 0.0, false),
+        (0.0, -1.0 / 256.0, false),
+    ] {
+        let vertex = screen(&center(x, y, 0.0).run());
+        assert_eq!(vertex.is_some(), is_inside, "{x}, {y}");
+    }
+}
+
+#[test]
+fn a_depth_outside_its_range_needs_the_clamp() {
+    for (depth, limited) in [(-1.0, 0.0), (65536.0, 65535.0)] {
+        let commands = center(0.0, 0.0, depth);
+        assert_eq!(screen(&commands.run()), None, "{depth}");
+        let vertex = screen(&commands.number(DEPTH_CLAMP, 1).run()).unwrap();
+        assert_eq!(vertex.depth, limited);
+    }
+}
+
+#[test]
+fn a_w_of_zero_has_no_result() {
+    let engine = Commands::new().number(DEPTH_CLAMP, 1).run();
+    for position in [[1.0, 1.0, 1.0, 0.0], [0.0, 0.0, 0.0, 0.0]] {
+        let vertex = to_screen(&clip_vertex(position), engine.state());
+        assert_eq!(vertex, None, "{position:?}");
+    }
+}
+
+#[test]
+fn the_depth_range_contains_its_limits() {
+    let engine = Commands::new().number(0xD6, 100).number(0xD7, 200).run();
+    for (depth, is_inside) in [(99.0, false), (100.0, true), (200.0, true), (201.0, false)] {
+        assert_eq!(
+            is_in_depth_range(depth, engine.state()),
+            is_inside,
+            "{depth}"
+        );
+    }
+}
