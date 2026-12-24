@@ -169,3 +169,43 @@ fn only_the_last_column_of_vmidt_uses_the_prefixes() {
         assert_eq!(last_column(VMIDT, prefixes), expected, "{prefixes:x?}");
     }
 }
+
+#[test]
+fn only_the_last_lane_of_vcrsp_uses_the_prefix_s() {
+    const VCRSP: u32 = 0xF284_8008;
+    let [x, y] = [0xBC78_D641, 0x3745_AC7A];
+    for (prefixes, z) in [
+        (NONE, 0xB7D5_06E1),
+        ([NEGATIVE_Y, 0xE4, 0], 0xB7D5_38BF),
+        // -Sz * Tx + Sx * Tz
+        ([REVERSED, 0xE4, 0], 0xB745_AC7A),
+        ([0xE4, 0xE4, 0x100], BEFORE[2]),
+    ] {
+        let result = recorded(VCRSP, 0, prefixes)[0];
+        assert_eq!(result, [x, y, z, BEFORE[3]], "{prefixes:x?}");
+    }
+}
+
+#[test]
+fn only_the_last_lane_of_vqmul_uses_the_prefix_s() {
+    const VQMUL: u32 = 0xF284_8088;
+    let [x, y, z] = [0xBC78_DEE0, 0xBB21_39A9, 0x386E_5D67];
+    for (prefixes, w) in [
+        (NONE, 0xB861_B62A),
+        ([NEGATIVE_Y, 0xE4, 0], 0xB8B0_1D15),
+        ([REVERSED, 0xE4, 0], 0xBC78_CE77),
+        ([0xE4, 0xE4, 0x001], 0),
+    ] {
+        let result = recorded(VQMUL, 0, prefixes)[0];
+        assert_eq!(result, [x, y, z, w], "{prefixes:x?}");
+    }
+}
+
+#[test]
+fn vcrsp_and_vqmul_with_a_prefix_t_stop() {
+    for size in [TRIPLE, QUAD] {
+        let mut vfpu = numbered();
+        run(&mut vfpu, &[vpfxt(REVERSED)]);
+        assert!(stops(&mut vfpu, 0xF280_0000 | size | 8 << 16 | 4 << 8));
+    }
+}

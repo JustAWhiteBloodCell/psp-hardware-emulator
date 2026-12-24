@@ -163,13 +163,16 @@ The [dot product](#dot-product) always uses four lanes. For a short vector, the 
 
 ### Instructions with more than one step
 
-`vdiv`, `vtfm`, `vhtfm`, `vcrsp` and `vqmul` calculate one lane after the other, from the last lane to the first. Only the first step uses the prefixes. Thus the first lane of each prefix has an effect on the last lane of the result. `documented` [1] for `vdiv` and for the order of `vcrsp`. It is `inferred` for the others.
+`vdiv`, `vtfm`, `vhtfm`, `vcrsp` and `vqmul` calculate one lane after the other, from the last lane to the first. Only the first step uses the prefixes. Thus the first lane of each prefix has an effect on the last lane of the result. `verified` for `vtfm4.q`, for S and D of `vcrsp.t` and `vqmul.q`: PSP-1001, VFPU recorder. `documented` [1] for `vdiv` and for the order of `vcrsp`. It is `inferred` for the others.
+
+`vcrsp.t` does the steps of `vqmul.q`, but `w` of the two operands does not exist. A product with a missing lane is 0, also if its other operand is infinity. For example, the last step of the two is Sx * Ty - Sy * Tx + Sz * Tw + Sw * Tz. With the lanes `w`, `z`, `y`, `x` in the prefix S, `vcrsp.t` thus gives -Sz * Tx + Sx * Tz. `verified` for this prefix: PSP-1001, VFPU recorder. The rule is `inferred` from it.
 
 These cases stop the machine:
 
 - `vdiv` if the result has some registers of an operand, but is not the same vector.
 - `vcrsp` if the result has registers of T, and `vqmul`, `vtfm` and `vhtfm` if it has registers of an operand. For `vcrsp`, a common register of the result and S is permitted: each step finds the results of the steps before it. `documented` [1]
-- `vcrsp` and `vqmul` with a prefix S or T that has an effect.
+- `vcrsp` and `vqmul` with a prefix T that has an effect. In our recording, a different sequence of the lanes and a negative lane `y` did not change the result. This does not tell what the other bits do.
+- `vcrsp` and `vqmul` of a single value or a pair with a prefix S that has an effect.
 
 ## Dot product
 
@@ -376,7 +379,7 @@ Each question needs a test program on a console. The [VFPU recorder](../../tools
 - What do `lv.q` and `sv.q` do if bit 1 of the offset is 1?
 
 - Do `vmzero`, `vmone` and the matrices of a smaller size also use the prefixes only for the last step? Use a prefix D that prevents the write of one lane.
-- Which steps of `vcrsp` and `vqmul` use the prefixes S and T, and what is their fixed part?
+- Does the prefix T have an effect on `vcrsp` and `vqmul`? Record a constant, an absolute value and a negative sign for each lane.
 - Does `vadd` round in all cases as we do? Record the results for operands with a large difference between the exponents.
 - Do `vcmovt` and `vcmovf` of a pair or triple use the prefixes T and D as a quad does?
 - Which bits of a NaN does `vlgb` use? Record a NaN for each bit of the fraction.

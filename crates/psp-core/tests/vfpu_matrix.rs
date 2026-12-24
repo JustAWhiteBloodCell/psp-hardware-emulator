@@ -251,6 +251,6 @@ fn a_prefix_with_an_unknown_effect_stops_the_machine() {
         }
     }
     let mut vfpu = numbered();
-    run(&mut vfpu, &[prefixes[0]]);
+    run(&mut vfpu, &[prefixes[1]]);
     assert!(stops(&mut vfpu, VQMUL | M100 | M200));
 }
