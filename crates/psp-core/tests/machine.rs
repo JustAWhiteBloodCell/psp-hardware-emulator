@@ -73,6 +73,7 @@ fn each_device_has_its_address() {
         0x1E20_0000, // I2C
         0x1E24_0004, // GPIO
         0x1E58_000C, // syscon port
+        0x1E74_0004, // display timer
         0x1FF0_0000, // NAND buffer
     ];
     for at in registers {
@@ -140,4 +141,20 @@ fn the_screen_shows_the_framebuffer() {
     let picture = machine.picture().unwrap().unwrap();
     assert_eq!(picture.len(), WIDTH * HEIGHT * 3);
     assert_eq!(picture[..6], [0xFF, 0, 0, 0, 0, 0]);
+}
+
+#[test]
+fn the_vertical_blank_gets_to_the_cpu() {
+    let mut machine = machine(&[
+        (0x1C30_0008, 1 << 30),
+        (0x1E14_001C, 8),
+        (0x1E14_0028, 1),
+        (0x1E14_002C, 2),
+        (0x1E14_0000, 3),
+    ]);
+    // Two lines of 8 pixels are 395 cycles.
+    run(&mut machine, 25 + 300);
+    assert!(!machine.is_interrupt_active());
+    run(&mut machine, 100);
+    assert!(machine.is_interrupt_active());
 }
