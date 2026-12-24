@@ -1,0 +1,206 @@
+use super::{keys::Keys, unsupported};
+use crate::{
+    address::PhysAddr,
+    crypto::{
+        aes::{Aes128, BLOCK_SIZE, Block},
+        cmac::{cmac, xor},
+        sha1::sha1,
+    },
+    fault::Fault,
+    memory::Memory,
+};
+
+/// The values of the result register.
+#[derive(Clone, Copy)]
+pub enum Outcome {
+    Success = 0x0,
+    IncorrectMode = 0x2,
+    IncorrectHeader = 0x3,
+    IncorrectData = 0x4,
+    IncorrectSlot = 0xF,
+    NoData = 0x10,
+}
+
+/// One command with its input and output addresses.
+pub struct Job<'a> {
+    pub keys: &'a Keys,
+    pub random_seed: &'a [u8; 32],
+    pub source: PhysAddr,
+    pub target: PhysAddr,
+    pub memory: &'a mut Memory,
+}
+
+/// The header of command 1. See docs/hardware/kirk.md#data-layout-of-command-1
+mod signed {
+    pub const HEADER_CMAC: u32 = 0x20;
+    pub const DATA_CMAC: u32 = 0x30;
+    pub const MODE: u32 = 0x60;
+    pub const SIGNATURE_MODE: u32 = 0x64;
+    pub const ERASE: u32 = 0x68;
+    pub const DATA_SIZE: u32 = 0x70;
+    pub const DATA_OFFSET: u32 = 0x74;
+    pub const HEADER_SIZE: u32 = 0x90;
+    /// The part of the header that the CMAC values include.
+    pub const INFO_SIZE: u32 = HEADER_SIZE - MODE;
+}
+
+/// The header of command 7. See docs/hardware/kirk.md#data-layout-of-command-7
+mod slot {
+    pub const MODE: u32 = 0x00;
+    pub const KEY: u32 = 0x0C;
+    pub const DATA_SIZE: u32 = 0x10;
+    pub const HEADER_SIZE: u32 = 0x14;
+    pub const DECRYPT: u32 = 5;
+}
+
+const ERASE_INPUT: u32 = 1;
+const ECDSA: u32 = 1;
+
+impl Job<'_> {
+    pub fn run(&mut self, command: u32) -> Result<Outcome, Fault> {
+        match command {
+            1 => self.decrypt_signed(),
+            7 => self.decrypt_with_slot(),
+            11 => self.hash(),
+            15 => self.seed(),
+            _ => Err(unsupported("command", command)),
+        }
+    }
+
+    fn decrypt_signed(&mut self) -> Result<Outcome, Fault> {
+        if self.word(signed::MODE)? != 1 {
+            return Ok(Outcome::IncorrectMode);
+        }
+        let size = self.word(signed::DATA_SIZE)?;
+        let offset = self.word(signed::DATA_OFFSET)?;
+        if size == 0 {
+            return Ok(Outcome::NoData);
+        }
+        let signature_mode = self.word(signed::SIGNATURE_MODE)?;
+        if signature_mode & ECDSA != 0 {
+            return Err(unsupported("signature mode", signature_mode));
+        }
+
+        let mut master = Cbc::new(self.keys.command_1());
+        let data_key = master.decrypt(self.block(0)?);
+        let cmac_key = master.decrypt(self.block(BLOCK_SIZE as u32)?);
+        let info = self.input(signed::MODE, signed::INFO_SIZE)?;
+        if cmac(&cmac_key, info) != self.block(signed::HEADER_CMAC)? {
+            return Ok(Outcome::IncorrectHeader);
+        }
+        // The ROM of KIRK also ignores an overflow of these sizes.
+        let after_header = align(offset.wrapping_add(size));
+        let signed_size = after_header.wrapping_add(signed::INFO_SIZE);
+        let all = self.input(signed::MODE, signed_size)?;
+        if cmac(&cmac_key, all) != self.block(signed::DATA_CMAC)? {
+            if self.word(signed::ERASE)? & ERASE_INPUT != 0 {
+                let full_size = after_header.wrapping_add(signed::HEADER_SIZE);
+                self.memory
+                    .slice_mut(self.source, full_size as usize)?
+                    .fill(0);
+            }
+            return Ok(Outcome::IncorrectData);
+        }
+        self.decrypt(&data_key, signed::HEADER_SIZE.wrapping_add(offset), size)
+    }
+
+    fn decrypt_with_slot(&mut self) -> Result<Outcome, Fault> {
+        let [slot, key_type, ..] = self.word(slot::KEY)?.to_le_bytes();
+        if self.word(slot::MODE)? != slot::DECRYPT || key_type & 3 != 0 {
+            return Ok(Outcome::IncorrectMode);
+        }
+        let size = self.word(slot::DATA_SIZE)?;
+        if size == 0 {
+            return Ok(Outcome::NoData);
+        }
+        if slot >= 0x80 {
+            return Ok(Outcome::IncorrectSlot);
+        }
+        let key = self.keys.slot(slot);
+        let key = *key.ok_or_else(|| unsupported("missing key", slot.into()))?;
+        self.decrypt(&key, slot::HEADER_SIZE, size)
+    }
+
+    fn hash(&mut self) -> Result<Outcome, Fault> {
+        let size = self.word(0)?;
+        if size == 0 {
+            return Ok(Outcome::NoData);
+        }
+        let hash = sha1(self.input(4, size)?);
+        self.output(0, &hash)?;
+        Ok(Outcome::Success)
+    }
+
+    /// The input is a counter of 8 bytes and a seed of 20 bytes. The output is their next values.
+    fn seed(&mut self) -> Result<Outcome, Fault> {
+        let counter = u64::from_be_bytes(self.array(0)?).wrapping_add(1);
+        let mut seed: [u8; 20] = self.array(8)?;
+        for (byte, random) in seed.iter_mut().zip(sha1(self.random_seed)) {
+            *byte ^= random;
+        }
+        self.output(0, &counter.to_be_bytes())?;
+        self.output(8, &seed)?;
+        Ok(Outcome::Success)
+    }
+
+    /// Work in blocks from the start, because the output can be on top of the input.
+    fn decrypt(&mut self, key: &Block, start: u32, size: u32) -> Result<Outcome, Fault> {
+        let mut cbc = Cbc::new(key);
+        for at in (0..size).step_by(BLOCK_SIZE) {
+            let plain = cbc.decrypt(self.block(start.wrapping_add(at))?);
+            let count = (size - at).min(BLOCK_SIZE as u32) as usize;
+            self.output(at, &plain[..count])?;
+        }
+        Ok(Outcome::Success)
+    }
+
+    fn input(&self, offset: u32, size: u32) -> Result<&[u8], Fault> {
+        let at = PhysAddr(self.source.0.wrapping_add(offset));
+        self.memory.slice(at, size as usize)
+    }
+
+    fn array<const N: usize>(&self, offset: u32) -> Result<[u8; N], Fault> {
+        let mut data = [0; N];
+        data.copy_from_slice(self.input(offset, N as u32)?);
+        Ok(data)
+    }
+
+    fn block(&self, offset: u32) -> Result<Block, Fault> {
+        self.array(offset)
+    }
+
+    fn word(&self, offset: u32) -> Result<u32, Fault> {
+        self.array(offset).map(u32::from_le_bytes)
+    }
+
+    fn output(&mut self, offset: u32, data: &[u8]) -> Result<(), Fault> {
+        let at = PhysAddr(self.target.0.wrapping_add(offset));
+        self.memory.slice_mut(at, data.len())?.copy_from_slice(data);
+        Ok(())
+    }
+}
+
+/// CBC decryption with a first IV of zero.
+struct Cbc {
+    aes: Aes128,
+    previous: Block,
+}
+
+impl Cbc {
+    fn new(key: &Block) -> Self {
+        Self {
+            aes: Aes128::new(key),
+            previous: [0; BLOCK_SIZE],
+        }
+    }
+
+    fn decrypt(&mut self, block: Block) -> Block {
+        let plain = xor(self.aes.decrypt(block), self.previous);
+        self.previous = block;
+        plain
+    }
+}
+
+fn align(size: u32) -> u32 {
+    size.wrapping_add(15) & !15
+}
