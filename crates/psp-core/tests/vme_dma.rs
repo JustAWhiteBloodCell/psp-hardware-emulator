@@ -49,6 +49,15 @@ impl Chip {
     }
 }
 
+fn warning(command: u32, count: u64) -> Warning {
+    Warning {
+        device: DEVICE,
+        what: "copied nothing for command",
+        value: command,
+        count,
+    }
+}
+
 fn unsupported(what: &'static str, value: u32) -> Result<(), Fault> {
     Err(Fault::Unsupported {
         device: DEVICE,
@@ -68,17 +77,15 @@ fn each_transfer_of_the_start_ends_immediately_with_a_warning() {
     chip.write(COMMAND, 0x1D).unwrap();
     assert!(chip.is_line_active());
     assert_eq!(chip.read(PhysAddr(0x040F_F000)), 0x9B);
-    let warning = Warning::VmeTransfer { command: 0x1D };
-    assert_eq!(chip.engine.take_warnings(), [warning]);
+    assert_eq!(chip.engine.warnings(), [warning(0x1D, 1)]);
 
     for address in [0, 0x800, 0x1000, 0x1800, 0x8000, 0x8800, 0x9000, 0x9800] {
         chip.write(UNITS, 0x7FF).unwrap();
         chip.write(VME_ADDRESS, address).unwrap();
         chip.write(COMMAND, 0x21).unwrap();
-        let warning = Warning::VmeTransfer { command: 0x21 };
-        assert_eq!(chip.engine.take_warnings(), [warning], "{address:#x}");
     }
-    assert_eq!(chip.engine.take_warnings(), []);
+    let expected = [warning(0x1D, 1), warning(0x21, 8)];
+    assert_eq!(chip.engine.warnings(), expected);
 }
 
 #[test]
@@ -102,7 +109,7 @@ fn a_value_that_the_start_does_not_use_is_a_fault() {
         offset: 0x1C,
     };
     assert_eq!(chip.write(0x1C, 0), Err(unknown));
-    assert_eq!(chip.engine.take_warnings(), []);
+    assert_eq!(chip.engine.warnings(), []);
 }
 
 #[test]
@@ -113,11 +120,4 @@ fn a_command_without_its_parameters_is_a_fault() {
         assert_eq!(chip.write(COMMAND, command), fault);
     }
     assert!(!chip.is_line_active());
-}
-
-#[test]
-fn a_warning_is_readable() {
-    let warning = Warning::VmeTransfer { command: 0x1D };
-    let expected = "the DMA of the VME copied nothing for command 0x1d";
-    assert_eq!(warning.to_string(), expected);
 }

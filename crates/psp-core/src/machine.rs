@@ -153,9 +153,11 @@ impl Machine {
         self.debug_uart.borrow_mut().take_output()
     }
 
-    /// The work that the emulator did not do after the last call.
-    pub fn take_warnings(&mut self) -> Vec<Warning> {
-        self.media_engine.take_warnings()
+    /// The work that the emulator did not do since the start.
+    pub fn warnings(&self) -> Vec<Warning> {
+        let mut warnings = self.bus.warnings();
+        warnings.extend(self.media_engine.warnings());
+        warnings
     }
 
     /// The picture as RGB bytes, or nothing if the scanout is off.

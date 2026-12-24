@@ -1,0 +1,64 @@
+use psp_core::{
+    address::PhysAddr,
+    bus::Bus,
+    device::Device,
+    fault::Fault,
+    memory::Memory,
+    warning::{Warning, Warnings},
+};
+use std::{cell::RefCell, rc::Rc};
+
+fn warning(value: u32, count: u64) -> Warning {
+    Warning {
+        device: "disc",
+        what: "no motor for command",
+        value,
+        count,
+    }
+}
+
+fn disc(values: &[u32]) -> Warnings {
+    let mut warnings = Warnings::new("disc");
+    for &value in values {
+        warnings.add("no motor for command", value);
+    }
+    warnings
+}
+
+#[test]
+fn equal_warnings_use_one_entry() {
+    let expected = [warning(1, 2), warning(2, 1)];
+    assert_eq!(disc(&[1, 2, 1]).list(), expected);
+}
+
+#[test]
+fn a_warning_tells_the_number_of_times_only_if_it_repeats() {
+    let text = |count| warning(0x1D, count).to_string();
+    assert_eq!(text(1), "disc: no motor for command 0x1d");
+    assert_eq!(text(8), "disc: no motor for command 0x1d (8 times)");
+}
+
+struct Disc(Warnings);
+
+impl Device for Disc {
+    fn read(&mut self, _: u32) -> Result<u32, Fault> {
+        Ok(0)
+    }
+
+    fn write(&mut self, _: u32, _: u32, _: &mut Memory) -> Result<(), Fault> {
+        Ok(())
+    }
+
+    fn warnings(&self) -> Vec<Warning> {
+        self.0.list().to_vec()
+    }
+}
+
+#[test]
+fn the_bus_gives_the_warnings_of_all_devices() {
+    let mut bus = Bus::new(Memory::new([0; 0x1000]));
+    bus.attach(PhysAddr(0x1C10_0000), 4, Box::new(Disc(disc(&[1]))));
+    let shared = Rc::new(RefCell::new(Disc(disc(&[2]))));
+    bus.attach(PhysAddr(0x1C20_0000), 4, Box::new(shared));
+    assert_eq!(bus.warnings(), [warning(1, 1), warning(2, 1)]);
+}

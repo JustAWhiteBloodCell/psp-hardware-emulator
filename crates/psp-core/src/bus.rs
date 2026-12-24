@@ -4,6 +4,7 @@ use crate::{
     device::Device,
     fault::Fault,
     memory::{Memory, check_alignment},
+    warning::Warning,
 };
 
 struct Slot {
@@ -57,6 +58,11 @@ impl Bus {
         self.slots
             .iter()
             .fold(0, |lines, slot| lines | slot.device.interrupts())
+    }
+
+    /// The warnings of all devices.
+    pub fn warnings(&self) -> Vec<Warning> {
+        Vec::new()
     }
 
     pub fn advance(&mut self, cycles: u32) {

@@ -1,6 +1,6 @@
 use std::{cell::RefCell, rc::Rc};
 
-use crate::{fault::Fault, memory::Memory};
+use crate::{fault::Fault, memory::Memory, warning::Warning};
 
 /// One block of 32-bit registers. Offsets start at its base address.
 pub trait Device {
@@ -12,6 +12,11 @@ pub trait Device {
     /// The interrupt lines that are active now. Bit N is interrupt N of the PSP.
     fn interrupts(&self) -> u64 {
         0
+    }
+
+    /// The work that this device did not do since the start.
+    fn warnings(&self) -> Vec<Warning> {
+        Vec::new()
     }
 
     /// Time moves forward by this number of CPU cycles.
@@ -30,6 +35,10 @@ impl<T: Device> Device for Rc<RefCell<T>> {
 
     fn interrupts(&self) -> u64 {
         self.borrow().interrupts()
+    }
+
+    fn warnings(&self) -> Vec<Warning> {
+        Vec::new()
     }
 
     fn advance(&mut self, cycles: u32) {

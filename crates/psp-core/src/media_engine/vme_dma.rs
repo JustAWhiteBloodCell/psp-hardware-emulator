@@ -1,7 +1,12 @@
 //! The copies between the local RAM and the VME, which we do not have.
 //! See docs/hardware/media-engine.md#dma-of-the-vme
 
-use crate::{device::Device, fault::Fault, memory::Memory, warning::Warning};
+use crate::{
+    device::Device,
+    fault::Fault,
+    memory::Memory,
+    warning::{Warning, Warnings},
+};
 
 const DEVICE: &str = "VME DMA";
 const CONTROL: u32 = 0x00;
@@ -21,20 +26,27 @@ const LOCAL_ADDRESSES: std::ops::Range<u32> = 0x4000_0000..0x4020_0000;
 const LINE: u64 = 1 << 5;
 
 /// It accepts only the values from the start of the program.
-#[derive(Default)]
 pub(super) struct VmeDma {
     control: u32,
     has_local_address: bool,
     has_units: bool,
     is_complete: bool,
-    warnings: Vec<Warning>,
+    warnings: Warnings,
+}
+
+impl Default for VmeDma {
+    fn default() -> Self {
+        Self {
+            control: 0,
+            has_local_address: false,
+            has_units: false,
+            is_complete: false,
+            warnings: Warnings::new(DEVICE),
+        }
+    }
 }
 
 impl VmeDma {
-    pub fn take_warnings(&mut self) -> Vec<Warning> {
-        std::mem::take(&mut self.warnings)
-    }
-
     fn start(&mut self, command: u32) -> Result<(), Fault> {
         let is_known = match command {
             0x1D => self.has_local_address,
@@ -43,7 +55,7 @@ impl VmeDma {
         };
         require(is_known, "the command", command)?;
         self.is_complete = true;
-        self.warnings.push(Warning::VmeTransfer { command });
+        self.warnings.add("copied nothing for command", command);
         Ok(())
     }
 }
@@ -77,6 +89,10 @@ impl Device for VmeDma {
             _ => return Err(unknown_register(offset)),
         }
         Ok(())
+    }
+
+    fn warnings(&self) -> Vec<Warning> {
+        self.warnings.list().to_vec()
     }
 
     /// The line stays active after the first transfer.

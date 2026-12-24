@@ -8,7 +8,6 @@ mod vme_dma;
 pub use view::View;
 
 use crate::{
-    address::PhysAddr,
     bus::Bus,
     cpu::{Cpu, Stop},
     interrupt_controller::InterruptController,
@@ -18,7 +17,6 @@ use crate::{
     warning::Warning,
 };
 use std::{cell::RefCell, rc::Rc};
-use vme_dma::VmeDma;
 
 /// The interrupt that the main CPU sends.
 const FROM_MAIN_CPU: u32 = 31;
@@ -28,7 +26,6 @@ pub struct MediaEngine {
     /// The local RAM and the devices that the main CPU cannot see.
     private: Bus,
     interrupt_controller: Rc<RefCell<InterruptController>>,
-    vme_dma: Rc<RefCell<VmeDma>>,
     system_registers: Rc<RefCell<SystemRegisters>>,
     is_in_reset: bool,
 }
@@ -37,14 +34,11 @@ impl MediaEngine {
     pub fn new(system_registers: Rc<RefCell<SystemRegisters>>) -> Self {
         let interrupt_controller = Rc::default();
         let mut private = Bus::new(Memory::local_ram());
-        let vme_dma: Rc<RefCell<VmeDma>> = Rc::default();
-        private.attach(PhysAddr(0x040F_F000), 0x1000, Box::new(vme_dma.clone()));
         private_devices::attach(&mut private, &interrupt_controller, &system_registers);
         Self {
             cpu: Cpu::new(Processor::MediaEngine),
             private,
             interrupt_controller,
-            vme_dma,
             system_registers,
             is_in_reset: false,
         }
@@ -63,9 +57,9 @@ impl MediaEngine {
         }
     }
 
-    /// The warnings after the last call.
-    pub fn take_warnings(&mut self) -> Vec<Warning> {
-        self.vme_dma.borrow_mut().take_warnings()
+    /// The warnings of the private devices.
+    pub fn warnings(&self) -> Vec<Warning> {
+        self.private.warnings()
     }
 
     /// The memory and the devices as this CPU sees them.

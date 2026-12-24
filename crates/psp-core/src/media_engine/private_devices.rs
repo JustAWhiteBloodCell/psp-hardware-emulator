@@ -1,6 +1,6 @@
 //! See docs/hardware/media-engine.md#private-registers
 
-use super::vme::VmeControl;
+use super::{vme::VmeControl, vme_dma::VmeDma};
 use crate::{
     address::PhysAddr, bus::Bus, device::Device, fault::Fault,
     interrupt_controller::InterruptController, memory::Memory, memory_protection::MemoryProtection,
@@ -26,6 +26,7 @@ pub(super) fn attach(
     let frequency = Box::new(Register::new("the clock frequency", 0x01FF_01FF));
     bus.attach(PhysAddr(0x1C20_0000), 4, frequency);
     bus.attach(PhysAddr(0x1C30_0000), 0x30, Box::new(interrupts.clone()));
+    bus.attach(PhysAddr(0x040F_F000), 0x1000, Box::<VmeDma>::default());
     let vme = Box::<VmeControl>::default();
     bus.attach(PhysAddr(0x1CC0_0000), 0x100, vme);
 }
