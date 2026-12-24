@@ -316,3 +316,34 @@ fn a_texture_setting_that_we_do_not_know_is_a_fault() {
         },
     );
 }
+
+/// The alpha test shows the alpha that an effect calculates.
+#[test]
+fn each_effect_has_its_alpha() {
+    software_gpu::run("textured_shapes::each_effect_has_its_alpha", |device| {
+        const USES_ALPHA: u32 = 0x100;
+        // The alpha of the vertices is 0x80, and the alpha of the texel is 0x90.
+        for (effect, expected) in [
+            (USES_ALPHA, 0x48),
+            (USES_ALPHA | 1, 0x80),
+            (USES_ALPHA | 2, 0x48),
+            (USES_ALPHA | 3, 0x90),
+            (USES_ALPHA | 4, 0x48),
+            (0, 0x80),
+            (3, 0x80),
+        ] {
+            for (reference, passes) in [(expected, true), (expected + 1, false)] {
+                let mut bench = Bench::new(device);
+                bench.store(TEXTURE, &[0x9000_0000; 16]);
+                let test = [0x2200_0001, 0xDBFF_0002 | reference << 8];
+                let commands = [&texture(3, 4, 4, 4)[..], &[EFFECT | effect], &test].concat();
+                let corners = [(0, 0, (0, 0, 0)), (4, 4, (4, 4, 0x8000_0000))];
+                bench
+                    .draw_textured(&commands, RECTANGLES, &corners)
+                    .unwrap();
+                let is_drawn = bench.pixel(0, 0) != OLD;
+                assert_eq!(is_drawn, passes, "effect {effect:#x} with {reference:#x}");
+            }
+        }
+    });
+}

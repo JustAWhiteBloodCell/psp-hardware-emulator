@@ -1,5 +1,5 @@
 use crate::{
-    bench::{Bench, FORMAT_8888, OLD, RECTANGLES, SIDE, TARGET, drawn, scissor_end},
+    bench::{Bench, OLD, RECTANGLES, SIDE, TARGET, drawn, scissor_end},
     software_gpu,
 };
 use psp_core::{address::PhysAddr, fault::Fault};
@@ -133,13 +133,9 @@ fn a_state_that_we_do_not_know_is_a_fault() {
             for (what, commands) in [
                 ("dithering", vec![0x2000_0001]),
                 ("blending", vec![0x2100_0001]),
-                ("the alpha test", vec![0x2200_0001]),
-                ("the stencil test", vec![0x2400_0001]),
                 ("smooth edges", vec![0x2500_0001]),
-                ("the color test", vec![0x2700_0001]),
                 ("logic operations", vec![0x2800_0001]),
                 ("dithering", vec![0x2000_0001, 0xD300_0101]),
-                ("a part of a color in the write mask", vec![0xE800_0001]),
                 (
                     "a drawing area that is wider than the stride",
                     vec![scissor_end(SIDE, 0)],
@@ -161,26 +157,6 @@ fn a_state_that_we_do_not_know_is_a_fault() {
                 let result = Bench::new(device).draw(&[], primitive, &SQUARE);
                 assert!(result.is_err(), "the primitive {primitive:#x}");
             }
-        },
-    );
-}
-
-/// These tests always pass, so they have no effect.
-#[test]
-fn a_test_that_always_passes_is_not_a_fault() {
-    software_gpu::run(
-        "switches::a_test_that_always_passes_is_not_a_fault",
-        |device| {
-            let mut bench = Bench::new(device);
-            let commands = [
-                0x2200_0001,
-                0xDB00_0001,
-                0x2700_0001,
-                0xD800_0001,
-                FORMAT_8888,
-            ];
-            bench.draw(&commands, RECTANGLES, &SQUARE).unwrap();
-            assert_eq!(bench.pixel(0, 0), drawn(COLOR));
         },
     );
 }
