@@ -280,6 +280,26 @@ The CMAC uses AES-128 and a key of this console. KIRK makes this key from three 
 
 Thus a console accepts only a certificate that was made for it. `inferred` from [4] An emulator needs the three hardware values of that console, or the key that comes from them. These values identify the console, so do not commit them.
 
+### Effects of command 18 in 1.50
+
+All facts of this section are `inferred` from the modules of 1.50. Of the 125 modules in the updater, only three send the command. Each one reads the certificate from the ID storage, and reads the backup leaf if the first read fails.
+
+| Module | Leaf, backup | Offset | Error after a result that is not 0 |
+|---|---|---|---|
+| `chkreg` | `0x100`, `0x120` | `0x38` | `0x80000108` |
+| `memab` | `0x100`, `0x120` | `0xF0` | -262 |
+| `openpsid` | `0x101`, `0x121`, and then `0x102`, `0x122` | `0x1D0`, and then 0 | `0xC0530001` |
+
+The certificate of `openpsid` starts in the last 48 bytes of one leaf and continues in the next one.
+
+- **`chkreg`** gives a code of the console from the certificate to `vshmain` and `update_plugin`, through `vshbridge`. After an error, it gives no code. It sends the command again at each call.
+  - `vshmain` asks one time and keeps the code. After an error, it writes a message to the debug output and uses the code 4. It uses the code only as a parameter when it makes the settings (the registry) again. Thus the result can change the initial settings, but it does not stop the start sequence.
+  - `update_plugin` uses the code minus 3, with a minimum of 0. We did not examine what it does after an error.
+- **`memab`** has the functions for `pspnet_adhoc_auth`, so the result is important for ad hoc connections between consoles. We did not examine this module more.
+- **`openpsid`** gives an ID of the console to programs. After an error, there is no ID. We do not know which games ask for it.
+
+The result has no effect on the disc. `umdman` does not send a KIRK command, and the comparison of the regions in `chkreg` reads the leaves `0x102` to `0x106` without KIRK. See [UMD](umd.md#authentication).
+
 ### Result codes
 
 | Code | Meaning | Evidence |
@@ -322,7 +342,7 @@ The module is `crates/psp-core/src/kirk`. It has the commands 1, 7, 11, 15 and 1
 - A command ends immediately. This is a `guess`. See [Timing](#timing).
 - The status is 1 after each command, also after an error result. This is a `guess`. The KIRK ROM sets internal state 1 in the two cases, and [Phase 2](#phase-2) gives the limits of this.
 - A write to the command end register does not change the status. The next start clears it. This is a `guess`. The write also stops the interrupt line. See [Interrupt](#interrupt).
-- Command 18 compares the CMAC with the optional key `kirk18` from `firmware/keys.txt`. Without this key, the result is 5, with a warning. The emulated console then has no value in its hardware, so no certificate is for it. With the option `--accept-certificates`, the result is always 0, with a warning, and the key has no effect. No console does this. In a test run of 1.50, the results 0 and 5 gave the same picture. That this result has no other effect on the firmware is a `guess`.
+- Command 18 compares the CMAC with the optional key `kirk18` from `firmware/keys.txt`. Without this key, the result is 5, with a warning. The emulated console then has no value in its hardware, so no certificate is for it. With the option `--accept-certificates`, the result is always 0, with a warning, and the key has no effect. No console does this. In a test run of 1.50, the results 0 and 5 gave the same picture. See [Effects of command 18 in 1.50](#effects-of-command-18-in-150) for the other effects.
 - A fixed seed replaces the random hardware, so that each run gives the same result.
 - The output seed of command 15 is only the XOR value. A console gives a different value. Firmware probably cannot find the difference, because the value is random. This is a `guess`.
 
