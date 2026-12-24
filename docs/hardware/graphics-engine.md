@@ -290,7 +290,7 @@ A matrix with 12 values has four columns of three values, and the projection has
 2. A normal uses only the first three columns of the world matrix. With reversed normals, its sign changes first. Then its length becomes 1. A normal with the length 0 becomes (0, 0, 1).
 3. The screen coordinates are X * scale / W + center, for X, Y and the depth. The scale and the center are from the viewport.
 4. X and Y of the screen must be from 0 to 4095 and 15.5/16. If not, the GE does not draw the shape. Source [5] is not sure about the exact limit.
-5. The GE subtracts the screen offset from X and Y, and uses 1/16 pixel. It rounds up from 0.625 of this unit. The result is the position in the color buffer.
+5. The GE subtracts the screen offset from X and Y, and uses 1/16 pixel. It rounds up from 0.625 of this unit. The result is the position in the color buffer. Source [5] rounds a negative result in the direction of 0. We always round before we subtract the offset. This is a `guess`.
 6. With the clamp of the depth, the depth stays between 0 and 65535. Without it, a depth below 0 or from 65536 has the effect of step 4. The GE ignores the fraction of the depth.
 7. The GE does not draw a pixel with a depth outside the depth range of the commands `0xD6` and `0xD7`. The two limits are in the range.
 
@@ -642,6 +642,7 @@ The CPU does not run during a list. Thus the CPU and the scanout always see comp
 - **Does a conditional jump clear bit 1 of the run register?** Read the register after the jump.
 - **How long does a list take?** Read the kernel clock before and after lists of different lengths.
 - **Which positions are outside the screen coordinates?** Draw triangles near 0 and near 4096, in steps of 1/16 pixel.
+- **How does the GE round a position to the left of the offset?** Draw a triangle that starts there, in steps of 1/256 pixel.
 - **What does the GE do if W is 0?** Draw a triangle with one such vertex.
 - **Which light of command `0xC1` gives S?** Draw a texture in mode 2 with two different lights.
 - **How does the GE round the strength of a light?** Draw points with a light that changes its distance in small steps, and read the colors.
