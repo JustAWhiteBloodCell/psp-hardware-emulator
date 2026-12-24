@@ -1,0 +1,68 @@
+# I2C port and clock generator
+
+## Summary
+
+The CPU uses this port to talk to small chips on the board. The 1.50 IPL reads only the clock generator. The registers start at `0x1E200000`. We did not verify these facts on our console.
+
+## Registers
+
+All addresses are physical. All functions are `inferred` from [1] and [2], if the table does not give a different label. No source gives official names.
+
+| Address | Name | Access | Function |
+|---|---|---|---|
+| `0x1E200000` | Status | R | Bit 5 shows an error in the transfer |
+| `0x1E200004` | Command | R/W | `0x85` sends the queue. `0x8A` receives data. The driver also uses `0x87` |
+| `0x1E200008` | Length | R/W | The number of bytes, minus 1. An address byte is included in this number |
+| `0x1E20000C` | Data | R/W | A write puts one byte in the transmit queue. A read takes one byte from the receive queue |
+| `0x1E200010`, `0x1E200014` | Speed | R/W | The IPL writes 4 in each one. `guess`: the times of the clock signal |
+| `0x1E20001C` | Enable | R/W | 1 at the start of a transfer, and 0 at its end |
+| `0x1E200028` | Interrupt state | R/W | Bit 0 shows the end of a command. A write of 1 clears it |
+| `0x1E20002C` | Interrupt enable | R/W | The IPL writes 1. The function is a `guess` |
+
+The IPL waits until bit 15 is 0 after most accesses. Thus bit 15 probably shows a busy port.
+
+I2C uses interrupt 12. `documented` [3]
+
+## Behavior
+
+To read a chip, the IPL does these steps. `inferred` from [1]
+
+1. It sends the write address and one command byte.
+2. It sends the read address, with no data.
+3. It receives 16 bytes.
+
+After each step, it waits for bit 0 of the interrupt state and clears it.
+
+## Clock generator
+
+The chip is a CY27040. Its write address is `0xD2`, and its read address is `0xD3`. `documented` [4]
+
+| Register | Function |
+|---|---|
+| 0 | The revision |
+| 1 | The clock control. Bit 0 selects the audio frequency, bit 3 is the clock of the UMD reader, and bit 4 is the audio clock |
+| 2 | The spread spectrum |
+
+The command byte 0 selects all registers. The answer starts with the number of registers. A command byte of `0x80` or more selects one register. `documented` [4]
+
+## Emulation
+
+The modules are `crates/psp-core/src/i2c.rs` and `crates/psp-core/src/clock_generator.rs`.
+
+- Each transfer ends immediately, and the port is never busy.
+- The answer of the clock generator has zeros after its three registers. This is a `guess`.
+- The values of the clock registers come from the machine.
+- The device does not need the enable register for a transfer.
+- These are faults: a different chip address, a different command of the port or of the clock generator, a write to a clock register, an incorrect length, and a read of an empty queue.
+
+## Open questions
+
+- **What does the clock generator answer on our console?** Do the read sequence of the IPL.
+- **What occurs if no chip has the address?** Send an address that no chip uses, and read the status.
+
+## Sources
+
+1. The 1.50 IPL, part 2. See [ipl-1.50.md](ipl-1.50.md)
+2. The 1.00 module `i2c.prx`
+3. [PSPTEK](https://uofw.github.io/upspd/docs/hardware/PSPTEK.htm), "PSP Interrupt Management Controller"
+4. uOFW, [`src/kd/clockgen/clockgen.c`](https://github.com/uofw/uofw/blob/f7b0623168842f02cddbdbf9437ac0c2380c51c8/src/kd/clockgen/clockgen.c)

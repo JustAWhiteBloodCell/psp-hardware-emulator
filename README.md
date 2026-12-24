@@ -19,6 +19,7 @@ The project is new. It has memory, a bus and a window, but no CPU yet.
 - [docs/hardware/gpio.md](docs/hardware/gpio.md): the general pins
 - [docs/hardware/syscon.md](docs/hardware/syscon.md): the system controller and its serial port
 - [docs/hardware/memory-controller.md](docs/hardware/memory-controller.md): how the main memory starts
+- [docs/hardware/i2c.md](docs/hardware/i2c.md): the I2C port and the clock generator
 - [docs/hardware/graphics-memory.md](docs/hardware/graphics-memory.md): how the graphics memory starts
 - [docs/hardware/display.md](docs/hardware/display.md): the framebuffer and the LCD timing
 - [docs/hardware/cpu.md](docs/hardware/cpu.md): the CPU, its instructions and exceptions
