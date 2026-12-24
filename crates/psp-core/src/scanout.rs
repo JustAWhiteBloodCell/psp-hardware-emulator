@@ -1,7 +1,24 @@
 //! The part of DMACplus that sends the framebuffer to the LCD. See docs/hardware/display.md.
 
-use crate::{address::PhysAddr, device::Device, fault::Fault, memory::Memory, screen::PixelFormat};
+use crate::{
+    address::PhysAddr,
+    device::Device,
+    fault::Fault,
+    memory::Memory,
+    screen::{HEIGHT, PixelFormat, WIDTH, to_rgb},
+};
 
+const DEVICE: &str = "scanout";
+const ADDRESS: u32 = 0x00;
+const FORMAT: u32 = 0x04;
+const LINE_WIDTH: u32 = 0x08;
+const STRIDE: u32 = 0x0C;
+const CONFIG: u32 = 0x10;
+
+const CONFIG_ON: u32 = 1 << 0;
+const CONFIG_UNKNOWN: u32 = 1 << 1;
+
+/// The location of the picture in memory. The stride is in pixels.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Framebuffer {
     pub address: PhysAddr,
@@ -10,26 +27,83 @@ pub struct Framebuffer {
 }
 
 impl Framebuffer {
-    pub fn rgb(&self, _memory: &Memory) -> Result<Vec<u8>, Fault> {
-        Ok(Vec::new())
+    /// Read the picture as RGB bytes.
+    pub fn rgb(&self, memory: &Memory) -> Result<Vec<u8>, Fault> {
+        let pixels = self.stride * (HEIGHT - 1) + WIDTH;
+        let bytes = memory.slice(self.address, pixels * self.format.size())?;
+        Ok(to_rgb(bytes, self.stride, self.format).expect("the slice has all pixels"))
     }
 }
 
 #[derive(Default)]
-pub struct Scanout;
+pub struct Scanout {
+    address: u32,
+    format: u32,
+    width: u32,
+    stride: u32,
+    config: u32,
+}
 
 impl Scanout {
+    /// Returns `None` when the scanout is off.
     pub fn framebuffer(&self) -> Option<Framebuffer> {
-        None
+        (self.config & CONFIG_ON != 0).then_some(Framebuffer {
+            address: PhysAddr(self.address),
+            stride: self.stride as usize,
+            format: pixel_format(self.format)?,
+        })
     }
 }
 
 impl Device for Scanout {
-    fn read(&mut self, _: u32) -> Result<u32, Fault> {
-        Ok(0)
+    fn read(&mut self, offset: u32) -> Result<u32, Fault> {
+        match offset {
+            ADDRESS => Ok(self.address),
+            FORMAT => Ok(self.format),
+            LINE_WIDTH => Ok(self.width),
+            STRIDE => Ok(self.stride),
+            CONFIG => Ok(self.config),
+            _ => Err(unknown_register(offset)),
+        }
     }
 
-    fn write(&mut self, _: u32, _: u32, _: &mut Memory) -> Result<(), Fault> {
+    fn write(&mut self, offset: u32, value: u32, _: &mut Memory) -> Result<(), Fault> {
+        match offset {
+            ADDRESS => self.address = value,
+            FORMAT if pixel_format(value).is_some() => self.format = value,
+            FORMAT => return Err(unsupported("the pixel format", value)),
+            LINE_WIDTH if value == WIDTH as u32 => self.width = value,
+            LINE_WIDTH => return Err(unsupported("the width", value)),
+            STRIDE => self.stride = value,
+            CONFIG if value & !(CONFIG_ON | CONFIG_UNKNOWN) == 0 => self.config = value,
+            CONFIG => return Err(unsupported("the configuration", value)),
+            _ => return Err(unknown_register(offset)),
+        }
         Ok(())
+    }
+}
+
+fn pixel_format(value: u32) -> Option<PixelFormat> {
+    match value {
+        0 => Some(PixelFormat::Rgba8888),
+        1 => Some(PixelFormat::Rgb565),
+        2 => Some(PixelFormat::Rgba5551),
+        3 => Some(PixelFormat::Rgba4444),
+        _ => None,
+    }
+}
+
+fn unknown_register(offset: u32) -> Fault {
+    Fault::Register {
+        device: DEVICE,
+        offset,
+    }
+}
+
+fn unsupported(what: &'static str, value: u32) -> Fault {
+    Fault::Unsupported {
+        device: DEVICE,
+        what,
+        value,
     }
 }

@@ -11,7 +11,7 @@ pub enum PixelFormat {
 }
 
 impl PixelFormat {
-    fn size(self) -> usize {
+    pub(crate) fn size(self) -> usize {
         match self {
             Self::Rgba8888 => 4,
             _ => 2,
