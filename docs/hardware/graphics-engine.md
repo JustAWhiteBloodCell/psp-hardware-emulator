@@ -274,6 +274,8 @@ Command `0x05` draws a Bezier surface, and command `0x06` draws a spline. `docum
 - In the bits for the edges of a spline, bit 0 is the first edge and bit 1 is the last one. Bits 16 and 17 are for U, and bits 18 and 19 are for V. `documented` [5] and [6]
 - With less than 4 points in one direction, the GE draws nothing, and the addresses do not move. `documented` [5], but source [5] is not sure.
 - If not, the address moves after all control points, as for a primitive. `documented` [5]
+- Command `0x37` selects triangles, lines or points, from 0 to 2. Source [5] uses points for 3, and source [4] gives no name for it.
+- Command `0x38` selects the front. Source [4] tells that 0 is clockwise and 1 is counterclockwise. Source [5] uses this bit to reverse the normals.
 
 The GE changes the surface into triangles. `documented` [5]
 
@@ -285,7 +287,6 @@ The GE changes the surface into triangles. `documented` [5]
 - The normals of the control points have no effect. If the vertices have normals or the light is on, the normal is the cross product of the direction along U and the direction along V. Bit 0 of command `0x38` changes its sign. If not, the normal is (0, 0, 1).
 - Each division has two triangles. With the corners (u, v), they are (0, 0), (0, 1), (1, 0) and (1, 0), (0, 1), (1, 1).
 - The triangles of a spline are in rows along U. For a Bezier surface, all triangles of one patch come first. The next patch is the next one along V.
-- Command `0x37` selects triangles, lines or points, from 0 to 2.
 
 A color of a surface is a rounded number. This is a `guess`, because source [5] rounds in different ways on different computers. For a spline with only one patch and two open edges, source [5] uses weights that are not a B-spline. We use the B-spline. This is a `guess`.
 
@@ -653,6 +654,8 @@ The CPU does not run during a list. Thus the CPU and the scanout always see comp
 ## Open questions
 
 - **Does command `0xFF` do nothing?** Run it with the arguments 0 and 0xFFFFFF. Compare all registers, the causes and the color buffer before and after it.
+- **What does the front face of a surface change?** Draw a flat surface with and without culling and light, with the two values of command `0x38`.
+- **What does surface primitive 3 draw?** Draw the same surface with the values 0 to 3.
 - **Does a single vertex with only zeros draw a point?** Fill the color buffer with a known color. Set the commands `0xF0` to `0xF9` to 0, with and without through mode and with different offsets, and look for a changed pixel. Then set `0xF6` to a color and do it again.
 - **How does a copy move a line onto itself?** Copy a line with known pixels one pixel to the right, and read it.
 - **Which form has a spline with one patch and two open edges?** Draw a spline and a Bezier surface with the same 4 x 4 points, and compare the pixels.
