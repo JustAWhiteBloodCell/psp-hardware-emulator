@@ -66,7 +66,7 @@ impl Machine {
         boot_rom: [u8; BOOT_ROM_SIZE],
         nand: NandImage,
         keys: Keys,
-        _graphics_engine: GraphicsEngine,
+        graphics_engine: GraphicsEngine,
     ) -> Self {
         let system_registers = shared(SystemRegisters::new(CHIP_VERSION));
         let mut machine = Self {
@@ -78,12 +78,12 @@ impl Machine {
             scanout: shared(Scanout::default()),
             debug_uart: shared(Uart::new("debug UART")),
         };
-        machine.attach_devices(keys);
+        machine.attach_devices(keys, graphics_engine);
         nand::attach(nand, &mut machine.bus);
         machine
     }
 
-    fn attach_devices(&mut self, keys: Keys) {
+    fn attach_devices(&mut self, keys: Keys, graphics_engine: GraphicsEngine) {
         let bus = &mut self.bus;
         let protection = Box::new(MemoryProtection::default());
         bus.attach(PhysAddr(0x1C00_0000), 0x48, protection);
@@ -98,7 +98,7 @@ impl Machine {
         bus.attach(PhysAddr(0x1C80_0100), 0x14, scanout);
         let conversion = Box::new(ColorConversion::default());
         bus.attach(PhysAddr(0x1C80_0150), 0x14, conversion);
-        let graphics_engine = Box::new(GraphicsEngine::default());
+        let graphics_engine = Box::new(graphics_engine);
         bus.attach(PhysAddr(0x1D40_0000), 0x1000, graphics_engine);
         bus.attach(
             PhysAddr(0x1D50_0000),
