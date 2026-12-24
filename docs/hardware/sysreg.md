@@ -35,7 +35,7 @@ All addresses are physical. Each register has 32 bits. Access is R/W for all row
 | `0x1C100088`, `0x1C1000A0`, `0x1C1000A4`, `0x1C1000E0`, `0x1C1000E4` | NMI control | See [NMI](#nmi) | `documented` [1] |
 | `0x1C100090`, `0x1C100094` | Fuse ID | A number that identifies the console. Never commit it | `documented` [6] |
 | `0x1C100098` | Fuse configuration | See [Fuse configuration](#fuse-configuration) | `documented` [3] |
-| `0x1C1000FC` | Unknown | The code for the PLL frequency reads bits 8 to 15. Possibly the multiplier | `inferred` from `sysreg.prx` of 1.00 and 1.50 |
+| `0x1C1000FC` | PLL multiplier | Bits 8 to 15. See [PLL multiplier](#pll-multiplier) | `inferred` from `sysreg.prx` of 1.00 and 1.50 |
 
 ## Behavior
 
@@ -175,6 +175,14 @@ These index values have a known frequency. `documented` [6]
 | 4 | 266 | 12 | 133 |
 | 5 | 333 | 13 | 166 |
 
+### PLL multiplier
+
+`0x1C1000FC`. The IPL and `sysreg.prx` of 1.50 calculate the PLL frequency as 37 MHz x the multiplier x a factor. The multiplier is in bits 8 to 15 of this register, and the PLL index selects the factor. `inferred` from the two programs
+
+For example, the factor of index 5 is 1, and the factor of index 0 is 1/9. The table above gives 333 MHz and 37 MHz for them, so the multiplier is 9. The other indexes in the table also agree with 9. `inferred`
+
+The emulator returns 9 in bits 8 to 15. All other bits are 0, which is a `guess`. A write is a fault.
+
 ### Memory size and version
 
 `0x1C100040`:
@@ -293,7 +301,7 @@ The emulator must not contain a real fuse ID. The user supplies the value, or th
 - **What do the upper 16 bits of `0x1C100068` mean?** The boot ROM examines them. Read the register on a console and after a change of the frequency.
 - **Which event causes each NMI?** Enable one NMI at a time on a console.
 - **What is the version of our PSP-1001?** Read bits 24 to 31 of `0x1C100040`.
-- **What do `0x1C10005C`, `0x1C100074` and `0x1C1000FC` do?** The 1.50 IPL also contains code for `0x5C` and `0xFC`. Log the values that the firmware writes, and read the registers on a console.
+- **What do `0x1C10005C` and `0x1C100074` do?** The 1.50 IPL also contains code for `0x5C`. Log the values that the firmware writes, and read the registers on a console.
 
 ### Where the sources disagree
 

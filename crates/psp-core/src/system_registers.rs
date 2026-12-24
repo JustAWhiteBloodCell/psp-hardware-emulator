@@ -9,9 +9,12 @@ const MEMORY_SIZE_AND_VERSION: u32 = 0x40;
 const RESET: u32 = 0x4C;
 const PLL_FREQUENCY: u32 = 0x68;
 const FUSE_CONFIGURATION: u32 = 0x98;
+const PLL_MULTIPLIER: u32 = 0xFC;
 
 const RESET_CPU: u32 = 1 << 1;
 const PLL_CHANGE: u32 = 1 << 7;
+/// See docs/hardware/sysreg.md#pll-multiplier
+const MULTIPLIER_9: u32 = 9 << 8;
 const MEMORY_32_MIB: u32 = 1;
 const VERSION_BITS: u32 = 0xFF00_0000;
 
@@ -88,6 +91,7 @@ impl Device for SystemRegisters {
             NMI_STATE => Ok(0),
             // A guess. See docs/hardware/sysreg.md#fuse-configuration
             FUSE_CONFIGURATION => Ok(0),
+            PLL_MULTIPLIER => Ok(MULTIPLIER_9),
             MEMORY_SIZE_AND_VERSION => Ok(u32::from(self.chip_version) << 24 | MEMORY_32_MIB),
             _ => self
                 .stored
