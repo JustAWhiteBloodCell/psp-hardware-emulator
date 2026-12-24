@@ -12,7 +12,7 @@ fn each_region_keeps_data_at_its_two_ends() {
         (0x0001_0000, 0x4000),
         (0x0400_0000, 0x20_0000),
         (0x0800_0000, 0x200_0000),
-        (0x1FD0_0000, 0x1000),
+        (0x1FD0_0000, 0x2000),
     ];
     for (base, size) in regions {
         let mut memory = memory();
@@ -54,7 +54,7 @@ fn a_reset_puts_the_block_buffer_at_the_reset_vector() {
 #[test]
 fn a_slice_stays_in_one_region() {
     let mut memory = memory();
-    let at = PhysAddr(0x1FD0_0FF0);
+    let at = PhysAddr(0x1FD0_1FF0);
     memory.slice_mut(at, 16).unwrap().fill(9);
     assert_eq!(memory.slice(at, 16), Ok(&[9; 16][..]));
     assert_eq!(memory.slice(at, 17), Err(Fault::Unmapped(at)));
