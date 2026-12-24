@@ -1,10 +1,11 @@
 #version 450
 #extension GL_GOOGLE_include_directive : require
-// Calculates the clip coordinates of vertices.
+// Calculates the clip coordinates, the color and the texture coordinates of vertices.
 // See docs/hardware/graphics-engine.md#transformation
 
 #include "geometry.glsl"
 #include "numbers.glsl"
+#include "light.glsl"
 
 layout(std430, set = 0, binding = 0) readonly buffer Points {
     Point points[];
@@ -23,6 +24,7 @@ layout(set = 2, binding = 0) uniform Transformation {
     vec4 lights[2];
     // The direction to the viewer, or 0 for a light without a specular part.
     vec4 viewers[2];
+    Lighting lighting;
     vec2 texture_scale;
     vec2 texture_offset;
     bool has_environment;
@@ -70,13 +72,6 @@ vec4 clip_position(vec3 position) {
     return result;
 }
 
-// Gives the length 1. A vector with the length 0 does not change.
-vec3 to_direction(vec3 vector) {
-    precise float size = length(vector);
-    precise vec3 direction = vector / size;
-    return size == 0.0 ? vector : direction;
-}
-
 // The normal in world coordinates, with the length 1.
 vec3 world_normal(vec3 normal) {
     if (has_reversed_normals) {
@@ -98,15 +93,14 @@ float environment_coordinate(uint index, vec3 position, vec3 normal) {
         precise vec3 sum = direction + viewer;
         direction = to_direction(sum);
     }
-    precise float coordinate = (dot(direction, normal) + 1.0) / 2.0;
+    precise float coordinate = (multiply_vectors(direction, normal) + 1.0) / 2.0;
     return coordinate;
 }
 
 // See docs/hardware/graphics-engine.md#texture-coordinates
-vec2 texture_coordinates(Point point, vec3 world_position) {
+vec2 texture_coordinates(Point point, vec3 world_position, vec3 normal) {
     precise vec2 coordinates;
     if (has_environment) {
-        vec3 normal = world_normal(to_vector(point.normal));
         coordinates.x = environment_coordinate(0, world_position, normal);
         coordinates.y = environment_coordinate(1, world_position, normal);
     } else {
@@ -124,7 +118,11 @@ void main() {
     Point point = points[first_point + gl_GlobalInvocationID.x];
     vec3 position = to_vector(point.position);
     vec3 world_position = multiply(world, position).xyz;
+    vec3 normal = world_normal(to_vector(point.normal));
+    vec2 texture_position = texture_coordinates(point, world_position, normal);
+    ivec4 color = lighting.is_on ? lit_color(lighting, point.color, world_position, normal)
+                                 : to_channels(point.color);
     results[index].position = clip_position(position);
-    results[index].color = round(unpackUnorm4x8(point.color) * 255.0);
-    results[index].texture_position = vec4(texture_coordinates(point, world_position), 1.0, 0.0);
+    results[index].color = vec4(color);
+    results[index].texture_position = vec4(texture_position, 1.0, 0.0);
 }

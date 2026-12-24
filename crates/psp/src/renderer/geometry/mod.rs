@@ -1,6 +1,7 @@
 //! Calculates the triangles of the draws with a transformation. See docs/design.md#transformation
 
 mod curve;
+pub mod light;
 mod matrix;
 mod model;
 mod surface;

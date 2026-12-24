@@ -352,7 +352,6 @@ fn a_part_that_we_do_not_know_is_a_fault() {
         |device| {
             let texture = [0x1E00_0001, 0xA000_0000, 0xA804_0010, 0xC300_0003];
             let cases = [
-                (vec![0x1700_0001], TRIANGLES, "light"),
                 (vec![0x1F00_0001], TRIANGLES, "fog"),
                 (vec![VERTEX_TYPE | 3 << 9], TRIANGLES, "bones"),
                 (

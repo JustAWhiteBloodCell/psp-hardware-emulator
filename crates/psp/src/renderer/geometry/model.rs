@@ -2,6 +2,7 @@
 
 use super::{
     super::{shapes, switches::unsupported},
+    light::{self, DIFFUSE_AND_SPECULAR, Lighting},
     matrix::{Matrix, combine},
     surface::Grid,
 };
@@ -15,9 +16,6 @@ use psp_core::{
 
 /// The texture mode that uses the normal and two lights.
 const ENVIRONMENT: u32 = 2;
-/// A kind of light, and the components of a light.
-const DIRECTIONAL: u32 = 0;
-const DIFFUSE_AND_SPECULAR: u32 = 1;
 
 pub struct Model {
     /// The vertices, or the control points of a surface.
@@ -40,6 +38,7 @@ pub struct Transformation {
     /// The lights for S and T of an environment texture.
     lights: [[f32; 4]; 2],
     viewers: [[f32; 4]; 2],
+    lighting: Lighting,
     texture_scale: [f32; 2],
     texture_offset: [f32; 2],
     has_environment: u32,
@@ -137,6 +136,7 @@ fn transformation(state: &State) -> Transformation {
         ),
         lights: lights.map(|light| place_or_direction(&light)),
         viewers: lights.map(|light| viewer(&light, state)),
+        lighting: Lighting::new(state),
         texture_scale: texture.scale.into(),
         texture_offset: texture.offset.into(),
         has_environment: (texture.mode == ENVIRONMENT).into(),
@@ -150,7 +150,16 @@ fn transformation(state: &State) -> Transformation {
 /// The fourth number is 1 for a light with a place, and 0 for a directional light.
 fn place_or_direction(light: &Light) -> [f32; 4] {
     let [x, y, z] = light.position;
-    [x, y, z, if light.kind == DIRECTIONAL { 0.0 } else { 1.0 }]
+    [
+        x,
+        y,
+        z,
+        if light::is_directional(light) {
+            0.0
+        } else {
+            1.0
+        },
+    ]
 }
 
 /// The direction to the viewer in world coordinates, with the length 1. It is 0 if the light has no
@@ -159,13 +168,8 @@ fn viewer(light: &Light, state: &State) -> [f32; 4] {
     if light.components != DIFFUSE_AND_SPECULAR {
         return [0.0; 4];
     }
-    let view = state.view_matrix();
-    let [x, y, z] = [view[2], view[5], view[8]];
-    let length = (x * x + y * y + z * z).sqrt();
-    if length == 0.0 {
-        return [0.0, 0.0, 1.0, 0.0];
-    }
-    [x / length, y / length, z / length, 0.0]
+    let [x, y, z] = light::viewer(state);
+    [x, y, z, 0.0]
 }
 
 /// The fourth row is 0, 0, 0, 1.

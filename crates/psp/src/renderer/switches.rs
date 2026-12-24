@@ -1,6 +1,9 @@
 //! Finds the settings of a draw. A setting that we do not know is a fault.
 
-use super::pipeline::{DepthRule, Direction};
+use super::{
+    geometry::light,
+    pipeline::{DepthRule, Direction},
+};
 use psp_core::{
     fault::Fault,
     graphics_engine::{
@@ -50,7 +53,7 @@ pub fn examine_transformation(draw: &Draw<'_>, state: &State) -> Result<(), Faul
             "the lines or points of a surface",
         ),
         (is_surface && patch.is_culled, "the culling of a surface"),
-        (state.is_lighting_on(), "light"),
+        (light::has_second_color(state), "a separate specular color"),
         (state.fog().is_some(), "fog"),
         (state.vertex_type().weight != 0, "bones"),
         (has_texture && mapping == 1, "a texture matrix"),

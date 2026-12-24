@@ -5,6 +5,7 @@ mod blending;
 mod depth;
 #[path = "../reference/geometry/mod.rs"]
 mod geometry;
+mod light;
 mod lines;
 mod model;
 mod pixel_tests;

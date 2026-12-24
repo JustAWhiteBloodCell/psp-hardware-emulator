@@ -1,9 +1,10 @@
 use crate::{
     bench::Bench,
     geometry::{Vertex, surface_triangles, transform_after_bones},
+    light::lights,
     model::{
-        DEPTH_CLAMP, Random, VERTEX_TYPE, VERTICES, assert_same, deep_bench, draw, draw_reference,
-        environment, float, gradient, identity, words,
+        DEPTH_CLAMP, Random, TYPE_WITH_NORMAL, VERTEX_TYPE, VERTICES, assert_same, deep_bench,
+        draw, draw_reference, environment, float, gradient, identity, words,
     },
     software_gpu,
 };
@@ -141,6 +142,32 @@ fn the_texture_coordinates_of_the_points_make_those_of_the_surface() {
 }
 
 /// The points have no normals, as in the wave of the VSH.
+/// The control points have normals, but the light uses those of the surface.
+#[test]
+fn the_light_uses_the_normal_of_the_surface() {
+    software_gpu::run(
+        "surfaces::the_light_uses_the_normal_of_the_surface",
+        |device| {
+            for seed in 1..=12 {
+                let mut random = Random(seed);
+                let settings = [DIVISIONS | 0x0304, TYPE_WITH_NORMAL];
+                let commands = [&identity()[..], &settings, &lights(&mut random)].concat();
+                let mut net = net(&mut random, (7, 4));
+                for point in &mut net {
+                    point.normal = std::array::from_fn(|_| random.float(1.0));
+                }
+                let surface = Surface {
+                    kind: SurfaceKind::Bezier,
+                    points: (7, 4),
+                };
+                let mut bench = deep_bench(device);
+                let expected = draw_both(&mut bench, device, &commands, surface, &net);
+                assert_same(&format!("seed {seed}"), &bench, &expected, 0);
+            }
+        },
+    );
+}
+
 #[test]
 fn an_environment_texture_uses_the_normal_of_the_surface() {
     software_gpu::run(
