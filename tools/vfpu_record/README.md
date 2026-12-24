@@ -34,8 +34,13 @@ The files go to the folder of the program on the computer, because this folder i
 
 | Command | Function |
 |---|---|
-| `./vfpu_record.prx` | The short run. The buttons then operate as above |
+| `./vfpu_record.prx short` | The short run |
 | `./vfpu_record.prx full` | The full run, with no short run before it |
+| `modstun UID` | Removes the program from the memory after a run. `modlist` shows its UID |
+
+These runs do not wait for a button. The screen shows "Complete" at the end, and PSPLINK continues to operate. Wait for this text before you use `modstun` or `reset`. A start from `host0:` without an argument also does the short run.
+
+The program does not call `sceKernelExitGame` in these runs. PSPLINK catches this function, and it resets the console if its setting `resetonexit` is on. `documented` in [main.c](https://github.com/pspdev/psplinkusb/blob/master/psplink/main.c) of PSPLINK. The reset breaks the connection to the computer. We did not test the new end on a console.
 
 ### If there is an error
 

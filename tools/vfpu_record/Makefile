@@ -1,6 +1,6 @@
 # Builds EBOOT.PBP. See README.md#build. Do not commit the result.
 TARGET = vfpu_record
-OBJS = main.o record.o sections.o output.o
+OBJS = main.o record.o sections.o output.o runs.o
 CFLAGS = -O2 -G0 -Wall -Wextra -Werror -ffreestanding
 LDFLAGS = -nostdlib
 EXTRA_TARGETS = EBOOT.PBP
@@ -17,3 +17,4 @@ LIBS = -lpspmodinfo -lpspdebug -lpspdisplay -lpspge -lpsppower -lpspctrl -lpspus
 sections.o: sections.def sections.h
 record.o: record.h sections.h
 output.o main.o: output.h
+runs.o main.o: runs.h

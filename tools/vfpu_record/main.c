@@ -6,6 +6,7 @@
 #include <psppower.h>
 #include "output.h"
 #include "record.h"
+#include "runs.h"
 
 PSP_MODULE_INFO("VFPU recorder", PSP_MODULE_USER, 1, 0);
 
@@ -91,29 +92,42 @@ static uint32_t wait_for_button(uint32_t buttons)
     return pad.Buttons & buttons;
 }
 
-/* The arguments are texts, one after the other. The first one is the path of the program. */
-static int has_full_argument(SceSize size, const char *arguments)
+static void run_short(const char *program)
 {
-    SceSize second = strlen(arguments) + 1;
-    return second < size && arguments[second] == 'f';
+    run(program, "short.bin", SHORT_COUNT);
 }
 
-static int record_and_exit(SceSize size, void *arguments)
+static void run_full(const char *program)
 {
-    const char *program = size > 0 ? arguments : "";
-    pspDebugScreenInit();
-    int is_full = size > 0 && has_full_argument(size, program);
-    if (!is_full) {
-        run(program, "short.bin", SHORT_COUNT);
-        pspDebugScreenPuts("\n\nCross: start the full run.  Circle: stop.\n");
-        is_full = wait_for_button(PSP_CTRL_CROSS | PSP_CTRL_CIRCLE) & PSP_CTRL_CROSS;
-    }
-    if (is_full) {
-        run(program, "vfpu.bin", FULL_COUNT);
+    run(program, "vfpu.bin", FULL_COUNT);
+}
+
+static void ask(const char *program)
+{
+    run_short(program);
+    pspDebugScreenPuts("\n\nCross: start the full run.  Circle: stop.\n");
+    if (wait_for_button(PSP_CTRL_CROSS | PSP_CTRL_CIRCLE) & PSP_CTRL_CROSS) {
+        run_full(program);
         pspDebugScreenPuts("\n\nPush the circle button to stop.\n");
         wait_for_button(PSP_CTRL_CIRCLE);
     }
-    sceKernelExitGame();
+}
+
+/* PSPLINK can reset the console after sceKernelExitGame, and this breaks the connection to the
+ * computer. Thus only a start from the menu calls it. In the other runs, only this thread ends. */
+static int record_and_end(SceSize size, void *arguments)
+{
+    const char *program = size > 0 ? arguments : "";
+    enum runs runs = selected_runs(size, program);
+    pspDebugScreenInit();
+    if (runs == ASK) {
+        ask(program);
+        sceKernelExitGame();
+    } else if (runs == ONLY_FULL) {
+        run_full(program);
+    } else {
+        run_short(program);
+    }
     return 0;
 }
 
@@ -121,7 +135,7 @@ static int record_and_exit(SceSize size, void *arguments)
 int module_start(SceSize size, void *arguments)
 {
     int attributes = PSP_THREAD_ATTR_USER | PSP_THREAD_ATTR_VFPU;
-    SceUID thread = sceKernelCreateThread("record", record_and_exit, 32, 0x4000, attributes, 0);
+    SceUID thread = sceKernelCreateThread("record", record_and_end, 32, 0x4000, attributes, 0);
     return thread < 0 ? thread : sceKernelStartThread(thread, size, arguments);
 }
 

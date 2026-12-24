@@ -119,7 +119,7 @@ class ProgramTest(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         cls.addClassCleanup(folder.cleanup)
         cls.program = Path(folder.name, "copy_operands")
-        sources = [here / name for name in ("test_copy_operands.c", "record.c", "output.c")]
+        sources = [here / name for name in ("test_copy_operands.c", "record.c", "output.c", "runs.c")]
         command = ["cc", "-O2", "-Wall", "-Werror", "-o", cls.program, *sources]
         subprocess.run(command, check=True)
         cls.data = cls.run_program("full").stdout
@@ -153,6 +153,22 @@ class ProgramTest(unittest.TestCase):
         folder = "ms0:/" + "a" * (255 - len("ms0:/") - len("/vfpu.bin"))
         self.assertEqual(self.output_path(folder + "/x"), folder + "/vfpu.bin")
         self.assertIsNone(self.output_path(folder + "a/x"))
+
+    def test_only_a_start_from_the_menu_waits_for_a_button(self):
+        ask, only_short, only_full = b"0", b"1", b"2"
+        menu, link = "ms0:/PSP/GAME/VFPUREC/EBOOT.PBP", "host0:/vfpu_record.prx"
+        for arguments, expected in [
+            ([], ask),
+            ([menu], ask),
+            ([link], only_short),
+            ([link, "short"], only_short),
+            ([link, "full"], only_full),
+            (["ms0:/vfpu_record.prx", "short"], only_short),
+            (["ms0:/vfpu_record.prx", "full"], only_full),
+            ([link, "fast"], only_short),
+            ([link, "fuller"], only_short),
+        ]:
+            self.assertEqual(self.run_program("runs", *arguments).stdout, expected, arguments)
 
     def test_a_short_recording_has_the_first_results_of_each_section(self):
         found = recording.read(self.run_program("short").stdout)
