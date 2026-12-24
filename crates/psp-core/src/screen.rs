@@ -14,7 +14,7 @@ impl PixelFormat {
     pub(crate) fn size(self) -> usize {
         match self {
             Self::Rgba8888 => 4,
-            _ => 2,
+            Self::Rgb565 | Self::Rgba5551 | Self::Rgba4444 => 2,
         }
     }
 

@@ -142,7 +142,7 @@ impl Cpu {
         match instruction.opcode() {
             opcode::SPECIAL => self.special(instruction),
             opcode::COMPARE_ZERO => self.compare_zero(instruction),
-            opcode::J..=opcode::BGTZ | opcode::BEQL..=opcode::BGTZL => self.branch(instruction),
+            opcode::J..=opcode::BGTZ | opcode::BEQL..=opcode::BGTZL => Ok(self.branch(instruction)),
             opcode::ADDI..=opcode::LUI => self.immediate(instruction),
             opcode::COP0 => self.system(instruction),
             opcode::SPECIAL2 => self.special2(instruction),

@@ -14,6 +14,7 @@ impl ClockGenerator {
         Self { registers }
     }
 
+    #[expect(clippy::unused_self, reason = "the only command changes no register")]
     pub(crate) fn write(&mut self, data: &[u8]) -> Result<(), Fault> {
         match data {
             [ALL_REGISTERS] => Ok(()),

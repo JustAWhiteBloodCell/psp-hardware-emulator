@@ -134,12 +134,12 @@ fn direct_commands_give_serial_data() {
 
     nand.write(COMMAND, 0x90);
     nand.write(ADDRESS, 0);
-    assert_eq!([(); 2].map(|_| nand.read(SERIAL_DATA)), [0xEC, 0x75]);
+    assert_eq!([(); 2].map(|()| nand.read(SERIAL_DATA)), [0xEC, 0x75]);
 
     nand.write(COMMAND, 0x50);
     nand.write(ADDRESS, (PAGE as u32) << 10);
     let spare = [0x0302_0100, 0x0706_0504, 0x0B0A_0908, 0x0F0E_0D0C];
-    assert_eq!([(); 4].map(|_| nand.read(SERIAL_DATA)), spare);
+    assert_eq!([(); 4].map(|()| nand.read(SERIAL_DATA)), spare);
     nand.write(RESET, 1);
 }
 

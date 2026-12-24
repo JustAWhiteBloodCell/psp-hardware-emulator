@@ -18,28 +18,28 @@ pub(super) enum Control {
 
 impl Cpu {
     pub(super) fn continue_with(&mut self, next: Control) {
-        use Control::{Branch, Jump, Return};
+        use Control::{Branch, Jump, Next, NotTaken, Return, Skip};
         let target = match (self.slot, next) {
             (_, Return(target)) => Some(target),
             (Branch(outer), Jump(_)) => Some(outer),
             (Branch(_) | Jump(_), Branch(inner) | Jump(inner)) => Some(inner),
-            (Branch(outer) | Jump(outer), _) => Some(outer),
-            _ => None,
+            (Branch(outer) | Jump(outer), Next | NotTaken | Skip) => Some(outer),
+            (Next | NotTaken | Skip | Return(_), _) => None,
         };
-        match target {
-            Some(target) => self.set_pc(target),
-            None => {
-                self.pc = VirtAddr(self.pc.0.wrapping_add(4));
-                self.slot = next;
-            }
+        if let Some(target) = target {
+            self.set_pc(target);
+        } else {
+            self.pc = VirtAddr(self.pc.0.wrapping_add(4));
+            self.slot = next;
         }
     }
 
     /// The address that a jump or branch with link writes.
     pub(super) fn return_address(&self) -> u32 {
+        use Control::{Branch, Jump, Next, NotTaken, Return, Skip};
         match self.slot {
-            Control::Jump(target) => target.0,
-            _ => self.pc.0.wrapping_add(8),
+            Jump(target) => target.0,
+            Next | NotTaken | Skip | Branch(_) | Return(_) => self.pc.0.wrapping_add(8),
         }
     }
 }

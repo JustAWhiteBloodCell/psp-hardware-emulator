@@ -1,4 +1,4 @@
-//! The part of DMACplus that sends the framebuffer to the LCD. See docs/hardware/display.md.
+//! The part of `DMACplus` that sends the framebuffer to the LCD. See docs/hardware/display.md.
 
 use crate::{
     address::PhysAddr,
@@ -28,6 +28,10 @@ pub struct Framebuffer {
 
 impl Framebuffer {
     /// Read the picture as RGB bytes.
+    #[expect(
+        clippy::expect_used,
+        reason = "the slice has the size that to_rgb needs"
+    )]
     pub fn rgb(&self, memory: &Memory) -> Result<Vec<u8>, Fault> {
         let pixels = self.stride * (HEIGHT - 1) + WIDTH;
         let bytes = memory.slice(self.address, pixels * self.format.size())?;

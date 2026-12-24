@@ -1,5 +1,5 @@
 //! Runs single FPU instructions. The encodings are from the MIPS IV instruction set.
-#![allow(dead_code)] // Each test file uses a part of this module.
+#![allow(dead_code, reason = "each test file uses a part of this module")]
 
 use psp_core::fpu::{Action, Fpu, Stop};
 

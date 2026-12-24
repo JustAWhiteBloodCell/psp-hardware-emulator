@@ -17,6 +17,7 @@ const INTERRUPT: u64 = 1 << 17;
 /// 222 cycles of the CPU are 48 cycles of the timer clock.
 const CPU_CYCLES: u32 = 222;
 const TIMER_CYCLES: u32 = 48;
+const LIMIT: u32 = TIMER_CYCLES - 1;
 
 struct Bench(SystemTimers, Memory);
 
@@ -32,7 +33,7 @@ impl Bench {
     /// Start with a period of 48 timer cycles.
     fn start(&mut self, flags: u32) {
         self.write(CONTROL, RESET);
-        self.write(CONTROL, flags | COUNT_ENABLE | (TIMER_CYCLES - 1));
+        self.write(CONTROL, flags | COUNT_ENABLE | LIMIT);
     }
 }
 
@@ -40,17 +41,17 @@ impl Bench {
 fn the_counter_goes_down_from_the_limit() {
     let mut bench = Bench::new();
     bench.start(RESET);
-    assert_eq!(bench.0.read(REMAINING), Ok(47));
+    assert_eq!(bench.0.read(REMAINING), Ok(LIMIT));
     bench.0.advance(CPU_CYCLES / 2);
-    assert_eq!(bench.0.read(REMAINING), Ok(47 - TIMER_CYCLES / 2));
+    assert_eq!(bench.0.read(REMAINING), Ok(LIMIT - TIMER_CYCLES / 2));
 }
 
 #[test]
 fn a_timer_that_is_not_enabled_does_not_count() {
     let mut bench = Bench::new();
-    bench.write(CONTROL, RESET | 47);
+    bench.write(CONTROL, RESET | LIMIT);
     bench.0.advance(CPU_CYCLES);
-    assert_eq!(bench.0.read(REMAINING), Ok(47));
+    assert_eq!(bench.0.read(REMAINING), Ok(LIMIT));
 }
 
 #[test]
@@ -60,7 +61,7 @@ fn an_expiration_is_active_until_the_program_reads_the_control_register() {
     bench.0.advance(2 * CPU_CYCLES);
     assert_eq!(bench.0.interrupts(), INTERRUPT);
 
-    let control = INTERRUPT_ENABLE | COUNT_ENABLE | 47 | (2 * ONE_EXPIRATION);
+    let control = INTERRUPT_ENABLE | COUNT_ENABLE | LIMIT | (2 * ONE_EXPIRATION);
     assert_eq!(bench.0.read(CONTROL_COPY), Ok(control));
     assert_eq!(bench.0.interrupts(), INTERRUPT);
     assert_eq!(bench.0.read(CONTROL), Ok(control));
@@ -76,7 +77,7 @@ fn a_timer_without_an_enabled_interrupt_only_counts_its_expirations() {
     assert_eq!(bench.0.interrupts(), 0);
     assert_eq!(
         bench.0.read(CONTROL),
-        Ok(COUNT_ENABLE | 47 | ONE_EXPIRATION)
+        Ok(COUNT_ENABLE | LIMIT | ONE_EXPIRATION)
     );
 }
 
@@ -87,7 +88,7 @@ fn the_prescale_changes_the_rate() {
     bench.write(DIVISOR, 12);
     bench.start(RESET);
     bench.0.advance(CPU_CYCLES);
-    assert_eq!(bench.0.read(REMAINING), Ok(47 - 4));
+    assert_eq!(bench.0.read(REMAINING), Ok(LIMIT - 4));
 }
 
 #[test]

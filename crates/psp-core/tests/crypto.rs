@@ -45,7 +45,7 @@ fn cmac_agrees_with_rfc_4493() {
 
 #[test]
 fn sha1_agrees_with_fips_180() {
-    let long = [b'a'; 1_000_000];
+    let long = vec![b'a'; 1_000_000];
     let results: [(&[u8], &str); 4] = [
         (b"", "da39a3ee5e6b4b0d3255bfef95601890afd80709"),
         (b"abc", "a9993e364706816aba3e25717850c26c9cd0d89d"),

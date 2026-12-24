@@ -13,13 +13,13 @@ const LINK_CODE: usize = 0x10;
 
 impl Cpu {
     /// The jumps, and the branches that have their own opcode.
-    pub(super) fn branch(&mut self, instruction: Instruction) -> Result<Control, Trap> {
+    pub(super) fn branch(&mut self, instruction: Instruction) -> Control {
         let (rs, rt) = (self.rs(instruction), self.rt(instruction));
         let taken = match instruction.opcode() & !LIKELY_OPCODE {
-            opcode::J => return Ok(self.jump(instruction)),
+            opcode::J => return self.jump(instruction),
             opcode::JAL => {
                 self.registers.set(LINK_REGISTER, self.return_address());
-                return Ok(self.jump(instruction));
+                return self.jump(instruction);
             }
             opcode::BEQ => rs == rt,
             opcode::BNE => rs != rt,
@@ -27,7 +27,7 @@ impl Cpu {
             _ => rs as i32 > 0,
         };
         let is_likely = instruction.opcode() & LIKELY_OPCODE != 0;
-        Ok(self.decide(instruction, taken, is_likely))
+        self.decide(instruction, taken, is_likely)
     }
 
     /// Opcode 1. The field of `rt` selects the branch.
