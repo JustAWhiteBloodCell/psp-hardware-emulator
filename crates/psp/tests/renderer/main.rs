@@ -5,6 +5,7 @@ mod blending;
 mod depth;
 mod lines;
 mod pixel_tests;
+mod render_passes;
 mod shapes;
 #[path = "../../../gpu/tests/images/software_gpu.rs"]
 mod software_gpu;

@@ -17,7 +17,8 @@ use std::{cell::RefCell, rc::Rc};
 
 const LIST_REGISTER: u32 = 0x108;
 const RUN_REGISTER: u32 = 0x100;
-const LIST: u32 = 0x0800_1000;
+/// No other data is after a list, so it can be long.
+const LIST: u32 = 0x0810_0000;
 const VERTICES: u32 = 0x0800_2000;
 pub const TARGET: u32 = 0x0400_1000;
 

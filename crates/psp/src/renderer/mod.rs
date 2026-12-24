@@ -52,6 +52,7 @@ pub struct GpuRenderer {
     blank: Image,
     pipelines: Pipelines,
     targets: Targets,
+    render_passes: u64,
 }
 
 /// One draw after all calculations of the CPU.
@@ -75,6 +76,7 @@ impl GpuRenderer {
             blank,
             pipelines: Pipelines::new(&device)?,
             targets: Targets::default(),
+            render_passes: 0,
             device,
         })
     }
@@ -82,6 +84,11 @@ impl GpuRenderer {
     /// All pixels that the renderer copied for draws that need the present pixels.
     pub fn copied_pixels(&self) -> u64 {
         self.targets.copied_pixels()
+    }
+
+    /// All render passes on the GPU. Each one has a cost, so a test can find too many of them.
+    pub fn render_passes(&self) -> u64 {
+        self.render_passes
     }
 
     fn draw_shapes(
@@ -178,6 +185,7 @@ impl GpuRenderer {
                 .with_texture(image.unwrap_or(&self.blank).texture())
                 .with_sampler(&self.sampler)
         });
+        self.render_passes += 1;
         // The copy uses the same place for its settings, so this must be after it.
         command.push_fragment_uniform_data(0, &job.sampling.settings);
         self.targets
