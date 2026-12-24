@@ -40,8 +40,6 @@ pub(super) struct Cop0 {
     /// `cfc0` and `ctc0` use these registers. They have no function in the CPU.
     pub control: [u32; 32],
     pub controller_signal: bool,
-    /// `mfic` and `mtic` use this switch.
-    pub interrupt_switch: bool,
     pub syscall_code: u32,
     pub tags: [u32; 2],
     status: u32,
@@ -61,7 +59,6 @@ impl Default for Cop0 {
         Self {
             control: [0; 32],
             controller_signal: false,
-            interrupt_switch: false,
             syscall_code: 0,
             tags: [0; 2],
             status: BOOT_VECTORS | ERROR_LEVEL,
@@ -120,6 +117,15 @@ impl Cop0 {
         Some(())
     }
 
+    /// `mfic` and `mtic` use this switch. See docs/hardware/cpu.md#interrupts
+    pub fn interrupt_switch(&self) -> u32 {
+        self.status & INTERRUPT_ENABLE
+    }
+
+    pub fn set_interrupt_switch(&mut self, value: u32) {
+        self.status = self.status & !INTERRUPT_ENABLE | value & INTERRUPT_ENABLE;
+    }
+
     pub fn advance(&mut self) {
         self.count = self.count.wrapping_add(1);
         self.timer_signal |= self.count == self.compare;
@@ -140,7 +146,7 @@ impl Cop0 {
 
     pub fn accepts_interrupts(&self) -> bool {
         let level = self.status & (INTERRUPT_ENABLE | EXCEPTION_LEVEL | ERROR_LEVEL);
-        self.interrupt_switch && level == INTERRUPT_ENABLE
+        level == INTERRUPT_ENABLE
     }
 
     /// Gives the address of the handler, or nothing if we do not know it.

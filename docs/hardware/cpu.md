@@ -172,11 +172,14 @@ An interrupt starts if all these conditions are true:
 
 - Its bit is 1 in Cause and in Status.
 - IE is 1, and EXL and ERL are 0.
-- The interrupt switch is on.
 
-The interrupt switch is not in the MIPS manual. `mtic` writes it and `mfic` reads it. The kernel uses only the values 0 and 1. `inferred` from `intr.S` in [5] JPCSP also needs the switch and IE together. `documented` [6] The switch is off after a reset. This is a `guess`.
+`mfic` and `mtic` are not in the MIPS manual. They read and write IE in Status. `documented` [7] The kernel uses only the values 0 and 1. `interruptman.prx` of firmware 1.50 agrees with this rule. `inferred` from this code:
 
-`halt` stops the CPU until an interrupt. We continue when a bit is 1 in Cause and in Status, also if the switch is off. This is a `guess`.
+- The interrupt handler writes 0 to IE and EXL with `mtc0`. Then it uses `mtic` with 1 to permit a nested interrupt.
+- At its end, the handler uses `mtic` with 0. It writes the old value of Status and runs `eret`, with no second `mtic`. The next interrupt must still start.
+- One system call uses `mtic` with 0 and then `eret`, to turn interrupts off for its caller. Thus `eret` does not turn them on.
+
+`halt` stops the CPU until an interrupt. We continue when a bit is 1 in Cause and in Status, also if IE is 0. This is a `guess`.
 
 ## Timer
 
@@ -209,10 +212,10 @@ Each instruction uses one cycle. This is a `guess`, and it is not correct for a 
 - **What is the limit for `divu` by 0?** Divide `0xFFFF`, `0x10000` and `0xFFFFF` by 0.
 - **What do `ext` and `ins` do with a field after bit 31?** Run them with data words, because the assembler refuses them.
 - **What do the segments at `0x20000000`, `0x60000000`, `0xC0000000` and `0xE0000000` contain?** Load one word from each segment, and record the exception.
-- **Do `mtic` and IE operate together?** The interrupt handler of the kernel clears IE, and then turns on the switch for a nested interrupt. With our rule, a nested interrupt cannot start. Set IE to 0 and the switch to 1, and then start an interrupt.
-- **What are the values of Config, Status and the switch after a reset?** Read them in the first instructions of an IPL.
+- **Does `mtic` write IE?** Run `mtic` with 0 and with 1, and read Status after each.
+- **What are the values of Config and Status after a reset?** Read them in the first instructions of an IPL.
 - **Is Count as fast as the CPU clock?** Compare it with the system timer.
-- **Does `halt` end if the switch is off?** Turn it off, start a timer interrupt, and then run `halt`.
+- **Does `halt` end if IE is 0?** Set IE to 0, start a timer interrupt, and then run `halt`.
 - **What is the value of COP0 register 15?** Read it on each model.
 - **Does `sc` fail after an interrupt?** Run `ll` and `sc` in a loop with a timer interrupt.
 
@@ -224,3 +227,4 @@ Each instruction uses one cycle. This is a `guess`, and it is not correct for a 
 4. pspdev binutils, [mips-opc.c](https://github.com/pspdev/binutils-gdb/blob/allegrex-v2.44/opcodes/mips-opc.c)
 5. uOFW, [src/kd](https://github.com/uofw/uofw/tree/f7b0623168842f02cddbdbf9437ac0c2380c51c8/src/kd) and [include/common](https://github.com/uofw/uofw/tree/f7b0623168842f02cddbdbf9437ac0c2380c51c8/include/common)
 6. JPCSP, [RuntimeContextLLE.java](https://github.com/jpcsp/jpcsp/blob/00ac4d6daedd89c0492093ae83fb0d3d819af414/src/jpcsp/Allegrex/compiler/RuntimeContextLLE.java)
+7. JPCSP, `MFIC` and `MTIC` in [Instructions.java](https://github.com/jpcsp/jpcsp/blob/00ac4d6daedd89c0492093ae83fb0d3d819af414/src/jpcsp/Allegrex/Instructions.java)

@@ -43,12 +43,10 @@ impl Cpu {
         match (instruction.function(), instruction.rd()) {
             (special2::HALT, 0) => self.halted = true,
             (special2::MFIC, 0) => {
-                let value = self.cop0.interrupt_switch.into();
+                let value = self.cop0.interrupt_switch();
                 self.registers.set(instruction.rt(), value);
             }
-            (special2::MTIC, 0) => {
-                self.cop0.interrupt_switch = self.rt(instruction) & 1 != 0;
-            }
+            (special2::MTIC, 0) => self.cop0.set_interrupt_switch(self.rt(instruction)),
             _ => return Err(Trap::unknown(instruction)),
         }
         Ok(Control::Next)
