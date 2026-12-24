@@ -75,6 +75,7 @@ The stencil test and a write mask for single bits need the present pixel. A shad
 - Shapes that cover the same pixels must see each other. `groups.rs` divides a draw into groups of triangles that do not overlap, and the renderer makes a new copy before each group.
 - Two triangles with only an edge in common can be in the same group, because the GPU draws a pixel on the edge one time.
 - A draw that does not need the present pixels makes no copy and has one group.
+- Many groups are slow. 500 rectangles that all overlap take 66 ms with the Mesa software driver, and 500 that do not overlap take 3 ms. A copy of only the necessary part saves 10 percent, because the render passes take most of the time. Measure a real program before you change this.
 
 ### Stencil test
 

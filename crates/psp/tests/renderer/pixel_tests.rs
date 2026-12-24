@@ -429,3 +429,35 @@ fn a_larger_area_keeps_the_stencil_values() {
         },
     );
 }
+
+/// Shapes outside the area must not change the count of the pixels inside it.
+#[test]
+fn a_shape_can_go_out_of_the_drawing_area() {
+    software_gpu::run(
+        "pixel_tests::a_shape_can_go_out_of_the_drawing_area",
+        |device| {
+            let mut bench = Bench::new(device);
+            let [on, test] = stencil_test(ALWAYS, 0, 0xFF);
+            let area = [0xD400_0000 | 2 << 10 | 3, scissor_end(9, 12)];
+            let count = [on, test, operations(KEEP, KEEP, INCREMENT)];
+            let rectangles = [
+                [(-500, -500, 0), (500, 500, 0)],
+                [(-9, -9, 0), (-1, -1, 0)],
+                [(300, 300, 0), (400, 400, 0)],
+                [(20, 20, 0), (-20, -20, 0)],
+                [(5, 5, 0), (500, 500, 0)],
+            ];
+            let commands = [&area[..], &count].concat();
+            bench
+                .draw(&commands, RECTANGLES, rectangles.as_flattened())
+                .unwrap();
+            bench.assert_pixels("five shapes", |x, y| {
+                if !(3..=9).contains(&x) || !(2..=12).contains(&y) {
+                    return OLD;
+                }
+                let count = if x >= 5 && y >= 5 { 3 } else { 2 };
+                (OLD_ALPHA + count) << 24
+            });
+        },
+    );
+}
