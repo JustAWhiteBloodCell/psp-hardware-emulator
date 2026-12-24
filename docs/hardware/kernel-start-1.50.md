@@ -2,7 +2,7 @@
 
 ## Summary
 
-After the IPL, the kernel loads the modules of `/kd/pspbtcnf.txt` in a fixed sequence. This page lists the registers that the start function of each module uses, and which of them we do not emulate. [ipl-1.50.md](ipl-1.50.md) shows the accesses before this.
+After the IPL, the kernel loads the modules of `/kd/pspbtcnf.txt` in a fixed sequence. This page lists the registers that the start function of each module uses, and which of them the emulator has. [ipl-1.50.md](ipl-1.50.md) shows the accesses before this.
 
 All facts about accesses are `inferred` from the 1.50 modules. The tables name the module. There are two methods:
 
@@ -18,36 +18,38 @@ The static list did not find some registers of the run. An example is `0x1E30002
 - The static method does not find a register address that comes from a table or a calculation. It also does not include the interrupt handlers.
 - The ID storage was empty.
 
-## What we do not emulate
+## Parts that the start needs
 
-The state is `main` at `d5146e6`. The graphics engine was not a part of it. The sequence is that of the run.
+At the time of the run, the emulator did not have these parts. The sequence is that of the run. The column "Now" tells if the emulator has the part.
 
-| Number | Missing part | First access | Module |
-|---|---|---|---|
-| 1 | Write to the chip version register | `0x1C100040` | `sysmem` |
-| 2 | [Memory protection and bus registers](#first-steps) | `0x1C000000` | `sysmem` |
-| 3 | [Second page of the shared RAM](#first-steps) | `0x1FC01000` | `exceptionman` |
-| 4 | System register `0xFC` | `0x1C1000FC` | `sysreg` |
-| 5 | GPIO registers `0x30` and `0x34` | `0x1E240030` | `gpio` |
-| 6 | PWM, for the screen light | `0x1E300004` | `pwm` |
-| 7 | More registers of the display DMA | `0x1C800150` | `dmacplus` |
-| 8 | Graphics engine | `0x1D400804` | `ge` |
-| 9 | More registers of the graphics memory control | `0x1D500020` | `ge` |
-| 10 | Syscon commands. See [Syscon](#syscon-commands) | Command `0x24` | After `ge` |
-| 11 | `cache` operation `0x0A`, in the idle thread | Not a register | `threadman` |
-| 12 | I2C command `0x87`, and other data for the chips. See [I2C](#i2c-commands) | `0x1E200004` | `i2c` |
-| 13 | Audio clock select, bit 16 | `0x1C100060` | `sysreg`, for `audio` |
-| 14 | Audio | `0x1E000000` | `audio` |
-| 15 | System register `0x3C` | `0x1C10003C` | `sysreg`, for `display` |
-| 16 | UART of the headphone remote control | `0x1E500030` | `hpremote` |
-| 17 | Memory controller register `0x04` | `0x1D000004` | `emc_ddr` |
-| 18 | **The second CPU (Media Engine)** | [The wait](#waits) | `mebooter` |
-| 19 | System register `0x70` | `0x1C100070` | `me_wrapper` |
-| 20 | System register `0x5C` | `0x1C10005C` | `sysreg`, for `ata` |
-| 21 | UMD drive | `0x1DF0001C` | `umdman` |
-| 22 | ATA | `0x1D600044` | `ata`, for `umdman` |
+The emulator starts the kernel up to number 18 with no invented answers. Then the kernel waits for the second CPU.
 
-These blocks are only in the static list, or only in functions that are not a part of the start:
+| Number | Part | First access | Module | Now |
+|---|---|---|---|---|
+| 1 | Write to the chip version register | `0x1C100040` | `sysmem` | Yes |
+| 2 | [Memory protection and bus registers](#first-steps) | `0x1C000000` | `sysmem` | Yes |
+| 3 | [Second page of the shared RAM](#first-steps) | `0x1FC01000` | `exceptionman` | Yes |
+| 4 | System register `0xFC` | `0x1C1000FC` | `sysreg` | Yes |
+| 5 | GPIO registers `0x30` and `0x34` | `0x1E240030` | `gpio` | Yes |
+| 6 | PWM, for the screen light | `0x1E300004` | `pwm` | Yes |
+| 7 | More registers of the display DMA | `0x1C800150` | `dmacplus` | Yes |
+| 8 | Graphics engine | `0x1D400804` | `ge` | Yes |
+| 9 | More registers of the graphics memory control | `0x1D500020` | `ge` | Yes |
+| 10 | Syscon commands. See [Syscon](#syscon-commands) | Command `0x24` | After `ge` | Yes |
+| 11 | `cache` operation `0x0A`, in the idle thread | Not a register | `threadman` | Yes |
+| 12 | I2C command `0x87`, and other data for the chips. See [I2C](#i2c-commands) | `0x1E200004` | `i2c` | Yes |
+| 13 | Audio clock select, bit 16 | `0x1C100060` | `sysreg`, for `audio` | Yes |
+| 14 | Audio | `0x1E000000` | `audio` | Yes |
+| 15 | System register `0x3C` | `0x1C10003C` | `sysreg`, for `display` | Yes |
+| 16 | UART of the headphone remote control | `0x1E500030` | `hpremote` | Yes |
+| 17 | Memory controller register `0x04` | `0x1D000004` | `emc_ddr` | Yes |
+| 18 | **The second CPU (Media Engine)** | [The wait](#waits) | `mebooter` | No |
+| 19 | System register `0x70` | `0x1C100070` | `me_wrapper` | Yes |
+| 20 | System register `0x5C` | `0x1C10005C` | `sysreg`, for `ata` | Yes |
+| 21 | UMD drive | `0x1DF0001C` | `umdman` | No |
+| 22 | ATA | `0x1D600044` | `ata`, for `umdman` | No |
+
+The emulator does not have the blocks of the next table. These blocks are only in the static list, or only in functions that are not a part of the start:
 
 | Block | Module | Evidence |
 |---|---|---|
@@ -59,7 +61,7 @@ These blocks are only in the static list, or only in functions that are not a pa
 
 ### DMA controllers
 
-`dmacman` does not use a register in its start function. It only connects its handler to interrupts 22 and 23. Its other code uses addresses from `0x1C900000` and `0x1CA00000`. Its functions have users in three modules: `audio`, `mscm` and `wlan`. Thus the DMA controllers are not the first missing device. The run did not use them.
+`dmacman` does not use a register in its start function. It only connects its handler to interrupts 22 and 23. Its other code uses addresses from `0x1C900000` and `0x1CA00000`. Its functions have users in three modules: `audio`, `mscm` and `wlan`. The run did not use them, and the emulator does not have them.
 
 ### Waits
 
@@ -72,7 +74,7 @@ The kernel waits in a loop with no time limit at these locations. A device that 
 | `0x1E00000C` | Bits 0 to 2 are 0 | `audio` |
 | `0x1E000028` | Bits 4 and 5 are 1 | `audio` |
 | `0x1E000050` | Bit 16 is 0 | `audio` |
-| `0x1D000004` | Bits 0 to 3 are 0, after a write of 4 | `emc_ddr` |
+| `0x1D000004` | Some of the bits 0 to 3 are 0. See [memory-controller.md](memory-controller.md) | `emc_ddr` |
 | `0x1FC00700` | The value is -4. The kernel writes -3 before it starts the second CPU, and the second CPU must write -4 | `mebooter` |
 
 ## First steps
@@ -156,7 +158,7 @@ The modules after `chnnlsv` operate in user mode, so we did not examine them.
 
 ## Syscon commands
 
-The kernel sends these new commands in the run. The names are `documented` in uOFW [1]. The emulator does not have them.
+The kernel sends these commands in the run, and the IPL does not. The names are `documented` in uOFW [1]. [syscon.md](syscon.md#commands) tells what the emulator does with them.
 
 | Command | Data bytes | Name | Position |
 |---|---|---|---|
@@ -171,16 +173,16 @@ The kernel sends these new commands in the run. The names are `documented` in uO
 
 ## I2C commands
 
-`i2c` writes with command `0x87`. The IPL uses `0x85`. The difference is bit 1. Its function is unknown.
+`i2c` writes with command `0x87`. The IPL uses `0x85`. The difference is bit 1. [i2c.md](i2c.md#registers) gives our `guess` for its function.
 
 | Write address | Use | Evidence |
 |---|---|---|
 | `0xD2` | Clock generator. The kernel reads it, and then writes `0x10` and `0x18` with command byte `0x81` | See [i2c.md](i2c.md#clock-generator) |
-| `0x34` | A chip for the audio. Each transfer has two data bytes. The module `codec` prepares its pins, thus it is probably the audio codec | `guess` |
+| `0x34` | The audio codec. Each transfer has two data bytes | See [i2c.md](i2c.md#audio-codec) |
 
 ## Invented answers
 
-The run used these answers. None of them is evidence for a value in a console.
+The run used these answers. None of them is evidence for a value in a console. The emulator itself does not use this list: the page of each device gives its answers.
 
 - An unknown register gives the last written value, or 0.
 - `0x1D400100` bit 0 and `0x1D000004` bits 0 to 3 are always 0. `0x1E000028` is always `0x30`.
@@ -190,7 +192,7 @@ The run used these answers. None of them is evidence for a value in a console.
 
 ## Open questions
 
-- **What does the kernel do after `umdman`?** The run then has only its idle thread. Probably a thread waits for an interrupt of the UMD drive or of a different device. Run it again when the first devices exist.
+- **What does the kernel do after `umdman`?** The run then has only its idle thread. Probably a thread waits for an interrupt of the UMD drive or of a different device. Run it again when the second CPU and the UMD drive exist.
 - **Can the kernel start without the second CPU?** `mebooter` waits for it, and `me_wrapper` sends it commands. The answer decides when we must emulate it.
 
 ## Sources
