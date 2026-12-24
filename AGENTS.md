@@ -71,5 +71,6 @@ Give each register, timing or unusual behavior one of these labels. Put the fact
 | `docs/review.md` | How we review changes |
 | `docs/targets.md` | The firmware versions that we test |
 | `docs/hardware/` | Hardware facts with evidence labels |
+| `docs/formats/` | File formats |
 | `firmware/` | Your firmware files. Git ignores them |
 | `tools/` | Checks and scripts |

@@ -6,3 +6,4 @@
 # Never commit console dumps or Sony files.
 *.PBP
 *.pbp
+__pycache__/

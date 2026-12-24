@@ -75,4 +75,5 @@ Exit codes: `0` is a pass, `1` is a failure and `2` means that no test ran.
 |---|---|
 | `tools/check.sh` | Runs tier 0. It also runs the Rust checks when the workspace is in git |
 | `python3 -I tools/fw_inventory.py` | Lists the files that the suite can use |
+| `python3 -I tools/pbp.py` | Lists, extracts, builds and verifies [PBP packages](formats/pbp.md) |
 | `git config core.hooksPath .githooks` | Starts the commit hooks. Do this one time for each clone |
