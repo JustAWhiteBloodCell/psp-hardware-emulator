@@ -1,0 +1,17 @@
+// See docs/hardware/boot-rom.md#changes-that-we-make
+#ifndef ERRORS_H
+#define ERRORS_H
+
+#define BOOT_OK 0
+#define ERROR_NMI_ENTRY 0xB0070001
+#define ERROR_MEMORY_STICK 0xB0070002
+#define ERROR_NO_BLOCK_TABLE 0xB0070003
+#define ERROR_IPL_PAGE 0xB0070004
+#define ERROR_KIRK 0xB0070005
+#define ERROR_CHECKSUM 0xB0070006
+#define ERROR_DATA_SIZE 0xB0070007
+#define ERROR_NO_ENTRY_POINT 0xB0070008
+
+#define ERROR_CODE_ADDRESS 0x00013FFC
+
+#endif
