@@ -127,19 +127,24 @@ After an erase, the driver sends `0x70`. Bit 0 of the answer must be 0 and bit 7
 
 ### Interrupt
 
-The controller uses interrupt 20. `documented` [1] Its register has two pairs of bits.
+The controller uses interrupt 20. `documented` [1] No source gives the function of the bits in its register. This table is a `guess`, but it agrees with the two drivers:
 
-| Bits | Function | Evidence |
-|---|---|---|
-| 0 and 8 | The end of a DMA transfer | `inferred` from [3], `read_access` |
-| 1 and 9 | The change from busy to ready | `inferred` from [3], `read_access` |
+| Bits | Function |
+|---|---|
+| 0 | 1 stops the interrupt for the end of a DMA transfer |
+| 1 | 1 stops the interrupt for the change from busy to ready |
+| 8 | 1 shows the end of a DMA transfer. Write 1 to clear it |
+| 9 | 1 shows the change from busy to ready. Write 1 to clear it |
 
-- At the start, the driver writes `0x303`. `documented` [3]
-- Before a transfer, it clears bits 0, 1 and 8. `inferred` from [2] and [3]
-- Before it waits for the ready condition, it clears bits 0, 1 and 9. `inferred` from [2] and [3]
-- The driver of [3] waits until the two bits of a pair are 1. Thus the hardware must set the two bits at the end. `inferred` from [3]
+These steps of the drivers are the reason for the table:
 
-Our `guess` is that bits 0 and 1 show the events, and that 1 in bits 8 and 9 stops the interrupt. Trace this register during a transfer to answer this.
+- At the start, the driver writes `0x303`. `documented` [3] This stops the two interrupts and clears old events.
+- Before a transfer, it clears bits 0, 1 and 8 of the value that it read. `inferred` from [2] and [3] This permits the interrupts.
+- The interrupt handler writes 1 to bits 8 and 9. `inferred` from [2] and [3] This clears the events.
+- If the chip becomes ready before the driver waits, the driver writes 1 to bits 1 and 9. `inferred` from [2] and [3] The interrupt is then not necessary.
+- The driver of [3] can also wait without an interrupt. It waits until the two bits of a pair are 1. `inferred` from [3]
+
+To verify this, read the register during a transfer on a console, and then write each bit separately.
 
 ### Spare data
 
