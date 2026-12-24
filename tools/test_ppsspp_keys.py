@@ -11,6 +11,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import decrypt_psp
+import psp_crypto
 import ppsspp_keys as tool
 
 
@@ -81,10 +82,11 @@ class KeysTest(unittest.TestCase):
         self.run_tool()
         self.assertNotIn("module-0a00000b-22", self.out.read_text())
 
-    def test_reports_tables_that_it_does_not_convert(self):
+    def test_decrypts_a_raw_table_with_its_slot_key(self):
         self.run_tool()
-        self.assertNotIn("module-0c000000", self.out.read_text())
-        self.assertIn("0x0c000000", self.text.getvalue())
+        keys = decrypt_psp.read_keys(self.out.read_text())
+        raw = b"\x08\x07\x06\x05" * 36
+        self.assertEqual(keys["module-0c000000-23"], psp_crypto.aes_cbc(b"\x23" * 16, raw))
 
     def test_does_not_show_keys(self):
         self.run_tool()
