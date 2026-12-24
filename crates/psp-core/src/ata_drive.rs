@@ -1,0 +1,200 @@
+//! The ATAPI drive for UMD discs, with no disc. See docs/hardware/umd.md#ata-drive.
+
+use crate::{
+    device::{Device, Narrow},
+    fault::Fault,
+    memory::Memory,
+    warning::{Warning, Warnings},
+};
+
+const DEVICE: &str = "ATA drive";
+
+const DATA: u32 = 0x00;
+const REASON: u32 = 0x02;
+const DRIVE: u32 = 0x06;
+const COMMAND: u32 = 0x07;
+const ALTERNATE_STATUS: u32 = 0x0E;
+
+/// The registers 2 to 6 of an ATAPI drive after a reset. The last one selects drive 0.
+const SIGNATURE: [u32; 5] = [0x01, 0x01, 0x14, 0xEB, 0x00];
+/// The only value that the driver writes to each register.
+const KNOWN: [(u32, u32); 9] = [
+    (0x01, 0x00),
+    (0x02, 0x00),
+    (0x03, 0x00),
+    (0x04, 0x00),
+    (0x05, 0x40),
+    (DRIVE, 0x00),
+    (COMMAND, 0xA0),
+    (0x08, 0x00),
+    (0x0E, 0x0A),
+];
+
+const READY: u32 = 1 << 6;
+const HAS_TRANSFER: u32 = 1 << 3;
+/// The data is a packet, or there is no more data.
+const IS_COMMAND: u32 = 1 << 0;
+/// The drive sends, and does not receive.
+const TO_CPU: u32 = 1 << 1;
+
+const PACKET_SIZE: usize = 12;
+const ANSWER_SIZE: usize = 56;
+const INQUIRY: [u8; PACKET_SIZE] = [0x12, 0, 0, 0, ANSWER_SIZE as u8, 0, 0, 0, 0, 0, 0, 0];
+const OPTICAL_DRIVE: u32 = 5;
+
+enum Phase {
+    AfterReset,
+    Packet {
+        bytes: [u8; PACKET_SIZE],
+        received: usize,
+    },
+    Answer {
+        sent: usize,
+    },
+    Complete,
+}
+
+pub struct AtaDrive {
+    phase: Phase,
+    warnings: Warnings,
+}
+
+impl Default for AtaDrive {
+    fn default() -> Self {
+        Self {
+            phase: Phase::AfterReset,
+            warnings: Warnings::new(DEVICE),
+        }
+    }
+}
+
+impl AtaDrive {
+    fn read_register(&self, offset: u32) -> Result<u32, Fault> {
+        match (offset, &self.phase) {
+            (COMMAND | ALTERNATE_STATUS, _) => Ok(self.status()),
+            (REASON..=DRIVE, Phase::AfterReset) => Ok(SIGNATURE[(offset - REASON) as usize]),
+            (REASON, _) => Ok(self.reason()),
+            (DRIVE, _) => Ok(0),
+            _ => Err(unknown_register(offset)),
+        }
+    }
+
+    fn status(&self) -> u32 {
+        match self.phase {
+            Phase::AfterReset => 0,
+            Phase::Packet { .. } | Phase::Answer { .. } => READY | HAS_TRANSFER,
+            Phase::Complete => READY,
+        }
+    }
+
+    fn reason(&self) -> u32 {
+        match self.phase {
+            Phase::AfterReset | Phase::Packet { .. } => IS_COMMAND,
+            Phase::Answer { .. } => TO_CPU,
+            Phase::Complete => TO_CPU | IS_COMMAND,
+        }
+    }
+
+    fn write_register(&mut self, offset: u32, value: u32) -> Result<(), Fault> {
+        let (_, known) = KNOWN
+            .iter()
+            .find(|(register, _)| *register == offset)
+            .ok_or(unknown_register(offset))?;
+        if value != *known {
+            return Err(unsupported("the register value", value));
+        }
+        if offset == COMMAND {
+            if self.status() & HAS_TRANSFER != 0 {
+                return Err(unsupported("a command during a packet", value));
+            }
+            self.phase = Phase::Packet {
+                bytes: [0; PACKET_SIZE],
+                received: 0,
+            };
+        }
+        Ok(())
+    }
+
+    fn receive(&mut self, value: u32) -> Result<(), Fault> {
+        let Phase::Packet { bytes, received } = &mut self.phase else {
+            return Err(unknown_register(DATA));
+        };
+        bytes[*received] = value as u8;
+        bytes[*received + 1] = (value >> 8) as u8;
+        *received += 2;
+        if *received < PACKET_SIZE {
+            return Ok(());
+        }
+        let command = u32::from(bytes[0]);
+        if *bytes != INQUIRY {
+            return Err(unsupported("the packet", command));
+        }
+        self.warnings.add("invented the answer to packet", command);
+        self.phase = Phase::Answer { sent: 0 };
+        Ok(())
+    }
+
+    fn send(&mut self) -> Result<u32, Fault> {
+        let Phase::Answer { sent } = &mut self.phase else {
+            return Err(unknown_register(DATA));
+        };
+        let value = if *sent == 0 { OPTICAL_DRIVE } else { 0 };
+        *sent += 2;
+        if *sent == ANSWER_SIZE {
+            self.phase = Phase::Complete;
+        }
+        Ok(value)
+    }
+}
+
+/// All registers have 8 bits, but the data has 16.
+impl Device for AtaDrive {
+    fn read(&mut self, offset: u32) -> Result<u32, Fault> {
+        Err(unknown_register(offset))
+    }
+
+    fn write(&mut self, offset: u32, _: u32, _: &mut Memory) -> Result<(), Fault> {
+        Err(unknown_register(offset))
+    }
+
+    fn read_narrow(&mut self, offset: u32, width: Narrow) -> Option<Result<u32, Fault>> {
+        match (width, offset) {
+            (Narrow::Bits8, _) => Some(self.read_register(offset)),
+            (Narrow::Bits16, DATA) => Some(self.send()),
+            (Narrow::Bits16, _) => None,
+        }
+    }
+
+    fn write_narrow(
+        &mut self,
+        offset: u32,
+        width: Narrow,
+        value: u32,
+        _: &mut Memory,
+    ) -> Option<Result<(), Fault>> {
+        match (width, offset) {
+            (Narrow::Bits8, _) => Some(self.write_register(offset, value)),
+            (Narrow::Bits16, DATA) => Some(self.receive(value)),
+            (Narrow::Bits16, _) => None,
+        }
+    }
+
+    fn warnings(&self) -> Vec<Warning> {
+        self.warnings.list().to_vec()
+    }
+}
+
+fn unknown_register(offset: u32) -> Fault {
+    Fault::Register {
+        device: DEVICE,
+        offset,
+    }
+}
+
+fn unsupported(what: &'static str, value: u32) -> Fault {
+    Fault::Unsupported {
+        device: DEVICE,
+        what,
+        value,
+    }
+}

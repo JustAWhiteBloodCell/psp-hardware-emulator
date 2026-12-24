@@ -57,9 +57,10 @@ The registers of the drive start at `0x1D700000`. They have the sequence of a us
 |---|---|
 | `0x00` | Data |
 | `0x01` | Error or features |
-| `0x02` to `0x05` | Parameters of a command. The driver continues only if they contain `0x01`, `0x01`, `0x14` and `0xEB`, which is the signature of an ATAPI drive |
+| `0x02` to `0x05` | Parameters of a command. During a packet, bits 0 and 1 of `0x02` show the phase. See [Packets](#packets). After a reset, the driver continues only if they contain `0x01`, `0x01`, `0x14` and `0xEB`, which is the signature of an ATAPI drive |
 | `0x06` | Drive selection. Bit 4 is the number of the drive |
 | `0x07` | Status or command. Bit 7 is 1 while the drive is busy. Bit 0 is an error |
+| `0x08` | Unknown. The driver writes 0 after it sent the 12 bytes of a packet |
 | `0x0E` | Alternate status, with the bits of `0x07`, or device control |
 
 ## Behavior
@@ -100,7 +101,28 @@ We do not know the work of the commands. The bits of `0x30` and the input data m
 6. It starts the ATA controller.
 7. It waits until the drive is not busy, and reads the identity and the signature.
 
-The driver then can send the packet command `0xA0` with INQUIRY (`0x12`, 56 bytes), also if there is no disc. In our runs, only the NAND image with an ID storage does this. We do not know the reason.
+If the ID storage has the leaf `0x102`, the driver reads it and sends the packet INQUIRY. It does this also if there is no disc.
+
+### Packets
+
+The start uses only this packet. The driver polls the status registers, and switches the interrupt of the drive off.
+
+1. The driver writes `0x0A` to `0x0E`, 0 to `0x01` to `0x04` and to `0x06`, `0x40` to `0x05`, and the packet command `0xA0` to `0x07`.
+2. It waits until the drive asks for the packet. Then it writes 12 bytes to the data register, with 16 bits for each access, and 0 to `0x08`.
+3. It waits until the drive has data, and reads it with 16 bits for each access.
+4. It waits for the end.
+
+| Phase | `0x02` | Status |
+|---|---|---|
+| The drive waits for the packet | 1 | Bit 3 is 1 |
+| The drive sends data | 2 | Bit 3 is 1 |
+| End | 3 | Bit 3 is 0 |
+
+Linux gives the same functions to these bits, and to bit 6 of the status, which is 1 when the drive is ready. `documented` [1]
+
+### INQUIRY
+
+The packet is `0x12` with a length of 56 bytes. The driver keeps only the bytes 36 to 55. A later function compares the bytes 36 to 40 with the text `1.090`. If they are equal, it sends one more command to the drive. If they are different, it does nothing. Thus these bytes are probably the version of the drive, which is a `guess`. The driver ignores all other bytes.
 
 ### No disc
 
@@ -108,7 +130,7 @@ GPIO pin 26 shows if there is a disc. The names in the driver call this signal "
 
 ## Emulation
 
-The modules are `crates/psp-core/src/umd.rs` and `crates/psp-core/src/ata.rs`.
+The modules are `umd.rs`, `ata.rs` and `ata_drive.rs` in `crates/psp-core/src/`.
 
 - There is no disc, so GPIO pin 26 is always 0.
 - Pin 24 is 1 while syscon gives power to Lepton. On a console, the chip probably needs some time first. This is a `guess`.
@@ -118,11 +140,12 @@ The modules are `crates/psp-core/src/umd.rs` and `crates/psp-core/src/ata.rs`.
 - The mode and the state are always 0. This is a `guess`.
 - `0x24` and `0x2C` read as 0. This is a `guess`.
 - Each register is 0 at the start. This is a `guess`.
-- The drive has its signature and is never busy. All its other status bits are 0. This is a `guess`, because a usual drive also shows that it is ready.
-- The drive accepts no write, so the packet INQUIRY is a fault.
+- The drive has its signature and is never busy. Before the first packet, all its status bits are 0. This is a `guess`, because a usual drive also shows that it is ready.
+- The drive accepts only the packet INQUIRY. Its answer is a `guess` and gives a warning: byte 0 is 5, which is the type of an optical drive in Linux [2], and all other bytes are 0. The driver accepts this answer.
+- Each other packet, and each other value in a register, is a fault.
 - A write of an unknown bit is a fault. For the ATA controller, each value that is not on this page is a fault.
 
-A disc needs the packets of the ATA drive, the commands for its data and a source of sectors. These parts do not exist yet.
+A disc needs more packets of the ATA drive, the commands for its data and a source of sectors. These parts do not exist yet.
 
 ## Open questions
 
@@ -130,6 +153,11 @@ A disc needs the packets of the ATA drive, the commands for its data and a sourc
 - **Does command 11 give an interrupt?** Read `0x20` on a console some time after the command.
 - **What are the mode and the state after each command?** Read `0x18` and `0x1C` on a console, with and without a disc.
 - **How long after the power does pin 24 change?** Measure the time on a console.
-- **What does the drive answer to INQUIRY?** Read the 56 bytes on a console.
+- **What does the drive answer to INQUIRY?** Send the packet on a console with no disc, and read the 56 bytes. Do not commit them if they identify the console.
 - **What is the status of the drive with no disc?** Read `0x1D700007` on a console after the start.
 - **What do the ATA registers do?** Read them on a console before and after the start of `umdman`.
+
+## Sources
+
+1. Linux 6.12, [`include/linux/ata.h`](https://github.com/torvalds/linux/blob/v6.12/include/linux/ata.h)
+2. Linux 6.12, [`include/scsi/scsi_proto.h`](https://github.com/torvalds/linux/blob/v6.12/include/scsi/scsi_proto.h)
