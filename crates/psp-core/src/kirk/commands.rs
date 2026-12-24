@@ -131,7 +131,8 @@ impl Job<'_> {
         Ok(Outcome::Success)
     }
 
-    /// The input is a counter of 8 bytes and a seed of 20 bytes. The output is their next values.
+    /// The input is a counter of 8 bytes and a seed of 20 bytes. The output seed is only
+    /// the XOR value. See docs/hardware/kirk.md#emulation
     fn seed(&mut self) -> Result<Outcome, Fault> {
         let counter = u64::from_be_bytes(self.array(0)?).wrapping_add(1);
         let mut seed: [u8; 20] = self.array(8)?;
