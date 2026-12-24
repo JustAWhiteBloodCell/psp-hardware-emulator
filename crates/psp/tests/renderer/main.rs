@@ -3,6 +3,7 @@
 mod bench;
 mod blending;
 mod depth;
+mod lines;
 mod pixel_tests;
 mod shapes;
 #[path = "../../../gpu/tests/images/software_gpu.rs"]

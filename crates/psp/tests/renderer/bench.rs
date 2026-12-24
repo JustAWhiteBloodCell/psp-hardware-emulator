@@ -26,6 +26,9 @@ pub const SIDE: u32 = 16;
 pub const OLD: u32 = 0x4030_2010;
 
 const END: u32 = 0x0C00_0000;
+pub const POINTS: u32 = 0x0400_0000;
+pub const LINES: u32 = 0x0401_0000;
+pub const LINE_STRIP: u32 = 0x0402_0000;
 pub const TRIANGLES: u32 = 0x0403_0000;
 pub const TRIANGLE_STRIP: u32 = 0x0404_0000;
 pub const TRIANGLE_FAN: u32 = 0x0405_0000;

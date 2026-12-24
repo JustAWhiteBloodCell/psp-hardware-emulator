@@ -151,10 +151,6 @@ fn a_state_that_we_do_not_know_is_a_fault() {
                 };
                 assert_eq!((device, found), ("renderer", what));
             }
-            for primitive in [0x0400_0000, 0x0401_0000, 0x0402_0000] {
-                let result = Bench::new(device).draw(&[], primitive, &SQUARE);
-                assert!(result.is_err(), "the primitive {primitive:#x}");
-            }
         },
     );
 }
