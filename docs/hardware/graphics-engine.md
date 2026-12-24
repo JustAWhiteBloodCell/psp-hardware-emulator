@@ -317,7 +317,7 @@ These commands stop the machine: `0x05` to `0x07` and `0xF7`. Command `0x04` als
 - The reset ends immediately. It stops the list, and it clears the causes and the enabled causes. All other registers keep their values.
 - Register `0x1D400004` gives 0. This is a `guess`.
 - At the start, each command register has its number and the argument 0. All other registers are 0. This is a `guess`.
-- These vertex types are faults: no through mode, normals, weights, morph vertices, indices of 32 bits, and coordinates of 8 bits. Unknown bits and unknown colors are also faults.
+- These vertex types are faults: no through mode, normals, weights, morph vertices, indices of 32 bits, and texture coordinates of 8 bits. Unknown bits and unknown colors are also faults.
 - A vertex without a color has the ambient color of the material. This is a `guess`.
 - A draw with a texture but without texture coordinates is a fault, because we do not know the result. In clear mode, the texture has no effect.
 - A vertex address must be a multiple of the largest element of the vertex. A different address is a fault.

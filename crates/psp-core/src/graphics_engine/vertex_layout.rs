@@ -43,7 +43,8 @@ type Part<T> = (T, usize);
 pub struct Layout {
     texture: Option<Part<Number>>,
     color: Option<Part<PixelFormat>>,
-    position: Part<Number>,
+    /// `None` for a position of 8 bits, which is 0 in through mode.
+    position: Part<Option<Number>>,
     /// The color of a vertex that has no color.
     material: [u8; 4],
     pub size: u32,
@@ -68,7 +69,7 @@ impl Layout {
         Ok(Self {
             texture: texture.map(|number| (number, end.add(number.size(), 2))),
             color: color.map(|format| (format, end.add(format.size() as u32, 1))),
-            position: (position, end.add(position.size(), 3)),
+            position: (position, end.add(position.map_or(1, Number::size), 3)),
             material: state.material().ambient.to_le_bytes(),
             size: end.offset.next_multiple_of(end.alignment),
             alignment: end.alignment,
@@ -78,17 +79,8 @@ impl Layout {
     /// The bytes have the size of the layout.
     pub fn decode(&self, bytes: &[u8]) -> Vertex {
         let (number, offset) = self.position;
-        let position = &bytes[offset..];
-        let [x, y, depth] = match number {
-            Number::Bits16 => [
-                signed(position, 0),
-                signed(position, 1),
-                unsigned(position, 2),
-            ],
-            Number::Float => std::array::from_fn(|index| float(position, index)),
-        };
         Vertex {
-            position: [x, y, depth.clamp(0.0, LARGEST_DEPTH)],
+            position: number.map_or([0.0; 3], |number| position(&bytes[offset..], number)),
             texture: self.texture.map_or([0.0; 2], |(number, offset)| {
                 let read = match number {
                     Number::Bits16 => unsigned,
@@ -104,7 +96,7 @@ impl Layout {
 }
 
 /// The parts are in this sequence: texture coordinates, color and position.
-fn known_parts(kind: VertexType) -> Option<(Option<Number>, Option<PixelFormat>, Number)> {
+fn known_parts(kind: VertexType) -> Option<(Option<Number>, Option<PixelFormat>, Option<Number>)> {
     if !kind.is_through || (kind.normal, kind.weight, kind.morph_count) != (0, 0, 1) {
         return None;
     }
@@ -116,7 +108,11 @@ fn known_parts(kind: VertexType) -> Option<(Option<Number>, Option<PixelFormat>,
         0 => None,
         number => Some(color_format(number)?),
     };
-    Some((texture, color, Number::new(kind.position)?))
+    let position = match kind.position {
+        1 => None,
+        number => Some(Number::new(number)?),
+    };
+    Some((texture, color, position))
 }
 
 fn color_format(number: u32) -> Option<PixelFormat> {
@@ -143,6 +139,14 @@ impl End {
         self.alignment = self.alignment.max(element);
         start as usize
     }
+}
+
+fn position(bytes: &[u8], number: Number) -> [f32; 3] {
+    let [x, y, depth] = match number {
+        Number::Bits16 => [signed(bytes, 0), signed(bytes, 1), unsigned(bytes, 2)],
+        Number::Float => [0, 1, 2].map(|index| float(bytes, index)),
+    };
+    [x, y, depth.clamp(0.0, LARGEST_DEPTH)]
 }
 
 fn element<const N: usize>(bytes: &[u8], index: usize) -> [u8; N] {
