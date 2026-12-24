@@ -82,7 +82,22 @@ After an error, the kernel driver writes 1 to `0x1DE00008`. `inferred` from [3] 
 
 ### Interrupt
 
-KIRK uses interrupt 24. `documented` [1] The kernel driver writes `0x33` to `0x1DE00020` before phase 1, and 2 before phase 2. After the interrupt, it writes the same value to `0x1DE00024`. `inferred` from [3] The boot ROM does not use the interrupt. `inferred` from [5]
+KIRK uses interrupt 24. `documented` [1] The mask is `0x33` for phase 1 and 2 for phase 2. `inferred` from [3] The boot ROM does not use the interrupt. `inferred` from [5]
+
+The kernel driver does these steps in sequence. All steps are `inferred` from [3].
+
+1. Write the mask to `0x1DE00020`. Then write the phase to the start register.
+2. In the interrupt handler, read the result and the status. Then write the status to the command end register `0x1DE00028`.
+3. After the handler, in the thread that waits, write the mask to `0x1DE00024`.
+
+The handler does not write to `0x1DE00024`. Thus the write to `0x1DE00028` must stop the interrupt line. If not, the interrupt starts again immediately. `inferred` from [3]
+
+Our `guess` for the two registers is:
+
+- A 1 in `0x1DE00020` permits the interrupt for that status bit. A read gives the mask, because iplsdk combines the value with the status. [8]
+- A 1 in `0x1DE00024` removes that bit from the mask.
+
+To verify this, write different masks on a console, and read the two registers after each write.
 
 ### Commands
 
@@ -190,6 +205,56 @@ Decrypt in blocks of 16 bytes, from the start to the end. If the addresses are t
 
 The user must supply the fixed AES key and the ECDSA public key in `firmware/keys.txt`. Without the ECDSA key, the emulator cannot examine an ECDSA signature. It must then log this and stop.
 
+### Data layout of command 7
+
+The input starts with a header of `0x14` bytes. All numbers are little-endian. The output has no header.
+
+| Offset | Size | Contents | Evidence |
+|---|---|---|---|
+| `0x00` | 4 | Mode. It must be 5 | `documented` [4] |
+| `0x04` | 8 | Command 7 does not use these bytes | `documented` [4] |
+| `0x0C` | 1 | Key slot, from 0 to `0x7F` | `documented` [4] |
+| `0x0D` | 1 | Bits 0 and 1 must be 0. They select the key type of commands 7, 8 and 9 | `documented` [4] |
+| `0x0E` | 2 | Command 7 does not use these bytes | `documented` [4] |
+| `0x10` | 4 | Data size in bytes | `documented` [4] |
+| `0x14` | Data size | Encrypted data | `documented` [4] |
+
+KIRK examines the header in this sequence. All steps are `documented` [4].
+
+1. If the mode is not 5, the result is 2. If bits 0 and 1 of offset `0x0D` are not 0, the result is also 2.
+2. If the data size is 0, the result is `0x10`.
+3. If the key slot is `0x80` or more, the result is `0xF`.
+4. Decrypt the data with the key of the slot, and write it to the destination. The result is 0.
+
+The encryption is AES-128 in CBC mode, and the first IV is zero. `documented` [4]
+
+### Data layout of command 11
+
+| Data | Offset | Size | Contents | Evidence |
+|---|---|---|---|---|
+| Input | `0x00` | 4 | Data size in bytes, little-endian | `documented` [4] |
+| Input | `0x04` | Data size | The data | `documented` [4] |
+| Output | `0x00` | 20 | The SHA-1 hash | `documented` [4] |
+
+If the data size is 0, the result is `0x10`, and there is no output. `documented` [4]
+
+### Data layout of command 15
+
+The input and the output have the same layout of `0x1C` bytes.
+
+| Offset | Size | Contents | Evidence |
+|---|---|---|---|
+| `0x00` | 8 | Counter, with the high byte first | `documented` [4] |
+| `0x08` | 20 | Seed | `documented` [4] |
+
+1. KIRK adds 1 to the counter.
+2. It makes 32 random bytes and calculates their SHA-1 hash.
+3. It combines the seed and the hash with XOR, and gives the value to the random number generator.
+4. The generator runs one time. It also uses the counter, after an encryption with a key of the console.
+5. The output is the new counter and the seed that is in the generator at that time.
+
+All steps are `documented` [4]. The generator changes its seed when it runs. `inferred` from the self-test in [4] Thus the output seed is not only the XOR value of step 3. No source gives the algorithm of the generator.
+
 ### Result codes
 
 | Code | Meaning | Evidence |
@@ -222,13 +287,23 @@ No source gives the time of a command. As a `guess`, a command that ends immedia
 - **The self-test.** The CPU cannot start it with a command. `inferred` from [4]
 - **Unknown registers and results.** Log them or stop. Do not invent a value.
 
-There is no emulation yet.
+## Emulation
+
+The module is `crates/psp-core/src/kirk`. It has the commands 1, 7, 11 and 15.
+
+- A command ends immediately. This is a `guess`. See [Timing](#timing).
+- The status is 1 after each command, also after an error result. This is a `guess`. The KIRK ROM sets internal state 1 in the two cases, and [Phase 2](#phase-2) gives the limits of this.
+- A write to the command end register does not change the status. The next start clears it. This is a `guess`. When the device has an interrupt, this write must also stop the interrupt line. See [Interrupt](#interrupt).
+- A fixed seed replaces the random hardware, so that each run gives the same result.
+- The output seed of command 15 is only the XOR value. A console gives a different value. Firmware probably cannot find the difference, because the value is random. This is a `guess`.
 
 ## Open questions
 
 - **How do the status bits agree with the internal states?** Send correct, incorrect and unknown commands on a console. Record the status after each one.
 - **When does KIRK need phase 2?** The same test answers this.
 - **Which value do the signature and version registers have?** Read them two times on a console: first with the bus clock on, then with it off.
+- **Does the write to `0x1DE00028` change the status?** Read the status before and after the write.
+- **What is the algorithm of the random number generator?** Record many outputs of command 14 with known seeds.
 - **What do `0x1DE00020` and `0x1DE00024` do?** Read them before and after a write, with different masks.
 - **When does start register bit 0 become 0?** iplsdk waits for this, but the boot ROM does not. Read the register continuously during a command.
 - **Do 1.00 and 1.50 have IPL blocks with ECDSA signatures?** Examine offset `0x64` of each IPL block in a NAND dump. This word is not encrypted, so no key is necessary.
