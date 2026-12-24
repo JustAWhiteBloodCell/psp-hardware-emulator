@@ -52,6 +52,7 @@ pub mod processor;
 pub mod pwm;
 mod raster;
 mod rate;
+pub mod saved_state;
 pub mod scanout;
 pub mod screen;
 pub mod syscon;

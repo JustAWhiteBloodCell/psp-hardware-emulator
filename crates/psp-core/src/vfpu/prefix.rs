@@ -1,6 +1,7 @@
 //! The changes to the operands and to the result. See docs/hardware/vfpu.md#prefixes.
 
 use super::{Unknown, register::Size};
+use crate::saved_state::{Section, StateError, Value};
 
 const SIGN: u32 = 1 << 31;
 const ONE: u32 = 0x3F80_0000;
@@ -220,5 +221,30 @@ impl Prefixes {
         } else {
             Err(Unknown)
         }
+    }
+}
+
+impl Value for Prefixes {
+    fn transfer(&mut self, section: &mut Section<'_>) -> Result<(), StateError> {
+        let Self { s, t, d } = self;
+        section.value(s)?;
+        section.value(t)?;
+        section.value(d)
+    }
+}
+
+impl Value for Source {
+    fn transfer(&mut self, section: &mut Section<'_>) -> Result<(), StateError> {
+        let Self(bits) = self;
+        section.value(bits)?;
+        section.check(*bits & !Self::BITS == 0, "a VFPU prefix")
+    }
+}
+
+impl Value for Destination {
+    fn transfer(&mut self, section: &mut Section<'_>) -> Result<(), StateError> {
+        let Self(bits) = self;
+        section.value(bits)?;
+        section.check(*bits & !Self::BITS == 0, "a VFPU prefix")
     }
 }

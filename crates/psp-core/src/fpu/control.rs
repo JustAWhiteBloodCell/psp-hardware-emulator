@@ -1,6 +1,7 @@
 //! The control and status register. See docs/hardware/fpu.md#control-registers.
 
 use super::{Stop, float::Rounding};
+use crate::saved_state::{Section, StateError, Value};
 
 const EXISTING_BITS: u32 = 0x0183_FFFF;
 const CONDITION: u32 = 1 << 23;
@@ -87,5 +88,13 @@ impl Status {
         } else {
             Err(Stop::Exception)
         }
+    }
+}
+
+impl Value for Status {
+    fn transfer(&mut self, section: &mut Section<'_>) -> Result<(), StateError> {
+        let Self(bits) = self;
+        section.value(bits)?;
+        section.check(*bits & !EXISTING_BITS == 0, "the status of the FPU")
     }
 }

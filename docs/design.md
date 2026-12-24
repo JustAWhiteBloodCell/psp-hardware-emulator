@@ -54,6 +54,23 @@ A device needs its cycles only when a program looks at it, or when time changes 
 - **Reference.** `Machine::check_events` turns the jumps off. A debug build starts in this way.
 - **Test.** `crates/psp-core/tests/idle/` compares the two methods after each jump and each step.
 
+## Saved states
+
+A saved state has all state of the machine between two steps. A new process can continue from it, also after a change of one device. Thus a trial can start directly before a stop. The [format](formats/saved-state.md) is on its own page. The code is `crates/psp-core/src/saved_state/`.
+
+**This is not complete.** The CPUs have their state. The memories, the devices and the options of the program come later.
+
+- **One function for two directions.** Each part has a function that gives its fields to a `Section`. The section saves them or loads them. Thus the two directions always have the same sequence.
+- **Connections.** `Machine::new` makes all parts and connects them, and the state only fills the values. A part with more than one handle has one owner, which is its slot on the bus. The other handles save nothing and name the owner with `StateFile::saved_by`. A save fails if the owner has no section.
+- **No forgotten state.** The function takes all fields with `let Self { ... } = self` and without `..`. The compiler finds a new field, and `tools/check.sh` finds a field that the function does not use. A field that is not state has `: _` and a comment with the reason.
+- **Versions.** Each part has its own section with a version. If the state of a part changes, its version must change. An absent, old or unknown section is an error that names the part. A part can read its old version with explicit code. There is never a silent default.
+- **Incorrect files.** The loader makes a new machine or gives an error, and it never causes a panic. Each list has a limit, and each index and enum has a check.
+- **What is not state.** The keys, the image of the NAND, the window and the objects of the GPU are not in the file. The random numbers of KIRK have a fixed seed. We do not emulate the caches.
+- **Renderer.** The machine writes the pixels of the GPU to the memory before a save. The next draw then reads them again. This can change the pictures of the run after the save, so a comparison needs a run with the same write.
+- **Position.** A save is only between two steps. A step that stops is not complete, so save before it.
+
+**Other possibilities.** `serde` is a dependency. A function for each direction is easy to write, but the two can become different.
+
 ## Second CPU
 
 The module is `crates/psp-core/src/media_engine/`. [media-engine.md](hardware/media-engine.md) has the facts.

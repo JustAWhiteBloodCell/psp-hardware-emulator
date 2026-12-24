@@ -1,7 +1,10 @@
 //! The registers of the system control coprocessor. See docs/hardware/cpu.md#cop0-registers
 
 use super::Exception;
-use crate::address::VirtAddr;
+use crate::{
+    address::VirtAddr,
+    saved_state::{Section, StateError, Value},
+};
 
 const INTERRUPT_ENABLE: u32 = 1;
 const EXCEPTION_LEVEL: u32 = 1 << 1;
@@ -221,5 +224,40 @@ impl Exception {
             Self::FloatingPoint => 15,
         };
         code << 2
+    }
+}
+
+impl Value for Cop0 {
+    fn transfer(&mut self, section: &mut Section<'_>) -> Result<(), StateError> {
+        let Self {
+            control,
+            controller_signal,
+            // The construction of the CPU gives it.
+            cpu_id: _,
+            syscall_code,
+            tags,
+            status,
+            cause,
+            timer_signal,
+            count,
+            compare,
+            bad_address,
+            epc,
+            error_epc,
+            ebase,
+        } = self;
+        section.value(control)?;
+        section.value(controller_signal)?;
+        section.value(syscall_code)?;
+        section.value(tags)?;
+        section.value(status)?;
+        section.value(cause)?;
+        section.value(timer_signal)?;
+        section.value(count)?;
+        section.value(compare)?;
+        section.value(bad_address)?;
+        section.value(epc)?;
+        section.value(error_epc)?;
+        section.value(ebase)
     }
 }

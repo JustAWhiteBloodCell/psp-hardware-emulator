@@ -5,6 +5,7 @@ use super::{
     prefix::{Destination, Prefixes, Source},
     random,
 };
+use crate::saved_state::{Section, StateError, Value};
 
 /// The numbers without bit 7. Thus 0 is the register 128 of the assembler.
 pub mod number {
@@ -79,5 +80,21 @@ impl Control {
             _ => return Err(Unknown),
         }
         Ok(())
+    }
+}
+
+impl Value for Control {
+    fn transfer(&mut self, section: &mut Section<'_>) -> Result<(), StateError> {
+        let Self {
+            prefixes,
+            condition,
+            random,
+        } = self;
+        section.value(prefixes)?;
+        section.value(condition)?;
+        section.check(*condition & !CONDITION_BITS == 0, "the VFPU conditions")?;
+        section.value(random)?;
+        let is_correct = |state: &u32| state & !RANDOM_BITS == RANDOM_EXPONENT;
+        section.check(random.iter().all(is_correct), "the VFPU random numbers")
     }
 }

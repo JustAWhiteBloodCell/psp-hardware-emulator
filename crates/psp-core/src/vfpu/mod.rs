@@ -22,6 +22,7 @@ mod register;
 mod sums;
 
 pub use crate::fpu::Action;
+use crate::saved_state::{Section, StateError, Value};
 pub use register::{Size, Vector};
 
 use control::Control;
@@ -89,5 +90,13 @@ impl Vfpu {
     /// Each instruction that calculates uses the prefixes one time.
     fn take_prefixes(&mut self) -> Prefixes {
         std::mem::take(&mut self.control.prefixes)
+    }
+}
+
+impl Value for Vfpu {
+    fn transfer(&mut self, section: &mut Section<'_>) -> Result<(), StateError> {
+        let Self { registers, control } = self;
+        section.value(registers)?;
+        section.value(control)
     }
 }

@@ -11,6 +11,7 @@ mod instruction;
 mod multiply;
 mod names;
 mod registers;
+mod saved_state;
 mod segment;
 mod special;
 mod stop;

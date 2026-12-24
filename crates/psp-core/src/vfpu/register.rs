@@ -1,5 +1,7 @@
 //! The 128 registers, and their use as vectors and matrices. See docs/hardware/vfpu.md#registers.
 
+use crate::saved_state::{Section, StateError, Value};
+
 /// The kernel gives this value to each register of a new thread. We also use it after a reset.
 const INITIAL: u32 = 0x7F80_0001;
 const TRANSPOSED: u32 = 1 << 5;
@@ -145,6 +147,13 @@ impl Matrix {
 
 /// The registers hold bits, because integers and numbers use the same registers.
 pub struct Registers([u32; 128]);
+
+impl Value for Registers {
+    fn transfer(&mut self, section: &mut Section<'_>) -> Result<(), StateError> {
+        let Self(values) = self;
+        section.value(values)
+    }
+}
 
 impl Default for Registers {
     fn default() -> Self {

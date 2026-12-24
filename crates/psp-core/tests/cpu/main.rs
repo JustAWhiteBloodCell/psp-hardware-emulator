@@ -13,5 +13,6 @@ mod loads;
 mod machine;
 mod media_engine;
 mod multiply;
+mod saved_state;
 mod stops;
 mod vector;

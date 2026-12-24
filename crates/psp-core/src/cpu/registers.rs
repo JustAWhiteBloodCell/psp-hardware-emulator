@@ -1,3 +1,5 @@
+use crate::saved_state::{Section, StateError, Value};
+
 /// The 32 general registers, and the result registers of the multiplier.
 #[derive(Default)]
 pub(super) struct Registers {
@@ -15,5 +17,15 @@ impl Registers {
         if number != 0 {
             self.general[number] = value;
         }
+    }
+}
+
+impl Value for Registers {
+    fn transfer(&mut self, section: &mut Section<'_>) -> Result<(), StateError> {
+        let Self { general, hi, lo } = self;
+        section.value(general)?;
+        section.check(general[0] == 0, "register 0 of the CPU")?;
+        section.value(hi)?;
+        section.value(lo)
     }
 }

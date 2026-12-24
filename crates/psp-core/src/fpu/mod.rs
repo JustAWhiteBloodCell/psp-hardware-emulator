@@ -6,6 +6,7 @@ mod control;
 pub(crate) mod convert;
 pub(crate) mod float;
 
+use crate::saved_state::{Section, StateError, Value};
 use arithmetic::{add, divide, multiply, square_root, subtract};
 use control::{Exceptions, Status};
 use convert::{from_integer, to_integer};
@@ -167,4 +168,12 @@ fn change_sign(operand: u32, result: u32) -> Computed {
 
 fn field(instruction: u32, first_bit: u32) -> usize {
     (instruction >> first_bit & 0x1F) as usize
+}
+
+impl Value for Fpu {
+    fn transfer(&mut self, section: &mut Section<'_>) -> Result<(), StateError> {
+        let Self { registers, status } = self;
+        section.value(registers)?;
+        section.value(status)
+    }
 }
