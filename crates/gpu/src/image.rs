@@ -19,8 +19,10 @@ const PIXEL_SIZE: u32 = 4;
 
 /// A color target with 8 bits for red, green, blue and alpha.
 pub struct Image {
-    device: Device,
+    /// This field must be before `device`. Rust releases the fields in this sequence, and a
+    /// texture can only be released while its device exists.
     texture: Texture<'static>,
+    device: Device,
 }
 
 impl Image {
@@ -41,8 +43,8 @@ impl Image {
                 .with_sample_count(SampleCount::NoMultiSampling),
         )?;
         Ok(Self {
-            device: device.clone(),
             texture,
+            device: device.clone(),
         })
     }
 
