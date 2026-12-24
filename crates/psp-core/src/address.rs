@@ -13,3 +13,9 @@ impl fmt::Display for PhysAddr {
         write!(f, "{:#010x}", self.0)
     }
 }
+
+impl fmt::Display for VirtAddr {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{:#010x}", self.0)
+    }
+}
