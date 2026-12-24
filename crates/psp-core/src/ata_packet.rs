@@ -6,7 +6,18 @@ pub type Packet = [u8; PACKET_SIZE];
 pub const TEST_UNIT_READY: Packet = [0; PACKET_SIZE];
 pub const REQUEST_SENSE: Packet = with_length(0x03, SENSE_SIZE);
 pub const INQUIRY: Packet = with_length(0x12, INQUIRY_SIZE);
+pub const READ_STRUCTURE: Packet = [0xAD, 0, 0, 0, 0, 0, 0, 0, 0, STRUCTURE_LENGTH as u8, 0, 0];
+/// The names of the packets 0xF0, 0xF1 and 0xF7 are ours.
+pub const DISC_TYPE: Packet = [0xF0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+pub const DISC_CHECK: Packet = [0xF1, 1, 0x10, 0, 0, 0, 0, 8, 0, 0, 0, 0];
+pub const AFTER_CHECK: Packet = [0xF7, 0, 0x40, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+pub const MODE_SENSE: Packet = [0x5A, 8, 0x1A, 0, 0, 0, 0, 0, MODE_SIZE as u8, 0, 0, 0];
+pub const MODE_SELECT: Packet = [0x55, 0x11, 0, 0, 0, 0, 0, 0, MODE_SIZE as u8, 0, 0, 0];
 
+pub const MODE_SIZE: usize = 28;
+const STRUCTURE_LENGTH: usize = 32;
+/// The length in the packet does not include the header.
+const STRUCTURE_SIZE: usize = 4 + STRUCTURE_LENGTH;
 const SENSE_SIZE: usize = 18;
 const INQUIRY_SIZE: usize = 56;
 const OPTICAL_DRIVE: u8 = 5;
@@ -39,5 +50,30 @@ impl Sense {
 pub fn identity() -> Vec<u8> {
     let mut bytes = vec![0; INQUIRY_SIZE];
     bytes[0] = OPTICAL_DRIVE;
+    bytes
+}
+
+/// Nothing if the last sector does not go into the answer. See docs/hardware/umd.md#disc
+pub fn structure(sector_count: u32) -> Option<Vec<u8>> {
+    const IS_READY: u8 = 1 << 7;
+    const FIRST_SECTOR: u32 = 0x3_0000;
+    let last = FIRST_SECTOR.checked_add(sector_count)?.checked_sub(1)?;
+    let [0, last @ ..] = last.to_be_bytes() else {
+        return None;
+    };
+    let mut bytes = vec![0; STRUCTURE_SIZE];
+    bytes[4] = IS_READY;
+    bytes[13..16].copy_from_slice(&last);
+    Some(bytes)
+}
+
+pub fn disc_type() -> Vec<u8> {
+    vec![0x08]
+}
+
+/// The first two bytes are the number of the bytes after them.
+pub fn mode() -> Vec<u8> {
+    let mut bytes = vec![0; MODE_SIZE];
+    bytes[1] = MODE_SIZE as u8 - 2;
     bytes
 }

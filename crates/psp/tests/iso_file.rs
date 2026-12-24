@@ -1,5 +1,5 @@
 use psp::iso_file::IsoFile;
-use psp_core::disc::{Disc, SECTOR_SIZE, SectorError};
+use psp_core::disc::{Disc, Region, SECTOR_SIZE, SectorError};
 use std::{env, fs, fs::File, path::PathBuf};
 
 const SECTORS: u8 = 3;
@@ -81,4 +81,18 @@ fn it_opens_a_file_that_the_user_cannot_write() {
     let image = Image::new("read-only", SECTOR_SIZE);
     fs::set_permissions(&image.0, fs::Permissions::from_mode(0o400)).unwrap();
     assert_eq!(image.open().unwrap().sector_count(), 1);
+}
+
+/// See docs/hardware/umd.md#region-codes
+#[test]
+fn an_image_has_all_region_codes() {
+    let image = Image::new("regions", SECTOR_SIZE);
+    let regions = image.open().unwrap().regions();
+    assert_eq!(regions.len(), 17);
+    let (last, areas) = regions.split_last().unwrap();
+    assert_eq!(*last, Region { code: 1, flags: 0 });
+    assert!(areas.iter().all(|region| region.flags == 1 << 31));
+    for code in [0x02, 0x4F, 0x1000_000F, 0x2000_000F] {
+        assert!(areas.iter().any(|region| region.code == code), "{code:#x}");
+    }
 }

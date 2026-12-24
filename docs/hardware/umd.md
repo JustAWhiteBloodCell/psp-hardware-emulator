@@ -154,7 +154,7 @@ The driver needs the leaf `0x102` of the ID storage. With no ID storage, it send
 |---|---|---|---|
 | `0x00` | TEST UNIT READY | | No error |
 | `0x03` | REQUEST SENSE | Byte 4: length 18 | Byte 2, bits 0 to 3: sense key. Byte 12: sense code |
-| `0xAD` | READ STRUCTURE | Byte 9: length 32 | See the text below |
+| `0xAD` | READ STRUCTURE | Byte 9: length 32 | 36 bytes. See the text below |
 | `0xF0` | Unknown | Byte 1: 1 | One byte, `0x08` or `0x47`. Jpcsp also lists `0x48` and `0x50` [3], so other versions possibly accept them |
 | `0xF1` | Unknown | Byte 1: 1. Byte 2: `0x10`. Byte 7: 8, the number of sectors | Data for command 8 |
 | `0xF7` | Unknown | Byte 2: `0x40` | No error |
@@ -164,7 +164,7 @@ The driver needs the leaf `0x102` of the ID storage. With no ID storage, it send
 
 The names without "Unknown" are from Linux [2] [5]. The numbers in a packet have the high byte first. For `0xF1` and `0x28`, bit 0 of the features register is 1, which selects DMA.
 
-In the answer to READ STRUCTURE, bit 7 of byte 4 must be 1. If it is 0, the driver waits and sends the packet again. Bits 5 and 6 of byte 6 give the number of layers less 1. Bytes 13 to 15 give the last sector. The driver subtracts `0x30000` from it.
+The driver reads 4 bytes of the answer to READ STRUCTURE, and then the 32 bytes of the length. In this answer, bit 7 of byte 4 must be 1. If it is 0, the driver waits and sends the packet again. Bits 5 and 6 of byte 6 give the number of layers less 1. Bytes 13 to 15 give the last sector. The driver subtracts `0x30000` from it.
 
 ### Authentication
 
@@ -190,7 +190,20 @@ The output of command 8 contains the regions of the disc:
 
 The region table of the console starts at offset `0x8C` of leaf `0x102` and continues in the next leaves. It has pairs of a region code and flags, from offset 44 of the table. After the pairs there is a value of 16 bytes for each pair.
 
-The disc must agree with the console two times. One pair must have 1 in bit 31 of the flags, and one pair must have 0 in this bit. The code and the flags must be equal. Jpcsp has a list of the region codes [4]. The last pair of that list is code 1 with flags 0.
+The disc must agree with the console two times. One pair must have 1 in bit 31 of the flags, and one pair must have 0 in this bit. The code and the flags must be equal. See [Region codes](#region-codes).
+
+### Region codes
+
+All codes of this table are `documented` [4], from the ID storage of a console. We do not know which code is for which region.
+
+| Codes | Flags |
+|---|---|
+| `0x02`, `0x0F`, `0x12`, `0x1F`, `0x22`, `0x2F`, `0x32`, `0x3F`, `0x42`, `0x4F` | `0x80000000` |
+| `0x1000000F`, `0x1000001F`, `0x1000002F`, `0x1000003F`, `0x1000004F` | `0x80000000` |
+| `0x2000000F` | `0x80000000` |
+| `0x01`, the last pair of the list | 0 |
+
+The list also has the code `0xFFFFFFFF` with the flags `0x80000001`. The emulator does not use it.
 
 ### Refusal
 
@@ -242,9 +255,11 @@ The modules are `umd.rs`, `ata.rs` and `ata_drive.rs` in `crates/psp-core/src/`.
 - The drive has its signature and is never busy. Before the first packet, all its status bits are 0. This is a `guess`, because a usual drive also shows that it is ready.
 - A software reset ends a packet, and the drive then has the state after power-on. It is complete immediately. This is a `guess`, because a usual drive is busy for some time.
 - The drive sends no interrupt, also after the driver writes 0 to `0x0E`.
-- The drive accepts only the packets INQUIRY, TEST UNIT READY and REQUEST SENSE.
-- TEST UNIT READY has the error for "no disc". REQUEST SENSE gives the last error, and the next packet or a software reset clears it. This is a `guess`.
+- The drive accepts all packets of the table in [Disc](#disc), but not READ(10).
+- With no disc, each packet has the error for "no disc", but INQUIRY and REQUEST SENSE have no error. This is a `guess`. REQUEST SENSE gives the last error, and the next packet or a software reset clears it. This is a `guess`.
 - In the answer to REQUEST SENSE, byte 0 is `0x70`, byte 7 is 10, and all bytes with no function on this page are 0. This is a `guess`.
+- READ STRUCTURE gives one layer, and the last sector from the size of the image. All bytes with no function on this page are 0. Packet `0xF0` gives `0x08`. MODE SENSE gives 26 in byte 1, which is the number of the bytes after it, and 0 in all other bytes. These answers are a `guess` and give warnings.
+- MODE SELECT and packet `0xF7` have no effect, and give warnings.
 - The answer to INQUIRY is a `guess` and gives a warning: byte 0 is 5, which is the type of an optical drive in Linux [2], and all other bytes are 0. The driver accepts this answer.
 - Each other packet, and each other value in a register, is a fault.
 - A write of an unknown bit is a fault. For the ATA controller, each value that is not on this page is a fault.

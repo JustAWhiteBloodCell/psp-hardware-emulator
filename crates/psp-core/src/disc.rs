@@ -12,6 +12,49 @@ pub trait Disc {
         number: u32,
         bytes: &mut [u8; SECTOR_SIZE],
     ) -> Result<(), SectorError>;
+
+    /// An image has no region codes, so by default it has all of them.
+    fn regions(&self) -> Vec<Region> {
+        all_regions()
+    }
+}
+
+/// The driver compares it with the console. See docs/hardware/umd.md#authentication
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Region {
+    pub code: u32,
+    pub flags: u32,
+}
+
+/// See docs/hardware/umd.md#region-codes
+const CODES: [u32; 16] = [
+    0x02,
+    0x0F,
+    0x12,
+    0x1F,
+    0x22,
+    0x2F,
+    0x32,
+    0x3F,
+    0x42,
+    0x4F,
+    0x1000_000F,
+    0x1000_001F,
+    0x1000_002F,
+    0x1000_003F,
+    0x1000_004F,
+    0x2000_000F,
+];
+const IS_AREA: u32 = 1 << 31;
+/// Each disc needs this pair and one pair of an area.
+const LAST: Region = Region { code: 1, flags: 0 };
+
+fn all_regions() -> Vec<Region> {
+    let areas = CODES.map(|code| Region {
+        code,
+        flags: IS_AREA,
+    });
+    areas.into_iter().chain([LAST]).collect()
 }
 
 /// The drive tells the firmware about these errors. They do not stop the emulator.

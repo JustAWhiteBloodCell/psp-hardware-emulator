@@ -1,6 +1,7 @@
 use psp_core::{
     ata_drive::AtaDrive,
     device::{Device, Narrow},
+    disc::{Disc, Region, SECTOR_SIZE, SectorError},
     fault::Fault,
     memory::Memory,
 };
@@ -27,11 +28,54 @@ const REQUEST_SENSE: [u8; 12] = [0x03, 0, 0, 0, 18, 0, 0, 0, 0, 0, 0, 0];
 const ERROR: u32 = 0x01;
 const INQUIRY: [u8; 12] = [0x12, 0, 0, 0, 56, 0, 0, 0, 0, 0, 0, 0];
 
+const READ_STRUCTURE: [u8; 12] = [0xAD, 0, 0, 0, 0, 0, 0, 0, 0, 32, 0, 0];
+const DISC_TYPE: [u8; 12] = [0xF0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+const DISC_CHECK: [u8; 12] = [0xF1, 1, 0x10, 0, 0, 0, 0, 8, 0, 0, 0, 0];
+const AFTER_CHECK: [u8; 12] = [0xF7, 0, 0x40, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+const MODE_SENSE: [u8; 12] = [0x5A, 8, 0x1A, 0, 0, 0, 0, 0, 28, 0, 0, 0];
+const MODE_SELECT: [u8; 12] = [0x55, 0x11, 0, 0, 0, 0, 0, 0, 28, 0, 0, 0];
+const DISC_PACKETS: [[u8; 12]; 6] = [
+    READ_STRUCTURE,
+    DISC_TYPE,
+    DISC_CHECK,
+    AFTER_CHECK,
+    MODE_SENSE,
+    MODE_SELECT,
+];
+
+const REGION: Region = Region {
+    code: 0x1234,
+    flags: 0x5678,
+};
+
+/// An invented disc with this number of sectors and one region.
+struct TestDisc(u32);
+
+impl Disc for TestDisc {
+    fn sector_count(&self) -> u32 {
+        self.0
+    }
+
+    fn read_sector(&mut self, _: u32, _: &mut [u8; SECTOR_SIZE]) -> Result<(), SectorError> {
+        Err(SectorError::Unreadable)
+    }
+
+    fn regions(&self) -> Vec<Region> {
+        vec![REGION]
+    }
+}
+
 struct Drive(AtaDrive, Memory);
 
 impl Drive {
     fn new() -> Self {
         Self(AtaDrive::default(), Memory::new([0; 0x1000]))
+    }
+
+    fn with_disc(sector_count: u32) -> Self {
+        let mut drive = Self::new();
+        drive.0.insert(Box::new(TestDisc(sector_count)));
+        drive
     }
 
     fn read(&mut self, offset: u32) -> Result<u32, Fault> {
@@ -62,6 +106,18 @@ impl Drive {
 
     fn send(&mut self, packet: [u8; 12]) -> Result<(), Fault> {
         self.start();
+        self.write_packet(packet)
+    }
+
+    /// The controller, and not the CPU, gets the data of this packet.
+    fn send_with_dma(&mut self, packet: [u8; 12]) -> Result<(), Fault> {
+        self.start();
+        // The features come before the command, but the drive reads them at the packet.
+        self.write(0x01, 1).unwrap();
+        self.write_packet(packet)
+    }
+
+    fn write_packet(&mut self, packet: [u8; 12]) -> Result<(), Fault> {
         packet
             .chunks(2)
             .try_for_each(|pair| self.write_data(u32::from(pair[0]) | u32::from(pair[1]) << 8))
@@ -265,4 +321,115 @@ fn a_software_reset_ends_a_packet_and_shows_the_signature() {
     assert_eq!(drive.state(), (1, 0));
     assert_eq!(drive.read(0x05), Ok(0xEB));
     assert_eq!(drive.send(INQUIRY), Ok(()));
+}
+
+#[test]
+fn a_drive_with_a_disc_is_ready() {
+    let mut drive = Drive::with_disc(1);
+    drive.send(TEST_UNIT_READY).unwrap();
+    assert_eq!(drive.state(), (0b11, 0x40));
+    drive.send(REQUEST_SENSE).unwrap();
+    assert_eq!(drive.receive(18)[2], 0);
+}
+
+/// See docs/hardware/umd.md#disc
+#[test]
+fn read_structure_gives_the_last_sector() {
+    let mut drive = Drive::with_disc(0x12346);
+    drive.send(READ_STRUCTURE).unwrap();
+    let mut expected = [0; 36];
+    expected[4] = 0x80;
+    expected[13..16].copy_from_slice(&[0x04, 0x23, 0x45]);
+    // The driver reads a header of 4 bytes, and then the length in the packet.
+    assert_eq!(drive.receive(36), expected);
+}
+
+#[test]
+fn a_disc_with_too_many_sectors_is_a_fault() {
+    let maximum = 0x100_0000 - 0x3_0000;
+    assert_eq!(Drive::with_disc(maximum).send(READ_STRUCTURE), Ok(()));
+    let fault = unsupported("the number of sectors", maximum + 1);
+    let mut drive = Drive::with_disc(maximum + 1);
+    assert_eq!(drive.send(READ_STRUCTURE), Err(fault));
+}
+
+#[test]
+fn the_type_of_the_disc_is_one_byte() {
+    let mut drive = Drive::with_disc(1);
+    drive.send(DISC_TYPE).unwrap();
+    assert_eq!(drive.receive(1), [0x08, 0]);
+}
+
+#[test]
+fn the_driver_can_read_and_write_the_settings() {
+    let mut drive = Drive::with_disc(1);
+    drive.send(MODE_SENSE).unwrap();
+    let mut expected = [0; 28];
+    expected[1] = 26;
+    assert_eq!(drive.receive(28), expected);
+
+    drive.send(MODE_SELECT).unwrap();
+    for _ in 0..14 {
+        assert_eq!(drive.state(), (0, 0x48));
+        drive.write_data(0xFFFF).unwrap();
+    }
+    assert_eq!(drive.state(), (0b11, 0x40));
+    drive.send(AFTER_CHECK).unwrap();
+    assert_eq!(drive.state(), (0b11, 0x40));
+}
+
+#[test]
+fn the_controller_gets_the_data_of_the_disc_check() {
+    let mut drive = Drive::with_disc(1);
+    assert_eq!(drive.0.send_disc_check(), None);
+    drive.send_with_dma(DISC_CHECK).unwrap();
+    assert_eq!(drive.state(), (0b10, 0x48));
+    assert_eq!(drive.read_data(), Err(unknown_register(DATA)));
+    assert_eq!(drive.0.send_disc_check(), Some(vec![REGION]));
+    assert_eq!(drive.state(), (0b11, 0x40));
+    assert_eq!(drive.0.send_disc_check(), None);
+}
+
+#[test]
+fn only_the_disc_check_uses_dma() {
+    let mut drive = Drive::with_disc(1);
+    let fault = unsupported("the packet without DMA", 0xF1);
+    assert_eq!(drive.send(DISC_CHECK), Err(fault));
+    let mut drive = Drive::with_disc(1);
+    let fault = unsupported("the packet with DMA", 0x12);
+    assert_eq!(drive.send_with_dma(INQUIRY), Err(fault));
+}
+
+#[test]
+fn a_packet_for_a_disc_is_an_error_without_a_disc() {
+    for packet in DISC_PACKETS {
+        let mut drive = Drive::new();
+        let result = if packet == DISC_CHECK {
+            drive.send_with_dma(packet)
+        } else {
+            drive.send(packet)
+        };
+        assert_eq!(result, Ok(()));
+        assert_eq!(drive.state(), (0b11, 0x41), "{packet:x?}");
+        assert_eq!(drive.read(ERROR), Ok(0x20));
+    }
+}
+
+#[test]
+fn each_invented_answer_and_each_ignored_packet_gives_a_warning() {
+    let expected = [
+        (READ_STRUCTURE, "invented the answer to packet"),
+        (DISC_TYPE, "invented the answer to packet"),
+        (MODE_SENSE, "invented the answer to packet"),
+        (AFTER_CHECK, "did no work for packet"),
+        (MODE_SELECT, "did no work for packet"),
+    ];
+    for (packet, what) in expected {
+        let mut drive = Drive::with_disc(1);
+        drive.send(packet).unwrap();
+        let warnings = drive.0.warnings();
+        assert_eq!(warnings.len(), 1);
+        assert_eq!(warnings[0].what, what);
+        assert_eq!(warnings[0].value, u32::from(packet[0]));
+    }
 }

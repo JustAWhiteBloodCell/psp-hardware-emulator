@@ -1,8 +1,12 @@
-//! The ATAPI drive for UMD discs, with no disc. See docs/hardware/umd.md#ata-drive.
+//! The ATAPI drive for UMD discs. See docs/hardware/umd.md#ata-drive.
 
 use crate::{
-    ata_packet::{self, INQUIRY, PACKET_SIZE, Packet, REQUEST_SENSE, Sense, TEST_UNIT_READY},
+    ata_packet::{
+        self, AFTER_CHECK, DISC_CHECK, DISC_TYPE, INQUIRY, MODE_SELECT, MODE_SENSE, MODE_SIZE,
+        PACKET_SIZE, Packet, READ_STRUCTURE, REQUEST_SENSE, Sense, TEST_UNIT_READY,
+    },
     device::{Device, Narrow},
+    disc::{Disc, Region},
     fault::Fault,
     memory::Memory,
     warning::{Warning, Warnings},
@@ -12,6 +16,7 @@ const DEVICE: &str = "ATA drive";
 
 const DATA: u32 = 0x00;
 const ERROR: u32 = 0x01;
+const FEATURES: u32 = ERROR;
 const REASON: u32 = 0x02;
 const DRIVE: u32 = 0x06;
 const COMMAND: u32 = 0x07;
@@ -22,8 +27,7 @@ const DEVICE_CONTROL: u32 = ALTERNATE_STATUS;
 /// The registers 2 to 6 of an ATAPI drive after a reset. The last one selects drive 0.
 const SIGNATURE: [u32; 5] = [0x01, 0x01, 0x14, 0xEB, 0x00];
 /// The only value that the driver writes to each register.
-const KNOWN: [(u32, u32); 8] = [
-    (ERROR, 0x00),
+const KNOWN: [(u32, u32); 7] = [
     (0x02, 0x00),
     (0x03, 0x00),
     (0x04, 0x00),
@@ -32,6 +36,9 @@ const KNOWN: [(u32, u32); 8] = [
     (COMMAND, 0xA0),
     (0x08, 0x00),
 ];
+
+/// The controller gets the data, and not the CPU.
+const USE_DMA: u32 = 1;
 
 /// See docs/hardware/umd.md#software-reset
 const SOFTWARE_RESET: u32 = 1 << 2;
@@ -47,16 +54,40 @@ const IS_COMMAND: u32 = 1 << 0;
 /// The drive sends, and does not receive.
 const TO_CPU: u32 = 1 << 1;
 
+/// Without a disc, each of these packets has an error.
+const DISC_PACKETS: [Packet; 7] = [
+    TEST_UNIT_READY,
+    READ_STRUCTURE,
+    DISC_TYPE,
+    DISC_CHECK,
+    AFTER_CHECK,
+    MODE_SENSE,
+    MODE_SELECT,
+];
+
 enum Phase {
     AfterReset,
-    Packet { bytes: Packet, received: usize },
-    Answer { bytes: Vec<u8>, sent: usize },
+    Packet {
+        bytes: Packet,
+        received: usize,
+    },
+    Answer {
+        bytes: Vec<u8>,
+        sent: usize,
+    },
+    /// The controller must get the data of the disc check.
+    DiscCheck,
+    Settings {
+        received: usize,
+    },
     Complete,
 }
 
 pub struct AtaDrive {
     phase: Phase,
     sense: Sense,
+    uses_dma: bool,
+    disc: Option<Box<dyn Disc>>,
     warnings: Warnings,
 }
 
@@ -65,12 +96,27 @@ impl Default for AtaDrive {
         Self {
             phase: Phase::AfterReset,
             sense: Sense::NO_ERROR,
+            uses_dma: false,
+            disc: None,
             warnings: Warnings::new(DEVICE),
         }
     }
 }
 
 impl AtaDrive {
+    pub fn insert(&mut self, disc: Box<dyn Disc>) {
+        self.disc = Some(disc);
+    }
+
+    /// The regions of the disc, or nothing if the driver did not ask for the check.
+    pub fn send_disc_check(&mut self) -> Option<Vec<Region>> {
+        let (Phase::DiscCheck, Some(disc)) = (&self.phase, &self.disc) else {
+            return None;
+        };
+        self.phase = Phase::Complete;
+        Some(disc.regions())
+    }
+
     fn read_register(&self, offset: u32) -> Result<u32, Fault> {
         match (offset, &self.phase) {
             (COMMAND | ALTERNATE_STATUS, _) => Ok(self.status()),
@@ -86,7 +132,10 @@ impl AtaDrive {
     fn status(&self) -> u32 {
         match self.phase {
             Phase::AfterReset => 0,
-            Phase::Packet { .. } | Phase::Answer { .. } => READY | HAS_TRANSFER,
+            Phase::Packet { .. }
+            | Phase::Answer { .. }
+            | Phase::DiscCheck
+            | Phase::Settings { .. } => READY | HAS_TRANSFER,
             Phase::Complete if self.sense == Sense::NO_ERROR => READY,
             Phase::Complete => READY | HAS_ERROR,
         }
@@ -95,7 +144,8 @@ impl AtaDrive {
     fn reason(&self) -> u32 {
         match self.phase {
             Phase::AfterReset | Phase::Packet { .. } => IS_COMMAND,
-            Phase::Answer { .. } => TO_CPU,
+            Phase::Answer { .. } | Phase::DiscCheck => TO_CPU,
+            Phase::Settings { .. } => 0,
             Phase::Complete => TO_CPU | IS_COMMAND,
         }
     }
@@ -112,9 +162,20 @@ impl AtaDrive {
         Ok(())
     }
 
+    fn select_dma(&mut self, value: u32) -> Result<(), Fault> {
+        if value & !USE_DMA != 0 {
+            return Err(unsupported("the register value", value));
+        }
+        self.uses_dma = value == USE_DMA;
+        Ok(())
+    }
+
     fn write_register(&mut self, offset: u32, value: u32) -> Result<(), Fault> {
         if offset == DEVICE_CONTROL {
             return self.control(value);
+        }
+        if offset == FEATURES {
+            return self.select_dma(value);
         }
         let (_, known) = KNOWN
             .iter()
@@ -136,36 +197,79 @@ impl AtaDrive {
     }
 
     fn receive(&mut self, value: u32) -> Result<(), Fault> {
-        let Phase::Packet { bytes, received } = &mut self.phase else {
-            return Err(unknown_register(DATA));
-        };
-        bytes[*received] = value as u8;
-        bytes[*received + 1] = (value >> 8) as u8;
-        *received += 2;
-        if *received < PACKET_SIZE {
-            return Ok(());
+        match &mut self.phase {
+            Phase::Packet { bytes, received } => {
+                bytes[*received] = value as u8;
+                bytes[*received + 1] = (value >> 8) as u8;
+                *received += 2;
+                if *received == PACKET_SIZE {
+                    let packet = *bytes;
+                    return self.run(packet);
+                }
+            }
+            Phase::Settings { received } => {
+                *received += 2;
+                if *received == MODE_SIZE {
+                    self.phase = Phase::Complete;
+                }
+            }
+            Phase::AfterReset | Phase::Answer { .. } | Phase::DiscCheck | Phase::Complete => {
+                return Err(unknown_register(DATA));
+            }
         }
-        let packet = *bytes;
-        self.run(packet)
+        Ok(())
     }
 
     fn run(&mut self, packet: Packet) -> Result<(), Fault> {
         let command = u32::from(packet[0]);
+        match (packet == DISC_CHECK, self.uses_dma) {
+            (true, false) => return Err(unsupported("the packet without DMA", command)),
+            (false, true) => return Err(unsupported("the packet with DMA", command)),
+            _ => {}
+        }
         // The drive forgets the last error at each packet, but this one asks for it.
         let last = std::mem::replace(&mut self.sense, Sense::NO_ERROR);
         match packet {
-            TEST_UNIT_READY => {
-                self.sense = Sense::NO_DISC;
-                self.phase = Phase::Complete;
-            }
             REQUEST_SENSE => self.answer(last.answer()),
-            INQUIRY => {
-                self.warnings.add("invented the answer to packet", command);
-                self.answer(ata_packet::identity());
-            }
+            INQUIRY => self.invent(command, ata_packet::identity()),
+            _ if DISC_PACKETS.contains(&packet) => return self.run_with_disc(packet),
             _ => return Err(unsupported("the packet", command)),
         }
         Ok(())
+    }
+
+    fn run_with_disc(&mut self, packet: Packet) -> Result<(), Fault> {
+        let command = u32::from(packet[0]);
+        let Some(disc) = &self.disc else {
+            self.sense = Sense::NO_DISC;
+            self.phase = Phase::Complete;
+            return Ok(());
+        };
+        match packet {
+            READ_STRUCTURE => {
+                let count = disc.sector_count();
+                let answer = ata_packet::structure(count)
+                    .ok_or(unsupported("the number of sectors", count))?;
+                self.invent(command, answer);
+            }
+            DISC_TYPE => self.invent(command, ata_packet::disc_type()),
+            MODE_SENSE => self.invent(command, ata_packet::mode()),
+            DISC_CHECK => self.phase = Phase::DiscCheck,
+            MODE_SELECT => self.ignore(command, Phase::Settings { received: 0 }),
+            AFTER_CHECK => self.ignore(command, Phase::Complete),
+            _ => self.phase = Phase::Complete,
+        }
+        Ok(())
+    }
+
+    fn invent(&mut self, command: u32, answer: Vec<u8>) {
+        self.warnings.add("invented the answer to packet", command);
+        self.answer(answer);
+    }
+
+    fn ignore(&mut self, command: u32, next: Phase) {
+        self.warnings.add("did no work for packet", command);
+        self.phase = next;
     }
 
     fn answer(&mut self, bytes: Vec<u8>) {
@@ -176,9 +280,11 @@ impl AtaDrive {
         let Phase::Answer { bytes, sent } = &mut self.phase else {
             return Err(unknown_register(DATA));
         };
-        let value = u32::from(bytes[*sent]) | u32::from(bytes[*sent + 1]) << 8;
+        // An answer can have an odd number of bytes.
+        let high = bytes.get(*sent + 1).copied().unwrap_or(0);
+        let value = u32::from(bytes[*sent]) | u32::from(high) << 8;
         *sent += 2;
-        if *sent == bytes.len() {
+        if *sent >= bytes.len() {
             self.phase = Phase::Complete;
         }
         Ok(value)
