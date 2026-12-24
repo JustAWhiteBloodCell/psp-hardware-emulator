@@ -2,6 +2,7 @@ use psp_core::{device::Device, fault::Fault, memory::Memory, uart::Uart};
 
 const NAME: &str = "test UART";
 const DATA: u32 = 0x00;
+const RECEIVE_ERRORS: u32 = 0x04;
 const STATUS: u32 = 0x18;
 const LINE_CONTROL: u32 = 0x2C;
 const CONTROL: u32 = 0x30;
@@ -81,8 +82,8 @@ fn received_data_and_interrupts_are_faults() {
     let mut board = Board::new();
     let read = unsupported("a read of the empty queue, status", 0x90);
     assert_eq!(board.0.read(DATA), Err(read));
-    let enable = unsupported("the interrupt enable value", 0x10);
-    assert_eq!(board.write(INTERRUPT_ENABLE, 0x10), Err(enable));
+    let enable = unsupported("the interrupt enable value", 0x20);
+    assert_eq!(board.write(INTERRUPT_ENABLE, 0x20), Err(enable));
     assert_eq!(board.write(INTERRUPT_ENABLE, 0), Ok(()));
 }
 
@@ -95,4 +96,21 @@ fn an_unknown_register_is_a_fault() {
     };
     assert_eq!(board.0.read(0x48), Err(fault));
     assert_eq!(board.write(0x48, 0), Err(fault));
+}
+
+/// hpremote.prx 1.50 waits for received data in this way. See docs/hardware/uart.md
+#[test]
+fn the_receive_interrupt_waits_for_data() {
+    let mut board = Board::new();
+    assert_eq!(board.write(INTERRUPT_ENABLE, 0x10), Ok(()));
+    assert_eq!(board.0.read(INTERRUPT_ENABLE), Ok(0x10));
+    board.0.advance(1_000_000);
+    assert_eq!(board.0.interrupts(), 0);
+}
+
+#[test]
+fn a_port_with_no_received_data_has_no_receive_errors() {
+    let mut board = Board::new();
+    assert_eq!(board.0.read(RECEIVE_ERRORS), Ok(0));
+    assert_eq!(board.write(RECEIVE_ERRORS, 0), Ok(()));
 }
