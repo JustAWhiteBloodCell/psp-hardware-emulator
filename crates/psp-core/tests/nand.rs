@@ -166,7 +166,7 @@ fn write_protection_and_ecc_bits_stay() {
 fn operations_that_we_do_not_emulate_are_faults() {
     let mut nand = Machine::new();
     for (at, value, what) in [
-        (COMMAND, 0x60, "command"),
+        (COMMAND, 0x80, "command"),
         (DMA_CONTROL, 0x303, "the DMA operation"),
         (CONTROL, 1, "the control value"),
         (STATUS, 2, "the status value"),
@@ -194,4 +194,54 @@ fn the_unknown_register_keeps_only_the_value_of_the_ipl() {
     assert_eq!(nand.read(REGISTERS + 0x200), 0x0B04_0205);
     let fault = unsupported("the value of register 0x200:", 0x0B06_0309);
     assert_eq!(nand.write_fault(REGISTERS + 0x200, 0x0B06_0309), fault);
+}
+
+/// Page 129 is in block 4, which has the pages 128 to 159.
+const BLOCK_PAGE: u32 = 128;
+const WRITES_PERMITTED: u32 = 0x81;
+
+#[test]
+fn an_erase_sets_all_bytes_of_one_block() {
+    let mut nand = Machine::new();
+    nand.write(STATUS, WRITES_PERMITTED);
+    nand.write(COMMAND, 0x60);
+    nand.write(ADDRESS, BLOCK_PAGE << 10);
+    nand.write(COMMAND, 0xD0);
+    nand.write(COMMAND, 0x70);
+    assert_eq!(nand.read(SERIAL_DATA), 0x80);
+
+    nand.write(DMA_ADDRESS, (PAGE as u32) << 10);
+    nand.write(DMA_CONTROL, READ_PAGE);
+    assert_eq!(nand.read(PAGE_BUFFER), u32::MAX);
+    assert_eq!(nand.read(SPARE + 8), u32::MAX);
+}
+
+#[test]
+fn an_erase_keeps_the_other_blocks() {
+    let mut nand = Machine::new();
+    nand.write(STATUS, WRITES_PERMITTED);
+    for block_page in [BLOCK_PAGE - 32, BLOCK_PAGE + 32] {
+        nand.write(COMMAND, 0x60);
+        nand.write(ADDRESS, block_page << 10);
+        nand.write(COMMAND, 0xD0);
+    }
+    nand.write(DMA_ADDRESS, (PAGE as u32) << 10);
+    nand.write(DMA_CONTROL, READ_PAGE);
+    assert_eq!(nand.read(PAGE_BUFFER), 0x0302_0100);
+}
+
+#[test]
+fn an_incorrect_erase_is_a_fault() {
+    let mut nand = Machine::new();
+    let no_address = unsupported("command", 0xD0);
+    assert_eq!(nand.write_fault(COMMAND, 0xD0), no_address);
+
+    nand.write(COMMAND, 0x60);
+    let not_first = unsupported("an erase that starts at page", PAGE as u32);
+    let address = (PAGE as u32) << 10;
+    assert_eq!(nand.write_fault(ADDRESS, address), not_first);
+
+    nand.write(ADDRESS, BLOCK_PAGE << 10);
+    let protected = unsupported("an erase with write protection at page", BLOCK_PAGE);
+    assert_eq!(nand.write_fault(COMMAND, 0xD0), protected);
 }
