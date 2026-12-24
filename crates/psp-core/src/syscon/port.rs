@@ -1,6 +1,6 @@
 //! The serial port between the CPU and syscon. See docs/hardware/syscon.md#serial-port.
 
-use super::Syscon;
+use super::{Syscon, chip::Connections};
 use crate::{buttons::Buttons, device::Device, fault::Fault, memory::Memory};
 use std::collections::VecDeque;
 
@@ -33,29 +33,31 @@ const QUEUE_WORDS: usize = 8;
 
 pub struct Port {
     chip: Syscon,
+    pub(crate) connections: Connections,
     control_0: u32,
     control_1: u32,
     transmit: VecDeque<u16>,
     receive: VecDeque<u16>,
     overrun: bool,
-    pub(crate) umd_has_power: bool,
 }
 
 impl Port {
     pub(super) fn new(chip: Syscon) -> Self {
         Self {
             chip,
+            connections: Connections::default(),
             control_0: 0,
             control_1: 0,
             transmit: VecDeque::new(),
             receive: VecDeque::new(),
             overrun: false,
-            umd_has_power: false,
         }
     }
 
     /// The firmware gets the buttons with its next command.
-    pub fn set_buttons(&mut self, _buttons: Buttons) {}
+    pub fn set_buttons(&mut self, buttons: Buttons) {
+        self.connections.buttons = buttons;
+    }
 
     /// The CPU asks syscon to do the command in the transmit queue.
     pub(crate) fn request(&mut self) -> Result<(), Fault> {
@@ -63,7 +65,7 @@ impl Port {
             return Err(unsupported("a request with control value", self.control_1));
         }
         let request: Vec<u8> = self.transmit.drain(..).flat_map(u16::to_be_bytes).collect();
-        let answer = self.chip.exchange(&request, &mut self.umd_has_power)?;
+        let answer = self.chip.exchange(&request, &mut self.connections)?;
         for &pair in answer.as_chunks().0 {
             self.accept(u16::from_be_bytes(pair));
         }

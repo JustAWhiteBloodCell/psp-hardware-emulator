@@ -85,7 +85,7 @@ impl Gpio {
         };
         if new & SYSCON_REQUEST != 0 {
             port.borrow_mut().request()?;
-            let umd_alive = if port.borrow().umd_has_power {
+            let umd_alive = if port.borrow().connections.umd_has_power {
                 UMD_ALIVE
             } else {
                 0

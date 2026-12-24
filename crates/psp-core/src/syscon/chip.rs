@@ -1,6 +1,6 @@
 //! The commands of syscon. See docs/hardware/syscon.md#commands.
 
-use crate::fault::Fault;
+use crate::{buttons::Buttons, fault::Fault};
 
 const GET_VERSION: u8 = 0x01;
 const GET_TEMPERATURE: u8 = 0x05;
@@ -31,12 +31,19 @@ const NO_STATUS: u8 = 0;
 const SUCCESS: u8 = 0x82;
 const PADDING: u8 = 0xFF;
 
-/// Most buttons are 0 when a person presses them.
+/// A pressed button is 0.
 const NO_BUTTONS: u32 = 0x020F_7FFF;
 const COLD_START: u16 = 0;
 const NO_POWER_STATUS: u32 = 0;
 const NO_TEMPERATURE: u16 = 0;
 const NO_BATTERY: u8 = 0;
+
+/// The parts of the console that syscon reads and controls.
+#[derive(Default)]
+pub(crate) struct Connections {
+    pub buttons: Buttons,
+    pub umd_has_power: bool,
+}
 
 /// The data that is different between models of the console.
 pub struct Syscon {
@@ -52,20 +59,20 @@ impl Syscon {
     pub(super) fn exchange(
         &self,
         request: &[u8],
-        umd_has_power: &mut bool,
+        connections: &mut Connections,
     ) -> Result<Vec<u8>, Fault> {
         let (command, data) = parse(request)?;
-        let answer = self.execute(command, data)?;
+        let answer = self.execute(command, data, connections.buttons)?;
         if let (SET_UMD_POWER, &[value]) = (command, data) {
-            *umd_has_power = value != 0;
+            connections.umd_has_power = value != 0;
         }
         Ok(pack(&answer))
     }
 
-    fn execute(&self, command: u8, data: &[u8]) -> Result<Vec<u8>, Fault> {
+    fn execute(&self, command: u8, data: &[u8], buttons: Buttons) -> Result<Vec<u8>, Fault> {
         match (command, data) {
             (GET_VERSION, []) => Ok(self.version.to_le_bytes().to_vec()),
-            (GET_BUTTONS, []) => Ok(NO_BUTTONS.to_le_bytes().to_vec()),
+            (GET_BUTTONS, []) => Ok((NO_BUTTONS & !buttons.bits()).to_le_bytes().to_vec()),
             (GET_START_REASON, []) => Ok(COLD_START.to_le_bytes().to_vec()),
             (GET_BUILD_TIME, []) => Ok(self.build_time.to_vec()),
             (GET_TEMPERATURE, []) => Ok(NO_TEMPERATURE.to_le_bytes().to_vec()),

@@ -28,8 +28,13 @@ pub struct Buttons(u32);
 
 impl Buttons {
     #[must_use]
-    pub fn with(self, _button: Button) -> Self {
-        self
+    pub fn with(self, button: Button) -> Self {
+        Self(self.0 | 1 << button as u32)
+    }
+
+    /// One bit for each pressed button.
+    pub(crate) fn bits(self) -> u32 {
+        self.0
     }
 }
 

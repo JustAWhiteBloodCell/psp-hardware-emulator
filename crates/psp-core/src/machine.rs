@@ -59,6 +59,7 @@ pub struct Machine {
     pub bus: Bus,
     system_registers: Rc<RefCell<SystemRegisters>>,
     interrupt_controller: Rc<RefCell<InterruptController>>,
+    syscon: Rc<RefCell<syscon::Port>>,
     scanout: Rc<RefCell<Scanout>>,
     debug_uart: Rc<RefCell<Uart>>,
 }
@@ -72,12 +73,15 @@ impl Machine {
         graphics_engine: GraphicsEngine,
     ) -> Self {
         let system_registers = shared(SystemRegisters::new(CHIP_VERSION));
+        let mut bus = Bus::new(Memory::new(boot_rom));
+        let syscon = syscon::attach(SYSCON, Gpio::new(GPIO_INPUTS), &mut bus);
         let mut machine = Self {
             cpu: Cpu::new(Processor::Main),
-            bus: Bus::new(Memory::new(boot_rom)),
+            bus,
             media_engine: MediaEngine::new(system_registers.clone()),
             system_registers,
             interrupt_controller: shared(InterruptController::default()),
+            syscon,
             scanout: shared(Scanout::default()),
             debug_uart: shared(Uart::new("debug UART")),
         };
@@ -118,7 +122,6 @@ impl Machine {
         let i2c = Box::new(I2c::new(ClockGenerator::new(CLOCK_REGISTERS)));
         bus.attach(PhysAddr(0x1E20_0000), 0x100, i2c);
         bus.attach(PhysAddr(0x1E30_0000), 0x60, Box::new(Pwm::default()));
-        let _syscon = syscon::attach(SYSCON, Gpio::new(GPIO_INPUTS), bus);
         let lcd = shared(LcdController::default());
         bus.attach(PhysAddr(0x1E14_0000), 0x74, Box::new(lcd.clone()));
         bus.attach(
@@ -160,7 +163,9 @@ impl Machine {
     }
 
     /// The firmware gets the buttons when it asks syscon for them.
-    pub fn set_buttons(&mut self, _buttons: Buttons) {}
+    pub fn set_buttons(&mut self, buttons: Buttons) {
+        self.syscon.borrow_mut().set_buttons(buttons);
+    }
 
     /// The bytes that the firmware sent to the debug UART after the last call.
     pub fn take_debug_text(&mut self) -> Vec<u8> {

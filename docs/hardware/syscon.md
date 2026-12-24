@@ -111,13 +111,29 @@ These are the commands that the 1.50 IPL and the 1.50 kernel send. The names are
 
 ### Buttons
 
-| Bits | When the bit is 0 | Bits | When the bit is 1 |
-|---|---|---|---|
-| 0 to 14 | A button is pressed, or a switch is on | 15 | A headphone remote is connected |
-| 16 to 19 | A volume, display or sound button is pressed | 20 and 21 | The UMD and the Memory Stick switches |
-| 25 | Unknown | 24 | Unknown |
+| Bits | Function | Active value |
+|---|---|---|
+| 0 to 3 | Up, right, down, left | 0 |
+| 4 to 7 | Triangle, circle, cross, square | 0 |
+| 8 | SELECT | 0 |
+| 9 and 10 | L and R | 0 |
+| 11 | START | 0 |
+| 12 | HOME | 0 |
+| 13 | The hold switch is on | 0 |
+| 14 | The WLAN switch is on | 0 |
+| 15 | A headphone remote is connected | 1 |
+| 16 and 17 | Volume up, volume down | 0 |
+| 18 | The display button | 0 |
+| 19 | The sound button | 0 |
+| 20 | There is a disc | 1 |
+| 21 | There is a Memory Stick | 1 |
+| 24 and 25 | Unknown | |
 
-`documented` [3]
+The active values, and the functions of bits 15, 20 and 21, are `documented` [3]. The other functions are `inferred` from the 1.50 `ctrl` driver. That driver moves each bit to the location that the function has in the public header, which is `documented` [7]. The names of bits 0 to 21 in [3] agree with this.
+
+### Buttons and stick
+
+The 1.50 `ctrl` driver has two modes. It sends command `0x07` if the program wants only the buttons, and command `0x08` if the program also wants the stick. `inferred` from the driver at `0x3c4`. The data of `0x08` starts with the 4 bytes of `0x07`. Then it has one byte for the horizontal position and one byte for the vertical position. The driver uses `0x80` for the two positions when it has no stick data. When the mode changes, the driver sends command `0x33` with the new mode.
 
 ### Scratchpad
 
@@ -162,7 +178,8 @@ The modules are in `crates/psp-core/src/syscon/`.
 - The status byte is always 0. This is a `guess`.
 - The start reason is 0, a cold start. This is a `guess`.
 - The power status is 0: no optional part has power. This is a `guess`.
-- No button is pressed. The machine cannot change the buttons yet.
+- The program gives the buttons to the machine. The switches of bits 13 and 14 are off, and there is no remote, no disc and no Memory Stick.
+- Command `0x08` is a fault, because the emulator does not have the stick yet.
 - The scratchpad contains only zeros. This is a `guess`. A program cannot write to it yet.
 - The temperature is 0, and there is no battery. This is a `guess`.
 - The switch of the UMD controller changes GPIO pin 24. See [umd.md](umd.md#emulation). The other switches have no effect, because we do not emulate their devices yet.
@@ -189,3 +206,4 @@ These conditions are faults, so that we see them: an unknown command, an unknown
 4. uOFW, [`src/syscon_firmware`](https://github.com/uofw/uofw/tree/f7b0623168842f02cddbdbf9437ac0c2380c51c8/src/syscon_firmware). This is the syscon program of a different model, the PSP-E1000 with the board TA-096
 5. The 1.50 IPL, part 2. See [ipl-1.50.md](ipl-1.50.md)
 6. iplsdk, [`src/model`](https://github.com/DaveeFTW/iplsdk/tree/ca02f07c4e068fff84d3336d63d2db7b220e4bd5/src/model). It has a table of boards and versions
+7. PSPSDK, [`pspctrl.h`](https://github.com/pspdev/pspsdk/blob/master/src/ctrl/pspctrl.h)
