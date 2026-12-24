@@ -10,6 +10,7 @@ use crate::{
 const DEVICE: &str = "ATA drive";
 
 const DATA: u32 = 0x00;
+const ERROR: u32 = 0x01;
 const REASON: u32 = 0x02;
 const DRIVE: u32 = 0x06;
 const COMMAND: u32 = 0x07;
@@ -21,7 +22,7 @@ const DEVICE_CONTROL: u32 = ALTERNATE_STATUS;
 const SIGNATURE: [u32; 5] = [0x01, 0x01, 0x14, 0xEB, 0x00];
 /// The only value that the driver writes to each register.
 const KNOWN: [(u32, u32); 8] = [
-    (0x01, 0x00),
+    (ERROR, 0x00),
     (0x02, 0x00),
     (0x03, 0x00),
     (0x04, 0x00),
@@ -38,6 +39,7 @@ const END_OF_RESET: u32 = 0;
 const POLLING: u32 = 0x0A;
 
 const READY: u32 = 1 << 6;
+const HAS_ERROR: u32 = 1 << 0;
 const HAS_TRANSFER: u32 = 1 << 3;
 /// The data is a packet, or there is no more data.
 const IS_COMMAND: u32 = 1 << 0;
@@ -45,9 +47,37 @@ const IS_COMMAND: u32 = 1 << 0;
 const TO_CPU: u32 = 1 << 1;
 
 const PACKET_SIZE: usize = 12;
-const ANSWER_SIZE: usize = 56;
-const INQUIRY: [u8; PACKET_SIZE] = [0x12, 0, 0, 0, ANSWER_SIZE as u8, 0, 0, 0, 0, 0, 0, 0];
-const OPTICAL_DRIVE: u32 = 5;
+const TEST_UNIT_READY: [u8; PACKET_SIZE] = [0; PACKET_SIZE];
+const REQUEST_SENSE: [u8; PACKET_SIZE] = with_length(0x03, SENSE_SIZE);
+const INQUIRY: [u8; PACKET_SIZE] = with_length(0x12, INQUIRY_SIZE);
+const SENSE_SIZE: usize = 18;
+const INQUIRY_SIZE: usize = 56;
+const OPTICAL_DRIVE: u8 = 5;
+
+const fn with_length(command: u8, length: usize) -> [u8; PACKET_SIZE] {
+    [command, 0, 0, 0, length as u8, 0, 0, 0, 0, 0, 0, 0]
+}
+
+/// The reason for the last error. See docs/hardware/umd.md#errors
+#[derive(Clone, Copy, PartialEq)]
+struct Sense {
+    key: u8,
+    code: u8,
+}
+
+impl Sense {
+    const NO_ERROR: Self = Self { key: 0, code: 0 };
+    const NO_DISC: Self = Self { key: 2, code: 0x3A };
+
+    fn answer(self) -> Vec<u8> {
+        let mut bytes = vec![0; SENSE_SIZE];
+        bytes[0] = 0x70;
+        bytes[2] = self.key;
+        bytes[7] = 10;
+        bytes[12] = self.code;
+        bytes
+    }
+}
 
 enum Phase {
     AfterReset,
@@ -56,6 +86,7 @@ enum Phase {
         received: usize,
     },
     Answer {
+        bytes: Vec<u8>,
         sent: usize,
     },
     Complete,
@@ -63,6 +94,7 @@ enum Phase {
 
 pub struct AtaDrive {
     phase: Phase,
+    sense: Sense,
     warnings: Warnings,
 }
 
@@ -70,6 +102,7 @@ impl Default for AtaDrive {
     fn default() -> Self {
         Self {
             phase: Phase::AfterReset,
+            sense: Sense::NO_ERROR,
             warnings: Warnings::new(DEVICE),
         }
     }
@@ -79,7 +112,9 @@ impl AtaDrive {
     fn read_register(&self, offset: u32) -> Result<u32, Fault> {
         match (offset, &self.phase) {
             (COMMAND | ALTERNATE_STATUS, _) => Ok(self.status()),
+            (ERROR, Phase::AfterReset) => Err(unknown_register(offset)),
             (REASON..=DRIVE, Phase::AfterReset) => Ok(SIGNATURE[(offset - REASON) as usize]),
+            (ERROR, _) => Ok(u32::from(self.sense.key) << 4),
             (REASON, _) => Ok(self.reason()),
             (DRIVE, _) => Ok(0),
             _ => Err(unknown_register(offset)),
@@ -90,7 +125,8 @@ impl AtaDrive {
         match self.phase {
             Phase::AfterReset => 0,
             Phase::Packet { .. } | Phase::Answer { .. } => READY | HAS_TRANSFER,
-            Phase::Complete => READY,
+            Phase::Complete if self.sense == Sense::NO_ERROR => READY,
+            Phase::Complete => READY | HAS_ERROR,
         }
     }
 
@@ -104,7 +140,10 @@ impl AtaDrive {
 
     fn control(&mut self, value: u32) -> Result<(), Fault> {
         match value {
-            SOFTWARE_RESET => self.phase = Phase::AfterReset,
+            SOFTWARE_RESET => {
+                self.phase = Phase::AfterReset;
+                self.sense = Sense::NO_ERROR;
+            }
             END_OF_RESET | POLLING => {}
             _ => return Err(unsupported("the register value", value)),
         }
@@ -144,22 +183,42 @@ impl AtaDrive {
         if *received < PACKET_SIZE {
             return Ok(());
         }
-        let command = u32::from(bytes[0]);
-        if *bytes != INQUIRY {
-            return Err(unsupported("the packet", command));
+        let packet = *bytes;
+        self.run(packet)
+    }
+
+    fn run(&mut self, packet: [u8; PACKET_SIZE]) -> Result<(), Fault> {
+        let command = u32::from(packet[0]);
+        // The drive forgets the last error at each packet, but this one asks for it.
+        let last = std::mem::replace(&mut self.sense, Sense::NO_ERROR);
+        match packet {
+            TEST_UNIT_READY => {
+                self.sense = Sense::NO_DISC;
+                self.phase = Phase::Complete;
+            }
+            REQUEST_SENSE => self.answer(last.answer()),
+            INQUIRY => {
+                self.warnings.add("invented the answer to packet", command);
+                let mut bytes = vec![0; INQUIRY_SIZE];
+                bytes[0] = OPTICAL_DRIVE;
+                self.answer(bytes);
+            }
+            _ => return Err(unsupported("the packet", command)),
         }
-        self.warnings.add("invented the answer to packet", command);
-        self.phase = Phase::Answer { sent: 0 };
         Ok(())
     }
 
+    fn answer(&mut self, bytes: Vec<u8>) {
+        self.phase = Phase::Answer { bytes, sent: 0 };
+    }
+
     fn send(&mut self) -> Result<u32, Fault> {
-        let Phase::Answer { sent } = &mut self.phase else {
+        let Phase::Answer { bytes, sent } = &mut self.phase else {
             return Err(unknown_register(DATA));
         };
-        let value = if *sent == 0 { OPTICAL_DRIVE } else { 0 };
+        let value = u32::from(bytes[*sent]) | u32::from(bytes[*sent + 1]) << 8;
         *sent += 2;
-        if *sent == ANSWER_SIZE {
+        if *sent == bytes.len() {
             self.phase = Phase::Complete;
         }
         Ok(value)

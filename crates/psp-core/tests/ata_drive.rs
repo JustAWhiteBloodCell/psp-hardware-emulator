@@ -22,6 +22,9 @@ const TASK: [(u32, u32); 8] = [
     (0x05, 0x40),
     (0x07, 0xA0),
 ];
+const TEST_UNIT_READY: [u8; 12] = [0; 12];
+const REQUEST_SENSE: [u8; 12] = [0x03, 0, 0, 0, 18, 0, 0, 0, 0, 0, 0, 0];
+const ERROR: u32 = 0x01;
 const INQUIRY: [u8; 12] = [0x12, 0, 0, 0, 56, 0, 0, 0, 0, 0, 0, 0];
 
 struct Drive(AtaDrive, Memory);
@@ -62,6 +65,18 @@ impl Drive {
         packet
             .chunks(2)
             .try_for_each(|pair| self.write_data(u32::from(pair[0]) | u32::from(pair[1]) << 8))
+    }
+
+    /// Read the answer to a packet with the byte order of the bus.
+    fn receive(&mut self, size: usize) -> Vec<u8> {
+        let mut bytes = Vec::new();
+        while bytes.len() < size {
+            assert_eq!(self.state(), (0b10, 0x48));
+            let value = self.read_data().unwrap();
+            bytes.extend([value as u8, (value >> 8) as u8]);
+        }
+        assert_eq!(self.state(), (0b11, 0x40));
+        bytes
     }
 
     fn state(&mut self) -> (u32, u32) {
@@ -126,6 +141,45 @@ fn inquiry_gives_56_bytes_of_an_optical_drive() {
         }
         assert_eq!(drive.state(), (0b11, 0x40));
     }
+}
+
+/// See docs/hardware/umd.md#refusal
+#[test]
+fn without_a_disc_the_drive_is_not_ready() {
+    let mut drive = Drive::new();
+    drive.send(TEST_UNIT_READY).unwrap();
+    assert_eq!(drive.state(), (0b11, 0x41));
+    assert_eq!(drive.read(ERROR), Ok(0x20));
+
+    drive.send(REQUEST_SENSE).unwrap();
+    let mut expected = [0; 18];
+    expected[0] = 0x70;
+    expected[2] = 0x02;
+    expected[7] = 10;
+    expected[12] = 0x3A;
+    assert_eq!(drive.receive(18), expected);
+    assert_eq!(drive.read(ERROR), Ok(0));
+}
+
+#[test]
+fn the_drive_gives_an_error_only_one_time() {
+    let mut drive = Drive::new();
+    drive.send(TEST_UNIT_READY).unwrap();
+    for (key, code) in [(0x02, 0x3A), (0, 0)] {
+        drive.send(REQUEST_SENSE).unwrap();
+        let sense = drive.receive(18);
+        assert_eq!((sense[2], sense[12]), (key, code));
+    }
+}
+
+#[test]
+fn a_software_reset_clears_the_error() {
+    let mut drive = Drive::new();
+    drive.send(TEST_UNIT_READY).unwrap();
+    drive.write(ALTERNATE_STATUS, 0x04).unwrap();
+    drive.write(ALTERNATE_STATUS, 0x00).unwrap();
+    drive.send(REQUEST_SENSE).unwrap();
+    assert_eq!(drive.receive(18)[2], 0);
 }
 
 #[test]
