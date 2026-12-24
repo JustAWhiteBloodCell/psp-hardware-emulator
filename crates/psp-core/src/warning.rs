@@ -2,6 +2,10 @@
 
 use std::fmt;
 
+/// The entries of one device, without the last entry for all others.
+const MAXIMUM: usize = 32;
+const FULL: &str = "more warnings than the list can keep, the last value is";
+
 /// The work that a device did not do, and how frequently.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Warning {
@@ -36,20 +40,23 @@ impl Warnings {
         }
     }
 
-    /// Equal warnings use one entry, so use a value that has few possibilities.
-    /// An address or a sample can fill the list.
+    /// Equal warnings use one entry. If the list is full, one last entry counts all others.
     pub fn add(&mut self, what: &'static str, value: u32) {
         let is_equal = |old: &&mut Warning| old.what == what && old.value == value;
         if let Some(old) = self.list.iter_mut().find(is_equal) {
             old.count += 1;
-            return;
+        } else if let Some(last) = self.list.get_mut(MAXIMUM) {
+            last.value = value;
+            last.count += 1;
+        } else {
+            let is_full = self.list.len() == MAXIMUM;
+            self.list.push(Warning {
+                device: self.device,
+                what: if is_full { FULL } else { what },
+                value,
+                count: 1,
+            });
         }
-        self.list.push(Warning {
-            device: self.device,
-            what,
-            value,
-            count: 1,
-        });
     }
 
     pub fn list(&self) -> &[Warning] {
