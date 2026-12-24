@@ -1,0 +1,131 @@
+# Media Engine
+
+## Summary
+
+The Media Engine is the second CPU of the PSP, with a coprocessor for sound and video, the VME. The CPU is an Allegrex, as the main CPU. The kernel of 1.50 starts it and waits for its answer with no time limit. We did not verify these facts on our console.
+
+The emulator does not have this CPU yet. [Design](../design.md#second-cpu) tells how we want to make it.
+
+The facts have these sources, if a row gives no other label:
+
+- **Static.** `inferred` from the code of `mebooter.prx` and `me_wrapper.prx` of 1.50, and from the program for the Media Engine in `mebooter.prx` [1].
+- **Run.** A temporary copy of the emulator with a second CPU ran this program. The copy is not in this repo. It used [invented answers](#invented-answers-in-the-run).
+
+## Memory
+
+| Physical address | Contents | Shared with the main CPU |
+|---|---|---|
+| `0x00000000` to `0x001FFFFF` | Local RAM of 2 MiB. The program keeps its data and its stack here. `documented` [2] | No |
+| `0x040FF000` | [DMA of the VME](#dma-of-the-vme). The main CPU has graphics memory at this address | No |
+| `0x08000000` | Main RAM. The program runs from `0x08380000` | Yes |
+| `0x1FC00000` | Shared RAM. The reset vector is here | Yes |
+
+The main CPU has its scratchpad at `0x00010000`. For the Media Engine, this address is in the local RAM.
+
+## Registers
+
+| Address | Function | Shared with the main CPU |
+|---|---|---|
+| `0x1C000000` to `0x1C000044` | [Memory protection](memory-protection.md) | Probably not. See [Private registers](#private-registers) |
+| `0x1C100040` | Memory size. The start code writes the two bits that the main CPU read there | Yes |
+| `0x1C100044` | A write of 1 sends interrupt 31 to the other CPU | Yes |
+| `0x1C100048` | Semaphore. The Media Engine uses bit 1. See [sysreg.md](sysreg.md#two-cpus) | Yes |
+| `0x1C100050` | Clocks. The program writes `0x07` and `0x27` | Probably not. See [Private registers](#private-registers) |
+| `0x1C200000` | Clock frequency. The program writes `0x00010002` before it sleeps, and the old value after that | Unknown |
+| `0x1C300000` to `0x1C300008` | [Interrupt controller](interrupts.md) | Probably not |
+| `0x1CC00010` | VME reset. The start code writes 1 and waits until the register does not read 1. `documented` [2]: it reads `0xFFFFFFFF` during the reset, and then 0 | No. `documented` [2] |
+| `0x1CC00030`, `0x1CC00040`, `0x1CC00070` | Unknown. The start code writes 8, 2 and 1 | No. `documented` [2] |
+
+Coprocessor 0 register 22 reads 1. The main CPU reads 0. See [cpu.md](cpu.md).
+
+### Private registers
+
+The Media Engine writes values to these registers that stop the main CPU, if the two CPUs share them:
+
+- **Memory protection.** It writes 0 to `0x1C000000`. The kernel then cannot use its own memory.
+- **Clocks.** It writes `0x07` to `0x1C100050`. The clocks of the NAND, KIRK and the display are then off. No module of the main CPU sets them again in our run.
+- **Interrupts.** It writes 0 to the mask at `0x1C300008`. The main CPU then gets no interrupt.
+
+Thus we think that each CPU has its own registers at these addresses. `inferred` from the program. A second possibility for `0x1C100050` is that a CPU can change only some bits.
+
+### DMA of the VME
+
+The base address is `0x040FF000`. The program uses it through `0x440FF000`, with no cache. No source describes it.
+
+| Offset | Access | Values in the run | Function |
+|---|---|---|---|
+| `0x00` | R/W | `0x9B` | Control. The program waits until bit 9, 11 or 12 is 0 |
+| `0x04` | W | `0x0001031B` | Unknown |
+| `0x08` | W | `0x1D`, `0x21` | Command. A write starts a transfer |
+| `0x10` | W | `0x40177430` | An address in the local RAM |
+| `0x14` | W | `0x7FF` | The number of units, minus 1 |
+| `0x18` | W | 0 to `0x1800`, and `0x8000` to `0x9800`, in steps of `0x800` | An address in the VME |
+
+The end of a transfer sets bit 5 of `0x1C300004`. The program reads this bit in a loop.
+
+## Behavior
+
+### Start
+
+1. The main CPU copies the start code to `0x1FC00040`. It writes the two lower bits of `0x1C100040` into this code.
+2. It unpacks the data to `0x08300000` and the program to `0x08380000`. Each one is a gzip file in `mebooter.prx`.
+3. It writes -3 to `0x1FC00700`.
+4. It sets the reset bit of the Media Engine, switches its clock on, and then clears the reset bit.
+5. The Media Engine starts at `0x1FC00000`. The code of `exceptionman` reads register 22 there. On the Media Engine, it jumps to `0x1FC00040`.
+6. The start code clears the caches, resets the VME and jumps to the program.
+7. The program copies its data to the local RAM at `0x00100000`. It prepares its registers.
+8. It writes -4 to `0x1FC00700`. The main CPU then continues.
+9. It prepares the VME with 9 transfers, and waits for commands.
+
+In the run, the Media Engine wrote -4 approximately 747,600 steps after its start, with one instruction in each step. The two CPUs had the same speed.
+
+### Reset and clock
+
+The Media Engine runs only if the two conditions are correct:
+
+- Bit 2 of `0x1C10004C` is 0. `documented` [2]
+- Bit 0 of `0x1C100050` is 1. `documented` [2]
+
+The boot ROM and the IPL write 0 to bit 2 of the reset register, long before the program for the Media Engine is in the memory. The clock bit is 0 at that time. Thus the emulator must examine the clock bit also. We saw this in the run.
+
+### Commands
+
+The two CPUs exchange commands in the shared RAM:
+
+| Address | Contents |
+|---|---|
+| `0x1FC00600` | Command number, 0 to 399 |
+| `0x1FC00608` to `0x1FC00624` | Eight parameters |
+| `0x1FC00628` | Result |
+| `0x1FC00700` | State: -3 before the start, -4 after the start, -2 before a sleep of the console, and 1 after an error |
+| `0x1FC00704` to `0x1FC0070C` | The clock registers for a start after a sleep |
+
+1. The main CPU writes the command and its parameters. Then it writes 1 to `0x1C100044`.
+2. The Media Engine gets interrupt 31. Its handler ends the wait of the command loop.
+3. The Media Engine runs the function for this number. The table of the functions is in the local RAM.
+4. It writes the result, and then 1 to `0x1C100044`. The main CPU gets interrupt 31.
+
+Between two commands, the Media Engine uses `halt`. In the run, the kernel sent no command before it stopped in its idle thread.
+
+## Invented answers in the run
+
+- `0x1CC00010` always reads 0.
+- Bits 9, 11 and 12 of `0x040FF000` are always 0, and bit 5 of `0x1C300004` is always 1.
+- `0x1C200000` reads 0 before the first write.
+- The two CPUs did not share the registers with "Probably not". They shared `0x1C100050` and `0x1C200000`, but these had no effect in the copy.
+- `cache` operation `0x0A` does nothing.
+
+The state -4 needs only the first answer. The answer for the DMA is necessary for the command loop.
+
+## Open questions
+
+- **Which registers are private?** Start a program on the Media Engine of a console. Write a register on one CPU, and read it on the other one.
+- **What does the DMA of the VME do?** Do a transfer on a console, and compare the local RAM before and after it.
+- **Does the Media Engine see the graphics memory or other devices?** Read `0x04000000` on a console from the Media Engine.
+- **What is the speed of the two CPUs?** Read the Count register of each CPU at the same time.
+- **Which instructions control the VME?** Our run used none. The functions for sound and video use them.
+
+## Sources
+
+1. `mebooter.prx` and `me_wrapper.prx` of 1.50. See [kernel-start-1.50.md](kernel-start-1.50.md)
+2. [PSPTEK](https://uofw.github.io/upspd/docs/hardware/PSPTEK.htm), memory map, "PSP VirtualMobileEngine Controller" and "System Config"

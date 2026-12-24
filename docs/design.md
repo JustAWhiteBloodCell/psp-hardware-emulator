@@ -24,6 +24,31 @@ This page gives the parts of the emulator and the interfaces between them.
 - **Faults.** An access that we do not emulate returns a `Fault` with the address. The machine stops and shows it. A device never invents a value.
 - **Screen.** `screen::to_rgb` changes a framebuffer into RGB pixels. The image file and the window use the same function.
 
+## Second CPU
+
+This is a proposal. No code exists yet. [media-engine.md](hardware/media-engine.md) has the facts.
+
+- **One type for the two CPUs.** `Cpu::new` gets the value of coprocessor register 22. No other part of `Cpu` changes.
+- **A trait for the memory.** `Cpu::step` now takes `&mut Bus`. It will take a generic `impl Access`, with the read and write functions of `Bus`. The compiler makes one version for each CPU, so the main CPU does not become slower.
+- **`MediaEngine`.** This struct has a `Cpu`, the local RAM, an `InterruptController`, a `MemoryProtection` and its other private registers. For each step, it makes a view from its own parts and `&mut Bus`. The view examines the private addresses first, and sends all others to `Bus`.
+- **Steps.** `Machine::step` runs one instruction of the main CPU, then one of the Media Engine, and then moves the time. The sequence is fixed, so each run gives the same result. The Media Engine does no step if it is in reset or has no clock.
+- **Reset.** `SystemRegisters` tells if the Media Engine runs: reset bit 2 is 0 and clock bit 0 is 1. A reset makes a new `Cpu`, which starts at `0x1FC00000`. The local RAM keeps its contents, which is a `guess`.
+- **Interrupts.** A write of 1 to `0x1C100044` of `Bus` sets line 31 of the Media Engine. The same write in the view sets line 31 of the main CPU. The semaphore also needs to know which CPU writes.
+- **Faults.** A fault of the Media Engine stops the machine, and the message names the CPU.
+
+The changes come in this sequence, each with its tests first:
+
+1. The trait and the CPU number. There is no change of behavior.
+2. The interrupt and the semaphore between the two CPUs.
+3. `MediaEngine` with its memory, reset and clock. The kernel then gets its -4.
+4. The DMA commands `0x1D` and `0x21`, which end immediately and copy nothing. All other commands are a fault. The Media Engine then gets to its command loop.
+
+The VME, sound and video are not in this plan. An instruction or a DMA command for them stops the machine.
+
+**Speed.** We measured a temporary copy with 200 million steps, two times each. It took 10.8 and 11.2 s with the second CPU, and 11.2 and 10.8 s without it. The Media Engine slept most of the time, so this does not show the cost of a decoder.
+
+**Other possibility.** `Bus` can keep a flag that tells which CPU uses it. This needs less code, but each access of the main CPU must examine the flag, and a wrong flag is difficult to find.
+
 ## Decisions
 
 - The window uses the Rust `sdl3` package. There is no other UI toolkit, because a menu bar in the window is sufficient.
