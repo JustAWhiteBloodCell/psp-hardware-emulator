@@ -2,11 +2,13 @@ use psp_core::{
     access::Access,
     address::PhysAddr,
     bus::Bus,
+    buttons::{Button, Buttons},
     fault::Fault,
     gpio::Gpio,
     memory::Memory,
-    syscon::{self, Syscon},
+    syscon::{self, Port, Syscon},
 };
+use std::{cell::RefCell, rc::Rc};
 
 const CONTROL_0: u32 = 0x1E58_0000;
 const CONTROL_1: u32 = 0x1E58_0004;
@@ -32,7 +34,7 @@ const PORT_OFF: u32 = 4;
 const RECEIVED: u32 = 1 << 2;
 const OVERRUN: u32 = 1;
 
-struct Machine(Bus);
+struct Machine(Bus, Rc<RefCell<Port>>);
 
 impl Machine {
     fn new() -> Self {
@@ -42,8 +44,8 @@ impl Machine {
             build_time: *b"200102030405",
             scratchpad: std::array::from_fn(|index| index as u8),
         };
-        syscon::attach(chip, Gpio::new(0), &mut bus);
-        let mut machine = Self(bus);
+        let port = syscon::attach(chip, Gpio::new(0), &mut bus);
+        let mut machine = Self(bus, port);
         machine.write(CONTROL_0, 0xCF);
         machine.write(CONTROL_1, PORT_OFF);
         machine.write(PIN_OUTPUT, REQUEST);
@@ -138,6 +140,51 @@ fn syscon_gives_the_time_of_its_build_as_text() {
 fn no_button_is_pressed() {
     let expected = answer(&[0xFF, 0x7F, 0x0F, 0x02]);
     assert_eq!(Machine::new().exchange(&[0x07, 2]), expected);
+}
+
+/// A pressed button is 0.
+#[test]
+fn each_button_has_its_bit() {
+    let buttons = [
+        (Button::Up, 0),
+        (Button::Right, 1),
+        (Button::Down, 2),
+        (Button::Left, 3),
+        (Button::Triangle, 4),
+        (Button::Circle, 5),
+        (Button::Cross, 6),
+        (Button::Square, 7),
+        (Button::Select, 8),
+        (Button::L, 9),
+        (Button::R, 10),
+        (Button::Start, 11),
+        (Button::Home, 12),
+        (Button::VolumeUp, 16),
+        (Button::VolumeDown, 17),
+        (Button::Display, 18),
+        (Button::Sound, 19),
+    ];
+    let mut machine = Machine::new();
+    for (button, bit) in buttons {
+        machine
+            .1
+            .borrow_mut()
+            .set_buttons([button].into_iter().collect());
+        let expected = answer(&(0x020F_7FFF_u32 & !(1 << bit)).to_le_bytes());
+        assert_eq!(machine.exchange(&[0x07, 2]), expected, "{button:?}");
+    }
+}
+
+#[test]
+fn a_released_button_is_not_pressed() {
+    let mut machine = Machine::new();
+    let pressed = [Button::Cross, Button::L].into_iter().collect();
+    machine.1.borrow_mut().set_buttons(pressed);
+    let both = answer(&[0xBF, 0x7D, 0x0F, 0x02]);
+    assert_eq!(machine.exchange(&[0x07, 2]), both);
+    machine.1.borrow_mut().set_buttons(Buttons::default());
+    let none = answer(&[0xFF, 0x7F, 0x0F, 0x02]);
+    assert_eq!(machine.exchange(&[0x07, 2]), none);
 }
 
 #[test]

@@ -1,7 +1,7 @@
 //! The serial port between the CPU and syscon. See docs/hardware/syscon.md#serial-port.
 
 use super::Syscon;
-use crate::{device::Device, fault::Fault, memory::Memory};
+use crate::{buttons::Buttons, device::Device, fault::Fault, memory::Memory};
 use std::collections::VecDeque;
 
 const DEVICE: &str = "syscon port";
@@ -31,7 +31,7 @@ const TRANSMIT_HALF_EMPTY: u32 = 1 << 3;
 
 const QUEUE_WORDS: usize = 8;
 
-pub(crate) struct Port {
+pub struct Port {
     chip: Syscon,
     control_0: u32,
     control_1: u32,
@@ -53,6 +53,9 @@ impl Port {
             umd_has_power: false,
         }
     }
+
+    /// The firmware gets the buttons with its next command.
+    pub fn set_buttons(&mut self, _buttons: Buttons) {}
 
     /// The CPU asks syscon to do the command in the transmit queue.
     pub(crate) fn request(&mut self) -> Result<(), Fault> {

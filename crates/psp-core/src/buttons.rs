@@ -1,0 +1,40 @@
+//! The buttons that a person presses. See docs/hardware/syscon.md#buttons.
+
+/// The value is the bit in the answer of syscon.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Button {
+    Up = 0,
+    Right = 1,
+    Down = 2,
+    Left = 3,
+    Triangle = 4,
+    Circle = 5,
+    Cross = 6,
+    Square = 7,
+    Select = 8,
+    L = 9,
+    R = 10,
+    Start = 11,
+    Home = 12,
+    VolumeUp = 16,
+    VolumeDown = 17,
+    Display = 18,
+    Sound = 19,
+}
+
+/// The buttons that are pressed at the same time.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Buttons(u32);
+
+impl Buttons {
+    #[must_use]
+    pub fn with(self, _button: Button) -> Self {
+        self
+    }
+}
+
+impl FromIterator<Button> for Buttons {
+    fn from_iter<T: IntoIterator<Item = Button>>(buttons: T) -> Self {
+        buttons.into_iter().fold(Self::default(), Self::with)
+    }
+}

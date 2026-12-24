@@ -1,6 +1,7 @@
 use psp_core::{
     access::Access,
     address::{PhysAddr, VirtAddr},
+    buttons::Button,
     fault::Fault,
     graphics_engine::{
         GraphicsEngine,
@@ -265,4 +266,20 @@ fn a_draw_without_a_renderer_stops_the_machine() {
     let mut machine = machine(&DRAW_A_POINT);
     let stop = (0..40).find_map(|_| machine.step().err()).unwrap();
     assert!(stop.to_string().contains("the draw command"), "{stop}");
+}
+
+#[test]
+fn syscon_gets_the_buttons_of_the_machine() {
+    let mut machine = machine(&[
+        (0x1E24_0000, 1 << 3), // pin 3 is an output
+        (0x1E58_0008, 0x0702), // read the buttons
+        (0x1E58_0008, 0xF6FF), // the checksum
+        (0x1E58_0004, 6),
+        (0x1E24_0008, 1 << 3),
+    ]);
+    machine.set_buttons([Button::Cross].into_iter().collect());
+    run(&mut machine, 25);
+    let mut answer = || machine.bus.read32(PhysAddr(0x1E58_0008));
+    assert_eq!(answer(), Ok(0x0007));
+    assert_eq!(answer(), Ok(0x82BF), "the low byte of the buttons");
 }

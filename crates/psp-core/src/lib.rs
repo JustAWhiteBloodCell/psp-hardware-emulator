@@ -15,6 +15,7 @@ pub mod ata;
 pub mod audio;
 mod audio_codec;
 pub mod bus;
+pub mod buttons;
 pub mod clock;
 pub mod clock_generator;
 pub mod color_conversion;

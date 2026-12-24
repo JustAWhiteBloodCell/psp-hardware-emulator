@@ -5,6 +5,7 @@ use crate::{
     ata::Ata,
     audio::Audio,
     bus::Bus,
+    buttons::Buttons,
     clock::Clock,
     clock_generator::ClockGenerator,
     color_conversion::ColorConversion,
@@ -117,7 +118,7 @@ impl Machine {
         let i2c = Box::new(I2c::new(ClockGenerator::new(CLOCK_REGISTERS)));
         bus.attach(PhysAddr(0x1E20_0000), 0x100, i2c);
         bus.attach(PhysAddr(0x1E30_0000), 0x60, Box::new(Pwm::default()));
-        syscon::attach(SYSCON, Gpio::new(GPIO_INPUTS), bus);
+        let _syscon = syscon::attach(SYSCON, Gpio::new(GPIO_INPUTS), bus);
         let lcd = shared(LcdController::default());
         bus.attach(PhysAddr(0x1E14_0000), 0x74, Box::new(lcd.clone()));
         bus.attach(
@@ -157,6 +158,9 @@ impl Machine {
     pub fn is_interrupt_active(&self) -> bool {
         self.interrupt_controller.borrow().is_active()
     }
+
+    /// The firmware gets the buttons when it asks syscon for them.
+    pub fn set_buttons(&mut self, _buttons: Buttons) {}
 
     /// The bytes that the firmware sent to the debug UART after the last call.
     pub fn take_debug_text(&mut self) -> Vec<u8> {
