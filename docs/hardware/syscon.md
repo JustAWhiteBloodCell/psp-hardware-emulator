@@ -88,16 +88,24 @@ The two formats are `documented` [1] [3]. The bits of the status byte are `docum
 
 ## Commands
 
-These are the commands that the 1.50 IPL sends. The names are `documented` [3]. All numbers have the low byte first.
+These are the commands that the 1.50 IPL and the 1.50 kernel send. The names are `documented` [3]. All numbers have the low byte first.
 
 | Command | Name | Answer data |
 |---|---|---|
 | `0x01` | Read the version | 4 bytes. The type is in bits 0 to 7, and 0 is a development unit in [3]. The version is in bits 16 to 23 |
+| `0x05` | Read the temperature | 2 bytes. The syscon program of [4] always gives 0 |
 | `0x07` | Read the buttons | 4 bytes. See [Buttons](#buttons) |
+| `0x0B` | Read the status of the power supply | 1 byte in [4]. Bit 1: there is a battery. Bit 7: the battery charges |
 | `0x0E` | Read the start reason | 2 bytes in [4]. Bit 7 shows a resume |
 | `0x11` | Read the build time | 12 digits: the year, month, day, hour and minute |
+| `0x24` | Read the scratchpad | 1, 2, 4 or 8 bytes. See [Scratchpad](#scratchpad) |
+| `0x32` | Reset a device | No data. See [Switches](#switches) |
+| `0x33` | Set the polling of the analog stick | No data |
+| `0x34` | Set the power of the headphone remote | No data |
 | `0x42` | Set a voltage | No data. The command has a selection byte and a value of 16 bits |
 | `0x46` | Read the power status | 4 bytes. In the PSP-1000, the bits show which parts have power |
+| `0x47` | Set the LEDs | No data |
+| `0x4B` | Set the power of the UMD controller, Lepton | No data |
 
 ### Buttons
 
@@ -109,6 +117,27 @@ These are the commands that the 1.50 IPL sends. The names are `documented` [3]. 
 
 `documented` [3]
 
+### Scratchpad
+
+Syscon has 32 bytes of memory for the firmware. This is not the scratchpad of the CPU. The command has one data byte:
+
+| Bits | Function |
+|---|---|
+| 0 and 1 | The size: 1, 2, 4 or 8 bytes |
+| 2 to 7 | The first byte |
+
+`documented` [3] [4] The 1.50 kernel reads 4 bytes from byte 8, and 8 bytes from byte 16. `inferred` See [kernel-start-1.50.md](kernel-start-1.50.md#syscon-commands).
+
+### Switches
+
+Each of these commands has one data byte.
+
+| Command | Data |
+|---|---|
+| `0x32` | Bit 0 resets the CPU. Bit 1 resets a different device. Bit 7 selects the mode of the reset. `documented` [3] [4] The kernel uses bit 1 before it starts the UMD module, so the device is probably the UMD controller. This is a `guess` |
+| `0x33`, `0x34` and `0x4B` | 0 is off and 1 is on. `documented` [3] For `0x33`, bit 2 has a function that we do not know. `documented` [4] |
+| `0x47` | Bit 7 selects the WLAN LED, bit 6 the Memory Stick LED, and bit 5 the power LED. Bit 4 switches the LED on. For a different type of syscon, bit 4 selects the Bluetooth LED, and bit 0 is the switch. `documented` [3] |
+
 ## Emulation
 
 The modules are in `crates/psp-core/src/syscon/`.
@@ -119,11 +148,14 @@ The modules are in `crates/psp-core/src/syscon/`.
 - The start reason is 0, a cold start. This is a `guess`.
 - The power status is 0: no optional part has power. This is a `guess`.
 - No button is pressed. The machine cannot change the buttons yet.
+- The scratchpad contains only zeros. This is a `guess`. A program cannot write to it yet.
+- The temperature is 0, and there is no battery. This is a `guess`.
+- The switches have no effect, because we do not emulate their devices yet.
 - The voltage command has no effect, and the device does not examine its value.
 - The version and the build time come from the machine, because they are different between models. It uses `0x00010600` and `200409230625`. iplsdk gives these values for the board TA-079 v1. `documented` [6] We do not know the board of our console.
 - The port status never shows a busy port, and the timeout does not occur.
 
-These conditions are faults, so that we see them: an unknown command, an incorrect length or checksum, a request while the port is off, a write to a full queue, and a read of an empty queue. A real syscon gives an error code for some of them.
+These conditions are faults, so that we see them: an unknown command, an unknown bit in the data of a switch, a reset of the CPU, a read after the end of the scratchpad, an incorrect length or checksum, a request while the port is off, a write to a full queue, and a read of an empty queue. A real syscon gives an error code for some of them.
 
 ## Open questions
 

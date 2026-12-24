@@ -3,11 +3,23 @@
 use crate::fault::Fault;
 
 const GET_VERSION: u8 = 0x01;
+const GET_TEMPERATURE: u8 = 0x05;
 const GET_BUTTONS: u8 = 0x07;
+const GET_POWER_SUPPLY: u8 = 0x0B;
 const GET_START_REASON: u8 = 0x0E;
 const GET_BUILD_TIME: u8 = 0x11;
+const READ_SCRATCHPAD: u8 = 0x24;
+const RESET_DEVICE: u8 = 0x32;
+const SET_STICK_POLLING: u8 = 0x33;
+const SET_REMOTE_POWER: u8 = 0x34;
 const SET_VOLTAGE: u8 = 0x42;
 const GET_POWER_STATUS: u8 = 0x46;
+const SET_LEDS: u8 = 0x47;
+const SET_UMD_POWER: u8 = 0x4B;
+
+const RESET_UMD: u8 = 1 << 1;
+const RESET_MODE: u8 = 1 << 7;
+const LED_BITS: u8 = 0xF0;
 
 const HEADER_SIZE: usize = 2;
 const ANSWER_HEADER_SIZE: u8 = 3;
@@ -19,6 +31,8 @@ const PADDING: u8 = 0xFF;
 const NO_BUTTONS: u32 = 0x020F_7FFF;
 const COLD_START: u16 = 0;
 const NO_POWER_STATUS: u32 = 0;
+const NO_TEMPERATURE: u16 = 0;
+const NO_BATTERY: u8 = 0;
 
 /// The data that is different between models of the console.
 pub struct Syscon {
@@ -43,16 +57,53 @@ impl Syscon {
             (GET_BUTTONS, []) => Ok(NO_BUTTONS.to_le_bytes().to_vec()),
             (GET_START_REASON, []) => Ok(COLD_START.to_le_bytes().to_vec()),
             (GET_BUILD_TIME, []) => Ok(self.build_time.to_vec()),
+            (GET_TEMPERATURE, []) => Ok(NO_TEMPERATURE.to_le_bytes().to_vec()),
+            (GET_POWER_SUPPLY, []) => Ok(vec![NO_BATTERY]),
+            (READ_SCRATCHPAD, &[selection]) => self.read_scratchpad(selection),
             (GET_POWER_STATUS, []) => Ok(NO_POWER_STATUS.to_le_bytes().to_vec()),
             // The voltage has no effect on the emulator.
             (SET_VOLTAGE, [_, _, _]) => Ok(Vec::new()),
             (
-                GET_VERSION | GET_BUTTONS | GET_START_REASON | GET_BUILD_TIME | GET_POWER_STATUS
-                | SET_VOLTAGE,
+                RESET_DEVICE | SET_STICK_POLLING | SET_REMOTE_POWER | SET_LEDS | SET_UMD_POWER,
+                &[value],
+            ) => accept_switch(command, value),
+            (
+                GET_VERSION | GET_TEMPERATURE | GET_BUTTONS | GET_POWER_SUPPLY | GET_START_REASON
+                | GET_BUILD_TIME | READ_SCRATCHPAD | RESET_DEVICE | SET_STICK_POLLING
+                | SET_REMOTE_POWER | SET_VOLTAGE | GET_POWER_STATUS | SET_LEDS | SET_UMD_POWER,
                 _,
             ) => Err(unsupported("this data length for command", command.into())),
             _ => Err(unsupported("the command", command.into())),
         }
+    }
+
+    /// Bits 0 and 1 of the selection give the size, and the other bits give the first byte.
+    fn read_scratchpad(&self, selection: u8) -> Result<Vec<u8>, Fault> {
+        let start = usize::from(selection >> 2);
+        let end = start + (1 << (selection & 3));
+        let bytes = self.scratchpad.get(start..end).ok_or(unsupported(
+            "a scratchpad read with the selection",
+            selection.into(),
+        ))?;
+        Ok(bytes.to_vec())
+    }
+}
+
+/// These commands change parts that we do not emulate. Only the known bits are correct.
+fn accept_switch(command: u8, value: u8) -> Result<Vec<u8>, Fault> {
+    let is_known = match command {
+        RESET_DEVICE => value & !RESET_MODE == RESET_UMD,
+        SET_LEDS => value & !LED_BITS == 0,
+        _ => value <= 1,
+    };
+    if is_known {
+        Ok(Vec::new())
+    } else {
+        let command_and_value = u32::from(command) << 8 | u32::from(value);
+        Err(unsupported(
+            "the switch command and value",
+            command_and_value,
+        ))
     }
 }
 
