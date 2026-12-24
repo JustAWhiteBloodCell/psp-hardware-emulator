@@ -73,6 +73,16 @@ pub fn numbered() -> Vfpu {
     vfpu
 }
 
+/// The same numbers as in `numbered`, but as single-precision numbers.
+pub fn numbered_floats() -> Vfpu {
+    let mut vfpu = numbered();
+    for number in 0..128 {
+        let value = get(&mut vfpu, number);
+        set(&mut vfpu, number, (value as f32).to_bits());
+    }
+    vfpu
+}
+
 pub fn run(vfpu: &mut Vfpu, instructions: &[u32]) {
     for instruction in instructions {
         let result = vfpu.execute(*instruction, 0);
@@ -117,3 +127,48 @@ pub fn set_column(vfpu: &mut Vfpu, matrix: u32, values: [u32; 4]) {
         set(vfpu, single(matrix, 0, row), value);
     }
 }
+
+pub const NAN: u32 = 0x7F80_0001;
+pub const INFINITY: u32 = 0x7F80_0000;
+pub const SIGN: u32 = 1 << 31;
+pub const ONE: u32 = 0x3F80_0000;
+/// Shows which lanes an instruction does not write.
+pub const OLD: u32 = 0xDEAD_BEEF;
+
+/// `opcode.size C000, C100, C200`, after these prefix instructions.
+pub fn two_with(prefixes: &[u32], opcode: u32, s: [u32; 4], t: [u32; 4]) -> [u32; 4] {
+    let mut vfpu = Vfpu::new();
+    set_column(&mut vfpu, 0, [OLD; 4]);
+    set_column(&mut vfpu, 1, s);
+    set_column(&mut vfpu, 2, t);
+    run(&mut vfpu, prefixes);
+    run(&mut vfpu, &[opcode | 8 << 16 | 4 << 8]);
+    column(&mut vfpu, 0)
+}
+
+pub fn two(opcode: u32, s: [u32; 4], t: [u32; 4]) -> [u32; 4] {
+    two_with(&[], opcode, s, t)
+}
+
+/// `opcode.size C000, C100`, after these prefix instructions.
+pub fn one_with(prefixes: &[u32], opcode: u32, s: [u32; 4]) -> [u32; 4] {
+    let mut vfpu = Vfpu::new();
+    set_column(&mut vfpu, 0, [OLD; 4]);
+    set_column(&mut vfpu, 1, s);
+    run(&mut vfpu, prefixes);
+    run(&mut vfpu, &[opcode | 4 << 8]);
+    column(&mut vfpu, 0)
+}
+
+pub fn one(opcode: u32, s: [u32; 4]) -> [u32; 4] {
+    one_with(&[], opcode, s)
+}
+
+/// The bits of small numbers, which are exact.
+pub fn numbers<const N: usize>(values: [f32; N]) -> [u32; N] {
+    values.map(f32::to_bits)
+}
+
+/// The prefixes of the console test `prefix_consume`: `[-y,-x,-w,-z]`, `[1,1/2,3,0]` and the
+/// limit from 0 to 1 in each lane.
+pub const CONSUMED: [u32; 3] = [0xDC0F_00B1, 0xDD00_F40D, 0xDE00_0055];
