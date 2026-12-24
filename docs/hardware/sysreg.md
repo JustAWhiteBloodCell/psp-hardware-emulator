@@ -31,7 +31,7 @@ All addresses are physical. Each register has 32 bits. Access is R/W for all row
 | `0x1C100074` | Memory Stick connection | See [Memory Stick connection](#memory-stick-connection) | `inferred` from `sysreg.prx` of 1.00 and 1.50 |
 | `0x1C100078` | I/O enable | See [I/O enable](#io-enable) | `documented` [1] |
 | `0x1C10007C` | GPIO enable | One bit for each pin | `documented` [1] |
-| `0x1C100080` | Memory Stick state, and unknown bits | Bits 0 to 2 are possibly the memory protection exceptions. 7 stops them. For the other bits, see [Memory Stick connection](#memory-stick-connection) | `documented` [1] for bits 0 to 2 |
+| `0x1C100080` | Memory Stick state, and unknown bits | Bits 0 to 4 are the [USB connection](usb.md#connection). PSPTEK has a different function for bits 0 to 2: 7 possibly stops the exceptions of the memory protection. For the other bits, see [Memory Stick connection](#memory-stick-connection) | `inferred` from `usb.prx` of 1.50, and `documented` [1] for the text of PSPTEK |
 | `0x1C100088`, `0x1C1000A0`, `0x1C1000A4`, `0x1C1000E0`, `0x1C1000E4` | NMI control | See [NMI](#nmi) | `documented` [1] |
 | `0x1C100090`, `0x1C100094` | Fuse ID | A number that identifies the console. Never commit it | `documented` [6] |
 | `0x1C100098` | Fuse configuration | See [Fuse configuration](#fuse-configuration) | `documented` [3] |
@@ -110,6 +110,7 @@ This sequence is `inferred` from [7] and [8]. After the reset, the SRAM is at `0
 | 0 | ATA | `documented` [3] |
 | 1 | ATA HDD | `documented` [3] |
 | 2 | USB | `documented` [3] |
+| 4 to 7 | Unknown. `usb.prx` sets and clears bits 4 and 7. See [usb.md](usb.md#start-of-the-driver) | `inferred` from the 1.50 drivers |
 | 8 and 9 | Memory Stick interfaces 0 and 1 | `documented` [3] |
 | 12 | DDR memory controller | `documented` [3] |
 | 16 | USB host | `documented` [3] |

@@ -81,7 +81,7 @@ impl SystemRegisters {
                 stored(0x3C, "the display timer bits", 0x0000_0001),
                 stored(RESET, "the reset bits", 0x0000_3FFC),
                 stored(BUS_CLOCK, "the bus clock bits", 0x0007_FFFF),
-                stored(0x54, "the device clock 1 bits", 0x0001_1307),
+                stored(0x54, "the device clock 1 bits", 0x0001_1397),
                 stored(0x58, "the device clock 2 bits", 0x01EF_FFFF),
                 stored(0x5C, "the storage clock bits", 0x0000_003F),
                 stored(0x60, "the clock select bits", 0x0077_7777),

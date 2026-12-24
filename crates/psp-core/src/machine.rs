@@ -119,7 +119,7 @@ impl Machine {
     fn attach_devices(&mut self, keys: Keys, graphics_engine: GraphicsEngine) {
         let bus = &mut self.bus;
         let protection = Box::new(MemoryProtection::default());
-        bus.attach(PhysAddr(0x1C00_0000), 0x48, protection);
+        bus.attach(PhysAddr(0x1C00_0000), 0x54, protection);
         let registers = Box::new(self.system_registers.clone());
         bus.attach(PhysAddr(0x1C10_0000), 0x100, registers);
         bus.attach(PhysAddr(0x1C20_0000), 8, Box::new(ClockRatio::default()));

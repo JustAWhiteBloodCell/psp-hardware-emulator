@@ -20,6 +20,7 @@ The project is new. It has a CPU and the first devices. It runs the first part o
 - [docs/hardware/gpio.md](docs/hardware/gpio.md): the general pins
 - [docs/hardware/syscon.md](docs/hardware/syscon.md): the system controller and its serial port
 - [docs/hardware/memory-controller.md](docs/hardware/memory-controller.md): how the main memory starts
+- [docs/hardware/usb.md](docs/hardware/usb.md): the USB connection
 - [docs/hardware/memory-protection.md](docs/hardware/memory-protection.md): the access permissions for memory and devices
 - [docs/hardware/memory-stick.md](docs/hardware/memory-stick.md): the controller of the Memory Stick, with no stick
 - [docs/hardware/umd.md](docs/hardware/umd.md): the controller of the UMD drive

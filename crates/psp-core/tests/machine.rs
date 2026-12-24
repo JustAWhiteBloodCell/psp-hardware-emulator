@@ -77,7 +77,7 @@ fn run(machine: &mut Machine, steps: usize) {
 fn each_device_has_its_address() {
     let mut machine = machine(&[]);
     let registers = [
-        0x1C00_0000, // memory protection
+        0x1C00_0050, // memory protection
         0x1C10_0040, // system registers
         0x1C20_0004, // clock ratio
         0x1C30_0008, // interrupt controller
