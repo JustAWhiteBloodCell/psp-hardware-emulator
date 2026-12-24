@@ -1,7 +1,9 @@
 //! Textures and their palette.
 
 use super::{PALETTE_SIZE, State};
-use crate::{address::PhysAddr, graphics_engine::command, screen::PixelFormat};
+use crate::{
+    address::PhysAddr, fault::Fault, graphics_engine::command, memory::Memory, screen::PixelFormat,
+};
 
 /// One size of the texture. All numbers are in pixels.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -105,6 +107,18 @@ impl State {
             scale: self.floats::<2>(command::TEXTURE_SCALE).into(),
             offset: self.floats::<2>(command::TEXTURE_OFFSET).into(),
         }
+    }
+
+    /// Loads blocks of 32 bytes. The other bytes keep their values.
+    pub(in crate::graphics_engine) fn load_palette(
+        &mut self,
+        blocks: u32,
+        memory: &Memory,
+    ) -> Result<(), Fault> {
+        let size = PALETTE_SIZE.min(blocks as usize * 32);
+        let bytes = memory.slice(self.palette().address, size)?;
+        self.palette[..size].copy_from_slice(bytes);
+        Ok(())
     }
 
     /// The colors that the last loads copied from the memory.

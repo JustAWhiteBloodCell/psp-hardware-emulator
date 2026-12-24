@@ -237,7 +237,7 @@ The color buffer and the depth buffer are always in the graphics memory. The GE 
 
 ### Copy
 
-A copy moves the lines from top to bottom. `documented` [5] Source [5] writes that a stride of more than 1024 operates as 0, and that a copy continues at the start of the graphics memory after its end.
+A copy moves the lines from top to bottom. `documented` [5] In source [5], a stride of more than 1024 operates as 0. After the end of the graphics memory, the copy continues at its start.
 
 ### Blending
 
@@ -280,7 +280,7 @@ The operations are keep, zero, replace, invert, increment and decrement, from 0 
 | `0xC1` | Lights of the environment | Bits 0 and 1. Bits 8 and 9 |
 | `0xC2` | Mode | Bit 0: swizzled. Bit 8: one palette for each level. Bits 16 to 18: last level |
 | `0xC3` | Format | See the next list |
-| `0xC4` | Load the palette | Bits 0 to 5: number of 32-byte blocks |
+| `0xC4` | Load the palette | Bits 0 to 5: number of 32-byte blocks. The palette has 1024 bytes, and a load stops at its end |
 | `0xC5` | Palette format | Bits 0 and 1: format. Bits 2 to 6: shift. Bits 8 to 15: mask. Bits 16 to 20: start, divided by 16 |
 | `0xC6` | Filter | Bits 0 to 2: for a smaller picture. Bit 8: for a larger picture |
 | `0xC7` | Clamp | Bit 0: U. Bit 8: V |
@@ -299,13 +299,13 @@ The modules are in `crates/psp-core/src/graphics_engine`.
 
 - `mod.rs` has the registers and the interrupt.
 - `list.rs` runs the lists.
-- `state` keeps the last command of each number. Its functions give the values of each command to a renderer. It does not draw.
+- `state` keeps the last command of each number, the matrices and the palette. Its functions give the values of each command to a renderer. It does not draw.
 - `vertices.rs` decodes the vertices. It knows only through mode, with or without indices of 8 or 16 bits.
 - `vertex_layout.rs` finds the parts of a vertex.
 - `copy.rs` copies rectangles. It does not use the renderer.
 - `drawing.rs` gives the work to the renderer. See [Renderer](#renderer).
 
-These commands stop the machine: `0x05` to `0x07`, `0xC4` and `0xF7`. Command `0x04` also stops it if there is no renderer. Commands `0x04`, `0x07` and `0xC4` continue if their number of items is 0, because there is nothing to do.
+These commands stop the machine: `0x05` to `0x07` and `0xF7`. Command `0x04` also stops it if there is no renderer. Commands `0x04`, `0x07` and `0xC4` continue if their number of items is 0, because there is nothing to do.
 
 - A list takes no time. It runs to its end or to the stall address during the write to the register. This is a `guess`.
 - A signal or finish command sets its cause immediately. This is a `guess`.
@@ -320,6 +320,7 @@ These commands stop the machine: `0x05` to `0x07`, `0xC4` and `0xF7`. Command `0
 - A vertex without a color has the ambient color of the material. This is a `guess`.
 - A draw with a texture but without texture coordinates is a fault, because we do not know the result. In clear mode, the texture has no effect.
 - A vertex address must be a multiple of the largest element of the vertex. A different address is a fault.
+- The palette is 0 at the start. This is a `guess`. A palette address outside the memory is a fault.
 - These copies are faults: a stride of more than 1024, an area outside the memory, and a line that changes pixels of its own source before it reads them.
 - The commands of one vertex (`0xF0` to `0xF9`) have no functions in the state yet.
 
@@ -328,7 +329,7 @@ These commands stop the machine: `0x05` to `0x07`, `0xC4` and `0xF7`. Command `0
 `renderer.rs` has the trait `Renderer`. A renderer draws with the state, and it does not read commands. The machine has no renderer yet. The tests use one that only keeps a record of its calls.
 
 - `draw` receives a primitive, its decoded vertices, the state and the memory. The renderer reads the buffers and textures from the memory.
-- `write_back` writes the changed buffers to the memory. The engine calls it when a list ends or stalls, and before a copy, if there was a draw.
+- `write_back` writes the changed buffers to the memory. The engine calls it when a list ends or stalls, and before a copy or a palette load, if there was a draw.
 - The CPU can change the memory after `write_back`. Thus the renderer must read the buffers again at the next draw.
 
 The CPU does not run during a list. Thus the CPU and the scanout always see complete pixels in the memory.

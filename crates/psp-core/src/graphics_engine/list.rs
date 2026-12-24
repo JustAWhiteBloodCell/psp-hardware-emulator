@@ -130,7 +130,7 @@ impl List {
     fn work(
         &mut self,
         command: Command,
-        state: &State,
+        state: &mut State,
         drawing: &mut Drawing,
         memory: &mut Memory,
     ) -> Result<(), Fault> {
@@ -143,6 +143,10 @@ impl List {
             command::START_COPY => {
                 drawing.write_back(memory)?;
                 copy::run(command, &state.copy(), memory)?;
+            }
+            command::LOAD_PALETTE => {
+                drawing.write_back(memory)?;
+                state.load_palette(command.count(), memory)?;
             }
             _ => return Err(refuse(command)),
         }
@@ -186,7 +190,6 @@ fn refuse(command: Command) -> Fault {
     let what = match command.number() {
         command::DRAW_BEZIER | command::DRAW_SPLINE | command::DRAW_VERTEX => "the draw command",
         command::TEST_BOX => "the box command",
-        command::LOAD_PALETTE => "the palette command",
         _ => "the unknown command",
     };
     unsupported(what, command.0)
