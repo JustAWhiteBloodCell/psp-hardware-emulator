@@ -9,6 +9,7 @@ const LIGHTING: u32 = 0x17;
 const BONE: u32 = 0x2A;
 const DIVISIONS: u32 = 0x36;
 const FRONT_FACE: u32 = 0x38;
+const TEXTURE_MODE: u32 = 0xC0;
 const TEXTURE: u32 = 3;
 const COLOR: u32 = 7 << 2;
 const WEIGHT: u32 = 3 << 9;
@@ -213,6 +214,19 @@ fn light_uses_the_normal_of_the_surface() {
     let lit = commands.number(LIGHTING, 1);
     assert_eq!(normal(&lit), [0.0, -1.0, 0.0]);
     assert_eq!(normal(&lit.number(FRONT_FACE, 1)), [0.0, 1.0, 0.0]);
+}
+
+#[test]
+fn an_environment_texture_uses_the_normal_of_the_surface_without_light() {
+    let point = |u: f32, v: f32| Vertex {
+        position: [u, 0.0, v],
+        ..Vertex::default()
+    };
+    for (mode, expected) in [(0, [0.0, 0.0, 1.0]), (2, [0.0, -1.0, 0.0])] {
+        let commands = divided(1, 1).number(TEXTURE_MODE, mode);
+        let triangles = triangles(&bezier((4, 4)), point, &commands);
+        assert_eq!(triangles[0][0].normal, expected, "mode {mode}");
+    }
 }
 
 #[test]

@@ -3,6 +3,7 @@
 use super::{
     Vertex, bones,
     curve::{Sample, curve},
+    texture::ENVIRONMENT,
     vector::{add_scaled, cross, normalize},
 };
 use psp_core::graphics_engine::{
@@ -65,7 +66,9 @@ impl Points<'_> {
             v_weights,
         };
         let on_surface = sum(u.weights, v.weights);
-        let has_normal = kind.normal != 0 || self.state.is_lighting_on();
+        let has_normal = kind.normal != 0
+            || self.state.is_lighting_on()
+            || self.state.texture_mapping().mode == ENVIRONMENT;
         Vertex {
             position: on_surface.of(|point| point.position),
             normal: if has_normal {

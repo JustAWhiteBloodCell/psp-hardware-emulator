@@ -4,7 +4,7 @@ use super::{Vertex, vector};
 use psp_core::graphics_engine::state::State;
 
 const MATRIX: u32 = 1;
-const ENVIRONMENT: u32 = 2;
+pub const ENVIRONMENT: u32 = 2;
 
 /// S, T and Q. The normal is in world coordinates.
 pub fn coordinates(vertex: &Vertex, world_normal: [f32; 3], state: &State) -> [f32; 3] {
