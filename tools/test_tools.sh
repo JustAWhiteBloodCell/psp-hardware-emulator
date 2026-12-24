@@ -118,5 +118,30 @@ rm "$wt/fix-nand-ecc/firmware/keys.txt"
 expect 0 "wt: removes merged work" tools/wt.sh done fix/nand-ecc
 expect 1 "wt: removes the merged branch" git show-ref --verify -q refs/heads/fix/nand-ecc
 
+# shaders, with an invented compiler
+shaders=$tmp/shaders
+mkdir -p "$shaders" "$tmp/bin"
+printf '#!/bin/sh
+shift
+cat "$3" >"$2"
+' >"$tmp/bin/glslc"
+chmod +x "$tmp/bin/glslc"
+build() { PATH="$tmp/bin:$PATH" "$here/shaders.sh" build "$shaders"; }
+check() { "$here/shaders.sh" check "$shaders"; }
+expect 1 "shaders: an empty folder is not a pass" check
+echo one >"$shaders/a.vert"
+expect 1 "shaders: finds a source without a result" check
+expect 0 "shaders: compiles" build
+expect 0 "shaders: writes the result" test -f "$shaders/a.vert.spv"
+expect 0 "shaders: accepts new results" check
+echo two >"$shaders/a.vert"
+expect 1 "shaders: finds an old result" check
+expect 0 "shaders: compiles again" build
+echo bad >"$shaders/a.vert.spv"
+expect 1 "shaders: finds a changed result" check
+expect 0 "shaders: compiles after a change" build
+echo one >"$shaders/b.frag"
+expect 1 "shaders: finds a new source" check
+
 complete=1
 exit "$failed"
