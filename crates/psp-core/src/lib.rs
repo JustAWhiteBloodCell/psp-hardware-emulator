@@ -12,6 +12,7 @@ pub mod graphics_memory;
 pub mod kirk;
 pub mod lcd_controller;
 pub mod memory;
+pub mod memory_controller;
 pub mod nand;
 pub mod scanout;
 pub mod screen;
