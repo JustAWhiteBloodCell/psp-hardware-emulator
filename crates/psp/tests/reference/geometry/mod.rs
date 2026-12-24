@@ -13,6 +13,7 @@ mod curve;
 mod fog;
 mod light;
 mod matrix;
+mod number;
 mod screen;
 mod surface;
 mod texture;

@@ -1,6 +1,7 @@
 //! Sums of products with the precision of the GE.
 //! See docs/hardware/graphics-engine.md#precision-of-the-matrices
 
+use super::number::{exponent, shorten};
 use psp_core::graphics_engine::state::State;
 
 type Matrix4 = [f32; 16];
@@ -55,17 +56,4 @@ fn sum(first: [f32; 4], second: [f32; 4]) -> f32 {
 /// The value of the last bit of a product. A zero has none.
 fn last_bit(first: f32, second: f32) -> Option<f64> {
     Some(2.0_f64.powi(exponent(first)? + exponent(second)? - 15))
-}
-
-fn exponent(number: f32) -> Option<i32> {
-    let bits = (number.to_bits() >> 23 & 0xFF) as i32;
-    (bits != 0).then_some(bits - 127)
-}
-
-/// The GE has numbers with 16 bits, and none below 2^-126.
-fn shorten(number: f32) -> f32 {
-    if exponent(number).is_none() {
-        return 0.0;
-    }
-    f32::from_bits(number.to_bits() & 0xFFFF_FF00)
 }

@@ -4,6 +4,7 @@
 // See docs/hardware/graphics-engine.md#transformation
 
 #include "geometry.glsl"
+#include "numbers.glsl"
 
 layout(std430, set = 0, binding = 0) readonly buffer Points {
     Point points[];
@@ -55,20 +56,8 @@ float sum_products(ivec4 first, ivec4 second) {
     terms = mix(terms, ivec4(0), are_zero);
     terms = mix(terms, -terms, lessThan(first ^ second, ivec4(0)));
     int sum = terms.x + terms.y + terms.z + terms.w;
-    if (sum == 0) {
-        return 0.0;
-    }
-    uint digits = uint(abs(sum));
-    int first_bit = findMSB(digits);
     // Each exponent has an offset of 127, and a term has 15 bits after its first bit.
-    exponent += first_bit - 127 - 15;
-    if (exponent <= 0) {
-        return 0.0;
-    }
-    int bits = int(digits << (31 - first_bit) >> 16) & 0x7FFF;
-    // The largest exponent is infinity.
-    bits = exponent >= 0xFF ? 0xFF << 23 : exponent << 23 | bits << 8;
-    return intBitsToFloat(sum < 0 ? bits | 1 << 31 : bits);
+    return shorten(to_number(sum, exponent - 2 * 127 - 15));
 }
 
 vec4 clip_position(vec3 position) {
