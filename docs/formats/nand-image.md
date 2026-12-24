@@ -61,7 +61,7 @@ python3 -I tools/ipl_image.py IPL_BLOCKS firmware/nand/NAME.bin
 
 ## Full image
 
-This image has the IPL, the partition table and the files of `flash0`. `flash1` is empty. The ID storage is also empty, but you can [add one](#id-storage-input).
+This image has the IPL, the partition table and the files of `flash0`. `flash1` is formatted, but it has no files. The ID storage is also empty, but you can [add one](#id-storage-input).
 
 ```bash
 python3 -I tools/nand_image.py IPL_BLOCKS FLASH0_FOLDER firmware/nand/NAME.bin
@@ -75,12 +75,13 @@ python3 -I tools/nand_image.py IPL_BLOCKS FLASH0_FOLDER firmware/nand/NAME.bin
 | Extended boot record of `flash0` | `0x002` | 1 |
 | `flash0`, FAT12 | `0x003` | `0x5FF` |
 | Extended boot record of `flash1` | `0x602` | 1 |
-| `flash1`, not formatted | `0x603` | `0xFF` |
+| `flash1`, FAT12 with no files | `0x603` | `0xFF` |
 
 We selected these values, because we have no dump:
 
 - The first blocks agree with the [partition table](#partition-table) of a console. The sizes leave one block for each extended boot record. This is a `guess`. With a third record at `0x702`, 125 blocks remain. That is 1.95 MiB, which agrees with the space for `flash2` and `flash3`.
 - The image has no `flash2` and no `flash3`.
+- `flash1` has the same [FAT parameters](#fat-parameters) as `flash0`. The updater does not format `flash1`, so a new console probably has a formatted one. This is a `guess`. The firmware [cannot repair](#repair-of-flash1) a `flash1` with no format.
 - Both partitions have type 1. This is a `guess`.
 - All 1920 logical blocks have a number in the spare data, also the empty ones. If a number is absent, the IPL [writes a block](#start-of-the-flash-driver).
 - Spare bytes 8 to 11 are `0xFF`. This is a `guess`.
@@ -162,7 +163,22 @@ The FAT code in the IPL finds a file in two steps. `inferred` from the 1.50 IPL
 
 Thus `interruptman.prx` needs a long name. The tool writes a long name for each name that is not an upper-case short name.
 
-`vshmain.prx` contains a function that formats `flash1`. It starts the format module with `lflash0:0,1`, and then it makes the folders `dic`, `registry`, `registry/system`, `vsh` and `vsh/theme`. We do not know what starts this function. `inferred` from `vshmain.prx` 1.50
+`vshmain.prx` contains a function that formats `flash1`. It starts the format module with `lflash0:0,1`, and then it makes the folders `dic`, `registry`, `vsh` and `vsh/theme`. The next section tells what starts it. `inferred` from `vshmain.prx` 1.50
+
+### Repair of flash1
+
+If `vshmain.prx` cannot read the registry, it shows the message "Setting information is corrupted". The circle button sets a parameter and starts the system again. `vshmain.prx` then repairs `flash1`, and starts the system one more time. It also does the repair if START, SELECT, TRIANGLE and SQUARE are pressed at its start. All facts of this section are `inferred` from `vshmain.prx` 1.50 and from runs of the emulator.
+
+1. It removes the registry in `flash1:/registry/system`.
+2. It removes `flash1:/dic/atokl0.dat`. The error `0x80010002` (no file) is permitted. Each other error stops the repair.
+3. It removes the assignment of `flash0:` and `flash1:`, and starts the format module from `flash0:`.
+4. It assigns the two names again, and makes the folders.
+
+If `flash1` has no format, step 2 gives the error `0x80020321` (no device). The repair then stops and writes nothing, and the message comes again after each start.
+
+In our run with a formatted `flash1`, step 3 did not format it. The load of the module gave `0x80020321`, because `flash0:` had no assignment. `vshmain.prx` ignores this error, and step 4 was successful. We do not know if a console does the same.
+
+After the repair, `vshmain.prx` makes a new registry and shows "Initial Setup".
 
 ### ECC
 
@@ -252,12 +268,12 @@ This data is different in each console. Examples are the MAC address, the region
 ## Other data of the console
 
 - **Fuse ID.** The driver of the ID storage reads it. The PSP-1000 driver then does not use it for the pages.
-- **Registry.** `registry.prx` keeps the system settings in `flash1`. We do not know if it makes a new registry when `flash1` is empty.
+- **Registry.** `registry.prx` keeps the system settings in `flash1`. `vshmain.prx` makes a new one after the [repair](#repair-of-flash1).
 
 ## Open questions
 
 - Which modules stop the start sequence if the ID storage is empty? Start 1.50 in the emulator, and log each leaf number and result.
-- Does the firmware make a new registry and format `flash1` if it is empty? The same test answers this.
+- Does a console format `flash1` during the repair? Put an unknown file in `flash1`, start the repair and look for the file.
 - What are the sizes of all partitions, and their types? A dump answers this.
 - What is the algorithm of the page ECC? A dump with spare data can answer this. We need it only if the emulated controller examines the ECC.
 

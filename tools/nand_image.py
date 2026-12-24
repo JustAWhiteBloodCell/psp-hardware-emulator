@@ -48,7 +48,7 @@ def table(*records):
 
 
 def make_area(files):
-    """Give the logical blocks. flash1 stays empty."""
+    """Give the logical blocks. flash1 has a FAT, but no files."""
     area = bytearray(EMPTY * (AREA_BLOCKS * BLOCK))
 
     def put(block, content):
@@ -58,8 +58,8 @@ def make_area(files):
     put(0, table((EXTENDED, first, AREA_BLOCKS - first)))
     put(first, table((FAT12, 1, size0), (EXTENDED, second - first, 1 + size1)))
     put(second, table((FAT12, 1, size1)))
-    start = first + 1
-    put(start, make_volume(files, size0 * PAGES_PER_BLOCK, start * PAGES_PER_BLOCK))
+    for start, size, contents in ((first + 1, size0, files), (second + 1, size1, {})):
+        put(start, make_volume(contents, size * PAGES_PER_BLOCK, start * PAGES_PER_BLOCK))
     return area
 
 

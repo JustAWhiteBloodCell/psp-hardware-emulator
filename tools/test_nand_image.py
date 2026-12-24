@@ -73,11 +73,17 @@ class ImageTest(unittest.TestCase):
         self.assertEqual(partition(second, 0), (1, 32, 0xFF * 32))
         self.assertEqual(partition(second, 1), (0, 0, 0))
 
-    def test_flash0_is_a_fat_partition_and_flash1_is_empty(self):
-        boot = sector(self.image, 3 * 32)
-        self.assertEqual(boot[54:62], b"FAT12   ")
-        self.assertEqual(struct.unpack_from("<I", boot, 28), (3 * 32,))
-        self.assertEqual(sector(self.image, 0x603 * 32), b"\xff" * 512)
+    def test_flash0_and_flash1_are_fat_partitions(self):
+        for start, sectors in ((3 * 32, 0x5FF * 32), (0x603 * 32, 0xFF * 32)):
+            boot = sector(self.image, start)
+            self.assertEqual(boot[54:62], b"FAT12   ")
+            self.assertEqual(struct.unpack_from("<I", boot, 28), (start,))
+            self.assertEqual(struct.unpack_from("<H", boot, 19), (sectors,))
+
+    def test_flash1_has_no_files(self):
+        area = tool.read_area(self.image)
+        first, size = tool.partitions(area)[1]
+        self.assertEqual(tool.read_volume(area[first * 512:(first + size) * 512]), {})
 
 
 class ReadTest(unittest.TestCase):
