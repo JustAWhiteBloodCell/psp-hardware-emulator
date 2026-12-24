@@ -4,6 +4,7 @@ mod buffer;
 mod error;
 mod image;
 mod stencil;
+mod transfer;
 
 pub use buffer::vertex_buffer;
 pub use error::Error;

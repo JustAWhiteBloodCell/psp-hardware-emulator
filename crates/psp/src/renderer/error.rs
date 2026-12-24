@@ -24,6 +24,25 @@ impl From<Fault> for Error {
     }
 }
 
+impl From<sdl3::Error> for Error {
+    fn from(error: sdl3::Error) -> Self {
+        Self::Gpu(error.into())
+    }
+}
+
+/// A fault has no text from SDL, so the program shows it here.
+impl From<Error> for Fault {
+    fn from(error: Error) -> Self {
+        match error {
+            Error::Memory(fault) => fault,
+            Error::Gpu(error) => {
+                eprintln!("{error}");
+                Self::Renderer
+            }
+        }
+    }
+}
+
 impl From<gpu::Error> for Error {
     fn from(error: gpu::Error) -> Self {
         Self::Gpu(error)

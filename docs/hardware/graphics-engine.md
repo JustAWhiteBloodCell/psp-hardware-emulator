@@ -239,6 +239,23 @@ The color buffer and the depth buffer are always in the graphics memory. The GE 
 
 A copy moves the lines from top to bottom. `documented` [5] In source [5], a stride of more than 1024 operates as 0. After the end of the graphics memory, the copy continues at its start.
 
+### Shapes
+
+These facts are `documented` [5]. We examined only through mode.
+
+- The GE draws a pixel if its center is in the shape. Thus the right and bottom sides of a rectangle are not in it. Source [5] is not sure about the exact location of the center.
+- The drawing area starts at the scissor start. It ends at the smaller value of the scissor end and the region end, for X and for Y. The end is the last pixel in the area.
+- Without smooth shading, a triangle has the color of its last vertex.
+- A rectangle has the color and the depth of its second corner, also with smooth shading.
+- Culling order 0 does not draw the triangles that are clockwise on the screen. Order 1 does not draw the other ones. [6] agrees with this.
+- All triangles of a strip or a fan have the direction of the first one.
+- Culling has no effect on rectangles and in clear mode.
+- A draw changes alpha in the color buffer only with the stencil test or in clear mode.
+
+### Clear mode
+
+Bits 8, 9 and 10 of command `0xD3` select color, alpha and depth. Clear mode ignores the texture, the tests, blending, fog and the logic operation. Dithering and the write masks stay active. `documented` [5]
+
 ### Blending
 
 | Bits | Function in [5] and [6] | Function in [4] |
@@ -327,7 +344,7 @@ These commands stop the machine: `0x05` to `0x07` and `0xF7`. Command `0x04` als
 
 ### Renderer
 
-`renderer.rs` has the trait `Renderer`. A renderer draws with the state, and it does not read commands. The machine has no renderer yet. The tests use one that only keeps a record of its calls.
+`renderer.rs` has the trait `Renderer`. A renderer draws with the state, and it does not read commands. `crates/psp` has a renderer that uses the GPU. See [design.md](../design.md#renderer). The tests of `psp-core` use one that only keeps a record of its calls.
 
 - `draw` receives a primitive, its decoded vertices, the state and the memory. The renderer reads the buffers and textures from the memory.
 - `write_back` writes the changed buffers to the memory. The engine calls it when a list ends or stalls, and before a copy or a palette load, if there was a draw. It also calls it before a draw with a texture that reads a changed buffer.
@@ -345,6 +362,7 @@ The CPU does not run during a list. Thus the CPU and the scanout always see comp
 - **How does a copy move a line onto itself?** Copy a line with known pixels one pixel to the right, and read it.
 - **Which color does a vertex without a color have?** Draw a point in through mode with different colors of the material.
 - **What does a texture do without texture coordinates?** Draw a rectangle with a texture and a vertex type without coordinates.
+- **Where is the center of a pixel?** Draw triangles that move in steps of 1/16 pixel, and read which pixels change.
 - **What does a reset change?** Write the commands and the matrices, reset the GE, and read them.
 - **What is the difference between `0x1D400300` and `0x1D400304`?** Read both with enabled and disabled causes.
 - **Which errors set bit 3 of the causes?** Run a third nested call, a return without a call and an unknown command.
@@ -359,6 +377,6 @@ The CPU does not run during a list. Thus the CPU and the scanout always see comp
 2. The module `ge.prx` of firmware 1.50
 3. uOFW, [`src/kd/ge/ge.c`](https://github.com/uofw/uofw/blob/f7b0623168842f02cddbdbf9437ac0c2380c51c8/src/kd/ge/ge.c) and [`include/common/hardware.h`](https://github.com/uofw/uofw/blob/f7b0623168842f02cddbdbf9437ac0c2380c51c8/include/common/hardware.h). They describe a later firmware
 4. YAPSPD, [chapter 11](http://hitmen.c02.at/files/yapspd/psp_doc/chap11.html), "3D Graphics Processing"
-5. PPSSPP 1.18.1, [`GPU`](https://github.com/hrydgard/ppsspp/tree/v1.18.1/GPU): `GPUState.h`, `ge_constants.h`, `GPUCommon.cpp` and `Software/SoftGpu.cpp`
+5. PPSSPP 1.18.1, [`GPU`](https://github.com/hrydgard/ppsspp/tree/v1.18.1/GPU): `GPUState.h`, `ge_constants.h`, `GPUCommon.cpp` and the files in `Software`
 6. PSPSDK, [`src/gu`](https://github.com/pspdev/pspsdk/tree/master/src/gu)
 7. JPCSP, [`MMIOHandlerGe.java`](https://github.com/jpcsp/jpcsp/blob/master/src/jpcsp/memory/mmio/MMIOHandlerGe.java)

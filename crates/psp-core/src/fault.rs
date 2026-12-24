@@ -18,6 +18,8 @@ pub enum Fault {
         what: &'static str,
         value: u32,
     },
+    /// The GPU of the host did not do its work.
+    Renderer,
     /// A device access that is not 32 bits wide.
     Width(PhysAddr),
 }
@@ -36,6 +38,7 @@ impl fmt::Display for Fault {
                 what,
                 value,
             } => write!(f, "{device} does not support {what} {value:#x}"),
+            Self::Renderer => write!(f, "the renderer stopped after an error of the GPU"),
             Self::Width(at) => write!(f, "device access at {at} is not 32 bits wide"),
         }
     }

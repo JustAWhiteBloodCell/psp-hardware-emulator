@@ -39,7 +39,7 @@ Keep regression tests permanently. If new evidence shows that a test is wrong, c
 | 3 Firmware | Real firmware gets to known milestones | Your files in `firmware/` | Only when a person starts it |
 | 4 Console | The same guest programs on a real PSP | A PSP-1001 | Manually, to answer a hardware question |
 
-Tiers 0, 1 and 2 must pass on a new clone. The computer must have Rust, the SDL3 development files and the software Vulkan driver of Mesa. The tests of `crates/gpu` use this driver without a display, so each computer uses the same type of GPU. See [README.md](../README.md#build). Only tier 0 and the firmware inventory exist now. The other tiers are the design for the Rust phase.
+Tiers 0, 1 and 2 must pass on a new clone. The computer must have Rust, the SDL3 development files and the software Vulkan driver of Mesa. The tests of `crates/gpu` and of the renderer use this driver without a display, so each computer uses the same type of GPU. See [README.md](../README.md#build). Only tier 0 and the firmware inventory exist now. The other tiers are the design for the Rust phase.
 
 ## Calculations on the GPU
 

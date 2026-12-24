@@ -33,6 +33,14 @@ impl Target {
         &self.image
     }
 
+    pub fn buffer(&self) -> ColorBuffer {
+        self.buffer
+    }
+
+    pub fn lines(&self) -> u32 {
+        self.image.texture().height()
+    }
+
     /// Writes the lines back to the memory. A pixel without a change keeps its bits.
     pub fn write(&self, memory: &mut Memory) -> Result<(), Error> {
         let format = self.buffer.format;

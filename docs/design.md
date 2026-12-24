@@ -52,10 +52,19 @@ The VME, sound and video are not in this plan. An instruction or a DMA command f
 
 ## Renderer
 
-The renderer is in `crates/psp/src/renderer`. It is not complete, and the program does not use it yet.
+The renderer is in `crates/psp/src/renderer`. It implements the trait [`Renderer`](hardware/graphics-engine.md#renderer). It is not complete, and the program does not use it yet.
+
+It draws triangles, strips, fans and rectangles in through mode, with colors, culling, the scissor area, the write mask and clear mode. All other states are a fault. Examples are textures, blending, the tests, dithering, points, lines and a clear of the depth.
 
 - `target.rs` reads a color buffer from the memory into an image, and writes it back. The image has 8 bits for each color. A pixel that no draw changed gets its exact bits back. A drawn pixel loses the low bits that its format does not have.
-- The image has the width of the stride, because a line of the buffer has this length in the memory.
+- The image has the width of the stride, because a line of the buffer has this length in the memory. Its height comes from the drawing area.
+- The renderer has one color buffer at a time. If a draw needs a different address, format or stride, or more lines, it writes the old one back and reads again.
+- `switches.rs` reads the state and finds the parts that the renderer does not know.
+- `shapes.rs` changes each primitive into triangles. It also gives them the color for flat shading, because GPUs use different vertices for it.
+- `pipeline.rs` keeps one GPU pipeline for each set of write masks and culling.
+- The viewport always has 1024 x 1024 pixels. Thus the positions of the PSP have no rounding errors, and the scissor area limits the pixels.
+
+Each draw has its own command buffer, and the end of each list waits for the GPU. This is slow, but simple. Measure it before you change it. Only `mod.rs` and `target.rs` know when the pixels move, so a faster version can keep the buffers on the GPU.
 
 ## Decisions
 

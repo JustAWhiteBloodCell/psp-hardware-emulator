@@ -1,0 +1,115 @@
+//! The programs and fixed settings of the GPU for a draw.
+
+use super::{Error, shapes};
+use sdl3::{
+    gpu::{
+        ColorComponentFlags, ColorTargetBlendState, ColorTargetDescription, CullMode, Device,
+        FrontFace, GraphicsPipeline, GraphicsPipelineTargetInfo, PrimitiveType, RasterizerState,
+        Shader, ShaderFormat, ShaderStage, TextureFormat, VertexInputState,
+    },
+    sys::gpu::SDL_GPUColorComponentFlags,
+};
+use std::collections::HashMap;
+
+/// The settings that need a different pipeline.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Key {
+    /// Red, green, blue and alpha.
+    pub writes: [bool; 4],
+    pub culling: Option<Direction>,
+}
+
+/// The direction of the corners on the screen.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Direction {
+    Clockwise,
+    CounterClockwise,
+}
+
+pub struct Pipelines {
+    vertex: Shader,
+    fragment: Shader,
+    made: HashMap<Key, GraphicsPipeline>,
+}
+
+impl Pipelines {
+    pub fn new(device: &Device) -> Result<Self, Error> {
+        let vertex = include_bytes!("../../shaders/shape.vert.spv");
+        let fragment = include_bytes!("../../shaders/shape.frag.spv");
+        Ok(Self {
+            vertex: shader(device, vertex, ShaderStage::Vertex)?,
+            fragment: shader(device, fragment, ShaderStage::Fragment)?,
+            made: HashMap::new(),
+        })
+    }
+
+    /// Makes the pipeline at its first use.
+    pub fn get(&mut self, device: &Device, key: Key) -> Result<GraphicsPipeline, Error> {
+        if let Some(pipeline) = self.made.get(&key) {
+            return Ok(pipeline.clone());
+        }
+        let pipeline = self.make(device, key)?;
+        self.made.insert(key, pipeline.clone());
+        Ok(pipeline)
+    }
+
+    fn make(&self, device: &Device, key: Key) -> Result<GraphicsPipeline, Error> {
+        let target = ColorTargetDescription::new()
+            .with_format(TextureFormat::R8g8b8a8Unorm)
+            .with_blend_state(
+                ColorTargetBlendState::new()
+                    .with_enable_color_write_mask(true)
+                    .with_color_write_mask(components(key.writes)),
+            );
+        let pipeline = device
+            .create_graphics_pipeline()
+            .with_vertex_shader(&self.vertex)
+            .with_fragment_shader(&self.fragment)
+            .with_primitive_type(PrimitiveType::TriangleList)
+            .with_vertex_input_state(
+                VertexInputState::new()
+                    .with_vertex_buffer_descriptions(&[shapes::vertex_buffer()])
+                    .with_vertex_attributes(&shapes::vertex_attributes()),
+            )
+            .with_rasterizer_state(
+                RasterizerState::new()
+                    .with_front_face(FrontFace::Clockwise)
+                    .with_cull_mode(cull_mode(key.culling)),
+            )
+            .with_target_info(
+                GraphicsPipelineTargetInfo::new().with_color_target_descriptions(&[target]),
+            )
+            .build()?;
+        Ok(pipeline)
+    }
+}
+
+fn shader(device: &Device, code: &[u8], stage: ShaderStage) -> Result<Shader, Error> {
+    let shader = device
+        .create_shader()
+        .with_code(ShaderFormat::SPIRV, code, stage)
+        .with_entrypoint(c"main")
+        .build()?;
+    Ok(shader)
+}
+
+fn components(writes: [bool; 4]) -> ColorComponentFlags {
+    let all = [
+        ColorComponentFlags::R,
+        ColorComponentFlags::G,
+        ColorComponentFlags::B,
+        ColorComponentFlags::A,
+    ];
+    let none = ColorComponentFlags(SDL_GPUColorComponentFlags(0));
+    let selected = all.into_iter().zip(writes).filter(|(_, write)| *write);
+    selected.fold(none, |flags, (flag, _)| flags | flag)
+}
+
+/// The front of a triangle is clockwise.
+fn cull_mode(culling: Option<Direction>) -> CullMode {
+    match culling {
+        None => CullMode::None,
+        Some(Direction::Clockwise) => CullMode::Front,
+        Some(Direction::CounterClockwise) => CullMode::Back,
+    }
+}
