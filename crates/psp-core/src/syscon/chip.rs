@@ -25,6 +25,8 @@ pub struct Syscon {
     pub version: u32,
     /// The year, month, day, hour and minute as digits.
     pub build_time: [u8; 12],
+    /// Memory that keeps its contents while the console is off.
+    pub scratchpad: [u8; 32],
 }
 
 impl Syscon {

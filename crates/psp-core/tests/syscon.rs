@@ -37,6 +37,7 @@ impl Machine {
         let chip = Syscon {
             version: 0x1234_5678,
             build_time: *b"200102030405",
+            scratchpad: std::array::from_fn(|index| index as u8),
         };
         syscon::attach(chip, Gpio::new(0), &mut bus);
         let mut machine = Self(bus);
@@ -147,6 +148,65 @@ fn a_cold_start_has_no_power_state_and_no_resume() {
 fn syscon_accepts_a_voltage_and_sends_no_data() {
     let mut machine = Machine::new();
     assert_eq!(machine.exchange(&[0x42, 5, 1, 0, 0x0B]), answer(&[]));
+}
+
+#[test]
+fn syscon_reads_1_2_4_or_8_bytes_of_its_scratchpad() {
+    let mut machine = Machine::new();
+    for (selection, data) in [
+        (0x7C, &[31][..]),
+        (0x09, &[2, 3]),
+        (0x22, &[8, 9, 10, 11]),
+        (0x43, &[16, 17, 18, 19, 20, 21, 22, 23]),
+    ] {
+        let received = machine.exchange(&[0x24, 3, selection]);
+        assert_eq!(received, answer(data), "{selection:#x}");
+    }
+}
+
+#[test]
+fn a_read_after_the_end_of_the_scratchpad_is_a_fault() {
+    for selection in [0x7D, 0x80] {
+        let fault = Machine::new().request_fault(&with_checksum(&[0x24, 3, selection]));
+        let expected = unsupported("a scratchpad read with the selection", selection.into());
+        assert_eq!(fault, expected);
+    }
+}
+
+#[test]
+fn syscon_accepts_the_switches_that_have_no_effect() {
+    let mut machine = Machine::new();
+    for (command, value) in [
+        (0x33, 0x00),
+        (0x47, 0x50),
+        (0x47, 0x90),
+        (0x4B, 0x01),
+        (0x32, 0x02),
+        (0x32, 0x82),
+        (0x34, 0x00),
+    ] {
+        let received = machine.exchange(&[command, 3, value]);
+        assert_eq!(received, answer(&[]), "{command:#x} {value:#x}");
+    }
+}
+
+#[test]
+fn an_unknown_switch_value_is_a_fault() {
+    for (command, value) in [(0x33, 0x04), (0x47, 0x01), (0x4B, 2), (0x32, 1), (0x34, 2)] {
+        let fault = Machine::new().request_fault(&with_checksum(&[command, 3, value]));
+        let expected = unsupported(
+            "the switch command and value",
+            u32::from_be_bytes([0, 0, command, value]),
+        );
+        assert_eq!(fault, expected);
+    }
+}
+
+#[test]
+fn the_temperature_and_the_power_supply_status_are_zero() {
+    let mut machine = Machine::new();
+    assert_eq!(machine.exchange(&[0x05, 2]), answer(&[0; 2]));
+    assert_eq!(machine.exchange(&[0x0B, 2]), answer(&[0]));
 }
 
 #[test]
