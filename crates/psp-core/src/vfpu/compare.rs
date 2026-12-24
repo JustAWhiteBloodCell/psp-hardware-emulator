@@ -51,12 +51,16 @@ impl Vfpu {
     ) -> Result<(), Unknown> {
         const IF_FALSE: u32 = 1 << 19;
         const EACH_LANE: u32 = 6;
-        if (prefixes.t, prefixes.d) != (Source::NO_EFFECT, Destination::NO_EFFECT) {
+        let size = Size::of(instruction);
+        let changes_result =
+            (prefixes.t, prefixes.d) != (Source::NO_EFFECT, Destination::NO_EFFECT);
+        if changes_result && size != Size::Quad {
             return Err(Unknown);
         }
-        let size = Size::of(instruction);
+        let d = Vector::new(instruction, size);
         let s = self.read(Vector::new(instruction >> 8, size));
         let s = prefixes.s.apply(s, size)?;
+        let old = prefixes.t.apply(self.read(d), size)?;
         let selector = instruction >> 16 & 7;
         let wanted = instruction & IF_FALSE == 0;
         let results = std::array::from_fn(|lane| {
@@ -65,9 +69,10 @@ impl Vfpu {
             } else {
                 selector
             };
-            (self.control.condition(bit) == wanted).then_some(s[lane])
+            let is_moved = self.control.condition(bit) == wanted;
+            if is_moved { s[lane] } else { old[lane] }
         });
-        self.write(Vector::new(instruction, size), results);
+        self.write(d, prefixes.d.apply(results));
         Ok(())
     }
 

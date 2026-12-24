@@ -5,7 +5,7 @@ mod vfpu_program;
 use psp_core::vfpu::{Action, Vfpu};
 use vfpu_program::{
     CONDITION, CONSUMED, INFINITY, NAN, OLD, ONE, PAIR, QUAD, SIGN, SINGLE, TRIPLE, column,
-    get_control, numbers, one, run, set_column, set_control, stops, two, two_with, vpfxd, vpfxs,
+    get_control, numbers, one, run, set_column, set_control, stops, two, two_with, vpfxs,
 };
 
 const VCMP: u32 = 0x6C00_0000;
@@ -159,14 +159,12 @@ fn vcmov_ignores_bit_20() {
 }
 
 #[test]
-fn vcmov_uses_only_the_prefix_s() {
+fn vcmov_uses_the_prefix_s() {
     // C100[-x, -y, -z, -w], and all condition bits are 1 after a reset
     let mut vfpu = Vfpu::new();
     set_column(&mut vfpu, 1, numbers([1.0, 2.0, 3.0, 4.0]));
     run(&mut vfpu, &[vpfxs(0xF_00E4), VCMOVT | QUAD | 4 << 8]);
     assert_eq!(column(&mut vfpu, 0), numbers([-1.0, -2.0, -3.0, -4.0]));
-    run(&mut vfpu, &[vpfxd(0x55)]);
-    assert!(stops(&mut vfpu, VCMOVT | QUAD | 4 << 8));
 }
 
 /// The branches with these condition bits: `bvf`, `bvt`, `bvfl` and `bvtl`.

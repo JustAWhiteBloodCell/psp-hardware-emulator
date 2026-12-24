@@ -282,7 +282,7 @@ With a NaN, the conditions 1, 2, 3, 6 and 7 are false, and 5 is true. A denormal
 - The numbers 6 and 7 for a branch, and 7 for a move, use a condition that is always 0. `documented` [1]
 - Bit 20 has no effect on `vcmovt` and `vcmovf`. `documented` [1]
 - `vcmp` stops the machine if a prefix selects a lane outside the vector, because we do not know the result.
-- `vcmovt` and `vcmovf` use the prefix S. `documented` [2] A prefix T or D that has an effect stops the machine, because [2] does not say that they use it.
+- `vcmovt` and `vcmovf` use the three prefixes. S changes the operand, and T changes the old values of the result register. Each lane takes one of the two, and then D operates on all lanes. Thus a lane that does not move can also change. `verified` for the size "quad": PSP-1001, VFPU recorder. `documented` [2] for S with all sizes. For a pair or a triple, a prefix T or D that has an effect stops the machine, because we have no recorded result.
 
 ## Exponents
 
@@ -366,7 +366,7 @@ Each question needs a test program on a console. The [VFPU recorder](../../tools
 - Which line, if any, uses the prefixes of `vmmul`, `vmscl`, `vmidt` and `vmmov`? Use a prefix D that prevents the write of one lane.
 - Which steps of `vcrsp` and `vqmul` use the prefixes S and T, and what is their fixed part?
 - Does `vadd` round in all cases as we do? Record the results for operands with a large difference between the exponents.
-- Do `vcmovt` and `vcmovf` use the prefixes T and D?
+- Do `vcmovt` and `vcmovf` of a pair or triple use the prefixes T and D as a quad does?
 - Which bits of a NaN does `vlgb` use? Record a NaN for each bit of the fraction.
 
 ## Sources
