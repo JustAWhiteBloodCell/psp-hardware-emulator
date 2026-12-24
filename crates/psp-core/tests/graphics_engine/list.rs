@@ -148,7 +148,8 @@ fn a_draw_or_copy_command_stops_the_machine() {
         0x0500_0404,
         0x0600_0404,
         0x0700_0008,
-        0xF700_0000,
+        0xF700_0001,
+        0xF700_0700,
     ];
     for command in commands {
         let mut bench = Bench::new();
@@ -166,6 +167,30 @@ fn a_command_that_draws_nothing_does_not_stop_the_machine() {
     let mut bench = Bench::new();
     let list = [0x0403_0000, 0x0700_0000, 0xC400_0000, END];
     bench.run(&list).unwrap();
+}
+
+/// The first list of a program can set all commands to 0.
+#[test]
+fn an_empty_single_vertex_gives_a_warning() {
+    let mut bench = Bench::new();
+    let zeros: Vec<u32> = (0xF0..=0xF9).map(|number| number << 24).collect();
+    bench.run(&[&zeros[..], &zeros, &[END]].concat()).unwrap();
+    let warnings = bench.engine.warnings();
+    let texts: Vec<String> = warnings.iter().map(ToString::to_string).collect();
+    assert_eq!(
+        texts,
+        ["graphics engine: did not draw the single vertex 0xf7000000 (2 times)"]
+    );
+}
+
+#[test]
+fn a_single_vertex_with_a_value_stops_the_machine() {
+    for number in (0xF0..=0xF9).filter(|&number| number != 0xF7) {
+        let mut bench = Bench::new();
+        let fault = bench.run(&[number << 24 | 1, 0xF700_0000, END]);
+        assert!(fault.is_err(), "{number:#x}");
+        assert!(bench.engine.warnings().is_empty());
+    }
 }
 
 #[test]
