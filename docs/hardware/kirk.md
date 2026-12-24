@@ -145,9 +145,9 @@ The drivers in [3], [6] and [7] are from later firmware than our first targets. 
 | `mesg_led` | 1.00 and 1.50 | 1, 7, 11, 14 |
 | `openpsid` | 1.00 and 1.50 | 18 |
 | `chkreg` | 1.50 | 18 |
-| `semawm` | 1.00 or 1.50 | 14 |
-| `chnnlsv` | 1.00 or 1.50 | 4, 5, 7, 8, 14 |
-| `memab` | 1.00 or 1.50 | 4, 7, 11 to 14, 16 to 18 |
+| `semawm` | 1.00 and 1.50 | 14 |
+| `chnnlsv` | 1.00 and 1.50 | 4, 5, 7, 8, 14 |
+| `memab` | 1.00 and 1.50 | 4, 7, 11 to 14, 16 to 18 |
 
 `reboot.prx` also uses KIRK, but we do not know its commands. Log each command during the start to make this list complete.
 
