@@ -15,7 +15,12 @@ const INTERRUPT_ENABLE: u32 = 0x1C;
 const INTERRUPT_STATE: u32 = 0x20;
 const INTERRUPT_CLEAR: u32 = 0x24;
 const INPUT_ENABLE: u32 = 0x40;
+const CAPTURE_PINS: u32 = 0x30;
+const CAPTURE_ENABLE: u32 = 0x34;
 const CAPTURE_STATE: u32 = 0x48;
+
+/// A pin number of 5 bits for each of the four ports.
+const CAPTURE_PIN_BITS: u32 = 0x1F1F_1F1F;
 
 const SYSCON_REQUEST: u32 = 1 << 3;
 const SYSCON_READY: u32 = 1 << 4;
@@ -33,6 +38,7 @@ pub struct Gpio {
     rising_edge: u32,
     interrupt_enable: u32,
     interrupt_state: u32,
+    capture_pins: u32,
     syscon: Option<Rc<RefCell<Port>>>,
 }
 
@@ -47,6 +53,7 @@ impl Gpio {
             rising_edge: 0,
             interrupt_enable: 0,
             interrupt_state: 0,
+            capture_pins: 0,
             syscon: None,
         }
     }
@@ -94,12 +101,13 @@ impl Device for Gpio {
         match offset {
             OUTPUT_ENABLE => Ok(self.output_enable),
             READ => Ok(self.pins()),
-            // We refuse all other values of these two registers.
-            LEVEL_MODE | CAPTURE_STATE => Ok(0),
+            // We refuse all other values of these registers.
+            LEVEL_MODE | CAPTURE_ENABLE | CAPTURE_STATE => Ok(0),
             FALLING_EDGE => Ok(self.falling_edge),
             RISING_EDGE => Ok(self.rising_edge),
             INTERRUPT_ENABLE => Ok(self.interrupt_enable),
             INTERRUPT_STATE => Ok(self.interrupt_state),
+            CAPTURE_PINS => Ok(self.capture_pins),
             INPUT_ENABLE => Ok(self.input_enable),
             _ => Err(unknown_register(offset)),
         }
@@ -111,17 +119,15 @@ impl Device for Gpio {
             SET => self.change_outputs(self.outputs | value, self.output_enable)?,
             CLEAR => self.change_outputs(self.outputs & !value, self.output_enable)?,
             LEVEL_MODE if value == 0 => {}
-            LEVEL_MODE => {
-                return Err(Fault::Unsupported {
-                    device: DEVICE,
-                    what: "the level mode for pins",
-                    value,
-                });
-            }
+            LEVEL_MODE => return Err(unsupported("the level mode for pins", value)),
             FALLING_EDGE => self.falling_edge = value,
             RISING_EDGE => self.rising_edge = value,
             INTERRUPT_ENABLE => self.interrupt_enable = value,
             INTERRUPT_CLEAR => self.interrupt_state &= !value,
+            CAPTURE_PINS if value & !CAPTURE_PIN_BITS == 0 => self.capture_pins = value,
+            CAPTURE_PINS => return Err(unsupported("the capture pins", value)),
+            CAPTURE_ENABLE if value == 0 => {}
+            CAPTURE_ENABLE => return Err(unsupported("a timer capture for ports", value)),
             INPUT_ENABLE => self.input_enable = value,
             _ => return Err(unknown_register(offset)),
         }
@@ -134,6 +140,14 @@ impl Device for Gpio {
         } else {
             0
         }
+    }
+}
+
+fn unsupported(what: &'static str, value: u32) -> Fault {
+    Fault::Unsupported {
+        device: DEVICE,
+        what,
+        value,
     }
 }
 

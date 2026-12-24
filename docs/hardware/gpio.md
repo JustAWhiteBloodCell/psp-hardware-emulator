@@ -20,6 +20,8 @@ All addresses are physical. In each register, bit N is pin N.
 | `0x1E24001C` | Interrupt enable | R/W | 1 permits the interrupt of that pin. The program writes 0 at the start | `inferred` from [3] and [5] |
 | `0x1E240020` | Interrupt state | R | 1 shows an interrupt of that pin | `inferred` from [3] |
 | `0x1E240024` | Interrupt clear | W | 1 clears the interrupt of that pin | `inferred` from [3] |
+| `0x1E240030` | Capture pins | R/W | The pin number for each of four timer capture ports. Port N has 5 bits, at bit 8 x N | `inferred` from `gpio.prx` 1.50 |
+| `0x1E240034` | Capture enable | R/W | Bit N starts the capture of port N | `inferred` from `gpio.prx` 1.50. The name "capture" is a `guess` |
 | `0x1E240040` | Input enable | R/W | 1 makes the pin an input | `inferred` from [2] and [3] |
 | `0x1E240048` | Capture state | R | The IPL waits until bits 0 and 1 are 0 before it changes the interrupt mode. Possibly the state of a timer capture | `inferred` from [5]. The use is a `guess` |
 
@@ -48,7 +50,7 @@ The module is `crates/psp-core/src/gpio.rs`.
 - The device does not examine `0x1C10007C`.
 - `0x1E240020` also shows an interrupt that is not enabled. This is a `guess`.
 - Only the edge modes operate. A 1 in the level mode register is a fault.
-- The capture registers are not emulated. The capture state is always 0, because no capture can start.
+- Captures are not emulated. A 1 in the capture enable register is a fault. The capture state is always 0, because no capture can start.
 
 ## Open questions
 
