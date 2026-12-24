@@ -234,6 +234,29 @@ python3 -I tools/nand_image.py IPL_BLOCKS FLASH0_FOLDER firmware/nand/NAME.bin -
 - **Position.** The index is in block 48 and the leaves start in block 49. A real console can have a different sequence. The index gives the page, so this is not important.
 - **Spare data of a leaf.** Bytes 4 to 11 are `0xFF`, with a correct ECC. This is a `guess`.
 
+### Region table
+
+The UMD driver needs a region table, or it does not start a [disc](../hardware/umd.md#disc). The table starts at offset `0x8C` of leaf `0x102` and continues in the next leaves. The other parts of these leaves are different in each console. All facts of this section are `inferred` from `umdman.prx` and `chkreg.prx` of 1.50.
+
+| Offset in the table | Size | Contents |
+|---|---|---|
+| 0 | 4 | A number N. The table has P = 5 x N / 6 pairs |
+| 4 | 32 | Unknown. The two modules do not read these bytes |
+| 36 | 8 x P | The pairs: region code and flags. `umdman` ignores the first pair |
+| 36 + 8 x P | 16 x P | A value of 16 bytes for each pair. The UMD controller uses it |
+| 36 + 24 x P | 16 | Unknown |
+
+- `umdman` reads as many leaves as the table needs. The formula for its size is 52 + 20 x N, so N is a multiple of 6.
+- `chkreg` always reads the leaves `0x102` to `0x106`. If one is absent, it reads the backup, which has a number that is larger by `0x20`. The pair with code 1 and flags 0 ends its search.
+
+The tool for the [full image](#full-image) can make this table with no dump of a console:
+
+```bash
+python3 -I tools/nand_image.py IPL_BLOCKS FLASH0_FOLDER firmware/nand/NAME.bin --invented-regions
+```
+
+The table then has all [region codes](../hardware/umd.md#region-codes). Write one or more codes after the option to select them, for example `--invented-regions 0x0F`. All other bytes of the leaves are 0, so there is no certificate and no value of a console. The emulator does not use the values of 16 bytes.
+
 ### Leaves that the IPL reads
 
 The IPL reads leaves 4, 5 and 6, with 512 bytes each. We found no use of the ID storage in part 3. `inferred` from the 1.50 IPL

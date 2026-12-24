@@ -8,6 +8,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import id_storage
 import ipl_image
+import region_leaves
 from fat_image import FatError, make_volume
 from fat_read import read_volume
 from ipl_image import (NAND_BLOCKS, PAGE, PAGES_PER_BLOCK, SPARE, ImageError, spare_data,
@@ -161,24 +162,37 @@ def read_folder(folder):
     return files
 
 
+def read_leaves(args):
+    if args.id_storage:
+        return id_storage.read_dump(args.id_storage.read_bytes())
+    if args.invented_regions is not None:
+        return region_leaves.make_leaves(args.invented_regions or region_leaves.CODES)
+    return {}
+
+
 def main(argv):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("ipl", type=Path, help="encrypted IPL blocks of 4096 bytes")
     parser.add_argument("flash0", type=Path, help="a folder with the files of flash0")
     parser.add_argument("out", type=Path, help="a new file in firmware/nand")
-    parser.add_argument("--id-storage", type=Path, metavar="FILE",
-                        help="leaves 0 to 0x13F from a console, 512 bytes each")
+    leaf_options = parser.add_mutually_exclusive_group()
+    leaf_options.add_argument("--id-storage", type=Path, metavar="FILE",
+                              help="leaves 0 to 0x13F from a console, 512 bytes each")
+    leaf_options.add_argument("--invented-regions", type=lambda text: int(text, 0), nargs="*",
+                              metavar="CODE", help="a region table with these codes, or with all")
     args = parser.parse_args(argv)
     try:
         ipl, files = args.ipl.read_bytes(), read_folder(args.flash0)
-        leaves = id_storage.read_dump(args.id_storage.read_bytes()) if args.id_storage else {}
+        leaves = read_leaves(args)
         ipl_image.write_image(make_image(ipl, files, leaves), args.out)
         compare(args.out.read_bytes(), ipl, files, leaves)
     except (ImageError, FatError, OSError) as error:
         print(f"nand_image: {error}", file=sys.stderr)
         return 1
     print(f"wrote {args.out} and compared {len(files)} files")
-    if leaves:
+    if args.invented_regions is not None:
+        print("the ID storage has only an invented region table")
+    elif leaves:
         print(f"the ID storage has {len(leaves)} {'leaf' if len(leaves) == 1 else 'leaves'}. "
               "This image identifies a console, so do not share it")
     return 0

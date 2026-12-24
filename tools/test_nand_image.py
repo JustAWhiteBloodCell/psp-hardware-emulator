@@ -12,6 +12,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import id_storage
+import region_leaves
 import ipl_image
 import nand_image as tool
 
@@ -150,6 +151,19 @@ class CommandTest(unittest.TestCase):
         self.assertEqual(tool.read_image(image, len(IPL)), (IPL, FILES))
         self.assertIn("1 leaf", self.text.getvalue())
         self.assertIn("identifies a console", self.text.getvalue())
+
+    def test_adds_invented_regions(self):
+        for name, options, codes in (("all", [], region_leaves.CODES), ("one", ["0x1F"], [0x1F])):
+            out = self.root / f"nand/{name}.bin"
+            self.assertEqual(self.run_tool(out, "--invented-regions", *options), 0)
+            self.assertEqual(id_storage.read_storage(out.read_bytes()),
+                             region_leaves.make_leaves(codes))
+            self.assertIn("invented", self.text.getvalue())
+            self.assertNotIn("identifies a console", self.text.getvalue())
+
+    def test_refuses_regions_together_with_a_dump(self):
+        with self.assertRaises(SystemExit):
+            self.run_tool(self.root / "nand/a.bin", "--id-storage", "x", "--invented-regions")
 
     def test_reports_a_different_leaf_but_not_its_data(self):
         dump = self.dir / "ids.bin"
