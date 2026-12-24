@@ -24,6 +24,7 @@ pub mod cpu_link;
 pub mod crypto;
 pub mod device;
 pub mod display_timer;
+pub mod dma_copy;
 pub mod fault;
 pub mod fpu;
 pub mod gpio;

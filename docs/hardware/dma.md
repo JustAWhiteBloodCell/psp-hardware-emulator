@@ -1,0 +1,79 @@
+# DMA copy channel
+
+## Summary
+
+DMACplus has a channel that copies memory to memory. The kernel function `sceDmacMemcpy` uses it. Its registers start at `0x1C8001C0`. They have the layout of a channel of the ARM PL080, but the PSP adds larger units. We did not verify these facts on our console. The other parts of DMACplus are in [display.md](display.md).
+
+The layout of the registers and bits is `documented` for the PL080 [1]. That the PSP has the same layout is `inferred` from `dmacplus.prx` 1.50, which uses all the bits in this way. We could not read the manual of ARM.
+
+## Registers
+
+All addresses are physical.
+
+### Interrupts
+
+Bit 4 is this channel in each register. This is `inferred`: the driver connects its handlers to the numbers 8 and 9 of interrupt 21, and uses half of the number as the bit.
+
+| Address | Name | Access |
+|---|---|---|
+| `0x1C800004` | End of a copy | R |
+| `0x1C800008` | Clear the end | W. 1 clears the bit |
+| `0x1C80000C` | Error | R |
+| `0x1C800010` | Clear the error | W. 1 clears the bit |
+| `0x1C800014` | End, without the mask of the channel | R |
+| `0x1C800018` | Error, without the mask of the channel | R |
+
+### Channel
+
+| Address | Name | Function |
+|---|---|---|
+| `0x1C8001C0` | Source | A physical address |
+| `0x1C8001C4` | Destination | A physical address |
+| `0x1C8001C8` | Next | The physical address of the next descriptor. 0 is the end |
+| `0x1C8001CC` | Control | See the next table |
+| `0x1C8001D0` | Configuration | Bit 0 starts the channel. Bit 14 lets it send the error interrupt, and bit 15 the interrupt at the end. Bits 11 to 13 are 0 for a copy from memory to memory |
+
+| Bits of the control register | Function |
+|---|---|
+| 0 to 11 | The number of units |
+| 12 to 14, 15 to 17 | The burst size of the source and of the destination. It changes only the speed |
+| 18 to 20, 21 to 23 | The unit of the source and of the destination: 1 byte shifted left by this number |
+| 24, 25 | The bus of the source and of the destination |
+| 26, 27 | 1 increases the address of the source and of the destination after each unit |
+| 28 to 30 | Protection |
+| 31 | 1 gives an interrupt after this descriptor |
+
+The PL080 has units of 1, 2 and 4 bytes. The PSP driver also uses 8 and 16 bytes. `inferred` from `dmacplus.prx` 1.50
+
+## Behavior
+
+A descriptor has four words: source, destination, next and control. After each part, the channel loads its registers from the next descriptor. The driver uses as many as 64 descriptors in one list.
+
+1. The driver writes the source, the destination, the next descriptor and the control value.
+2. It writes `0xC001` to the configuration.
+3. It waits for interrupt 21. Only the last descriptor has bit 31.
+4. The handler reads the bit in `0x1C800004` and clears it.
+
+A size of less than 257 bytes does not use the channel. The CPU copies it.
+
+## Emulation
+
+The module is `crates/psp-core/src/dma_copy.rs`.
+
+- The full list is complete immediately after the start. The time on a console is unknown.
+- After the copy, the start bit is 0, the number of units is 0 and the addresses are after the data. This is a `guess`.
+- The burst size has no effect.
+- These are faults: a bus bit, a protection bit, a constant address, two different units, a unit larger than 16 bytes, an address that is not aligned to its unit, a next address that is not aligned to 4, and a configuration that is not `0xC001` or 0.
+- A list with more than 65,536 descriptors is a fault, because a list can have no end.
+- An access to an address with no memory is a fault. The error bits are thus always 0.
+- The interrupt registers know only bit 4.
+
+## Open questions
+
+- **How long is a copy?** Copy 64 KiB on a console and measure the time to the interrupt.
+- **What do the registers contain after a copy?** Read them on a console.
+- **What does the channel do with an address that is not aligned?** Test it on a console.
+
+## Sources
+
+1. Linux 6.12, [`include/linux/amba/pl080.h`](https://github.com/torvalds/linux/blob/v6.12/include/linux/amba/pl080.h)
