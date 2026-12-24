@@ -1,6 +1,7 @@
 //! Starts the machine with the files of the user.
 
 use psp_core::{
+    graphics_engine::GraphicsEngine,
     kirk::keys::Keys,
     machine::Machine,
     memory::BOOT_ROM_SIZE,
@@ -14,7 +15,12 @@ pub fn load(boot_rom: &str, nand: &str, keys: &str) -> Result<Machine, Box<dyn E
         .ok_or_else(|| format!("{nand}: a NAND image must have {IMAGE_SIZE} bytes"))?;
     let text = String::from_utf8(read(keys)?).map_err(|_| format!("{keys}: this is not text"))?;
     let keys = Keys::parse(&text).map_err(|error| format!("{keys}: {error}"))?;
-    Ok(Machine::new(rom, nand_image, keys))
+    Ok(Machine::new(
+        rom,
+        nand_image,
+        keys,
+        GraphicsEngine::default(),
+    ))
 }
 
 /// Runs this number of steps and tells where the CPU is. A stop is an error.

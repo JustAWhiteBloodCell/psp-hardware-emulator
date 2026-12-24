@@ -2,8 +2,14 @@ use psp_core::{
     access::Access,
     address::{PhysAddr, VirtAddr},
     fault::Fault,
+    graphics_engine::{
+        GraphicsEngine,
+        renderer::{Draw, Renderer},
+        state::State,
+    },
     kirk::keys::Keys,
     machine::Machine,
+    memory::Memory,
     nand::{IMAGE_SIZE, NandImage},
     processor::Processor,
     screen::{HEIGHT, WIDTH},
@@ -40,6 +46,10 @@ fn store(at: u32, value: u32) -> [u32; 5] {
 
 /// A machine with a boot ROM that does these writes and then waits.
 fn machine(writes: &[(u32, u32)]) -> Machine {
+    machine_with(GraphicsEngine::default(), writes)
+}
+
+fn machine_with(graphics_engine: GraphicsEngine, writes: &[(u32, u32)]) -> Machine {
     let mut code: Vec<u32> = writes
         .iter()
         .flat_map(|&(at, value)| store(at, value))
@@ -50,7 +60,7 @@ fn machine(writes: &[(u32, u32)]) -> Machine {
         *bytes = instruction.to_le_bytes();
     }
     let nand = NandImage::new(vec![0xFF; IMAGE_SIZE]).unwrap();
-    Machine::new(rom, nand, Keys::parse(KEYS).unwrap())
+    Machine::new(rom, nand, Keys::parse(KEYS).unwrap(), graphics_engine)
 }
 
 fn run(machine: &mut Machine, steps: usize) {
@@ -213,4 +223,44 @@ fn the_machine_gives_the_warnings_of_the_media_engine() {
     let warnings = machine.warnings();
     assert_eq!(warnings.len(), 1);
     assert_eq!((warnings[0].device, warnings[0].count), ("VME DMA", 1));
+}
+
+/// A display list that draws one point. The graphics engine starts it.
+const DRAW_A_POINT: [(u32, u32); 7] = [
+    (0x0800_1000, 0x1008_0000), // the high bits of the addresses
+    (0x0800_1004, 0x0100_2000), // the vertices
+    (0x0800_1008, 0x1280_0100), // through mode, positions of 16 bits
+    (0x0800_100C, 0x0400_0001), // draw
+    (0x0800_1010, 0x0C00_0000), // end
+    (0x1D40_0108, 0x0800_1000),
+    (0x1D40_0100, 1),
+];
+
+/// Paints the first pixel of the graphics memory red.
+struct RedPixel;
+
+impl Renderer for RedPixel {
+    fn draw(&mut self, _: &Draw<'_>, _: &State, memory: &mut Memory) -> Result<(), Fault> {
+        memory.write(PhysAddr(0x0400_0000), [0xFF, 0, 0, 0])
+    }
+
+    fn write_back(&mut self, _: &mut Memory) -> Result<(), Fault> {
+        Ok(())
+    }
+}
+
+#[test]
+fn the_renderer_of_the_program_draws() {
+    let engine = GraphicsEngine::with_renderer(Box::new(RedPixel));
+    let mut machine = machine_with(engine, &DRAW_A_POINT);
+    run(&mut machine, 40);
+    let pixel = machine.bus.read32(PhysAddr(0x0400_0000));
+    assert_eq!(pixel, Ok(0x0000_00FF));
+}
+
+#[test]
+fn a_draw_without_a_renderer_stops_the_machine() {
+    let mut machine = machine(&DRAW_A_POINT);
+    let stop = (0..40).find_map(|_| machine.step().err()).unwrap();
+    assert!(stop.to_string().contains("the draw command"), "{stop}");
 }

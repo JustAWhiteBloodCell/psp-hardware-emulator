@@ -61,7 +61,13 @@ pub struct Machine {
 }
 
 impl Machine {
-    pub fn new(boot_rom: [u8; BOOT_ROM_SIZE], nand: NandImage, keys: Keys) -> Self {
+    /// The program selects the graphics engine, because only the program can use the GPU.
+    pub fn new(
+        boot_rom: [u8; BOOT_ROM_SIZE],
+        nand: NandImage,
+        keys: Keys,
+        _graphics_engine: GraphicsEngine,
+    ) -> Self {
         let system_registers = shared(SystemRegisters::new(CHIP_VERSION));
         let mut machine = Self {
             cpu: Cpu::new(Processor::Main),
