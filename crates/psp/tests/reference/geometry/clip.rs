@@ -7,11 +7,21 @@ pub type Triangle = [ClipVertex; 3];
 
 /// The triangles that the GE draws. The last vertex gives the color for flat shading.
 pub fn clip(triangle: &Triangle, state: &State) -> Vec<Triangle> {
-    let is_behind = triangle.iter().all(|vertex| vertex.position[3] < 0.0);
-    if is_behind || !are_visible(triangle, state) {
+    let is_clamped = state.is_depth_clamped();
+    let is_visible = if is_clamped {
+        triangle.iter().any(|vertex| vertex.position[3] >= 0.0)
+    } else {
+        are_before_camera(triangle)
+    };
+    if !is_visible || !are_visible(triangle, state) {
         return Vec::new();
     }
-    let mut triangles = divide(&cut(triangle));
+    // Without the clamp, the GE does not clip.
+    let mut triangles = if is_clamped {
+        divide(&cut(triangle))
+    } else {
+        vec![*triangle]
+    };
     triangles.retain(|corners| corners.iter().all(|v| to_screen(v, state).is_some()));
     if !state.has_smooth_shading() {
         for vertex in triangles.iter_mut().flatten() {
@@ -23,13 +33,17 @@ pub fn clip(triangle: &Triangle, state: &State) -> Vec<Triangle> {
 
 /// The GE draws a full rectangle or nothing.
 pub fn is_rectangle_visible(corners: &[ClipVertex; 2], state: &State) -> bool {
-    are_visible(corners, state)
+    are_before_camera(corners) && are_visible(corners, state)
+}
+
+fn are_before_camera(vertices: &[ClipVertex]) -> bool {
+    vertices.iter().all(|vertex| vertex.position[3] > 0.0)
 }
 
 fn are_visible(vertices: &[ClipVertex], state: &State) -> bool {
     let is_clamped = state.is_depth_clamped();
     let is_on_screen = |vertex: &ClipVertex| {
-        let will_be_clipped = is_clamped && near_distance(vertex) <= 0.0;
+        let will_be_clipped = is_clamped && near_distance(vertex) < 0.0;
         will_be_clipped || to_screen(vertex, state).is_some()
     };
     if !vertices.iter().all(is_on_screen) {

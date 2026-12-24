@@ -348,21 +348,21 @@ Between the vertices, the values change in these ways: `documented` [5]
 
 ### Clipping
 
-`documented` [5], without through mode. The GE clips only at one plane. All other limits remove the full shape.
+`documented` [5], without through mode. The GE clips only at one plane, and only with the clamp of the depth. All other limits remove the full shape.
 
 For a triangle, the GE does these steps in this sequence:
 
-1. It draws nothing if a vertex is outside the screen coordinates. See [Transformation](#transformation). With the clamp of the depth, a vertex with Z <= -W does not count, because step 4 removes it.
-2. It draws nothing if W is below 0 for all three vertices.
+1. It draws nothing if a vertex is outside the screen coordinates. See [Transformation](#transformation). With the clamp of the depth, a vertex with Z < -W does not count, because step 4 removes it. A vertex with Z = -W counts. `documented` [13]
+2. With the clamp of the depth, it draws nothing if W is below 0 for all three vertices. Without the clamp, one vertex with a W of 0 or less is sufficient to draw nothing. `documented` [13]
 3. It compares X, Y and Z with W and with -W. It draws nothing if all vertices are outside the same one of these six limits. A vertex at a limit is inside. The clamp of the depth has no effect on this. `documented` [12]
-4. If a vertex has Z < -W, the GE clips the triangle at the plane Z = -W. The viewport has no effect on this. The new vertices are on the sides of the triangle, and their values change in a linear way in clip coordinates.
+4. With the clamp of the depth, the GE clips a triangle at the plane Z = -W if a vertex has Z < -W. Without the clamp, it draws the full triangle, also the part before this plane. `documented` [13] The viewport has no effect on this. The new vertices are on the sides of the triangle, and their values change in a linear way in clip coordinates.
 5. It does not draw a new triangle with a vertex outside the screen coordinates.
 
 Without smooth shading, all new triangles have the color of the last vertex of the first triangle.
 
-A rectangle follows steps 1 and 3, with its two vertices. The GE does not clip it.
+A rectangle follows steps 1 and 3, with its two vertices. The GE does not clip it. With and without the clamp, the GE does not draw it if a vertex has a W of 0 or less. `documented` [13]
 
-A line follows steps 1 and 3 with its two vertices, and then steps 4 and 5. Step 2 does not apply. If the GE clips a line without smooth shading, we keep the color of its last vertex. This is a `guess`: source [5] mixes the color for a new last vertex.
+A line follows steps 1 and 3 with its two vertices, and then steps 4 and 5. Without the clamp, it also follows step 2. `documented` [13] If the GE clips a line without smooth shading, we keep the color of its last vertex. This is a `guess`: source [5] mixes the color for a new last vertex.
 
 A point follows steps 1 and 3. The depth range also operates on its pixel.
 
@@ -740,3 +740,4 @@ That programs do not do this is a `guess`. Firmware 1.50 gives the same pictures
 10. PPSSPP, the change for the [direction to the viewer](https://github.com/hrydgard/ppsspp/commit/6f6d3e2a81f473c0aac90e82b66ea8ab17951a25) of 2026-09-30
 11. PPSSPP, the change for the [light vector of environment textures](https://github.com/hrydgard/ppsspp/commit/a6849661ba4b657a23702b58d6c9258d4f091bc9) of 2026-09-30
 12. PPSSPP, the changes for the limits of [Z](https://github.com/hrydgard/ppsspp/commit/f48251c90ab28be311ac9d86989764bf507afdbc) of 2026-09-30 and of [X and Y](https://github.com/hrydgard/ppsspp/commit/20620da37f61274b8cb10da46ea49265271b7acc) of 2026-10-02
+13. PPSSPP, the changes for the [near plane](https://github.com/hrydgard/ppsspp/commit/3d4f945054a24c5880e284d7163b2e22e0f0d92e) of 2026-09-30 and for a [vertex on it](https://github.com/hrydgard/ppsspp/commit/8ca6f7697fb828f407d8d6c0384a9913c7c5e561) of 2026-10-02

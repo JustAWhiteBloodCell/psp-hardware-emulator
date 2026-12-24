@@ -64,21 +64,23 @@ float near_distance(ClipVertex vertex) {
 }
 
 bool is_visible(ClipVertex triangle[3]) {
-    int behind = 0;
+    int before_camera = 0;
     // The vertices outside the limits W and -W of X, Y and Z.
     ivec3 above = ivec3(0);
     ivec3 below = ivec3(0);
     for (int i = 0; i < 3; i++) {
         vec4 position = triangle[i].position;
-        bool will_be_clipped = is_depth_clamped && near_distance(triangle[i]) <= 0.0;
+        bool will_be_clipped = is_depth_clamped && near_distance(triangle[i]) < 0.0;
         if (!will_be_clipped && !is_on_screen(position)) {
             return false;
         }
-        behind += int(position.w < 0.0);
+        before_camera += int(position.w >= 0.0);
         above += ivec3(greaterThan(position.xyz, position.www));
         below += ivec3(greaterThan(-position.xyz, position.www));
     }
-    return behind < 3 && all(lessThan(max(above, below), ivec3(3)));
+    // Without the clamp, the GE does not clip, so it needs all vertices. A W of 0 is not on the screen.
+    bool is_before_camera = before_camera >= (is_depth_clamped ? 1 : 3);
+    return is_before_camera && all(lessThan(max(above, below), ivec3(3)));
 }
 
 // The part is 0 at the first value and 1 at the second one.
@@ -87,14 +89,15 @@ vec4 between(vec4 first_value, vec4 second_value, float part) {
     return result;
 }
 
-// Gives the corners of the part that is not before the plane Z = -W. Returns their number.
+// Gives the corners of the part that is not before the plane Z = -W. Returns their number. Without
+// the clamp of the depth, the triangle does not change.
 int cut(ClipVertex triangle[3], out ClipVertex shape[4]) {
     int size = 0;
     for (int i = 0; i < 3; i++) {
         ClipVertex vertex = triangle[i];
         ClipVertex next = triangle[(i + 1) % 3];
-        float start = near_distance(vertex);
-        float end = near_distance(next);
+        float start = is_depth_clamped ? near_distance(vertex) : 0.0;
+        float end = is_depth_clamped ? near_distance(next) : 0.0;
         if (start >= 0.0) {
             shape[size++] = vertex;
         }

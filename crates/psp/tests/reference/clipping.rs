@@ -67,6 +67,44 @@ fn a_vertex_before_the_near_plane_makes_two_triangles() {
 }
 
 #[test]
+fn without_the_clamp_a_triangle_is_not_clipped() {
+    let triangle = triangle([-3.0, 1.0, 1.0]);
+    assert_eq!(clip(&triangle, commands().run().state()), [triangle]);
+}
+
+#[test]
+fn without_the_clamp_each_vertex_must_be_before_the_camera() {
+    for (w, is_visible) in [(1.0, true), (0.0, false), (-1.0, false)] {
+        let mut triangle = triangle([0.0; 3]);
+        triangle[1].position = [0.0, 0.0, 0.5, w];
+        let triangles = clip(&triangle, commands().run().state());
+        assert_eq!(!triangles.is_empty(), is_visible, "W {w}");
+    }
+}
+
+#[test]
+fn a_rectangle_needs_two_vertices_before_the_camera() {
+    for (w, is_visible) in [(1.0, true), (-1.0, false)] {
+        let corners = [[0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.5, w]];
+        let corners = corners.map(|position| vertex(position, 0.0));
+        for commands in [commands(), with_clamp()] {
+            let is_drawn = is_rectangle_visible(&corners, commands.run().state());
+            assert_eq!(is_drawn, is_visible, "W {w}");
+        }
+    }
+}
+
+/// The GE does not clip this vertex, so its position on the screen is important.
+#[test]
+fn a_vertex_on_the_near_plane_must_be_on_the_screen() {
+    let mut triangle = triangle([-1.0, 1.0, 1.0]);
+    let engine = with_clamp().run();
+    assert_eq!(clip(&triangle, engine.state()).len(), 1);
+    triangle[0].position[0] = -4000.0;
+    assert_eq!(clip(&triangle, engine.state()), NOTHING);
+}
+
+#[test]
 fn a_new_vertex_has_a_part_of_all_values() {
     let mut triangle = triangle([-3.0, 1.0, 1.0]);
     triangle[1].second_color = [2.0, 4.0, 6.0];
