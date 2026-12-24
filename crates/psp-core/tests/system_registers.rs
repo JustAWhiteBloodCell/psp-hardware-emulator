@@ -69,6 +69,29 @@ fn the_chip_shows_its_version_and_32_mib() {
     assert_eq!(Chip::new().registers.read(0x40), Ok(0x2000_0001));
 }
 
+/// The 1.50 kernel does this. See docs/hardware/sysreg.md#memory-size-and-version
+#[test]
+fn a_program_can_select_32_mib_but_not_change_the_version() {
+    let mut chip = Chip::new();
+    for value in [0x2000_0001, 0x0000_0001] {
+        assert_eq!(chip.write(0x40, value), Ok(()));
+        assert_eq!(chip.registers.read(0x40), Ok(0x2000_0001));
+    }
+}
+
+#[test]
+fn a_different_memory_size_is_a_fault() {
+    let mut chip = Chip::new();
+    for value in [0x2000_0000, 0x2000_0002, 0x2000_0005] {
+        let fault = Fault::Unsupported {
+            device: "system registers",
+            what: "the memory size",
+            value,
+        };
+        assert_eq!(chip.write(0x40, value), Err(fault));
+    }
+}
+
 #[test]
 fn a_frequency_change_is_complete_immediately() {
     let mut chip = Chip::new();
