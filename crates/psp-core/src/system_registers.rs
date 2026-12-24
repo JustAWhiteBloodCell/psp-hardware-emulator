@@ -1,11 +1,18 @@
 //! Reset, clocks and I/O enable. See docs/hardware/sysreg.md.
 
-use crate::{cpu_link::CpuLink, device::Device, fault::Fault, memory::Memory};
+use crate::{
+    cpu_link::{CpuLink, Processor},
+    device::Device,
+    fault::Fault,
+    memory::Memory,
+};
 
 const DEVICE: &str = "system registers";
 const NMI_STATE: u32 = 0x00;
 const NMI_FLAGS: u32 = 0x04;
 const MEMORY_SIZE_AND_VERSION: u32 = 0x40;
+const CPU_INTERRUPT: u32 = 0x44;
+const CPU_SEMAPHORE: u32 = 0x48;
 const RESET: u32 = 0x4C;
 const PLL_FREQUENCY: u32 = 0x68;
 const FUSE_CONFIGURATION: u32 = 0x98;
@@ -38,6 +45,7 @@ const fn stored(offset: u32, name: &'static str, bits: u32) -> Stored {
 pub struct SystemRegisters {
     chip_version: u8,
     cpu_reset: bool,
+    /// The interrupts and the semaphore between the two CPUs.
     pub link: CpuLink,
     stored: [Stored; 12],
 }
@@ -71,6 +79,23 @@ impl SystemRegisters {
         std::mem::take(&mut self.cpu_reset)
     }
 
+    /// The bus uses this for the main CPU.
+    pub fn write_from(&mut self, from: Processor, offset: u32, value: u32) -> Result<(), Fault> {
+        match offset {
+            NMI_FLAGS => Ok(()),
+            CPU_INTERRUPT => self.link.send_interrupt(from, value),
+            CPU_SEMAPHORE => self.link.write_semaphore(from, value),
+            RESET => {
+                self.store(offset, value & !RESET_CPU)?;
+                self.cpu_reset |= value & RESET_CPU != 0;
+                Ok(())
+            }
+            PLL_FREQUENCY => self.store(offset, value & !PLL_CHANGE),
+            MEMORY_SIZE_AND_VERSION => examine_memory_size(value),
+            _ => self.store(offset, value),
+        }
+    }
+
     fn store(&mut self, offset: u32, value: u32) -> Result<(), Fault> {
         let register = self
             .stored
@@ -94,6 +119,7 @@ impl Device for SystemRegisters {
     fn read(&mut self, offset: u32) -> Result<u32, Fault> {
         match offset {
             NMI_STATE => Ok(0),
+            CPU_SEMAPHORE => Ok(self.link.semaphore()),
             // A guess. See docs/hardware/sysreg.md#fuse-configuration
             FUSE_CONFIGURATION => Ok(0),
             PLL_MULTIPLIER => Ok(MULTIPLIER_9),
@@ -108,17 +134,7 @@ impl Device for SystemRegisters {
     }
 
     fn write(&mut self, offset: u32, value: u32, _: &mut Memory) -> Result<(), Fault> {
-        match offset {
-            NMI_FLAGS => Ok(()),
-            RESET => {
-                self.store(offset, value & !RESET_CPU)?;
-                self.cpu_reset |= value & RESET_CPU != 0;
-                Ok(())
-            }
-            PLL_FREQUENCY => self.store(offset, value & !PLL_CHANGE),
-            MEMORY_SIZE_AND_VERSION => examine_memory_size(value),
-            _ => self.store(offset, value),
-        }
+        self.write_from(Processor::Main, offset, value)
     }
 }
 

@@ -286,7 +286,9 @@ The module is `crates/psp-core/src/system_registers.rs`.
 - The CPU reset is a request that the machine reads. Bit 1 then reads as 0. This is a `guess`.
 - A change of the PLL ends immediately, and bit 7 then reads as 0. This is a `guess`.
 - There are no NMIs. `0x1C100000` reads as 0, and a write to `0x1C100004` has no effect. The NMI control registers are faults.
-- The registers for the two CPUs (`0x1C100044` and `0x1C100048`) and the fuse registers are faults.
+- `0x1C100044` and `0x1C100048` operate as [Two CPUs](#two-cpus) describes. The module is `crates/psp-core/src/cpu_link.rs`. A read of `0x1C100044`, and a different value in one of the two registers, are faults.
+- A write of 0 to the semaphore also has no effect if the other CPU has the lock. This is a `guess`.
+- The fuse ID registers are faults.
 - All registers are 0 after power-on, except the memory size and version. This is a `guess`. It does not agree with our `guess` that some devices start in reset, but the boot ROM sets the bits that it needs.
 - The machine supplies the chip version. See [Memory size and version](#memory-size-and-version).
 
