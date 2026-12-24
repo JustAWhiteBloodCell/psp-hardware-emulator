@@ -1,5 +1,6 @@
 //! All lists in these tests are invented.
 
+mod copy;
 mod drawing;
 mod list;
 mod recorder;

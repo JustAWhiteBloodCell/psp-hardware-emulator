@@ -149,7 +149,6 @@ fn a_draw_or_copy_command_stops_the_machine() {
         0x0600_0404,
         0x0700_0008,
         0xC400_0004,
-        0xEA00_0001,
         0xF700_0000,
     ];
     for command in commands {
