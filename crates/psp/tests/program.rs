@@ -46,3 +46,55 @@ fn an_error_is_readable() {
     assert!(!output.status.success());
     assert!(text.contains("\n  --image FILE"), "{text}");
 }
+
+/// Run a boot ROM of these instructions, with an empty NAND and an invented key.
+fn boot(name: &str, code: &[u32], steps: &str) -> Output {
+    let folder = env::temp_dir().join(format!("psp-boot-{name}-{}", std::process::id()));
+    fs::create_dir(&folder).unwrap();
+    let rom: Vec<u8> = code.iter().flat_map(|word| word.to_le_bytes()).collect();
+    let files = [
+        ("rom.bin", rom),
+        ("nand.bin", vec![0xFF; 34_603_008]),
+        (
+            "keys.txt",
+            b"kirk1 = 11111111111111111111111111111111\n".to_vec(),
+        ),
+    ];
+    let paths = files.map(|(name, contents)| {
+        let path = folder.join(name);
+        fs::write(&path, contents).unwrap();
+        path.to_str().unwrap().to_owned()
+    });
+    let output = psp(&["--boot", &paths[0], &paths[1], &paths[2], steps]);
+    fs::remove_dir_all(folder).unwrap();
+    output
+}
+
+#[test]
+fn boot_shows_where_the_cpu_is_after_the_last_step() {
+    let output = boot("idle", &[0x1000_FFFF, 0], "10");
+    let text = String::from_utf8(output.stdout).unwrap();
+    assert!(output.status.success());
+    assert!(
+        text.contains("10 steps") && text.contains("0xbfc00000"),
+        "{text}"
+    );
+}
+
+#[test]
+fn boot_shows_why_the_cpu_stopped() {
+    let output = boot("stop", &[0, 0xFFFF_FFFF], "10");
+    let text = String::from_utf8(output.stderr).unwrap();
+    assert!(!output.status.success());
+    assert!(
+        text.contains("0xffffffff") && text.contains("0xbfc00004"),
+        "{text}"
+    );
+}
+
+#[test]
+fn boot_names_a_file_that_it_cannot_read() {
+    let output = psp(&["--boot", "no-rom", "no-nand", "no-keys", "1"]);
+    let text = String::from_utf8(output.stderr).unwrap();
+    assert!(text.contains("no-rom"), "{text}");
+}
