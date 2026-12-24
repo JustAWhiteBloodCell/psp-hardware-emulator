@@ -178,6 +178,9 @@ fn a_read_after_the_end_of_the_scratchpad_is_a_fault() {
 fn syscon_accepts_the_switches_that_have_no_effect() {
     let mut machine = Machine::new();
     for (command, value) in [
+        (0x31, 0x00),
+        (0x31, 0x81),
+        (0x31, 0xFF),
         (0x33, 0x00),
         (0x47, 0x50),
         (0x47, 0x90),
@@ -193,7 +196,15 @@ fn syscon_accepts_the_switches_that_have_no_effect() {
 
 #[test]
 fn an_unknown_switch_value_is_a_fault() {
-    for (command, value) in [(0x33, 0x04), (0x47, 0x01), (0x4B, 2), (0x32, 1), (0x34, 2)] {
+    for (command, value) in [
+        (0x31, 0x01),
+        (0x31, 0x80),
+        (0x33, 0x04),
+        (0x47, 0x01),
+        (0x4B, 2),
+        (0x32, 1),
+        (0x34, 2),
+    ] {
         let fault = Machine::new().request_fault(&with_checksum(&[command, 3, value]));
         let expected = unsupported(
             "the switch command and value",
