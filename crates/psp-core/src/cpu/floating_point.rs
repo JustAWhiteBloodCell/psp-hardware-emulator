@@ -2,7 +2,7 @@
 
 use super::{Cpu, Exception, Instruction, control::Control, names::opcode, stop::Trap};
 use crate::{
-    bus::Bus,
+    access::Access,
     fpu::{self, Action},
 };
 
@@ -13,7 +13,7 @@ impl Cpu {
     pub(super) fn floating_point(
         &mut self,
         instruction: Instruction,
-        bus: &mut Bus,
+        bus: &mut impl Access,
     ) -> Result<Control, Trap> {
         if !self.cop0.is_coprocessor_on(FPU) {
             return Err(Exception::Coprocessor(FPU).into());

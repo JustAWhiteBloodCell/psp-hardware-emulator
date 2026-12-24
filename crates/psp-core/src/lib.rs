@@ -9,6 +9,7 @@
     clippy::print_stderr
 )]
 
+pub mod access;
 pub mod address;
 pub mod audio;
 mod audio_codec;

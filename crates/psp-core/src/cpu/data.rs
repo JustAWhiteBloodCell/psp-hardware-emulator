@@ -2,8 +2,8 @@ use super::{
     Cpu, Exception, Instruction, StopCause, control::Control, names::opcode, segment, stop::Trap,
 };
 use crate::{
+    access::Access,
     address::{PhysAddr, VirtAddr},
-    bus::Bus,
 };
 
 impl Cpu {
@@ -11,7 +11,7 @@ impl Cpu {
     pub(super) fn access_data(
         &mut self,
         instruction: Instruction,
-        bus: &mut Bus,
+        bus: &mut impl Access,
     ) -> Result<Control, Trap> {
         let at = self.data_address(instruction);
         match instruction.opcode() {
@@ -28,7 +28,12 @@ impl Cpu {
         VirtAddr(self.rs(instruction).wrapping_add(offset))
     }
 
-    fn load(&mut self, instruction: Instruction, at: VirtAddr, bus: &mut Bus) -> Result<(), Trap> {
+    fn load(
+        &mut self,
+        instruction: Instruction,
+        at: VirtAddr,
+        bus: &mut impl Access,
+    ) -> Result<(), Trap> {
         let old = self.rt(instruction);
         let value = match instruction.opcode() {
             opcode::LB => bus.read8(self.load_address(at, 1)?)? as i8 as u32,
@@ -45,7 +50,12 @@ impl Cpu {
         Ok(())
     }
 
-    fn store(&mut self, instruction: Instruction, at: VirtAddr, bus: &mut Bus) -> Result<(), Trap> {
+    fn store(
+        &mut self,
+        instruction: Instruction,
+        at: VirtAddr,
+        bus: &mut impl Access,
+    ) -> Result<(), Trap> {
         let value = self.rt(instruction);
         match instruction.opcode() {
             opcode::SB => bus.write8(self.store_address(at, 1)?, value as u8)?,
@@ -69,7 +79,7 @@ impl Cpu {
         &mut self,
         instruction: Instruction,
         at: VirtAddr,
-        bus: &mut Bus,
+        bus: &mut impl Access,
     ) -> Result<(), Trap> {
         let word = self.store_address(at, 4)?;
         if self.linked {

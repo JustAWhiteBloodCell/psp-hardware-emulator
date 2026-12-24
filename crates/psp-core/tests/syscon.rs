@@ -1,4 +1,5 @@
 use psp_core::{
+    access::Access,
     address::PhysAddr,
     bus::Bus,
     fault::Fault,

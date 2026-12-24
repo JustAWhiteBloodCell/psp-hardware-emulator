@@ -1,6 +1,8 @@
 use std::{cell::RefCell, rc::Rc};
 
-use psp_core::{address::PhysAddr, bus::Bus, device::Device, fault::Fault, memory::Memory};
+use psp_core::{
+    access::Access, address::PhysAddr, bus::Bus, device::Device, fault::Fault, memory::Memory,
+};
 
 const RAM: PhysAddr = PhysAddr(0x0800_0000);
 const BASE: u32 = 0x1C10_0000;

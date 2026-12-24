@@ -1,5 +1,6 @@
 use crate::encode::{mfc0, mtc0};
 use psp_core::{
+    access::Access,
     address::{PhysAddr, VirtAddr},
     bus::Bus,
     cpu::{Cpu, StopCause},

@@ -20,7 +20,7 @@ mod vector;
 pub use instruction::Instruction;
 pub use stop::{Exception, Stop, StopCause};
 
-use crate::{address::VirtAddr, bus::Bus, fpu::Fpu, vfpu::Vfpu};
+use crate::{access::Access, address::VirtAddr, fpu::Fpu, vfpu::Vfpu};
 use control::Control;
 use cop0::Cop0;
 use names::opcode;
@@ -91,7 +91,7 @@ impl Cpu {
     }
 
     /// Runs one instruction or starts an interrupt. This takes one cycle.
-    pub fn step(&mut self, bus: &mut Bus) -> Result<(), Stop> {
+    pub fn step(&mut self, bus: &mut impl Access) -> Result<(), Stop> {
         let result = self.interrupt_or_run(bus);
         self.cop0.advance();
         match result {
@@ -101,7 +101,7 @@ impl Cpu {
         }
     }
 
-    fn interrupt_or_run(&mut self, bus: &mut Bus) -> Result<(), Trap> {
+    fn interrupt_or_run(&mut self, bus: &mut impl Access) -> Result<(), Trap> {
         if self.cop0.has_interrupt() {
             self.halted = false;
             if self.cop0.accepts_interrupts() {
@@ -130,7 +130,7 @@ impl Cpu {
         Stop { pc: self.pc, cause }
     }
 
-    fn run_instruction(&mut self, bus: &mut Bus) -> Result<Control, Trap> {
+    fn run_instruction(&mut self, bus: &mut impl Access) -> Result<Control, Trap> {
         let instruction = Instruction(bus.read32(self.load_address(self.pc, 4)?)?);
         if self.slot == Control::Skip {
             return Ok(self.skip(instruction));
@@ -138,7 +138,11 @@ impl Cpu {
         self.execute(instruction, bus)
     }
 
-    fn execute(&mut self, instruction: Instruction, bus: &mut Bus) -> Result<Control, Trap> {
+    fn execute(
+        &mut self,
+        instruction: Instruction,
+        bus: &mut impl Access,
+    ) -> Result<Control, Trap> {
         match instruction.opcode() {
             opcode::SPECIAL => self.special(instruction),
             opcode::COMPARE_ZERO => self.compare_zero(instruction),

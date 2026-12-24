@@ -1,4 +1,5 @@
 use crate::{
+    access::Access,
     address::PhysAddr,
     device::Device,
     fault::Fault,
@@ -52,40 +53,6 @@ impl Bus {
         }
     }
 
-    pub fn read8(&mut self, at: PhysAddr) -> Result<u8, Fault> {
-        self.read_memory(at).map(u8::from_le_bytes)
-    }
-
-    pub fn read16(&mut self, at: PhysAddr) -> Result<u16, Fault> {
-        self.read_memory(at).map(u16::from_le_bytes)
-    }
-
-    pub fn read32(&mut self, at: PhysAddr) -> Result<u32, Fault> {
-        check_alignment(at, 4)?;
-        if self.memory.contains(at) {
-            return self.memory.read(at).map(u32::from_le_bytes);
-        }
-        let slot = find(&mut self.slots, at)?;
-        slot.device.read(at.0 - slot.base)
-    }
-
-    pub fn write8(&mut self, at: PhysAddr, value: u8) -> Result<(), Fault> {
-        self.write_memory(at, value.to_le_bytes())
-    }
-
-    pub fn write16(&mut self, at: PhysAddr, value: u16) -> Result<(), Fault> {
-        self.write_memory(at, value.to_le_bytes())
-    }
-
-    pub fn write32(&mut self, at: PhysAddr, value: u32) -> Result<(), Fault> {
-        check_alignment(at, 4)?;
-        if self.memory.contains(at) {
-            return self.memory.write(at, value.to_le_bytes());
-        }
-        let slot = find(&mut self.slots, at)?;
-        slot.device.write(at.0 - slot.base, value, &mut self.memory)
-    }
-
     fn read_memory<const N: usize>(&mut self, at: PhysAddr) -> Result<[u8; N], Fault> {
         self.refuse_device(at)?;
         self.memory.read(at)
@@ -101,6 +68,42 @@ impl Bus {
             Ok(_) => Err(Fault::Width(at)),
             Err(_) => Ok(()),
         }
+    }
+}
+
+impl Access for Bus {
+    fn read8(&mut self, at: PhysAddr) -> Result<u8, Fault> {
+        self.read_memory(at).map(u8::from_le_bytes)
+    }
+
+    fn read16(&mut self, at: PhysAddr) -> Result<u16, Fault> {
+        self.read_memory(at).map(u16::from_le_bytes)
+    }
+
+    fn read32(&mut self, at: PhysAddr) -> Result<u32, Fault> {
+        check_alignment(at, 4)?;
+        if self.memory.contains(at) {
+            return self.memory.read(at).map(u32::from_le_bytes);
+        }
+        let slot = find(&mut self.slots, at)?;
+        slot.device.read(at.0 - slot.base)
+    }
+
+    fn write8(&mut self, at: PhysAddr, value: u8) -> Result<(), Fault> {
+        self.write_memory(at, value.to_le_bytes())
+    }
+
+    fn write16(&mut self, at: PhysAddr, value: u16) -> Result<(), Fault> {
+        self.write_memory(at, value.to_le_bytes())
+    }
+
+    fn write32(&mut self, at: PhysAddr, value: u32) -> Result<(), Fault> {
+        check_alignment(at, 4)?;
+        if self.memory.contains(at) {
+            return self.memory.write(at, value.to_le_bytes());
+        }
+        let slot = find(&mut self.slots, at)?;
+        slot.device.write(at.0 - slot.base, value, &mut self.memory)
     }
 }
 

@@ -2,8 +2,8 @@
 
 use super::{Cpu, Exception, Instruction, control::Control, names::opcode, stop::Trap};
 use crate::{
+    access::Access,
     address::{PhysAddr, VirtAddr},
-    bus::Bus,
     vfpu::{Size, Vector},
 };
 
@@ -18,7 +18,7 @@ impl Cpu {
     pub(super) fn vector(
         &mut self,
         instruction: Instruction,
-        bus: &mut Bus,
+        bus: &mut impl Access,
     ) -> Result<Control, Trap> {
         if !self.cop0.is_coprocessor_on(VFPU) {
             return Err(Exception::Coprocessor(VFPU).into());
@@ -55,7 +55,7 @@ impl Cpu {
         &mut self,
         instruction: Instruction,
         at: VirtAddr,
-        bus: &mut Bus,
+        bus: &mut impl Access,
     ) -> Result<(), Trap> {
         let register = quad_register(instruction);
         if instruction.opcode() == opcode::SV_Q {
@@ -76,7 +76,7 @@ impl Cpu {
         &mut self,
         instruction: Instruction,
         at: VirtAddr,
-        bus: &mut Bus,
+        bus: &mut impl Access,
     ) -> Result<(), Trap> {
         let register = quad_register(instruction);
         let word = (at.0 % QUAD_BYTES / 4) as usize;
@@ -122,7 +122,7 @@ fn word_at(first: PhysAddr, word: usize) -> PhysAddr {
 }
 
 fn load_lanes(
-    bus: &mut Bus,
+    bus: &mut impl Access,
     first: PhysAddr,
     words: std::ops::Range<usize>,
 ) -> Result<[Option<u32>; 4], Trap> {
@@ -133,7 +133,11 @@ fn load_lanes(
     Ok(values)
 }
 
-fn store_lanes(bus: &mut Bus, first: PhysAddr, values: [Option<u32>; 4]) -> Result<(), Trap> {
+fn store_lanes(
+    bus: &mut impl Access,
+    first: PhysAddr,
+    values: [Option<u32>; 4],
+) -> Result<(), Trap> {
     for (word, value) in values.into_iter().enumerate() {
         if let Some(value) = value {
             bus.write32(word_at(first, word), value)?;
