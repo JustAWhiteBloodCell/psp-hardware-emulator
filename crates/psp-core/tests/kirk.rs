@@ -1,0 +1,288 @@
+//! All keys and data in this file are invented.
+
+use psp_core::{
+    address::PhysAddr,
+    crypto::{aes::Aes128, cmac::cmac, sha1::sha1},
+    device::Device,
+    fault::Fault,
+    kirk::{
+        Kirk,
+        keys::{Keys, KeysError},
+    },
+    memory::Memory,
+};
+
+const MASTER_KEY: [u8; 16] = [0x11; 16];
+const SLOT_KEY: [u8; 16] = [0x22; 16];
+const DATA_KEY: [u8; 16] = [0x33; 16];
+const CMAC_KEY: [u8; 16] = [0x44; 16];
+const KEYS: &str = "# invented\n\
+    kirk1 = 11111111111111111111111111111111\n\
+    kirk7-21 = 22222222222222222222222222222222\n";
+
+const SOURCE: PhysAddr = PhysAddr(0x0800_1000);
+const TARGET: PhysAddr = PhysAddr(0x0800_8000);
+const PLAIN: &[u8; 40] = b"This is an invented program. 40 bytes!!!";
+
+const START: u32 = 0x0C;
+const COMMAND: u32 = 0x10;
+const RESULT: u32 = 0x14;
+const STATUS: u32 = 0x1C;
+const COMMAND_END: u32 = 0x28;
+const SOURCE_ADDRESS: u32 = 0x2C;
+const TARGET_ADDRESS: u32 = 0x30;
+
+struct Bench {
+    kirk: Kirk,
+    memory: Memory,
+}
+
+impl Bench {
+    fn new(input: &[u8]) -> Self {
+        let mut memory = Memory::new([0; 0x1000]);
+        let area = memory.slice_mut(SOURCE, input.len()).unwrap();
+        area.copy_from_slice(input);
+        let kirk = Kirk::new(Keys::parse(KEYS).unwrap(), [7; 32]);
+        Self { kirk, memory }
+    }
+
+    fn write(&mut self, offset: u32, value: u32) -> Result<(), Fault> {
+        self.kirk.write(offset, value, &mut self.memory)
+    }
+
+    fn start(&mut self, command: u32, target: PhysAddr) -> Result<(), Fault> {
+        self.write(COMMAND, command)?;
+        self.write(SOURCE_ADDRESS, SOURCE.0)?;
+        self.write(TARGET_ADDRESS, target.0)?;
+        self.write(START, 1)
+    }
+
+    /// Run a command as the boot ROM does, and return the result code.
+    fn run(&mut self, command: u32) -> u32 {
+        self.start(command, TARGET).unwrap();
+        let status = self.kirk.read(STATUS).unwrap();
+        assert_eq!(status, 1, "phase 1 is complete");
+        self.write(COMMAND_END, status).unwrap();
+        self.kirk.read(RESULT).unwrap()
+    }
+
+    fn bytes(&self, at: PhysAddr, size: usize) -> &[u8] {
+        self.memory.slice(at, size).unwrap()
+    }
+}
+
+fn encrypt_cbc(key: &[u8; 16], data: &[u8]) -> Vec<u8> {
+    let aes = Aes128::new(key);
+    let mut previous = [0; 16];
+    let mut out = Vec::new();
+    for chunk in data.chunks(16) {
+        let mut block = previous;
+        for (byte, plain) in block.iter_mut().zip(chunk) {
+            *byte ^= plain;
+        }
+        previous = aes.encrypt(block);
+        out.extend(previous);
+    }
+    out
+}
+
+fn put(data: &mut [u8], offset: usize, value: u32) {
+    data[offset..][..4].copy_from_slice(&value.to_le_bytes());
+}
+
+fn sign(block: &mut [u8]) {
+    let header = cmac(&CMAC_KEY, &block[0x60..0x90]);
+    let all = cmac(&CMAC_KEY, &block[0x60..]);
+    block[0x20..0x30].copy_from_slice(&header);
+    block[0x30..0x40].copy_from_slice(&all);
+}
+
+/// Input for command 1, with 0x20 bytes between the header and the data.
+fn signed_block() -> Vec<u8> {
+    let mut block = encrypt_cbc(&MASTER_KEY, &[DATA_KEY, CMAC_KEY].concat());
+    block.resize(0x90, 0);
+    put(&mut block, 0x60, 1);
+    put(&mut block, 0x70, PLAIN.len() as u32);
+    put(&mut block, 0x74, 0x20);
+    block.extend([0x55; 0x20]);
+    block.extend(encrypt_cbc(&DATA_KEY, PLAIN));
+    sign(&mut block);
+    block
+}
+
+/// Input for command 7.
+fn slot_block(slot: u32) -> Vec<u8> {
+    let mut block = vec![0; 0x14];
+    put(&mut block, 0x00, 5);
+    put(&mut block, 0x0C, slot);
+    put(&mut block, 0x10, PLAIN.len() as u32);
+    block.extend(encrypt_cbc(&SLOT_KEY, PLAIN));
+    block
+}
+
+#[test]
+fn command_1_decrypts_only_the_data() {
+    let mut bench = Bench::new(&signed_block());
+    assert_eq!(bench.run(1), 0);
+    assert_eq!(bench.bytes(TARGET, 40), PLAIN);
+    assert_eq!(bench.bytes(PhysAddr(TARGET.0 + 40), 8), [0; 8]);
+}
+
+#[test]
+fn command_1_can_write_over_its_input() {
+    let mut bench = Bench::new(&signed_block());
+    bench.start(1, SOURCE).unwrap();
+    assert_eq!(bench.kirk.read(RESULT), Ok(0));
+    assert_eq!(bench.bytes(SOURCE, 40), PLAIN);
+}
+
+#[test]
+fn command_1_reports_incorrect_input() {
+    let cases: [(usize, u8, u32); 5] = [
+        (0x60, 2, 0x02), // mode
+        (0x70, 0, 0x10), // size
+        (0x78, 1, 0x03), // header
+        (0x91, 1, 0x04), // padding
+        (0xB1, 1, 0x04), // data
+    ];
+    for (offset, value, expected) in cases {
+        let mut block = signed_block();
+        block[offset] = value;
+        let mut bench = Bench::new(&block);
+        assert_eq!(bench.run(1), expected, "byte {offset:#x}");
+        assert_eq!(bench.bytes(TARGET, 40), [0; 40]);
+        assert_eq!(bench.bytes(SOURCE, block.len()), block);
+    }
+}
+
+#[test]
+fn command_1_erases_incorrect_data_if_the_header_permits_it() {
+    let mut block = signed_block();
+    put(&mut block, 0x68, 1);
+    sign(&mut block);
+    block[0xB1] ^= 1;
+    let size = block.len();
+    block.extend([0xEE; 4]);
+    let mut bench = Bench::new(&block);
+    assert_eq!(bench.run(1), 4);
+    assert_eq!(bench.bytes(SOURCE, size), vec![0; size]);
+    assert_eq!(bench.bytes(PhysAddr(SOURCE.0 + size as u32), 4), [0xEE; 4]);
+}
+
+#[test]
+fn command_7_decrypts_with_a_slot_key() {
+    let mut bench = Bench::new(&slot_block(0x21));
+    assert_eq!(bench.run(7), 0);
+    assert_eq!(bench.bytes(TARGET, 40), PLAIN);
+}
+
+#[test]
+fn command_7_reports_incorrect_input() {
+    // The offset, the value and the result.
+    let cases = [
+        (0x00, 4, 0x02),
+        (0x0C, 0x121, 0x02),
+        (0x10, 0, 0x10),
+        (0x0C, 0x80, 0x0F),
+    ];
+    for (offset, value, expected) in cases {
+        let mut block = slot_block(0x21);
+        put(&mut block, offset, value);
+        assert_eq!(Bench::new(&block).run(7), expected, "{value:#x}");
+    }
+}
+
+#[test]
+fn command_11_calculates_sha1() {
+    let mut input = 5u32.to_le_bytes().to_vec();
+    input.extend(b"hello and more");
+    let mut bench = Bench::new(&input);
+    assert_eq!(bench.run(11), 0);
+    assert_eq!(bench.bytes(TARGET, 20), sha1(b"hello"));
+    assert_eq!(Bench::new(&[0; 4]).run(11), 0x10);
+}
+
+#[test]
+fn command_15_increments_the_counter_and_changes_the_seed() {
+    let mut input = [9; 0x1C];
+    input[..8].copy_from_slice(&0x0000_0001_FFFF_FFFFu64.to_be_bytes());
+    let mut bench = Bench::new(&input);
+    assert_eq!(bench.run(15), 0);
+    let first = bench.bytes(TARGET, 0x1C).to_vec();
+    assert_eq!(first[..8], 0x0000_0002_0000_0000u64.to_be_bytes());
+    assert_ne!(first[8..], input[8..]);
+
+    let mut second = Bench::new(&input);
+    second.run(15);
+    assert_eq!(second.bytes(TARGET, 0x1C), first, "each run is equal");
+}
+
+#[test]
+fn a_new_start_clears_the_old_result() {
+    let mut bench = Bench::new(&slot_block(0x80));
+    assert_eq!(bench.run(7), 0x0F);
+    let good = slot_block(0x21);
+    let area = bench.memory.slice_mut(SOURCE, good.len()).unwrap();
+    area.copy_from_slice(&good);
+    assert_eq!(bench.run(7), 0);
+}
+
+#[test]
+fn unknown_operations_are_faults() {
+    let unsupported = |what, value| {
+        Err(Fault::Unsupported {
+            device: "KIRK",
+            what,
+            value,
+        })
+    };
+    let mut bench = Bench::new(&slot_block(0x22));
+    assert_eq!(bench.start(12, TARGET), unsupported("command", 12));
+    assert_eq!(bench.start(7, TARGET), unsupported("missing key", 0x22));
+    assert_eq!(bench.write(START, 2), unsupported("start value", 2));
+
+    let mut ecdsa = signed_block();
+    put(&mut ecdsa, 0x64, 1);
+    let mut bench = Bench::new(&ecdsa);
+    assert_eq!(bench.start(1, TARGET), unsupported("signature mode", 1));
+
+    let register = Err(Fault::Register {
+        device: "KIRK",
+        offset: 0x20,
+    });
+    assert_eq!(bench.write(0x20, 0x33), register);
+    assert_eq!(bench.kirk.read(0x20), register.map(|()| 0));
+}
+
+#[test]
+fn a_block_outside_memory_is_a_fault() {
+    let mut block = signed_block();
+    put(&mut block, 0x70, 0xFFFF_0000);
+    sign(&mut block);
+    let mut bench = Bench::new(&block);
+    assert!(matches!(bench.start(1, TARGET), Err(Fault::Unmapped(_))));
+}
+
+#[test]
+fn key_errors_give_the_line_and_not_the_text() {
+    let good = "kirk1 = 11111111111111111111111111111111";
+    let bad_lines = [
+        "kirk1 = 1111",
+        "kirk1 = 1111111111111111111111111111111g",
+        "kirk7-80 = 22222222222222222222222222222222",
+        "other = 22222222222222222222222222222222",
+        "no value",
+        good,
+    ];
+    for line in bad_lines {
+        let result = Keys::parse(&format!("{good}\n\n{line}\n"));
+        assert_eq!(result.err(), Some(KeysError::Line(3)), "{line}");
+    }
+    assert_eq!(Keys::parse("").err(), Some(KeysError::Missing("kirk1")));
+}
+
+#[test]
+fn keys_for_other_tools_are_permitted() {
+    let text = format!("{KEYS}kirk1-ecdsa = 00\nmodule-0b000000-4e = 00\n");
+    assert!(Keys::parse(&text).is_ok());
+}

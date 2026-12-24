@@ -7,6 +7,7 @@ pub mod device;
 pub mod fault;
 pub mod gpio;
 pub mod graphics_memory;
+pub mod kirk;
 pub mod lcd_controller;
 pub mod memory;
 pub mod nand;
