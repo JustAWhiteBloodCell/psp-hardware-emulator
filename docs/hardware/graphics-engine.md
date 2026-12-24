@@ -294,7 +294,7 @@ A matrix with 12 values has four columns of three values, and the projection has
 6. With the clamp of the depth, the depth stays between 0 and 65535. Without it, a depth below 0 or from 65536 has the effect of step 4. The GE ignores the fraction of the depth.
 7. The GE does not draw a pixel with a depth outside the depth range of the commands `0xD6` and `0xD7`. The two limits are in the range.
 
-Without light, a vertex keeps its color. The color, the second color and the fog change in a linear way on the screen. The texture coordinates change with 1/W, so they have the correct perspective.
+Without light, a vertex keeps its color. If the vertex type has no color, the GE uses the ambient color of the material. The color, the second color and the fog change in a linear way on the screen. The texture coordinates change with 1/W, so they have the correct perspective.
 
 ### Clipping
 

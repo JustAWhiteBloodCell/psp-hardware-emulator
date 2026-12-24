@@ -37,10 +37,16 @@ fn the_level_has_eight_bits() {
 
 #[test]
 fn the_fog_color_replaces_the_color() {
-    let engine = Commands::new().number(FOG_COLOR, 0x00_40_FF).run();
+    let commands = Commands::new().number(FOG_COLOR, 0x00_40_FF);
+    let without_fog = commands.run();
+    assert_eq!(
+        add_fog([100, 0, 255], 0, without_fog.state()),
+        [100, 0, 255]
+    );
+    let engine = commands.number(FOG, 1).run();
     let color = |level| add_fog([100, 0, 255], level, engine.state());
     assert_eq!(color(255), [100, 0, 255]);
     assert_eq!(color(0), [255, 64, 0]);
-    // Red is (100 * 128 + 255 * 127 + 255) / 256 = 177.5.
+    // Red is (100 * 128 + 255 * 127 + 255) / 256 = 177.5, and the GE ignores the fraction.
     assert_eq!(color(128), [177, 32, 128]);
 }

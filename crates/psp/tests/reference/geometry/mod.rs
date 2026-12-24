@@ -41,9 +41,29 @@ pub struct ClipVertex {
 pub fn transform(vertex: &ModelVertex, state: &State) -> ClipVertex {
     let world = vector::move_point(&state.world_matrix(), vertex.position);
     let view = vector::move_point(&state.view_matrix(), world);
+    let normal = vector::turn(&state.world_matrix(), model_normal(vertex, state));
+    let surface = light::Surface {
+        position: world,
+        normal: vector::normalize_or_z(normal),
+    };
+    let (color, second_color) = if state.is_lighting_on() {
+        light::light(&surface, vertex.color, state)
+    } else {
+        (light::unlit_color(vertex.color, state), [0.0; 3])
+    };
     ClipVertex {
         position: vector::project(&state.projection_matrix(), view),
-        color: vertex.color.map(f32::from),
-        ..ClipVertex::default()
+        color,
+        second_color,
+        texture: texture::coordinates(vertex, surface.normal, state),
+        fog: fog::vertex_fog(view[2], state),
+    }
+}
+
+fn model_normal(vertex: &ModelVertex, state: &State) -> [f32; 3] {
+    if state.has_reversed_normals() {
+        vertex.normal.map(|value| -value)
+    } else {
+        vertex.normal
     }
 }

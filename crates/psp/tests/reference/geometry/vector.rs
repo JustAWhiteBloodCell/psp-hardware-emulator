@@ -26,3 +26,20 @@ pub fn project(matrix: &[f32; 16], [x, y, z]: [f32; 3]) -> [f32; 4] {
 pub fn mix<const N: usize>(first: [f32; N], second: [f32; N], part: f32) -> [f32; N] {
     std::array::from_fn(|lane| first[lane] + (second[lane] - first[lane]) * part)
 }
+
+/// Gives the length 1 and the old length. A vector with the length 0 does not change.
+pub fn normalize(vector: [f32; 3]) -> ([f32; 3], f32) {
+    let length = dot(vector, vector).sqrt();
+    if length == 0.0 {
+        return (vector, 0.0);
+    }
+    (vector.map(|value| value / length), length)
+}
+
+/// A vector with the length 0 becomes Z.
+pub fn normalize_or_z(vector: [f32; 3]) -> [f32; 3] {
+    match normalize(vector) {
+        (_, 0.0) => [0.0, 0.0, 1.0],
+        (direction, _) => direction,
+    }
+}

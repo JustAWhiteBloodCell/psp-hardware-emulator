@@ -100,9 +100,30 @@ fn a_directional_light_uses_the_angle() {
 #[test]
 fn a_light_that_is_off_adds_nothing() {
     let commands = diffuse(0, [0.0, 0.0, 1.0]);
-    assert_eq!(red(&commands.clone().number(LIGHT_ON, 0)), 0.0);
-    // Without light, the vertex keeps its color.
-    assert_eq!(red(&commands.number(LIGHTING, 0)), 128.0);
+    assert_eq!(red(&commands.number(LIGHT_ON, 0)), 0.0);
+}
+
+#[test]
+fn without_light_the_color_is_from_the_vertex_or_the_ambient_material() {
+    let commands = Commands::new()
+        .number(MATERIAL_AMBIENT, 0x03_02_01)
+        .number(MATERIAL_ALPHA, 4);
+    let color = |kind| result(&VERTEX, &commands.clone().number(VERTEX_TYPE, kind)).color;
+    assert_eq!(color(COLOR_8888), [128.0, 64.0, 0.0, 200.0]);
+    assert_eq!(color(0), [1.0, 2.0, 3.0, 4.0]);
+}
+
+#[test]
+fn unusual_values_give_a_color() {
+    // The light is at the vertex, so the distance is 0.
+    let at_vertex = diffuse(POINT, [0.0; 3]);
+    assert_eq!(
+        red(&at_vertex.clone().floats(ATTENUATION, &[0.0; 3])),
+        255.0
+    );
+    // Infinity * 0 is not a number.
+    let not_a_number = at_vertex.floats(ATTENUATION, &[1.0, f32::INFINITY, 0.0]);
+    assert_eq!(red(&not_a_number), 0.0);
 }
 
 #[test]
