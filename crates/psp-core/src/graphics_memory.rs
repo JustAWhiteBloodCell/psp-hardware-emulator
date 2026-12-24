@@ -7,6 +7,7 @@ const RESET: u32 = 0x10;
 const ENABLE: u32 = 0x40;
 
 /// The memory always operates, so this device has no state.
+#[derive(Default)]
 pub struct GraphicsMemory;
 
 impl Device for GraphicsMemory {
