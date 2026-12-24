@@ -1,1 +1,23 @@
-//! Calculations with vectors and matrices.
+//! Calculations with vectors and matrices. A matrix has one column after the other.
+
+pub fn dot<const N: usize>(a: [f32; N], b: [f32; N]) -> f32 {
+    a.iter().zip(b).map(|(a, b)| a * b).sum()
+}
+
+/// The first three columns of the matrix.
+pub fn turn(matrix: &[f32; 12], [x, y, z]: [f32; 3]) -> [f32; 3] {
+    std::array::from_fn(|row| dot([x, y, z], [matrix[row], matrix[row + 3], matrix[row + 6]]))
+}
+
+/// All four columns of the matrix.
+pub fn move_point(matrix: &[f32; 12], point: [f32; 3]) -> [f32; 3] {
+    let turned = turn(matrix, point);
+    std::array::from_fn(|row| turned[row] + matrix[row + 9])
+}
+
+pub fn project(matrix: &[f32; 16], [x, y, z]: [f32; 3]) -> [f32; 4] {
+    std::array::from_fn(|row| {
+        let columns = std::array::from_fn(|column| matrix[row + column * 4]);
+        dot([x, y, z, 1.0], columns)
+    })
+}

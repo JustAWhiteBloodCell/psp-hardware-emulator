@@ -27,9 +27,10 @@ pub struct ClipVertex {
 }
 
 pub fn transform(vertex: &ModelVertex, state: &State) -> ClipVertex {
-    let _ = (vertex, state);
+    let world = vector::move_point(&state.world_matrix(), vertex.position);
+    let view = vector::move_point(&state.view_matrix(), world);
     ClipVertex {
-        position: [0.0; 4],
-        color: [0.0; 4],
+        position: vector::project(&state.projection_matrix(), view),
+        color: vertex.color.map(f32::from),
     }
 }
