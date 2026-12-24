@@ -142,6 +142,13 @@ expect 1 "shaders: finds a changed result" check
 expect 0 "shaders: compiles after a change" build
 echo one >"$shaders/b.frag"
 expect 1 "shaders: finds a new source" check
+build
+echo one >"$shaders/c.glsl"
+expect 1 "shaders: finds a new part of a source" check
+expect 0 "shaders: compiles with a part" build
+expect 1 "shaders: a part has no result" test -f "$shaders/c.glsl.spv"
+echo two >"$shaders/c.glsl"
+expect 1 "shaders: finds an old part" check
 
 complete=1
 exit "$failed"
