@@ -8,7 +8,10 @@ const OPEN_START: u32 = 1;
 const OPEN_END: u32 = 2;
 
 /// The patch is between the third and the fourth knot.
-type Knots = [f32; 6];
+type Knots = [i32; 6];
+
+/// The parts of a full patch.
+const FULL: i32 = 256;
 
 /// The structure in `surface.comp` has the same sequence.
 #[derive(Clone, Copy)]
@@ -16,17 +19,18 @@ pub struct Sample {
     first_point: u32,
     /// The texture coordinate of a surface that has none.
     coordinate: f32,
-    weights: [f32; 4],
-    /// The weights for the direction of the curve.
-    slopes: [f32; 4],
+    /// The location between the two points of each step, in 1/256.
+    parts: [i32; 6],
 }
 
 impl Sample {
     pub fn bytes(&self) -> impl Iterator<Item = u8> {
-        let numbers = [self.coordinate].into_iter();
-        let numbers = numbers.chain(self.weights).chain(self.slopes);
-        let numbers = numbers.flat_map(f32::to_ne_bytes);
-        self.first_point.to_ne_bytes().into_iter().chain(numbers)
+        let start = [
+            self.first_point.to_ne_bytes(),
+            self.coordinate.to_ne_bytes(),
+        ];
+        let parts = self.parts.map(i32::to_ne_bytes);
+        start.into_iter().chain(parts).flatten()
     }
 }
 
@@ -57,15 +61,14 @@ pub fn curve(kind: SurfaceKind, points: u32, edges: u32, divisions: u32) -> Curv
     }
 }
 
+/// All patches have the same knots, so a Bezier patch is a spline with one patch.
 fn bezier(patch: u32, divisions: u32) -> impl Iterator<Item = Sample> {
     (0..=divisions).map(move |step| {
-        let part = to_float(step) / to_float(divisions);
-        let (weights, slopes) = weights(&[0.0, 0.0, 0.0, 1.0, 1.0, 1.0], part);
+        let location = location(step, divisions);
         Sample {
             first_point: patch * 3,
-            coordinate: to_float(patch) + part,
-            weights,
-            slopes,
+            coordinate: coordinate(patch, location),
+            parts: parts(&[0, 0, 0, 1, 1, 1], location),
         }
     })
 }
@@ -74,56 +77,59 @@ fn spline(patches: u32, edges: u32, divisions: u32) -> Vec<Sample> {
     let sample = |step: u32| {
         // The last location is the end of the last patch.
         let patch = (step / divisions).min(patches - 1);
-        let coordinate = to_float(step) / to_float(divisions);
-        let (weights, slopes) = weights(&knots(patch, patches, edges), coordinate);
+        let location = location(step - patch * divisions, divisions);
         Sample {
             first_point: patch,
-            coordinate,
-            weights,
-            slopes,
+            coordinate: coordinate(patch, location),
+            parts: parts(
+                &knots(patch, patches, edges),
+                patch as i32 * FULL + location,
+            ),
         }
     };
     (0..=patches * divisions).map(sample).collect()
 }
 
+/// The location in the patch, in 1/256. The two halves of the patch are symmetrical.
+fn location(step: u32, divisions: u32) -> i32 {
+    let (step, divisions) = (step as i32, divisions as i32);
+    if step * 2 <= divisions {
+        FULL * step / divisions
+    } else {
+        FULL - FULL * (divisions - step) / divisions
+    }
+}
+
+/// The texture coordinate of a surface that has none.
+fn coordinate(patch: u32, location: i32) -> f32 {
+    f32::from(patch as u16) + f32::from(location as u16) / 256.0
+}
+
 /// The knots after an open edge move to it.
 fn knots(patch: u32, patches: u32, edges: u32) -> Knots {
-    let start = if edges & OPEN_START == 0 {
-        f32::NEG_INFINITY
-    } else {
-        0.0
-    };
+    let (patch, patches) = (patch as i32, patches as i32);
+    let start = if edges & OPEN_START == 0 { i32::MIN } else { 0 };
     let end = if edges & OPEN_END == 0 {
-        f32::INFINITY
+        i32::MAX
     } else {
-        to_float(patches)
+        patches
     };
-    let first = to_float(patch) - 2.0;
-    [0.0, 1.0, 2.0, 3.0, 4.0, 5.0].map(|index| (first + index).clamp(start, end))
+    [-2, -1, 0, 1, 2, 3].map(|distance| (patch + distance).clamp(start, end))
 }
 
-/// The four B-spline functions with a value in the patch. Each round makes the functions of the
-/// next degree from those of the last one. The second result is the slope of each function.
-fn weights(knots: &Knots, at: f32) -> ([f32; 4], [f32; 4]) {
-    let mut weights = [1.0, 0.0, 0.0, 0.0];
-    let mut slopes = [0.0; 4];
-    for degree in 1..=3 {
-        let mut next = [0.0; 4];
-        slopes = [0.0; 4];
-        for index in 0..degree {
-            let (start, end) = (knots[3 - degree + index], knots[3 + index]);
-            let part = weights[index] / (end - start);
-            next[index] += (end - at) * part;
-            next[index + 1] += (at - start) * part;
-            slopes[index] -= 3.0 * part;
-            slopes[index + 1] += 3.0 * part;
-        }
-        weights = next;
+/// The parts for the formula of de Boor. It has three steps, and they make 3, 2 and 1 points.
+fn parts(knots: &Knots, at: i32) -> [i32; 6] {
+    [(0, 3), (1, 4), (2, 5), (1, 3), (2, 4), (2, 3)]
+        .map(|(first, last)| part(at, knots[first], knots[last]))
+}
+
+/// The location between two knots, in 1/256 of their distance. The nearer knot gives the rounding.
+fn part(at: i32, first: i32, last: i32) -> i32 {
+    let (before, after) = (at - first * FULL, last * FULL - at);
+    let distance = last - first;
+    if before <= after {
+        before / distance
+    } else {
+        FULL - after / distance
     }
-    (weights, slopes)
-}
-
-/// The largest number is 252 patches with 127 divisions, so it has 16 bits.
-fn to_float(number: u32) -> f32 {
-    f32::from(number as u16)
 }

@@ -3,7 +3,7 @@ use crate::{
     geometry::{Vertex, surface_triangles, transform_after_bones},
     model::{
         DEPTH_CLAMP, Random, VERTEX_TYPE, VERTICES, assert_same, deep_bench, draw, draw_reference,
-        environment, float, identity, words,
+        environment, float, gradient, identity, words,
     },
     software_gpu,
 };
@@ -106,6 +106,36 @@ fn a_surface_like_the_wave_has_the_pixels_of_the_reference() {
             let net = net(&mut Random(1), points);
             let commands = [&identity()[..], &[DIVISIONS | 0x0404]].concat();
             compare(device, "the wave", &commands, surface, &net);
+        },
+    );
+}
+
+#[test]
+fn the_texture_coordinates_of_the_points_make_those_of_the_surface() {
+    software_gpu::run(
+        "surfaces::the_texture_coordinates_of_the_points_make_those_of_the_surface",
+        |device| {
+            for seed in 1..=12 {
+                let mut random = Random(seed);
+                let mut bench = deep_bench(device);
+                let texture = gradient(&mut bench);
+                let kind = match seed % 2 {
+                    0 => SurfaceKind::Bezier,
+                    _ => SurfaceKind::Spline { edges: (1, 2) },
+                };
+                let surface = Surface {
+                    kind,
+                    points: (7, 4),
+                };
+                let mut net = net(&mut random, surface.points);
+                for vertex in &mut net {
+                    vertex.texture = [(); 2].map(|()| random.float(0.4) + 0.5);
+                }
+                let commands = [&identity()[..], &[DIVISIONS | 0x0403], &texture].concat();
+                let expected = draw_both(&mut bench, device, &commands, surface, &net);
+                // The two draws round in different ways at the edge of a texel.
+                assert_same(&format!("seed {seed}"), &bench, &expected, 1);
+            }
         },
     );
 }

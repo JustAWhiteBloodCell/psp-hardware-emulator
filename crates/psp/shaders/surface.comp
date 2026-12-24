@@ -10,9 +10,8 @@ struct Sample {
     // The first of the four control points.
     uint first_point;
     float coordinate;
-    float weights[4];
-    // The weights for the direction of the curve.
-    float slopes[4];
+    // The location between the two points of each step, in 1/256.
+    int parts[6];
 };
 
 layout(std430, set = 0, binding = 0) readonly buffer Samples {
@@ -36,8 +35,118 @@ layout(set = 2, binding = 0) uniform Settings {
     uint first_result;
 };
 
-vec4 to_color(uint color) {
-    return round(unpackUnorm4x8(color) * 255.0);
+// The two numbers get 16 bits, and the larger one gives the size of the last bit. A part of 0 or 256
+// gives a number without a change.
+float mix_number(float first, float second, int part) {
+    if (part == 0) {
+        return first;
+    }
+    if (part == 256) {
+        return second;
+    }
+    ivec2 bits = floatBitsToInt(vec2(first, second));
+    ivec2 exponents = (bits >> 23) & 0xFF;
+    int exponent = max(exponents.x, exponents.y);
+    if (exponent == 0) {
+        return 0.0;
+    }
+    ivec2 numbers = ((bits & 0x7FFFFF) | 0x800000) >> min(exponent - exponents + 8, 31);
+    // The GE has no numbers smaller than those with the exponent 1.
+    numbers = mix(numbers, ivec2(0), equal(exponents, ivec2(0)));
+    numbers = mix(numbers, -numbers, lessThan(bits, ivec2(0)));
+    int result = numbers.x + (((numbers.y - numbers.x) * part) >> 8);
+    precise float number = float(result) / 32768.0 * intBitsToFloat(exponent << 23);
+    return number;
+}
+
+vec3 mix_points(vec3 first, vec3 second, int part) {
+    return vec3(mix_number(first.x, second.x, part), mix_number(first.y, second.y, part),
+        mix_number(first.z, second.z, part));
+}
+
+ivec4 mix_colors(ivec4 first, ivec4 second, int part) {
+    return first + (((second - first) * part) >> 8);
+}
+
+// A line of control points becomes the two points of the last step. mix_points gives the point
+// between them.
+void mix_line(vec3 points[4], int parts[6], out vec3 start, out vec3 end) {
+    vec3 middle = mix_points(points[1], points[2], parts[1]);
+    start = mix_points(mix_points(points[0], points[1], parts[0]), middle, parts[3]);
+    end = mix_points(middle, mix_points(points[2], points[3], parts[2]), parts[4]);
+}
+
+vec3 end_of_line(vec3 points[4], int parts[6]) {
+    vec3 start, end;
+    mix_line(points, parts, start, end);
+    return mix_points(start, end, parts[5]);
+}
+
+ivec4 mix_color_line(ivec4 colors[4], int parts[6]) {
+    ivec4 middle = mix_colors(colors[1], colors[2], parts[1]);
+    ivec4 start = mix_colors(mix_colors(colors[0], colors[1], parts[0]), middle, parts[3]);
+    ivec4 end = mix_colors(middle, mix_colors(colors[2], colors[3], parts[2]), parts[4]);
+    return mix_colors(start, end, parts[5]);
+}
+
+Point control_point(Sample u, Sample v, uint column, uint row) {
+    uint line = (v.first_point + row) * row_size;
+    return points[first_point + line + u.first_point + column];
+}
+
+// The position, and the direction of the normal.
+void position_and_normal(Sample u, Sample v, out vec3 position, out vec3 normal) {
+    // The GE mixes along V first.
+    vec3 columns[4], starts[4], ends[4];
+    for (uint column = 0; column < 4; column++) {
+        vec3 line[4];
+        for (uint row = 0; row < 4; row++) {
+            line[row] = to_vector(control_point(u, v, column, row).position);
+        }
+        mix_line(line, v.parts, starts[column], ends[column]);
+        columns[column] = mix_points(starts[column], ends[column], v.parts[5]);
+    }
+    vec3 start, end;
+    mix_line(columns, u.parts, start, end);
+    position = mix_points(start, end, u.parts[5]);
+    precise vec3 along_u = end - start;
+    precise vec3 along_v = end_of_line(ends, u.parts) - end_of_line(starts, u.parts);
+    precise vec3 direction = cross(along_u, along_v);
+    normal = has_opposite_front ? -direction : direction;
+}
+
+vec2 texture_position(Sample u, Sample v) {
+    if (!has_texture) {
+        return vec2(u.coordinate, v.coordinate);
+    }
+    vec3 columns[4];
+    for (uint column = 0; column < 4; column++) {
+        vec3 line[4];
+        for (uint row = 0; row < 4; row++) {
+            float texture_point[2] = control_point(u, v, column, row).texture_position;
+            line[row] = vec3(texture_point[0], texture_point[1], 0.0);
+        }
+        columns[column] = end_of_line(line, v.parts);
+    }
+    return end_of_line(columns, u.parts).xy;
+}
+
+// A color has 7 more bits between two points, and they start as 1.
+uint color(Sample u, Sample v) {
+    if (!has_color) {
+        return points[first_point].color;
+    }
+    ivec4 columns[4];
+    for (uint column = 0; column < 4; column++) {
+        ivec4 line[4];
+        for (uint row = 0; row < 4; row++) {
+            uvec4 bytes = (uvec4(control_point(u, v, column, row).color) >> uvec4(0, 8, 16, 24)) & 0xFF;
+            line[row] = ivec4(bytes << 7 | 0x7F);
+        }
+        columns[column] = mix_color_line(line, v.parts);
+    }
+    uvec4 bytes = uvec4(mix_color_line(columns, u.parts) >> 7) << uvec4(0, 8, 16, 24);
+    return bytes.r | bytes.g | bytes.b | bytes.a;
 }
 
 void main() {
@@ -47,39 +156,15 @@ void main() {
     }
     Sample u = samples[first_sample + index % size.x];
     Sample v = samples[first_sample + size.x + index / size.x];
-    precise vec3 position = vec3(0.0);
-    precise vec3 along_u = vec3(0.0);
-    precise vec3 along_v = vec3(0.0);
-    precise vec4 color = vec4(0.0);
-    precise vec2 texture_position = vec2(0.0);
-    for (uint row = 0; row < 4; row++) {
-        for (uint column = 0; column < 4; column++) {
-            uint line = (v.first_point + row) * row_size;
-            Point point = points[first_point + line + u.first_point + column];
-            precise float weight = u.weights[column] * v.weights[row];
-            precise float weight_along_u = u.slopes[column] * v.weights[row];
-            precise float weight_along_v = u.weights[column] * v.slopes[row];
-            position += to_vector(point.position) * weight;
-            along_u += to_vector(point.position) * weight_along_u;
-            along_v += to_vector(point.position) * weight_along_v;
-            color += to_color(point.color) * weight;
-            texture_position += vec2(point.texture_position[0], point.texture_position[1]) * weight;
-        }
-    }
-    color = clamp(floor(color + 0.5), 0.0, 255.0);
-    if (!has_texture) {
-        texture_position = vec2(u.coordinate, v.coordinate);
-    }
     // Only the light and some texture modes use the normal, so it is not necessary to know if the
     // GE calculates it. transform.comp changes its length to 1.
-    precise vec3 normal = cross(along_u, along_v);
-    if (has_opposite_front) {
-        normal = -normal;
-    }
+    vec3 position, normal;
+    position_and_normal(u, v, position, normal);
+    vec2 coordinates = texture_position(u, v);
     Point result;
-    result.texture_position = float[](texture_position.x, texture_position.y);
+    result.texture_position = float[](coordinates.x, coordinates.y);
+    result.color = color(u, v);
     result.normal = float[](normal.x, normal.y, normal.z);
-    result.color = has_color ? packUnorm4x8(color / 255.0) : points[first_point].color;
     result.position = float[](position.x, position.y, position.z);
     points[first_result + index] = result;
 }

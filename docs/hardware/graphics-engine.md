@@ -280,15 +280,33 @@ The GE changes the surface into triangles. `documented` [5]
 
 - Command `0x36` gives the number of divisions of each patch along U and V. 0 operates as 1.
 - A patch uses 4 x 4 control points. A Bezier patch starts 3 points after the last one, and a spline patch starts 1 point after it.
-- Along U and along V, the four weights are the cubic B-spline functions. The knots have a distance of 1. The knots before an open first edge move to this edge, and the knots after an open last edge move to that one. Thus the surface goes to its last control points. For a Bezier patch, the weights are the Bernstein polynomials.
-- The position, the color and the texture coordinates are the sum of the control points with these weights.
+- Each point of the surface comes from 4 x 4 control points. See [Points of a surface](#points-of-a-surface).
+- A spline is a cubic B-spline. Its knots have a distance of 1. The knots before an open first edge move to this edge, and the knots after an open last edge move to that one. Thus the surface goes to its last control points.
 - If the vertices have no texture coordinates, U is the number of the patch + the part of the patch, and V is the same. The scale and the offset operate on it. If they have no color, the surface has the color of its first control point.
 - The normals of the control points have no effect. The normal is the cross product of the direction along U and the direction along V. For this, the vertices must have normals, the light must be on, or the [texture mode](#texture-coordinates) must be 2. Bit 0 of command `0x38` changes its sign. Source [4] tells that this bit selects the front, with 0 for clockwise. If not, the normal is (0, 0, 1).
 - Version 1.18.1 of source [5] does not calculate the normal for texture mode 2 without light. A later [change](https://github.com/hrydgard/ppsspp/commit/410a17443a87234dc93d65d65d80ad91041dd8bf) does, and its author gives a test on a console as the reason. We use the later one. We did not measure it.
 - Each division has two triangles. With the corners (u, v), they are (0, 0), (0, 1), (1, 0) and (1, 0), (0, 1), (1, 1). The vertices have this sequence. Thus without smooth shading, the corner (1, 0) gives the color of the first triangle, and (1, 1) gives that of the second one.
 - The triangles of a spline are in rows along U. For a Bezier surface, all triangles of one patch come first. The next patch is the next one along V.
 
-A color of a surface is a rounded number. This is a `guess`, because source [5] rounds in different ways on different computers. For a spline with only one patch and two open edges, source [5] uses weights that are not a B-spline. We use the B-spline. This is a `guess`.
+#### Points of a surface
+
+`documented` [8]. Its author tells that these rules give each bit of the results of a console. We did not measure them.
+
+- The location in a patch is a multiple of 1/256. For step i of n, it is 256 × i / n without the fraction. In the second half of the patch, the GE does the same from the end. Thus 1/3 is 85/256, and 2/3 is 171/256.
+- The GE mixes two points at a time, along V first and then along U. Three steps make 3, 2 and 1 points from 4 points. These are the formulas of de Casteljau and de Boor.
+- For a Bezier patch, each step uses the location in the patch. For a spline, it uses the location between two knots, in 1/256 of their distance. The nearer knot gives the rounding: the GE divides the distance to it and drops the fraction.
+- A Bezier patch is the same as a spline with one patch and two open edges.
+- To mix two numbers, the GE gives them 16 bits. The larger one gives the size of the last bit, and the other bits are lost. The result is a + (b - a) × part / 256. The product goes to the next smaller number, also below 0.
+- A part of 0 or 1 gives a or b with all bits. This is true for each step, for a Bezier patch and for a spline.
+- A color becomes color × 128 + 127 before the first step, and the GE divides the last result by 128. Thus 25.375 becomes 26.
+- The direction along U or V is the difference of the two points before the last step. The normal is their cross product.
+
+These parts are not in our calculations yet:
+
+- The GE adds and multiplies the numbers of the normal with less bits than we do.
+- The last Bezier patch has an effect on the light of later vertices with a normal of exactly 0. This is not for the normals of a surface. `documented` [9]
+
+#### Wave of the VSH
 
 The VSH of firmware 1.50 uses such a surface for the wave behind its menu. `inferred` from `paf` and from the models in `system_plugin_bg.rco` and `opening_plugin.rco`:
 
@@ -673,7 +691,6 @@ That programs do not do this is a `guess`. Firmware 1.50 gives the same pictures
 - **What does surface primitive 3 draw?** Draw the same surface with the values 0 to 3.
 - **Does a single vertex with only zeros draw a point?** Fill the color buffer with a known color. Set the commands `0xF0` to `0xF9` to 0, with and without through mode and with different offsets, and look for a changed pixel. Then set `0xF6` to a color and do it again.
 - **How does a copy move a line onto itself?** Copy a line with known pixels one pixel to the right, and read it.
-- **Which form has a spline with one patch and two open edges?** Draw a spline and a Bezier surface with the same 4 x 4 points, and compare the pixels.
 - **Which normal does a vertex without a normal have?** Source [5] uses the last normal of an earlier vertex, and we use 0, 0, 0. Draw a vertex with a normal and then one without it, with a light.
 - **What does a surface with less than 4 control points do?** Draw one with 3 x 4 points, and read the vertex address.
 - **Which color does a vertex without a color have?** Draw a point in through mode with different colors of the material.
@@ -714,3 +731,5 @@ That programs do not do this is a `guess`. Firmware 1.50 gives the same pictures
 5. PPSSPP 1.18.1, [`GPU`](https://github.com/hrydgard/ppsspp/tree/v1.18.1/GPU): `GPUState.h`, `ge_constants.h`, `GPUCommon.cpp` and the files in `Software`
 6. PSPSDK, [`src/gu`](https://github.com/pspdev/pspsdk/tree/master/src/gu)
 7. JPCSP, [`MMIOHandlerGe.java`](https://github.com/jpcsp/jpcsp/blob/master/src/jpcsp/memory/mmio/MMIOHandlerGe.java)
+8. PPSSPP, `GPU/Common/SplineCommon.cpp`, the changes for [Bezier surfaces](https://github.com/hrydgard/ppsspp/commit/04c03ad9226285ea1967752f3572f3a815d037cc) and [splines](https://github.com/hrydgard/ppsspp/commit/cadf5d8b2dcd05d483ab3b4ae48911735eb9c67a) of 2026-10-01
+9. PPSSPP, the change for a [normal of 0](https://github.com/hrydgard/ppsspp/commit/201e1be9efc59750896ba3c6707cc630bba00917) of 2026-11-04

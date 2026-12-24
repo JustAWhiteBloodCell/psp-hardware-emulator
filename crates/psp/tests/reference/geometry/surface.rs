@@ -2,9 +2,9 @@
 
 use super::{
     Vertex, bones,
-    curve::{Sample, curve},
+    curve::{Sample, curve, mix_line, mix_number},
     texture::ENVIRONMENT,
-    vector::{add_scaled, cross, normalize},
+    vector::{cross, normalize},
 };
 use psp_core::graphics_engine::{
     renderer::{Surface, SurfaceKind},
@@ -59,21 +59,13 @@ impl Points<'_> {
 
     fn vertex(&self, u: &Sample, v: &Sample) -> Vertex {
         let kind = self.state.vertex_type();
-        let sum = |u_weights, v_weights| Sum {
-            points: self,
-            start: v.first * self.row + u.first,
-            u_weights,
-            v_weights,
-        };
-        let on_surface = sum(u.weights, v.weights);
         let has_normal = kind.normal != 0
             || self.state.is_lighting_on()
             || self.state.texture_mapping().mode == ENVIRONMENT;
+        let (position, along_u, along_v) = self.numbers(u, v, |point| point.position);
         Vertex {
-            position: on_surface.of(|point| point.position),
+            position,
             normal: if has_normal {
-                let along_u = sum(u.slopes, v.weights).of(|point| point.position);
-                let along_v = sum(u.weights, v.slopes).of(|point| point.position);
                 self.normal(along_u, along_v)
             } else {
                 [0.0, 0.0, 1.0]
@@ -81,17 +73,57 @@ impl Points<'_> {
             texture: if kind.texture == 0 {
                 [u.coordinate, v.coordinate]
             } else {
-                on_surface.of(|point| point.texture)
+                self.numbers(u, v, |point| point.texture).0
             },
             color: if kind.color == 0 {
                 self.vertices[0].color
             } else {
-                let color = on_surface.of(|point| point.color.map(f32::from));
-                // This cast limits the result to 0 to 255.
-                color.map(|value| value.round() as u8)
+                self.color(u, v)
             },
             weights: [0.0; 8],
         }
+    }
+
+    /// The four lines of control points along V. Each one has a different U.
+    fn columns<T>(&self, u: &Sample, v: &Sample, part: impl Fn(&Vertex) -> T) -> [[T; 4]; 4] {
+        let start = v.first * self.row + u.first;
+        std::array::from_fn(|column| {
+            std::array::from_fn(|row| part(&self.vertices[start + row * self.row + column]))
+        })
+    }
+
+    /// The point on the surface, and its directions along U and V. The GE mixes along V first.
+    fn numbers<const N: usize>(
+        &self,
+        u: &Sample,
+        v: &Sample,
+        part: impl Fn(&Vertex) -> [f32; N],
+    ) -> ([f32; N], [f32; N], [f32; N]) {
+        let mix = |a: [f32; N], b: [f32; N], part| {
+            std::array::from_fn(|lane| mix_number(a[lane], b[lane], part))
+        };
+        let subtract = |a: [f32; N], b: [f32; N]| std::array::from_fn(|lane| b[lane] - a[lane]);
+        let columns = self.columns(u, v, part);
+        let columns = columns.map(|points| mix_line(points, &v.parts, mix, |a, b| [a, b]));
+        let (position, along_u) = mix_line(columns.map(|(at, _)| at), &u.parts, mix, subtract);
+        let ends = [0, 1].map(|end| {
+            let points = columns.map(|(_, ends)| ends[end]);
+            mix_line(points, &u.parts, mix, |_, _| ()).0
+        });
+        (position, along_u, subtract(ends[0], ends[1]))
+    }
+
+    /// A color has 7 more bits between two points, and they start as 1.
+    fn color(&self, u: &Sample, v: &Sample) -> [u8; 4] {
+        let mix = |a: [i32; 4], b: [i32; 4], part: i32| {
+            std::array::from_fn(|lane| a[lane] + (((b[lane] - a[lane]) * part) >> 8))
+        };
+        let columns = self.columns(u, v, |point| {
+            point.color.map(|value| i32::from(value) << 7 | 0x7F)
+        });
+        let points = columns.map(|points| mix_line(points, &v.parts, mix, |_, _| ()).0);
+        let color = mix_line(points, &u.parts, mix, |_, _| ()).0;
+        color.map(|value| (value >> 7) as u8)
     }
 
     fn normal(&self, along_u: [f32; 3], along_v: [f32; 3]) -> [f32; 3] {
@@ -101,27 +133,5 @@ impl Points<'_> {
         } else {
             normal
         }
-    }
-}
-
-/// The sum of 4 x 4 control points with their weights.
-struct Sum<'a> {
-    points: &'a Points<'a>,
-    /// The index of the first point.
-    start: usize,
-    u_weights: [f32; 4],
-    v_weights: [f32; 4],
-}
-
-impl Sum<'_> {
-    fn of<const N: usize>(&self, part: impl Fn(&Vertex) -> [f32; N]) -> [f32; N] {
-        let mut sum = [0.0; N];
-        for (row, v_weight) in self.v_weights.iter().enumerate() {
-            for (column, u_weight) in self.u_weights.iter().enumerate() {
-                let point = &self.points.vertices[self.start + row * self.points.row + column];
-                sum = add_scaled(sum, part(point), u_weight * v_weight);
-            }
-        }
-        sum
     }
 }

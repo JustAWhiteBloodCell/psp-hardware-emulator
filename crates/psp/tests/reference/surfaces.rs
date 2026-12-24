@@ -76,13 +76,6 @@ fn first_line(triangles: &[[Vertex; 3]]) -> Vec<f32> {
     line
 }
 
-fn assert_close(values: &[f32], expected: &[f32]) {
-    assert_eq!(values.len(), expected.len(), "{values:?}");
-    for (value, expected) in values.iter().zip(expected) {
-        assert!((value - expected).abs() < 1e-5, "{values:?}");
-    }
-}
-
 #[test]
 fn a_square_has_two_triangles() {
     let triangles = triangles(&bezier((4, 4)), flat, &divided(1, 1));
@@ -124,7 +117,7 @@ fn a_bezier_curve_has_its_first_and_last_point() {
         &divided(2, 1),
     ));
     // (1 + 3 * 2 + 3 * 4 + 9) / 8 is in the middle.
-    assert_close(&line, &[1.0, 3.5, 9.0]);
+    assert_eq!(line, [1.0, 3.5, 9.0]);
 }
 
 #[test]
@@ -134,22 +127,24 @@ fn a_spline_without_open_edges_mixes_three_points_at_its_edge() {
         curve(&[6.0, 0.0, 12.0, 6.0, 30.0]),
         &divided(1, 1),
     ));
-    // Each value is (a + 4 * b + c) / 6.
-    assert_close(&line, &[3.0, 9.0, 11.0]);
+    // Without rounding, each value is (a + 4 * b + c) / 6: 3, 9 and 11. The GE uses 85/256 and
+    // 171/256 for 1/3 and 2/3.
+    assert_eq!(line, [765.0, 2307.0, 2811.0].map(|height| height / 256.0));
 }
 
 #[test]
 fn an_open_edge_goes_to_the_control_point() {
     let heights = [6.0, 0.0, 12.0, 6.0, 30.0];
     for (edges, expected) in [
-        // With one open edge, the middle has different weights: (3 * a + 7 * b + 2 * c) / 12.
-        (1, [6.0, 8.0, 11.0]),
-        (2, [3.0, 8.5, 30.0]),
+        // Without rounding, the middle is (3 * a + 7 * b + 2 * c) / 12: 8 for the first edge and
+        // 8.5 for the last one.
+        (1, [6.0, 2049.0 / 256.0, 2811.0 / 256.0]),
+        (2, [765.0 / 256.0, 2178.0 / 256.0, 30.0]),
         (3, [6.0, 7.5, 30.0]),
     ] {
         let surface = spline((5, 4), (edges, 0));
         let line = first_line(&triangles(&surface, curve(&heights), &divided(1, 1)));
-        assert_close(&line, &expected);
+        assert_eq!(line, expected);
     }
 }
 
@@ -160,7 +155,73 @@ fn a_spline_with_one_patch_and_open_edges_is_a_bezier_surface() {
     let line = |surface: Surface| first_line(&triangles(&surface, curve(&heights), &commands));
     let bezier_line = line(bezier((4, 4)));
     assert_eq!(bezier_line.len(), 5);
-    assert_close(&line(spline((4, 4), OPEN)), &bezier_line);
+    assert_eq!(line(spline((4, 4), OPEN)), bezier_line);
+}
+
+/// 1/3 is 85/256, and 2/3 is 1 - 85/256.
+#[test]
+fn a_location_is_a_multiple_of_1_256_of_a_patch() {
+    let triangles = triangles(&bezier((7, 4)), flat, &divided(3, 1));
+    let along_u = triangles.iter().step_by(2).map(|t| t[0].texture[0]);
+    let expected = [0.0, 85.0, 171.0, 256.0, 341.0, 427.0].map(|part| part / 256.0);
+    assert_eq!(along_u.collect::<Vec<_>>(), expected);
+}
+
+#[test]
+fn a_point_between_two_points_has_16_bits() {
+    let middle = |height: f32| {
+        let surface = bezier((4, 4));
+        let line = first_line(&triangles(&surface, curve(&[height; 4]), &divided(2, 1)));
+        // The first and the last point do not change.
+        assert_eq!([line[0], *line.last().unwrap()], [height; 2]);
+        *line.get(1).unwrap()
+    };
+    let small = 1.0 / 65536.0;
+    assert_eq!(middle(1.0 + small), 1.0);
+    assert_eq!(middle(-1.0 - small), -1.0);
+}
+
+/// Each step of a spline also has this exception, not only a Bezier patch.
+#[test]
+fn a_spline_keeps_all_bits_at_an_open_edge() {
+    let height = 1.0 + 1.0 / 65536.0;
+    let surface = spline((5, 4), (3, 3));
+    let line = first_line(&triangles(&surface, curve(&[height; 5]), &divided(2, 1)));
+    assert_eq!([line[0], *line.last().unwrap()], [height; 2]);
+    assert_eq!(line[1], 1.0);
+}
+
+/// A part of a difference goes to the next smaller number, also below 0.
+#[test]
+fn the_sign_of_a_height_changes_its_rounding() {
+    let line = |last: f32| {
+        let heights = [0.0, 0.0, 0.0, last];
+        first_line(&triangles(&bezier((4, 4)), curve(&heights), &divided(3, 1)))
+    };
+    let parts = |numbers: [f32; 4]| numbers.map(|number| number / 2_097_152.0);
+    assert_eq!(line(1.0), parts([0.0, 76764.0, 625024.0, 2097152.0]));
+    assert_eq!(line(-1.0), parts([0.0, -76768.0, -625040.0, -2097152.0]));
+}
+
+#[test]
+fn a_color_has_15_bits_between_two_points() {
+    let point = |u: f32, v: f32| {
+        let [first, last] = [0.0, 3.0].map(|end| {
+            if u.to_bits() == f32::to_bits(end) {
+                203
+            } else {
+                0
+            }
+        });
+        Vertex {
+            color: [last, 7, 255, first],
+            ..flat(u, v)
+        }
+    };
+    let commands = divided(2, 1).number(VERTEX_TYPE, COLOR);
+    let triangles = triangles(&bezier((4, 4)), point, &commands);
+    // 203/8 is 25.375. The low 7 bits of each color are 1, so the GE rounds up here.
+    assert_eq!(triangles[0][2].color, [26, 7, 255, 26]);
 }
 
 #[test]
