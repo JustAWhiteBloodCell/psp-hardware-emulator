@@ -3,6 +3,8 @@
 use crate::fault::Fault;
 
 const ALL_REGISTERS: u8 = 0;
+const CLOCK_CONTROL: u8 = 0x81;
+const SPREAD_SPECTRUM: u8 = 0x82;
 
 pub struct ClockGenerator {
     registers: [u8; 3],
@@ -14,10 +16,18 @@ impl ClockGenerator {
         Self { registers }
     }
 
-    #[expect(clippy::unused_self, reason = "the only command changes no register")]
     pub(crate) fn write(&mut self, data: &[u8]) -> Result<(), Fault> {
         match data {
             [ALL_REGISTERS] => Ok(()),
+            [CLOCK_CONTROL, value] => {
+                self.registers[1] = *value;
+                Ok(())
+            }
+            [SPREAD_SPECTRUM, value] => {
+                self.registers[2] = *value;
+                Ok(())
+            }
+            [command, _] => Err(unsupported("a write with the command", (*command).into())),
             [command, ..] => Err(unsupported("the command", (*command).into())),
             [] => Err(unsupported("a write with this number of bytes:", 0)),
         }

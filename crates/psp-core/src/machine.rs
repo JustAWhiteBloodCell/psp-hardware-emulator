@@ -38,8 +38,8 @@ const SYSCON: Syscon = Syscon {
     version: 0x0001_0600,
     build_time: *b"200409230625",
 };
-/// Guesses. See docs/hardware/i2c.md#emulation
-const CLOCK_REGISTERS: [u8; 3] = [0; 3];
+/// Guesses. The IPL needs the revision 8 or 4. See docs/hardware/i2c.md#emulation
+const CLOCK_REGISTERS: [u8; 3] = [8, 0, 0];
 /// Each run gives the same result. See docs/hardware/kirk.md#emulation
 const RANDOM_SEED: [u8; 32] = [0; 32];
 

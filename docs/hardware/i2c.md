@@ -11,7 +11,7 @@ All addresses are physical. All functions are `inferred` from [1] and [2], if th
 | Address | Name | Access | Function |
 |---|---|---|---|
 | `0x1E200000` | Status | R | Bit 5 shows an error in the transfer |
-| `0x1E200004` | Command | R/W | `0x85` sends the queue. `0x8A` receives data. The driver also uses `0x87` |
+| `0x1E200004` | Command | R/W | `0x85` and `0x87` send the queue. `0x8A` receives data. A program uses `0x85` if a read follows, and `0x87` if not. Thus bit 1 is possibly the stop signal, which is a `guess` |
 | `0x1E200008` | Length | R/W | The number of bytes, minus 1. An address byte is included in this number |
 | `0x1E20000C` | Data | R/W | A write puts one byte in the transmit queue. A read takes one byte from the receive queue |
 | `0x1E200010`, `0x1E200014` | Speed | R/W | The IPL writes 4 in each one. `guess`: the times of the clock signal |
@@ -43,7 +43,11 @@ The chip is a CY27040. Its write address is `0xD2`, and its read address is `0xD
 | 1 | The clock control. Bit 0 selects the audio frequency, bit 3 is the clock of the UMD reader, and bit 4 is the audio clock |
 | 2 | The spread spectrum |
 
-The command byte 0 selects all registers. The answer starts with the number of registers. A command byte of `0x80` or more selects one register. `documented` [4]
+The command byte 0 selects all registers. The answer starts with the number of registers. A command byte of `0x80` or more selects one register. `documented` [4] To write to register N, the program sends the write address, the command byte `0x80` + N and the value. `inferred` from [1]
+
+The low 4 bits of the revision select the values for the spread spectrum. The 1.50 IPL and `clockgen.prx` of 1.00 and 1.50 accept only 8 and 4. For all other revisions, they return an error. `inferred` The uOFW driver also accepts 3, 7, 9, 10 and 15. `documented` [4]
+
+If leaf 5 of the ID storage is correct, the IPL sets the spread spectrum. If this returns an error, the IPL stays in an endless loop at `0x04000860`. `inferred` from [1]
 
 ## Emulation
 
@@ -51,9 +55,11 @@ The modules are `crates/psp-core/src/i2c.rs` and `crates/psp-core/src/clock_gene
 
 - Each transfer ends immediately, and the port is never busy.
 - The answer of the clock generator has zeros after its three registers. This is a `guess`.
-- The values of the clock registers come from the machine, which uses 0 for all three. This is a `guess`.
+- The values of the clock registers come from the machine. It uses 8 for the revision, and 0 for the two others. This is a `guess`. We found no source for the revision of a board.
+- A write changes the clock control or the spread spectrum. The new values have no effect on other devices.
+- A write to the revision, or to a register that is not in the table, is a fault.
 - The device does not need the enable register for a transfer.
-- These are faults: a different chip address, a different command of the port or of the clock generator, a write to a clock register, an incorrect length, and a read of an empty queue.
+- These are faults: a different chip address, a different command of the port or of the clock generator, an incorrect length, and a read of an empty queue.
 
 ## Open questions
 

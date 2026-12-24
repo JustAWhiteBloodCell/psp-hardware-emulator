@@ -15,6 +15,7 @@ const INTERRUPT_STATE: u32 = 0x28;
 const INTERRUPT_ENABLE: u32 = 0x2C;
 
 const WRITE: u32 = 0x85;
+const WRITE_AND_STOP: u32 = 0x87;
 const READ: u32 = 0x8A;
 const CLOCK_WRITE: u8 = 0xD2;
 const CLOCK_READ: u8 = 0xD3;
@@ -55,7 +56,7 @@ impl I2c {
 
     fn start(&mut self, command: u32) -> Result<(), Fault> {
         match command {
-            WRITE => self.send()?,
+            WRITE | WRITE_AND_STOP => self.send()?,
             READ if self.is_reading_clock => {
                 self.receive = self.clock.read(self.byte_count()).into();
             }
