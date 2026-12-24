@@ -1,5 +1,5 @@
 use super::{
-    image::{NandImage, PAGE_SIZE, PAGES},
+    image::{BLOCK_PAGES, NandImage, PAGE_SIZE, PAGES},
     word,
 };
 use crate::{device::Device, fault::Fault, memory::Memory};
@@ -33,8 +33,10 @@ const INTERRUPT_LINE: u64 = 1 << 20;
 const UNKNOWN_200_VALUE: u32 = 0x0B04_0205;
 
 const COMMAND_READ_SPARE: u32 = 0x50;
+const COMMAND_ERASE: u32 = 0x60;
 const COMMAND_READ_STATUS: u32 = 0x70;
 const COMMAND_READ_ID: u32 = 0x90;
+const COMMAND_START_ERASE: u32 = 0xD0;
 const COMMAND_RESET: u32 = 0xFF;
 const CHIP_READY_WITH_NO_ERROR: u32 = 0x80;
 const CHIP_ID: [u32; 2] = [0xEC, 0x75];
@@ -48,6 +50,7 @@ pub struct Controller {
     write_enable: u32,
     command: u32,
     serial_data: VecDeque<u32>,
+    erase_page: Option<u32>,
     dma_page: u32,
     dma_control: u32,
     interrupt_enable: u32,
@@ -64,6 +67,7 @@ impl Controller {
             write_enable: 0,
             command: 0,
             serial_data: VecDeque::new(),
+            erase_page: None,
             dma_page: 0,
             dma_control: 0,
             interrupt_enable: 0,
@@ -74,9 +78,11 @@ impl Controller {
 
     fn start_command(&mut self, command: u32) -> Result<(), Fault> {
         self.serial_data.clear();
-        match command {
-            COMMAND_READ_STATUS => self.serial_data.push_back(CHIP_READY_WITH_NO_ERROR),
-            COMMAND_READ_SPARE | COMMAND_READ_ID | COMMAND_RESET => {}
+        let erase_page = self.erase_page.take();
+        match (command, erase_page) {
+            (COMMAND_START_ERASE, Some(page)) => self.erase(page)?,
+            (COMMAND_READ_STATUS, _) => self.serial_data.push_back(CHIP_READY_WITH_NO_ERROR),
+            (COMMAND_READ_SPARE | COMMAND_READ_ID | COMMAND_RESET | COMMAND_ERASE, _) => {}
             _ => return Err(unsupported("command", command)),
         }
         self.command = command;
@@ -86,6 +92,7 @@ impl Controller {
     fn set_address(&mut self, address: u32) -> Result<(), Fault> {
         match (self.command, address) {
             (COMMAND_READ_ID, 0) => self.serial_data.extend(CHIP_ID),
+            (COMMAND_ERASE, _) => self.erase_page = Some(first_page_of_block(address)?),
             (COMMAND_READ_SPARE, _) => {
                 let spare = self.image.spare(page_number(address)?);
                 self.serial_data
@@ -93,6 +100,15 @@ impl Controller {
             }
             _ => return Err(unsupported("this address after the command", address)),
         }
+        Ok(())
+    }
+
+    fn erase(&mut self, page: u32) -> Result<(), Fault> {
+        if self.write_enable == 0 {
+            let what = "an erase with write protection at page";
+            return Err(unsupported(what, page));
+        }
+        self.image.erase_block(page);
         Ok(())
     }
 
@@ -167,6 +183,15 @@ fn page_number(address: u32) -> Result<u32, Fault> {
         Ok(page)
     } else {
         Err(unsupported("the page address", address))
+    }
+}
+
+fn first_page_of_block(address: u32) -> Result<u32, Fault> {
+    let page = page_number(address)?;
+    if page.is_multiple_of(BLOCK_PAGES) {
+        Ok(page)
+    } else {
+        Err(unsupported("an erase that starts at page", page))
     }
 }
 

@@ -223,11 +223,12 @@ No source gives the time of a read, a write or an erase. As a `guess`, a transfe
 
 The module is `crates/psp-core/src/nand`. Its input is a dump of 34,603,008 bytes, where the 16 spare bytes follow the data of each page.
 
-- **Writes.** The device does not write or erase pages. Each such command is a fault.
+- **Writes.** The device does not write pages. Each such command is a fault.
+- **Erase.** An erase sets all bytes of the block to `0xFF`, also the spare data. It changes only the copy in the emulator, not the file of the user. An erase with write protection, or with an address that is not the first page of a block, is a fault.
 - **Page ECC.** We do not know the algorithm, so the device does not examine it. The DMA status is always 0, also when control bit 16 is 1.
 - **Time.** Each operation ends immediately. The chip is never busy, so there is no event for the change to ready.
 - **Bad blocks.** Blocks do not fail. A dump supplies its own bad blocks.
-- **Other registers and commands.** They are faults. The unknown register `0x1D101200` keeps only the value `0x0B040205`, which has no effect. All other values for it are faults. The device has the commands `0x50`, `0x70`, `0x90` and `0xFF`.
+- **Other registers and commands.** They are faults. The unknown register `0x1D101200` keeps only the value `0x0B040205`, which has no effect. All other values for it are faults. The device has the commands `0x50`, `0x60`, `0x70`, `0x90`, `0xD0` and `0xFF`.
 
 The device uses these values, which a console can disprove:
 
@@ -239,7 +240,7 @@ The device uses these values, which a console can disprove:
 ## Open questions
 
 - **What is the value of control bit 16 after a reset?** Read the register in the first code that runs on a console.
-- **Which value of status bit 7 permits writes?** Read the bit on a console before and after the driver enables writes.
+- **Which value of status bit 7 permits writes?** The 1.50 IPL sets the bit before an erase, so we use 1. `inferred` from the 1.50 IPL, part 3. Read the bit on a console before and after the driver enables writes.
 - **Does the controller correct a page with one incorrect bit?** Write a page with an incorrect ECC to an unused block. Read it with bit 16 set, and compare the data.
 - **What does `0x1FF00800` contain after a read?** It is the ECC from the chip or the calculated ECC. The same test answers this.
 - **What does the controller report for an erased page?** Read an erased page with bit 16 set.

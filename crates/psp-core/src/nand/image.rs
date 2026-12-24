@@ -1,7 +1,8 @@
 const PAGE_DATA_SIZE: usize = 512;
 /// The data of a page and its 16 spare bytes.
 pub const PAGE_SIZE: usize = PAGE_DATA_SIZE + 16;
-pub const PAGES: u32 = 2048 * 32;
+pub const BLOCK_PAGES: u32 = 32;
+pub const PAGES: u32 = 2048 * BLOCK_PAGES;
 pub const IMAGE_SIZE: usize = PAGES as usize * PAGE_SIZE;
 
 /// The contents of a 32 MiB chip. Each page has its data and then its spare bytes.
@@ -15,6 +16,11 @@ impl NandImage {
 
     pub(super) fn page(&self, number: u32) -> &[u8] {
         &self.0[number as usize * PAGE_SIZE..][..PAGE_SIZE]
+    }
+
+    pub(super) fn erase_block(&mut self, first_page: u32) {
+        let block_size = BLOCK_PAGES as usize * PAGE_SIZE;
+        self.0[first_page as usize * PAGE_SIZE..][..block_size].fill(0xFF);
     }
 
     pub(super) fn spare(&self, number: u32) -> &[u8] {
