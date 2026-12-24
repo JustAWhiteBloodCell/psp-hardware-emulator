@@ -53,6 +53,19 @@ cp "$fw/updaters/a.PBP" "innocent name.dat"
 git add .
 expect 1 "guard: renamed PBP" "$here/guard.sh"
 git rm -q -f "innocent name.dat"
+for name in game.iso GAME.ISO game.cso game.chd; do
+    echo x >"$name"
+    git add -f "$name"
+    expect 1 "guard: disc image $name" "$here/guard.sh"
+    git rm -q -f "$name"
+    expect 0 "gitignore: ignores $name" git -C "$here" check-ignore -q "$name"
+done
+for magic in CISO MComprHD; do
+    printf %s "$magic" >"innocent name.dat"
+    git add "innocent name.dat"
+    expect 1 "guard: renamed $magic disc image" "$here/guard.sh"
+    git rm -q -f "innocent name.dat"
+done
 mkdir firmware
 echo x >firmware/keys.txt
 git add -f firmware/keys.txt
