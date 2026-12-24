@@ -52,7 +52,7 @@ impl SystemRegisters {
                 stored(0x50, "the bus clock bits", 0x0007_FFFF),
                 stored(0x54, "the device clock 1 bits", 0x0001_1307),
                 stored(0x58, "the device clock 2 bits", 0x01EF_FFFF),
-                stored(0x60, "the clock select bits", 0x0074_7777),
+                stored(0x60, "the clock select bits", 0x0077_7777),
                 stored(0x64, "the SPI clock bits", 0x0077_7777),
                 stored(PLL_FREQUENCY, "the PLL bits", 0x0000_000F),
                 stored(0x78, "the I/O enable bits", 0x3F3F_7FFE),

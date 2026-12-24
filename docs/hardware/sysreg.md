@@ -159,6 +159,7 @@ Three other drivers agree with these positions. Boot ROM code uses bit 1 for the
 | Bits | Function | Evidence |
 |---|---|---|
 | 0 to 15 | Peripheral bus timers 0 to 3. Each one has three bits, at bit 4 × timer | `documented` [3] |
+| 16 and 17 | Audio 0 and 1. One bit each. The start of `audio.prx` sets bit 16. The two sources are unknown | `inferred` from `sysreg.prx` and `audio.prx` of 1.50 |
 | 18 | Unknown. A 6.61 audio function changes it | `documented` [11] |
 | 20 to 22 | LCD controller | `documented` [3] |
 
