@@ -225,7 +225,7 @@ The module is `crates/psp-core/src/nand`. Its input is a dump of 34,603,008 byte
 - **Page ECC.** We do not know the algorithm, so the device does not examine it. The DMA status is always 0, also when control bit 16 is 1.
 - **Time.** Each operation ends immediately. The chip is never busy, so there is no event for the change to ready.
 - **Bad blocks.** Blocks do not fail. A dump supplies its own bad blocks.
-- **Other registers and commands.** They are faults. The unknown register `0x1D101200` is one of them. The device has the commands `0x50`, `0x70`, `0x90` and `0xFF`.
+- **Other registers and commands.** They are faults. The unknown register `0x1D101200` keeps only the value `0x0B040205`, which has no effect. All other values for it are faults. The device has the commands `0x50`, `0x70`, `0x90` and `0xFF`.
 
 The device uses these values, which a console can disprove:
 

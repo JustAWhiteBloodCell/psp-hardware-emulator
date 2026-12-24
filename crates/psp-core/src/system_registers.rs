@@ -8,6 +8,7 @@ const NMI_FLAGS: u32 = 0x04;
 const MEMORY_SIZE_AND_VERSION: u32 = 0x40;
 const RESET: u32 = 0x4C;
 const PLL_FREQUENCY: u32 = 0x68;
+const FUSE_CONFIGURATION: u32 = 0x98;
 
 const RESET_CPU: u32 = 1 << 1;
 const PLL_CHANGE: u32 = 1 << 7;
@@ -84,6 +85,8 @@ impl Device for SystemRegisters {
     fn read(&mut self, offset: u32) -> Result<u32, Fault> {
         match offset {
             NMI_STATE => Ok(0),
+            // A guess. See docs/hardware/sysreg.md#fuse-configuration
+            FUSE_CONFIGURATION => Ok(0),
             MEMORY_SIZE_AND_VERSION => Ok(u32::from(self.chip_version) << 24 | MEMORY_32_MIB),
             _ => self
                 .stored

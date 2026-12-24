@@ -16,6 +16,7 @@ const DMA_ADDRESS: u32 = 0x20;
 const DMA_CONTROL: u32 = 0x24;
 const DMA_STATUS: u32 = 0x28;
 const INTERRUPT: u32 = 0x38;
+const UNKNOWN_200: u32 = 0x200;
 const SERIAL_DATA: u32 = 0x300;
 
 const CONTROL_ECC_BITS: u32 = 0x3_0000;
@@ -27,6 +28,9 @@ const DMA_START: u32 = 1 << 0;
 const DMA_READ_PAGE_AND_SPARE: u32 = 0x300;
 const TRANSFER_END: u32 = 1 << 0;
 const INTERRUPT_LINE: u64 = 1 << 20;
+
+/// The IPL and the driver of 1.50 write this value. Its function is not known.
+const UNKNOWN_200_VALUE: u32 = 0x0B04_0205;
 
 const COMMAND_READ_SPARE: u32 = 0x50;
 const COMMAND_READ_STATUS: u32 = 0x70;
@@ -48,6 +52,7 @@ pub struct Controller {
     dma_control: u32,
     interrupt_stops: u32,
     interrupt_events: u32,
+    unknown_200: u32,
 }
 
 impl Controller {
@@ -63,6 +68,7 @@ impl Controller {
             dma_control: 0,
             interrupt_stops: 0b11,
             interrupt_events: 0,
+            unknown_200: 0,
         }
     }
 
@@ -116,6 +122,7 @@ impl Device for Controller {
             // We do not examine the page ECC. See docs/hardware/nand.md#what-we-do-not-emulate
             DMA_STATUS => Ok(0),
             INTERRUPT => Ok(self.interrupt_events << 8 | self.interrupt_stops),
+            UNKNOWN_200 => Ok(self.unknown_200),
             SERIAL_DATA => self
                 .serial_data
                 .pop_front()
@@ -138,6 +145,8 @@ impl Device for Controller {
             DMA_ADDRESS => self.dma_page = page_number(value)?,
             DMA_CONTROL => self.start_transfer(value)?,
             INTERRUPT => self.set_interrupt(only(0x303, value, "the interrupt value")?),
+            UNKNOWN_200 if value == UNKNOWN_200_VALUE => self.unknown_200 = value,
+            UNKNOWN_200 => return Err(unsupported("the value of register 0x200:", value)),
             _ => return Err(unknown_register(offset)),
         }
         Ok(())

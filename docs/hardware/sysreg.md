@@ -34,7 +34,7 @@ All addresses are physical. Each register has 32 bits. Access is R/W for all row
 | `0x1C100080` | Unknown | Possibly the memory protection exceptions. 7 stops them | `documented` [1] |
 | `0x1C100088`, `0x1C1000A0`, `0x1C1000A4`, `0x1C1000E0`, `0x1C1000E4` | NMI control | See [NMI](#nmi) | `documented` [1] |
 | `0x1C100090`, `0x1C100094` | Fuse ID | A number that identifies the console. Never commit it | `documented` [6] |
-| `0x1C100098` | Fuse configuration | iplsdk uses bits 8 to 10 to select a voltage | `documented` [3] |
+| `0x1C100098` | Fuse configuration | See [Fuse configuration](#fuse-configuration) | `documented` [3] |
 | `0x1C1000FC` | Unknown | The code for the PLL frequency reads bits 8 to 15. Possibly the multiplier | `inferred` from `sysreg.prx` of 1.00 and 1.50 |
 
 ## Behavior
@@ -197,6 +197,17 @@ Drivers call the version the Tachyon version. They move the field right by 8 bit
 PSPTEK gives `0x40` in this field for a PSP-1001. `documented` [1] Our own console can have a different value.
 
 iplsdk identifies the model from this version and two versions from syscon. `inferred` from [3] Thus the emulator must use values from the same board.
+
+### Fuse configuration
+
+`0x1C100098`. The programs use two fields to select voltages:
+
+| Bits | Use | Evidence |
+|---|---|---|
+| 8 to 10 | The voltage of the main memory | `documented` [3] |
+| 11 to 13 | The voltage that the IPL sends to syscon for a PSP-1000. It reads this field from chip version `0x14` | `inferred` from the 1.50 IPL |
+
+The emulator returns 0. This is a `guess`, and the value is possibly different for each console. Read the register on a console, but do not commit the value before you know that it does not identify the console.
 
 ### Two CPUs
 
