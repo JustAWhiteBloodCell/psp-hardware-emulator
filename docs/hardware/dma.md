@@ -18,7 +18,7 @@ Interrupt 21 and its registers are for all channels. Bit N is for channel N.
 | 3 | `0x1C8001A0` to `0x1C8001B0` | A copy with a constant control value, or a list. It is probably from the Media Engine to the main CPU, which is a `guess` |
 | 4 | `0x1C8001C0` to `0x1C8001D0` | The copy channel of this page |
 
-All other facts of the table are `inferred` from `dmacplus.prx` 1.50. The emulator does not have channels 2 and 3.
+All other facts of the table are `inferred` from `dmacplus.prx` 1.50. The emulator can only stop channels 2 and 3.
 
 ## Registers
 
@@ -91,6 +91,13 @@ The module is `crates/psp-core/src/dma_copy.rs`.
 - A list with more than 65,536 descriptors is a fault, because a list can have no end.
 - An access to an address with no memory is a fault. The error bits are thus always 0.
 - The interrupt registers know only bit 4.
+
+### Channels 2 and 3
+
+The module is `crates/psp-core/src/dma_idle.rs`. When the system stops, the driver writes 0 to the configuration of channel 3, and then to that of channel 2. `inferred` from `dmacplus.prx` 1.50
+
+- The configuration accepts only 0, and it reads as 0. A start is a fault.
+- The other registers of these channels are faults.
 
 ## Open questions
 

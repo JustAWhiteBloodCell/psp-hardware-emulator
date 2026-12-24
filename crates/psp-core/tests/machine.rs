@@ -83,6 +83,8 @@ fn each_device_has_its_address() {
         0x1C80_0004, // interrupts of the DMA copy
         0x1C80_0100, // scanout
         0x1C80_0150, // color conversion
+        0x1C80_0190, // DMA channel 2
+        0x1C80_01B0, // DMA channel 3
         0x1C80_01C0, // DMA copy
         0x1C90_0030, // DMA controller
         0x1D00_0020, // memory controller

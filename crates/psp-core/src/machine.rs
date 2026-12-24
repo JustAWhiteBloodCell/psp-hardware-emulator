@@ -16,6 +16,7 @@ use crate::{
     display_timer::DisplayTimer,
     dma_controller::{DmaController, Transfer},
     dma_copy,
+    dma_idle::IdleChannel,
     fault::Fault,
     gpio::Gpio,
     graphics_engine::GraphicsEngine,
@@ -116,6 +117,12 @@ impl Machine {
         bus.attach(PhysAddr(0x1C80_0100), 0x14, scanout);
         let conversion = Box::new(ColorConversion::default());
         bus.attach(PhysAddr(0x1C80_0150), 0x14, conversion);
+        for (at, name) in [
+            (0x1C80_0180, "DMA channel 2"),
+            (0x1C80_01A0, "DMA channel 3"),
+        ] {
+            bus.attach(PhysAddr(at), 0x14, Box::new(IdleChannel(name)));
+        }
         let (copy, interrupts) = dma_copy::new();
         bus.attach(PhysAddr(0x1C80_0000), 0x1C, Box::new(interrupts));
         bus.attach(PhysAddr(0x1C80_01C0), 0x14, Box::new(copy));
