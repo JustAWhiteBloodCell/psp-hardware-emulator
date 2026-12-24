@@ -167,7 +167,7 @@ fn operations_that_we_do_not_emulate_are_faults() {
     let mut nand = Machine::new();
     for (at, value, what) in [
         (COMMAND, 0x80, "command"),
-        (DMA_CONTROL, 0x303, "the DMA operation"),
+        (DMA_CONTROL, 0x103, "the DMA operation"),
         (CONTROL, 1, "the control value"),
         (STATUS, 2, "the status value"),
         (INTERRUPT, 4, "the interrupt value"),
@@ -244,4 +244,73 @@ fn an_incorrect_erase_is_a_fault() {
     nand.write(ADDRESS, BLOCK_PAGE << 10);
     let protected = unsupported("an erase with write protection at page", BLOCK_PAGE);
     assert_eq!(nand.write_fault(COMMAND, 0xD0), protected);
+}
+
+const WRITE_PAGE: u32 = 0x303;
+const EMPTY_PAGE: u32 = 200;
+
+/// Do the sequence of the 1.50 IPL. See docs/hardware/nand.md#write-with-dma
+fn write_page(nand: &mut Machine, page: u32, data: u32, spare: [u32; 3]) {
+    nand.write(STATUS, WRITES_PERMITTED);
+    for at in (0..512).step_by(4) {
+        nand.write(PAGE_BUFFER + at, data);
+    }
+    for (at, value) in (SPARE..).step_by(4).zip(spare) {
+        nand.write(at, value);
+    }
+    nand.write(DMA_ADDRESS, page << 10);
+    nand.write(DMA_CONTROL, WRITE_PAGE);
+}
+
+fn read_page(nand: &mut Machine, page: u32) {
+    nand.write(DMA_ADDRESS, page << 10);
+    nand.write(DMA_CONTROL, READ_PAGE);
+}
+
+#[test]
+fn a_dma_write_puts_the_buffers_in_the_page() {
+    let mut nand = Machine::new();
+    nand.write(INTERRUPT, 0x200);
+    nand.write(PAGE_ECC, 0xFF12_3456);
+    write_page(&mut nand, EMPTY_PAGE, 0x89AB_CDEF, [1, 2, 3]);
+    assert_eq!(nand.read(DMA_CONTROL) & 1, 0);
+    assert_eq!(nand.read(DMA_STATUS), 0);
+    assert_eq!(nand.read(INTERRUPT), 0x202);
+
+    read_page(&mut nand, EMPTY_PAGE + 1);
+    assert_eq!(nand.read(PAGE_BUFFER), u32::MAX);
+    read_page(&mut nand, EMPTY_PAGE);
+    assert_eq!(nand.read(PAGE_BUFFER), 0x89AB_CDEF);
+    assert_eq!(nand.read(PAGE_BUFFER + 508), 0x89AB_CDEF);
+    assert_eq!(nand.read(PAGE_ECC), 0xFF12_3456);
+    assert_eq!([0, 4, 8].map(|at| nand.read(SPARE + at)), [1, 2, 3]);
+}
+
+/// We do not know the algorithm. See docs/hardware/nand.md#what-we-do-not-emulate
+#[test]
+fn the_page_ecc_of_the_controller_is_empty() {
+    let mut nand = Machine::new();
+    nand.write(CONTROL, 0x2_0000);
+    nand.write(PAGE_ECC, 0);
+    write_page(&mut nand, EMPTY_PAGE, 0, [0; 3]);
+    read_page(&mut nand, EMPTY_PAGE);
+    assert_eq!(nand.read(PAGE_ECC), u32::MAX);
+}
+
+#[test]
+fn a_write_cannot_change_a_0_to_a_1() {
+    let mut nand = Machine::new();
+    write_page(&mut nand, EMPTY_PAGE, 0xFF00_FF00, [0xF0; 3]);
+    write_page(&mut nand, EMPTY_PAGE, 0xFFFF_0000, [0x3C; 3]);
+    read_page(&mut nand, EMPTY_PAGE);
+    assert_eq!(nand.read(PAGE_BUFFER), 0xFF00_0000);
+    assert_eq!(nand.read(SPARE), 0x30);
+}
+
+#[test]
+fn a_write_with_write_protection_is_a_fault() {
+    let mut nand = Machine::new();
+    nand.write(DMA_ADDRESS, EMPTY_PAGE << 10);
+    let protected = unsupported("a write with write protection at page", EMPTY_PAGE);
+    assert_eq!(nand.write_fault(DMA_CONTROL, WRITE_PAGE), protected);
 }
