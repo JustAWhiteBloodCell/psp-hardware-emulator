@@ -20,6 +20,9 @@ impl Cpu {
         instruction: Instruction,
         bus: &mut impl Access,
     ) -> Result<Control, Trap> {
+        if !self.processor.has_vfpu() {
+            return Err(Trap::unknown(instruction));
+        }
         if !self.cop0.is_coprocessor_on(VFPU) {
             return Err(Exception::Coprocessor(VFPU).into());
         }

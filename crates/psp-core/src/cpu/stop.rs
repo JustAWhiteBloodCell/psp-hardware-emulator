@@ -62,7 +62,7 @@ impl From<Fault> for Trap {
 
 impl fmt::Display for Stop {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "the CPU stopped at {}: ", self.pc)?;
+        write!(f, "the {} stopped at {}: ", self.processor, self.pc)?;
         match self.cause {
             StopCause::Unknown(instruction) => write!(f, "unknown instruction {instruction}"),
             StopCause::Fault(fault) => write!(f, "{fault}"),

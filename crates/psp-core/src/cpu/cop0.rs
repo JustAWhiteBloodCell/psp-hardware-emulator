@@ -40,6 +40,7 @@ pub(super) struct Cop0 {
     /// `cfc0` and `ctc0` use these registers. They have no function in the CPU.
     pub control: [u32; 32],
     pub controller_signal: bool,
+    pub cpu_id: u32,
     pub syscall_code: u32,
     pub tags: [u32; 2],
     status: u32,
@@ -54,11 +55,12 @@ pub(super) struct Cop0 {
     ebase: u32,
 }
 
-impl Default for Cop0 {
-    fn default() -> Self {
+impl Cop0 {
+    pub fn new(cpu_id: u32) -> Self {
         Self {
             control: [0; 32],
             controller_signal: false,
+            cpu_id,
             syscall_code: 0,
             tags: [0; 2],
             status: BOOT_VECTORS | ERROR_LEVEL,
@@ -72,9 +74,7 @@ impl Default for Cop0 {
             ebase: 0,
         }
     }
-}
 
-impl Cop0 {
     /// Gives no value for a register that we do not know.
     pub fn read(&self, register: usize) -> Option<u32> {
         Some(match register {
@@ -86,8 +86,9 @@ impl Cop0 {
             number::EPC => self.epc,
             number::CONFIG => CACHE_SIZES,
             number::SYSCALL_CODE => self.syscall_code,
-            // This is the main CPU of a PSP-1000. It has no second-level cache.
-            number::CPU_ID | number::SECOND_CACHE => 0,
+            number::CPU_ID => self.cpu_id,
+            // A PSP-1000 has no second-level cache.
+            number::SECOND_CACHE => 0,
             number::EBASE => self.ebase,
             number::TAG_LOW => self.tags[0],
             number::TAG_HIGH => self.tags[1],

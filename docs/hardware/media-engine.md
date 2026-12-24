@@ -11,6 +11,13 @@ The facts have these sources, if a row gives no other label:
 - **Static.** `inferred` from the code of `mebooter.prx` and `me_wrapper.prx` of 1.50, and from the program for the Media Engine in `mebooter.prx` [1].
 - **Run.** A temporary copy of the emulator with a second CPU ran this program. The copy is not in this repo. It used [invented answers](#invented-answers-in-the-run).
 
+## Differences from the main CPU
+
+- Coprocessor 0 register 22 reads 1. The main CPU reads 0. See [cpu.md](cpu.md).
+- The CPU has an FPU, but no VFPU. PSPTEK gives a VFPU only for the main CPU. `documented` [2], "Processors" The program of 1.50 has no VFPU instruction.
+
+The emulator stops at a VFPU instruction of the Media Engine.
+
 ## Memory
 
 | Physical address | Contents | Shared with the main CPU |
@@ -35,8 +42,6 @@ The main CPU has its scratchpad at `0x00010000`. For the Media Engine, this addr
 | `0x1C300000` to `0x1C300008` | [Interrupt controller](interrupts.md) | Probably not |
 | `0x1CC00010` | VME reset. The start code writes 1 and waits until the register does not read 1. `documented` [2]: it reads `0xFFFFFFFF` during the reset, and then 0 | No. `documented` [2] |
 | `0x1CC00030`, `0x1CC00040`, `0x1CC00070` | Unknown. The start code writes 8, 2 and 1 | No. `documented` [2] |
-
-Coprocessor 0 register 22 reads 1. The main CPU reads 0. See [cpu.md](cpu.md).
 
 ### Private registers
 

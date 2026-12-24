@@ -53,7 +53,7 @@ impl Cpu {
             slot: Control::Next,
             linked: false,
             halted: false,
-            cop0: Cop0::default(),
+            cop0: Cop0::new(processor.id()),
             fpu: Fpu::new(),
             vfpu: Vfpu::new(),
         }
