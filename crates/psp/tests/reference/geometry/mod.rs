@@ -61,7 +61,7 @@ pub fn transform_after_bones(vertex: &Vertex, state: &State) -> ClipVertex {
         position: vector::project(&state.projection_matrix(), view),
         color,
         second_color,
-        texture: texture::coordinates(vertex, surface.normal, state),
+        texture: texture::coordinates(vertex, &surface, state),
         fog: fog::vertex_fog(view[2], state),
     }
 }

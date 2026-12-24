@@ -188,12 +188,18 @@ pub fn environment(bench: &mut Bench, random: &mut Random) -> Vec<u32> {
         // The coordinate 1 is the last texel.
         0xC700_0101,
     ]);
+    // Each light has a type and components.
+    commands.extend((0x5F..0x63).map(|at| at << 24 | random.below(3) << 8 | random.below(3)));
     // One light has the position (0, 0, 0).
     commands.extend((0x63..0x6C).map(|at| float(at, random.float(2.0))));
     let world: Vec<f32> = (0..12)
         .map(|at| if at < 9 { random.float(1.0) } else { 0.0 })
         .collect();
     commands.extend(matrix(WORLD, &world));
+    // The third row is the direction to the viewer.
+    let (x, y) = (random.float(0.5), random.float(0.5));
+    let view = [1.0, 0.0, x, 0.0, 1.0, y, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0];
+    commands.extend(matrix(VIEW, &view));
     commands
 }
 

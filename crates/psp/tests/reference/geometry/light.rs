@@ -3,9 +3,9 @@
 use super::vector::{dot, normalize, normalize_or_z};
 use psp_core::graphics_engine::state::{Light, Material, State};
 
-const DIRECTIONAL: u32 = 0;
+pub const DIRECTIONAL: u32 = 0;
 const POINT: u32 = 1;
-const DIFFUSE_AND_SPECULAR: u32 = 1;
+pub const DIFFUSE_AND_SPECULAR: u32 = 1;
 const POWERED_DIFFUSE: u32 = 2;
 
 /// The first color, and the second color without alpha.

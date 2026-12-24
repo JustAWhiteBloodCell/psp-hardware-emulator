@@ -404,9 +404,13 @@ Source [4] agrees with the components. It does not give the equations.
 |---|---|
 | 0 | S = U * scale + offset, and T from V in the same way |
 | 1 | S, T and Q = texture matrix * input. The scale and the offset have no effect. For each pixel, the coordinates are S / Q and T / Q |
-| 2 | S = (N * L + 1) / 2, with the first light of command `0xC1`, and T with the second one. L is the position of the light with the length 1. The light can be off |
+| 2 | S = (N * L + 1) / 2, with the first light of command `0xC1`, and T with the second one. The light can be off |
 
 - Mode 3 operates as mode 0.
+- In mode 2, L has the length 1. For a directional light, it is the direction of the position. For other lights, it goes from the vertex to the light. `documented` [11]
+- If the light has the specular component, mode 2 uses L + E with the length 1, and E is the direction to the viewer. See [Light](#light). `documented` [11]
+- A vector with the length 0 stays 0 in mode 2, so the coordinate is 0.5. `documented` [11]
+- The wave of the VSH uses mode 2 with the lights 2 and 3. They are directional lights to X and to Y, without the specular component. `inferred` from the commands that firmware 1.50 sends.
 - The input of mode 1 is the position, (U, V, 0), the normal with the length 1, or the normal, from 0 to 3. These are model coordinates. Reversed normals have an effect.
 - Sources [4] and [5] put the light for S into bits 0 and 1 of command `0xC1`, and the light for T into bits 8 and 9. Source [6] gives its parameters `lu` and `lv` the opposite locations. We use [4] and [5].
 
@@ -734,3 +738,4 @@ That programs do not do this is a `guess`. Firmware 1.50 gives the same pictures
 8. PPSSPP, `GPU/Common/SplineCommon.cpp`, the changes for [Bezier surfaces](https://github.com/hrydgard/ppsspp/commit/04c03ad9226285ea1967752f3572f3a815d037cc) and [splines](https://github.com/hrydgard/ppsspp/commit/cadf5d8b2dcd05d483ab3b4ae48911735eb9c67a) of 2026-10-01
 9. PPSSPP, the change for a [normal of 0](https://github.com/hrydgard/ppsspp/commit/201e1be9efc59750896ba3c6707cc630bba00917) of 2026-11-04
 10. PPSSPP, the change for the [direction to the viewer](https://github.com/hrydgard/ppsspp/commit/6f6d3e2a81f473c0aac90e82b66ea8ab17951a25) of 2026-09-30
+11. PPSSPP, the change for the [light vector of environment textures](https://github.com/hrydgard/ppsspp/commit/a6849661ba4b657a23702b58d6c9258d4f091bc9) of 2026-09-30
