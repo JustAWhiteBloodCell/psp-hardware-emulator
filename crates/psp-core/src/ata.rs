@@ -49,3 +49,23 @@ fn find(offset: u32) -> Result<(usize, u32), Fault> {
             offset,
         })
 }
+
+/// The registers of the drive itself. They have 8 bits.
+pub struct AtaDrive;
+
+impl Device for AtaDrive {
+    fn read(&mut self, offset: u32) -> Result<u32, Fault> {
+        Err(unknown_drive_register(offset))
+    }
+
+    fn write(&mut self, offset: u32, _: u32, _: &mut Memory) -> Result<(), Fault> {
+        Err(unknown_drive_register(offset))
+    }
+}
+
+fn unknown_drive_register(offset: u32) -> Fault {
+    Fault::Register {
+        device: "ATA drive",
+        offset,
+    }
+}

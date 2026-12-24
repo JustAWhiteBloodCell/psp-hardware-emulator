@@ -111,6 +111,12 @@ fn the_memory_stick_controller_has_its_address() {
 }
 
 #[test]
+fn the_ata_drive_has_its_address() {
+    let mut machine = machine(&[]);
+    assert_eq!(machine.bus.read8(PhysAddr(0x1D70_000E)), Ok(0));
+}
+
+#[test]
 fn time_moves_forward_with_each_step() {
     let mut machine = machine(&[(0x1C60_000C, 1), (0x1C60_0008, 48)]);
     run(&mut machine, 10 + 2220);
