@@ -168,6 +168,7 @@ fn the_two_cpus_can_wake_each_other() {
         timer: 3000,
         start: &[CLOCK_ON, (MASK, OTHER_CPU)],
         handler: &[(ACTIVE, OTHER_CPU), (SEND_INTERRUPT, 1)],
+        ..Task::default()
     };
     let media_engine = Task {
         status: SWITCH | CONTROLLER,
@@ -212,6 +213,7 @@ fn a_reset_of_the_media_engine_is_not_late() {
         timer: 4000,
         start: &[CLOCK_ON],
         handler: &[(RESETS, IN_RESET), (RESETS, 0)],
+        ..Task::default()
     };
     let media_engine = Task {
         status: SWITCH | TIMER,
@@ -226,6 +228,40 @@ fn a_reset_of_the_media_engine_is_not_late() {
     };
     let result = compare(stays, media_engine);
     assert_eq!(result.interrupts, [4, 2]);
+}
+
+/// The main CPU does not halt, so there are no jumps and only the Media Engine waits.
+#[test]
+fn each_source_wakes_the_media_engine_during_work_of_the_main_cpu() {
+    const IN_RESET: u32 = 1 << 2;
+    let main = Task {
+        status: SWITCH | TIMER,
+        is_busy: true,
+        timer: 4000,
+        start: &[CLOCK_ON],
+        ..Task::default()
+    };
+    let media_engine = Task {
+        status: SWITCH | CONTROLLER,
+        start: &[(MASK, OTHER_CPU)],
+        handler: &[(ACTIVE, OTHER_CPU)],
+        ..Task::default()
+    };
+    let with_timer = Task {
+        status: SWITCH | TIMER,
+        timer: 1500,
+        ..Task::default()
+    };
+    let test = |source: &str, handler: &[(u32, u32)], media_engine, count| {
+        let result = compare(Task { handler, ..main }, media_engine);
+        assert_eq!(result.interrupts, [4, count], "{source}");
+        assert_eq!(result.jumps, 0, "{source}");
+    };
+    test("a call", &[(SEND_INTERRUPT, 1)], media_engine, 4);
+    test("its timer", &[], with_timer, 13);
+    let reset = [(RESETS, IN_RESET), (RESETS, 0)];
+    test("a reset", &reset, with_timer, 2);
+    test("no clock", &[(CLOCKS, 0)], with_timer, 2);
 }
 
 /// The queue of the audio has 24 words, so the other words move at events.

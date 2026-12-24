@@ -7,7 +7,7 @@ const MEDIA_ENGINE_HANDLER: usize = 0xC00;
 
 const T0: u32 = 8;
 const T1: u32 = 9;
-/// Counts the instructions after each `halt`.
+/// Counts the loops of the program.
 const S0: u32 = 16;
 const K0: u32 = 26;
 /// The address for the next entry of the record.
@@ -34,6 +34,8 @@ pub const RECORDS: [u32; 2] = [0x0800_1000, 0x0800_2000];
 #[derive(Clone, Copy, Default)]
 pub struct Task<'a> {
     pub status: u32,
+    /// The program does not halt, and waits in a loop.
+    pub is_busy: bool,
     /// The timer gives an interrupt after this number of steps, and again in each handler.
     pub timer: u32,
     /// The writes before the first `halt`.
@@ -63,9 +65,10 @@ fn code(task: Task<'_>, handler: usize, record: u32) -> Vec<u32> {
     code.extend(set_timer(task.timer));
     code.extend(load(T0, task.status));
     code.push(mtc0(T0, STATUS));
-    // `addiu s0, s0, 1` and a branch back to `halt`.
+    let wait = if task.is_busy { 0 } else { HALT };
+    // `addiu s0, s0, 1` and a branch back to the wait.
     let next = 0x2400_0000 | S0 << 21 | S0 << 16 | 1;
-    code.extend([HALT, next, 0x1000_FFFD, 0]);
+    code.extend([wait, next, 0x1000_FFFD, 0]);
     code
 }
 

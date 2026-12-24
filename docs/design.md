@@ -47,6 +47,7 @@ A device needs its cycles only when a program looks at it, or when time changes 
 - **The limit.** The jump ends one step before the next event. Then `Machine::step` does the event as usual, so there is no second copy of this work.
 - **What ends a jump.** These are the next event of the bus, the timers of the two CPUs, and the limit of the caller. `boot::run` gives the end of the frame as the limit, because the buttons change there.
 - **When there is no jump.** A CPU is not halted. An interrupt that is not masked waits. The interrupt lines at a controller are not the present ones. The bus has a change, so the audio can get a word. A CPU called the other one, or asked for a reset.
+- **Only the Media Engine is halted.** This is the usual case while the main CPU works. The Media Engine then counts its step, and does not calculate its interrupt lines again. The conditions are the same as for a jump.
 - **Only `halt`.** A program that waits in a loop does each step.
 - **Cycles.** `CYCLES_PER_STEP` in `machine.rs` tells how many cycles of the devices one step has. The count register of a CPU always counts steps.
 - **Reference.** `Machine::check_events` turns the jumps off. A debug build starts in this way.
@@ -66,7 +67,7 @@ The module is `crates/psp-core/src/media_engine/`. [media-engine.md](hardware/me
 
 The VME, sound and video do not exist. The nine DMA transfers at the start of the 1.50 program copy nothing and give a warning. All other uses stop the machine.
 
-**Speed.** While the Media Engine is stopped, it has no cost that we can measure: 5.40 to 5.58 s with it, and 5.55 to 5.70 s without it, for the first 74,414,993 steps of 1.50. We did not measure a decoder.
+**Speed.** While the Media Engine has no clock or is in reset, it has no cost that we can measure: 5.40 to 5.58 s with it, and 5.55 to 5.70 s without it, for the first 74,414,993 steps of 1.50. We did not measure a decoder.
 
 **Other possibility.** `Bus` can keep a flag that tells which CPU uses it. This needs less code, but each access of the main CPU must examine the flag, and a wrong flag is difficult to find.
 

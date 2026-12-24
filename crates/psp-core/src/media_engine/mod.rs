@@ -116,6 +116,11 @@ impl MediaEngine {
     }
 
     fn run(&mut self, shared: &mut Bus) -> Result<(), Stop> {
+        // The Media Engine is halted most of the time. See docs/design.md#idle-steps
+        if self.running_idle_steps() != 0 {
+            self.cpu.skip_idle(1);
+            return Ok(());
+        }
         self.is_in_reset = false;
         let lines = self.interrupt_lines();
         let mut controller = self.interrupt_controller.borrow_mut();
