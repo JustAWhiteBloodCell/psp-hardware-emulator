@@ -7,6 +7,7 @@ mod cop0;
 mod delay_slots;
 mod encode;
 mod exceptions;
+mod floating_point;
 mod interrupts;
 mod loads;
 mod machine;
