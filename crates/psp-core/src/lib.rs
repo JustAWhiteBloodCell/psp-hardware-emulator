@@ -12,6 +12,7 @@ pub mod display_timer;
 pub mod fault;
 pub mod fpu;
 pub mod gpio;
+pub mod graphics_engine;
 pub mod graphics_memory;
 pub mod i2c;
 pub mod interrupt_controller;
