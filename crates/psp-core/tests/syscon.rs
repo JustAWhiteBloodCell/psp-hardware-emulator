@@ -466,7 +466,7 @@ fn the_alarm_is_off_until_a_program_sets_it() {
     assert_eq!(machine.exchange(&[0x0A, 2]), answer(&[8, 0, 0, 0]));
     let warning = Warning {
         device: "syscon",
-        what: "the alarm does not ring at",
+        what: "the alarm does not ring at".into(),
         value: 8,
         count: 1,
     };

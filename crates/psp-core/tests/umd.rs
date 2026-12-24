@@ -120,7 +120,7 @@ fn each_command_with_no_known_work_gives_a_warning() {
     }
     let expected = commands.map(|value| Warning {
         device: "UMD controller",
-        what: "did no work for command",
+        what: "did no work for command".into(),
         value,
         count: 1,
     });

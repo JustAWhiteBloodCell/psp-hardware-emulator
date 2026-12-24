@@ -11,7 +11,7 @@ use std::{cell::RefCell, rc::Rc};
 fn warning(value: u32, count: u64) -> Warning {
     Warning {
         device: "disc",
-        what: "no motor for command",
+        what: "no motor for command".into(),
         value,
         count,
     }
@@ -75,7 +75,7 @@ fn a_full_list_counts_the_other_warnings_in_one_last_entry() {
     assert_eq!(list[31], warning(31, 1));
     let last = Warning {
         device: "disc",
-        what: "more warnings than the list can keep, the last value is",
+        what: "more warnings than the list can keep, the last value is".into(),
         value: 99,
         count: 68,
     };

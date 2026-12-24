@@ -116,7 +116,7 @@ fn the_pll_agrees_with_the_constant_cpu_clock() {
     chip.write(0x68, 0x85).unwrap();
     let warning = Warning {
         device: DEVICE,
-        what: "the emulator keeps 222 MHz for the PLL index",
+        what: "the emulator keeps 222 MHz for the PLL index".into(),
         value: 5,
         count: 1,
     };

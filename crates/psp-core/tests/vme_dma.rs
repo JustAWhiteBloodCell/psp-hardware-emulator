@@ -52,7 +52,7 @@ impl Chip {
 fn warning(command: u32, count: u64) -> Warning {
     Warning {
         device: DEVICE,
-        what: "copied nothing for command",
+        what: "copied nothing for command".into(),
         value: command,
         count,
     }

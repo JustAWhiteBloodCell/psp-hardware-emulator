@@ -1,16 +1,17 @@
 //! What the emulator does not do, although it continues. See docs/design.md.
 
-use std::fmt;
+use std::{borrow::Cow, fmt};
 
 /// The entries of one device, without the last entry for all others.
 const MAXIMUM: usize = 32;
 const FULL: &str = "more warnings than the list can keep, the last value is";
 
 /// The work that a device did not do, and how frequently.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Warning {
     pub device: &'static str,
-    pub what: &'static str,
+    /// Text of the code, or text from a saved state.
+    pub what: Cow<'static, str>,
     pub value: u32,
     pub count: u64,
 }
@@ -52,7 +53,7 @@ impl Warnings {
             let is_full = self.list.len() == MAXIMUM;
             self.list.push(Warning {
                 device: self.device,
-                what: if is_full { FULL } else { what },
+                what: if is_full { FULL } else { what }.into(),
                 value,
                 count: 1,
             });

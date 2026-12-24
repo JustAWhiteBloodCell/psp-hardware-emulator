@@ -41,7 +41,7 @@ fn a_different_ratio_keeps_its_value_and_gives_a_warning() {
     ]
     .map(|what| Warning {
         device: DEVICE,
-        what,
+        what: what.into(),
         value: 0x0001_0002,
         count: 1,
     });
