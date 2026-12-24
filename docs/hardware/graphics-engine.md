@@ -296,6 +296,22 @@ A matrix with 12 values has four columns of three values, and the projection has
 
 Without light, a vertex keeps its color. The color, the second color and the fog change in a linear way on the screen. The texture coordinates change with 1/W, so they have the correct perspective.
 
+### Clipping
+
+`documented` [5], without through mode. The GE clips only at one plane. All other limits remove the full shape.
+
+For a triangle, the GE does these steps in this sequence:
+
+1. It draws nothing if a vertex is outside the screen coordinates. See [Transformation](#transformation). With the clamp of the depth, a vertex with Z <= -W does not count, because step 4 removes it.
+2. It draws nothing if W is below 0 for all three vertices.
+3. It examines Z / W. The limits are -1 - 2^-15 and 1 + 2^-15, and a value at a limit is outside. Without the clamp of the depth, one vertex outside is sufficient to draw nothing. With the clamp, all three must be outside at the same limit.
+4. If a vertex has Z < -W, the GE clips the triangle at the plane Z = -W. The viewport has no effect on this. The new vertices are on the sides of the triangle, and their values change in a linear way in clip coordinates.
+5. It does not draw a new triangle with a vertex outside the screen coordinates.
+
+Without smooth shading, all new triangles have the color of the last vertex of the first triangle.
+
+A rectangle follows steps 1 and 3, with its two vertices. The GE does not clip it.
+
 ### Buffers
 
 The pixel formats are RGB565, RGBA5551, RGBA4444 and RGBA8888, from 0 to 3. `documented` [4] and [5] The [scanout](display.md#pixel-formats) uses different numbers for these formats.
@@ -510,7 +526,7 @@ The modules are in `crates/psp-core/src/graphics_engine`.
 - `copy.rs` copies rectangles. It does not use the renderer.
 - `drawing.rs` gives the work to the renderer. See [Renderer](#renderer).
 
-The calculations of [Transformation](#transformation) are in a small reference in `crates/psp/tests/reference`. It is only for tests. See [testing.md](../testing.md#calculations-on-the-gpu). If W is 0, the reference draws nothing. This is a `guess`.
+The calculations of [Transformation](#transformation) and [Clipping](#clipping) are in a small reference in `crates/psp/tests/reference`. It is only for tests. See [testing.md](../testing.md#calculations-on-the-gpu). If W is 0, the reference draws nothing. This is a `guess`.
 
 These commands stop the machine: `0x07`, and `0xF7` if one of the commands `0xF0` to `0xF9` is not 0. Commands `0x04` to `0x06` also stop it if there is no renderer. Commands `0x04`, `0x07` and `0xC4` continue if their number of items is 0, because there is nothing to do.
 

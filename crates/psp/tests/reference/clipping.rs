@@ -1,0 +1,167 @@
+use crate::{
+    commands::{Commands, VIEWPORT_CENTER},
+    geometry::*,
+};
+
+const DEPTH_CLAMP: u32 = 0x1C;
+const SMOOTH: u32 = 0x50;
+/// The first value outside the limit of Z / W.
+const LIMIT: f32 = 1.0 + 1.0 / 32768.0;
+
+const NOTHING: [[ClipVertex; 3]; 0] = [];
+
+fn vertex(position: [f32; 4], red: f32) -> ClipVertex {
+    ClipVertex {
+        position,
+        color: [red, 0.0, 0.0, 255.0],
+    }
+}
+
+/// W is 1. X and Y are different for each vertex.
+fn triangle(depths: [f32; 3]) -> [ClipVertex; 3] {
+    [
+        vertex([0.0, 0.0, depths[0], 1.0], 0.0),
+        vertex([8.0, 0.0, depths[1], 1.0], 100.0),
+        vertex([0.0, 8.0, depths[2], 1.0], 200.0),
+    ]
+}
+
+/// The point 0 is in the center of the screen coordinates.
+fn commands() -> Commands {
+    Commands::new()
+        .floats(VIEWPORT_CENTER, &[2048.0, 2048.0, 32768.0])
+        .number(SMOOTH, 1)
+}
+
+fn with_clamp() -> Commands {
+    commands().number(DEPTH_CLAMP, 1)
+}
+
+fn positions(triangles: &[[ClipVertex; 3]]) -> Vec<[[f32; 4]; 3]> {
+    let triangles = triangles.iter();
+    triangles
+        .map(|corners| corners.map(|v| v.position))
+        .collect()
+}
+
+#[test]
+fn a_triangle_inside_the_limits_does_not_change() {
+    let triangle = triangle([-1.0, 0.0, 1.0]);
+    for commands in [commands(), with_clamp()] {
+        assert_eq!(clip(&triangle, commands.run().state()), [triangle]);
+    }
+}
+
+#[test]
+fn a_vertex_before_the_near_plane_makes_two_triangles() {
+    let triangles = clip(&triangle([-3.0, 1.0, 1.0]), with_clamp().run().state());
+    let [near_1, near_2] = [[4.0, 0.0, -1.0, 1.0], [0.0, 4.0, -1.0, 1.0]];
+    let [far_1, far_2] = [[8.0, 0.0, 1.0, 1.0], [0.0, 8.0, 1.0, 1.0]];
+    assert_eq!(
+        positions(&triangles),
+        [[near_1, far_1, far_2], [near_1, far_2, near_2]]
+    );
+    assert_eq!(triangles[0].map(|v| v.color[0]), [50.0, 100.0, 200.0]);
+    assert_eq!(triangles[1].map(|v| v.color[0]), [50.0, 200.0, 100.0]);
+}
+
+#[test]
+fn two_vertices_before_the_near_plane_make_one_triangle() {
+    let triangles = clip(&triangle([1.0, -3.0, -3.0]), with_clamp().run().state());
+    let expected = [
+        [0.0, 0.0, 1.0, 1.0],
+        [4.0, 0.0, -1.0, 1.0],
+        [0.0, 4.0, -1.0, 1.0],
+    ];
+    assert_eq!(positions(&triangles), [expected]);
+}
+
+#[test]
+fn a_vertex_behind_the_camera_is_clipped() {
+    let mut triangle = triangle([1.0, 1.0, 1.0]);
+    // Z + W is -2, and Z / W is 0.
+    triangle[0].position = [0.0, 0.0, 0.0, -2.0];
+    let triangles = clip(&triangle, with_clamp().run().state());
+    let near = [4.0, 0.0, 0.5, -0.5];
+    assert_eq!(triangles.len(), 2);
+    assert_eq!(triangles[0][0].position, near);
+}
+
+#[test]
+fn flat_shading_uses_the_last_vertex_of_the_first_triangle() {
+    let engine = with_clamp().number(SMOOTH, 0).run();
+    for triangle in clip(&triangle([-3.0, 1.0, 1.0]), engine.state()) {
+        assert_eq!(triangle.map(|v| v.color[0]), [200.0; 3]);
+    }
+    let [whole] = clip(&triangle([0.0; 3]), engine.state())[..] else {
+        panic!("this is not one triangle");
+    };
+    assert_eq!(whole.map(|v| v.color[0]), [200.0; 3]);
+}
+
+#[test]
+fn the_clamp_of_the_depth_changes_the_number_of_vertices_that_can_be_outside() {
+    for (depths, is_visible, is_visible_with_clamp) in [
+        ([0.0, 0.0, 1.0], true, true),
+        ([0.0, 0.0, LIMIT], false, true),
+        ([0.0, LIMIT, LIMIT], false, true),
+        ([LIMIT, LIMIT, LIMIT], false, false),
+        ([-LIMIT, 0.0, 0.0], false, true),
+        ([-LIMIT, -LIMIT, -LIMIT], false, false),
+        ([-LIMIT, LIMIT, LIMIT], false, true),
+    ] {
+        let is_drawn =
+            |commands: Commands| !clip(&triangle(depths), commands.run().state()).is_empty();
+        assert_eq!(is_drawn(commands()), is_visible, "{depths:?}");
+        assert_eq!(is_drawn(with_clamp()), is_visible_with_clamp, "{depths:?}");
+    }
+}
+
+#[test]
+fn a_triangle_with_only_negative_w_is_not_visible() {
+    // The first vertex is on the visible side of the near plane.
+    let mut behind = triangle([2.0, 0.5, 0.5]);
+    for vertex in &mut behind {
+        vertex.position[3] = -1.0;
+    }
+    let engine = with_clamp().run();
+    assert_eq!(clip(&behind, engine.state()), NOTHING);
+    behind[0].position[3] = 1.0;
+    assert_ne!(clip(&behind, engine.state()), NOTHING);
+}
+
+#[test]
+fn a_vertex_outside_the_screen_removes_the_triangle() {
+    let mut triangle = triangle([0.0; 3]);
+    triangle[1].position[0] = 2048.0;
+    for commands in [commands(), with_clamp()] {
+        assert_eq!(clip(&triangle, commands.run().state()), NOTHING);
+    }
+}
+
+#[test]
+fn a_vertex_that_clipping_removes_can_be_outside_the_screen() {
+    let mut triangle = triangle([-3.0, 1.0, 1.0]);
+    triangle[0].position[0] = -4000.0;
+    assert_eq!(clip(&triangle, with_clamp().run().state()).len(), 2);
+    // The new vertices are now also outside.
+    triangle[0].position[0] = -6000.0;
+    assert_eq!(clip(&triangle, with_clamp().run().state()), NOTHING);
+}
+
+#[test]
+fn a_rectangle_is_not_clipped() {
+    for (depths, is_visible, is_visible_with_clamp) in [
+        ([0.0, 1.0], true, true),
+        ([0.0, LIMIT], false, true),
+        ([LIMIT, -LIMIT], false, true),
+        ([LIMIT, LIMIT], false, false),
+        ([-LIMIT, -LIMIT], false, false),
+    ] {
+        let [first, second, _] = triangle([depths[0], depths[1], 0.0]);
+        let is_drawn =
+            |commands: Commands| is_rectangle_visible(&[first, second], commands.run().state());
+        assert_eq!(is_drawn(commands()), is_visible, "{depths:?}");
+        assert_eq!(is_drawn(with_clamp()), is_visible_with_clamp, "{depths:?}");
+    }
+}

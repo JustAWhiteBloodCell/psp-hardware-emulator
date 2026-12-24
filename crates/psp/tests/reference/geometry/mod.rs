@@ -2,9 +2,11 @@
 //! It calculates vertices, and it does not draw pixels.
 //! The formulas are in docs/hardware/graphics-engine.md#transformation
 
+mod clip;
 mod screen;
 mod vector;
 
+pub use clip::{clip, is_rectangle_visible};
 pub use screen::{ScreenVertex, is_in_depth_range, to_screen};
 
 use psp_core::graphics_engine::state::State;
