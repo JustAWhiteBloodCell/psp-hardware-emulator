@@ -1,7 +1,7 @@
 use crate::{
     access::Access,
     address::PhysAddr,
-    device::Device,
+    device::{Device, Narrow},
     fault::Fault,
     memory::{Memory, check_alignment},
     warning::Warning,
@@ -74,31 +74,36 @@ impl Bus {
         }
     }
 
-    fn read_memory<const N: usize>(&mut self, at: PhysAddr) -> Result<[u8; N], Fault> {
-        self.refuse_device(at)?;
-        self.memory.read(at)
+    fn read_narrow(&mut self, at: PhysAddr, width: Narrow) -> Result<u32, Fault> {
+        let slot = find(&mut self.slots, at)?;
+        slot.device
+            .read_narrow(at.0 - slot.base, width)
+            .unwrap_or(Err(Fault::Width(at)))
     }
 
-    fn write_memory<const N: usize>(&mut self, at: PhysAddr, data: [u8; N]) -> Result<(), Fault> {
-        self.refuse_device(at)?;
-        self.memory.write(at, data)
-    }
-
-    fn refuse_device(&mut self, at: PhysAddr) -> Result<(), Fault> {
-        match find(&mut self.slots, at) {
-            Ok(_) => Err(Fault::Width(at)),
-            Err(_) => Ok(()),
-        }
+    fn write_narrow(&mut self, at: PhysAddr, width: Narrow, value: u32) -> Result<(), Fault> {
+        let slot = find(&mut self.slots, at)?;
+        slot.device
+            .write_narrow(at.0 - slot.base, width, value, &mut self.memory)
+            .unwrap_or(Err(Fault::Width(at)))
     }
 }
 
 impl Access for Bus {
     fn read8(&mut self, at: PhysAddr) -> Result<u8, Fault> {
-        self.read_memory(at).map(u8::from_le_bytes)
+        if self.memory.contains(at) {
+            return self.memory.read(at).map(u8::from_le_bytes);
+        }
+        self.read_narrow(at, Narrow::Bits8).map(|value| value as u8)
     }
 
     fn read16(&mut self, at: PhysAddr) -> Result<u16, Fault> {
-        self.read_memory(at).map(u16::from_le_bytes)
+        check_alignment(at, 2)?;
+        if self.memory.contains(at) {
+            return self.memory.read(at).map(u16::from_le_bytes);
+        }
+        self.read_narrow(at, Narrow::Bits16)
+            .map(|value| value as u16)
     }
 
     fn read32(&mut self, at: PhysAddr) -> Result<u32, Fault> {
@@ -111,11 +116,18 @@ impl Access for Bus {
     }
 
     fn write8(&mut self, at: PhysAddr, value: u8) -> Result<(), Fault> {
-        self.write_memory(at, value.to_le_bytes())
+        if self.memory.contains(at) {
+            return self.memory.write(at, value.to_le_bytes());
+        }
+        self.write_narrow(at, Narrow::Bits8, value.into())
     }
 
     fn write16(&mut self, at: PhysAddr, value: u16) -> Result<(), Fault> {
-        self.write_memory(at, value.to_le_bytes())
+        check_alignment(at, 2)?;
+        if self.memory.contains(at) {
+            return self.memory.write(at, value.to_le_bytes());
+        }
+        self.write_narrow(at, Narrow::Bits16, value.into())
     }
 
     fn write32(&mut self, at: PhysAddr, value: u32) -> Result<(), Fault> {

@@ -22,6 +22,7 @@ This page gives the parts of the emulator and the interfaces between them.
 - **Two address ranges.** A device with registers and buffers in different locations uses one shared state and two small types that implement `Device`. Only one of them forwards time and interrupts.
 - **CPU reset.** The system registers record the request. After each instruction, `Machine::step` takes the request through its handle, hides the boot ROM and restarts the CPU.
 - **Bus.** `Bus` sends each access to `Memory` or to a device.
+- **Width of an access.** `read` and `write` of a `Device` are for 32 bits. An access of 8 or 16 bits goes to `read_narrow` or `write_narrow` with its width, because hardware can do different work for each width. The bus does not divide or join accesses. A device without these functions gives a `Fault`.
 - **Faults.** An access that we do not emulate returns a `Fault` with the address. The machine stops and shows it. A device never invents a value.
 - **Warnings.** If a device continues but does not do all the work of the hardware, it adds a warning to its `Warnings`. The bus joins the warnings of all devices, and the program shows them at the end of the run. Use a warning only for an operation that a page in `docs/hardware/` describes with its label. All other unknown operations are a `Fault`.
 - **Screen.** `screen::to_rgb` changes a framebuffer into RGB pixels. The image file and the window use the same function.
