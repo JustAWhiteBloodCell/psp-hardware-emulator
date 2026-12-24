@@ -2,6 +2,7 @@
 
 use crate::{
     address::PhysAddr,
+    audio::Audio,
     bus::Bus,
     clock::Clock,
     clock_generator::ClockGenerator,
@@ -93,6 +94,7 @@ impl Machine {
         bus.attach(PhysAddr(0x1DE0_0000), 0x54, kirk);
         let memory_controller = Box::new(MemoryController::default());
         bus.attach(PhysAddr(0x1D00_0000), 0x100, memory_controller);
+        bus.attach(PhysAddr(0x1E00_0000), 0x100, Box::new(Audio::default()));
         let i2c = Box::new(I2c::new(ClockGenerator::new(CLOCK_REGISTERS)));
         bus.attach(PhysAddr(0x1E20_0000), 0x100, i2c);
         bus.attach(PhysAddr(0x1E30_0000), 0x60, Box::new(Pwm::default()));

@@ -1,0 +1,103 @@
+# Audio
+
+## Summary
+
+This device sends samples to the audio codec, and receives samples from the microphone input. It has two outputs and one input. The start address is `0x1E000000`. PSPTEK does not describe it. We did not verify these facts on our console.
+
+The codec is a different chip. The CPU controls it through the [I2C port](i2c.md).
+
+## Registers
+
+All addresses are physical. All functions are `inferred` from `audio.prx` of 1.50 [1], if the row gives no other label. The driver in uOFW is for a later firmware and uses the same registers. [2]
+
+These registers have one bit for each channel:
+
+| Bit | Channel |
+|---|---|
+| 0 | The output for the mixer of the driver |
+| 1 | The output that can convert its sample rate. The driver calls it SRC |
+| 2 | The input |
+
+| Address | Name | Access | Function |
+|---|---|---|---|
+| `0x1E000000` | Power | W | The driver writes 1 before it uses the device. uOFW writes 0 when no channel is on [2] |
+| `0x1E000004` | Run | W | A 1 starts the channel |
+| `0x1E000008` | DMA request | W | A 1 probably lets the channel ask for DMA data. `guess` |
+| `0x1E00000C` | Active | R | The bit stays 1 after a stop, until the channel is off |
+| `0x1E000010` | Output select | W | Bits 0 and 1 for the outputs. Bit 2 is for a loopback test. `guess` |
+| `0x1E000014` | Unknown | W | The driver always writes `0x1208` |
+| `0x1E000018` | Unknown | W | The driver always writes 0 |
+| `0x1E00001C` | Interrupt state | R | A channel has no more data |
+| `0x1E000020` | Interrupt clear | W | A 1 clears the bit of the channel |
+| `0x1E000024` | Interrupt enable | W | |
+| `0x1E000028` | Queue state | R | Bit 4 for output 0, and bit 5 for output 1. 1 shows that the queue has space |
+| `0x1E00002C` | Queue reset | W | A 1 removes all samples of the channel |
+| `0x1E000038`, `0x1E00003C` | Sample rate | W | `0x80` for 44100 Hz, and `0x100` for 48000 Hz |
+| `0x1E000040` | Rate conversion | R/W | 1 turns the conversion off, and 4 turns it on. Bit 1 is 1 during a change |
+| `0x1E000044` | Converted rate | W | A value for the sample rate of output 1 |
+| `0x1E000050` | Volume | R/W | The volume of output 1 in bits 0 to 15. Bit 16 is 1 during a change |
+| `0x1E000060` | Queue of output 0 | W | |
+| `0x1E000070` | Queue of output 1 | W | |
+| `0x1E000080` | Queue of the input | R | `documented` [2] |
+
+The audio device uses interrupt 10. See [interrupts.md](interrupts.md).
+
+## Behavior
+
+### Start sequence
+
+`audio.prx` does these steps in its start function. `inferred` from [1]
+
+1. It sets the clock and the I/O registers. It selects the source of the clock with bit 16 of [`0x1C100060`](sysreg.md#clock-select).
+2. It writes 1 to Power, and 0 to Run.
+3. It waits until bits 0 to 2 of Active are 0.
+4. It writes 7 to Queue reset.
+5. It waits until bits 4 and 5 of Queue state are 1.
+6. It writes 0 to Interrupt enable, 7 to Interrupt clear and 7 to DMA request.
+7. It writes `0x1208` to `0x1E000014`.
+8. It waits until bit 16 of Volume is 0. Then it writes `0x8000`.
+9. It writes 0 to `0x1E000018`, `0x80` to Sample rate and 1 to Rate conversion.
+
+The three waits have no time limit. They end for these reasons:
+
+| Wait | Reason |
+|---|---|
+| Active | The driver stopped all channels in step 2 |
+| Queue state | An empty queue has space, and step 4 made the queues empty |
+| Volume | No program changed the volume before |
+
+These reasons explain the sequence of the driver, but we did not measure the bits. Thus they are `inferred`.
+
+### Output
+
+To start an output, the driver does these steps. `inferred` from [1]
+
+1. It stops the channel, and waits until it is not active.
+2. It resets the queue and clears the interrupt.
+3. It writes 24 zeros to the queue. It waits for space before each one. Thus the queue can hold 24 words or more.
+4. It starts the DMA controller, and then the channel.
+
+If the DMA has no more data, the interrupt becomes active. The driver then turns the channel off.
+
+## What we do not emulate
+
+The module is `crates/psp-core/src/audio.rs`. It is sufficient for the start sequence, and it plays no sound.
+
+- The start of a channel is a fault. A write to a queue is also a fault. Both need the DMA controllers and the time of each sample.
+- Because no channel can start, no channel is active, the queues are always empty, and there is no interrupt.
+- A change of the volume or of the converted rate ends immediately. The real time is unknown.
+- A value that is not on this page is a fault.
+- A read of a setting gives the last value that a program wrote. This is a `guess`, because the driver does not read them.
+- All registers are 0 at the start. This is a `guess`.
+
+## Open questions
+
+- **How many words can a queue hold?** Write to it on a console while the channel is off, until its bit is 0.
+- **How long is a change of the volume or of the rate?** Read the bit in a loop and count the CPU cycles.
+- **What are the values at the start?** Read all registers on a console before the driver uses them.
+- **What do `0x1E000010`, `0x1E000014` and `0x1E000018` do?** Change them during an output, and listen to the result.
+
+## Sources
+
+1. `audio.prx` of 1.50. See [kernel-start-1.50.md](kernel-start-1.50.md)
+2. uOFW, [`src/kd/audio/audio.c`](https://github.com/uofw/uofw/blob/f7b0623168842f02cddbdbf9437ac0c2380c51c8/src/kd/audio/audio.c)
