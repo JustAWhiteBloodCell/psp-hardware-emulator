@@ -18,16 +18,17 @@ impl PixelFormat {
         }
     }
 
-    fn rgb(self, pixel: &[u8]) -> [u8; 3] {
+    /// Red, green, blue and alpha. A format without alpha gives 255.
+    pub(crate) fn rgba(self, pixel: &[u8]) -> [u8; 4] {
         let bits = |shift, count| {
             let value = u16::from_le_bytes([pixel[0], pixel[1]]) >> shift;
             widen(value & ((1_u16 << count) - 1), count)
         };
         match self {
-            Self::Rgb565 => [bits(0, 5), bits(5, 6), bits(11, 5)],
-            Self::Rgba5551 => [bits(0, 5), bits(5, 5), bits(10, 5)],
-            Self::Rgba4444 => [bits(0, 4), bits(4, 4), bits(8, 4)],
-            Self::Rgba8888 => [pixel[0], pixel[1], pixel[2]],
+            Self::Rgb565 => [bits(0, 5), bits(5, 6), bits(11, 5), 255],
+            Self::Rgba5551 => [bits(0, 5), bits(5, 5), bits(10, 5), (pixel[1] >> 7) * 255],
+            Self::Rgba4444 => [bits(0, 4), bits(4, 4), bits(8, 4), bits(12, 4)],
+            Self::Rgba8888 => [pixel[0], pixel[1], pixel[2], pixel[3]],
         }
     }
 }
@@ -45,10 +46,9 @@ pub fn to_rgb(framebuffer: &[u8], stride: usize, format: PixelFormat) -> Option<
     for y in 0..HEIGHT {
         let start = y * stride * format.size();
         let line = framebuffer.get(start..start + WIDTH * format.size())?;
-        rgb.extend(
-            line.chunks_exact(format.size())
-                .flat_map(|pixel| format.rgb(pixel)),
-        );
+        for pixel in line.chunks_exact(format.size()) {
+            rgb.extend_from_slice(&format.rgba(pixel)[..3]);
+        }
     }
     Some(rgb)
 }

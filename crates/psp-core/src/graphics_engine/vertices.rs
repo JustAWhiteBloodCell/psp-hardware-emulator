@@ -1,45 +1,70 @@
 //! Decodes the vertices of a draw command. See docs/hardware/graphics-engine.md#vertex-type.
 
-use super::{command, renderer::Vertex, state::State, unsupported};
+use super::{command, renderer::Vertex, state::State, unsupported, vertex_layout::Layout};
 use crate::{
     address::PhysAddr,
     fault::Fault,
     memory::{Memory, check_alignment},
 };
 
-/// Through mode with a position of 16 bits, and no other parts.
-const THROUGH_16_BIT_POSITION: u32 = 0x80_0100;
-const VERTEX_SIZE: u32 = 6;
+const INDEX_8: u32 = 1;
+const INDEX_16: u32 = 2;
 
-/// Returns the vertices and the address after them.
-pub fn decode(
-    state: &State,
-    address: u32,
-    count: u32,
-    memory: &Memory,
-) -> Result<(Vec<Vertex>, u32), Fault> {
-    let vertex_type = state.bits(command::VERTEX_TYPE, 0, 24);
-    if vertex_type != THROUGH_16_BIT_POSITION {
-        return Err(unsupported("the vertex type", vertex_type));
-    }
-    // The count has 16 bits, so the size cannot be too large.
-    let size = count * VERTEX_SIZE;
-    check_alignment(PhysAddr(address), 2)?;
-    let bytes = memory.slice(PhysAddr(address), size as usize)?;
-    let (vertices, _) = bytes.as_chunks();
-    let vertices = vertices.iter().copied().map(through_16_bit).collect();
-    Ok((vertices, address.wrapping_add(size)))
+/// Where the next draw command reads. The registers show these addresses.
+#[derive(Default)]
+pub struct Addresses {
+    pub vertices: u32,
+    pub indices: u32,
 }
 
-/// X and Y have a sign, but the depth does not.
-fn through_16_bit([x0, x1, y0, y1, z0, z1]: [u8; VERTEX_SIZE as usize]) -> Vertex {
-    Vertex {
-        position: [
-            i16::from_le_bytes([x0, x1]).into(),
-            i16::from_le_bytes([y0, y1]).into(),
-            u16::from_le_bytes([z0, z1]).into(),
-        ],
-        texture: [0.0; 2],
-        color: [0; 4],
+impl Addresses {
+    /// Reads the vertices, and moves the address of the vertices or of the indices after them.
+    pub fn read(
+        &mut self,
+        count: u32,
+        state: &State,
+        memory: &Memory,
+    ) -> Result<Vec<Vertex>, Fault> {
+        let layout = Layout::new(state)?;
+        check_alignment(PhysAddr(self.vertices), layout.alignment as usize)?;
+        let vertex = |index: u32| {
+            let at = self.vertices.wrapping_add(index * layout.size);
+            let bytes = memory.slice(PhysAddr(at), layout.size as usize)?;
+            Ok(layout.decode(bytes))
+        };
+        // An index and the count have 16 bits or less, so no size is too large.
+        let index_size = match state.vertex_type().index {
+            0 => {
+                let vertices = (0..count).map(vertex).collect::<Result<_, _>>()?;
+                self.vertices = self.vertices.wrapping_add(count * layout.size);
+                return Ok(vertices);
+            }
+            INDEX_8 => 1,
+            INDEX_16 => 2,
+            _ => return Err(unknown_type(state)),
+        };
+        let indices = read_indices(self.indices, count, index_size, memory)?;
+        let vertices = indices.map(vertex).collect::<Result<_, _>>()?;
+        self.indices = self.indices.wrapping_add(count * index_size);
+        Ok(vertices)
     }
+}
+
+fn read_indices(
+    address: u32,
+    count: u32,
+    size: u32,
+    memory: &Memory,
+) -> Result<impl Iterator<Item = u32>, Fault> {
+    check_alignment(PhysAddr(address), size as usize)?;
+    let bytes = memory.slice(PhysAddr(address), (count * size) as usize)?;
+    let index = |bytes: &[u8]| {
+        let digits = bytes.iter().rev();
+        digits.fold(0, |value, &byte| value << 8 | u32::from(byte))
+    };
+    Ok(bytes.chunks_exact(size as usize).map(index))
+}
+
+pub fn unknown_type(state: &State) -> Fault {
+    unsupported("the vertex type", state.bits(command::VERTEX_TYPE, 0, 24))
 }

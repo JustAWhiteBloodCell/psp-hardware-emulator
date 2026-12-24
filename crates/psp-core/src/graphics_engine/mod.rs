@@ -5,6 +5,7 @@ mod drawing;
 mod list;
 pub mod renderer;
 pub mod state;
+mod vertex_layout;
 mod vertices;
 
 use crate::{device::Device, fault::Fault, memory::Memory};
@@ -85,8 +86,8 @@ impl GraphicsEngine {
             STALL => &mut self.list.stall,
             RETURN_1 => &mut first.address,
             RETURN_2 => &mut second.address,
-            VERTICES => &mut self.list.vertices,
-            INDICES => &mut self.list.indices,
+            VERTICES => &mut self.list.addresses.vertices,
+            INDICES => &mut self.list.addresses.indices,
             OFFSET => &mut self.list.offset,
             OFFSET_1 => &mut first.offset,
             OFFSET_2 => &mut second.offset,

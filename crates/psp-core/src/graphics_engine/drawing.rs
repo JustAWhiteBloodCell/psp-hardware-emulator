@@ -4,7 +4,8 @@ use super::{
     command::Command,
     renderer::{Draw, Primitive, Renderer},
     state::State,
-    unsupported, vertices,
+    unsupported,
+    vertices::Addresses,
 };
 use crate::{fault::Fault, memory::Memory};
 
@@ -23,27 +24,25 @@ impl Drawing {
         }
     }
 
-    /// Returns the address after the vertices.
     pub fn draw(
         &mut self,
         command: Command,
-        address: u32,
+        addresses: &mut Addresses,
         state: &State,
         memory: &Memory,
-    ) -> Result<u32, Fault> {
+    ) -> Result<(), Fault> {
         let renderer = self
             .renderer
             .as_mut()
             .ok_or_else(|| unsupported("the draw command", command.0))?;
         let primitive = primitive(command)?;
-        let (vertices, next) = vertices::decode(state, address, command.count(), memory)?;
+        let vertices = addresses.read(command.count(), state, memory)?;
         let draw = Draw {
             primitive,
             vertices: &vertices,
         };
         self.has_changes = true;
-        renderer.draw(&draw, state, memory)?;
-        Ok(next)
+        renderer.draw(&draw, state, memory)
     }
 
     /// After this, the memory has all pixels.

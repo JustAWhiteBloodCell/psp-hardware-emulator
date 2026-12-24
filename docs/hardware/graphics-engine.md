@@ -218,9 +218,16 @@ Source [5] does not use command `0x15` as a position. There, it is a scale for t
 | 18 to 20 | Number of morph vertices | Minus 1 |
 | 23 | Through mode | 1: there is no transformation |
 
-In through mode, a position of 16 bits has X and Y with a sign, and a depth without a sign. `documented` [5]
+The parts of a vertex have this sequence: weights, texture coordinates, color, normal and position. Each part starts at a multiple of the size of its elements. The size of a vertex is a multiple of its largest element. `documented` [5]
 
-After a draw command without indices, the vertex address is the address after the last vertex. `documented` [5]
+These facts are for through mode. `documented` [5]
+
+- Texture coordinates are in pixels. Coordinates of 16 bits have no sign.
+- A position of 16 bits has X and Y with a sign, and a depth without a sign.
+- A depth in floating point stays between 0 and 65535.
+- All positions of 8 bits are 0.
+
+After a draw command without indices, the vertex address is the address after the last vertex. With indices, only the index address moves. `documented` [5]
 
 ### Buffers
 
@@ -291,7 +298,8 @@ The modules are in `crates/psp-core/src/graphics_engine`.
 - `mod.rs` has the registers and the interrupt.
 - `list.rs` runs the lists.
 - `state` keeps the last command of each number. Its functions give the values of each command to a renderer. It does not draw.
-- `vertices.rs` decodes the vertices. It knows only through mode with positions of 16 bits and no other parts. All other vertex types are faults.
+- `vertices.rs` decodes the vertices. It knows only through mode, with or without indices of 8 or 16 bits.
+- `vertex_layout.rs` finds the parts of a vertex.
 - `drawing.rs` gives the work to the renderer. See [Renderer](#renderer).
 
 These commands stop the machine: `0x05` to `0x07`, `0xC4`, `0xEA` and `0xF7`. Command `0x04` also stops it if there is no renderer. Commands `0x04`, `0x07` and `0xC4` continue if their number of items is 0, because there is nothing to do.
@@ -305,6 +313,10 @@ These commands stop the machine: `0x05` to `0x07`, `0xC4`, `0xEA` and `0xF7`. Co
 - The reset ends immediately. It stops the list, and it clears the causes and the enabled causes. All other registers keep their values.
 - Register `0x1D400004` gives 0. This is a `guess`.
 - At the start, each command register has its number and the argument 0. All other registers are 0. This is a `guess`.
+- These vertex types are faults: no through mode, normals, weights, morph vertices, indices of 32 bits, and coordinates of 8 bits. Unknown bits and unknown colors are also faults.
+- A vertex without a color has the ambient color of the material. This is a `guess`.
+- A draw with a texture but without texture coordinates is a fault, because we do not know the result. In clear mode, the texture has no effect.
+- A vertex address must be a multiple of the largest element of the vertex. A different address is a fault.
 - The commands of one vertex (`0xF0` to `0xF9`) have no functions in the state yet.
 
 ### Renderer
@@ -320,6 +332,9 @@ The CPU does not run during a list. Thus the CPU and the scanout always see comp
 A texture can use pixels that an earlier draw in the same list changed. The engine does not call `write_back` for this yet.
 
 ## Open questions
+
+- **Which color does a vertex without a color have?** Draw a point in through mode with different colors of the material.
+- **What does a texture do without texture coordinates?** Draw a rectangle with a texture and a vertex type without coordinates.
 
 - **What does a reset change?** Write the commands and the matrices, reset the GE, and read them.
 - **What is the difference between `0x1D400300` and `0x1D400304`?** Read both with enabled and disabled causes.

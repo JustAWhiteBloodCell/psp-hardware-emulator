@@ -5,6 +5,7 @@ use super::{
     drawing::Drawing,
     state::State,
     unsupported,
+    vertices::Addresses,
 };
 use crate::{address::PhysAddr, fault::Fault, memory::Memory};
 
@@ -33,8 +34,7 @@ pub struct List {
     pub address: u32,
     pub stall: u32,
     pub callers: [Caller; 2],
-    pub vertices: u32,
-    pub indices: u32,
+    pub addresses: Addresses,
     pub offset: u32,
     depth: usize,
     is_running: bool,
@@ -96,8 +96,8 @@ impl List {
         let mut causes = 0;
         match command.number() {
             command::NOP | command::BASE => {}
-            command::VERTEX_ADDRESS => self.vertices = self.resolve(argument, state),
-            command::INDEX_ADDRESS => self.indices = self.resolve(argument, state),
+            command::VERTEX_ADDRESS => self.addresses.vertices = self.resolve(argument, state),
+            command::INDEX_ADDRESS => self.addresses.indices = self.resolve(argument, state),
             command::OFFSET => self.offset = argument << 8,
             command::ORIGIN => self.offset = self.address,
             command::JUMP => next = self.target(argument, state),
@@ -118,7 +118,7 @@ impl List {
                 self.is_running = false;
             }
             command::DRAW_PRIMITIVE if command.count() != 0 => {
-                self.vertices = drawing.draw(command, self.vertices, state, memory)?;
+                drawing.draw(command, &mut self.addresses, state, memory)?;
             }
             command::TEST_BOX if command.count() == 0 => self.skips_jump = false,
             _ if command.is_state() => {}
