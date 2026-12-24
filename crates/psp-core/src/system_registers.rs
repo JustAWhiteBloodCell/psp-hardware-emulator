@@ -1,6 +1,6 @@
 //! Reset, clocks and I/O enable. See docs/hardware/sysreg.md.
 
-use crate::{device::Device, fault::Fault, memory::Memory};
+use crate::{cpu_link::CpuLink, device::Device, fault::Fault, memory::Memory};
 
 const DEVICE: &str = "system registers";
 const NMI_STATE: u32 = 0x00;
@@ -38,6 +38,7 @@ const fn stored(offset: u32, name: &'static str, bits: u32) -> Stored {
 pub struct SystemRegisters {
     chip_version: u8,
     cpu_reset: bool,
+    pub link: CpuLink,
     stored: [Stored; 12],
 }
 
@@ -47,6 +48,7 @@ impl SystemRegisters {
         Self {
             chip_version,
             cpu_reset: false,
+            link: CpuLink::default(),
             stored: [
                 stored(0x3C, "the display timer bits", 0x0000_0001),
                 stored(RESET, "the reset bits", 0x0000_3FFC),

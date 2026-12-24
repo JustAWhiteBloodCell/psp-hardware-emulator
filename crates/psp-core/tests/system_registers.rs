@@ -1,4 +1,7 @@
-use psp_core::{device::Device, fault::Fault, memory::Memory, system_registers::SystemRegisters};
+use psp_core::{
+    cpu_link::Processor, device::Device, fault::Fault, memory::Memory,
+    system_registers::SystemRegisters,
+};
 
 const DEVICE: &str = "system registers";
 const RESET: u32 = 0x4C;
@@ -153,4 +156,14 @@ fn the_audio_clocks_have_a_source() {
         assert_eq!(chip.write(0x60, 1 << bit), Ok(()), "bit {bit}");
         assert_eq!(chip.registers.read(0x60), Ok(1 << bit), "bit {bit}");
     }
+}
+
+/// The bus is the way of the main CPU. See docs/hardware/sysreg.md#two-cpus
+#[test]
+fn the_main_cpu_can_use_the_interrupt_and_the_semaphore() {
+    let mut chip = Chip::new();
+    assert_eq!(chip.write(0x44, 1), Ok(()));
+    assert!(chip.registers.link.take_interrupt(Processor::MediaEngine));
+    assert_eq!(chip.write(0x48, 1), Ok(()));
+    assert_eq!(chip.registers.read(0x48), Ok(1));
 }
