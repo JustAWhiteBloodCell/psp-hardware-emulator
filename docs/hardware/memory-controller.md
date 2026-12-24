@@ -10,7 +10,7 @@ All addresses are physical. No source gives official names, so most names here a
 
 | Address | Name | Access | Function | Evidence |
 |---|---|---|---|---|
-| `0x1D000004` | Flush | R/W | Bits 0 to 3. `emc_ddr.prx` 1.50 writes its argument and waits until these bits of the argument are 0 again. `mebooter.prx` uses this with the value 4 before it starts the second CPU. The name is a `guess`: possibly the controller writes its buffers to the memory | `inferred` from [2] and [3] |
+| `0x1D000004` | Flush | R/W | `emc_ddr.prx` 1.50 writes this register, and waits until some of the bits 0 to 3 are 0. Its argument selects these bits. The value that it writes is random, because it comes from the CPU register v1, which the function does not set. In our run, the values were 4 and `0x55F20`. `mebooter.prx` uses this before it starts the second CPU. The name is a `guess`: possibly the controller writes its buffers to the memory | `inferred` from [2] and [3] |
 | `0x1D000020` | Command | R/W | Bit 15 starts the command in bits 0 to 7. Bit 16 is 1 while the command operates | `inferred` from [1] and [2] |
 | `0x1D000024` | Parameter | R/W | The address bits of the command. Bits 16 and more are the bank | `inferred` from [1] and [2] |
 | `0x1D00002C` | Refresh | R/W | Bit 31 is on, and the other bits are a counter value. Possibly the refresh | `guess` |
@@ -38,7 +38,7 @@ The module is `crates/psp-core/src/memory_controller.rs`.
 - The registers keep their values. The values have no effect on the memory.
 - Each command ends immediately, so the busy bit is always 0. This is a `guess` that no program needs the delay.
 - The device permits only the values of the 1.50 IPL for the command and the calibration. All others are faults. Thus the calibration of the 1.00 driver, which waits for bit 8, stops on its first write.
-- A flush ends immediately. Bits 0 to 3 of `0x1D000004` are always 0, and all other bits are faults.
+- A flush ends immediately. `0x1D000004` accepts all values, and it is always 0.
 - All registers are 0 at the start. This is a `guess`.
 
 ## Open questions

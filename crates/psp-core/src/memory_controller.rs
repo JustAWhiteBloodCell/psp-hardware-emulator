@@ -13,8 +13,6 @@ const SETTINGS_38: u32 = 0x38;
 const CALIBRATION: u32 = 0x40;
 const SETTINGS_44: u32 = 0x44;
 
-const FLUSH_BITS: u32 = 0x0F;
-
 const SET_MODE: u32 = 0x8020;
 const REFRESH_NOW: u32 = 0x8022;
 const PRECHARGE: u32 = 0x8025;
@@ -62,8 +60,8 @@ impl Device for MemoryController {
 
     fn write(&mut self, offset: u32, value: u32, _: &mut Memory) -> Result<(), Fault> {
         match (offset, value) {
-            (FLUSH, _) if value & !FLUSH_BITS == 0 => return Ok(()),
-            (FLUSH, _) => return Err(unsupported("the flush bits", value & !FLUSH_BITS)),
+            // The driver writes a random value. See docs/hardware/memory-controller.md
+            (FLUSH, _) => return Ok(()),
             (COMMAND, SET_MODE | REFRESH_NOW | PRECHARGE) => {}
             (COMMAND, _) => return Err(unsupported("the command", value)),
             (CALIBRATION, 0x18 | 0x1A | 0x20) => {}
