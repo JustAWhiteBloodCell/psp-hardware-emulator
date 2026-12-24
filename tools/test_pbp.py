@@ -82,6 +82,18 @@ class PbpTest(unittest.TestCase):
         self.assertEqual(self.run_tool("verify", bad, self.file), 1)
         self.assertRegex(self.text.getvalue(), r"BAD .*bad\.PBP(.|\n)*OK .*in\.PBP")
 
+    def test_verify_continues_after_a_missing_file(self):
+        self.assertEqual(self.run_tool("verify", self.dir / "missing.PBP", self.file), 1)
+        self.assertRegex(self.text.getvalue(), r"BAD .*missing\.PBP(.|\n)*OK .*in\.PBP")
+
+    def test_build_refuses_a_bad_version_file(self):
+        self.run_tool("extract", self.file, self.out)
+        for text in ("{", "{}", "[]", '{"version": "1"}', '{"version": -1}'):
+            with self.subTest(text):
+                (self.out / "pbp.json").write_text(text)
+                self.assertEqual(self.run_tool("build", self.out, self.dir / "new.PBP"), 1)
+                self.assertIn("pbp.json", self.text.getvalue())
+
     def test_damaged_tables_are_errors(self):
         good = package(SECTIONS)
         cases = {
