@@ -98,6 +98,38 @@ These are the accesses for the first three rows of the table above.
 - `sysmem` uses the registers `0x10` to `0x2C` only in the static list.
 - `exceptionman` copies the start of an exception handler. A CPU reset or a different exception vector can use this address. This is a `guess`.
 
+## After the UMD drive
+
+We continued the run in a temporary copy with more invented answers. The kernel then started its last modules and the VSH, which is the menu of the console. The picture stayed black. The VSH used these parts, in this sequence:
+
+| Part | First access | What the copy did |
+|---|---|---|
+| System registers `0x80` and `0x74` | `0x1C100080` | It kept the values |
+| Memory Stick controller. Its registers have 16 bits | `0x1D20003C`, then `0x1D200004` | It kept the values. There was no Memory Stick |
+| Two reads of the ATA controller and the drive | `0x1D70000E` with 8 bits, `0x1D600000` | It gave 0 |
+| Command `0xF7` of the graphics engine with the argument 0. The first list of the VSH writes 0 to all commands from `0xF0` to `0xF9` | The first list | It ignored the command. If the list stops there, the thread `SCE_VSH_GRAPHICS` waits forever |
+| A clear of the depth | The first draw | It did not clear the depth |
+| A DMA channel of DMACplus that copies memory. See the next table | `0x1C8001C0` | It copied the data and sent interrupt 21 |
+| Commands `0x05` and `0x06`, Bezier and spline patches | | It ignored them. Thus the picture is possibly black |
+| Command `0xFF` | | It ignored it |
+| Audio: samples in the queue, and the start of the channels | `0x1E000060`, `0x1E000004` | It ignored them |
+| A DMA controller for the audio samples | `0x1C900030` | It kept the values |
+
+The registers of the DMA channel are `inferred` from `dmacplus.prx` 1.50 and from the values in the run:
+
+| Address | Function |
+|---|---|
+| `0x1C800004` | Bit N is 1 when channel N finished. The number 4 for this channel is a `guess` |
+| `0x1C800008` | 1 clears the bit of `0x1C800004` |
+| `0x1C80000C`, `0x1C800010` | The same two registers for errors |
+| `0x1C8001C0` | Source |
+| `0x1C8001C4` | Destination |
+| `0x1C8001C8` | The physical address of the next descriptor, or 0 |
+| `0x1C8001CC` | Control. Bits 0 to 11 are the number of units. Bits 18 to 20 are the size of a unit. This is a `guess` from the format of the PL080 |
+| `0x1C8001D0` | Bit 0 starts the copy. The driver writes `0xC001` |
+
+The accesses to the DMA controller at `0x1C900000` agree with the registers of the PL080. This is a `guess`.
+
 ## Modules
 
 "Own" registers are in the code of the module. The last column shows the interrupts for which the start function connects a handler. All numbers are in [interrupts.md](interrupts.md).
