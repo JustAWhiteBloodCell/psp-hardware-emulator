@@ -7,6 +7,12 @@ use crate::{
 };
 
 const DEVICE: &str = "Memory Stick controller";
+/// Bit 0 is 1 while a transfer runs.
+const TRANSFER: u32 = 0x00;
+/// The errors of the last transfer.
+const RESULT: u32 = 0x38;
+/// The only known register of 32 bits.
+const REQUEST: u32 = 0x40;
 
 /// A register of 16 bits. A write of its reset bit makes it 0.
 struct Register {
@@ -62,18 +68,30 @@ impl Register {
     }
 }
 
-/// All registers have 16 bits.
+/// All registers have 16 bits, but the request has 32 bits.
 impl Device for MemoryStick {
     fn read(&mut self, offset: u32) -> Result<u32, Fault> {
         Err(unknown_register(offset))
     }
 
-    fn write(&mut self, offset: u32, _: u32, _: &mut Memory) -> Result<(), Fault> {
-        Err(unknown_register(offset))
+    fn write(&mut self, offset: u32, value: u32, _: &mut Memory) -> Result<(), Fault> {
+        match (offset, value) {
+            (REQUEST, 0) => Ok(()),
+            (REQUEST, _) => Err(Fault::Unsupported {
+                device: DEVICE,
+                what: "the request for a transfer",
+                value,
+            }),
+            _ => Err(unknown_register(offset)),
+        }
     }
 
     fn read_narrow(&mut self, offset: u32, width: Narrow) -> Option<Result<u32, Fault>> {
-        (width == Narrow::Bits16).then(|| self.find(offset).map(|register| register.value))
+        (width == Narrow::Bits16).then(|| match offset {
+            // No transfer can start, so none runs and none had an error.
+            TRANSFER | RESULT => Ok(0),
+            _ => self.find(offset).map(|register| register.value),
+        })
     }
 
     fn write_narrow(

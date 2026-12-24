@@ -111,6 +111,7 @@ fn the_memory_stick_controller_has_its_address() {
     let mut machine = machine(&[]);
     let at = PhysAddr(0x1D20_003C);
     assert_eq!(machine.bus.read16(at), Ok(0));
+    assert_eq!(machine.bus.write32(PhysAddr(0x1D20_0040), 0), Ok(()));
 }
 
 #[test]

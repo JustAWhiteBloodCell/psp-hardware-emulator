@@ -8,6 +8,9 @@ use psp_core::{
 const DEVICE: &str = "Memory Stick controller";
 const STATUS: u32 = 0x04;
 const CONTROL: u32 = 0x3C;
+const TRANSFER: u32 = 0x00;
+const RESULT: u32 = 0x38;
+const REQUEST: u32 = 0x40;
 
 fn read(controller: &mut MemoryStick, offset: u32) -> Option<Result<u32, Fault>> {
     controller.read_narrow(offset, Narrow::Bits16)
@@ -47,6 +50,37 @@ fn a_reset_removes_the_old_value_of_its_register() {
     }
 }
 
+/// See docs/hardware/memory-stick.md#restart
+#[test]
+fn a_program_can_stop_the_transfers_when_there_are_none() {
+    let mut controller = MemoryStick::default();
+    for offset in [TRANSFER, RESULT] {
+        assert_eq!(read(&mut controller, offset), Some(Ok(0)));
+    }
+    let mut memory = Memory::new([0; 0x1000]);
+    assert_eq!(controller.write(REQUEST, 0, &mut memory), Ok(()));
+}
+
+#[test]
+fn a_program_cannot_start_a_transfer() {
+    let mut controller = MemoryStick::default();
+    let mut memory = Memory::new([0; 0x1000]);
+    let fault = Fault::Unsupported {
+        device: DEVICE,
+        what: "the request for a transfer",
+        value: 0x0001_0002,
+    };
+    let result = controller.write(REQUEST, 0x0001_0002, &mut memory);
+    assert_eq!(result, Err(fault));
+    for offset in [TRANSFER, RESULT] {
+        let fault = Fault::Register {
+            device: DEVICE,
+            offset,
+        };
+        assert_eq!(write(&mut controller, offset, 1), Some(Err(fault)));
+    }
+}
+
 #[test]
 fn an_unknown_bit_is_a_fault() {
     let mut controller = MemoryStick::default();
@@ -64,7 +98,7 @@ fn an_unknown_bit_is_a_fault() {
 #[test]
 fn an_unknown_register_is_a_fault() {
     let mut controller = MemoryStick::default();
-    for offset in [0x00, 0x02, 0x08, 0x20, 0x38] {
+    for offset in [0x02, 0x08, 0x20, 0x30] {
         let fault = Fault::Register {
             device: DEVICE,
             offset,

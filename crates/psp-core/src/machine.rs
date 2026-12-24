@@ -126,7 +126,7 @@ impl Machine {
         );
         bus.attach(
             PhysAddr(0x1D20_0000),
-            0x40,
+            0x44,
             Box::new(MemoryStick::default()),
         );
         bus.attach(PhysAddr(0x1D60_0000), 0x48, Box::new(Ata::default()));
