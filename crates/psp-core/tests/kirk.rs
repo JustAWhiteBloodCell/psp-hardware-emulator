@@ -224,6 +224,44 @@ fn command_15_increments_the_counter_and_changes_the_seed() {
     assert_eq!(second.bytes(TARGET, 0x1C), first, "each run is equal");
 }
 
+/// The numbers of a bench after command 15 with this input.
+fn random_numbers(input: u8, count: usize) -> Vec<[u8; 20]> {
+    let mut bench = Bench::new(&[input; 0x1C]);
+    assert_eq!(bench.run(15), 0);
+    let mut next = || {
+        assert_eq!(bench.run(14), 0);
+        bench.bytes(TARGET, 20).try_into().unwrap()
+    };
+    (0..count).map(|_| next()).collect()
+}
+
+#[test]
+fn command_14_gives_a_different_number_each_time() {
+    let mut numbers = random_numbers(9, 100);
+    assert_eq!(random_numbers(9, 100), numbers, "each run is equal");
+    numbers.extend(random_numbers(8, 100));
+    numbers.sort_unstable();
+    numbers.dedup();
+    assert_eq!(numbers.len(), 200);
+}
+
+#[test]
+fn command_14_writes_only_20_bytes() {
+    let mut bench = Bench::new(&[9; 0x1C]);
+    bench.run(15);
+    bench.memory.slice_mut(TARGET, 24).unwrap().fill(0x5A);
+    bench.run(14);
+    assert_eq!(bench.bytes(PhysAddr(TARGET.0 + 20), 4), [0x5A; 4]);
+}
+
+/// See docs/hardware/kirk.md#commands
+#[test]
+fn command_14_needs_a_seed() {
+    let mut bench = Bench::new(&[9; 0x1C]);
+    assert_eq!(bench.run(14), 0xC);
+    assert_eq!(bench.bytes(TARGET, 20), [0; 20]);
+}
+
 /// 0xA8 bytes of data and their CMAC. The bytes after it are not part of the certificate.
 /// See docs/hardware/kirk.md#data-layout-of-command-18
 fn certificate() -> Vec<u8> {

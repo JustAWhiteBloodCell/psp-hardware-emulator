@@ -22,6 +22,7 @@ pub enum Outcome {
     IncorrectHeader = 0x3,
     IncorrectData = 0x4,
     IncorrectCertificate = 0x5,
+    NoSeed = 0xC,
     IncorrectSlot = 0xF,
     NoData = 0x10,
 }
@@ -30,6 +31,7 @@ pub enum Outcome {
 pub struct Job<'a> {
     pub keys: &'a Keys,
     pub random_seed: &'a [u8; 32],
+    pub random: &'a mut Option<[u8; 20]>,
     pub source: PhysAddr,
     pub target: PhysAddr,
     pub memory: &'a mut Memory,
@@ -71,6 +73,7 @@ impl Job<'_> {
             1 => self.decrypt_signed(),
             7 => self.decrypt_with_slot(),
             11 => self.hash(),
+            14 => self.random_number(),
             15 => self.seed(),
             18 => self.examine_certificate(),
             _ => Err(unsupported("command", command)),
@@ -151,6 +154,18 @@ impl Job<'_> {
         }
         self.output(0, &counter.to_be_bytes())?;
         self.output(8, &seed)?;
+        *self.random = Some(seed);
+        Ok(Outcome::Success)
+    }
+
+    /// The algorithm is our own. See docs/hardware/kirk.md#emulation
+    fn random_number(&mut self) -> Result<Outcome, Fault> {
+        let Some(last) = *self.random else {
+            return Ok(Outcome::NoSeed);
+        };
+        let next = sha1(&last);
+        self.output(0, &next)?;
+        *self.random = Some(next);
         Ok(Outcome::Success)
     }
 

@@ -147,7 +147,7 @@ The drivers in [3], [6] and [7] are from later firmware than our first targets. 
 | `chkreg` | 1.50 | 18 |
 | `semawm` | 1.00 and 1.50 | 14 |
 | `chnnlsv` | 1.00 and 1.50 | 4, 5, 7, 8, 14 |
-| `memab` | 1.00 and 1.50 | 4, 7, 11 to 14, 16 to 18 |
+| `memab` | 1.00 and 1.50 | 4, 7, 11 to 14, 16 to 18. The entry Game Sharing of the 1.50 menu sends 14 through `memlmd`, one time |
 
 `reboot.prx` also uses KIRK, but we do not know its commands. Log each command during the start to make this list complete.
 
@@ -337,13 +337,14 @@ No source gives the time of a command. As a `guess`, a command that ends immedia
 
 ## Emulation
 
-The module is `crates/psp-core/src/kirk`. It has the commands 1, 7, 11, 15 and 18.
+The module is `crates/psp-core/src/kirk`. It has the commands 1, 7, 11, 14, 15 and 18.
 
 - A command ends immediately. This is a `guess`. See [Timing](#timing).
 - The status is 1 after each command, also after an error result. This is a `guess`. The KIRK ROM sets internal state 1 in the two cases, and [Phase 2](#phase-2) gives the limits of this.
 - A write to the command end register does not change the status. The next start clears it. This is a `guess`. The write also stops the interrupt line. See [Interrupt](#interrupt).
 - Command 18 compares the CMAC with the optional key `kirk18` from `firmware/keys.txt`. Without this key, the result is 5, with a warning. The emulated console then has no value in its hardware, so no certificate is for it. With the option `--accept-certificates`, the result is always 0, with a warning, and the key has no effect. No console does this. In a test run of 1.50, the results 0 and 5 gave the same picture. See [Effects of command 18 in 1.50](#effects-of-command-18-in-150) for the other effects.
 - A fixed seed replaces the random hardware, so that each run gives the same result.
+- **Random numbers.** Command 14 uses our own algorithm, because no source gives the real one. The first number is the SHA-1 hash of the output seed of command 15, and each next number is the hash of the last one. Thus equal runs get equal numbers. Do not use them for a real secret.
 - The output seed of command 15 is only the XOR value. A console gives a different value. Firmware probably cannot find the difference, because the value is random. This is a `guess`.
 
 ## Open questions

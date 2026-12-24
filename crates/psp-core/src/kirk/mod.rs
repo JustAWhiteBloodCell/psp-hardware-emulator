@@ -33,6 +33,8 @@ const INTERRUPT: u64 = 1 << 24;
 pub struct Kirk {
     keys: Keys,
     random_seed: [u8; 32],
+    /// The seed of command 15, and then the last number of command 14.
+    random: Option<[u8; 20]>,
     command: u32,
     result: u32,
     status: u32,
@@ -50,6 +52,7 @@ impl Kirk {
         Self {
             keys,
             random_seed,
+            random: None,
             command: 0,
             result: 0,
             status: 0,
@@ -70,6 +73,7 @@ impl Kirk {
         let mut job = Job {
             keys: &self.keys,
             random_seed: &self.random_seed,
+            random: &mut self.random,
             source: PhysAddr(self.source),
             target: PhysAddr(self.target),
             memory,
