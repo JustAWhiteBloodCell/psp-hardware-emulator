@@ -22,7 +22,7 @@ The static list did not find some registers of the run. An example is `0x1E30002
 
 At the time of the run, the emulator did not have these parts. The sequence is that of the run. The column "Now" tells if the emulator has the part.
 
-The emulator starts the kernel up to number 18 with no invented answers. Then the kernel waits for the second CPU.
+The emulator now has all these parts. The kernel continues to `mscm`, the driver of the Memory Stick. Some parts give a warning, because we do not know all of their work.
 
 | Number | Part | First access | Module | Now |
 |---|---|---|---|---|
@@ -43,18 +43,18 @@ The emulator starts the kernel up to number 18 with no invented answers. Then th
 | 15 | System register `0x3C` | `0x1C10003C` | `sysreg`, for `display` | Yes |
 | 16 | UART of the headphone remote control | `0x1E500030` | `hpremote` | Yes |
 | 17 | Memory controller register `0x04` | `0x1D000004` | `emc_ddr` | Yes |
-| 18 | **The second CPU (Media Engine)** | [The wait](#waits) | `mebooter` | No |
+| 18 | **The second CPU (Media Engine)** | [The wait](#waits) | `mebooter` | Yes |
 | 19 | System register `0x70` | `0x1C100070` | `me_wrapper` | Yes |
 | 20 | System register `0x5C` | `0x1C10005C` | `sysreg`, for `ata` | Yes |
-| 21 | UMD drive | `0x1DF0001C` | `umdman` | No |
-| 22 | ATA | `0x1D600044` | `ata`, for `umdman` | No |
+| 21 | UMD drive | `0x1DF0001C` | `umdman` | Yes, with no disc |
+| 22 | ATA | `0x1D600044` | `ata`, for `umdman` | Yes, the start only |
 
 The emulator does not have the blocks of the next table. These blocks are only in the static list, or only in functions that are not a part of the start:
 
 | Block | Module | Evidence |
 |---|---|---|
 | `0x1C400000` to `0x1C400010`, profiler | `threadman` | Static. We did not see it in the run |
-| `0x1D600000` and `0x1D700000`, ATA | `ata`, for `umdman` | Static, except `0x1D600044` |
+| `0x1D700000` and most of `0x1D600000`, ATA | `ata`, for `umdman` | Static |
 | `0x1D800000`, USB | `usb` | Only in other functions |
 | `0x1C200000`, clock frequency | `sysreg` | Only in other functions |
 | `0x1C100074` and `0x1C100080` | `sysreg`, for `mscm` | Static |
@@ -192,7 +192,7 @@ The run used these answers. None of them is evidence for a value in a console. T
 
 ## Open questions
 
-- **What does the kernel do after `umdman`?** The run then has only its idle thread. Probably a thread waits for an interrupt of the UMD drive or of a different device. Run it again when the second CPU and the UMD drive exist.
+- **What does the kernel need after `umdman`?** In the first run, a thread of `umdman` waited forever for interrupt 6. With the [UMD controller](umd.md), the kernel continues to `mscm`, the driver of the Memory Stick. The first new access there is a read of `0x1C100080`.
 - **Can the kernel start without the second CPU?** `mebooter` waits for it, and `me_wrapper` sends it commands. The answer decides when we must emulate it.
 
 ## Sources

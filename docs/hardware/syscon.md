@@ -165,7 +165,7 @@ The modules are in `crates/psp-core/src/syscon/`.
 - No button is pressed. The machine cannot change the buttons yet.
 - The scratchpad contains only zeros. This is a `guess`. A program cannot write to it yet.
 - The temperature is 0, and there is no battery. This is a `guess`.
-- The switches have no effect, because we do not emulate their devices yet.
+- The switch of the UMD controller changes GPIO pin 24. See [umd.md](umd.md#emulation). The other switches have no effect, because we do not emulate their devices yet.
 - The battery parameter has no effect, because there is no battery. The form with the parameter number is a fault.
 - The watchdog has no effect. The device examines the data byte and does not start a timer. Thus a CPU that does not operate gets no reset.
 - The voltage command has no effect, and the device does not examine its value.

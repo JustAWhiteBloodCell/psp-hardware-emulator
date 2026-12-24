@@ -2,6 +2,7 @@
 
 use crate::{
     address::PhysAddr,
+    ata::Ata,
     audio::Audio,
     bus::Bus,
     clock::Clock,
@@ -29,6 +30,7 @@ use crate::{
     system_registers::SystemRegisters,
     system_timers::SystemTimers,
     uart::Uart,
+    umd::Umd,
     warning::Warning,
 };
 use std::{cell::RefCell, rc::Rc};
@@ -105,6 +107,8 @@ impl Machine {
             0x100,
             Box::<GraphicsMemory>::default(),
         );
+        bus.attach(PhysAddr(0x1D60_0000), 0x48, Box::new(Ata::default()));
+        bus.attach(PhysAddr(0x1DF0_0000), 0x94, Box::new(Umd::default()));
         let kirk = Box::new(Kirk::new(keys, RANDOM_SEED));
         bus.attach(PhysAddr(0x1DE0_0000), 0x54, kirk);
         let memory_controller = Box::new(MemoryController::default());

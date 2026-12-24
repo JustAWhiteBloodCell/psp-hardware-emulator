@@ -38,6 +38,8 @@ GPIO uses interrupt 4. `documented` [1]
 | 3 | The CPU asks syscon to do a command. See [syscon.md](syscon.md#pins) | `documented` in [syscon.md](syscon.md#sources) |
 | 4 | Syscon tells the CPU that the answer is ready. See [syscon.md](syscon.md#pins) | `documented` in [syscon.md](syscon.md#sources) |
 | 4 | The boot ROM reads it to select the boot source. 0 is the NAND and 1 is the Memory Stick | `documented` [4] |
+| 24 | 1 if the chip of the UMD drive operates. See [umd.md](umd.md#start) | `inferred` in [umd.md](umd.md) |
+| 26 | 1 if there is a UMD disc. See [umd.md](umd.md#no-disc) | `inferred` in [umd.md](umd.md) |
 
 ## Emulation
 

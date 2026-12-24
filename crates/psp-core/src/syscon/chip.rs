@@ -49,9 +49,16 @@ pub struct Syscon {
 
 impl Syscon {
     /// The answer always has an even number of bytes.
-    pub(super) fn exchange(&self, request: &[u8]) -> Result<Vec<u8>, Fault> {
+    pub(super) fn exchange(
+        &self,
+        request: &[u8],
+        umd_has_power: &mut bool,
+    ) -> Result<Vec<u8>, Fault> {
         let (command, data) = parse(request)?;
         let answer = self.execute(command, data)?;
+        if let (SET_UMD_POWER, &[value]) = (command, data) {
+            *umd_has_power = value != 0;
+        }
         Ok(pack(&answer))
     }
 
@@ -97,7 +104,7 @@ impl Syscon {
     }
 }
 
-/// These commands change parts that we do not emulate. Only the known bits are correct.
+/// Only `SET_UMD_POWER` changes a part that we emulate. Only the known bits are correct.
 fn accept_switch(command: u8, value: u8) -> Result<Vec<u8>, Fault> {
     let is_known = match command {
         RESET_DEVICE => value & !RESET_MODE == RESET_UMD,

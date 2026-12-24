@@ -24,6 +24,7 @@ const CAPTURE_PIN_BITS: u32 = 0x1F1F_1F1F;
 
 const SYSCON_REQUEST: u32 = 1 << 3;
 const SYSCON_READY: u32 = 1 << 4;
+const UMD_ALIVE: u32 = 1 << 24;
 
 const INTERRUPT_LINE: u64 = 1 << 4;
 
@@ -84,7 +85,12 @@ impl Gpio {
         };
         if new & SYSCON_REQUEST != 0 {
             port.borrow_mut().request()?;
-            self.set_inputs(self.inputs | SYSCON_READY);
+            let umd_alive = if port.borrow().umd_has_power {
+                UMD_ALIVE
+            } else {
+                0
+            };
+            self.set_inputs(self.inputs & !UMD_ALIVE | umd_alive | SYSCON_READY);
         } else {
             self.set_inputs(self.inputs & !SYSCON_READY);
         }

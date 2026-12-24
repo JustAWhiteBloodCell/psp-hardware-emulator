@@ -38,6 +38,7 @@ pub(crate) struct Port {
     transmit: VecDeque<u16>,
     receive: VecDeque<u16>,
     overrun: bool,
+    pub(crate) umd_has_power: bool,
 }
 
 impl Port {
@@ -49,6 +50,7 @@ impl Port {
             transmit: VecDeque::new(),
             receive: VecDeque::new(),
             overrun: false,
+            umd_has_power: false,
         }
     }
 
@@ -58,7 +60,8 @@ impl Port {
             return Err(unsupported("a request with control value", self.control_1));
         }
         let request: Vec<u8> = self.transmit.drain(..).flat_map(u16::to_be_bytes).collect();
-        for &pair in self.chip.exchange(&request)?.as_chunks().0 {
+        let answer = self.chip.exchange(&request, &mut self.umd_has_power)?;
+        for &pair in answer.as_chunks().0 {
             self.accept(u16::from_be_bytes(pair));
         }
         Ok(())
