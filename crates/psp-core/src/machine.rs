@@ -2,7 +2,7 @@
 
 use crate::{
     address::PhysAddr,
-    ata::Ata,
+    ata::{Ata, AtaDrive},
     audio::Audio,
     bus::Bus,
     buttons::Buttons,
@@ -119,6 +119,7 @@ impl Machine {
             Box::new(MemoryStick::default()),
         );
         bus.attach(PhysAddr(0x1D60_0000), 0x48, Box::new(Ata::default()));
+        bus.attach(PhysAddr(0x1D70_0000), 0x10, Box::new(AtaDrive));
         bus.attach(PhysAddr(0x1DF0_0000), 0x94, Box::new(Umd::default()));
         let kirk = Box::new(Kirk::new(keys, RANDOM_SEED));
         bus.attach(PhysAddr(0x1DE0_0000), 0x54, kirk);

@@ -224,7 +224,7 @@ The run used these answers. None of them is evidence for a value in a console. T
 
 ## Open questions
 
-- **What does the kernel need after `umdman`?** In the first run, a thread of `umdman` waited forever for interrupt 6. With the [UMD controller](umd.md), the kernel continues to `mscm`, the driver of the Memory Stick. With the [Memory Stick controller](memory-stick.md), it continues until `umdman` uses the ATA drive. The first new access is a read of 8 bits at `0x1D70000E`.
+- **What does the kernel need after `umdman`?** In the first run, a thread of `umdman` waited forever for interrupt 6. With the [UMD controller](umd.md), the kernel continues to `mscm`, the driver of the Memory Stick. With the [Memory Stick controller](memory-stick.md), it continues until `umdman` uses the ATA drive. With the signature of that drive, the two images continue in different ways. An image with an ID storage stops at a packet for the drive. See [umd.md](umd.md#start). An image with no ID storage gets to the VSH and draws. If the renderer accepts these draws, the next stop is the DMA channel at `0x1C8001C0`.
 - **Can the kernel start without the second CPU?** `mebooter` waits for it, and `me_wrapper` sends it commands. The answer decides when we must emulate it.
 
 ## Sources

@@ -36,6 +36,8 @@ The driver reads `0x24` and `0x2C` before it writes them, and adds one bit to th
 
 ### ATA controller
 
+`0x1D600000` contains the identity of the controller. The driver continues only if the value is `0x00010033`.
+
 The start of the driver writes each of these registers with one constant value. We do not know their functions.
 
 | Address | Value |
@@ -47,7 +49,18 @@ The start of the driver writes each of these registers with one constant value. 
 | `0x1D600034` | 0. The driver reads it first |
 | `0x1D600044` | `0xFECC0000` |
 
-The registers of the ATA drive itself start at `0x1D700000`. The start with no disc does not use them.
+### ATA drive
+
+The registers of the drive start at `0x1D700000`. They have the sequence of a usual ATA drive. All have 8 bits, but the data register has 16.
+
+| Offset | Function |
+|---|---|
+| `0x00` | Data |
+| `0x01` | Error or features |
+| `0x02` to `0x05` | Parameters of a command. The driver continues only if they contain `0x01`, `0x01`, `0x14` and `0xEB`, which is the signature of an ATAPI drive |
+| `0x06` | Drive selection. Bit 4 is the number of the drive |
+| `0x07` | Status or command. Bit 7 is 1 while the drive is busy. Bit 0 is an error |
+| `0x0E` | Alternate status, with the bits of `0x07`, or device control |
 
 ## Behavior
 
@@ -85,6 +98,9 @@ We do not know the work of the commands. The bits of `0x30` and the input data m
 4. It waits until GPIO pin 24 is 1. The names in the driver call this signal "LeptonAlive". It reads the pin about 1,000,000,000 times before it stops with an error.
 5. It sends command 2.
 6. It starts the ATA controller.
+7. It waits until the drive is not busy, and reads the identity and the signature.
+
+The driver then can send the packet command `0xA0` with INQUIRY (`0x12`, 56 bytes), also if there is no disc. In our runs, only the NAND image with an ID storage does this. We do not know the reason.
 
 ### No disc
 
@@ -102,9 +118,11 @@ The modules are `crates/psp-core/src/umd.rs` and `crates/psp-core/src/ata.rs`.
 - The mode and the state are always 0. This is a `guess`.
 - `0x24` and `0x2C` read as 0. This is a `guess`.
 - Each register is 0 at the start. This is a `guess`.
+- The drive has its signature and is never busy. All its other status bits are 0. This is a `guess`, because a usual drive also shows that it is ready.
+- The drive accepts no write, so the packet INQUIRY is a fault.
 - A write of an unknown bit is a fault. For the ATA controller, each value that is not on this page is a fault.
 
-A disc needs the ATA drive, the commands for its data and a source of sectors. These parts do not exist yet.
+A disc needs the packets of the ATA drive, the commands for its data and a source of sectors. These parts do not exist yet.
 
 ## Open questions
 
@@ -112,4 +130,6 @@ A disc needs the ATA drive, the commands for its data and a source of sectors. T
 - **Does command 11 give an interrupt?** Read `0x20` on a console some time after the command.
 - **What are the mode and the state after each command?** Read `0x18` and `0x1C` on a console, with and without a disc.
 - **How long after the power does pin 24 change?** Measure the time on a console.
+- **What does the drive answer to INQUIRY?** Read the 56 bytes on a console.
+- **What is the status of the drive with no disc?** Read `0x1D700007` on a console after the start.
 - **What do the ATA registers do?** Read them on a console before and after the start of `umdman`.

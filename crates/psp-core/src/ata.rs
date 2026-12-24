@@ -1,8 +1,18 @@
 //! The ATA controller of the UMD drive. See docs/hardware/umd.md#ata-controller.
 
-use crate::{device::Device, fault::Fault, memory::Memory};
+use crate::{
+    device::{Device, Narrow},
+    fault::Fault,
+    memory::Memory,
+};
 
 const DEVICE: &str = "ATA controller";
+const IDENTITY: u32 = 0x00;
+const IDENTITY_VALUE: u32 = 0x0001_0033;
+/// The registers 2 to 6 of an ATAPI drive after a reset. The last one selects drive 0.
+const SIGNATURE: [u32; 5] = [0x01, 0x01, 0x14, 0xEB, 0x00];
+const STATUS: u32 = 0x07;
+const ALTERNATE_STATUS: u32 = 0x0E;
 
 /// The registers that the driver writes at the start, and the only value of each one.
 const START: [(u32, u32); 6] = [
@@ -20,6 +30,9 @@ pub struct Ata([u32; START.len()]);
 
 impl Device for Ata {
     fn read(&mut self, offset: u32) -> Result<u32, Fault> {
+        if offset == IDENTITY {
+            return Ok(IDENTITY_VALUE);
+        }
         find(offset).map(|(index, _)| self.0[index])
     }
 
@@ -60,6 +73,24 @@ impl Device for AtaDrive {
 
     fn write(&mut self, offset: u32, _: u32, _: &mut Memory) -> Result<(), Fault> {
         Err(unknown_drive_register(offset))
+    }
+
+    fn read_narrow(&mut self, offset: u32, width: Narrow) -> Option<Result<u32, Fault>> {
+        (width == Narrow::Bits8).then(|| match offset {
+            2..=6 => Ok(SIGNATURE[offset as usize - 2]),
+            STATUS | ALTERNATE_STATUS => Ok(0),
+            _ => Err(unknown_drive_register(offset)),
+        })
+    }
+
+    fn write_narrow(
+        &mut self,
+        offset: u32,
+        width: Narrow,
+        _: u32,
+        _: &mut Memory,
+    ) -> Option<Result<(), Fault>> {
+        (width == Narrow::Bits8).then_some(Err(unknown_drive_register(offset)))
     }
 }
 
