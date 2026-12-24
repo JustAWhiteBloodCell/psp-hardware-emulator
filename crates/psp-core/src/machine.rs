@@ -109,6 +109,8 @@ impl Machine {
         );
         let debug_uart = Box::new(self.debug_uart.clone());
         bus.attach(PhysAddr(0x1E4C_0000), 0x4C, debug_uart);
+        let remote_uart = Box::new(Uart::new("remote control UART"));
+        bus.attach(PhysAddr(0x1E50_0000), 0x4C, remote_uart);
     }
 
     /// Runs one instruction, and then moves the time of all devices forward.

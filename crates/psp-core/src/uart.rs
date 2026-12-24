@@ -3,6 +3,7 @@
 use crate::{device::Device, fault::Fault, memory::Memory};
 
 const DATA: u32 = 0x00;
+const RECEIVE_ERRORS: u32 = 0x04;
 const STATUS: u32 = 0x18;
 const DIVISOR: u32 = 0x24;
 const DIVISOR_FRACTION: u32 = 0x28;
@@ -14,6 +15,7 @@ const INTERRUPT_CLEAR: u32 = 0x44;
 
 const RECEIVE_EMPTY: u32 = 1 << 4;
 const TRANSMIT_EMPTY: u32 = 1 << 7;
+const RECEIVE_INTERRUPT: u32 = 1 << 4;
 /// Bit 0 is the UART, and bit 8 is its transmitter.
 const TRANSMITTER_ON: u32 = 1 << 8 | 1;
 
@@ -27,6 +29,8 @@ pub struct Uart {
     line_control: u32,
     control: u32,
     queue_levels: u32,
+    /// No data comes in, so the receive interrupt is never active.
+    interrupt_enable: u32,
 }
 
 impl Uart {
@@ -39,6 +43,7 @@ impl Uart {
             line_control: 0,
             control: 0,
             queue_levels: 0,
+            interrupt_enable: 0,
         }
     }
 
@@ -83,8 +88,8 @@ impl Device for Uart {
             LINE_CONTROL => Ok(self.line_control),
             CONTROL => Ok(self.control),
             QUEUE_LEVELS => Ok(self.queue_levels),
-            // We refuse all other values of the enable register, so nothing is active.
-            INTERRUPT_ENABLE | INTERRUPT_CLEAR => Ok(0),
+            INTERRUPT_ENABLE => Ok(self.interrupt_enable),
+            RECEIVE_ERRORS | INTERRUPT_CLEAR => Ok(0),
             _ => Err(self.unknown_register(offset)),
         }
     }
@@ -97,9 +102,9 @@ impl Device for Uart {
             LINE_CONTROL => self.line_control = value,
             CONTROL => self.control = value,
             QUEUE_LEVELS => self.queue_levels = value,
-            INTERRUPT_ENABLE if value == 0 => {}
+            INTERRUPT_ENABLE if value & !RECEIVE_INTERRUPT == 0 => self.interrupt_enable = value,
             INTERRUPT_ENABLE => return Err(self.unsupported("the interrupt enable value", value)),
-            INTERRUPT_CLEAR => {}
+            RECEIVE_ERRORS | INTERRUPT_CLEAR => {}
             _ => return Err(self.unknown_register(offset)),
         }
         Ok(())

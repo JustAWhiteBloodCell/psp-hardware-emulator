@@ -23,7 +23,7 @@ The project is new. It has a CPU and the first devices. It runs the first part o
 - [docs/hardware/memory-protection.md](docs/hardware/memory-protection.md): the access permissions for memory and devices
 - [docs/hardware/pwm.md](docs/hardware/pwm.md): three signals with a variable pulse width
 - [docs/hardware/audio.md](docs/hardware/audio.md): the audio outputs and the audio input
-- [docs/hardware/uart.md](docs/hardware/uart.md): the serial port for debug text
+- [docs/hardware/uart.md](docs/hardware/uart.md): the serial ports for debug text and the remote control
 - [docs/hardware/i2c.md](docs/hardware/i2c.md): the I2C port and the clock generator
 - [docs/hardware/graphics-memory.md](docs/hardware/graphics-memory.md): how the graphics memory starts
 - [docs/hardware/graphics-engine.md](docs/hardware/graphics-engine.md): the graphics engine, its lists and its commands
