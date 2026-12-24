@@ -96,3 +96,14 @@ fn an_image_has_all_region_codes() {
         assert!(areas.iter().any(|region| region.code == code), "{code:#x}");
     }
 }
+
+/// See docs/hardware/umd.md#region-codes
+#[test]
+fn the_user_can_select_the_region_codes_of_a_disc() {
+    let image = Image::new("one-region", SECTOR_SIZE);
+    let mut disc = image.open().unwrap();
+    disc.set_region_codes(&[0x1F, 0x1000_002F]);
+    let expected = [(0x1F, 1 << 31), (0x1000_002F, 1 << 31), (1, 0)];
+    let expected = expected.map(|(code, flags)| Region { code, flags });
+    assert_eq!(disc.regions(), expected);
+}

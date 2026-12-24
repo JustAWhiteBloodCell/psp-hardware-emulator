@@ -536,3 +536,38 @@ fn boot_can_refuse_a_disc() {
     assert_eq!(accepted.stdout[..2], [0x48, b'\n']);
     assert_eq!(refused.stdout[..2], [0x41, b'\n']);
 }
+
+#[test]
+fn boot_takes_region_codes_only_as_numbers() {
+    let disc = env::temp_dir().join(format!("psp-region-{}", std::process::id()));
+    fs::write(&disc, vec![0; 2048]).unwrap();
+    let run = |name, codes: &[&str]| {
+        let mut options = vec!["--disc", disc.to_str().unwrap()];
+        for code in codes {
+            options.extend(["--disc-region", code]);
+        }
+        let output = boot_with(name, &[0x1000_FFFF, 0], "1", &options);
+        let text = String::from_utf8(output.stderr).unwrap();
+        (output.status.success(), text)
+    };
+    let correct = run("regions", &["0x1F", "0x1000002F"]);
+    let incorrect = ["Europe", "31", "0x1", "0x100000000"].map(|code| (code, run(code, &[code])));
+    fs::remove_file(disc).unwrap();
+    assert!(correct.0, "{}", correct.1);
+    for (code, (success, text)) in incorrect {
+        assert!(!success);
+        assert!(
+            text.contains(&format!("the region code is {code}")),
+            "{text}"
+        );
+    }
+}
+
+#[test]
+fn boot_needs_a_disc_for_a_region() {
+    let options = ["--disc-region", "0x1F"];
+    let output = boot_with("region-only", &[0x1000_FFFF, 0], "1", &options);
+    let text = String::from_utf8(output.stderr).unwrap();
+    assert!(!output.status.success());
+    assert!(text.contains("--disc-region needs --disc"), "{text}");
+}

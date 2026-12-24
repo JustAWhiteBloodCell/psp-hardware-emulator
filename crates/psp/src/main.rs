@@ -10,6 +10,7 @@ const USAGE: &str = "usage: psp [OPTION]
          [--pictures FOLDER FRAMES] [--press BUTTON FIRST LAST]... [--window]
          [--nand-changes FILE] [--syscon-state FILE]
          [--add-closed-time] [--disc FILE] [--refuse-disc]
+         [--disc-region CODE]...
          [--accept-certificates]
          [--fast-stalls] [--save-state FILE STEP]... [--load-state FILE]
                   start the machine and stop it after STEPS. --picture writes
@@ -22,6 +23,8 @@ const USAGE: &str = "usage: psp [OPTION]
                   continues with it in the next run. --add-closed-time also
                   adds the time that passed after the last run.
                   --disc inserts a disc image, which is an ISO file.
+                  --disc-region gives the disc only this region code, for
+                  example 0x1F. Without it, the disc has all codes.
                   --refuse-disc makes the drive refuse the disc as not genuine.
                   --accept-certificates accepts each certificate of the console.
                   --fast-stalls can be faster, but a program that reads the

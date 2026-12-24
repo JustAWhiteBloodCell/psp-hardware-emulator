@@ -49,6 +49,8 @@ pub struct Request<'a> {
     states: states::Options<'a>,
     presses: Presses,
     disc: Option<&'a str>,
+    /// The disc has all codes if this is empty.
+    region_codes: Vec<u32>,
     refuses_disc: bool,
     has_window: bool,
     accepts_each_certificate: bool,
@@ -72,6 +74,7 @@ impl<'a> Request<'a> {
             states: states::Options::default(),
             presses: Presses::default(),
             disc: None,
+            region_codes: Vec::new(),
             refuses_disc: false,
             has_window: false,
             accepts_each_certificate: false,
@@ -83,6 +86,9 @@ impl<'a> Request<'a> {
         }
         if request.adds_closed_time && request.syscon_state.is_none() {
             return Err("--add-closed-time needs --syscon-state".into());
+        }
+        if request.disc.is_none() && !request.region_codes.is_empty() {
+            return Err("--disc-region needs --disc".into());
         }
         Ok(request)
     }
@@ -134,6 +140,10 @@ impl<'a> Request<'a> {
                 self.disc = Some(file);
             }
             "--add-closed-time" => self.adds_closed_time = true,
+            "--disc-region" => {
+                let code = values.next().ok_or("--disc-region needs a code")?;
+                self.region_codes.push(parse_region_code(code)?);
+            }
             "--refuse-disc" => self.refuses_disc = true,
             "--accept-certificates" => self.accepts_each_certificate = true,
             "--window" => self.has_window = true,
@@ -141,6 +151,14 @@ impl<'a> Request<'a> {
             _ => return Err(format!("unknown option of --boot: {option}").into()),
         }
         Ok(())
+    }
+
+    fn open_disc(&self, file: &str) -> Result<IsoFile> {
+        let mut disc = IsoFile::open(file)?;
+        if !self.region_codes.is_empty() {
+            disc.set_region_codes(&self.region_codes);
+        }
+        Ok(disc)
     }
 
     /// Shows each error of the run itself, because the window can stay open after it.
@@ -157,7 +175,7 @@ impl<'a> Request<'a> {
             machine.refuse_discs();
         }
         if let Some(file) = self.disc {
-            machine.insert_disc(Box::new(IsoFile::open(file)?));
+            machine.insert_disc(Box::new(self.open_disc(file)?));
         }
         let (mut machine, first) = states.load(machine)?;
         let steps = first..self.steps;
@@ -282,6 +300,16 @@ impl<'a> Request<'a> {
 /// The number of the frame after this step. The first frame of the machine has the number 1.
 fn frame(step: u64) -> u64 {
     step / STEPS_PER_FRAME + 1
+}
+
+/// Each disc has code 1 already.
+fn parse_region_code(text: &str) -> Result<u32> {
+    text.strip_prefix("0x")
+        .and_then(|digits| u32::from_str_radix(digits, 16).ok())
+        .filter(|code| *code > 1)
+        .ok_or_else(|| {
+            format!("the region code is {text}, but it must be from 0x2 to 0xFFFFFFFF").into()
+        })
 }
 
 /// The text helps most after a stop, so show it before the reason.

@@ -74,6 +74,8 @@ Add `--syscon-state firmware/nand/NAME.syscon` to keep the clock of the console 
 
 Add `--disc FILE.iso` to insert the image of a UMD before the start. The program opens the file for reads only. The firmware reads the disc only if the NAND image has the [ID storage](docs/formats/nand-image.md#id-storage-input). See [UMD](docs/hardware/umd.md#disc-image).
 
+Add `--disc-region 0x1F` to give the disc only this region code. You can use the option more than one time. Without it, the disc has all codes that we know, so each console accepts it. The firmware compares the codes with the region table of the console. See [Region codes](docs/hardware/umd.md#region-codes).
+
 Add `--refuse-disc` to let the drive refuse the disc as not genuine. Usually, the drive accepts each image. See [Refusal](docs/hardware/umd.md#refusal).
 
 Add `--save-state firmware/states/NAME.state STEP` to write the complete state of the machine after this step to a file. The run then continues. You can use the option more than one time. Add `--load-state firmware/states/NAME.state` to continue from that state in a new run, also after a change of the code. This is useful before a stop, because the new run does not do the steps before it.

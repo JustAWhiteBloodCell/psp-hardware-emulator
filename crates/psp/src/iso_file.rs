@@ -1,6 +1,6 @@
 //! A disc image that stays in the file of the user. See docs/hardware/umd.md#disc-image.
 
-use psp_core::disc::{Disc, SECTOR_SIZE, SectorError};
+use psp_core::disc::{ALL_CODES, Disc, Region, SECTOR_SIZE, SectorError, regions_of};
 use std::{
     error::Error,
     fs::File,
@@ -13,6 +13,7 @@ const SECTOR_BYTES: u64 = SECTOR_SIZE as u64;
 pub struct IsoFile {
     file: File,
     sector_count: u32,
+    regions: Vec<Region>,
 }
 
 impl IsoFile {
@@ -22,7 +23,16 @@ impl IsoFile {
         let size = file.metadata().map_err(name_file)?.len();
         let sector_count = count_sectors(size)
             .ok_or_else(|| format!("{path}: a disc image must have sectors of 2048 bytes"))?;
-        Ok(Self { file, sector_count })
+        Ok(Self {
+            file,
+            sector_count,
+            regions: regions_of(&ALL_CODES),
+        })
+    }
+
+    /// The file does not contain the regions. See docs/hardware/umd.md#region-codes
+    pub fn set_region_codes(&mut self, codes: &[u32]) {
+        self.regions = regions_of(codes);
     }
 
     fn read_at(&mut self, offset: u64, bytes: &mut [u8]) -> io::Result<()> {
@@ -39,6 +49,10 @@ fn count_sectors(size: u64) -> Option<u32> {
 }
 
 impl Disc for IsoFile {
+    fn regions(&self) -> Vec<Region> {
+        self.regions.clone()
+    }
+
     fn sector_count(&self) -> u32 {
         self.sector_count
     }

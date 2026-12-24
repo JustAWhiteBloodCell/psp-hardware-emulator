@@ -15,7 +15,7 @@ pub trait Disc {
 
     /// An image has no region codes, so by default it has all of them.
     fn regions(&self) -> Vec<Region> {
-        all_regions()
+        regions_of(&ALL_CODES)
     }
 }
 
@@ -27,7 +27,7 @@ pub struct Region {
 }
 
 /// See docs/hardware/umd.md#region-codes
-const CODES: [u32; 16] = [
+pub const ALL_CODES: [u32; 16] = [
     0x02,
     0x0F,
     0x12,
@@ -49,12 +49,13 @@ const IS_AREA: u32 = 1 << 31;
 /// Each disc needs this pair and one pair of an area.
 const LAST: Region = Region { code: 1, flags: 0 };
 
-fn all_regions() -> Vec<Region> {
-    let areas = CODES.map(|code| Region {
+/// The regions of a disc for these codes only.
+pub fn regions_of(codes: &[u32]) -> Vec<Region> {
+    let areas = codes.iter().map(|&code| Region {
         code,
         flags: IS_AREA,
     });
-    areas.into_iter().chain([LAST]).collect()
+    areas.chain([LAST]).collect()
 }
 
 /// The drive tells the firmware about these errors. They do not stop the emulator.

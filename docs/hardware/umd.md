@@ -208,6 +208,10 @@ All codes of this table are `documented` [4], from the ID storage of a console. 
 
 The list also has the code `0xFFFFFFFF` with the flags `0x80000001`. The emulator does not use it.
 
+A disc image does not contain its region codes. By default, the disc has all codes of the table. The option `--disc-region CODE` gives the disc only this code and the last pair. The firmware then does its own comparison. The emulator does not compare the codes.
+
+The option does not accept a name such as "Europe", because we have no source for the relation of the codes and the regions. The product code in an image has a letter for the region, but it does not give the number of the code. A test can find the relation: start discs with a known region on a console, and read the codes in the output of command 8. Do not publish the other data of the output.
+
 ### Refusal
 
 The firmware can see that a disc is refused. In the test, it did not read a sector after these answers:
@@ -283,6 +287,7 @@ The owner decided that the drive accepts each disc image as genuine, and that a 
 - **How long after the power does pin 24 change?** Measure the time on a console.
 - **What does the drive answer to INQUIRY?** Send the packet on a console with no disc, and read the 56 bytes. Do not commit them if they identify the console.
 - **What is the status of the drive with no disc?** Read `0x1D700007` on a console after the start.
+- **Which region code is for which region?** See the test in [Region codes](#region-codes).
 - **What does command 8 return for a real disc?** Dump the 16 KiB on a console. Do not commit them.
 - **What does the drive do with a copied disc?** We know no test, because we cannot make a UMD.
 - **What happens when the user removes the disc?** In the emulator, change pin 26 to 0 while a program reads the disc.
