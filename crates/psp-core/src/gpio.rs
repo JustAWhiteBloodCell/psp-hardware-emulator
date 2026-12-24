@@ -2,11 +2,21 @@
 
 use crate::{device::Device, fault::Fault, memory::Memory};
 
+const DEVICE: &str = "GPIO";
 const OUTPUT_ENABLE: u32 = 0x00;
 const READ: u32 = 0x04;
 const SET: u32 = 0x08;
 const CLEAR: u32 = 0x0C;
+const LEVEL_MODE: u32 = 0x10;
+const FALLING_EDGE: u32 = 0x14;
+const RISING_EDGE: u32 = 0x18;
+const INTERRUPT_ENABLE: u32 = 0x1C;
+const INTERRUPT_STATE: u32 = 0x20;
+const INTERRUPT_CLEAR: u32 = 0x24;
 const INPUT_ENABLE: u32 = 0x40;
+const CAPTURE_STATE: u32 = 0x48;
+
+const INTERRUPT_LINE: u64 = 1 << 4;
 
 /// Bit N of each field is pin N.
 pub struct Gpio {
@@ -15,6 +25,10 @@ pub struct Gpio {
     outputs: u32,
     output_enable: u32,
     input_enable: u32,
+    falling_edge: u32,
+    rising_edge: u32,
+    interrupt_enable: u32,
+    interrupt_state: u32,
 }
 
 impl Gpio {
@@ -24,19 +38,37 @@ impl Gpio {
             outputs: 0,
             output_enable: 0,
             input_enable: 0,
+            falling_edge: 0,
+            rising_edge: 0,
+            interrupt_enable: 0,
+            interrupt_state: 0,
         }
     }
 
     /// The board changes the signals of the pins.
-    pub fn set_inputs(&mut self, _inputs: u32) {}
+    pub fn set_inputs(&mut self, inputs: u32) {
+        let old = self.pins();
+        self.inputs = inputs;
+        let new = self.pins();
+        self.interrupt_state |= new & !old & self.rising_edge | old & !new & self.falling_edge;
+    }
+
+    fn pins(&self) -> u32 {
+        self.outputs & self.output_enable | self.inputs & self.input_enable & !self.output_enable
+    }
 }
 
 impl Device for Gpio {
     fn read(&mut self, offset: u32) -> Result<u32, Fault> {
         match offset {
             OUTPUT_ENABLE => Ok(self.output_enable),
-            READ => Ok(self.outputs & self.output_enable
-                | self.inputs & self.input_enable & !self.output_enable),
+            READ => Ok(self.pins()),
+            // We refuse all other values of these two registers.
+            LEVEL_MODE | CAPTURE_STATE => Ok(0),
+            FALLING_EDGE => Ok(self.falling_edge),
+            RISING_EDGE => Ok(self.rising_edge),
+            INTERRUPT_ENABLE => Ok(self.interrupt_enable),
+            INTERRUPT_STATE => Ok(self.interrupt_state),
             INPUT_ENABLE => Ok(self.input_enable),
             _ => Err(unknown_register(offset)),
         }
@@ -47,16 +79,36 @@ impl Device for Gpio {
             OUTPUT_ENABLE => self.output_enable = value,
             SET => self.outputs |= value,
             CLEAR => self.outputs &= !value,
+            LEVEL_MODE if value == 0 => {}
+            LEVEL_MODE => {
+                return Err(Fault::Unsupported {
+                    device: DEVICE,
+                    what: "the level mode for pins",
+                    value,
+                });
+            }
+            FALLING_EDGE => self.falling_edge = value,
+            RISING_EDGE => self.rising_edge = value,
+            INTERRUPT_ENABLE => self.interrupt_enable = value,
+            INTERRUPT_CLEAR => self.interrupt_state &= !value,
             INPUT_ENABLE => self.input_enable = value,
             _ => return Err(unknown_register(offset)),
         }
         Ok(())
     }
+
+    fn interrupts(&self) -> u64 {
+        if self.interrupt_state & self.interrupt_enable != 0 {
+            INTERRUPT_LINE
+        } else {
+            0
+        }
+    }
 }
 
 fn unknown_register(offset: u32) -> Fault {
     Fault::Register {
-        device: "GPIO",
+        device: DEVICE,
         offset,
     }
 }

@@ -14,11 +14,16 @@ All addresses are physical. In each register, bit N is pin N.
 | `0x1E240004` | Read | R | The value of each pin | `documented` [1] |
 | `0x1E240008` | Set | W | 1 sets the pin. 0 has no effect | `documented` [1] |
 | `0x1E24000C` | Clear | W | 1 clears the pin. 0 has no effect | `documented` [1] |
-| `0x1E240010` | Interrupt mask | R/W | The driver clears a bit to permit the interrupt of that pin | `inferred` from [3] |
-| `0x1E240014`, `0x1E240018`, `0x1E24001C` | Unknown | R/W | Probably for the interrupts. iplsdk writes 0 to `0x1E24001C` at the start | `inferred` from [3] |
+| `0x1E240010` | Level mode | R/W | 1 selects the level of the pin, and 0 selects an edge | `inferred` from [5] |
+| `0x1E240014` | Falling edge | R/W | 1 makes an interrupt when the pin changes from 1 to 0 | `inferred` from [5]. The direction is a `guess` |
+| `0x1E240018` | Rising edge | R/W | 1 makes an interrupt when the pin changes from 0 to 1 | `inferred` from [5]. The direction is a `guess` |
+| `0x1E24001C` | Interrupt enable | R/W | 1 permits the interrupt of that pin. The program writes 0 at the start | `inferred` from [3] and [5] |
 | `0x1E240020` | Interrupt state | R | 1 shows an interrupt of that pin | `inferred` from [3] |
 | `0x1E240024` | Interrupt clear | W | 1 clears the interrupt of that pin | `inferred` from [3] |
 | `0x1E240040` | Input enable | R/W | 1 makes the pin an input | `inferred` from [2] and [3] |
+| `0x1E240048` | Capture state | R | The IPL waits until bits 0 and 1 are 0 before it changes the interrupt mode. Possibly the state of a timer capture | `inferred` from [5]. The use is a `guess` |
+
+The 1.50 IPL has five interrupt modes for a pin. They use the first three interrupt registers: two level modes, one mode for each edge, and one mode for the two edges. `inferred` from [5]
 
 A pin must also be on in the GPIO enable register `0x1C10007C`. See [sysreg.md](sysreg.md). `inferred` from [2] and [3]
 
@@ -39,12 +44,14 @@ The module is `crates/psp-core/src/gpio.rs`.
 - If a pin is an input and an output, it reads as an output. This is a `guess`.
 - All registers are 0 at the start. This is a `guess`.
 - The device does not examine `0x1C10007C`.
-- The interrupt registers are not emulated. An access to them is a fault.
+- `0x1E240020` also shows an interrupt that is not enabled. This is a `guess`.
+- Only the edge modes operate. A 1 in the level mode register is a fault.
+- The capture registers are not emulated. The capture state is always 0, because no capture can start.
 
 ## Open questions
 
 - **What does a disabled pin read?** On a console, read a pin before and after a change of each enable register.
-- **What do `0x1E240014` to `0x1E24001C` do?** Change one bit and examine when the interrupt occurs.
+- **Which edge does each register select?** Change one bit, change the pin and examine the interrupt state.
 
 ## Sources
 
@@ -52,3 +59,4 @@ The module is `crates/psp-core/src/gpio.rs`.
 2. uOFW, [`src/kd/lowio/gpio.c`](https://github.com/uofw/uofw/blob/f7b0623168842f02cddbdbf9437ac0c2380c51c8/src/kd/lowio/gpio.c)
 3. iplsdk, [`src/gpio`](https://github.com/DaveeFTW/iplsdk/tree/ca02f07c4e068fff84d3336d63d2db7b220e4bd5/src/gpio)
 4. uOFW, `src/preipl/payload.S`. The author of our boot ROM must not open it.
+5. The 1.50 IPL, part 2. See [ipl-1.50.md](ipl-1.50.md)
