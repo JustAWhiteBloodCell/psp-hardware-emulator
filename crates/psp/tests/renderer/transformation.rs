@@ -5,8 +5,8 @@ use crate::{
     },
     geometry::{Vertex, transform},
     model::{
-        DEPTH_CLAMP, PROJECTION, Random, VERTEX_TYPE, VIEW, VIEWPORT, WORLD, assert_same,
-        deep_bench, draw, draw_reference, fit, float, identity, matrix,
+        DEPTH_CLAMP, PROJECTION, Random, TYPE_WITH_NORMAL, VERTEX_TYPE, VIEW, VIEWPORT, WORLD,
+        assert_same, deep_bench, draw, draw_reference, environment, fit, float, identity, matrix,
     },
     software_gpu,
 };
@@ -262,6 +262,38 @@ fn a_texture_has_the_correct_perspective() {
 }
 
 #[test]
+fn an_environment_texture_has_the_pixels_of_the_reference() {
+    software_gpu::run(
+        "transformation::an_environment_texture_has_the_pixels_of_the_reference",
+        |device| {
+            for seed in 1..=40 {
+                let mut random = Random(seed);
+                let mut bench = deep_bench(device);
+                let environment = environment(&mut bench, &mut random);
+                let commands = [&identity()[..], &[TYPE_WITH_NORMAL], &environment].concat();
+                let mut vertices: Vec<Vertex> = (0..12).map(|_| random.vertex(1.5)).collect();
+                for vertex in &mut vertices {
+                    vertex.normal = std::array::from_fn(|_| random.float(1.0));
+                }
+                // A normal with the length 0.
+                vertices[0].normal = [0.0; 3];
+                draw(&mut bench, &commands, &vertices, TRIANGLES | 12);
+                let expected = draw_reference(device, &commands, |state| {
+                    let triangles = vertices.as_chunks().0.iter();
+                    triangles
+                        .map(|corners: &[Vertex; 3]| {
+                            corners.each_ref().map(|v| transform(v, state))
+                        })
+                        .collect()
+                });
+                // The two draws round in different ways at the edge of a texel.
+                assert_same(&format!("seed {seed}"), &bench, &expected, 1);
+            }
+        },
+    );
+}
+
+#[test]
 fn a_part_that_we_do_not_know_is_a_fault() {
     software_gpu::run(
         "transformation::a_part_that_we_do_not_know_is_a_fault",
@@ -274,12 +306,7 @@ fn a_part_that_we_do_not_know_is_a_fault() {
                 (
                     [&texture[..], &[0xC000_0001]].concat(),
                     TRIANGLES,
-                    "a texture matrix or an environment texture",
-                ),
-                (
-                    [&texture[..], &[0xC000_0002]].concat(),
-                    TRIANGLES,
-                    "a texture matrix or an environment texture",
+                    "a texture matrix",
                 ),
                 (vec![], POINTS, "this primitive with a transformation"),
                 (vec![], LINES, "this primitive with a transformation"),

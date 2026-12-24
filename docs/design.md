@@ -81,8 +81,8 @@ The end of each list waits for the GPU, and each draw reads its texture again. T
 
 Compute shaders on the GPU calculate the positions. The GE removes a full triangle if one corner is outside the screen, and a usual vertex shader sees only one corner.
 
-1. `surface.comp` calculates the vertices of a curved surface from its control points. `curve.rs` gives it the weights along U and V.
-2. `transform.comp` calculates the clip coordinates and the texture coordinates of each vertex.
+1. `surface.comp` calculates the vertices of a curved surface and their normals from its control points. `curve.rs` gives it the weights along U and V.
+2. `transform.comp` calculates the clip coordinates and the texture coordinates of each vertex. For an environment texture, it uses the normal and the directions to two lights.
 3. `clip.comp` clips each triangle and calculates the screen coordinates. It writes two triangles for each one. A triangle that does not exist has no area.
 
 The CPU makes only the list of the corners of each triangle. The usual vertex shader and `pixel.frag` then draw the result. W is 1 there, so all values change in a linear way on the screen. The shaders divide the texture coordinates by W, and `pixel.frag` divides S and T by Q.

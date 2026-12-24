@@ -18,7 +18,7 @@ use sdl3::gpu::{
 pub const RESULTS: u32 = 2;
 /// The shaders have the same number.
 const GROUP_SIZE: u32 = 64;
-const POINT_SIZE: u32 = 24;
+const POINT_SIZE: u32 = 36;
 const CLIP_VERTEX_SIZE: u32 = 48;
 
 pub struct Geometry {

@@ -53,10 +53,7 @@ pub fn examine_transformation(draw: &Draw<'_>, state: &State) -> Result<(), Faul
         (state.is_lighting_on(), "light"),
         (state.fog().is_some(), "fog"),
         (state.vertex_type().weight != 0, "bones"),
-        (
-            has_texture && matches!(mapping, 1 | 2),
-            "a texture matrix or an environment texture",
-        ),
+        (has_texture && mapping == 1, "a texture matrix"),
     ];
     first_fault(&unknown)
 }

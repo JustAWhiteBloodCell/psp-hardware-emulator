@@ -12,6 +12,9 @@ use psp_core::{
     },
 };
 
+/// The texture mode that uses the normal and two lights.
+const ENVIRONMENT: u32 = 2;
+
 pub struct Model {
     /// The vertices, or the control points of a surface.
     pub points: Vec<Vertex>,
@@ -30,8 +33,11 @@ pub struct Transformation {
     world: [[f32; 4]; 4],
     view: [[f32; 4]; 4],
     projection: [[f32; 4]; 4],
+    environment: [[f32; 4]; 2],
     texture_scale: [f32; 2],
     texture_offset: [f32; 2],
+    has_environment: u32,
+    has_reversed_normals: u32,
     first_point: u32,
     first_result: u32,
     count: u32,
@@ -119,12 +125,25 @@ fn transformation(state: &State) -> Transformation {
         projection: std::array::from_fn(|column| {
             std::array::from_fn(|row| projection[column * 4 + row])
         }),
+        environment: [texture.lights.0, texture.lights.1].map(|light| direction(state, light)),
         texture_scale: texture.scale.into(),
         texture_offset: texture.offset.into(),
+        has_environment: (texture.mode == ENVIRONMENT).into(),
+        has_reversed_normals: state.has_reversed_normals().into(),
         first_point: 0,
         first_result: 0,
         count: 0,
     }
+}
+
+/// The direction from the center to the light, with the length 1.
+fn direction(state: &State, light: u32) -> [f32; 4] {
+    let [x, y, z] = state.light(light as u8).position;
+    let length = (x * x + y * y + z * z).sqrt();
+    if length == 0.0 {
+        return [0.0, 0.0, 1.0, 0.0];
+    }
+    [x / length, y / length, z / length, 0.0]
 }
 
 /// The shader does not use the fourth row.
@@ -151,7 +170,8 @@ fn clipping(state: &State) -> Clipping {
 
 /// The structure `Point` in the shader has the same sequence.
 pub fn point_bytes(point: &Vertex) -> impl Iterator<Item = u8> {
-    let ([u, v], [x, y, z]) = (point.texture, point.position);
-    let [u, v, x, y, z] = [u, v, x, y, z].map(f32::to_ne_bytes);
-    [u, v, point.color, x, y, z].into_iter().flatten()
+    let texture = point.texture.map(f32::to_ne_bytes).into_iter();
+    let vectors = point.normal.into_iter().chain(point.position);
+    let words = texture.chain([point.color]);
+    words.chain(vectors.map(f32::to_ne_bytes)).flatten()
 }

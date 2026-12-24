@@ -5,10 +5,15 @@ layout(local_size_x = 64) in;
 
 // A vertex or a control point in model coordinates. geometry/model.rs has the same sequence.
 struct Point {
-    vec2 texture_position;
+    float texture_position[2];
     uint color;
+    float normal[3];
     float position[3];
 };
+
+vec3 to_vector(float values[3]) {
+    return vec3(values[0], values[1], values[2]);
+}
 
 // A vertex in clip coordinates.
 struct ClipVertex {

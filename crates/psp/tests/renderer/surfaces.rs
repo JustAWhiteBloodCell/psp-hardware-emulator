@@ -2,8 +2,8 @@ use crate::{
     bench::Bench,
     geometry::{Vertex, surface_triangles, transform_after_bones},
     model::{
-        DEPTH_CLAMP, Random, VERTEX_TYPE, assert_same, deep_bench, draw, draw_reference, float,
-        identity,
+        DEPTH_CLAMP, Random, VERTEX_TYPE, assert_same, deep_bench, draw, draw_reference,
+        environment, float, identity,
     },
     software_gpu,
 };
@@ -32,21 +32,32 @@ fn net(random: &mut Random, (columns, rows): (u32, u32)) -> Vec<Vertex> {
 }
 
 fn compare(device: &Device, name: &str, commands: &[u32], surface: Surface, points: &[Vertex]) {
+    let mut bench = deep_bench(device);
+    let expected = draw_both(&mut bench, device, commands, surface, points);
+    assert_same(name, &bench, &expected, 0);
+}
+
+/// Draws the surface in the bench, and gives the bench of the reference.
+fn draw_both(
+    bench: &mut Bench,
+    device: &Device,
+    commands: &[u32],
+    surface: Surface,
+    points: &[Vertex],
+) -> Bench {
     let (columns, rows) = surface.points;
     let command = match surface.kind {
         SurfaceKind::Bezier => BEZIER,
         SurfaceKind::Spline { edges: (u, v) } => SPLINE | u << 16 | v << 18,
     };
-    let mut bench = deep_bench(device);
-    draw(&mut bench, commands, points, command | rows << 8 | columns);
-    let expected = draw_reference(device, commands, |state| {
+    draw(bench, commands, points, command | rows << 8 | columns);
+    draw_reference(device, commands, |state| {
         let triangles = surface_triangles(&surface, points, state);
         let triangles = triangles.iter();
         triangles
             .map(|corners| corners.each_ref().map(|v| transform_after_bones(v, state)))
             .collect()
-    });
-    assert_same(name, &bench, &expected, 0);
+    })
 }
 
 #[test]
@@ -95,6 +106,35 @@ fn a_surface_like_the_wave_has_the_pixels_of_the_reference() {
             let net = net(&mut Random(1), points);
             let commands = [&identity()[..], &[DIVISIONS | 0x0404]].concat();
             compare(device, "the wave", &commands, surface, &net);
+        },
+    );
+}
+
+/// The points have no normals, as in the wave of the VSH.
+#[test]
+fn an_environment_texture_uses_the_normal_of_the_surface() {
+    software_gpu::run(
+        "surfaces::an_environment_texture_uses_the_normal_of_the_surface",
+        |device| {
+            let kinds = [
+                (SurfaceKind::Bezier, (7, 4)),
+                (SurfaceKind::Spline { edges: (3, 3) }, (6, 5)),
+                (SurfaceKind::Spline { edges: (0, 1) }, (5, 7)),
+            ];
+            for seed in 1..=24 {
+                let (kind, points) = kinds[seed as usize % 3];
+                let mut random = Random(seed);
+                let mut bench = deep_bench(device);
+                let environment = environment(&mut bench, &mut random);
+                let front_face = 0x3800_0000 | (seed / 3 % 2);
+                let commands = [DIVISIONS | 0x0304, front_face];
+                let commands = [&identity()[..], &commands, &environment].concat();
+                let net = net(&mut random, points);
+                let surface = Surface { kind, points };
+                let expected = draw_both(&mut bench, device, &commands, surface, &net);
+                // The two draws round in different ways at the edge of a texel.
+                assert_same(&format!("seed {seed}"), &bench, &expected, 1);
+            }
         },
     );
 }

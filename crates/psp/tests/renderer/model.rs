@@ -18,7 +18,11 @@ pub const DEPTH_CLAMP: u32 = 0x1C00_0001;
 pub const VERTICES: u32 = 0x0820_0000;
 /// Texture coordinates, a color of 32 bits and a position. All numbers are in floating point.
 pub const VERTEX_TYPE: u32 = 0x1200_019F;
+/// The same with a normal in floating point.
+pub const TYPE_WITH_NORMAL: u32 = VERTEX_TYPE | 3 << 5;
 const THROUGH_TYPE: u32 = 0x1280_019F;
+const GRADIENT: u32 = 0x0830_0000;
+const GRADIENT_SIDE: u8 = 128;
 const DEPTHS: u32 = TARGET + 0x1000;
 
 /// The highest 24 bits of the number.
@@ -69,13 +73,15 @@ pub fn identity() -> Vec<u32> {
     commands
 }
 
-pub fn words(vertices: &[Vertex]) -> Vec<u32> {
+fn words(vertices: &[Vertex], has_normal: bool) -> Vec<u32> {
     let vertices = vertices.iter();
     vertices
         .flat_map(|vertex| {
-            let [u, v] = vertex.texture.map(f32::to_bits);
-            let [x, y, z] = vertex.position.map(f32::to_bits);
-            [u, v, u32::from_le_bytes(vertex.color), x, y, z]
+            let color = u32::from_le_bytes(vertex.color);
+            let normal = vertex.normal.into_iter().filter(move |_| has_normal);
+            let floats = normal.chain(vertex.position).map(f32::to_bits);
+            let texture = vertex.texture.map(f32::to_bits);
+            texture.into_iter().chain([color]).chain(floats)
         })
         .collect()
 }
@@ -94,11 +100,29 @@ pub fn deep_bench(device: &Device) -> Bench {
     bench
 }
 
+/// The red of each texel is its column, and its green is the line. Thus a color shows the texture
+/// coordinates of its pixel.
+pub fn gradient(bench: &mut Bench) -> [u32; 6] {
+    let lines = (0..GRADIENT_SIDE).flat_map(|line| (0..GRADIENT_SIDE).map(move |at| (at, line)));
+    let texels = lines.map(|(column, line)| u32::from_le_bytes([column, line, 0, 0xFF]));
+    bench.store(GRADIENT, &texels.collect::<Vec<u32>>());
+    [
+        0x1E00_0001,
+        0xA000_0000 | GRADIENT & 0xFF_FFFF,
+        0xA808_0000 | u32::from(GRADIENT_SIDE),
+        0xB800_0707,
+        0xC300_0003,
+        0xC900_0003,
+    ]
+}
+
 /// The draw command must have the vertex address `VERTICES`.
 pub fn draw(bench: &mut Bench, commands: &[u32], vertices: &[Vertex], command: u32) {
-    bench.store(VERTICES, &words(vertices));
+    bench.run(commands).unwrap();
+    let has_normal = bench.state().vertex_type().normal != 0;
+    bench.store(VERTICES, &words(vertices, has_normal));
     let draw = [0x1008_0000, 0x0120_0000, command];
-    bench.run(&[commands, &draw].concat()).unwrap();
+    bench.run(&draw).unwrap();
 }
 
 /// Draws the triangles of the reference with the same state.
@@ -108,6 +132,7 @@ pub fn draw_reference(
     triangles: impl Fn(&State) -> Vec<[ClipVertex; 3]>,
 ) -> Bench {
     let mut bench = deep_bench(device);
+    gradient(&mut bench);
     bench.run(commands).unwrap();
     let state = bench.state();
     let screen = |vertex: &ClipVertex| {
@@ -115,6 +140,7 @@ pub fn draw_reference(
         Vertex {
             position: [screen.position[0], screen.position[1], screen.depth],
             color: vertex.color.map(|value| value.round() as u8),
+            texture: [vertex.texture[0], vertex.texture[1]].map(|at| at * f32::from(GRADIENT_SIDE)),
             ..Vertex::default()
         }
     };
@@ -146,6 +172,29 @@ pub fn assert_same(name: &str, drawn: &Bench, expected: &Bench, tolerance: u8) {
     }
     let [depths, expected] = [drawn, expected].map(|bench| read(bench, DEPTHS, size * 2));
     assert_eq!(depths, expected, "{name}: the depths");
+}
+
+/// An environment texture with random lights and a world matrix that turns the normals.
+pub fn environment(bench: &mut Bench, random: &mut Random) -> Vec<u32> {
+    let lights = [random.below(4), random.below(4)];
+    let mut commands = gradient(bench).to_vec();
+    commands.extend([
+        0xC000_0002,
+        0xC100_0000 | lights[1] << 8 | lights[0],
+        // The scale and the offset have no effect.
+        float(0x48, 0.25),
+        float(0x4A, 0.5),
+        0x5100_0000 | random.below(2),
+        // The coordinate 1 is the last texel.
+        0xC700_0101,
+    ]);
+    // One light has the position (0, 0, 0).
+    commands.extend((0x63..0x6C).map(|at| float(at, random.float(2.0))));
+    let world: Vec<f32> = (0..12)
+        .map(|at| if at < 9 { random.float(1.0) } else { 0.0 })
+        .collect();
+    commands.extend(matrix(WORLD, &world));
+    commands
 }
 
 /// Numbers that are the same in each run.

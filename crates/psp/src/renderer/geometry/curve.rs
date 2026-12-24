@@ -17,11 +17,14 @@ pub struct Sample {
     /// The texture coordinate of a surface that has none.
     coordinate: f32,
     weights: [f32; 4],
+    /// The weights for the direction of the curve.
+    slopes: [f32; 4],
 }
 
 impl Sample {
     pub fn bytes(&self) -> impl Iterator<Item = u8> {
-        let numbers = [self.coordinate].into_iter().chain(self.weights);
+        let numbers = [self.coordinate].into_iter();
+        let numbers = numbers.chain(self.weights).chain(self.slopes);
         let numbers = numbers.flat_map(f32::to_ne_bytes);
         self.first_point.to_ne_bytes().into_iter().chain(numbers)
     }
@@ -57,10 +60,12 @@ pub fn curve(kind: SurfaceKind, points: u32, edges: u32, divisions: u32) -> Curv
 fn bezier(patch: u32, divisions: u32) -> impl Iterator<Item = Sample> {
     (0..=divisions).map(move |step| {
         let part = to_float(step) / to_float(divisions);
+        let (weights, slopes) = weights(&[0.0, 0.0, 0.0, 1.0, 1.0, 1.0], part);
         Sample {
             first_point: patch * 3,
             coordinate: to_float(patch) + part,
-            weights: weights(&[0.0, 0.0, 0.0, 1.0, 1.0, 1.0], part),
+            weights,
+            slopes,
         }
     })
 }
@@ -70,10 +75,12 @@ fn spline(patches: u32, edges: u32, divisions: u32) -> Vec<Sample> {
         // The last location is the end of the last patch.
         let patch = (step / divisions).min(patches - 1);
         let coordinate = to_float(step) / to_float(divisions);
+        let (weights, slopes) = weights(&knots(patch, patches, edges), coordinate);
         Sample {
             first_point: patch,
             coordinate,
-            weights: weights(&knots(patch, patches, edges), coordinate),
+            weights,
+            slopes,
         }
     };
     (0..=patches * divisions).map(sample).collect()
@@ -96,20 +103,24 @@ fn knots(patch: u32, patches: u32, edges: u32) -> Knots {
 }
 
 /// The four B-spline functions with a value in the patch. Each round makes the functions of the
-/// next degree from those of the last one.
-fn weights(knots: &Knots, at: f32) -> [f32; 4] {
+/// next degree from those of the last one. The second result is the slope of each function.
+fn weights(knots: &Knots, at: f32) -> ([f32; 4], [f32; 4]) {
     let mut weights = [1.0, 0.0, 0.0, 0.0];
+    let mut slopes = [0.0; 4];
     for degree in 1..=3 {
         let mut next = [0.0; 4];
+        slopes = [0.0; 4];
         for index in 0..degree {
             let (start, end) = (knots[3 - degree + index], knots[3 + index]);
             let part = weights[index] / (end - start);
             next[index] += (end - at) * part;
             next[index + 1] += (at - start) * part;
+            slopes[index] -= 3.0 * part;
+            slopes[index + 1] += 3.0 * part;
         }
         weights = next;
     }
-    weights
+    (weights, slopes)
 }
 
 /// The largest number is 252 patches with 127 divisions, so it has 16 bits.
