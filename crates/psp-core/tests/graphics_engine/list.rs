@@ -194,9 +194,19 @@ fn a_single_vertex_with_a_value_stops_the_machine() {
 }
 
 #[test]
+fn a_second_command_does_nothing() {
+    let mut bench = Bench::new();
+    bench
+        .run(&[0xFF00_0000, 0xFFAB_CDEF, MARK | 1, END])
+        .unwrap();
+    assert_eq!(bench.read(MARK_REGISTER), MARK | 1);
+    assert_eq!(bench.read(0x800 + 0xFF * 4), 0xFFAB_CDEF);
+}
+
+#[test]
 fn an_unknown_command_is_a_fault() {
     for number in [
-        0x03, 0x0D, 0x11, 0x29, 0x39, 0x5A, 0xB7, 0xD1, 0xEF, 0xFA, 0xFF,
+        0x03, 0x0D, 0x11, 0x29, 0x39, 0x5A, 0xB7, 0xD1, 0xEF, 0xFA, 0xFE,
     ] {
         let fault = Bench::new().run(&[number << 24, END]).unwrap_err();
         assert!(fault.to_string().contains("command"), "{fault}");
