@@ -44,7 +44,7 @@ impl Memory {
                 Region::ram(0x0800_0000, 32 << 20),
                 Region::ram(0x0001_0000, 16 << 10),
                 Region::ram(0x0400_0000, 2 << 20),
-                Region::ram(SHARED_RAM, 4 << 10),
+                Region::ram(SHARED_RAM, 8 << 10),
                 rom,
             ],
         }

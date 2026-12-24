@@ -7,8 +7,8 @@ These are physical addresses. We did not measure them on our console.
 | `0x00010000` | 16 KiB | Scratchpad | `documented` [1] |
 | `0x04000000` | 2 MiB | Graphics memory | `documented` [3]. See [Differences](#differences-between-sources) |
 | `0x08000000` | 32 MiB | Main RAM of the PSP-1000 | `documented` [1] |
-| `0x1FC00000` | 4 KiB | Boot ROM until the first CPU reset. After that, the shared RAM | `documented` [2]. See [Differences](#differences-between-sources) |
-| `0x1FD00000` | 4 KiB | Shared RAM until the first CPU reset. After that, nothing | `documented` [2] |
+| `0x1FC00000` | 4 KiB | Boot ROM until the first CPU reset. After that, the shared RAM of 8 KiB | `documented` [2]. See [Differences](#differences-between-sources) |
+| `0x1FD00000` | 8 KiB | Shared RAM until the first CPU reset. After that, nothing | `documented` [2] |
 
 The bus also has these rules:
 
@@ -21,7 +21,7 @@ The bus also has these rules:
 | Subject | Values | What we use |
 |---|---|---|
 | Graphics memory | 8 MiB [1]. 2 MiB that shows 4 times, and copies 2 and 4 have a different pixel sequence [3] | 2 MiB, one time |
-| Shared RAM after the CPU reset | 2 MiB [1]. The uOFW code that we searched uses only the first 4 KiB | 4 KiB |
+| Shared RAM after the CPU reset | 2 MiB [1]. The uOFW code that we searched uses only the first 4 KiB. `exceptionman.prx` 1.50 writes code to `0x1FC01000`, and different code to `0x1FC00000`, so there are more than 4 KiB. `inferred` | 8 KiB, which is a `guess` |
 
 An access after the end of our regions is a fault, so we will see if a firmware uses more. A test on a console can give the correct sizes.
 
