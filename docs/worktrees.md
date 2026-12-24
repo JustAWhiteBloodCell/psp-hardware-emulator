@@ -44,7 +44,7 @@ The `done` command stops if the work is not committed or not merged. It also sto
 - **Shared contracts first.** If two tasks use a new interface, merge a small change with that interface first.
 - **Update often.** When `main` changes, rebase your branch on `main` before the review.
 - **Rebase. Do not make merge commits.** The history of `main` is one line.
-- **Do not squash a test into its fix.** The two commits show that the test came first.
+- **Put a test and its code in one commit.** See [testing.md](testing.md#test-driven-development).
 - **Rebase only your own branch.** Do not rebase `main`. If the branch is on GitHub, ask the owner before you push it with `--force-with-lease`.
 - **Shared firmware.** All worktrees read `firmware/` from the main folder. Do not copy firmware into a worktree. Set `PSP_FIRMWARE_DIR` to use a different folder.
 - **Disk space.** Each worktree has its own build folder. Remove a worktree when its task is complete.

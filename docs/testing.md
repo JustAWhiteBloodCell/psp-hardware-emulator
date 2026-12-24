@@ -5,8 +5,8 @@
 Use this cycle for each change of behavior:
 
 1. **Red.** Write one small test. Run it. Make sure that it fails, and that it fails for the correct reason.
-2. **Commit** the test alone, with the failure in the commit message.
-3. **Green.** Write the minimum code that makes the test pass. Commit it.
+2. **Green.** Write the minimum code that makes the test pass.
+3. **Commit** the test and its code together. Write in the commit message how the test failed before the code.
 4. **Refactor.** Improve the code while all tests pass. Commit this separately.
 
 A test that fails because the code does not compile is not red. Add an empty function first, and then run the test.
@@ -15,7 +15,7 @@ Get the expected value before you write the code. Take it from a source or from 
 
 Documents and spikes do not need a test first. All other changes do.
 
-A test commit fails by design. To find a bad change, use `git bisect`, and run `git bisect skip` on a test commit.
+All tests pass in each commit. Thus `git bisect` can find a bad change.
 
 ## Regression tests for bugs
 

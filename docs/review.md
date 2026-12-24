@@ -8,7 +8,7 @@ Only the owner merges.
 
 1. The **author** runs `tools/check.sh` and completes the pull request template.
 2. The **reviewer** makes a review worktree: `tools/wt.sh review <branch>`.
-3. The reviewer goes to the commit that adds the test, and runs the test. It must fail for the correct reason.
+3. The reviewer removes the new code in the review worktree, but keeps the test, and runs the test. It must fail for the correct reason. Then the reviewer puts the code back.
 4. The reviewer goes to the last commit and runs `tools/check.sh`.
 5. The reviewer reads the change and reports findings. Each finding has a severity.
 6. The author corrects each finding, or answers it with evidence.
