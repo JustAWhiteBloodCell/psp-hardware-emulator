@@ -2,7 +2,7 @@ use psp_core::{
     access::Access,
     address::PhysAddr,
     bus::Bus,
-    buttons::{Button, Buttons},
+    buttons::{Button, Buttons, Stick},
     fault::Fault,
     gpio::Gpio,
     memory::Memory,
@@ -185,6 +185,19 @@ fn a_released_button_is_not_pressed() {
     machine.1.borrow_mut().set_buttons(Buttons::default());
     let none = answer(&[0xFF, 0x7F, 0x0F, 0x02]);
     assert_eq!(machine.exchange(&[0x07, 2]), none);
+}
+
+/// The buttons come first, and then the horizontal and the vertical position.
+#[test]
+fn syscon_gives_the_buttons_with_the_stick() {
+    let mut machine = Machine::new();
+    let center = answer(&[0xFF, 0x7F, 0x0F, 0x02, 0x80, 0x80]);
+    assert_eq!(machine.exchange(&[0x08, 2]), center);
+    let pressed = [Button::Cross].into_iter().collect();
+    machine.1.borrow_mut().set_buttons(pressed);
+    machine.1.borrow_mut().set_stick(Stick { x: 0, y: 0xFF });
+    let moved = answer(&[0xBF, 0x7F, 0x0F, 0x02, 0x00, 0xFF]);
+    assert_eq!(machine.exchange(&[0x08, 2]), moved);
 }
 
 #[test]

@@ -43,3 +43,18 @@ impl FromIterator<Button> for Buttons {
         buttons.into_iter().fold(Self::default(), Self::with)
     }
 }
+
+/// The position of the analog stick. See docs/hardware/syscon.md#buttons-and-stick.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Stick {
+    /// 0 is left and 255 is right.
+    pub x: u8,
+    /// 0 is up and 255 is down.
+    pub y: u8,
+}
+
+impl Default for Stick {
+    fn default() -> Self {
+        Self { x: 0x80, y: 0x80 }
+    }
+}

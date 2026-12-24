@@ -1,7 +1,7 @@
 use psp_core::{
     access::Access,
     address::{PhysAddr, VirtAddr},
-    buttons::Button,
+    buttons::{Button, Stick},
     fault::Fault,
     graphics_engine::{
         GraphicsEngine,
@@ -283,18 +283,33 @@ fn a_draw_without_a_renderer_stops_the_machine() {
     assert!(stop.to_string().contains("the draw command"), "{stop}");
 }
 
-#[test]
-fn syscon_gets_the_buttons_of_the_machine() {
-    let mut machine = machine(&[
+/// A machine that sends one command without data to syscon.
+fn ask_syscon(command: u32) -> Machine {
+    machine(&[
         (0x1E24_0000, 1 << 3), // pin 3 is an output
-        (0x1E58_0008, 0x0702), // read the buttons
-        (0x1E58_0008, 0xF6FF), // the checksum
+        (0x1E58_0008, command << 8 | 2),
+        (0x1E58_0008, (0xFD - command) << 8 | 0xFF), // the checksum
         (0x1E58_0004, 6),
         (0x1E24_0008, 1 << 3),
-    ]);
+    ])
+}
+
+fn syscon_answer<const N: usize>(machine: &mut Machine) -> [u32; N] {
+    run(machine, 25);
+    std::array::from_fn(|_| machine.bus.read32(PhysAddr(0x1E58_0008)).unwrap())
+}
+
+#[test]
+fn syscon_gets_the_buttons_of_the_machine() {
+    let mut machine = ask_syscon(0x07);
     machine.set_buttons([Button::Cross].into_iter().collect());
-    run(&mut machine, 25);
-    let mut answer = || machine.bus.read32(PhysAddr(0x1E58_0008));
-    assert_eq!(answer(), Ok(0x0007));
-    assert_eq!(answer(), Ok(0x82BF), "the low byte of the buttons");
+    assert_eq!(syscon_answer(&mut machine), [0x0007, 0x82BF]);
+}
+
+#[test]
+fn syscon_gets_the_stick_of_the_machine() {
+    let mut machine = ask_syscon(0x08);
+    machine.set_stick(Stick { x: 0x12, y: 0x34 });
+    let expected = [0x0009, 0x82FF, 0x7F0F, 0x0212];
+    assert_eq!(syscon_answer(&mut machine), expected);
 }

@@ -5,7 +5,7 @@ use crate::{
     ata::{Ata, AtaDrive},
     audio::Audio,
     bus::Bus,
-    buttons::Buttons,
+    buttons::{Buttons, Stick},
     clock::Clock,
     clock_generator::ClockGenerator,
     color_conversion::ColorConversion,
@@ -171,6 +171,11 @@ impl Machine {
     /// The signal from the interrupt controller to the CPU.
     pub fn is_interrupt_active(&self) -> bool {
         self.interrupt_controller.borrow().is_active()
+    }
+
+    /// The firmware gets the position when it asks syscon for it.
+    pub fn set_stick(&mut self, stick: Stick) {
+        self.syscon.borrow_mut().set_stick(stick);
     }
 
     /// The firmware gets the buttons when it asks syscon for them.

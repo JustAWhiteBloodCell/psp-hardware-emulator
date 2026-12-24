@@ -1,10 +1,14 @@
 //! The commands of syscon. See docs/hardware/syscon.md#commands.
 
-use crate::{buttons::Buttons, fault::Fault};
+use crate::{
+    buttons::{Buttons, Stick},
+    fault::Fault,
+};
 
 const GET_VERSION: u8 = 0x01;
 const GET_TEMPERATURE: u8 = 0x05;
 const GET_BUTTONS: u8 = 0x07;
+const GET_BUTTONS_AND_STICK: u8 = 0x08;
 const GET_POWER_SUPPLY: u8 = 0x0B;
 const GET_START_REASON: u8 = 0x0E;
 const GET_BUILD_TIME: u8 = 0x11;
@@ -42,7 +46,14 @@ const NO_BATTERY: u8 = 0;
 #[derive(Default)]
 pub(crate) struct Connections {
     pub buttons: Buttons,
+    pub stick: Stick,
     pub umd_has_power: bool,
+}
+
+impl Connections {
+    fn buttons(&self) -> [u8; 4] {
+        (NO_BUTTONS & !self.buttons.bits()).to_le_bytes()
+    }
 }
 
 /// The data that is different between models of the console.
@@ -62,17 +73,26 @@ impl Syscon {
         connections: &mut Connections,
     ) -> Result<Vec<u8>, Fault> {
         let (command, data) = parse(request)?;
-        let answer = self.execute(command, data, connections.buttons)?;
+        let answer = self.execute(command, data, connections)?;
         if let (SET_UMD_POWER, &[value]) = (command, data) {
             connections.umd_has_power = value != 0;
         }
         Ok(pack(&answer))
     }
 
-    fn execute(&self, command: u8, data: &[u8], buttons: Buttons) -> Result<Vec<u8>, Fault> {
+    fn execute(
+        &self,
+        command: u8,
+        data: &[u8],
+        connections: &Connections,
+    ) -> Result<Vec<u8>, Fault> {
         match (command, data) {
             (GET_VERSION, []) => Ok(self.version.to_le_bytes().to_vec()),
-            (GET_BUTTONS, []) => Ok((NO_BUTTONS & !buttons.bits()).to_le_bytes().to_vec()),
+            (GET_BUTTONS, []) => Ok(connections.buttons().to_vec()),
+            (GET_BUTTONS_AND_STICK, []) => {
+                let Stick { x, y } = connections.stick;
+                Ok([&connections.buttons()[..], &[x, y]].concat())
+            }
             (GET_START_REASON, []) => Ok(COLD_START.to_le_bytes().to_vec()),
             (GET_BUILD_TIME, []) => Ok(self.build_time.to_vec()),
             (GET_TEMPERATURE, []) => Ok(NO_TEMPERATURE.to_le_bytes().to_vec()),
@@ -89,9 +109,22 @@ impl Syscon {
                 &[value],
             ) => accept_switch(command, value),
             (
-                GET_VERSION | GET_TEMPERATURE | GET_BUTTONS | GET_POWER_SUPPLY | GET_START_REASON
-                | GET_BUILD_TIME | READ_SCRATCHPAD | SET_PARAMETER | SET_WATCHDOG | RESET_DEVICE
-                | SET_STICK_POLLING | SET_REMOTE_POWER | SET_VOLTAGE | GET_POWER_STATUS | SET_LEDS
+                GET_VERSION
+                | GET_TEMPERATURE
+                | GET_BUTTONS
+                | GET_BUTTONS_AND_STICK
+                | GET_POWER_SUPPLY
+                | GET_START_REASON
+                | GET_BUILD_TIME
+                | READ_SCRATCHPAD
+                | SET_PARAMETER
+                | SET_WATCHDOG
+                | RESET_DEVICE
+                | SET_STICK_POLLING
+                | SET_REMOTE_POWER
+                | SET_VOLTAGE
+                | GET_POWER_STATUS
+                | SET_LEDS
                 | SET_UMD_POWER,
                 _,
             ) => Err(unsupported("this data length for command", command.into())),

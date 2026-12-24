@@ -95,6 +95,7 @@ These are the commands that the 1.50 IPL and the 1.50 kernel send. The names are
 | `0x01` | Read the version | 4 bytes. The type is in bits 0 to 7, and 0 is a development unit in [3]. The version is in bits 16 to 23 |
 | `0x05` | Read the temperature | 2 bytes. The syscon program of [4] always gives 0 |
 | `0x07` | Read the buttons | 4 bytes. See [Buttons](#buttons) |
+| `0x08` | Read the buttons and the stick | 6 bytes. See [Buttons and stick](#buttons-and-stick) |
 | `0x0B` | Read the status of the power supply | 1 byte in [4]. Bit 1: there is a battery. Bit 7: the battery charges |
 | `0x0E` | Read the start reason | 2 bytes in [4]. Bit 7 shows a resume |
 | `0x11` | Read the build time | 12 digits: the year, month, day, hour and minute |
@@ -133,7 +134,7 @@ The active values, and the functions of bits 15, 20 and 21, are `documented` [3]
 
 ### Buttons and stick
 
-The 1.50 `ctrl` driver has two modes. It sends command `0x07` if the program wants only the buttons, and command `0x08` if the program also wants the stick. `inferred` from the driver at `0x3c4`. The data of `0x08` starts with the 4 bytes of `0x07`. Then it has one byte for the horizontal position and one byte for the vertical position. The driver uses `0x80` for the two positions when it has no stick data. When the mode changes, the driver sends command `0x33` with the new mode.
+The 1.50 `ctrl` driver has two modes. It sends command `0x07` if the program wants only the buttons, and command `0x08` if the program also wants the stick. `inferred` from the driver at `0x3c4`. The data of `0x08` starts with the 4 bytes of `0x07`. Then it has one byte for the horizontal position and one byte for the vertical position. The driver uses `0x80` for the two positions when it has no stick data. For the horizontal position, 0 is left. For the vertical position, 0 is up. `documented` [8] When the mode changes, the driver sends command `0x33` with the new mode.
 
 ### Scratchpad
 
@@ -179,7 +180,7 @@ The modules are in `crates/psp-core/src/syscon/`.
 - The start reason is 0, a cold start. This is a `guess`.
 - The power status is 0: no optional part has power. This is a `guess`.
 - The program gives the buttons to the machine. The switches of bits 13 and 14 are off, and there is no remote, no disc and no Memory Stick.
-- Command `0x08` is a fault, because the emulator does not have the stick yet.
+- The stick stays in the center until the program moves it. The polling command `0x33` has no effect on it, which is a `guess`.
 - The scratchpad contains only zeros. This is a `guess`. A program cannot write to it yet.
 - The temperature is 0, and there is no battery. This is a `guess`.
 - The switch of the UMD controller changes GPIO pin 24. See [umd.md](umd.md#emulation). The other switches have no effect, because we do not emulate their devices yet.
@@ -207,3 +208,4 @@ These conditions are faults, so that we see them: an unknown command, an unknown
 5. The 1.50 IPL, part 2. See [ipl-1.50.md](ipl-1.50.md)
 6. iplsdk, [`src/model`](https://github.com/DaveeFTW/iplsdk/tree/ca02f07c4e068fff84d3336d63d2db7b220e4bd5/src/model). It has a table of boards and versions
 7. PSPSDK, [`pspctrl.h`](https://github.com/pspdev/pspsdk/blob/master/src/ctrl/pspctrl.h)
+8. uOFW, [`include/ctrl.h`](https://github.com/uofw/uofw/blob/f7b0623168842f02cddbdbf9437ac0c2380c51c8/include/ctrl.h)
