@@ -1,4 +1,4 @@
-const PAGE_DATA_SIZE: usize = 512;
+pub(super) const PAGE_DATA_SIZE: usize = 512;
 /// The data of a page and its 16 spare bytes.
 pub const PAGE_SIZE: usize = PAGE_DATA_SIZE + 16;
 pub const BLOCK_PAGES: u32 = 32;
@@ -16,6 +16,14 @@ impl NandImage {
 
     pub(super) fn page(&self, number: u32) -> &[u8] {
         &self.0[number as usize * PAGE_SIZE..][..PAGE_SIZE]
+    }
+
+    /// A write can change a bit from 1 to 0 only. See docs/hardware/nand.md#write-with-dma
+    pub(super) fn program(&mut self, number: u32, page: &[u8; PAGE_SIZE]) {
+        let cells = &mut self.0[number as usize * PAGE_SIZE..][..PAGE_SIZE];
+        for (cell, byte) in cells.iter_mut().zip(page) {
+            *cell &= byte;
+        }
     }
 
     pub(super) fn erase_block(&mut self, first_page: u32) {

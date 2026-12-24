@@ -26,24 +26,29 @@ pub fn attach(image: NandImage, bus: &mut Bus) {
     bus.attach(BUFFERS, BUFFERS_SIZE, buffers);
 }
 
-/// The buffers keep the last page that the controller read.
+/// A read fills the buffers, and a write uses them.
 struct Buffers(Rc<RefCell<Controller>>);
 
 impl Device for Buffers {
     fn read(&mut self, offset: u32) -> Result<u32, Fault> {
-        let at = match offset {
-            0..PAGE_BUFFER_END => offset,
-            PAGE_ECC => PAGE_BUFFER_END,
-            SPARE..SPARE_END => PAGE_BUFFER_END + 4 + (offset - SPARE),
-            _ => return Err(unknown_buffer(offset)),
-        };
-        Ok(word(&self.0.borrow().page, at as usize))
+        Ok(word(&self.0.borrow().page, position_in_page(offset)?))
     }
 
-    /// Only a write to the NAND needs this, and we do not emulate it.
-    fn write(&mut self, offset: u32, _: u32, _: &mut Memory) -> Result<(), Fault> {
-        Err(unknown_buffer(offset))
+    fn write(&mut self, offset: u32, value: u32, _: &mut Memory) -> Result<(), Fault> {
+        let at = position_in_page(offset)?;
+        self.0.borrow_mut().page[at..][..4].copy_from_slice(&value.to_le_bytes());
+        Ok(())
     }
+}
+
+fn position_in_page(offset: u32) -> Result<usize, Fault> {
+    let at = match offset {
+        0..PAGE_BUFFER_END => offset,
+        PAGE_ECC => PAGE_BUFFER_END,
+        SPARE..SPARE_END => PAGE_BUFFER_END + 4 + (offset - SPARE),
+        _ => return Err(unknown_buffer(offset)),
+    };
+    Ok(at as usize)
 }
 
 fn word(bytes: &[u8], at: usize) -> u32 {

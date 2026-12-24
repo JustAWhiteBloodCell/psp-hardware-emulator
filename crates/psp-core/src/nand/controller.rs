@@ -1,5 +1,5 @@
 use super::{
-    image::{BLOCK_PAGES, NandImage, PAGE_SIZE, PAGES},
+    image::{BLOCK_PAGES, NandImage, PAGE_DATA_SIZE, PAGE_SIZE, PAGES},
     word,
 };
 use crate::{device::Device, fault::Fault, memory::Memory};
@@ -20,12 +20,14 @@ const UNKNOWN_200: u32 = 0x200;
 const SERIAL_DATA: u32 = 0x300;
 
 const CONTROL_ECC_BITS: u32 = 0x3_0000;
+const MAKE_PAGE_ECC: u32 = 1 << 17;
 const READY: u32 = 1 << 0;
 const WRITE_ENABLE: u32 = 1 << 7;
 const PAGE_SHIFT: u32 = 10;
 
 const DMA_START: u32 = 1 << 0;
-const DMA_READ_PAGE_AND_SPARE: u32 = 0x300;
+const DMA_READ: u32 = 0x301;
+const DMA_WRITE: u32 = 0x303;
 const TRANSFER_END: u32 = 1 << 1;
 const INTERRUPT_LINE: u64 = 1 << 20;
 
@@ -44,7 +46,7 @@ const CHIP_ID: [u32; 2] = [0xEC, 0x75];
 /// Each operation ends immediately.
 pub struct Controller {
     image: NandImage,
-    /// The last page of a transfer, with its spare bytes.
+    /// The page buffer, the page ECC and the spare buffer.
     pub page: [u8; PAGE_SIZE],
     control: u32,
     write_enable: u32,
@@ -104,22 +106,38 @@ impl Controller {
     }
 
     fn erase(&mut self, page: u32) -> Result<(), Fault> {
-        if self.write_enable == 0 {
-            let what = "an erase with write protection at page";
-            return Err(unsupported(what, page));
-        }
+        self.examine_protection("an erase with write protection at page", page)?;
         self.image.erase_block(page);
         Ok(())
     }
 
     fn start_transfer(&mut self, value: u32) -> Result<(), Fault> {
-        if value != DMA_READ_PAGE_AND_SPARE | DMA_START {
-            return Err(unsupported("the DMA operation", value));
+        match value {
+            DMA_READ => self.page.copy_from_slice(self.image.page(self.dma_page)),
+            DMA_WRITE => self.write_page()?,
+            _ => return Err(unsupported("the DMA operation", value)),
         }
-        self.page.copy_from_slice(self.image.page(self.dma_page));
         self.dma_control = value & !DMA_START;
         self.interrupt_events |= TRANSFER_END;
         Ok(())
+    }
+
+    fn write_page(&mut self) -> Result<(), Fault> {
+        self.examine_protection("a write with write protection at page", self.dma_page)?;
+        if self.control & MAKE_PAGE_ECC != 0 {
+            // The algorithm is not known. See docs/hardware/nand.md#what-we-do-not-emulate
+            self.page[PAGE_DATA_SIZE..][..4].fill(0xFF);
+        }
+        self.image.program(self.dma_page, &self.page);
+        Ok(())
+    }
+
+    fn examine_protection(&self, what: &'static str, page: u32) -> Result<(), Fault> {
+        if self.write_enable == 0 {
+            Err(unsupported(what, page))
+        } else {
+            Ok(())
+        }
     }
 
     fn set_interrupt(&mut self, value: u32) {

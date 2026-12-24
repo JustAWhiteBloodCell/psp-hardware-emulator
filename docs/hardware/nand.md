@@ -104,7 +104,9 @@ The page buffer operates through the data cache also. The kernel driver reads it
 4. Write the DMA address. Then write `0x303` to the DMA control.
 5. Wait for the end of the transfer. If the DMA status is not zero, the write has an error.
 
-This sequence is `inferred` from [2] and [3]. For a page with no data, the driver writes `0xFFFFFFFF` to all words of the buffer. `inferred` from [2]
+This sequence is `inferred` from [2], [3] and the 1.50 IPL, part 3. We found the same register accesses in `emc_sm.prx` 1.50. If the driver supplies no page ECC, it writes `0xFFFFFFFF` to `0x1FF00800` and clears bit 17. For a page with no data, the driver writes `0xFFFFFFFF` to all words of the buffer. `inferred` from [2]
+
+A write can change a bit from 1 to 0, but not from 0 to 1. Only an erase changes bits to 1. This is a `guess` from the general operation of NAND chips. To verify it, write two different values to one page of an unused block, and read the page.
 
 ### Direct commands
 
@@ -223,9 +225,9 @@ No source gives the time of a read, a write or an erase. As a `guess`, a transfe
 
 The module is `crates/psp-core/src/nand`. Its input is a dump of 34,603,008 bytes, where the 16 spare bytes follow the data of each page.
 
-- **Writes.** The device does not write pages. Each such command is a fault.
-- **Erase.** An erase sets all bytes of the block to `0xFF`, also the spare data. It changes only the copy in the emulator, not the file of the user. An erase with write protection, or with an address that is not the first page of a block, is a fault.
-- **Page ECC.** We do not know the algorithm, so the device does not examine it. The DMA status is always 0, also when control bit 16 is 1.
+- **Writes.** A write or an erase changes only the copy in the emulator, not the file of the user. The changes do not stay after the end of the program. A write with write protection is a fault. On a console, it possibly gives an error in the DMA status.
+- **Erase.** An erase sets all bytes of the block to `0xFF`, also the spare data. An erase with write protection, or with an address that is not the first page of a block, is a fault.
+- **Page ECC.** We do not know the algorithm, so the device does not examine it. If control bit 17 is 1, a write puts `0xFF` in spare bytes 0 to 3, in place of the ECC. This is a `guess` that a program can see only if it reads these bytes. The DMA status is always 0, also when control bit 16 is 1.
 - **Time.** Each operation ends immediately. The chip is never busy, so there is no event for the change to ready.
 - **Bad blocks.** Blocks do not fail. A dump supplies its own bad blocks.
 - **Other registers and commands.** They are faults. The unknown register `0x1D101200` keeps only the value `0x0B040205`, which has no effect. All other values for it are faults. The device has the commands `0x50`, `0x60`, `0x70`, `0x90`, `0xD0` and `0xFF`.
