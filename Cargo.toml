@@ -41,3 +41,9 @@ verbose_bit_mask = "allow"
 # A calculation that is too large stops the emulator, also in a release build.
 [profile.release]
 overflow-checks = true
+codegen-units = 1
+
+# The fastest emulator. The build is two times as slow, so it is not the release profile.
+[profile.fast]
+inherits = "release"
+lto = "fat"

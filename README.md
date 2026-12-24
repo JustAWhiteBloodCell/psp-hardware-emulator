@@ -55,7 +55,7 @@ make -C bootrom build/bootrom.bin
 ```
 
 ```bash
-cargo run --release -p psp -- --boot bootrom/build/bootrom.bin firmware/nand/NAME.bin firmware/keys.txt 300000000
+cargo run --profile fast -p psp -- --boot bootrom/build/bootrom.bin firmware/nand/NAME.bin firmware/keys.txt 300000000
 ```
 
 The last number is the maximum number of steps. The program shows the debug text of the firmware. Then it tells where the CPU stopped, and why. Add `--window` to see each picture while the machine runs. The window stays open after the last step. See [Buttons](#buttons) for the keys. Add `--picture FILE.ppm` to write the last picture of the firmware to a file. If the scanout is off, there is no picture, and the program tells this.
