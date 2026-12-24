@@ -1,6 +1,7 @@
 //! All lists and pictures in these tests are invented.
 
 mod bench;
+mod depth;
 mod shapes;
 #[path = "../../../gpu/tests/images/software_gpu.rs"]
 mod software_gpu;

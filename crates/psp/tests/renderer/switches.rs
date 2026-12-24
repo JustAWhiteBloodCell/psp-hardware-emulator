@@ -134,13 +134,11 @@ fn a_state_that_we_do_not_know_is_a_fault() {
                 ("dithering", vec![0x2000_0001]),
                 ("blending", vec![0x2100_0001]),
                 ("the alpha test", vec![0x2200_0001]),
-                ("the depth test", vec![0x2300_0001]),
                 ("the stencil test", vec![0x2400_0001]),
                 ("smooth edges", vec![0x2500_0001]),
                 ("the color test", vec![0x2700_0001]),
                 ("logic operations", vec![0x2800_0001]),
                 ("dithering", vec![0x2000_0001, 0xD300_0101]),
-                ("a clear of the depth", vec![0xD300_0501]),
                 ("a part of a color in the write mask", vec![0xE800_0001]),
                 (
                     "a drawing area that is wider than the stride",

@@ -1,6 +1,6 @@
 mod software_gpu;
 
-use gpu::{Error, Image, LARGEST_SIDE, render_pass, vertex_buffer};
+use gpu::{Error, Image, Kind, LARGEST_SIDE, render_pass, vertex_buffer};
 use sdl3::{
     gpu::{
         ColorTargetInfo, DepthStencilTargetInfo, Device, LoadOp, SampleCount, StoreOp, Texture,
@@ -24,7 +24,7 @@ fn clear(image: &Image) -> ColorTargetInfo<'_> {
 fn a_download_gives_the_color_of_a_clear() {
     software_gpu::run("a_download_gives_the_color_of_a_clear", |device| {
         for (width, height) in [(1, 1), (3, 5), (480, 272), (LARGEST_SIDE, 1)] {
-            let image = Image::new(device, width, height).unwrap();
+            let image = Image::new(device, Kind::Color, width, height).unwrap();
             let command = device.acquire_command_buffer().unwrap();
             let pass = device.begin_render_pass(&command, &[clear(&image)], None);
             device.end_render_pass(pass.unwrap());
@@ -43,7 +43,7 @@ fn a_download_gives_the_color_of_a_clear() {
 fn a_download_keeps_the_sequence_of_the_pixels() {
     software_gpu::run("a_download_keeps_the_sequence_of_the_pixels", |device| {
         let bytes: Vec<u8> = (0..3 * 5 * 4).collect();
-        let image = Image::new(device, 3, 5).unwrap();
+        let image = Image::new(device, Kind::Color, 3, 5).unwrap();
         image.upload(&bytes).unwrap();
         assert_eq!(image.download().unwrap(), bytes);
         assert_eq!(image.download().unwrap(), bytes, "the second download");
@@ -53,7 +53,7 @@ fn a_download_keeps_the_sequence_of_the_pixels() {
 #[test]
 fn an_upload_needs_the_size_of_the_image() {
     software_gpu::run("an_upload_needs_the_size_of_the_image", |device| {
-        let image = Image::new(device, 2, 2).unwrap();
+        let image = Image::new(device, Kind::Color, 2, 2).unwrap();
         for length in [0, 15, 17] {
             let result = image.upload(&vec![0; length]);
             assert_eq!(result, Err(Error::Length(length)));
@@ -71,7 +71,7 @@ fn an_incorrect_size_is_an_error() {
             (1, LARGEST_SIDE + 1),
             (u32::MAX, u32::MAX),
         ] {
-            let error = Image::new(device, width, height).err();
+            let error = Image::new(device, Kind::Color, width, height).err();
             assert_eq!(error, Some(Error::Size { width, height }));
         }
     });
@@ -81,7 +81,7 @@ fn an_incorrect_size_is_an_error() {
 #[test]
 fn a_render_pass_accepts_a_stencil_reference() {
     software_gpu::run("a_render_pass_accepts_a_stencil_reference", |device| {
-        let image = Image::new(device, 4, 4).unwrap();
+        let image = Image::new(device, Kind::Color, 4, 4).unwrap();
         let stencil = stencil_buffer(device, 4, 4);
         let depth_stencil = DepthStencilTargetInfo::new()
             .with_texture(&stencil)
@@ -119,5 +119,35 @@ fn a_vertex_buffer_has_the_size_of_its_data() {
         assert_eq!(vertex_buffer(device, &[1; 12]).unwrap().len(), 12);
         let empty = vertex_buffer(device, &[]).err();
         assert_eq!(empty, Some(Error::Length(0)));
+    });
+}
+
+/// Each of the 65536 values keeps its bits.
+#[test]
+fn a_depth_image_keeps_all_values() {
+    software_gpu::run("a_depth_image_keeps_all_values", |device| {
+        let bytes: Vec<u8> = (0..=u16::MAX).flat_map(u16::to_ne_bytes).collect();
+        let image = Image::new(device, Kind::Depth, 256, 256).unwrap();
+        image.upload(&bytes).unwrap();
+        assert!(image.download().unwrap() == bytes);
+    });
+}
+
+#[test]
+fn a_clear_changes_a_depth_image() {
+    software_gpu::run("a_clear_changes_a_depth_image", |device| {
+        let image = Image::new(device, Kind::Depth, 3, 5).unwrap();
+        let target = DepthStencilTargetInfo::new()
+            .with_texture(image.texture())
+            .with_clear_depth(1.0)
+            .with_load_op(LoadOp::CLEAR)
+            .with_store_op(StoreOp::STORE);
+        let command = device.acquire_command_buffer().unwrap();
+        let pass = device
+            .begin_render_pass(&command, &[], Some(&target))
+            .unwrap();
+        device.end_render_pass(pass);
+        command.submit().unwrap();
+        assert_eq!(image.download().unwrap(), [0xFF; 3 * 5 * 2]);
     });
 }

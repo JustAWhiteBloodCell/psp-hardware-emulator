@@ -13,7 +13,15 @@ use sdl3::{
 pub const LARGEST_SIDE: u32 = 4096;
 const PIXEL_SIZE: u32 = 4;
 
-/// A color target with 8 bits for red, green, blue and alpha.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    /// 8 bits for red, green, blue and alpha.
+    Color,
+    /// 16 bits. 0 is the smallest depth.
+    Depth,
+}
+
+/// An image that a render pass can change.
 pub struct Image {
     /// This field must be before `device`. Rust releases the fields in this sequence, and a
     /// texture can only be released while its device exists.
@@ -22,7 +30,7 @@ pub struct Image {
 }
 
 impl Image {
-    pub fn new(device: &Device, width: u32, height: u32) -> Result<Self, Error> {
+    pub fn new(device: &Device, _kind: Kind, width: u32, height: u32) -> Result<Self, Error> {
         let sides = 1..=LARGEST_SIDE;
         if !sides.contains(&width) || !sides.contains(&height) {
             return Err(Error::Size { width, height });

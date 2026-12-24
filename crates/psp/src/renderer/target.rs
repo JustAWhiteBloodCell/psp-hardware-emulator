@@ -1,7 +1,7 @@
 //! A color buffer of the PSP on the GPU.
 
 use super::Error;
-use gpu::Image;
+use gpu::{Image, Kind};
 use psp_core::{graphics_engine::state::ColorBuffer, memory::Memory};
 use sdl3::gpu::Device;
 
@@ -27,7 +27,7 @@ impl Target {
         part: Part,
         memory: &Memory,
     ) -> Result<Self, Error> {
-        let image = Image::new(device, buffer.stride, part.lines)?;
+        let image = Image::new(device, Kind::Color, buffer.stride, part.lines)?;
         let format = buffer.format;
         let pixels = memory.slice(buffer.address, size(buffer, part))?;
         let mut rgba: Vec<u8> = pixels

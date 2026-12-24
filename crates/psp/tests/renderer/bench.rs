@@ -26,6 +26,9 @@ pub const SMOOTH: u32 = 0x5000_0001;
 /// The pixel format with 32 bits.
 pub const FORMAT_8888: u32 = 0xD200_0003;
 
+/// A corner and its depth.
+pub type DeepCorner = (Corner, u16);
+
 /// U, V and a corner.
 pub type TexturedCorner = (u16, u16, Corner);
 
@@ -72,16 +75,29 @@ impl Bench {
         self.engine.write(RUN_REGISTER, 1, &mut self.memory)
     }
 
-    /// Runs the commands and then draws all corners.
+    /// Runs the commands and then draws all corners with the depth 0.
     pub fn draw(
         &mut self,
         commands: &[u32],
         primitive: u32,
         corners: &[Corner],
     ) -> Result<(), Fault> {
+        let corners: Vec<DeepCorner> = corners.iter().map(|&corner| (corner, 0)).collect();
+        self.draw_deep(commands, primitive, &corners)
+    }
+
+    pub fn draw_deep(
+        &mut self,
+        commands: &[u32],
+        primitive: u32,
+        corners: &[DeepCorner],
+    ) -> Result<(), Fault> {
         let words: Vec<u32> = corners
             .iter()
-            .flat_map(|&(x, y, color)| [color, u32::from(x as u16) | u32::from(y as u16) << 16, 0])
+            .flat_map(|&((x, y, color), depth)| {
+                let position = u32::from(x as u16) | u32::from(y as u16) << 16;
+                [color, position, depth.into()]
+            })
             .collect();
         self.store(VERTICES, &words);
         let draw = [0x0100_2000, primitive | corners.len() as u32];

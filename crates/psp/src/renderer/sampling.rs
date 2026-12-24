@@ -1,7 +1,7 @@
 //! The texture of a draw and its settings.
 
 use super::{Error, switches::unsupported, texture::Source};
-use gpu::Image;
+use gpu::{Image, Kind};
 use psp_core::{
     fault::Fault,
     graphics_engine::state::{State, Texture},
@@ -46,7 +46,7 @@ impl Sampling {
             colors: state.palette_data(),
         }
         .read(memory)?;
-        let image = Image::new(device, texels.width, texels.height)?;
+        let image = Image::new(device, Kind::Color, texels.width, texels.height)?;
         image.upload(&texels.rgba)?;
         Ok(Some(Self { image, settings }))
     }
