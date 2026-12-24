@@ -333,7 +333,7 @@ A matrix with 12 values has four columns of three values, and the projection has
 2. A normal uses only the first three columns of the world matrix. With reversed normals, its sign changes first. Then its length becomes 1. A normal with the length 0 becomes (0, 0, 1).
 3. The screen coordinates are X * scale / W + center, for X, Y and the depth. The scale and the center are from the viewport.
 4. X and Y of the screen must be from 0 to 4095 and 15.5/16. If not, the GE does not draw the shape. Source [5] is not sure about the exact limit.
-5. The GE subtracts the screen offset from X and Y, and uses 1/16 pixel. It rounds up from 0.625 of this unit. The result is the position in the color buffer. Source [5] rounds a negative result in the direction of 0. We always round before we subtract the offset. This is a `guess`.
+5. The GE subtracts the screen offset from X and Y, and uses 1/16 pixel. It ignores smaller bits, so a position goes to the left and up. `documented` [16] The result is the position in the color buffer. We round before we subtract the offset.
 6. With the clamp of the depth, the depth stays between 0 and 65535. Without it, a depth below 0 or from 65536 has the effect of step 4. The GE ignores the fraction of the depth.
 7. The GE does not draw a pixel with a depth outside the depth range of the commands `0xD6` and `0xD7`. The two limits are in the range.
 
@@ -356,7 +356,17 @@ Between the vertices, the values change in these ways: `documented` [5]
 - The term with the largest last bit sets the last bit of the sum. All other terms lose their smaller bits, so they go nearer to 0. The GE then adds them exactly, so their sequence has no effect.
 - The result keeps 16 bits.
 
-Our normals, the positions for the light, and the division by W have more bits than those of the GE. For the division, the GE uses a table with 128 parts. See [15].
+Our normals and the positions for the light have more bits than those of the GE.
+
+#### Division by W
+
+`documented` [15] and [16]. We did not measure these rules.
+
+- The GE does not divide. It multiplies X, Y and Z with 1 / W, and then with the scale of the viewport. Each product keeps 16 bits. Then it adds the center.
+- The GE gets 1 / W from a table with 128 parts, and each part is a line. The first 7 bits of W after the first 1 select the part, and the next 8 bits give the location in it.
+- `shaders/reciprocal.glsl` has the 128 pairs of numbers. The author of [15] measured them on a console. The owner of this project permitted the use of these numbers on 2026-12-24.
+- The result is exact for a power of 2, and it has an error of less than 1.5 / 2^16 for the other numbers. For example, 3 / 3 is a little less than 1.
+- In the sum with the center, the smaller number first loses the bits below the last bit of the larger one. The last bit of 2048 is 1/16. Thus a position near the usual center goes to the center.
 
 ### Clipping
 
@@ -449,7 +459,7 @@ A copy moves the lines from top to bottom. `documented` [5] In source [5], a str
 
 These facts are `documented` [5]. We examined only through mode.
 
-- The GE draws a pixel if its center is in the shape. Thus the right and bottom sides of a rectangle are not in it. Source [5] is not sure about the exact location of the center.
+- The GE draws a pixel if its center is in the shape. Thus the right and bottom sides of a rectangle are not in it. For a triangle, a center on the left or top side is in the shape. A rectangle with a transformation also contains a center that is 1/16 pixel to the left of its left side. `documented` [16]
 - The drawing area starts at the scissor start. It ends at the smaller value of the scissor end and the region end, for X and for Y. The end is the last pixel in the area.
 - Without smooth shading, a triangle has the color of its last vertex.
 - A rectangle has the color and the depth of its second corner, also with smooth shading.
@@ -714,7 +724,6 @@ That programs do not do this is a `guess`. Firmware 1.50 gives the same pictures
 - **Which pixels does a line have?** Draw lines from one point to all pixels of a square around it, and read the pixels. Do it again with locations between two pixels.
 - **Which color does each pixel of a line have?** Draw a line of 16 pixels with two colors, with and without smooth shading. Do the same with a depth and with a texture.
 - **Which color does a clipped line have without smooth shading?** Draw a line with two colors through the plane Z = -W, with the last vertex in front of the plane and behind it.
-- **Where is the center of a pixel?** Draw triangles that move in steps of 1/16 pixel, and read which pixels change.
 - **Which location in the memory has a depth?** Clear the depth of one pixel, and read the graphics memory through all its address ranges. Do it again with the same address for the color and the depth.
 - **Which value is on the left side of each pixel test?** Draw with the comparison "less" and a reference that is one more and one less than the value. Do this for the alpha test and the stencil test. For the depth test, do the same with the old depth.
 - **Is the mask of a pixel test for the two values?** Use a reference with bits that the mask does not have, and the comparison "equal".
@@ -732,7 +741,6 @@ That programs do not do this is a `guess`. Firmware 1.50 gives the same pictures
 - **Does a conditional jump clear bit 1 of the run register?** Read the register after the jump.
 - **How long does a list take?** Read the kernel clock before and after lists of different lengths.
 - **Which positions are outside the screen coordinates?** Draw triangles near 0 and near 4096, in steps of 1/16 pixel.
-- **How does the GE round a position to the left of the offset?** Draw a triangle that starts there, in steps of 1/256 pixel.
 - **What does the GE do if W is 0?** Draw a triangle with one such vertex.
 - **Which light of command `0xC1` gives S?** Draw a texture in mode 2 with two different lights.
 - **How does the GE round the strength of a light?** Draw points with a light that changes its distance in small steps, and read the colors.
@@ -755,3 +763,4 @@ That programs do not do this is a `guess`. Firmware 1.50 gives the same pictures
 13. PPSSPP, the changes for the [near plane](https://github.com/hrydgard/ppsspp/commit/3d4f945054a24c5880e284d7163b2e22e0f0d92e) of 2026-09-30 and for a [vertex on it](https://github.com/hrydgard/ppsspp/commit/8ca6f7697fb828f407d8d6c0384a9913c7c5e561) of 2026-10-02
 14. PPSSPP, the change for the [sums of the matrices](https://github.com/hrydgard/ppsspp/commit/913777f948be1ffb5e1490482bfd910e45c48b49) of 2026-09-30
 15. PPSSPP, the change for the [precision of the depth](https://github.com/hrydgard/ppsspp/commit/64fce1bb3fda82bf7c15c220e889856a56d7371e) of 2026-09-30
+16. PPSSPP, the change for [X, Y and the center of a pixel](https://github.com/hrydgard/ppsspp/commit/3bf25586bd43f8b7bd5e30ef7ace85413cbcca37) of 2026-09-30

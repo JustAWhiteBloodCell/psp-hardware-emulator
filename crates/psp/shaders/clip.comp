@@ -4,6 +4,7 @@
 // See docs/hardware/graphics-engine.md#clipping
 
 #include "geometry.glsl"
+#include "numbers.glsl"
 
 layout(std430, set = 0, binding = 0) readonly buffer Corners {
     uint corners[];
@@ -34,21 +35,24 @@ const uint RESULT_SIZE = 10;
 const float SCREEN_END = 4095.0 + 15.5 / 16.0;
 const float DEPTH_END = 65536.0;
 const float LAST_DEPTH = 65535.0;
-// The GE rounds up from 0.625 of 1/16 pixel.
-const float ROUNDING = 0.375;
 
 // Returns false if the position is outside the screen coordinates.
 bool to_screen(vec4 position, out vec3 screen) {
-    precise vec3 coordinates = position.xyz * viewport_scale;
-    coordinates /= position.w;
-    coordinates += viewport_center;
+    float inverse_w = reciprocal(position.w);
+    vec3 coordinates;
+    bool is_finite = position.w != 0.0;
+    for (int axis = 0; axis < 3; axis++) {
+        float part = multiply(position[axis], inverse_w);
+        coordinates[axis] = add(multiply(part, viewport_scale[axis]), viewport_center[axis]);
+        is_finite = is_finite && exponent_bits(position[axis]) != 0xFF;
+    }
     if (is_depth_clamped) {
         coordinates.z = clamp(coordinates.z, 0.0, LAST_DEPTH);
     }
-    precise vec2 pixels = floor(coordinates.xy * 16.0 + ROUNDING) / 16.0;
+    precise vec2 pixels = floor(coordinates.xy * 16.0) / 16.0;
     pixels -= screen_offset;
     screen = vec3(pixels, floor(coordinates.z));
-    return position.w != 0.0 && all(greaterThanEqual(coordinates, vec3(0.0)))
+    return is_finite && all(greaterThanEqual(coordinates, vec3(0.0)))
         && all(lessThan(coordinates, vec3(SCREEN_END, SCREEN_END, DEPTH_END)));
 }
 

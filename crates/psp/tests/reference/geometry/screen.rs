@@ -1,14 +1,15 @@
 //! See docs/hardware/graphics-engine.md#transformation
 
-use super::ClipVertex;
+use super::{
+    ClipVertex,
+    number::{add, multiply, reciprocal},
+};
 use psp_core::graphics_engine::state::State;
 
 /// The first position after the screen coordinates.
 const SCREEN_END: f32 = 4095.0 + 15.5 / 16.0;
 const DEPTH_END: f32 = 65536.0;
 const LAST_DEPTH: f32 = 65535.0;
-/// The GE rounds up from 0.625 of a unit.
-const ROUNDING: f32 = 0.375;
 
 /// A position in the color buffer.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -23,6 +24,9 @@ pub struct ScreenVertex {
 
 /// Gives nothing if the position is outside the screen coordinates of the GE.
 pub fn to_screen(vertex: &ClipVertex, state: &State) -> Option<ScreenVertex> {
+    if vertex.position[3] == 0.0 {
+        return None;
+    }
     let [x, y, mut depth] = screen_coordinates(vertex, state);
     if state.is_depth_clamped() {
         depth = depth.clamp(0.0, LAST_DEPTH);
@@ -44,11 +48,17 @@ fn screen_coordinates(vertex: &ClipVertex, state: &State) -> [f32; 3] {
     let viewport = state.viewport();
     let [x, y, z, w] = vertex.position;
     let position = [x, y, z];
-    std::array::from_fn(|axis| position[axis] * viewport.scale[axis] / w + viewport.center[axis])
+    if position.iter().any(|value| !value.is_finite()) {
+        return [f32::INFINITY; 3];
+    }
+    std::array::from_fn(|axis| {
+        let part = multiply(position[axis], reciprocal(w));
+        add(multiply(part, viewport.scale[axis]), viewport.center[axis])
+    })
 }
 
 fn to_sixteenths(value: f32) -> f32 {
-    (value * 16.0 + ROUNDING).floor() / 16.0
+    (value * 16.0).floor() / 16.0
 }
 
 /// The GE does not draw a pixel with a different depth.

@@ -142,13 +142,47 @@ fn the_viewport_and_the_offset_give_the_position_in_the_buffer() {
 #[test]
 fn a_position_is_a_multiple_of_one_sixteenth() {
     for (x, expected) in [
-        (100.0 + 9.0 / 256.0, 100.0),
-        (100.0 + 10.0 / 256.0, 100.0 + 1.0 / 16.0),
-        (100.0 + 25.0 / 256.0, 100.0 + 1.0 / 16.0),
-        (100.0 + 26.0 / 256.0, 100.0 + 2.0 / 16.0),
+        (100.0 + 15.0 / 256.0, 100.0),
+        (100.0 + 16.0 / 256.0, 100.0 + 1.0 / 16.0),
+        (100.0 + 31.0 / 256.0, 100.0 + 1.0 / 16.0),
+        (100.0 + 32.0 / 256.0, 100.0 + 2.0 / 16.0),
     ] {
         let vertex = screen(&center(x, x, 0.0).run()).unwrap();
         assert_eq!(vertex.position, [expected; 2], "X and Y of {x}");
+    }
+}
+
+/// The last bit of 2048 is 1/16, and the distance from the center loses its smaller bits first.
+#[test]
+fn a_position_near_a_large_center_goes_to_the_center() {
+    let near = 15.0 / 256.0;
+    for (center_x, x, expected) in [
+        (2048.0, near, 2048.0),
+        (2048.0, -near, 2048.0),
+        (2048.0, -2.0 * near, 2048.0 - 1.0 / 16.0),
+        (100.0, -near, 100.0 - 1.0 / 16.0),
+    ] {
+        let engine = center(center_x, center_x, 0.0).run();
+        let vertex = clip_vertex([x, x, 0.0, 1.0]);
+        let position = to_screen(&vertex, engine.state()).unwrap().position;
+        assert_eq!(position, [expected; 2], "{x} from {center_x}");
+    }
+}
+
+/// The GE multiplies with 1 / W, and this number is not exact.
+#[test]
+fn a_division_by_w_is_exact_only_for_a_power_of_2() {
+    let engine = center(0.0, 0.0, 0.0)
+        .floats(VIEWPORT_SCALE, &[16.0, 16.0, 32768.0])
+        .run();
+    for (w, expected, depth) in [
+        (1.0, 16.0, 32768.0),
+        (4.0, 16.0, 32768.0),
+        (3.0, 16.0 - 1.0 / 16.0, 32767.0),
+    ] {
+        let vertex = to_screen(&clip_vertex([w; 4]), engine.state()).unwrap();
+        assert_eq!(vertex.position, [expected; 2], "W {w}");
+        assert_eq!(vertex.depth, depth, "W {w}");
     }
 }
 
