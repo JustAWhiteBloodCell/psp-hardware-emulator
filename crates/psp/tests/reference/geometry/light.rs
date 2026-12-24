@@ -7,7 +7,6 @@ const DIRECTIONAL: u32 = 0;
 const POINT: u32 = 1;
 const DIFFUSE_AND_SPECULAR: u32 = 1;
 const POWERED_DIFFUSE: u32 = 2;
-const VIEWER: [f32; 3] = [0.0, 0.0, 1.0];
 
 /// The first color, and the second color without alpha.
 pub type Colors = ([f32; 4], [f32; 3]);
@@ -32,8 +31,9 @@ pub fn light(surface: &Surface, vertex_color: [u8; 4], state: &State) -> Colors 
         ambient(material.ambient, state.ambient_light()),
     );
     let mut specular = [0; 4];
+    let viewer = viewer(state);
     for light in (0..4).map(|index| state.light(index)).filter(|l| l.is_on) {
-        let strengths = strengths(&light, surface, material.specular_power);
+        let strengths = strengths(&light, surface, viewer, material.specular_power);
         color = add(
             color,
             part(material.ambient, light.ambient, strengths.ambient),
@@ -50,6 +50,12 @@ pub fn light(surface: &Surface, vertex_color: [u8; 4], state: &State) -> Colors 
         return (to_color(color), [red, green, blue]);
     }
     (to_color(add(color, specular)), [0.0; 3])
+}
+
+/// The direction to the viewer in world coordinates.
+pub fn viewer(state: &State) -> [f32; 3] {
+    let view = state.view_matrix();
+    normalize_or_z([view[2], view[5], view[8]])
 }
 
 pub fn unlit_color(vertex_color: [u8; 4], state: &State) -> [f32; 4] {
@@ -79,14 +85,14 @@ fn material(vertex_color: [u8; 4], state: &State) -> Material {
     material
 }
 
-fn strengths(light: &Light, surface: &Surface, power: f32) -> Strengths {
+fn strengths(light: &Light, surface: &Surface, viewer: [f32; 3], power: f32) -> Strengths {
     let (direction, ambient) = direction_and_strength(light, surface.position);
     let mut angle = dot(surface.normal, direction);
     if light.components == POWERED_DIFFUSE {
         angle = raise(angle, power);
     }
     let has_specular = light.components == DIFFUSE_AND_SPECULAR && angle >= 0.0;
-    let middle = normalize_or_z(std::array::from_fn(|axis| direction[axis] + VIEWER[axis]));
+    let middle = normalize_or_z(std::array::from_fn(|axis| direction[axis] + viewer[axis]));
     let shine = raise(dot(surface.normal, middle), power);
     Strengths {
         ambient,

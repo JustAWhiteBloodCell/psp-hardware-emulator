@@ -385,14 +385,14 @@ A point follows only step 1. Its Z has no other limit, but the depth range opera
 |---|---|---|
 | Ambient | A | |
 | Diffuse | A * D, and D is N * L | D is more than 0 |
-| Specular | A * (N * H) ^ power, and H is L + (0, 0, 1) with the length 1 | D is not below 0, and the light has the specular component |
+| Specular | A * (N * H) ^ power, and H is L + E with the length 1 | D is not below 0, and the light has the specular component |
 
 - For a directional light, L is its position with the length 1, and A is 1. If the length is 0, L is (0, 0, 1).
 - For a point light, A is 1 / (constant + linear * d + quadratic * d^2), and d is the distance. A stays between 0 and 1. A result that is not a number becomes 0.
 - A spot light also has the factor (direction * L) ^ exponent. The direction has the length 1. If direction * L is below the limit of the light, the factor is 0.
 - The components are diffuse, diffuse and specular, and powered diffuse, from 0 to 2. For powered diffuse, D becomes D ^ power.
 - If a power is 0 or less, the result is 1. If the base is 0 or less, the result is the base.
-- The direction to the viewer is always (0, 0, 1). The view matrix has no effect on it.
+- E is the direction to the viewer: the third row of the view matrix without its last number, with the length 1. It is the same for all vertices. If the length is 0, E is (0, 0, 1). `documented` [10]
 
 Source [4] agrees with the components. It does not give the equations.
 
@@ -733,3 +733,4 @@ That programs do not do this is a `guess`. Firmware 1.50 gives the same pictures
 7. JPCSP, [`MMIOHandlerGe.java`](https://github.com/jpcsp/jpcsp/blob/master/src/jpcsp/memory/mmio/MMIOHandlerGe.java)
 8. PPSSPP, `GPU/Common/SplineCommon.cpp`, the changes for [Bezier surfaces](https://github.com/hrydgard/ppsspp/commit/04c03ad9226285ea1967752f3572f3a815d037cc) and [splines](https://github.com/hrydgard/ppsspp/commit/cadf5d8b2dcd05d483ab3b4ae48911735eb9c67a) of 2026-10-01
 9. PPSSPP, the change for a [normal of 0](https://github.com/hrydgard/ppsspp/commit/201e1be9efc59750896ba3c6707cc630bba00917) of 2026-11-04
+10. PPSSPP, the change for the [direction to the viewer](https://github.com/hrydgard/ppsspp/commit/6f6d3e2a81f473c0aac90e82b66ea8ab17951a25) of 2026-09-30

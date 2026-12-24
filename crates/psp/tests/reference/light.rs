@@ -1,4 +1,7 @@
-use crate::{commands::Commands, geometry::*};
+use crate::{
+    commands::{Commands, IDENTITY, VIEW},
+    geometry::*,
+};
 
 const VERTEX_TYPE: u32 = 0x12;
 const COLOR_8888: u32 = 7 << 2;
@@ -215,6 +218,17 @@ fn the_specular_part_uses_the_direction_between_the_light_and_the_viewer() {
         // A light without this component adds nothing.
         assert_eq!(red(&commands.number(LIGHT_TYPE, 0)), 0.0);
     }
+}
+
+#[test]
+fn the_view_matrix_turns_the_direction_to_the_viewer() {
+    let mut view = IDENTITY;
+    // The third row is the direction. Its length has no effect.
+    (view[2], view[5], view[8]) = (2.0, 0.0, 0.0);
+    let turned = specular([0.0, 0.0, 1.0], 2.0).matrix(VIEW, &view);
+    let same = specular([1.0, 0.0, 0.0], 2.0);
+    assert_eq!(red(&turned), red(&same));
+    assert_ne!(red(&turned), red(&specular([0.0, 0.0, 1.0], 2.0)));
 }
 
 #[test]
