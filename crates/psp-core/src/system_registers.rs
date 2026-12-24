@@ -2,24 +2,115 @@
 
 use crate::{device::Device, fault::Fault, memory::Memory};
 
-pub struct SystemRegisters;
+const DEVICE: &str = "system registers";
+const NMI_STATE: u32 = 0x00;
+const NMI_FLAGS: u32 = 0x04;
+const MEMORY_SIZE_AND_VERSION: u32 = 0x40;
+const RESET: u32 = 0x4C;
+const PLL_FREQUENCY: u32 = 0x68;
+
+const RESET_CPU: u32 = 1 << 1;
+const PLL_CHANGE: u32 = 1 << 7;
+const MEMORY_32_MIB: u32 = 1;
+
+/// A register that keeps its value. A write to a bit that is not in `bits` is a fault.
+struct Stored {
+    offset: u32,
+    name: &'static str,
+    bits: u32,
+    value: u32,
+}
+
+const fn stored(offset: u32, name: &'static str, bits: u32) -> Stored {
+    Stored {
+        offset,
+        name,
+        bits,
+        value: 0,
+    }
+}
+
+pub struct SystemRegisters {
+    chip_version: u8,
+    cpu_reset: bool,
+    stored: [Stored; 9],
+}
 
 impl SystemRegisters {
-    pub fn new(_chip_version: u8) -> Self {
-        Self
+    /// The version is bits 24 to 31 of the version register.
+    pub fn new(chip_version: u8) -> Self {
+        Self {
+            chip_version,
+            cpu_reset: false,
+            stored: [
+                stored(RESET, "the reset bits", 0x0000_3FFC),
+                stored(0x50, "the bus clock bits", 0x0007_FFFF),
+                stored(0x54, "the device clock 1 bits", 0x0001_1307),
+                stored(0x58, "the device clock 2 bits", 0x01EF_FFFF),
+                stored(0x60, "the clock select bits", 0x0074_7777),
+                stored(0x64, "the SPI clock bits", 0x0077_7777),
+                stored(PLL_FREQUENCY, "the PLL bits", 0x0000_000F),
+                stored(0x78, "the I/O enable bits", 0x3F3F_7FFE),
+                stored(0x7C, "the GPIO enable bits", u32::MAX),
+            ],
+        }
     }
 
+    /// Tells if a program asked for a CPU reset, and removes the request.
     pub fn take_cpu_reset(&mut self) -> bool {
-        false
+        std::mem::take(&mut self.cpu_reset)
+    }
+
+    fn store(&mut self, offset: u32, value: u32) -> Result<(), Fault> {
+        let register = self
+            .stored
+            .iter_mut()
+            .find(|register| register.offset == offset)
+            .ok_or(unknown_register(offset))?;
+        let unknown = value & !register.bits;
+        if unknown != 0 {
+            return Err(Fault::Unsupported {
+                device: DEVICE,
+                what: register.name,
+                value: unknown,
+            });
+        }
+        register.value = value;
+        Ok(())
     }
 }
 
 impl Device for SystemRegisters {
-    fn read(&mut self, _: u32) -> Result<u32, Fault> {
-        Ok(0)
+    fn read(&mut self, offset: u32) -> Result<u32, Fault> {
+        match offset {
+            NMI_STATE => Ok(0),
+            MEMORY_SIZE_AND_VERSION => Ok(u32::from(self.chip_version) << 24 | MEMORY_32_MIB),
+            _ => self
+                .stored
+                .iter()
+                .find(|register| register.offset == offset)
+                .map(|register| register.value)
+                .ok_or(unknown_register(offset)),
+        }
     }
 
-    fn write(&mut self, _: u32, _: u32, _: &mut Memory) -> Result<(), Fault> {
-        Ok(())
+    fn write(&mut self, offset: u32, value: u32, _: &mut Memory) -> Result<(), Fault> {
+        match offset {
+            NMI_FLAGS => Ok(()),
+            RESET => {
+                self.store(offset, value & !RESET_CPU)?;
+                self.cpu_reset |= value & RESET_CPU != 0;
+                Ok(())
+            }
+            PLL_FREQUENCY => self.store(offset, value & !PLL_CHANGE),
+            _ => self.store(offset, value),
+        }
+    }
+}
+
+fn unknown_register(offset: u32) -> Fault {
+    Fault::Register {
+        device: DEVICE,
+        offset,
     }
 }

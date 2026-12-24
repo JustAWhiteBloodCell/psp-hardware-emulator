@@ -219,10 +219,20 @@ No source gives the time of a read, a write or an erase. As a `guess`, a transfe
 
 ## What we do not emulate
 
-There is no emulation yet. These limits are a proposal:
+The module is `crates/psp-core/src/nand`. Its input is a dump of 34,603,008 bytes, where the 16 spare bytes follow the data of each page.
 
-- Do not emulate the failure of blocks. A dump supplies its own bad blocks.
-- Stop when the guest uses an unknown register or command.
+- **Writes.** The device does not write or erase pages. Each such command is a fault.
+- **Page ECC.** We do not know the algorithm, so the device does not examine it. The DMA status is always 0, also when control bit 16 is 1.
+- **Time.** Each operation ends immediately. The chip is never busy, so there is no event for the change to ready.
+- **Bad blocks.** Blocks do not fail. A dump supplies its own bad blocks.
+- **Other registers and commands.** They are faults. The unknown register `0x1D101200` is one of them. The device has the commands `0x50`, `0x70`, `0x90` and `0xFF`.
+
+The device uses these values, which a console can disprove:
+
+- The chip ID is `0xEC`, `0x75`. It is one of the known IDs for 2048 blocks.
+- `0x1FF00800` gives the ECC from the dump, as uOFW uses it.
+- Command `0x70` always gives `0x80`, which means that there is no error.
+- After power-on, the control register is 0, writes are not permitted and the two interrupts are stopped. This is a `guess`.
 
 ## Open questions
 

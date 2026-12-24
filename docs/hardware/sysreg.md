@@ -253,7 +253,16 @@ No source tells what a register of a stopped device returns. The emulator must l
 
 ## What we do not emulate
 
-There is no emulation yet. Log each access to an unknown register or bit. Store no invented value.
+The module is `crates/psp-core/src/system_registers.rs`.
+
+- The reset, clock, I/O enable and GPIO enable registers keep their value, but they have no effect on other devices. A device in reset still operates.
+- A write to a bit that has no function on this page is a fault. An unknown register is also a fault.
+- The CPU reset is a request that the machine reads. Bit 1 then reads as 0. This is a `guess`.
+- A change of the PLL ends immediately, and bit 7 then reads as 0. This is a `guess`.
+- There are no NMIs. `0x1C100000` reads as 0, and a write to `0x1C100004` has no effect. The NMI control registers are faults.
+- The registers for the two CPUs (`0x1C100044` and `0x1C100048`) and the fuse registers are faults.
+- All registers are 0 after power-on, except the memory size and version. This is a `guess`. It does not agree with our `guess` that some devices start in reset, but the boot ROM sets the bits that it needs.
+- The caller supplies the chip version, because we do not know the version of our console.
 
 The emulator must not contain a real fuse ID. The user supplies the value, or the emulator uses a value that is clearly artificial.
 

@@ -1,0 +1,186 @@
+use super::{
+    image::{NandImage, PAGE_SIZE, PAGES},
+    word,
+};
+use crate::{device::Device, fault::Fault, memory::Memory};
+use std::collections::VecDeque;
+
+const DEVICE: &str = "NAND";
+
+const CONTROL: u32 = 0x00;
+const STATUS: u32 = 0x04;
+const COMMAND: u32 = 0x08;
+const ADDRESS: u32 = 0x0C;
+const RESET: u32 = 0x14;
+const DMA_ADDRESS: u32 = 0x20;
+const DMA_CONTROL: u32 = 0x24;
+const DMA_STATUS: u32 = 0x28;
+const INTERRUPT: u32 = 0x38;
+const SERIAL_DATA: u32 = 0x300;
+
+const CONTROL_ECC_BITS: u32 = 0x3_0000;
+const READY: u32 = 1 << 0;
+const WRITE_ENABLE: u32 = 1 << 7;
+const PAGE_SHIFT: u32 = 10;
+
+const DMA_START: u32 = 1 << 0;
+const DMA_READ_PAGE_AND_SPARE: u32 = 0x300;
+const TRANSFER_END: u32 = 1 << 0;
+const INTERRUPT_LINE: u64 = 1 << 20;
+
+const COMMAND_READ_SPARE: u32 = 0x50;
+const COMMAND_READ_STATUS: u32 = 0x70;
+const COMMAND_READ_ID: u32 = 0x90;
+const COMMAND_RESET: u32 = 0xFF;
+const CHIP_READY_WITH_NO_ERROR: u32 = 0x80;
+const CHIP_ID: [u32; 2] = [0xEC, 0x75];
+
+/// Each operation ends immediately.
+pub struct Controller {
+    image: NandImage,
+    /// The last page of a transfer, with its spare bytes.
+    pub page: [u8; PAGE_SIZE],
+    control: u32,
+    write_enable: u32,
+    command: u32,
+    serial_data: VecDeque<u32>,
+    dma_page: u32,
+    dma_control: u32,
+    interrupt_stops: u32,
+    interrupt_events: u32,
+}
+
+impl Controller {
+    pub fn new(image: NandImage) -> Self {
+        Self {
+            image,
+            page: [0; PAGE_SIZE],
+            control: 0,
+            write_enable: 0,
+            command: 0,
+            serial_data: VecDeque::new(),
+            dma_page: 0,
+            dma_control: 0,
+            interrupt_stops: 0b11,
+            interrupt_events: 0,
+        }
+    }
+
+    fn start_command(&mut self, command: u32) -> Result<(), Fault> {
+        self.serial_data.clear();
+        match command {
+            COMMAND_READ_STATUS => self.serial_data.push_back(CHIP_READY_WITH_NO_ERROR),
+            COMMAND_READ_SPARE | COMMAND_READ_ID | COMMAND_RESET => {}
+            _ => return Err(unsupported("command", command)),
+        }
+        self.command = command;
+        Ok(())
+    }
+
+    fn set_address(&mut self, address: u32) -> Result<(), Fault> {
+        match (self.command, address) {
+            (COMMAND_READ_ID, 0) => self.serial_data.extend(CHIP_ID),
+            (COMMAND_READ_SPARE, _) => {
+                let spare = self.image.spare(page_number(address)?);
+                self.serial_data
+                    .extend((0..spare.len()).step_by(4).map(|at| word(spare, at)));
+            }
+            _ => return Err(unsupported("this address after the command", address)),
+        }
+        Ok(())
+    }
+
+    fn start_transfer(&mut self, value: u32) -> Result<(), Fault> {
+        if value != DMA_READ_PAGE_AND_SPARE | DMA_START {
+            return Err(unsupported("the DMA operation", value));
+        }
+        self.page.copy_from_slice(self.image.page(self.dma_page));
+        self.dma_control = value & !DMA_START;
+        self.interrupt_events |= TRANSFER_END;
+        Ok(())
+    }
+
+    fn set_interrupt(&mut self, value: u32) {
+        self.interrupt_stops = value & 0b11;
+        self.interrupt_events &= !(value >> 8);
+    }
+}
+
+impl Device for Controller {
+    fn read(&mut self, offset: u32) -> Result<u32, Fault> {
+        match offset {
+            CONTROL => Ok(self.control),
+            STATUS => Ok(READY | self.write_enable),
+            DMA_ADDRESS => Ok(self.dma_page << PAGE_SHIFT),
+            DMA_CONTROL => Ok(self.dma_control),
+            // We do not examine the page ECC. See docs/hardware/nand.md#what-we-do-not-emulate
+            DMA_STATUS => Ok(0),
+            INTERRUPT => Ok(self.interrupt_events << 8 | self.interrupt_stops),
+            SERIAL_DATA => self
+                .serial_data
+                .pop_front()
+                .ok_or(unsupported("more serial data after command", self.command)),
+            _ => Err(unknown_register(offset)),
+        }
+    }
+
+    fn write(&mut self, offset: u32, value: u32, _: &mut Memory) -> Result<(), Fault> {
+        match offset {
+            CONTROL => self.control = only(CONTROL_ECC_BITS, value, "the control value")?,
+            STATUS => {
+                self.write_enable =
+                    only(READY | WRITE_ENABLE, value, "the status value")? & WRITE_ENABLE;
+            }
+            COMMAND => self.start_command(value)?,
+            ADDRESS => self.set_address(value)?,
+            RESET if value == 1 => self.serial_data.clear(),
+            RESET => return Err(unsupported("the reset value", value)),
+            DMA_ADDRESS => self.dma_page = page_number(value)?,
+            DMA_CONTROL => self.start_transfer(value)?,
+            INTERRUPT => self.set_interrupt(only(0x303, value, "the interrupt value")?),
+            _ => return Err(unknown_register(offset)),
+        }
+        Ok(())
+    }
+
+    fn interrupts(&self) -> u64 {
+        if self.interrupt_events & !self.interrupt_stops != 0 {
+            INTERRUPT_LINE
+        } else {
+            0
+        }
+    }
+}
+
+fn page_number(address: u32) -> Result<u32, Fault> {
+    let page = address >> PAGE_SHIFT;
+    if page < PAGES && page << PAGE_SHIFT == address {
+        Ok(page)
+    } else {
+        Err(unsupported("the page address", address))
+    }
+}
+
+/// Refuse a value that has a bit that we do not know.
+fn only(bits: u32, value: u32, what: &'static str) -> Result<u32, Fault> {
+    if value & !bits == 0 {
+        Ok(value)
+    } else {
+        Err(unsupported(what, value))
+    }
+}
+
+fn unknown_register(offset: u32) -> Fault {
+    Fault::Register {
+        device: DEVICE,
+        offset,
+    }
+}
+
+fn unsupported(what: &'static str, value: u32) -> Fault {
+    Fault::Unsupported {
+        device: DEVICE,
+        what,
+        value,
+    }
+}

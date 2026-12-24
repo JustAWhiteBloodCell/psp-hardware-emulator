@@ -16,6 +16,8 @@ The project is new. It has memory, a bus and a window, but no CPU yet.
 - [docs/hardware/nand.md](docs/hardware/nand.md): the NAND and its controller
 - [docs/hardware/kirk.md](docs/hardware/kirk.md): the cryptographic device
 - [docs/hardware/sysreg.md](docs/hardware/sysreg.md): reset, clocks and I/O enable
+- [docs/hardware/gpio.md](docs/hardware/gpio.md): the general pins
+- [docs/hardware/graphics-memory.md](docs/hardware/graphics-memory.md): how the graphics memory starts
 
 This repo contains no firmware and no keys. You supply your own files. See [firmware/README.md](firmware/README.md).
 
