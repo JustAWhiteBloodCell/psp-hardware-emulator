@@ -39,6 +39,11 @@ fn mtv(rt: u32, number: u32) -> u32 {
     immediate(COP2, rt, 7, number as u16)
 }
 
+/// `mtvc $rt, $<number>`
+fn mtvc(rt: u32, number: u32) -> u32 {
+    mtv(rt, number)
+}
+
 /// An access to the address in `$2` plus an offset.
 fn access(opcode: u32, register: u32, offset: u16) -> u32 {
     immediate(opcode, register, 2, offset)
@@ -204,4 +209,25 @@ fn a_cpu_reset_also_resets_the_vfpu() {
     machine = machine.with_status(VFPU_ON);
     machine.cpu.set_pc(VirtAddr(CODE + 4));
     assert_eq!(machine.run(1).cpu.register(1), OLD);
+}
+
+/// Runs `mtvc $3, $131`, `<branch> +2` and three instructions that each set a bit in `$4`.
+fn instructions_after(branch_type: u32, condition: u32) -> u32 {
+    let set_bit = |bit| immediate(0x0D, 4, 4, bit);
+    let branch = immediate(COP2, branch_type, 8, 2);
+    let program = [mtvc(3, 131), branch, set_bit(1), set_bit(2), set_bit(4)];
+    let mut machine = machine(&program).with(&[(3, condition)]);
+    while machine.cpu.pc() != VirtAddr(CODE + 20) {
+        machine = machine.run(1);
+    }
+    machine.cpu.register(4)
+}
+
+#[test]
+fn a_vfpu_branch_has_a_delay_slot() {
+    assert_eq!(instructions_after(0, 0), 1 | 4, "bvf taken");
+    assert_eq!(instructions_after(1, 1), 1 | 4, "bvt taken");
+    assert_eq!(instructions_after(1, 0), 1 | 2 | 4, "bvt not taken");
+    assert_eq!(instructions_after(3, 1), 1 | 4, "bvtl taken");
+    assert_eq!(instructions_after(3, 0), 2 | 4, "bvtl not taken");
 }
