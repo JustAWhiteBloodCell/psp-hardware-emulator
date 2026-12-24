@@ -231,7 +231,7 @@ fn syscon_reads_1_2_4_or_8_bytes_of_its_scratchpad() {
 fn a_read_after_the_end_of_the_scratchpad_is_a_fault() {
     for selection in [0x7D, 0x80] {
         let fault = Machine::new().request_fault(&with_checksum(&[0x24, 3, selection]));
-        let expected = unsupported("a scratchpad read with the selection", selection.into());
+        let expected = unsupported("a scratchpad access with the selection", selection.into());
         assert_eq!(fault, expected);
     }
 }
@@ -395,4 +395,32 @@ fn a_different_port_mode_is_a_fault() {
         value: 0xC7,
     };
     assert_eq!(Machine::new().write_fault(CONTROL_0, 0xC7), fault);
+}
+
+#[test]
+fn a_program_can_change_the_scratchpad() {
+    let mut machine = Machine::new();
+    for (selection, data) in [
+        (0x7C, &[0xA0][..]),
+        (0x09, &[0xA1, 0xA2]),
+        (0x22, &[0xA3, 0xA4, 0xA5, 0xA6]),
+        (0x43, &[1, 2, 3, 4, 5, 6, 7, 8]),
+    ] {
+        let length = data.len() as u8 + 3;
+        let request = [&[0x23, length, selection], data].concat();
+        assert_eq!(machine.exchange(&request), answer(&[]), "{selection:#x}");
+        let received = machine.exchange(&[0x24, 3, selection]);
+        assert_eq!(received, answer(data), "{selection:#x}");
+    }
+    assert_eq!(machine.exchange(&[0x24, 3, 0x04]), answer(&[1]));
+}
+
+#[test]
+fn an_incorrect_scratchpad_write_is_a_fault() {
+    let fault = Machine::new().request_fault(&with_checksum(&[0x23, 4, 0x80, 1]));
+    let expected = unsupported("a scratchpad access with the selection", 0x80);
+    assert_eq!(fault, expected);
+    let fault = Machine::new().request_fault(&with_checksum(&[0x23, 4, 0x09, 1]));
+    let expected = unsupported("this data length for command", 0x23);
+    assert_eq!(fault, expected);
 }

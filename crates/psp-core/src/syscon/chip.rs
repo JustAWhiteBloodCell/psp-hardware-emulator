@@ -12,6 +12,7 @@ const GET_BUTTONS_AND_STICK: u8 = 0x08;
 const GET_POWER_SUPPLY: u8 = 0x0B;
 const GET_START_REASON: u8 = 0x0E;
 const GET_BUILD_TIME: u8 = 0x11;
+const WRITE_SCRATCHPAD: u8 = 0x23;
 const READ_SCRATCHPAD: u8 = 0x24;
 const SET_PARAMETER: u8 = 0x25;
 const SET_WATCHDOG: u8 = 0x31;
@@ -68,7 +69,7 @@ pub struct Syscon {
 impl Syscon {
     /// The answer always has an even number of bytes.
     pub(super) fn exchange(
-        &self,
+        &mut self,
         request: &[u8],
         connections: &mut Connections,
     ) -> Result<Vec<u8>, Fault> {
@@ -81,7 +82,7 @@ impl Syscon {
     }
 
     fn execute(
-        &self,
+        &mut self,
         command: u8,
         data: &[u8],
         connections: &Connections,
@@ -97,7 +98,8 @@ impl Syscon {
             (GET_BUILD_TIME, []) => Ok(self.build_time.to_vec()),
             (GET_TEMPERATURE, []) => Ok(NO_TEMPERATURE.to_le_bytes().to_vec()),
             (GET_POWER_SUPPLY, []) => Ok(vec![NO_BATTERY]),
-            (READ_SCRATCHPAD, &[selection]) => self.read_scratchpad(selection),
+            (READ_SCRATCHPAD, &[selection]) => Ok(self.scratchpad(selection)?.to_vec()),
+            (WRITE_SCRATCHPAD, [selection, bytes @ ..]) => self.write_scratchpad(*selection, bytes),
             (GET_POWER_STATUS, []) => Ok(NO_POWER_STATUS.to_le_bytes().to_vec()),
             // We have no battery, so its limits have no effect.
             (SET_PARAMETER, [_, _, _, _, _, _, _, _]) => Ok(Vec::new()),
@@ -116,6 +118,7 @@ impl Syscon {
                 | GET_POWER_SUPPLY
                 | GET_START_REASON
                 | GET_BUILD_TIME
+                | WRITE_SCRATCHPAD
                 | READ_SCRATCHPAD
                 | SET_PARAMETER
                 | SET_WATCHDOG
@@ -127,20 +130,28 @@ impl Syscon {
                 | SET_LEDS
                 | SET_UMD_POWER,
                 _,
-            ) => Err(unsupported("this data length for command", command.into())),
+            ) => Err(incorrect_length(command)),
             _ => Err(unsupported("the command", command.into())),
         }
     }
 
     /// Bits 0 and 1 of the selection give the size, and the other bits give the first byte.
-    fn read_scratchpad(&self, selection: u8) -> Result<Vec<u8>, Fault> {
+    fn scratchpad(&mut self, selection: u8) -> Result<&mut [u8], Fault> {
         let start = usize::from(selection >> 2);
         let end = start + (1 << (selection & 3));
-        let bytes = self.scratchpad.get(start..end).ok_or(unsupported(
-            "a scratchpad read with the selection",
+        self.scratchpad.get_mut(start..end).ok_or(unsupported(
+            "a scratchpad access with the selection",
             selection.into(),
-        ))?;
-        Ok(bytes.to_vec())
+        ))
+    }
+
+    fn write_scratchpad(&mut self, selection: u8, bytes: &[u8]) -> Result<Vec<u8>, Fault> {
+        let cells = self.scratchpad(selection)?;
+        if cells.len() != bytes.len() {
+            return Err(incorrect_length(WRITE_SCRATCHPAD));
+        }
+        cells.copy_from_slice(bytes);
+        Ok(Vec::new())
     }
 }
 
@@ -196,6 +207,10 @@ fn pack(data: &[u8]) -> Vec<u8> {
 
 fn checksum(bytes: &[u8]) -> u8 {
     !bytes.iter().fold(0u8, |sum, byte| sum.wrapping_add(*byte))
+}
+
+fn incorrect_length(command: u8) -> Fault {
+    unsupported("this data length for command", command.into())
 }
 
 fn unsupported(what: &'static str, value: u32) -> Fault {

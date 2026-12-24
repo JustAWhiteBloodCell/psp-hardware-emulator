@@ -88,7 +88,7 @@ The two formats are `documented` [1] [3]. The bits of the status byte are `docum
 
 ## Commands
 
-These are the commands that the 1.50 IPL and the 1.50 kernel send. The names are `documented` [3]. All numbers have the low byte first.
+These are the commands that the 1.50 IPL, the 1.50 kernel and the 1.50 VSH send. The names are `documented` [3]. All numbers have the low byte first.
 
 | Command | Name | Answer data |
 |---|---|---|
@@ -99,6 +99,7 @@ These are the commands that the 1.50 IPL and the 1.50 kernel send. The names are
 | `0x0B` | Read the status of the power supply | 1 byte in [4]. Bit 1: there is a battery. Bit 7: the battery charges |
 | `0x0E` | Read the start reason | 2 bytes in [4]. Bit 7 shows a resume |
 | `0x11` | Read the build time | 12 digits: the year, month, day, hour and minute |
+| `0x23` | Write the scratchpad | No data. The command has a selection byte, and then 1, 2, 4 or 8 bytes. `inferred` from `syscon.prx` 1.50 at `0x1b6c` |
 | `0x24` | Read the scratchpad | 1, 2, 4 or 8 bytes. See [Scratchpad](#scratchpad) |
 | `0x25` | Set a parameter | No data. The command has 8 bytes. A new syscon also permits a byte with the parameter number. Parameter 0 is for the battery. `documented` [3] The 1.50 IPL sends it with the 8-byte form |
 | `0x31` | Set the watchdog timer | No data. See [Watchdog](#watchdog) |
@@ -138,7 +139,7 @@ The 1.50 `ctrl` driver has two modes. It sends command `0x07` if the program wan
 
 ### Scratchpad
 
-Syscon has 32 bytes of memory for the firmware. This is not the scratchpad of the CPU. The command has one data byte:
+Syscon has 32 bytes of memory for the firmware. This is not the scratchpad of the CPU. The first data byte of the two commands is the selection:
 
 | Bits | Function |
 |---|---|
@@ -181,7 +182,7 @@ The modules are in `crates/psp-core/src/syscon/`.
 - The power status is 0: no optional part has power. This is a `guess`.
 - The program gives the buttons to the machine. The switches of bits 13 and 14 are off, and there is no remote, no disc and no Memory Stick.
 - The stick stays in the center until the program moves it. The polling command `0x33` has no effect on it, which is a `guess`.
-- The scratchpad contains only zeros. This is a `guess`. A program cannot write to it yet.
+- The scratchpad contains only zeros. at the start. This is a `guess`. It loses its contents when the program ends.
 - The temperature is 0, and there is no battery. This is a `guess`.
 - The switch of the UMD controller changes GPIO pin 24. See [umd.md](umd.md#emulation). The other switches have no effect, because we do not emulate their devices yet.
 - The battery parameter has no effect, because there is no battery. The form with the parameter number is a fault.
@@ -190,7 +191,7 @@ The modules are in `crates/psp-core/src/syscon/`.
 - The version and the build time come from the machine, because they are different between models. It uses `0x00010600` and `200409230625`. iplsdk gives these values for the board TA-079 v1. `documented` [6] We do not know the board of our console.
 - The port status never shows a busy port, and the timeout does not occur.
 
-These conditions are faults, so that we see them: an unknown command, an unknown bit in the data of a switch, a reset of the CPU, a read after the end of the scratchpad, an incorrect length or checksum, a request while the port is off, a write to a full queue, and a read of an empty queue. A real syscon gives an error code for some of them.
+These conditions are faults, so that we see them: an unknown command, an unknown bit in the data of a switch, a reset of the CPU, an access after the end of the scratchpad, an incorrect length or checksum, a request while the port is off, a write to a full queue, and a read of an empty queue. A real syscon gives an error code for some of them.
 
 ## Open questions
 
