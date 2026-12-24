@@ -1,0 +1,140 @@
+use psp_core::{
+    address::{PhysAddr, VirtAddr},
+    fault::Fault,
+    kirk::keys::Keys,
+    machine::Machine,
+    nand::{IMAGE_SIZE, NandImage},
+    screen::{HEIGHT, WIDTH},
+};
+
+const T0: u32 = 8;
+const T1: u32 = 9;
+const KEYS: &str = "kirk1 = 11111111111111111111111111111111";
+const IDLE: u32 = 0x1000_FFFF;
+
+fn lui(target: u32, value: u32) -> u32 {
+    0x3C00_0000 | target << 16 | value
+}
+
+fn ori(target: u32, value: u32) -> u32 {
+    0x3400_0000 | target << 21 | target << 16 | value
+}
+
+fn sw(source: u32, offset: u32, base: u32) -> u32 {
+    0xAC00_0000 | base << 21 | source << 16 | offset
+}
+
+/// Write a value to a physical address through the segment without cache.
+fn store(at: u32, value: u32) -> [u32; 5] {
+    [
+        lui(T0, 0xA000 | at >> 16),
+        lui(T1, value >> 16),
+        ori(T1, value & 0xFFFF),
+        sw(T1, at & 0xFFFF, T0),
+        0,
+    ]
+}
+
+/// A machine with a boot ROM that does these writes and then waits.
+fn machine(writes: &[(u32, u32)]) -> Machine {
+    let mut code: Vec<u32> = writes
+        .iter()
+        .flat_map(|&(at, value)| store(at, value))
+        .collect();
+    code.extend([IDLE, 0]);
+    let mut rom = [0; 0x1000];
+    for (bytes, instruction) in rom.as_chunks_mut().0.iter_mut().zip(code) {
+        *bytes = instruction.to_le_bytes();
+    }
+    let nand = NandImage::new(vec![0xFF; IMAGE_SIZE]).unwrap();
+    Machine::new(rom, nand, Keys::parse(KEYS).unwrap())
+}
+
+fn run(machine: &mut Machine, steps: usize) {
+    for _ in 0..steps {
+        machine.step().unwrap();
+    }
+}
+
+#[test]
+fn each_device_has_its_address() {
+    let mut machine = machine(&[]);
+    let registers = [
+        0x1C10_0040, // system registers
+        0x1C30_0008, // interrupt controller
+        0x1C50_0004, // system timers
+        0x1C60_0000, // clock
+        0x1C80_0100, // scanout
+        0x1D10_1004, // NAND
+        0x1D50_0010, // graphics memory
+        0x1DE0_001C, // KIRK
+        0x1E14_0000, // LCD controller
+        0x1E24_0004, // GPIO
+        0x1FF0_0000, // NAND buffer
+    ];
+    for at in registers {
+        assert!(machine.bus.read32(PhysAddr(at)).is_ok(), "{at:#x}");
+    }
+}
+
+#[test]
+fn time_moves_forward_with_each_step() {
+    let mut machine = machine(&[(0x1C60_000C, 1), (0x1C60_0008, 48)]);
+    run(&mut machine, 10 + 2220);
+    assert_eq!(machine.bus.read32(PhysAddr(0x1C60_0000)), Ok(10));
+}
+
+#[test]
+fn an_interrupt_of_a_device_gets_to_the_cpu() {
+    let mut machine = machine(&[
+        (0x1C30_0008, 1 << 19),
+        (0x1C60_0004, 1),
+        (0x1C60_000C, 1),
+        (0x1C60_0008, 48),
+    ]);
+    run(&mut machine, 20);
+    assert!(!machine.is_interrupt_active());
+    run(&mut machine, 230);
+    assert!(machine.is_interrupt_active());
+}
+
+#[test]
+fn a_cpu_reset_starts_the_program_in_the_shared_ram() {
+    const SHARED_RAM: u32 = 0x1FD0_0000;
+    let mut machine = machine(&[
+        (SHARED_RAM, IDLE),
+        (SHARED_RAM + 4, 0),
+        (0x1C10_004C, 1 << 1),
+    ]);
+    run(&mut machine, 14);
+    assert_eq!(machine.cpu.pc(), VirtAddr(0xBFC0_0000));
+    assert_eq!(machine.bus.read32(PhysAddr(0x1FC0_0000)), Ok(IDLE));
+}
+
+#[test]
+fn a_stop_gives_the_address_of_the_instruction() {
+    let mut machine = machine(&[(0x1CF0_0000, 1)]);
+    run(&mut machine, 3);
+    let stop = machine.step().unwrap_err();
+    assert_eq!(stop.pc, VirtAddr(0xBFC0_000C));
+    let fault = Fault::Unmapped(PhysAddr(0x1CF0_0000));
+    assert!(stop.to_string().contains(&fault.to_string()));
+}
+
+#[test]
+fn the_screen_shows_the_framebuffer() {
+    const RED: u32 = 0x0000_00FF;
+    let mut machine = machine(&[
+        (0x0400_0000, RED),
+        (0x1C80_0100, 0x0400_0000),
+        (0x1C80_0104, 0),
+        (0x1C80_0108, 480),
+        (0x1C80_010C, 512),
+        (0x1C80_0110, 1),
+    ]);
+    assert_eq!(machine.picture(), Ok(None));
+    run(&mut machine, 30);
+    let picture = machine.picture().unwrap().unwrap();
+    assert_eq!(picture.len(), WIDTH * HEIGHT * 3);
+    assert_eq!(picture[..6], [0xFF, 0, 0, 0, 0, 0]);
+}

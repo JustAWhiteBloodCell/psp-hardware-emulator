@@ -15,6 +15,7 @@ pub mod i2c;
 pub mod interrupt_controller;
 pub mod kirk;
 pub mod lcd_controller;
+pub mod machine;
 pub mod memory;
 pub mod memory_controller;
 pub mod nand;
