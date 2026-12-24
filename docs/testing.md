@@ -79,6 +79,18 @@ The default test run does not include this suite. [targets.md](targets.md) lists
 
 Exit codes: `0` is a pass, `1` is a failure and `2` means that no test ran.
 
+## Recording of the VFPU
+
+The [VFPU recorder](../tools/vfpu_record/README.md) runs on a console and writes the results of the VFPU to a file. This command compares all of them with our CPU:
+
+```bash
+VFPU_RECORDING=$PWD/firmware/vfpu/vfpu.bin cargo test --release -p psp-core --test vfpu_recording -- --ignored --nocapture
+```
+
+- The default test run does not include this test. Without a file, it fails with the text "NOT RUN".
+- The table has one line for each section, with the number of equal, different and stopped calculations. A calculation is stopped if our machine does not emulate the instruction. It is not a pass.
+- Each line with a difference has one example.
+
 ## Commands
 
 | Command | Function |
