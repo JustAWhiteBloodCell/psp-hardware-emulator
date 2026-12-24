@@ -62,3 +62,22 @@ fn the_bus_gives_the_warnings_of_all_devices() {
     bus.attach(PhysAddr(0x1C20_0000), 4, Box::new(shared));
     assert_eq!(bus.warnings(), [warning(1, 1), warning(2, 1)]);
 }
+
+/// A device can use an address as the value by accident.
+#[test]
+fn a_full_list_counts_the_other_warnings_in_one_last_entry() {
+    let values: Vec<u32> = (0..100).collect();
+    let mut warnings = disc(&values);
+    warnings.add("no motor for command", 0);
+    let list = warnings.list();
+    assert_eq!(list.len(), 33);
+    assert_eq!(list[0], warning(0, 2), "a known warning still counts");
+    assert_eq!(list[31], warning(31, 1));
+    let last = Warning {
+        device: "disc",
+        what: "more warnings than the list can keep, the last value is",
+        value: 99,
+        count: 68,
+    };
+    assert_eq!(list[32], last);
+}

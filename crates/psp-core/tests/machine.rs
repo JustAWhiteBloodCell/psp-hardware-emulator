@@ -29,7 +29,8 @@ fn sw(source: u32, offset: u32, base: u32) -> u32 {
 /// Write a value to a physical address through the segment without cache.
 fn store(at: u32, value: u32) -> [u32; 5] {
     [
-        lui(T0, 0xA000 | at >> 16),
+        // The CPU extends the sign of the offset.
+        lui(T0, 0xA000 | (at + 0x8000) >> 16),
         lui(T1, value >> 16),
         ori(T1, value & 0xFFFF),
         sw(T1, at & 0xFFFF, T0),
@@ -197,4 +198,19 @@ fn a_fault_of_the_media_engine_stops_the_machine() {
     let mut machine = machine(&[(0x1C10_0050, 1), (0x0400_0000, 1)]);
     let stop = (0..30).find_map(|_| machine.step().err()).unwrap();
     assert_eq!(stop.processor, Processor::MediaEngine);
+}
+
+/// For the main CPU, these addresses are graphics memory.
+#[test]
+fn the_machine_gives_the_warnings_of_the_media_engine() {
+    let mut machine = machine(&[
+        (0x1C10_0050, 1),
+        (0x040F_F010, 0x4000_0000),
+        (0x040F_F008, 0x1D),
+    ]);
+    assert_eq!(machine.warnings(), []);
+    run(&mut machine, 30);
+    let warnings = machine.warnings();
+    assert_eq!(warnings.len(), 1);
+    assert_eq!((warnings[0].device, warnings[0].count), ("VME DMA", 1));
 }
