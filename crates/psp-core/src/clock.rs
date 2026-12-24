@@ -1,6 +1,12 @@
 //! The clock of the kernel. See docs/hardware/timers.md#kernel-clock.
 
-use crate::{device::Device, fault::Fault, memory::Memory, rate::Rate};
+use crate::{
+    device::Device,
+    fault::Fault,
+    memory::Memory,
+    rate::Rate,
+    saved_state::{SectionId, StateError, StateFile},
+};
 
 const DEVICE: &str = "clock";
 const COUNT: u32 = 0x00;
@@ -69,6 +75,25 @@ impl Device for Clock {
         let microseconds = self.rate.cycles(cycles);
         self.is_alarm_active |= microseconds >= self.until_alarm();
         self.count = self.count.wrapping_add(microseconds as u32);
+    }
+
+    fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
+        let id = SectionId {
+            name: DEVICE,
+            version: 1,
+        };
+        let Self {
+            count,
+            alarm,
+            rate,
+            is_alarm_active,
+        } = self;
+        file.section(id, |section| {
+            section.value(count)?;
+            section.value(alarm)?;
+            section.value(rate)?;
+            section.value(is_alarm_active)
+        })
     }
 }
 

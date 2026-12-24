@@ -1,6 +1,11 @@
 //! The signals with a variable pulse width. See docs/hardware/pwm.md.
 
-use crate::{device::Device, fault::Fault, memory::Memory};
+use crate::{
+    device::Device,
+    fault::Fault,
+    memory::Memory,
+    saved_state::{Section, SectionId, StateError, StateFile, Value},
+};
 
 const DEVICE: &str = "PWM";
 const CHANNELS: usize = 3;
@@ -63,5 +68,29 @@ impl Device for Pwm {
             *register = value;
         }
         Ok(())
+    }
+
+    fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
+        let id = SectionId {
+            name: DEVICE,
+            version: 1,
+        };
+        let Self(channels) = self;
+        file.section(id, |section| section.value(channels))
+    }
+}
+
+impl Value for Channel {
+    fn transfer(&mut self, section: &mut Section<'_>) -> Result<(), StateError> {
+        let Self {
+            divisor,
+            run,
+            // It is always 0.
+            update: _,
+            times,
+        } = self;
+        section.value(divisor)?;
+        section.value(run)?;
+        section.value(times)
     }
 }

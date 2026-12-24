@@ -1,6 +1,12 @@
 //! The general input and output pins. See docs/hardware/gpio.md.
 
-use crate::{device::Device, fault::Fault, memory::Memory, syscon::Port};
+use crate::{
+    device::Device,
+    fault::Fault,
+    memory::Memory,
+    saved_state::{SectionId, StateError, StateFile},
+    syscon::{self, Port},
+};
 use std::{cell::RefCell, rc::Rc};
 
 const DEVICE: &str = "GPIO";
@@ -151,6 +157,40 @@ impl Device for Gpio {
         } else {
             0
         }
+    }
+
+    fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
+        let id = SectionId {
+            name: DEVICE,
+            version: 1,
+        };
+        let Self {
+            inputs,
+            outputs,
+            output_enable,
+            input_enable,
+            falling_edge,
+            rising_edge,
+            interrupt_enable,
+            interrupt_state,
+            capture_pins,
+            // Syscon has its own slot.
+            syscon,
+        } = self;
+        if syscon.is_some() {
+            file.saved_by(syscon::port::DEVICE);
+        }
+        file.section(id, |section| {
+            section.value(inputs)?;
+            section.value(outputs)?;
+            section.value(output_enable)?;
+            section.value(input_enable)?;
+            section.value(falling_edge)?;
+            section.value(rising_edge)?;
+            section.value(interrupt_enable)?;
+            section.value(interrupt_state)?;
+            section.value(capture_pins)
+        })
     }
 }
 

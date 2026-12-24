@@ -4,6 +4,7 @@ use crate::{
     device::Device,
     fault::Fault,
     memory::Memory,
+    saved_state::{SectionId, StateError, StateFile},
     warning::{Warning, Warnings},
 };
 
@@ -71,6 +72,19 @@ impl Device for ClockRatio {
 
     fn warnings(&self) -> Vec<Warning> {
         self.warnings.list().to_vec()
+    }
+
+    fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
+        let id = SectionId {
+            name: DEVICE,
+            version: 1,
+        };
+        let Self { cpu, bus, warnings } = self;
+        file.section(id, |section| {
+            section.value(cpu)?;
+            section.value(bus)?;
+            section.value(warnings)
+        })
     }
 }
 

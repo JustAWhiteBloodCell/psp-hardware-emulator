@@ -10,7 +10,7 @@ use crate::{
 };
 use std::collections::VecDeque;
 
-const DEVICE: &str = "syscon port";
+pub(crate) const DEVICE: &str = "syscon port";
 const CONTROL_0: u32 = 0x00;
 const CONTROL_1: u32 = 0x04;
 const DATA: u32 = 0x08;

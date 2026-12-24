@@ -1,6 +1,11 @@
 //! A serial port. See docs/hardware/uart.md.
 
-use crate::{device::Device, fault::Fault, memory::Memory};
+use crate::{
+    device::Device,
+    fault::Fault,
+    memory::Memory,
+    saved_state::{SectionId, StateError, StateFile},
+};
 
 const DATA: u32 = 0x00;
 const RECEIVE_ERRORS: u32 = 0x04;
@@ -108,5 +113,33 @@ impl Device for Uart {
             _ => return Err(self.unknown_register(offset)),
         }
         Ok(())
+    }
+
+    fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
+        let id = SectionId {
+            name: self.name,
+            version: 1,
+        };
+        let Self {
+            // The name of the section.
+            name: _,
+            output,
+            divisor,
+            divisor_fraction,
+            line_control,
+            control,
+            queue_levels,
+            interrupt_enable,
+        } = self;
+        file.section(id, |section| {
+            // The program takes this text, so the port has no limit.
+            section.list(output, usize::MAX)?;
+            section.value(divisor)?;
+            section.value(divisor_fraction)?;
+            section.value(line_control)?;
+            section.value(control)?;
+            section.value(queue_levels)?;
+            section.value(interrupt_enable)
+        })
     }
 }

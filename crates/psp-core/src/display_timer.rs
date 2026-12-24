@@ -1,6 +1,12 @@
 //! Peripheral timer 1 counts the lines of the LCD. See docs/hardware/display.md#display-timer.
 
-use crate::{device::Device, fault::Fault, lcd_controller::LcdController, memory::Memory};
+use crate::{
+    device::Device,
+    fault::Fault,
+    lcd_controller::{self, LcdController},
+    memory::Memory,
+    saved_state::{SectionId, StateError, StateFile},
+};
 use std::{cell::RefCell, rc::Rc};
 
 const DEVICE: &str = "display timer";
@@ -97,6 +103,26 @@ impl Device for DisplayTimer {
             device: DEVICE,
             what,
             value,
+        })
+    }
+
+    fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
+        let id = SectionId {
+            name: DEVICE,
+            version: 1,
+        };
+        let Self {
+            // The LCD controller has its own slot.
+            lcd: _,
+            is_running,
+            offset,
+            stopped_at,
+        } = self;
+        file.saved_by(lcd_controller::DEVICE);
+        file.section(id, |section| {
+            section.value(is_running)?;
+            section.value(offset)?;
+            section.value(stopped_at)
         })
     }
 }

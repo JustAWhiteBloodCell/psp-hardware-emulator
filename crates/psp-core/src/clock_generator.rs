@@ -1,6 +1,9 @@
 //! The chip that makes the clock signals of the board. See docs/hardware/i2c.md#clock-generator.
 
-use crate::fault::Fault;
+use crate::{
+    fault::Fault,
+    saved_state::{Section, StateError, Value},
+};
 
 const ALL_REGISTERS: u8 = 0;
 const CLOCK_CONTROL: u8 = 0x81;
@@ -47,5 +50,12 @@ fn unsupported(what: &'static str, value: u32) -> Fault {
         device: "clock generator",
         what,
         value,
+    }
+}
+
+impl Value for ClockGenerator {
+    fn transfer(&mut self, section: &mut Section<'_>) -> Result<(), StateError> {
+        let Self { registers } = self;
+        section.value(registers)
     }
 }

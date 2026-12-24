@@ -1,6 +1,11 @@
 //! The start registers of the graphics memory. See docs/hardware/graphics-memory.md.
 
-use crate::{device::Device, fault::Fault, memory::Memory};
+use crate::{
+    device::Device,
+    fault::Fault,
+    memory::Memory,
+    saved_state::{SectionId, StateError, StateFile},
+};
 
 const DEVICE: &str = "graphics memory control";
 const REFRESH_MODE: u32 = 0x00;
@@ -50,6 +55,27 @@ impl Device for GraphicsMemory {
             _ => return Err(refuse(offset, value)),
         }
         Ok(())
+    }
+
+    fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
+        let id = SectionId {
+            name: DEVICE,
+            version: 1,
+        };
+        let Self {
+            refresh_mode,
+            refresh,
+            refresh_30,
+            enable,
+            translation_off,
+        } = self;
+        file.section(id, |section| {
+            section.value(refresh_mode)?;
+            section.value(refresh)?;
+            section.value(refresh_30)?;
+            section.value(enable)?;
+            section.value(translation_off)
+        })
     }
 }
 

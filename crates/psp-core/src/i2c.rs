@@ -1,7 +1,12 @@
 //! The I2C port. See docs/hardware/i2c.md.
 
 use crate::{
-    audio_codec, clock_generator::ClockGenerator, device::Device, fault::Fault, memory::Memory,
+    audio_codec,
+    clock_generator::ClockGenerator,
+    device::Device,
+    fault::Fault,
+    memory::Memory,
+    saved_state::{SectionId, StateError, StateFile},
 };
 use std::collections::VecDeque;
 
@@ -25,6 +30,8 @@ const CODEC_WRITE: u8 = 0x34;
 const TRANSFER_END: u32 = 1;
 const INTERRUPT_LINE: u64 = 1 << 12;
 const MAX_LENGTH: u32 = 15;
+/// A command with a different number of bytes is a fault.
+const QUEUE_SIZE: usize = MAX_LENGTH as usize + 1;
 
 pub struct I2c {
     clock: ClockGenerator,
@@ -134,6 +141,38 @@ impl Device for I2c {
         } else {
             0
         }
+    }
+
+    fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
+        let id = SectionId {
+            name: DEVICE,
+            version: 1,
+        };
+        let Self {
+            clock,
+            is_reading_clock,
+            transmit,
+            receive,
+            command,
+            length,
+            speed,
+            enable,
+            interrupt_state,
+            interrupt_enable,
+        } = self;
+        file.section(id, |section| {
+            section.value(clock)?;
+            section.value(is_reading_clock)?;
+            section.list(transmit, QUEUE_SIZE)?;
+            section.queue(receive, QUEUE_SIZE)?;
+            section.value(command)?;
+            section.value(length)?;
+            section.check(*length <= MAX_LENGTH, "the length of a transfer")?;
+            section.value(speed)?;
+            section.value(enable)?;
+            section.value(interrupt_state)?;
+            section.value(interrupt_enable)
+        })
     }
 }
 

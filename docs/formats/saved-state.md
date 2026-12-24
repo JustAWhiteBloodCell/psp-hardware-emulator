@@ -38,6 +38,7 @@ The code of each part is the only description of its data. These are the common 
 | Value that can be absent | A switch, and then the value if it exists |
 | Array | Its values. The length is not in the file |
 | List and queue | A length of 32 bits, and then the values |
+| Text | A list of its bytes in UTF-8 |
 
 ## Errors
 

@@ -1,5 +1,7 @@
 //! What the emulator does not do, although it continues. See docs/design.md.
 
+use crate::saved_state::{Section, StateError, Value};
+
 use std::{borrow::Cow, fmt};
 
 /// The entries of one device, without the last entry for all others.
@@ -62,5 +64,32 @@ impl Warnings {
 
     pub fn list(&self) -> &[Warning] {
         &self.list
+    }
+}
+
+impl Value for Warnings {
+    fn transfer(&mut self, section: &mut Section<'_>) -> Result<(), StateError> {
+        let Self { device, list } = self;
+        section.list_of(list, MAXIMUM + 1, || Warning {
+            device,
+            what: "".into(),
+            value: 0,
+            count: 0,
+        })
+    }
+}
+
+impl Value for Warning {
+    fn transfer(&mut self, section: &mut Section<'_>) -> Result<(), StateError> {
+        let Self {
+            // The list has it.
+            device: _,
+            what,
+            value,
+            count,
+        } = self;
+        section.text(what)?;
+        section.value(value)?;
+        section.value(count)
     }
 }

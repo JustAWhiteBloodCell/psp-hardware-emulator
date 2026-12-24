@@ -1,5 +1,7 @@
 //! The pixel that the LCD controller sends now. See docs/hardware/display.md#raster.
 
+use crate::saved_state::{Section, StateError, Value};
+
 /// The parts of a line in pixels, or the parts of a picture in lines.
 pub struct Period {
     pub picture: u32,
@@ -61,5 +63,20 @@ impl Raster {
             }
         }
         self.y = (y % vertical.total()) as u32;
+    }
+}
+
+impl Value for Raster {
+    fn transfer(&mut self, section: &mut Section<'_>) -> Result<(), StateError> {
+        let Self {
+            x,
+            y,
+            lines,
+            lines_at_sync,
+        } = self;
+        section.value(x)?;
+        section.value(y)?;
+        section.value(lines)?;
+        section.value(lines_at_sync)
     }
 }

@@ -91,6 +91,7 @@ Only `crates/gpu` can have `unsafe` code. The owner permitted it on 2026-12-24. 
 - **Each new device has its state from its first commit.** Write `Device::state`. See [Saved states](design.md#saved-states).
 - Write the function with `let Self { ... } = self`, without `..`. A field with `: _` needs a comment with the reason.
 - A test must show the loaded values from outside. If it only compares two saved states, it cannot find a field that is not in them.
+- Use `check` of `tests/saved_state/device.rs` for the test of a device. Give it a device with an unusual value in each field. It also damages each byte of the state.
 - Change the version of the section if its bytes change or get a different meaning.
 - Use `Section::check` for each rule between values that the code needs, for example the limit of an index. A loaded state must not cause a panic.
 

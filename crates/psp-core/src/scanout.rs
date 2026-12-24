@@ -5,6 +5,7 @@ use crate::{
     device::Device,
     fault::Fault,
     memory::Memory,
+    saved_state::{SectionId, StateError, StateFile},
     screen::{HEIGHT, PixelFormat, WIDTH, to_rgb},
 };
 
@@ -84,6 +85,28 @@ impl Device for Scanout {
             _ => return Err(unknown_register(offset)),
         }
         Ok(())
+    }
+
+    fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
+        let id = SectionId {
+            name: DEVICE,
+            version: 1,
+        };
+        let Self {
+            address,
+            format,
+            width,
+            stride,
+            config,
+        } = self;
+        file.section(id, |section| {
+            section.value(address)?;
+            section.value(format)?;
+            section.check(pixel_format(*format).is_some(), "the pixel format")?;
+            section.value(width)?;
+            section.value(stride)?;
+            section.value(config)
+        })
     }
 }
 

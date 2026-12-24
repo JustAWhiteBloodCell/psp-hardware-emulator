@@ -1,6 +1,11 @@
 //! The controller of the main memory. See docs/hardware/memory-controller.md.
 
-use crate::{device::Device, fault::Fault, memory::Memory};
+use crate::{
+    device::Device,
+    fault::Fault,
+    memory::Memory,
+    saved_state::{SectionId, StateError, StateFile},
+};
 
 const DEVICE: &str = "memory controller";
 const FLUSH: u32 = 0x04;
@@ -70,6 +75,33 @@ impl Device for MemoryController {
         }
         *self.register(offset)? = value;
         Ok(())
+    }
+
+    fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
+        let id = SectionId {
+            name: DEVICE,
+            version: 1,
+        };
+        let Self {
+            command,
+            parameter,
+            refresh,
+            calibration,
+            settings_30,
+            settings_34,
+            settings_38,
+            settings_44,
+        } = self;
+        file.section(id, |section| {
+            section.value(command)?;
+            section.value(parameter)?;
+            section.value(refresh)?;
+            section.value(calibration)?;
+            section.value(settings_30)?;
+            section.value(settings_34)?;
+            section.value(settings_38)?;
+            section.value(settings_44)
+        })
     }
 }
 

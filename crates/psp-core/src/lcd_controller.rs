@@ -6,8 +6,10 @@ use crate::{
     memory::Memory,
     raster::{Period, Raster},
     rate::Rate,
+    saved_state::{SectionId, StateError, StateFile},
 };
 
+pub(crate) const DEVICE: &str = "LCD controller";
 /// The registers that a program can read and write.
 const REGISTERS: [std::ops::RangeInclusive<u32>; 3] = [0x00..=0x08, 0x10..=0x2C, 0x40..=0x50];
 const CONTROL: u32 = 0x00;
@@ -47,7 +49,7 @@ impl LcdController {
             Ok(&mut self.registers[offset as usize / 4])
         } else {
             Err(Fault::Register {
-                device: "LCD controller",
+                device: DEVICE,
                 offset,
             })
         }
@@ -107,5 +109,22 @@ impl Device for LcdController {
             let (horizontal, vertical) = (self.period(HORIZONTAL), self.period(VERTICAL));
             self.raster.advance(pixels, &horizontal, &vertical);
         }
+    }
+
+    fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
+        let id = SectionId {
+            name: DEVICE,
+            version: 1,
+        };
+        let Self {
+            registers,
+            raster,
+            pixel_clock,
+        } = self;
+        file.section(id, |section| {
+            section.value(registers)?;
+            section.value(raster)?;
+            section.value(pixel_clock)
+        })
     }
 }

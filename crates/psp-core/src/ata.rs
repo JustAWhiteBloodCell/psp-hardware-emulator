@@ -1,6 +1,11 @@
 //! The ATA controller of the UMD drive. See docs/hardware/umd.md#ata-controller.
 
-use crate::{device::Device, fault::Fault, memory::Memory};
+use crate::{
+    device::Device,
+    fault::Fault,
+    memory::Memory,
+    saved_state::{SectionId, StateError, StateFile},
+};
 
 const DEVICE: &str = "ATA controller";
 const IDENTITY: u32 = 0x00;
@@ -41,6 +46,15 @@ impl Device for Ata {
         }
         self.0[index] = value;
         Ok(())
+    }
+
+    fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
+        let id = SectionId {
+            name: DEVICE,
+            version: 1,
+        };
+        let Self(registers) = self;
+        file.section(id, |section| section.value(registers))
     }
 }
 

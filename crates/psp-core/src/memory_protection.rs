@@ -1,6 +1,12 @@
 //! The access permissions of the bus. See docs/hardware/memory-protection.md.
 
-use crate::{device::Device, fault::Fault, memory::Memory, processor::Processor};
+use crate::{
+    device::Device,
+    fault::Fault,
+    memory::Memory,
+    processor::Processor,
+    saved_state::{SectionId, StateError, StateFile},
+};
 
 const DEVICE: &str = "memory protection";
 const REGISTERS: usize = 0x48 / 4;
@@ -51,6 +57,19 @@ impl Device for MemoryProtection {
         }
         self.registers[offset as usize / 4] = value;
         Ok(())
+    }
+
+    fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
+        let id = SectionId {
+            name: DEVICE,
+            version: 1,
+        };
+        let Self {
+            // The construction of the machine gives it.
+            processor: _,
+            registers,
+        } = self;
+        file.section(id, |section| section.value(registers))
     }
 }
 

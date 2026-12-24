@@ -1,5 +1,7 @@
 //! Changes CPU cycles into cycles of a slower clock. See docs/hardware/timers.md#clock-rates.
 
+use crate::saved_state::{Section, StateError, Value};
+
 const CPU_MHZ: u128 = 222;
 const TIMER_MHZ: u128 = 48;
 
@@ -41,5 +43,23 @@ impl Rate {
         let divisor = CPU_MHZ * u128::from(self.divisor);
         self.remainder = total % divisor;
         (total / divisor) as u64
+    }
+}
+
+impl Value for Rate {
+    fn transfer(&mut self, section: &mut Section<'_>) -> Result<(), StateError> {
+        let Self {
+            multiplier,
+            divisor,
+            remainder,
+        } = self;
+        section.value(multiplier)?;
+        section.value(divisor)?;
+        section.value(remainder)?;
+        let limit = CPU_MHZ * u128::from(*divisor);
+        section.check(
+            *remainder == 0 || *remainder < limit,
+            "the remainder of a clock",
+        )
     }
 }

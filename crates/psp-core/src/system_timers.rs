@@ -1,6 +1,12 @@
 //! The four system timers. See docs/hardware/timers.md#system-timers.
 
-use crate::{device::Device, fault::Fault, memory::Memory, rate::Rate};
+use crate::{
+    device::Device,
+    fault::Fault,
+    memory::Memory,
+    rate::Rate,
+    saved_state::{Section, SectionId, StateError, StateFile, Value},
+};
 
 const DEVICE: &str = "system timers";
 const TIMER_SIZE: u32 = 0x10;
@@ -154,11 +160,39 @@ impl Device for SystemTimers {
             timer.advance(cycles);
         }
     }
+
+    fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
+        let id = SectionId {
+            name: DEVICE,
+            version: 1,
+        };
+        let Self(timers) = self;
+        file.section(id, |section| section.value(timers))
+    }
 }
 
 fn unknown_register(offset: u32) -> Fault {
     Fault::Register {
         device: DEVICE,
         offset,
+    }
+}
+
+impl Value for Timer {
+    fn transfer(&mut self, section: &mut Section<'_>) -> Result<(), StateError> {
+        let Self {
+            limit,
+            remaining,
+            enabled,
+            expirations,
+            rate,
+        } = self;
+        section.value(limit)?;
+        section.value(remaining)?;
+        section.value(enabled)?;
+        let has_bits = *enabled & !(INTERRUPT_ENABLE | COUNT_ENABLE) == 0;
+        section.check(*limit <= LIMIT && has_bits, "the control register")?;
+        section.value(expirations)?;
+        section.value(rate)
     }
 }

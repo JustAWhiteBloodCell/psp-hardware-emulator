@@ -2,7 +2,7 @@
 
 mod chip;
 mod clock;
-mod port;
+pub(crate) mod port;
 
 use crate::{address::PhysAddr, bus::Bus, gpio::Gpio};
 pub use chip::Syscon;

@@ -1,5 +1,8 @@
 use super::{StateError, Value};
-use std::collections::VecDeque;
+use std::{borrow::Cow, collections::VecDeque};
+
+/// The bytes of a text.
+const TEXT_LIMIT: usize = 256;
 
 enum Data<'a> {
     Save(Vec<u8>),
@@ -53,11 +56,39 @@ impl<'a> Section<'a> {
         list: &mut Vec<T>,
         limit: usize,
     ) -> Result<(), StateError> {
+        self.list_of(list, limit, T::default)
+    }
+
+    /// The function makes a value, and then the section fills it.
+    pub fn list_of<T: Value>(
+        &mut self,
+        list: &mut Vec<T>,
+        limit: usize,
+        new: impl FnMut() -> T,
+    ) -> Result<(), StateError> {
         let mut length = list.len() as u32;
         self.value(&mut length)?;
         self.check(length as usize <= limit, "the length of a list")?;
-        list.resize_with(length as usize, T::default);
+        self.check_rest(length as usize)?;
+        list.resize_with(length as usize, new);
         list.iter_mut().try_for_each(|value| self.value(value))
+    }
+
+    /// Each value has a minimum of one byte, so a damaged length cannot reserve much memory.
+    fn check_rest(&self, length: usize) -> Result<(), StateError> {
+        match &self.data {
+            Data::Load(rest) if rest.len() < length => Err(StateError::TooShort(self.name.clone())),
+            Data::Load(_) | Data::Save(_) => Ok(()),
+        }
+    }
+
+    pub fn text(&mut self, text: &mut Cow<'static, str>) -> Result<(), StateError> {
+        let mut bytes = text.as_bytes().to_vec();
+        self.list(&mut bytes, TEXT_LIMIT)?;
+        let loaded = String::from_utf8(bytes);
+        self.check(loaded.is_ok(), "a text")?;
+        *text = loaded.unwrap_or_default().into();
+        Ok(())
     }
 
     /// The same as `list`.

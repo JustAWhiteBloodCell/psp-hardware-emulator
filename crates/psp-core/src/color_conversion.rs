@@ -1,7 +1,12 @@
 //! The part of `DMACplus` that changes video pictures to RGB.
 //! See docs/hardware/display.md#color-conversion.
 
-use crate::{device::Device, fault::Fault, memory::Memory};
+use crate::{
+    device::Device,
+    fault::Fault,
+    memory::Memory,
+    saved_state::{SectionId, StateError, StateFile},
+};
 
 const DEVICE: &str = "color conversion";
 const CONTROL: u32 = 0x10;
@@ -54,6 +59,18 @@ impl Device for ColorConversion {
         }
         *register = value;
         Ok(())
+    }
+
+    fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
+        let id = SectionId {
+            name: DEVICE,
+            version: 1,
+        };
+        let Self { matrix, last } = self;
+        file.section(id, |section| {
+            section.value(matrix)?;
+            section.value(last)
+        })
     }
 }
 
