@@ -1,6 +1,12 @@
 use psp::{boot, ppm, test_picture, window::Window};
 use psp_core::screen::{HEIGHT, PixelFormat, WIDTH, to_rgb};
-use std::{env, error::Error, fs, process::ExitCode};
+use std::{
+    env,
+    error::Error,
+    fs,
+    io::{self, Write},
+    process::ExitCode,
+};
 
 const USAGE: &str = "usage: psp [OPTION]
   no option       show the test picture in a window
@@ -30,9 +36,21 @@ fn run() -> Result<(), Box<dyn Error>> {
         ["--capture", file] => Ok(fs::write(file, Window::open()?.capture(&rgb)?)?),
         ["--boot", boot_rom, nand, keys, steps] => {
             let mut machine = boot::load(boot_rom, nand, keys)?;
-            println!("{}", boot::run(&mut machine, steps.parse()?)?);
+            let result = boot::run(&mut machine, steps.parse()?);
+            show_debug_text(&machine.take_debug_text())?;
+            println!("{}", result?);
             Ok(())
         }
         _ => Err(USAGE.into()),
     }
+}
+
+/// The text helps most after a stop, so show it before the reason.
+fn show_debug_text(text: &[u8]) -> io::Result<()> {
+    if text.is_empty() {
+        return Ok(());
+    }
+    let mut output = io::stdout();
+    output.write_all(text)?;
+    writeln!(output)
 }

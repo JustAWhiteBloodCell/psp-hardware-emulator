@@ -6,6 +6,7 @@ use crate::{
     clock::Clock,
     clock_generator::ClockGenerator,
     cpu::{Cpu, Stop},
+    debug_uart::DebugUart,
     display_timer::DisplayTimer,
     fault::Fault,
     gpio::Gpio,
@@ -44,6 +45,7 @@ pub struct Machine {
     system_registers: Rc<RefCell<SystemRegisters>>,
     interrupt_controller: Rc<RefCell<InterruptController>>,
     scanout: Rc<RefCell<Scanout>>,
+    debug_uart: Rc<RefCell<DebugUart>>,
 }
 
 impl Machine {
@@ -54,6 +56,7 @@ impl Machine {
             system_registers: shared(SystemRegisters::new(CHIP_VERSION)),
             interrupt_controller: shared(InterruptController::default()),
             scanout: shared(Scanout::default()),
+            debug_uart: shared(DebugUart::default()),
         };
         machine.attach_devices(keys);
         nand::attach(nand, &mut machine.bus);
@@ -86,6 +89,8 @@ impl Machine {
             0x28,
             Box::new(DisplayTimer::new(lcd)),
         );
+        let debug_uart = Box::new(self.debug_uart.clone());
+        bus.attach(PhysAddr(0x1E4C_0000), 0x4C, debug_uart);
     }
 
     /// Runs one instruction, and then moves the time of all devices forward.
@@ -109,7 +114,7 @@ impl Machine {
 
     /// The bytes that the firmware sent to the debug UART after the last call.
     pub fn take_debug_text(&mut self) -> Vec<u8> {
-        Vec::new()
+        self.debug_uart.borrow_mut().take_output()
     }
 
     /// The picture as RGB bytes, or nothing if the scanout is off.
