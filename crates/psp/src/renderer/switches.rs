@@ -29,7 +29,6 @@ pub fn examine(state: &State) -> Result<(), Fault> {
             state.clear().is_some_and(|clear| clear.depth),
             "a clear of the depth",
         ),
-        (is_drawing && state.texture().is_some(), "textures"),
         (is_drawing && state.blend().is_some(), "blending"),
         (
             is_drawing && is_active(state.alpha_test()),

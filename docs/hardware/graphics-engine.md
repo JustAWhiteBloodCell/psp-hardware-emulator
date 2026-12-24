@@ -256,6 +256,34 @@ These facts are `documented` [5]. We examined only through mode.
 
 Bits 8, 9 and 10 of command `0xD3` select color, alpha and depth. Clear mode ignores the texture, the tests, blending, fog and the logic operation. Dithering and the write masks stay active. `documented` [5]
 
+### Texture filter
+
+`documented` [5]. These facts are for through mode, where the coordinates are in texels.
+
+- The GE uses 8 bits after the point of a coordinate. The nearest filter ignores them.
+- The linear filter mixes the four texels with the nearest centers. It uses 4 bits for the location between them, and it ignores the fraction of the result.
+- Level = log2(texels for one pixel) + bias. The GE uses the larger number of texels, from X to X and from Y to Y. The logarithm has 4 bits after the point, and between two powers of 2 it is linear.
+- With a constant level, only the bias counts.
+- If the level is more than 0, the GE uses the filter for a smaller picture. Bit 0 of command `0xC6` selects the linear filter for it.
+- With the clamp, a coordinate outside the texture becomes the first or the last texel. Without it, the texture repeats.
+- A line from the first to the second corner of a rectangle can go up on the screen. Then the texture is turned: U changes with Y, and V changes with X.
+
+### Texture effects
+
+`documented` [5]. C is the color of the vertices, T is the texel and E is the environment color. The GE ignores the fraction of a result, and a result of more than 255 becomes 255.
+
+| Effect | Color | Alpha |
+|---|---|---|
+| Modulate | (C + 1) × T / 256 | (C + 1) × T / 256 |
+| Decal | ((C + 1) × (255 - alpha of T) + (T + 1) × alpha of T) / 256 | C |
+| Blend | ((255 - T) × C + T × E + 255) / 256 | (C + 1) × T / 256 |
+| Replace | T | T |
+| Add | C + T | (C + 1) × T / 256 |
+
+- If the effect does not use alpha, alpha is C, and the color of decal is T.
+- The double color is the double of the value before the division.
+- Numbers 5 to 7 operate as add.
+
 ### Blending
 
 | Bits | Function in [5] and [6] | Function in [4] |

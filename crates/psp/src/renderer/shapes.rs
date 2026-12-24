@@ -10,7 +10,8 @@ use sdl3::gpu::{VertexAttribute, VertexBufferDescription, VertexElementFormat, V
 type Triangle = [Vertex; 3];
 
 const POSITION_SIZE: u32 = 8;
-const VERTEX_SIZE: u32 = POSITION_SIZE + 4;
+const TEXTURE_START: u32 = POSITION_SIZE + 4;
+const VERTEX_SIZE: u32 = TEXTURE_START + 8;
 
 /// All triangles of a strip or a fan have the direction of the first one.
 pub fn triangles(draw: &Draw<'_>, is_smooth: bool) -> Result<Vec<Triangle>, Fault> {
@@ -60,10 +61,19 @@ fn fan(vertices: &[Vertex]) -> Vec<Triangle> {
 }
 
 /// The second corner gives the color of all pixels.
+///
+/// If a line from the first to the second corner goes up on the screen, the texture is turned. Then
+/// U changes with Y, and V changes with X.
 fn rectangle(&[first, second]: &[Vertex; 2]) -> [Triangle; 2] {
-    let corner = |x: Vertex, y: Vertex| Vertex {
-        position: [x.position[0], y.position[1], second.position[2]],
-        ..second
+    let is_after = |axis: usize| first.position[axis] < second.position[axis];
+    let is_turned = is_after(0) != is_after(1);
+    let corner = |x: Vertex, y: Vertex| {
+        let (u, v) = if is_turned { (y, x) } else { (x, y) };
+        Vertex {
+            position: [x.position[0], y.position[1], second.position[2]],
+            texture: [u.texture[0], v.texture[1]],
+            ..second
+        }
     };
     let (top, bottom) = (corner(second, first), corner(first, second));
     [[corner(first, first), top, bottom], [bottom, top, second]]
@@ -75,7 +85,8 @@ pub fn bytes(triangles: &[Triangle]) -> Vec<u8> {
     vertices
         .flat_map(|vertex| {
             let [x, y, _] = vertex.position.map(f32::to_ne_bytes);
-            [x, y, vertex.color].into_iter().flatten()
+            let [u, v] = vertex.texture.map(f32::to_ne_bytes);
+            [x, y, vertex.color, u, v].into_iter().flatten()
         })
         .collect()
 }
@@ -87,7 +98,7 @@ pub fn vertex_buffer() -> VertexBufferDescription {
         .with_input_rate(VertexInputRate::Vertex)
 }
 
-pub fn vertex_attributes() -> [VertexAttribute; 2] {
+pub fn vertex_attributes() -> [VertexAttribute; 3] {
     [
         VertexAttribute::new()
             .with_location(0)
@@ -96,5 +107,9 @@ pub fn vertex_attributes() -> [VertexAttribute; 2] {
             .with_location(1)
             .with_format(VertexElementFormat::Ubyte4Norm)
             .with_offset(POSITION_SIZE),
+        VertexAttribute::new()
+            .with_location(2)
+            .with_format(VertexElementFormat::Float2)
+            .with_offset(TEXTURE_START),
     ]
 }

@@ -2,6 +2,7 @@
 
 mod error;
 mod pipeline;
+mod sampling;
 mod shapes;
 mod switches;
 pub mod target;
@@ -18,8 +19,12 @@ use psp_core::{
     },
     memory::Memory,
 };
+use sampling::Sampling;
 use sdl3::{
-    gpu::{BufferBinding, ColorTargetInfo, Device, LoadOp, RenderPass, StoreOp, Viewport},
+    gpu::{
+        BufferBinding, ColorTargetInfo, CommandBuffer, Device, LoadOp, RenderPass, Sampler,
+        SamplerCreateInfo, StoreOp, Viewport,
+    },
     rect::Rect,
 };
 use target::{Part, Target};
@@ -29,6 +34,7 @@ const VIEWPORT: f32 = 1024.0;
 
 pub struct GpuRenderer {
     device: Device,
+    sampler: Sampler,
     pipelines: Pipelines,
     /// The buffer that the GPU has now. The memory does not have its new pixels.
     target: Option<Target>,
@@ -37,6 +43,7 @@ pub struct GpuRenderer {
 impl GpuRenderer {
     pub fn new(device: Device) -> Result<Self, Error> {
         Ok(Self {
+            sampler: device.create_sampler(SamplerCreateInfo::new())?,
             pipelines: Pipelines::new(&device)?,
             device,
             target: None,
@@ -51,9 +58,11 @@ impl GpuRenderer {
     ) -> Result<(), Error> {
         switches::examine(state)?;
         let shapes = shapes::triangles(draw, state.has_smooth_shading())?;
+        let sampling = Sampling::read(&self.device, state, memory)?;
         let key = Key {
             writes: switches::writes(state)?,
             culling: switches::culling(draw.primitive, state),
+            is_textured: sampling.is_some(),
         };
         let Some(area) = switches::drawing_area(state)? else {
             return Ok(());
@@ -75,9 +84,13 @@ impl GpuRenderer {
         );
         let vertices = gpu::vertex_buffer(&self.device, &shapes::bytes(&shapes))?;
         let pipeline = self.pipelines.get(&self.device, key)?;
-        self.render(|device, pass| {
+        self.render(|command, pass| {
             pass.bind_graphics_pipeline(&pipeline);
-            device.set_viewport(pass, Viewport::new(0.0, 0.0, VIEWPORT, VIEWPORT, 0.0, 1.0));
+            if let Some(sampling) = &sampling {
+                sampling.bind(&self.sampler, command, pass);
+            }
+            self.device
+                .set_viewport(pass, Viewport::new(0.0, 0.0, VIEWPORT, VIEWPORT, 0.0, 1.0));
             pass.set_scissor(scissor);
             pass.bind_vertex_buffers(0, &[BufferBinding::new().with_buffer(&vertices)]);
             pass.draw_primitives(shapes.len() * 3, 1, 0, 0);
@@ -107,7 +120,7 @@ impl GpuRenderer {
     }
 
     /// Runs `record` in a render pass that keeps the present pixels.
-    fn render(&self, record: impl FnOnce(&Device, &RenderPass)) -> Result<(), Error> {
+    fn render(&self, record: impl FnOnce(&CommandBuffer, &RenderPass)) -> Result<(), Error> {
         let Some(target) = &self.target else {
             return Ok(());
         };
@@ -118,7 +131,7 @@ impl GpuRenderer {
         let command = self.device.acquire_command_buffer()?;
         match self.device.begin_render_pass(&command, &[color], None) {
             Ok(pass) => {
-                record(&self.device, &pass);
+                record(&command, &pass);
                 self.device.end_render_pass(pass);
                 Ok(command.submit()?)
             }

@@ -17,6 +17,7 @@ pub struct Key {
     /// Red, green, blue and alpha.
     pub writes: [bool; 4],
     pub culling: Option<Direction>,
+    pub is_textured: bool,
 }
 
 /// The direction of the corners on the screen.
@@ -28,17 +29,20 @@ pub enum Direction {
 
 pub struct Pipelines {
     vertex: Shader,
-    fragment: Shader,
+    color: Shader,
+    texture: Shader,
     made: HashMap<Key, GraphicsPipeline>,
 }
 
 impl Pipelines {
     pub fn new(device: &Device) -> Result<Self, Error> {
         let vertex = include_bytes!("../../shaders/shape.vert.spv");
-        let fragment = include_bytes!("../../shaders/shape.frag.spv");
+        let color = include_bytes!("../../shaders/shape.frag.spv");
+        let texture = include_bytes!("../../shaders/texture.frag.spv");
         Ok(Self {
-            vertex: shader(device, vertex, ShaderStage::Vertex)?,
-            fragment: shader(device, fragment, ShaderStage::Fragment)?,
+            vertex: shader(device, vertex, ShaderStage::Vertex, 0)?,
+            color: shader(device, color, ShaderStage::Fragment, 0)?,
+            texture: shader(device, texture, ShaderStage::Fragment, 1)?,
             made: HashMap::new(),
         })
     }
@@ -61,10 +65,15 @@ impl Pipelines {
                     .with_enable_color_write_mask(true)
                     .with_color_write_mask(components(key.writes)),
             );
+        let fragment = if key.is_textured {
+            &self.texture
+        } else {
+            &self.color
+        };
         let pipeline = device
             .create_graphics_pipeline()
             .with_vertex_shader(&self.vertex)
-            .with_fragment_shader(&self.fragment)
+            .with_fragment_shader(fragment)
             .with_primitive_type(PrimitiveType::TriangleList)
             .with_vertex_input_state(
                 VertexInputState::new()
@@ -84,11 +93,19 @@ impl Pipelines {
     }
 }
 
-fn shader(device: &Device, code: &[u8], stage: ShaderStage) -> Result<Shader, Error> {
+/// A shader with a texture also has one block of settings.
+fn shader(
+    device: &Device,
+    code: &[u8],
+    stage: ShaderStage,
+    textures: u32,
+) -> Result<Shader, Error> {
     let shader = device
         .create_shader()
         .with_code(ShaderFormat::SPIRV, code, stage)
         .with_entrypoint(c"main")
+        .with_samplers(textures)
+        .with_uniform_buffers(textures)
         .build()?;
     Ok(shader)
 }

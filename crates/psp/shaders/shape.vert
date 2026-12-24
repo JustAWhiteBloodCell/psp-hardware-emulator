@@ -6,8 +6,10 @@ const float HALF_VIEWPORT = 512.0;
 
 layout(location = 0) in vec2 in_position;
 layout(location = 1) in vec4 in_color;
+layout(location = 2) in vec2 in_texture;
 
 layout(location = 0) out vec4 out_color;
+layout(location = 1) out vec2 out_texture;
 
 // The Y axis of SDL points up, and the Y axis of the PSP points down.
 vec2 to_clip_space(vec2 pixels) {
@@ -17,4 +19,5 @@ vec2 to_clip_space(vec2 pixels) {
 void main() {
     gl_Position = vec4(to_clip_space(in_position), 0.0, 1.0);
     out_color = in_color;
+    out_texture = in_texture;
 }
