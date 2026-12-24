@@ -2,7 +2,7 @@
 
 The VFPU is coprocessor 2 of the Allegrex CPU. It calculates with vectors and matrices of single-precision numbers.
 
-We did not measure these facts on our console. The label `documented` [1] means that other persons recorded the result on a console. They do not give the model. The authors of [2] ran their tests on a PSP-3000, and some of them also on a PSP-1000.
+The label `verified` means that we measured the fact on our PSP-1001 with the [VFPU recorder](../../tools/vfpu_record/README.md). The other facts are from sources. The label `documented` [1] means that other persons recorded the result on a console. They do not give the model. The authors of [2] ran their tests on a PSP-3000, and some of them also on a PSP-1000.
 
 ## Registers
 
@@ -291,11 +291,11 @@ These instructions have only a form for single values. Other sizes stop the mach
 | Instruction | Function | Label |
 |---|---|---|
 | `vsbn` | Replaces the exponent of S. The new one is the low 8 bits of the integer T + 127 | `documented` [1] |
-| `vsbz` | Replaces the exponent of S with that of 1 | `documented` [2] |
+| `vsbz` | Replaces the exponent of S with that of 1, and removes the sign | `documented` [2], and `verified`: PSP-1001, VFPU recorder |
 | `vlgb` | The exponent of S as a number, for example 6 for 100 | `documented` [2] |
 | `vwbn` | Replaces the exponent of S with the 8 bits of the instruction, and moves the fraction | `documented` [2] |
 
-- `vsbn` keeps zero, infinity and NaN. `documented` [1] and [2] `vsbz` keeps zero and NaN. `documented` [2]
+- `vsbn` keeps zero, infinity and NaN. `documented` [1] and [2] `vsbz` keeps zero, denormals and NaN with their sign, and infinity gives 1. `verified`: PSP-1001, VFPU recorder
 - `vlgb` of zero, a denormal, infinity or a NaN stops the machine. We have no recorded result.
 - `vwbn` moves the significand, with its hidden bit, by the difference between the two exponents. It moves to the left if the old exponent is larger or equal, and to the right if not. The console uses only the low 4 bits of the difference. `documented` [2], and the results in [1] agree. If the old exponent is 0 or 255, the result is a bitwise OR of S and the new exponent. `documented` [1]
 
@@ -353,7 +353,7 @@ On a PSP-1000, `lvl.q` and `lvr.q` also change a register of the FPU. The low 5 
 
 ## Open questions
 
-Each question needs a test program on a console. The [VFPU recorder](../../tools/vfpu_record/README.md) can answer many of them. We have a recording from a PSP-1001 with the devkit version `0x06060010`. Its answers are not on this page yet.
+Each question needs a test program on a console. The [VFPU recorder](../../tools/vfpu_record/README.md) can answer many of them. We have a recording from a PSP-1001 with the devkit version `0x06060010`. It answered the questions that are not in this list.
 
 - What are the contents of the registers after a reset? Read them in the first instructions of an IPL.
 - Which bits of register 132 can a program write, and what is its function? Write `0xFFFFFFFF` and read it.

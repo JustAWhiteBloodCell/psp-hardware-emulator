@@ -51,7 +51,7 @@ impl Vfpu {
             if is_zero(number::flush(number)) || is_nan(number) {
                 return number;
             }
-            number & (SIGN | FRACTION) | number::ONE
+            number & FRACTION | number::ONE
         });
         Ok(())
     }

@@ -36,9 +36,15 @@ fn vsbn_keeps_zero_and_infinity() {
 
 #[test]
 fn vsbz_makes_a_number_from_1_to_2() {
-    assert_eq!(single(VSBZ, 0xC2C8_0000), 0xBFC8_0000);
+    assert_eq!(single(VSBZ, 0x42C8_0000), 0x3FC8_0000);
     assert_eq!(single(VSBZ, 0), 0);
     assert_eq!(single(VSBZ, NAN), NAN);
+}
+
+#[test]
+fn vsbz_removes_the_sign_of_a_normal_number() {
+    let results = [0x8080_0000, 0xBDF0_B427].map(|number| single(VSBZ, number));
+    assert_eq!(results, [ONE, 0x3FF0_B427]);
 }
 
 #[test]
