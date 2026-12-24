@@ -6,6 +6,8 @@ The firmware suite uses these six versions, in this sequence. Other versions are
 |---|---|---|
 | 1.50 | The first target. Its updater contains the IPL | `8c1510e901c0891cc761c546967540f7fd4a148144583e852fa9da218e505801` |
 | 1.00 | It is not a public release. Its updater has no IPL, so it needs a NAND dump | `1e1741559f867d102ccc8730520f917a1e0e0d7f197f5a7158af89170a9e6eec` |
+| 1.00 | The first target. It is not a public release. Its programs have log messages, but no symbol tables and no debug sections. Its updater has no IPL | `1e1741559f867d102ccc8730520f917a1e0e0d7f197f5a7158af89170a9e6eec` |
+| 1.50 | The first version after 1.00 that we have | `8c1510e901c0891cc761c546967540f7fd4a148144583e852fa9da218e505801` |
 | 2.71 | The last target before 3.x | `ff9e9ad487de79e0827e21f91d6f7deac2f648ffdc5476b2572c9092657876ee` |
 | 3.52 | The target for 3.x | `8cebe7978607e68300d1a42e63c80bde5c013da775f5d27f6b733de01185c8c6` |
 | 5.50 | The target for 5.x | `be3147e9b413099f952552a2610b67cc387a069492255ece01857d2410130094` |

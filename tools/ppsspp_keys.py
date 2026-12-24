@@ -8,6 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from fw_inventory import default_root
+from psp_crypto import aes_cbc
 
 ENGINE = "ext/libkirk/kirk_engine.c"
 DECRYPTER = "Core/ELF/PrxDecrypter.cpp"
@@ -46,24 +47,22 @@ def kirk_keys(source):
         yield f"kirk7-{slot:02x}", vault[slot * 16:][:16]
 
 
-def module_tables(source):
-    """Return the tables by name, and the tags that this tool does not convert."""
+def module_tables(source, keys):
     match = re.search(r"\bg_tagInfo\[\]\s*=\s*\{(.*?)\n\};", source, re.DOTALL)
     rows = ROW.findall(match[1]) if match else []
     if not rows:
         raise SourceError("the source has no g_tagInfo table")
-    tables, raw, seen = {}, [], set()
+    tables, seen = {}, set()
     for tag, array, slot, is_raw in rows:
-        tag = int(tag, 16)
+        tag, slot = int(tag, 16), int(slot, 16)
         if tag in seen:  # PPSSPP also uses the first row
             continue
         seen.add(tag)
-        if is_raw:
-            raw.append(tag)
-            continue
-        words = numbers(source, array, TABLE_WORDS)
-        tables[f"module-{tag:08x}-{int(slot, 16):02x}"] = struct.pack(f"<{TABLE_WORDS}I", *words)
-    return tables, raw
+        table = struct.pack(f"<{TABLE_WORDS}I", *numbers(source, array, TABLE_WORDS))
+        if is_raw:  # KIRK command 7 changes the raw form into the form that we use
+            table = aes_cbc(keys[f"kirk7-{slot:02x}"], table)
+        tables[f"module-{tag:08x}-{slot:02x}"] = table
+    return tables
 
 
 def main(argv):
@@ -72,8 +71,8 @@ def main(argv):
     args = parser.parse_args(argv)
     out = default_root() / "keys.txt"
     try:
-        tables, raw = module_tables((args.ppsspp / DECRYPTER).read_text())
-        keys = {**dict(kirk_keys((args.ppsspp / ENGINE).read_text())), **tables}
+        keys = dict(kirk_keys((args.ppsspp / ENGINE).read_text()))
+        keys |= module_tables((args.ppsspp / DECRYPTER).read_text(), keys)
         with out.open("x") as file:
             file.write("# Do not share this file. See firmware/README.md.\n")
             file.writelines(f"{name} = {key.hex()}\n" for name, key in keys.items())
@@ -81,8 +80,6 @@ def main(argv):
         print(f"ppsspp_keys: {error}", file=sys.stderr)
         return 1
     print(f"wrote {len(keys)} keys to {out}")
-    for tag in raw:
-        print(f"skipped tag {tag:#010x}: its table is in a different form")
     return 0
 
 

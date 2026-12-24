@@ -1,12 +1,14 @@
 """The cryptography that KIRK command 1 and command 7 use. It contains no keys."""
 import ctypes
 import ctypes.util
+import functools
 import hashlib
 
 NUMBER_SIZE = 21
 CURVE_SIZE = 7 * NUMBER_SIZE  # p, a, order, base point, public point
 
 
+@functools.cache
 def load_libcrypto():
     name = ctypes.util.find_library("crypto")
     if not name:

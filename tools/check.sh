@@ -17,5 +17,6 @@ else
 fi
 python3 tools/test_decrypt_psp.py
 python3 tools/test_ppsspp_keys.py
+python3 tools/test_psar.py
 echo "firmware suite: not run (opt-in, see docs/testing.md)"
 echo "check: ok"

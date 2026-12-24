@@ -36,4 +36,4 @@ If you have the source of PPSSPP, this command makes the file:
 python3 -I tools/ppsspp_keys.py PPSSPP_FOLDER
 ```
 
-The command does not write over an existing file. It shows the tags that it cannot convert. Do not share `keys.txt`.
+The command does not write over an existing file. Do not share `keys.txt`.

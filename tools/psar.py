@@ -1,14 +1,127 @@
 #!/usr/bin/env python3
 """List and extract the DATA.PSAR of updaters 1.00 and 1.50. See docs/formats/psar.md."""
+import argparse
+import re
+import struct
+import sys
+import zlib
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from decrypt_psp import MODULE_HEADER, ModuleError, decrypt_type_0, need, open_firmware
+from psp_crypto import aes_cbc
+
+FILE_HEADER = struct.Struct("<4s3I")
+ENTRY = struct.Struct("<I252s4I")
+MANGLED = slice(0x20, MODULE_HEADER)
+MANGLE_KEY = "kirk7-55"
+SAFE_NAME = re.compile(r"flash\d:(/[A-Za-z0-9_-][A-Za-z0-9_.-]*)+")
 
 
 class PsarError(Exception):
     pass
 
 
+class Reader:
+    """Decrypts one block after the other."""
+
+    def __init__(self, data, keys):
+        magic, self.version, size, _ = (
+            FILE_HEADER.unpack_from(data) if len(data) >= FILE_HEADER.size else (None,) * 4)
+        if magic != b"PSAR":
+            raise PsarError("this is not a PSAR archive")
+        if self.version not in (1, 2):
+            raise PsarError(f"version {self.version} is not supported")
+        self.at, self.end = FILE_HEADER.size, FILE_HEADER.size + size
+        if self.end > len(data):
+            raise PsarError("the archive is truncated")
+        self.data, self.keys = data, keys
+
+    def next_block(self):
+        header = self.data[self.at:self.at + MODULE_HEADER]
+        try:
+            if self.version == 2:
+                clear = aes_cbc(need(self.keys, MANGLE_KEY), header[MANGLED])
+                header = header[:MANGLED.start] + clear
+            size, = struct.unpack_from("<I", header, 0xB0)
+            body = self.at + MODULE_HEADER
+            end = body + size + -size % 16
+            plain = decrypt_type_0(header + self.data[body:end], self.keys)
+        except (ModuleError, ValueError, struct.error) as error:
+            raise PsarError(f"block at {self.at:#x}: {error}") from error
+        self.at = end
+        return plain
+
+
 def read_archive(data, keys):
-    return []
+    """Give the name and the contents of each file."""
+    reader = Reader(data, keys)
+    blocks, = struct.unpack_from("<I", reader.next_block(), 8)
+    if reader.version == 2:
+        reader.next_block()
+    count = 0
+    while reader.at < reader.end:
+        yield read_file(reader)
+        count += 1
+    if count != blocks - 1:
+        raise PsarError(f"the archive has {count} files, not {blocks - 1}")
+
+
+def read_file(reader):
+    entry = reader.next_block()
+    if len(entry) != ENTRY.size:
+        raise PsarError(f"the entry before {reader.at:#x} has an incorrect size")
+    _, name, _, packed_size, size, _ = ENTRY.unpack(entry)
+    name = name.split(b"\0")[0].decode("ascii", "replace")
+    start = reader.at
+    packed = reader.next_block()
+    try:
+        content = zlib.decompress(packed)
+    except zlib.error as error:
+        raise PsarError(f"{name}: {error}") from error
+    if reader.at - start != packed_size or len(content) != size:
+        raise PsarError(f"{name}: the sizes in the entry are incorrect")
+    return name, content
+
+
+def list_files(args):
+    for name, content in read_archive(args.file.read_bytes(), open_firmware()):
+        print(f"{len(content):>10} {name}")
+
+
+def extract(args):
+    keys = open_firmware(args.folder)
+    files = list(read_archive(args.file.read_bytes(), keys))
+    for name, _ in files:
+        if not SAFE_NAME.fullmatch(name):
+            raise PsarError(f"the name {name!r} is not safe")
+    args.folder.mkdir()
+    for name, content in files:
+        path = args.folder / name.replace(":", "")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("xb") as out:
+            out.write(content)
+    print(f"wrote {len(files)} files to {args.folder}")
 
 
 def main(argv):
-    return 3
+    top = argparse.ArgumentParser(description=__doc__)
+    commands = top.add_subparsers(required=True)
+    listing = commands.add_parser("list", help="show the files")
+    listing.set_defaults(run=list_files)
+    listing.add_argument("file", type=Path)
+    extraction = commands.add_parser("extract", help="write the files to a new folder")
+    extraction.set_defaults(run=extract)
+    extraction.add_argument("file", type=Path)
+    extraction.add_argument("folder", type=Path, help="a new folder in the firmware folder")
+    args = top.parse_args(argv)
+    try:
+        args.run(args)
+    except (PsarError, ModuleError, OSError) as error:
+        print(f"psar: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -103,6 +103,11 @@ def kirk_1(data, keys):
 def decrypt_module(module, keys):
     if module[:4] != b"~PSP":
         raise ModuleError("this is not a ~PSP module")
+    return decrypt_type_0(module, keys)
+
+
+def decrypt_type_0(module, keys):
+    """The blocks of a PSAR archive have the same format, but not the text ~PSP."""
     if len(module) < MODULE_HEADER:
         raise ModuleError("the file is too short for a module header")
     header = unwrap_kirk_header(module, keys)
@@ -115,16 +120,21 @@ def describe(program):
     return "gzip" if program[:2] == b"\x1f\x8b" else "unknown type"
 
 
+def open_firmware(out=None):
+    """Return the keys. If there is an output path, make sure that Git ignores it."""
+    root = default_root().resolve()
+    if out and not out.resolve().is_relative_to(root):
+        raise ModuleError(f"the output must be in {root}")
+    return read_keys((root / "keys.txt").read_text())
+
+
 def main(argv):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("module", type=Path)
     parser.add_argument("out", type=Path, help="a new file in the firmware folder")
     args = parser.parse_args(argv)
-    root = default_root().resolve()
     try:
-        if not args.out.resolve().is_relative_to(root):
-            raise ModuleError(f"the output must be in {root}")
-        keys = read_keys((root / "keys.txt").read_text())
+        keys = open_firmware(args.out)
         program = decrypt_module(args.module.read_bytes(), keys)
         with args.out.open("xb") as out:
             out.write(program)
