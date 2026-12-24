@@ -122,6 +122,8 @@ The module is `crates/psp-core/src/media_engine/`.
 - `0x1C200000` is also private, and it is 0 at the start. This is a `guess`. It has two fields, bits 0 to 8 and 16 to 24, because the program compares these fields. The clocks have no effect on the speed.
 - The reset of the VME is complete immediately. This is a `guess`.
 - `0x1CC00030`, `0x1CC00040` and `0x1CC00070` accept only the value of the start code. A read of them is a fault.
+- The [DMA of the VME](#dma-of-the-vme) accepts only the values from the start of the program. All other values are a fault. The address in the local RAM can be different, because each version of the program can have a different one.
+- A transfer ends immediately, and it copies nothing. The bits 9, 11 and 12 of the control register stay 0, and interrupt 5 stays active. This is a `guess`. Each transfer gives a warning, and the program `psp` shows it at the end of the run.
 - The graphics memory is a fault, because we do not know if the Media Engine can use it.
 - All other addresses go to the devices of the main CPU.
 - A fault of the Media Engine stops the machine.

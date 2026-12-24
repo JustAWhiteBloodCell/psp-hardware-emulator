@@ -78,7 +78,7 @@ fn each_transfer_of_the_start_ends_immediately_with_a_warning() {
         let warning = Warning::VmeTransfer { command: 0x21 };
         assert_eq!(chip.engine.take_warnings(), [warning], "{address:#x}");
     }
-    assert!(chip.engine.take_warnings().is_empty());
+    assert_eq!(chip.engine.take_warnings(), []);
 }
 
 #[test]
@@ -102,7 +102,7 @@ fn a_value_that_the_start_does_not_use_is_a_fault() {
         offset: 0x1C,
     };
     assert_eq!(chip.write(0x1C, 0), Err(unknown));
-    assert!(chip.engine.take_warnings().is_empty());
+    assert_eq!(chip.engine.take_warnings(), []);
 }
 
 #[test]

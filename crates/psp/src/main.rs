@@ -41,6 +41,9 @@ fn run() -> Result<(), Box<dyn Error>> {
             let mut machine = boot::load(boot_rom, nand, keys)?;
             let result = boot::run(&mut machine, steps);
             show_debug_text(&machine.take_debug_text())?;
+            for warning in machine.take_warnings() {
+                eprintln!("warning: {warning}");
+            }
             println!("{}", result?);
             Ok(())
         }

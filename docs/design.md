@@ -37,7 +37,7 @@ The module is `crates/psp-core/src/media_engine/`. [media-engine.md](hardware/me
 - **Interrupts.** A write of 1 to `0x1C100044` of `Bus` sets line 31 of the Media Engine. The same write in the view sets line 31 of the main CPU. The semaphore also needs to know which CPU writes.
 - **Faults.** A fault of the Media Engine stops the machine, and the message names the CPU.
 
-The VME, sound and video do not exist. An instruction or a DMA command for them stops the machine.
+The VME, sound and video do not exist. The nine DMA transfers at the start of the 1.50 program copy nothing and give a warning. All other uses stop the machine.
 
 **Speed.** While the Media Engine is stopped, it has no cost that we can measure: 5.40 to 5.58 s with it, and 5.55 to 5.70 s without it, for the first 74,414,993 steps of 1.50. We did not measure a decoder.
 

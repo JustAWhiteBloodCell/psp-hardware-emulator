@@ -29,6 +29,7 @@ use crate::{
     system_registers::SystemRegisters,
     system_timers::SystemTimers,
     uart::Uart,
+    warning::Warning,
 };
 use std::{cell::RefCell, rc::Rc};
 
@@ -150,6 +151,11 @@ impl Machine {
     /// The bytes that the firmware sent to the debug UART after the last call.
     pub fn take_debug_text(&mut self) -> Vec<u8> {
         self.debug_uart.borrow_mut().take_output()
+    }
+
+    /// The work that the emulator did not do after the last call.
+    pub fn take_warnings(&mut self) -> Vec<Warning> {
+        self.media_engine.take_warnings()
     }
 
     /// The picture as RGB bytes, or nothing if the scanout is off.
