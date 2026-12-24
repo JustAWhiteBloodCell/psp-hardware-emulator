@@ -69,7 +69,7 @@ fn the_registers_of_other_memory_are_faults() {
             device: DEVICE,
             offset,
         };
-        assert_eq!(block.registers.read(offset), Err(fault.clone()));
+        assert_eq!(block.registers.read(offset), Err(fault));
         assert_eq!(block.write(offset, 0), Err(fault));
     }
 }

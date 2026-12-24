@@ -18,6 +18,7 @@ use crate::{
     lcd_controller::LcdController,
     memory::{BOOT_ROM_SIZE, Memory},
     memory_controller::MemoryController,
+    memory_protection::MemoryProtection,
     nand::{self, NandImage},
     scanout::Scanout,
     syscon::{self, Syscon},
@@ -66,6 +67,8 @@ impl Machine {
 
     fn attach_devices(&mut self, keys: Keys) {
         let bus = &mut self.bus;
+        let protection = Box::new(MemoryProtection::default());
+        bus.attach(PhysAddr(0x1C00_0000), 0x48, protection);
         let registers = Box::new(self.system_registers.clone());
         bus.attach(PhysAddr(0x1C10_0000), 0x100, registers);
         let interrupts = Box::new(self.interrupt_controller.clone());

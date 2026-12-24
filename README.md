@@ -19,6 +19,7 @@ The project is new. It has a CPU and the first devices. It runs the first part o
 - [docs/hardware/gpio.md](docs/hardware/gpio.md): the general pins
 - [docs/hardware/syscon.md](docs/hardware/syscon.md): the system controller and its serial port
 - [docs/hardware/memory-controller.md](docs/hardware/memory-controller.md): how the main memory starts
+- [docs/hardware/memory-protection.md](docs/hardware/memory-protection.md): the access permissions for memory and devices
 - [docs/hardware/uart.md](docs/hardware/uart.md): the serial port for debug text
 - [docs/hardware/i2c.md](docs/hardware/i2c.md): the I2C port and the clock generator
 - [docs/hardware/graphics-memory.md](docs/hardware/graphics-memory.md): how the graphics memory starts

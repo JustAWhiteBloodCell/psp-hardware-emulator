@@ -21,6 +21,7 @@ pub mod lcd_controller;
 pub mod machine;
 pub mod memory;
 pub mod memory_controller;
+pub mod memory_protection;
 pub mod nand;
 mod raster;
 mod rate;
