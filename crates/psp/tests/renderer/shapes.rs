@@ -108,7 +108,7 @@ fn a_strip_and_a_fan_make_a_square() {
     });
 }
 
-/// The tolerance is 1, because the host can round a color between two vertices up or down.
+/// The GE drops the fraction of a color.
 #[test]
 fn smooth_shading_mixes_the_colors_of_the_corners() {
     software_gpu::run(
@@ -118,13 +118,9 @@ fn smooth_shading_mixes_the_colors_of_the_corners() {
             let corners = [(0, 0, 0), (16, 0, 0xFF), (0, 16, 0xFF00)];
             bench.draw(&[SMOOTH], TRIANGLES, &corners).unwrap();
             for (x, y) in [(0, 0), (3, 1), (7, 7), (14, 0), (0, 14)] {
-                let expected = [x, y].map(|side| (f32::from(side as u8) + 0.5) * 255.0 / 16.0);
-                let pixel = bench.pixel(x, y).to_le_bytes();
-                for (color, expected) in pixel.into_iter().zip(expected) {
-                    let difference = (f32::from(color) - expected).abs();
-                    assert!(difference <= 1.0, "({x}, {y}): {color} is not {expected}");
-                }
-                assert_eq!(pixel[2..], [0, 0x40]);
+                let expected = [x, y].map(|side| (2 * side + 1) * 255 / 32);
+                let color = expected[0] | expected[1] << 8;
+                assert_eq!(bench.pixel(x, y), drawn(color), "({x}, {y})");
             }
         },
     );

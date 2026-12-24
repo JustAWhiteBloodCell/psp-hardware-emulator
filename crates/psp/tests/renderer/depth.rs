@@ -126,23 +126,20 @@ fn a_draw_can_change_only_the_depth() {
     });
 }
 
-/// The tolerance is 1, because the host can round the depth between two vertices up or down.
+/// The GE drops the fraction of the depth.
 #[test]
 fn a_triangle_has_the_depth_between_its_corners() {
     software_gpu::run(
         "depth::a_triangle_has_the_depth_between_its_corners",
         |device| {
             let mut bench = bench(device);
-            let corners = [((0, 0, 0), 0), ((16, 0, 0), 16000), ((0, 16, 0), 48000)];
+            let corners = [((0, 0, 0), 0), ((16, 0, 0), 16010), ((0, 16, 0), 48010)];
             let commands = [TEST_ON, COMPARISON | ALWAYS, SMOOTH];
             bench.draw_deep(&commands, TRIANGLES, &corners).unwrap();
             for (x, y) in [(0, 0), (5, 2), (7, 7), (14, 0), (0, 14)] {
-                let expected = (2 * x + 1) * 500 + (2 * y + 1) * 1500;
+                let expected = ((2 * x + 1) * 16010 + (2 * y + 1) * 48010) / 32;
                 let found = u32::from(depth(&bench, y * SIDE + x));
-                assert!(
-                    found.abs_diff(expected) <= 1,
-                    "({x}, {y}): {found}, not {expected}"
-                );
+                assert_eq!(found, expected, "({x}, {y})");
             }
             assert_eq!(depth(&bench, 15 * SIDE + 15), OLD_DEPTH);
         },

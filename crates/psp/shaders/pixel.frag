@@ -6,6 +6,12 @@ ivec4 to_integers(vec4 color) {
     return ivec4(round(color * 255.0));
 }
 
+// The GE drops the fraction of a color between the vertices. The small part keeps a color without
+// a fraction.
+ivec4 drop_fractions(vec4 color) {
+    return ivec4(floor(color * 255.0 + 1.0 / 64.0));
+}
+
 #include "rules.glsl"
 #include "texture.glsl"
 #include "pixel_tests.glsl"
@@ -43,7 +49,7 @@ void main() {
     if (!is_in_depth_range()) {
         discard;
     }
-    ivec4 color = apply_texture(to_integers(in_color), to_texels(in_texture));
+    ivec4 color = apply_texture(drop_fractions(in_color), to_texels(in_texture));
     if (!passes_alpha_test(color.a) || !passes_color_test(color.rgb)) {
         discard;
     }

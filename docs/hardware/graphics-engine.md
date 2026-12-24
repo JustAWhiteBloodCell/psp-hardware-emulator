@@ -462,6 +462,7 @@ These facts are `documented` [5]. We examined only through mode.
 - The GE draws a pixel if its center is in the shape. Thus the right and bottom sides of a rectangle are not in it. For a triangle, a center on the left or top side is in the shape. A rectangle with a transformation also contains a center that is 1/16 pixel to the left of its left side. `documented` [16]
 - The drawing area starts at the scissor start. It ends at the smaller value of the scissor end and the region end, for X and for Y. The end is the last pixel in the area.
 - Without smooth shading, a triangle has the color of its last vertex.
+- In a triangle, a pixel has the color and the depth of its center. The GE drops the fractions. It calculates the change for each 1/16 pixel with 14 bits after the point, and we use the numbers of the host. `documented` [17]
 - A rectangle has the color and the depth of its second corner, also with smooth shading.
 - Culling order 0 does not draw the triangles that are clockwise on the screen. Order 1 does not draw the other ones. [6] agrees with this.
 - All triangles of a strip or a fan have the direction of the first one.
@@ -764,3 +765,4 @@ That programs do not do this is a `guess`. Firmware 1.50 gives the same pictures
 14. PPSSPP, the change for the [sums of the matrices](https://github.com/hrydgard/ppsspp/commit/913777f948be1ffb5e1490482bfd910e45c48b49) of 2026-09-30
 15. PPSSPP, the change for the [precision of the depth](https://github.com/hrydgard/ppsspp/commit/64fce1bb3fda82bf7c15c220e889856a56d7371e) of 2026-09-30
 16. PPSSPP, the change for [X, Y and the center of a pixel](https://github.com/hrydgard/ppsspp/commit/3bf25586bd43f8b7bd5e30ef7ace85413cbcca37) of 2026-09-30
+17. PPSSPP, the changes for the [depth](https://github.com/hrydgard/ppsspp/commit/df8f1663dd904d37172564033a32eeedeed3e2eb) and the [colors](https://github.com/hrydgard/ppsspp/commit/0f2b5613fbfff1f0305a8483afa8515baf0aefdd) in a triangle of 2026-09-30
