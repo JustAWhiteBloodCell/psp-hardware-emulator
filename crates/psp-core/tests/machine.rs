@@ -65,11 +65,14 @@ fn each_device_has_its_address() {
         0x1C50_0004, // system timers
         0x1C60_0000, // clock
         0x1C80_0100, // scanout
+        0x1D00_0020, // memory controller
         0x1D10_1004, // NAND
         0x1D50_0010, // graphics memory
         0x1DE0_001C, // KIRK
         0x1E14_0000, // LCD controller
+        0x1E20_0000, // I2C
         0x1E24_0004, // GPIO
+        0x1E58_000C, // syscon port
         0x1FF0_0000, // NAND buffer
     ];
     for at in registers {
