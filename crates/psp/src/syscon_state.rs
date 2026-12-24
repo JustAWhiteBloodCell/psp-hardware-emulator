@@ -1,7 +1,10 @@
 //! Keeps the clock and the memory of syscon in a file. See docs/formats/syscon-state.md
 
-use crate::kept_file::{Format, KeptFile, Result, take};
-use psp_core::syscon::KeptState;
+use crate::kept_file::{Format, KeptFile, Result};
+use psp_core::{
+    saved_state::{Section, StateError},
+    syscon::KeptState,
+};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 const FORMAT: Format = Format {
@@ -23,7 +26,6 @@ pub struct LastRun {
 
 impl SysconState {
     pub fn open(file: &str) -> Result<Self> {
-        let decode = |data: &[u8]| decode(data).ok_or("the state is damaged".into());
         let (file, last_run) = KeptFile::open(file, FORMAT, decode)?;
         Ok(Self { file, last_run })
     }
@@ -38,8 +40,13 @@ impl SysconState {
         let time = now
             .duration_since(UNIX_EPOCH)
             .map_err(|_| "the syscon state is not saved: the time of the host is before 1970")?;
-        let time = (time.as_micros() as u64).to_le_bytes();
-        self.file.save(&[&state.to_bytes()[..], &time].concat())
+        let mut section = Section::save(FORMAT.data);
+        transfer(
+            &mut section,
+            &mut state.clone(),
+            &mut (time.as_micros() as u64),
+        )?;
+        self.file.save(&section.into_bytes())
     }
 }
 
@@ -52,9 +59,23 @@ impl LastRun {
     }
 }
 
-fn decode(mut data: &[u8]) -> Option<LastRun> {
-    let state = KeptState::from_bytes(&take(&mut data)?)?;
-    let time = Duration::from_micros(u64::from_le_bytes(take(&mut data)?));
-    let end = UNIX_EPOCH.checked_add(time)?;
-    data.is_empty().then_some(LastRun { state, end })
+fn decode(data: &[u8]) -> Result<LastRun> {
+    let mut section = Section::load(FORMAT.data, data);
+    let (mut state, mut time) = Default::default();
+    transfer(&mut section, &mut state, &mut time)?;
+    section.end()?;
+    let end = UNIX_EPOCH
+        .checked_add(Duration::from_micros(time))
+        .ok_or("the time of the host is too large")?;
+    Ok(LastRun { state, end })
+}
+
+/// Saves or loads the data. `time` is in microseconds.
+fn transfer(
+    section: &mut Section<'_>,
+    state: &mut KeptState,
+    time: &mut u64,
+) -> std::result::Result<(), StateError> {
+    section.value(state)?;
+    section.value(time)
 }

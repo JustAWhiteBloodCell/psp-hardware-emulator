@@ -1,6 +1,6 @@
 # Syscon state
 
-This file keeps the data that [syscon](../hardware/syscon.md) of a real console keeps while the console is off: the clock, the alarm and the 32 bytes of the scratchpad. The format is our own. The code is `crates/psp/src/syscon_state.rs`, and `KeptState` in `psp-core`.
+This file keeps the data that [syscon](../hardware/syscon.md) of a real console keeps while the console is off: the clock, the alarm and the 32 bytes of the scratchpad. The format is our own. The code is `crates/psp/src/syscon_state.rs`, and `KeptState` in `psp-core`. `KeptState` uses the functions of the [saved state](saved-state.md#values) for its values.
 
 **Do not commit the file.** It has the date that the user set. Put it in `firmware/nand/`, for example as `NAME.syscon`. Git ignores this folder, and `tools/guard.sh` finds the file by its first bytes.
 

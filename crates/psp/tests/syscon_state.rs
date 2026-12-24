@@ -1,5 +1,5 @@
 use psp::syscon_state::SysconState;
-use psp_core::syscon::KeptState;
+use psp_core::{saved_state::Section, syscon::KeptState};
 use std::{
     env, fs,
     path::PathBuf,
@@ -27,7 +27,11 @@ impl Drop for TestFile {
 }
 
 fn state(byte: u8) -> KeptState {
-    KeptState::from_bytes(&[byte; KeptState::SIZE]).unwrap()
+    let mut state = KeptState::default();
+    Section::load("test", &[byte; 44])
+        .value(&mut state)
+        .unwrap();
+    state
 }
 
 #[test]

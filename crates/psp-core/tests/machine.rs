@@ -14,6 +14,7 @@ use psp_core::{
     memory::Memory,
     nand::{IMAGE_SIZE, NandImage},
     processor::Processor,
+    saved_state::Section,
     screen::{HEIGHT, WIDTH},
     syscon::KeptState,
 };
@@ -381,20 +382,26 @@ fn syscon_gets_the_buttons_of_the_machine() {
     assert_eq!(syscon_answer(&mut machine), [0x0007, 0x82BF]);
 }
 
+/// The part of the present half second. See docs/formats/syscon-state.md
+fn cycles(mut state: KeptState) -> [u8; 4] {
+    let mut section = Section::save("syscon");
+    section.value(&mut state).unwrap();
+    section.into_bytes()[4..8].try_into().unwrap()
+}
+
 /// The bus has cycles that the devices did not get yet.
 #[test]
 fn the_kept_state_of_syscon_has_each_cycle() {
     let mut machine = machine(&[]);
     machine.check_events(false);
     run(&mut machine, 1000);
-    let bytes = machine.syscon_state().to_bytes();
-    assert_eq!(bytes[4..8], 1000_u32.to_le_bytes());
+    let kept = machine.syscon_state();
+    assert_eq!(cycles(kept.clone()), 1000_u32.to_le_bytes());
 
     let mut next = self::machine(&[]);
-    next.set_syscon_state(&KeptState::from_bytes(&bytes).unwrap());
+    next.set_syscon_state(&kept);
     run(&mut next, 10);
-    let bytes = next.syscon_state().to_bytes();
-    assert_eq!(bytes[4..8], 1010_u32.to_le_bytes());
+    assert_eq!(cycles(next.syscon_state()), 1010_u32.to_le_bytes());
 }
 
 #[test]

@@ -7,7 +7,7 @@ use crate::warning::{Warning, Warnings};
 
 /// 222 MHz. See docs/hardware/timers.md#emulation
 pub(super) const CYCLES_PER_HALF_SECOND: u32 = 111_000_000;
-const NO_ALARM: u32 = u32::MAX;
+pub(super) const NO_ALARM: u32 = u32::MAX;
 
 pub(super) struct Clock {
     half_seconds: u32,

@@ -6,6 +6,7 @@ use psp_core::{
     fault::Fault,
     gpio::Gpio,
     memory::Memory,
+    saved_state::{Section, StateError},
     syscon::{self, KeptState, Port, Syscon},
     warning::Warning,
 };
@@ -455,6 +456,20 @@ fn a_new_clock_value_continues_from_there() {
     assert_eq!(machine.exchange(&[0x09, 2]), next);
 }
 
+fn save(mut state: KeptState) -> Vec<u8> {
+    let mut section = Section::save("syscon");
+    section.value(&mut state).unwrap();
+    section.into_bytes()
+}
+
+fn load(bytes: &[u8]) -> Result<KeptState, StateError> {
+    let mut state = KeptState::default();
+    let mut section = Section::load("syscon", bytes);
+    section.value(&mut state)?;
+    section.end()?;
+    Ok(state)
+}
+
 /// See docs/formats/syscon-state.md
 #[test]
 fn a_different_console_continues_from_the_kept_state() {
@@ -465,9 +480,9 @@ fn a_different_console_continues_from_the_kept_state() {
     first.0.advance(HALF_SECOND - 1);
     first.exchange(&[0x09, 2]);
 
-    let bytes = first.1.borrow().kept_state().to_bytes();
+    let bytes = save(first.1.borrow().kept_state());
     let mut second = Machine::new();
-    let state = KeptState::from_bytes(&bytes).unwrap();
+    let state = load(&bytes).unwrap();
     second.1.borrow_mut().restore(&state);
     assert_eq!(second.exchange(&[0x09, 2]), answer(&[7, 0, 0, 0]));
     assert_eq!(second.exchange(&[0x0A, 2]), answer(&[9, 0, 0, 0]));
@@ -479,10 +494,10 @@ fn a_different_console_continues_from_the_kept_state() {
 #[test]
 fn the_kept_clock_can_move_while_the_console_is_off() {
     let state = |half_seconds: u32, cycles: u32| {
-        let mut bytes = [0xFF; KeptState::SIZE];
+        let mut bytes = [0xFF; 44];
         bytes[..4].copy_from_slice(&half_seconds.to_le_bytes());
         bytes[4..8].copy_from_slice(&cycles.to_le_bytes());
-        KeptState::from_bytes(&bytes).unwrap()
+        load(&bytes).unwrap()
     };
     let last = HALF_SECOND - 222;
     for (before, micros, after) in [
@@ -500,12 +515,13 @@ fn the_kept_clock_can_move_while_the_console_is_off() {
 #[test]
 fn a_kept_state_has_less_than_a_full_half_second() {
     let state = |cycles: u32| {
-        let mut bytes = [0; KeptState::SIZE];
+        let mut bytes = [0; 44];
         bytes[4..8].copy_from_slice(&cycles.to_le_bytes());
-        KeptState::from_bytes(&bytes).map(|state| state.to_bytes() == bytes)
+        load(&bytes).map(|state| save(state) == bytes)
     };
-    assert_eq!(state(HALF_SECOND - 1), Some(true));
-    assert_eq!(state(HALF_SECOND), None);
+    assert_eq!(state(HALF_SECOND - 1), Ok(true));
+    let error = state(HALF_SECOND).unwrap_err();
+    assert!(error.to_string().contains("a part of a half second"));
 }
 
 #[test]

@@ -411,7 +411,7 @@ fn boot_continues_the_clock_of_the_last_run() {
 fn run_after(name: &str, end: SystemTime, options: &[&str]) -> (u32, String) {
     let file = env::temp_dir().join(format!("psp-{name}-{}", std::process::id()));
     let path = file.to_str().unwrap();
-    let state = KeptState::from_bytes(&[0; KeptState::SIZE]).unwrap();
+    let state = KeptState::default();
     SysconState::open(path).unwrap().save(&state, end).unwrap();
     let options = [&["--syscon-state", path], options].concat();
     let output = boot_with(name, &[0x1000_FFFF, 0], "20", &options);
