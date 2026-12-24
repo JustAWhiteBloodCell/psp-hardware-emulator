@@ -22,6 +22,20 @@ The block starts at `0x1C800100`. We have only one source for it.
 | `0x1C80010C` | Stride | R/W | Pixels from one line to the next. The driver permits only multiples of 64 | `documented` [2] |
 | `0x1C800110` | Configuration | R/W | Bit 0 starts the scanout. Bit 1 is unknown, and the driver sets it at the start | `documented` [2] |
 
+### Color conversion
+
+The block starts at `0x1C800150`. It is a different part of DMACplus, and it changes the pictures of the video decoder to RGB. The driver calls it AVC. All facts are `inferred` from `dmacplus.prx` 1.50. The use for the video colors is a `guess` from the name and the matrix.
+
+| Address | Name | Access | Function |
+|---|---|---|---|
+| `0x1C800150` to `0x1C800158` | Matrix | R/W | Each register has three numbers of 10 bits, at bits 0, 10 and 20 |
+| `0x1C80015C` | Unknown | R/W | A number in bits 0 to 7, and one switch in bit 8 |
+| `0x1C800160` | Control | R/W | Bit 0 is probably the start. The driver writes 0 to stop |
+
+The driver reads the first four registers at its start, and writes them again after a suspend.
+
+The module is `crates/psp-core/src/color_conversion.rs`. The registers keep their values, and they are 0 at the start, which is a `guess`. A conversion is not emulated, so a control value that is not 0 is a fault.
+
 ### LCD controller
 
 The block starts at `0x1E140000`.

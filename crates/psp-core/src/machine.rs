@@ -5,6 +5,7 @@ use crate::{
     bus::Bus,
     clock::Clock,
     clock_generator::ClockGenerator,
+    color_conversion::ColorConversion,
     cpu::{Cpu, Stop},
     debug_uart::DebugUart,
     display_timer::DisplayTimer,
@@ -79,6 +80,8 @@ impl Machine {
         bus.attach(PhysAddr(0x1C60_0000), 0x14, Box::new(Clock::default()));
         let scanout = Box::new(self.scanout.clone());
         bus.attach(PhysAddr(0x1C80_0100), 0x14, scanout);
+        let conversion = Box::new(ColorConversion::default());
+        bus.attach(PhysAddr(0x1C80_0150), 0x14, conversion);
         let graphics_engine = Box::new(GraphicsEngine::default());
         bus.attach(PhysAddr(0x1D40_0000), 0x1000, graphics_engine);
         bus.attach(
