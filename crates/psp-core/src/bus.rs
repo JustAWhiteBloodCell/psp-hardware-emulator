@@ -11,6 +11,8 @@ struct Slot {
     base: u32,
     size: u32,
     device: Box<dyn Device>,
+    /// The interrupt lines after the last access or event.
+    lines: u64,
 }
 
 impl Slot {
@@ -20,10 +22,21 @@ impl Slot {
     }
 }
 
-/// Sends each access to memory or to a device.
+/// The devices get their cycles at least after this number.
+const LONGEST_WAIT: u32 = 1 << 24;
+
+/// Sends each access to memory or to a device. The devices get their cycles only before an
+/// access or at an event. See docs/design.md#events
 pub struct Bus {
     pub memory: Memory,
     slots: Vec<Slot>,
+    /// The interrupt lines of all devices.
+    lines: u64,
+    /// The cycles that the devices did not get yet.
+    pending: u32,
+    /// The cycles until time can change `lines`.
+    until_event: u32,
+    checks_events: bool,
 }
 
 impl Bus {
@@ -31,6 +44,10 @@ impl Bus {
         Self {
             memory,
             slots: Vec::new(),
+            lines: 0,
+            pending: 0,
+            until_event: LONGEST_WAIT,
+            checks_events: cfg!(debug_assertions),
         }
     }
 
@@ -41,11 +58,14 @@ impl Bus {
             self.slots.iter().all(is_free) && !self.memory.overlaps(base.0, end),
             "the device at {base} overlaps a different one or memory"
         );
+        self.catch_up();
         self.slots.push(Slot {
             base: base.0,
             size,
             device,
+            lines: 0,
         });
+        self.find_next_event();
     }
 
     /// Tells if memory or a device is at this address.
@@ -53,11 +73,18 @@ impl Bus {
         self.memory.contains(at) || self.slots.iter().any(|slot| slot.contains(at))
     }
 
+    /// Gives each cycle to the devices immediately, and finds a device that forgets an event.
+    /// This is slow. A debug build does it from the start.
+    pub fn check_events(&mut self, is_on: bool) {
+        self.checks_events = is_on;
+    }
+
     /// The active interrupt lines of all devices.
     pub fn interrupts(&self) -> u64 {
-        self.slots
-            .iter()
-            .fold(0, |lines, slot| lines | slot.device.interrupts())
+        if self.checks_events {
+            self.slots.iter().for_each(check_lines);
+        }
+        self.lines
     }
 
     /// The warnings of all devices.
@@ -69,23 +96,73 @@ impl Bus {
     }
 
     pub fn advance(&mut self, cycles: u32) {
+        if cycles < self.until_event {
+            self.until_event -= cycles;
+            self.pending += cycles;
+            if self.checks_events {
+                self.catch_up();
+            }
+        } else {
+            self.catch_up();
+            self.move_devices(cycles);
+            self.find_next_event();
+        }
+    }
+
+    /// Gives the devices the cycles that they did not get yet.
+    fn catch_up(&mut self) {
+        let cycles = std::mem::take(&mut self.pending);
+        if cycles != 0 {
+            self.move_devices(cycles);
+        }
+    }
+
+    fn move_devices(&mut self, cycles: u32) {
         for slot in &mut self.slots {
             slot.device.advance(cycles);
         }
     }
 
-    fn read_narrow(&mut self, at: PhysAddr, width: Narrow) -> Result<u32, Fault> {
+    fn find_next_event(&mut self) {
+        self.lines = 0;
+        let mut until_event = u64::from(LONGEST_WAIT);
+        for slot in &mut self.slots {
+            slot.lines = slot.device.interrupts();
+            self.lines |= slot.lines;
+            if let Some(cycles) = slot.device.cycles_to_event() {
+                until_event = until_event.min(cycles);
+            }
+        }
+        self.until_event = until_event as u32;
+    }
+
+    /// An access can change the lines and the next event of each device, not only of its own.
+    fn use_device<T>(
+        &mut self,
+        at: PhysAddr,
+        access: impl FnOnce(&mut dyn Device, u32, &mut Memory) -> Result<T, Fault>,
+    ) -> Result<T, Fault> {
+        self.catch_up();
         let slot = find(&mut self.slots, at)?;
-        slot.device
-            .read_narrow(at.0 - slot.base, width)
-            .unwrap_or(Err(Fault::Width(at)))
+        let result = access(&mut *slot.device, at.0 - slot.base, &mut self.memory);
+        self.find_next_event();
+        result
+    }
+
+    fn read_narrow(&mut self, at: PhysAddr, width: Narrow) -> Result<u32, Fault> {
+        self.use_device(at, |device, offset, _| {
+            device
+                .read_narrow(offset, width)
+                .unwrap_or(Err(Fault::Width(at)))
+        })
     }
 
     fn write_narrow(&mut self, at: PhysAddr, width: Narrow, value: u32) -> Result<(), Fault> {
-        let slot = find(&mut self.slots, at)?;
-        slot.device
-            .write_narrow(at.0 - slot.base, width, value, &mut self.memory)
-            .unwrap_or(Err(Fault::Width(at)))
+        self.use_device(at, |device, offset, memory| {
+            device
+                .write_narrow(offset, width, value, memory)
+                .unwrap_or(Err(Fault::Width(at)))
+        })
     }
 }
 
@@ -111,8 +188,7 @@ impl Access for Bus {
         if self.memory.contains(at) {
             return self.memory.read(at).map(u32::from_le_bytes);
         }
-        let slot = find(&mut self.slots, at)?;
-        slot.device.read(at.0 - slot.base)
+        self.use_device(at, |device, offset, _| device.read(offset))
     }
 
     fn write8(&mut self, at: PhysAddr, value: u8) -> Result<(), Fault> {
@@ -135,9 +211,18 @@ impl Access for Bus {
         if self.memory.contains(at) {
             return self.memory.write(at, value.to_le_bytes());
         }
-        let slot = find(&mut self.slots, at)?;
-        slot.device.write(at.0 - slot.base, value, &mut self.memory)
+        self.use_device(at, |device, offset, memory| {
+            device.write(offset, value, memory)
+        })
     }
+}
+
+fn check_lines(slot: &Slot) {
+    assert!(
+        slot.device.interrupts() == slot.lines,
+        "{} changed its interrupt lines, but it did not give this event to the bus",
+        slot.device.name()
+    );
 }
 
 fn find(slots: &mut [Slot], at: PhysAddr) -> Result<&mut Slot, Fault> {

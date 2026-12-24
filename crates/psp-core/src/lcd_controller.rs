@@ -91,6 +91,16 @@ impl Device for LcdController {
         }
     }
 
+    /// The line can change only when a line of the picture starts.
+    fn cycles_to_event(&self) -> Option<u64> {
+        if !self.is_on() {
+            return None;
+        }
+        let (horizontal, vertical) = (self.period(HORIZONTAL), self.period(VERTICAL));
+        let pixels = self.raster.pixels_to_next_line(&horizontal, &vertical)?;
+        self.pixel_clock.cpu_cycles_until(pixels)
+    }
+
     fn advance(&mut self, cycles: u32) {
         if self.is_on() {
             let pixels = self.pixel_clock.cycles(cycles);

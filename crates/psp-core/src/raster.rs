@@ -30,6 +30,18 @@ pub struct Raster {
 }
 
 impl Raster {
+    /// The pixels until the position goes to a different line. A raster with no size does
+    /// not move. If a program made the picture smaller than the position, it moves at once.
+    pub fn pixels_to_next_line(&self, horizontal: &Period, vertical: &Period) -> Option<u64> {
+        if horizontal.total() == 0 || vertical.total() == 0 {
+            return None;
+        }
+        if u64::from(self.y) >= vertical.total() {
+            return Some(0);
+        }
+        Some(horizontal.total().saturating_sub(u64::from(self.x)))
+    }
+
     pub fn advance(&mut self, pixels: u64, horizontal: &Period, vertical: &Period) {
         if horizontal.total() == 0 || vertical.total() == 0 {
             return;

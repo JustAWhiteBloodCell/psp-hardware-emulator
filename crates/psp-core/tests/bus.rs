@@ -211,3 +211,170 @@ fn two_devices_cannot_share_an_address() {
 fn a_device_cannot_be_on_top_of_memory() {
     bus().attach(PhysAddr(RAM.0 - 4), 8, Box::new(Clock(0)));
 }
+
+/// Line 5 becomes active when the count in register 0 is 0. Each access can have a width.
+struct Alarm {
+    remaining: u32,
+    /// How many times the bus gave cycles to this device.
+    calls: u32,
+    has_event: bool,
+}
+
+const ALARM: PhysAddr = PhysAddr(0x1000_0000);
+const ALARM_LINE: u64 = 1 << 5;
+
+impl Alarm {
+    fn new(remaining: u32) -> Self {
+        Self {
+            remaining,
+            calls: 0,
+            has_event: true,
+        }
+    }
+}
+
+impl Device for Alarm {
+    fn read(&mut self, _: u32) -> Result<u32, Fault> {
+        Ok(self.remaining)
+    }
+
+    fn write(&mut self, _: u32, value: u32, _: &mut Memory) -> Result<(), Fault> {
+        self.remaining = value;
+        Ok(())
+    }
+
+    fn read_narrow(&mut self, offset: u32, _: Narrow) -> Option<Result<u32, Fault>> {
+        Some(self.read(offset))
+    }
+
+    fn write_narrow(
+        &mut self,
+        _: u32,
+        _: Narrow,
+        value: u32,
+        _: &mut Memory,
+    ) -> Option<Result<(), Fault>> {
+        self.remaining -= value;
+        Some(Ok(()))
+    }
+
+    fn interrupts(&self) -> u64 {
+        if self.remaining == 0 { ALARM_LINE } else { 0 }
+    }
+
+    fn advance(&mut self, cycles: u32) {
+        self.remaining = self.remaining.saturating_sub(cycles);
+        self.calls += 1;
+    }
+
+    fn cycles_to_event(&self) -> Option<u64> {
+        (self.has_event && self.remaining != 0).then_some(self.remaining.into())
+    }
+}
+
+fn bus_with_alarm(alarm: Alarm, checks_events: bool) -> (Bus, Rc<RefCell<Alarm>>) {
+    let mut bus = bus();
+    bus.check_events(checks_events);
+    let alarm = Rc::new(RefCell::new(alarm));
+    bus.attach(ALARM, 4, Box::new(alarm.clone()));
+    (bus, alarm)
+}
+
+#[test]
+fn a_device_gets_its_cycles_only_at_an_event() {
+    let (mut bus, alarm) = bus_with_alarm(Alarm::new(100), false);
+    for _ in 0..99 {
+        bus.advance(1);
+        assert_eq!(bus.interrupts(), 0);
+    }
+    assert_eq!(alarm.borrow().calls, 0);
+    bus.advance(1);
+    assert_eq!(bus.interrupts(), ALARM_LINE);
+    assert!(alarm.borrow().calls <= 2);
+}
+
+#[test]
+fn a_device_has_the_exact_time_at_each_access() {
+    let (mut bus, _) = bus_with_alarm(Alarm::new(100), false);
+    bus.advance(10);
+    assert_eq!(bus.read32(ALARM), Ok(90));
+    bus.advance(10);
+    assert_eq!(bus.read16(ALARM), Ok(80));
+    bus.advance(10);
+    assert_eq!(bus.read8(ALARM), Ok(70));
+    bus.advance(10);
+    bus.write8(ALARM, 5).unwrap();
+    bus.advance(10);
+    bus.write16(ALARM, 5).unwrap();
+    assert_eq!(bus.read32(ALARM), Ok(40));
+}
+
+#[test]
+fn a_write_moves_the_next_event() {
+    for checks_events in [false, true] {
+        let (mut bus, _) = bus_with_alarm(Alarm::new(100), checks_events);
+        bus.advance(50);
+        bus.write32(ALARM, 3).unwrap();
+        bus.advance(2);
+        assert_eq!(bus.interrupts(), 0);
+        bus.advance(1);
+        assert_eq!(bus.interrupts(), ALARM_LINE);
+        bus.write32(ALARM, 200).unwrap();
+        assert_eq!(bus.interrupts(), 0);
+        bus.advance(199);
+        assert_eq!(bus.interrupts(), 0);
+        bus.advance(1);
+        assert_eq!(bus.interrupts(), ALARM_LINE);
+    }
+}
+
+#[test]
+#[should_panic(expected = "Alarm")]
+fn the_bus_finds_a_device_that_forgets_its_event() {
+    let mut alarm = Alarm::new(3);
+    alarm.has_event = false;
+    let (mut bus, _) = bus_with_alarm(alarm, true);
+    for _ in 0..3 {
+        bus.advance(1);
+        bus.interrupts();
+    }
+}
+
+/// Only an access through the bus can change the lines without an event.
+#[test]
+#[should_panic(expected = "Alarm")]
+fn the_bus_finds_a_change_through_a_handle() {
+    let (bus, alarm) = bus_with_alarm(Alarm::new(3), true);
+    alarm.borrow_mut().remaining = 0;
+    bus.interrupts();
+}
+
+/// A write to this device changes the line of the alarm, as the GPIO does for syscon.
+struct Trigger(Rc<RefCell<Alarm>>);
+
+impl Device for Trigger {
+    fn read(&mut self, _: u32) -> Result<u32, Fault> {
+        Ok(0)
+    }
+
+    fn write(&mut self, _: u32, value: u32, _: &mut Memory) -> Result<(), Fault> {
+        self.0.borrow_mut().remaining = value;
+        Ok(())
+    }
+}
+
+#[test]
+fn an_access_to_one_device_can_change_the_line_of_another() {
+    for checks_events in [false, true] {
+        let (mut bus, alarm) = bus_with_alarm(Alarm::new(100), checks_events);
+        let trigger = PhysAddr(0x1000_0010);
+        bus.attach(trigger, 4, Box::new(Trigger(alarm)));
+        bus.advance(7);
+        bus.write32(trigger, 0).unwrap();
+        assert_eq!(bus.interrupts(), ALARM_LINE);
+        bus.write32(trigger, 2).unwrap();
+        assert_eq!(bus.interrupts(), 0);
+        bus.advance(2);
+        assert_eq!(bus.interrupts(), ALARM_LINE);
+    }
+}

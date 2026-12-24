@@ -17,7 +17,7 @@ This page gives the parts of the emulator and the interfaces between them.
 - **Memory.** `Memory` holds all RAM and the boot ROM. A device receives it as a parameter when it needs to copy data.
 - **Devices.** Each register block implements `Device`. A device uses 32-bit registers with an offset from its base address.
 - **Interrupts.** A device shows its active interrupt lines as bits. The bus joins them. After each step, the machine gives them to the interrupt controller, and the CPU gets one signal. A line stays active until the program clears its cause in the device.
-- **Time.** The machine tells the bus how many CPU cycles are complete, and the bus tells each device.
+- **Time.** The machine tells the bus how many CPU cycles are complete. The bus gives them to the devices at an [event](#events) or before an access.
 - **Handles.** If the machine must talk to a device, for example to give it buttons, it keeps an `Rc<RefCell<...>>`. The bus gets a clone.
 - **Two address ranges.** A device with registers and buffers in different locations uses one shared state and two small types that implement `Device`. Only one of them forwards time and interrupts.
 - **CPU reset.** The system registers record the request. After each instruction, `Machine::step` takes the request through its handle, hides the boot ROM and restarts the CPU.
@@ -27,6 +27,17 @@ This page gives the parts of the emulator and the interfaces between them.
 - **Warnings.** If a device continues but does not do all the work of the hardware, it adds a warning to its `Warnings`. The bus joins the warnings of all devices, and the program shows them at the end of the run. Use a warning only for an operation that a page in `docs/hardware/` describes with its label. All other unknown operations are a `Fault`.
 - **Screen.** `screen::to_rgb` changes a framebuffer into RGB pixels. The image file and the window use the same function.
 - **Frames.** `boot::run` calls a function after each 3,703,700 steps, which is one picture of the LCD at 222 MHz. The window shows the scanout there, and waits if the host is faster than 59.94 pictures each second. The machine does not know the window, so the result is the same without it. The buttons change only between two frames. The same buttons in the same frames thus give the same result, with or without a window. The frame does not start at the vertical blank.
+
+## Events
+
+A device needs its cycles only when a program looks at it, or when time changes its interrupt lines. The bus keeps the cycles until then, and it keeps the lines of all devices.
+
+- **The next event.** `Device::cycles_to_event` gives the CPU cycles until time can change the lines. The bus uses the smallest number of all devices. A number that is too small costs only time. A number that is too large makes an interrupt late.
+- **No event.** The default is `None`. It is correct for a device whose lines change only during an access.
+- **Accesses.** Before each access to a device, all devices get their cycles, so a clock shows the exact value. After the access, the bus reads all lines and events again. An access to one device can thus change the line of a different device. Accesses to memory do not do this work.
+- **Handles.** The machine can hold a handle to a device. A function that it calls through this handle must not change the interrupt lines.
+- **Check.** A debug build gives each cycle to the devices immediately, and compares the lines with the kept ones after each step. If they are different, it stops with the name of the device. Thus the tests find a device that forgets its event. `Bus::check_events` sets this on or off.
+- **Test.** `crates/psp-core/tests/events.rs` compares the two methods in each cycle, for each device that has events.
 
 ## Second CPU
 

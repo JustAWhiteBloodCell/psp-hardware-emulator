@@ -19,6 +19,13 @@ pub struct Clock {
     is_alarm_active: bool,
 }
 
+impl Clock {
+    /// The microseconds until the alarm.
+    fn until_alarm(&self) -> u64 {
+        u64::from(self.alarm.wrapping_sub(self.count).wrapping_sub(1)) + 1
+    }
+}
+
 impl Device for Clock {
     fn read(&mut self, offset: u32) -> Result<u32, Fault> {
         match offset {
@@ -51,10 +58,16 @@ impl Device for Clock {
         if self.is_alarm_active { INTERRUPT } else { 0 }
     }
 
+    fn cycles_to_event(&self) -> Option<u64> {
+        if self.is_alarm_active {
+            return None;
+        }
+        self.rate.cpu_cycles_until(self.until_alarm())
+    }
+
     fn advance(&mut self, cycles: u32) {
         let microseconds = self.rate.cycles(cycles);
-        let until_alarm = u64::from(self.alarm.wrapping_sub(self.count).wrapping_sub(1)) + 1;
-        self.is_alarm_active |= microseconds >= until_alarm;
+        self.is_alarm_active |= microseconds >= self.until_alarm();
         self.count = self.count.wrapping_add(microseconds as u32);
     }
 }

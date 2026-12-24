@@ -20,6 +20,17 @@ impl Rate {
         }
     }
 
+    /// The CPU cycles until the slower clock has this number of cycles.
+    pub fn cpu_cycles_until(&self, cycles: u64) -> Option<u64> {
+        let speed = TIMER_MHZ * u128::from(self.multiplier);
+        if self.divisor == 0 || speed == 0 {
+            return None;
+        }
+        let needed = u128::from(cycles) * CPU_MHZ * u128::from(self.divisor);
+        let cpu_cycles = needed.saturating_sub(self.remainder).div_ceil(speed);
+        Some(u64::try_from(cpu_cycles).unwrap_or(u64::MAX))
+    }
+
     /// The cycles of the slower clock during these CPU cycles. A clock with no divisor stops.
     pub fn cycles(&mut self, cpu_cycles: u32) -> u64 {
         if self.divisor == 0 {

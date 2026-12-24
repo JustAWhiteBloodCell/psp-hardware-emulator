@@ -44,6 +44,18 @@ pub trait Device {
 
     /// Time moves forward by this number of CPU cycles.
     fn advance(&mut self, _cycles: u32) {}
+
+    /// The CPU cycles until time can change the interrupt lines. The number can be too
+    /// small, but not too large. `None` tells that only an access can change them.
+    /// See docs/design.md#events
+    fn cycles_to_event(&self) -> Option<u64> {
+        None
+    }
+
+    /// The bus uses it in a message about an error in the device.
+    fn name(&self) -> &'static str {
+        std::any::type_name::<Self>()
+    }
 }
 
 /// The machine keeps one handle, and the bus has the other one.
@@ -80,5 +92,13 @@ impl<T: Device> Device for Rc<RefCell<T>> {
 
     fn advance(&mut self, cycles: u32) {
         self.borrow_mut().advance(cycles);
+    }
+
+    fn cycles_to_event(&self) -> Option<u64> {
+        self.borrow().cycles_to_event()
+    }
+
+    fn name(&self) -> &'static str {
+        self.borrow().name()
     }
 }

@@ -59,6 +59,14 @@ impl Timer {
         self.expirations != 0 && self.enabled & INTERRUPT_ENABLE != 0
     }
 
+    fn cycles_to_event(&self) -> Option<u64> {
+        let is_running = self.enabled & COUNT_ENABLE != 0;
+        if !is_running || self.expirations != 0 {
+            return None;
+        }
+        self.rate.cpu_cycles_until(u64::from(self.remaining) + 1)
+    }
+
     fn advance(&mut self, cpu_cycles: u32) {
         if self.enabled & COUNT_ENABLE == 0 {
             return;
@@ -135,6 +143,10 @@ impl Device for SystemTimers {
             .fold(0, |lines, (number, _)| {
                 lines | 1 << (FIRST_INTERRUPT + number)
             })
+    }
+
+    fn cycles_to_event(&self) -> Option<u64> {
+        self.0.iter().filter_map(Timer::cycles_to_event).min()
     }
 
     fn advance(&mut self, cycles: u32) {
