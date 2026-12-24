@@ -2,10 +2,15 @@ use super::{
     image::{BLOCK_PAGES, NandImage, PAGE_DATA_SIZE, PAGE_SIZE, PAGES},
     word,
 };
-use crate::{device::Device, fault::Fault, memory::Memory};
+use crate::{
+    device::Device,
+    fault::Fault,
+    memory::Memory,
+    saved_state::{SectionId, StateError, StateFile},
+};
 use std::collections::VecDeque;
 
-const DEVICE: &str = "NAND";
+pub(super) const DEVICE: &str = "NAND";
 
 const CONTROL: u32 = 0x00;
 const STATUS: u32 = 0x04;
@@ -192,6 +197,46 @@ impl Device for Controller {
         } else {
             0
         }
+    }
+
+    fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
+        let id = SectionId {
+            name: DEVICE,
+            version: 1,
+        };
+        let Self {
+            image,
+            page,
+            control,
+            write_enable,
+            command,
+            serial_data,
+            erase_page,
+            dma_page,
+            dma_control,
+            interrupt_enable,
+            interrupt_events,
+            unknown_200,
+        } = self;
+        file.section(id, |section| {
+            section.value(image)?;
+            section.bytes(page)?;
+            section.value(control)?;
+            section.value(write_enable)?;
+            section.value(command)?;
+            // A program can ask for more data before it reads the first data.
+            section.queue(serial_data, usize::MAX)?;
+            section.value(erase_page)?;
+            let is_block =
+                erase_page.is_none_or(|page| page < PAGES && page.is_multiple_of(BLOCK_PAGES));
+            section.check(is_block, "the block to erase")?;
+            section.value(dma_page)?;
+            section.check(*dma_page < PAGES, "the page of a transfer")?;
+            section.value(dma_control)?;
+            section.value(interrupt_enable)?;
+            section.value(interrupt_events)?;
+            section.value(unknown_200)
+        })
     }
 }
 

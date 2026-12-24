@@ -1,6 +1,8 @@
 //! The clock of syscon, which operates while the console is off.
 //! See docs/hardware/syscon.md#clock-and-alarm.
 
+use crate::saved_state::{Section, StateError, Value};
+
 use crate::warning::{Warning, Warnings};
 
 /// 222 MHz. See docs/hardware/timers.md#emulation
@@ -57,5 +59,20 @@ impl Clock {
 
     pub(super) fn warnings(&self) -> Vec<Warning> {
         self.warnings.list().to_vec()
+    }
+}
+
+impl Value for Clock {
+    fn transfer(&mut self, section: &mut Section<'_>) -> Result<(), StateError> {
+        let Self {
+            half_seconds,
+            cycles,
+            alarm,
+            warnings,
+        } = self;
+        section.value(half_seconds)?;
+        section.value(cycles)?;
+        section.value(alarm)?;
+        section.value(warnings)
     }
 }

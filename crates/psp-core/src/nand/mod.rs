@@ -4,7 +4,14 @@ mod changes;
 mod controller;
 mod image;
 
-use crate::{address::PhysAddr, bus::Bus, device::Device, fault::Fault, memory::Memory};
+use crate::{
+    address::PhysAddr,
+    bus::Bus,
+    device::Device,
+    fault::Fault,
+    memory::Memory,
+    saved_state::{StateError, StateFile},
+};
 pub use changes::ChangedPage;
 use controller::Controller;
 pub use image::{IMAGE_SIZE, NandImage, PAGE_SIZE, PAGES};
@@ -55,6 +62,13 @@ impl Device for Buffers {
     fn write(&mut self, offset: u32, value: u32, _: &mut Memory) -> Result<(), Fault> {
         let at = position_in_page(offset)?;
         self.0.borrow_mut().page[at..][..4].copy_from_slice(&value.to_le_bytes());
+        Ok(())
+    }
+
+    fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
+        // The registers of the controller have their own slot.
+        let Self(_) = self;
+        file.saved_by(controller::DEVICE);
         Ok(())
     }
 }

@@ -5,6 +5,7 @@ use crate::{
     fault::Fault,
     memory::Memory,
     rate::Rate,
+    saved_state::{SectionId, StateError, StateFile},
     warning::{Warning, Warnings},
 };
 
@@ -209,6 +210,28 @@ impl Device for Audio {
         } else {
             self.queued_words -= words as u32;
         }
+    }
+
+    fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
+        let id = SectionId {
+            name: DEVICE,
+            version: 1,
+        };
+        let Self {
+            registers,
+            queued_words,
+            rate,
+            interrupt_state,
+            warnings,
+        } = self;
+        file.section(id, |section| {
+            section.value(registers)?;
+            section.value(queued_words)?;
+            section.check(*queued_words <= QUEUE_SIZE, "the words in the queue")?;
+            section.value(rate)?;
+            section.value(interrupt_state)?;
+            section.value(warnings)
+        })
     }
 }
 

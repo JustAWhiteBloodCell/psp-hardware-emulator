@@ -4,6 +4,7 @@ use crate::{
     address::PhysAddr,
     fault::Fault,
     memory::{Memory, check_alignment},
+    saved_state::{Section, StateError, Value},
 };
 
 pub(crate) const COUNT_BITS: u32 = 0xFFF;
@@ -43,5 +44,20 @@ impl Descriptor {
             0x0C => Some(&mut self.control),
             _ => None,
         }
+    }
+}
+
+impl Value for Descriptor {
+    fn transfer(&mut self, section: &mut Section<'_>) -> Result<(), StateError> {
+        let Self {
+            source,
+            destination,
+            next,
+            control,
+        } = self;
+        section.value(source)?;
+        section.value(destination)?;
+        section.value(next)?;
+        section.value(control)
     }
 }

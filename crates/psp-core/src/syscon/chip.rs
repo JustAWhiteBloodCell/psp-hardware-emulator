@@ -4,6 +4,7 @@ use super::clock::Clock;
 use crate::{
     buttons::{Buttons, Stick},
     fault::Fault,
+    saved_state::{Section, StateError, Value},
 };
 
 const GET_VERSION: u8 = 0x01;
@@ -240,5 +241,32 @@ fn unsupported(what: &'static str, value: u32) -> Fault {
         device: "syscon",
         what,
         value,
+    }
+}
+
+impl Value for Syscon {
+    fn transfer(&mut self, section: &mut Section<'_>) -> Result<(), StateError> {
+        let Self {
+            // The model of the console gives these two.
+            version: _,
+            build_time: _,
+            scratchpad,
+        } = self;
+        section.value(scratchpad)
+    }
+}
+
+impl Value for Connections {
+    fn transfer(&mut self, section: &mut Section<'_>) -> Result<(), StateError> {
+        let Self {
+            buttons,
+            stick,
+            umd_has_power,
+            clock,
+        } = self;
+        section.value(buttons)?;
+        section.value(stick)?;
+        section.value(umd_has_power)?;
+        section.value(clock)
     }
 }

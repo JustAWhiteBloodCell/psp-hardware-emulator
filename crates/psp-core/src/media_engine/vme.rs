@@ -1,4 +1,9 @@
-use crate::{device::Device, fault::Fault, memory::Memory};
+use crate::{
+    device::Device,
+    fault::Fault,
+    memory::Memory,
+    saved_state::{StateError, StateFile},
+};
 
 const DEVICE: &str = "VME";
 const RESET: u32 = 0x10;
@@ -33,6 +38,12 @@ impl Device for VmeControl {
             what: "the start value",
             value,
         })
+    }
+
+    fn state(&mut self, _: &mut StateFile<'_>) -> Result<(), StateError> {
+        // It keeps no value.
+        let Self = self;
+        Ok(())
     }
 }
 

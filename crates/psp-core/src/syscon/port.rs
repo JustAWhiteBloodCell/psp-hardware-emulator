@@ -6,6 +6,7 @@ use crate::{
     device::Device,
     fault::Fault,
     memory::Memory,
+    saved_state::{SectionId, StateError, StateFile},
     warning::Warning,
 };
 use std::collections::VecDeque;
@@ -161,6 +162,31 @@ impl Device for Port {
 
     fn warnings(&self) -> Vec<Warning> {
         self.connections.clock.warnings()
+    }
+
+    fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
+        let id = SectionId {
+            name: DEVICE,
+            version: 1,
+        };
+        let Self {
+            chip,
+            connections,
+            control_0,
+            control_1,
+            transmit,
+            receive,
+            overrun,
+        } = self;
+        file.section(id, |section| {
+            section.value(chip)?;
+            section.value(connections)?;
+            section.value(control_0)?;
+            section.value(control_1)?;
+            section.queue(transmit, QUEUE_WORDS)?;
+            section.queue(receive, QUEUE_WORDS)?;
+            section.value(overrun)
+        })
     }
 }
 

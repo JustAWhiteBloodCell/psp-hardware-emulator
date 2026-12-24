@@ -6,6 +6,7 @@ use crate::{
     dma_descriptor::{BURST_BITS, COUNT_BITS, Descriptor, INTERRUPT_AT_END},
     fault::Fault,
     memory::Memory,
+    saved_state::{Section, SectionId, StateError, StateFile, Value},
 };
 
 const DEVICE: &str = "DMA controller";
@@ -201,6 +202,24 @@ impl Device for DmaController {
     fn interrupts(&self) -> u64 {
         if self.ended_with_mask() == 0 { 0 } else { LINE }
     }
+
+    fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
+        let id = SectionId {
+            name: DEVICE,
+            version: 1,
+        };
+        let Self {
+            is_on,
+            channels,
+            ended,
+        } = self;
+        file.section(id, |section| {
+            section.value(is_on)?;
+            section.value(channels)?;
+            section.value(ended)?;
+            section.check(*ended <= ALL_CHANNELS, "the number of a channel")
+        })
+    }
 }
 
 fn unknown_register(offset: u32) -> Fault {
@@ -215,5 +234,21 @@ fn unsupported(what: &'static str, value: u32) -> Fault {
         device: DEVICE,
         what,
         value,
+    }
+}
+
+impl Value for Channel {
+    fn transfer(&mut self, section: &mut Section<'_>) -> Result<(), StateError> {
+        let Self {
+            descriptor,
+            configuration,
+        } = self;
+        section.value(descriptor)?;
+        section.value(configuration)?;
+        let has_words = self.descriptor.control & COUNT_BITS != 0;
+        section.check(
+            has_words || !self.is_running(),
+            "a running channel without words",
+        )
     }
 }

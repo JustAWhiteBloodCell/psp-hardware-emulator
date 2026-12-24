@@ -14,7 +14,7 @@ const RESET: SectionId = SectionId {
 
 impl MediaEngine {
     /// The machine gives a scope to the file, because the names are the same as for the main CPU.
-    pub(crate) fn saved_state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
+    pub fn saved_state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
         let Self {
             cpu,
             private,

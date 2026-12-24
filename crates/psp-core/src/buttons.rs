@@ -1,5 +1,7 @@
 //! The buttons that a person presses. See docs/hardware/syscon.md#buttons.
 
+use crate::saved_state::{Section, StateError, Value};
+
 /// The value is the bit in the answer of syscon.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Button {
@@ -56,5 +58,20 @@ pub struct Stick {
 impl Default for Stick {
     fn default() -> Self {
         Self { x: 0x80, y: 0x80 }
+    }
+}
+
+impl Value for Buttons {
+    fn transfer(&mut self, section: &mut Section<'_>) -> Result<(), StateError> {
+        let Self(bits) = self;
+        section.value(bits)
+    }
+}
+
+impl Value for Stick {
+    fn transfer(&mut self, section: &mut Section<'_>) -> Result<(), StateError> {
+        let Self { x, y } = self;
+        section.value(x)?;
+        section.value(y)
     }
 }

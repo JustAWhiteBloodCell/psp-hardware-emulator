@@ -6,6 +6,7 @@ use crate::{
     dma_descriptor::{BURST_BITS, COUNT_BITS, Descriptor, INTERRUPT_AT_END},
     fault::Fault,
     memory::{Memory, check_alignment},
+    saved_state::{SectionId, StateError, StateFile},
 };
 use std::{cell::Cell, rc::Rc};
 
@@ -132,6 +133,26 @@ impl Device for Channel {
     fn interrupts(&self) -> u64 {
         if self.is_complete.get() { LINE } else { 0 }
     }
+
+    fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
+        let id = SectionId {
+            name: DEVICE,
+            version: 1,
+        };
+        let Self {
+            descriptor,
+            configuration,
+            is_complete,
+        } = self;
+        file.section(id, |section| {
+            section.value(descriptor)?;
+            section.value(configuration)?;
+            let mut value = is_complete.get();
+            section.value(&mut value)?;
+            is_complete.set(value);
+            Ok(())
+        })
+    }
 }
 
 impl Device for Interrupts {
@@ -155,6 +176,13 @@ impl Device for Interrupts {
         if offset == 0x08 && value != 0 {
             self.is_complete.set(false);
         }
+        Ok(())
+    }
+
+    fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
+        // The channel has the same value.
+        let Self { is_complete: _ } = self;
+        file.saved_by(DEVICE);
         Ok(())
     }
 }

@@ -1,6 +1,11 @@
 //! Joins the interrupt lines into one signal for the CPU. See docs/hardware/interrupts.md.
 
-use crate::{device::Device, fault::Fault, memory::Memory};
+use crate::{
+    device::Device,
+    fault::Fault,
+    memory::Memory,
+    saved_state::{SectionId, StateError, StateFile},
+};
 
 const DEVICE: &str = "interrupt controller";
 const ACTIVE: u32 = 0x00;
@@ -78,6 +83,19 @@ impl Device for InterruptController {
             _ => return Err(unknown_register(offset)),
         }
         Ok(())
+    }
+
+    fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
+        let id = SectionId {
+            name: DEVICE,
+            version: 1,
+        };
+        let Self { lines, held, mask } = self;
+        file.section(id, |section| {
+            section.value(lines)?;
+            section.value(held)?;
+            section.value(mask)
+        })
     }
 }
 

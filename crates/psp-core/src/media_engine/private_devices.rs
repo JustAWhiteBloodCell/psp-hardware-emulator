@@ -2,9 +2,16 @@
 
 use super::{vme::VmeControl, vme_dma::VmeDma};
 use crate::{
-    address::PhysAddr, bus::Bus, device::Device, fault::Fault,
-    interrupt_controller::InterruptController, memory::Memory, memory_protection::MemoryProtection,
-    processor::Processor, system_registers::SystemRegisters,
+    address::PhysAddr,
+    bus::Bus,
+    device::Device,
+    fault::Fault,
+    interrupt_controller::InterruptController,
+    memory::Memory,
+    memory_protection::MemoryProtection,
+    processor::Processor,
+    saved_state::{SectionId, StateError, StateFile},
+    system_registers::{self, SystemRegisters},
 };
 use std::{cell::RefCell, rc::Rc};
 
@@ -43,6 +50,13 @@ impl Device for Link {
         let mut registers = self.0.borrow_mut();
         registers.write_from(Processor::MediaEngine, LINK + offset, value)
     }
+
+    fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
+        // The main bus has a slot for all system registers.
+        let Self(_) = self;
+        file.saved_by(system_registers::DEVICE);
+        Ok(())
+    }
 }
 
 /// One register that keeps its value. It has no effect.
@@ -78,5 +92,20 @@ impl Device for Register {
         }
         self.value = value;
         Ok(())
+    }
+
+    fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
+        let id = SectionId {
+            name: self.name,
+            version: 1,
+        };
+        let Self {
+            // The name of the section.
+            name: _,
+            // The construction gives them.
+            bits: _,
+            value,
+        } = self;
+        file.section(id, |section| section.value(value))
     }
 }

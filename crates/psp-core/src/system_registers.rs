@@ -9,7 +9,7 @@ use crate::{
     warning::{Warning, Warnings},
 };
 
-const DEVICE: &str = "system registers";
+pub(crate) const DEVICE: &str = "system registers";
 const NMI_STATE: u32 = 0x00;
 const NMI_FLAGS: u32 = 0x04;
 const MEMORY_SIZE_AND_VERSION: u32 = 0x40;

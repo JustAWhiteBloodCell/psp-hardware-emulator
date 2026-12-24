@@ -1,3 +1,5 @@
+use crate::saved_state::{Section, StateError, Value};
+
 use super::image::{PAGE_SIZE, PAGES};
 
 /// The new contents of one page, with its spare bytes.
@@ -5,6 +7,15 @@ use super::image::{PAGE_SIZE, PAGES};
 pub struct ChangedPage {
     number: u32,
     bytes: [u8; PAGE_SIZE],
+}
+
+impl Default for ChangedPage {
+    fn default() -> Self {
+        Self {
+            number: 0,
+            bytes: [0; PAGE_SIZE],
+        }
+    }
 }
 
 impl ChangedPage {
@@ -20,5 +31,14 @@ impl ChangedPage {
 
     pub fn bytes(&self) -> &[u8; PAGE_SIZE] {
         &self.bytes
+    }
+}
+
+impl Value for ChangedPage {
+    fn transfer(&mut self, section: &mut Section<'_>) -> Result<(), StateError> {
+        let Self { number, bytes } = self;
+        section.value(number)?;
+        section.check(*number < PAGES, "the number of a page")?;
+        section.bytes(bytes)
     }
 }

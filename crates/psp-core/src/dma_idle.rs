@@ -1,6 +1,11 @@
 //! The DMA channels that we can only stop. See docs/hardware/dma.md#channels-2-and-3.
 
-use crate::{device::Device, fault::Fault, memory::Memory};
+use crate::{
+    device::Device,
+    fault::Fault,
+    memory::Memory,
+    saved_state::{StateError, StateFile},
+};
 
 const CONFIGURATION: u32 = 0x10;
 
@@ -37,5 +42,11 @@ impl Device for IdleChannel {
                 value,
             })
         }
+    }
+
+    fn state(&mut self, _: &mut StateFile<'_>) -> Result<(), StateError> {
+        // It has a name and no registers.
+        let Self(_) = self;
+        Ok(())
     }
 }

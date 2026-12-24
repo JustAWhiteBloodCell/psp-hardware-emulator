@@ -5,6 +5,7 @@ use crate::{
     device::Device,
     fault::Fault,
     memory::Memory,
+    saved_state::{SectionId, StateError, StateFile},
     warning::{Warning, Warnings},
 };
 
@@ -98,6 +99,27 @@ impl Device for VmeDma {
     /// The line stays active after the first transfer.
     fn interrupts(&self) -> u64 {
         if self.is_complete { LINE } else { 0 }
+    }
+
+    fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
+        let id = SectionId {
+            name: DEVICE,
+            version: 1,
+        };
+        let Self {
+            control,
+            has_local_address,
+            has_units,
+            is_complete,
+            warnings,
+        } = self;
+        file.section(id, |section| {
+            section.value(control)?;
+            section.value(has_local_address)?;
+            section.value(has_units)?;
+            section.value(is_complete)?;
+            section.value(warnings)
+        })
     }
 }
 

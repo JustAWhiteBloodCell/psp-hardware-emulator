@@ -1,3 +1,5 @@
+use crate::saved_state::{Section, StateError, Value};
+
 use super::changes::ChangedPage;
 use std::collections::BTreeSet;
 
@@ -30,11 +32,19 @@ impl NandImage {
 
     /// The new contents of the changed pages. The page numbers increase.
     pub(super) fn changes(&self) -> Vec<ChangedPage> {
+        self.changes_of(&self.changed)
+    }
+
+    fn changes_of(&self, numbers: &BTreeSet<u32>) -> Vec<ChangedPage> {
         let page = |&number: &u32| {
             let bytes = self.page(number).first_chunk()?;
             ChangedPage::new(number, *bytes)
         };
-        self.changed.iter().filter_map(page).collect()
+        numbers.iter().filter_map(page).collect()
+    }
+
+    fn cells(&mut self, number: u32) -> &mut [u8] {
+        &mut self.bytes[number as usize * PAGE_SIZE..][..PAGE_SIZE]
     }
 
     /// Continues with the changes of an earlier run.
@@ -46,7 +56,7 @@ impl NandImage {
 
     /// The IPL erases many empty blocks, so a page with equal bytes is not a change.
     fn replace(&mut self, number: u32, page: &[u8; PAGE_SIZE]) {
-        let cells = &mut self.bytes[number as usize * PAGE_SIZE..][..PAGE_SIZE];
+        let cells = self.cells(number);
         if cells != page {
             cells.copy_from_slice(page);
             self.changed.insert(number);
@@ -70,5 +80,27 @@ impl NandImage {
 
     pub(super) fn spare(&self, number: u32) -> &[u8] {
         &self.page(number)[PAGE_DATA_SIZE..]
+    }
+}
+
+impl Value for NandImage {
+    fn transfer(&mut self, section: &mut Section<'_>) -> Result<(), StateError> {
+        let Self {
+            // The file of the user is not in the state.
+            bytes: _,
+            changed,
+        } = self;
+        let old = std::mem::take(changed);
+        let mut pages = self.changes_of(&old);
+        section.list(&mut pages, PAGES as usize)?;
+        for page in &pages {
+            self.changed.insert(page.number());
+            self.cells(page.number()).copy_from_slice(page.bytes());
+        }
+        let has_all = old.is_subset(&self.changed);
+        section.check(
+            has_all,
+            "the image has changes that the state does not have",
+        )
     }
 }

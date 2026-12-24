@@ -58,7 +58,7 @@ A device needs its cycles only when a program looks at it, or when time changes 
 
 A saved state has all state of the machine between two steps. A new process can continue from it, also after a change of one device. Thus a trial can start directly before a stop. The [format](formats/saved-state.md) is on its own page. The code is `crates/psp-core/src/saved_state/`.
 
-**This is not complete.** The CPUs, the memories, the bus, the timers, the serial ports and the parts of the display have their state. A device without its state gives an error with its name, so no incomplete file can exist. The other devices and the options of the program come later.
+**This is not complete.** These parts do not have their state yet: the graphics engine, the system registers, KIRK, the UMD drive and the Memory Stick. A device without its state gives an error with its name, so no incomplete file can exist. The options of the program also come later.
 
 - **One function for two directions.** Each part has a function that gives its fields to a `Section`. The section saves them or loads them. Thus the two directions always have the same sequence.
 - **Connections.** `Machine::new` makes all parts and connects them, and the state only fills the values. A part with more than one handle has one owner, which is its slot on the bus. The other handles save nothing and name the owner with `StateFile::saved_by`. A save fails if the owner has no section.

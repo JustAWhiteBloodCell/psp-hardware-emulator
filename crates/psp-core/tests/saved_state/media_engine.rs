@@ -1,0 +1,116 @@
+//! The private devices of the Media Engine, through the bus of its CPU.
+
+use psp_core::{
+    access::Access,
+    address::PhysAddr,
+    bus::Bus,
+    media_engine::MediaEngine,
+    memory::Memory,
+    saved_state::{SectionId, StateError, StateFile},
+    system_registers::SystemRegisters,
+};
+use std::{cell::RefCell, rc::Rc};
+
+const VME_DMA: u32 = 0x040F_F000;
+const FLAGS: PhysAddr = PhysAddr(0x1C30_0004);
+
+/// These addresses keep their values.
+const REGISTERS: [(u32, u32); 7] = [
+    (0x0000_0000, 1),
+    (0x001F_FFFC, 2),
+    (0x1C00_0010, 3),
+    (0x1C10_0050, 4),
+    (0x1C20_0000, 5),
+    (0x1C30_0008, 6),
+    (VME_DMA, 0x9B),
+];
+
+struct Chip {
+    engine: MediaEngine,
+    bus: Bus,
+}
+
+impl Chip {
+    fn new() -> Self {
+        let registers = Rc::new(RefCell::new(SystemRegisters::new(0x14)));
+        let mut bus = Bus::new(Memory::new([0; 0x1000]));
+        bus.attach(PhysAddr(0x1C10_0000), 0x100, Box::new(registers.clone()));
+        bus.write32(PhysAddr(0x1C10_0050), 1).unwrap();
+        Self {
+            engine: MediaEngine::new(registers),
+            bus,
+        }
+    }
+
+    fn write(&mut self, at: u32, value: u32) {
+        let mut view = self.engine.view(&mut self.bus);
+        view.write32(PhysAddr(at), value).unwrap();
+    }
+
+    fn read(&mut self, at: PhysAddr) -> u32 {
+        self.engine.view(&mut self.bus).read32(at).unwrap()
+    }
+
+    fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
+        // This test does not examine the system registers, which the main bus has.
+        let owner = SectionId {
+            name: "system registers",
+            version: 1,
+        };
+        file.section(owner, |_| Ok(()))?;
+        self.engine.saved_state(file)
+    }
+
+    fn reload(&mut self) -> Self {
+        let mut file = StateFile::save();
+        self.state(&mut file).unwrap();
+        let bytes = file.into_bytes().unwrap();
+        let mut chip = Self::new();
+        let mut file = StateFile::load(&bytes).unwrap();
+        chip.state(&mut file).unwrap();
+        file.end().unwrap();
+        chip
+    }
+}
+
+#[test]
+fn the_private_devices_keep_their_values() {
+    let mut chip = Chip::new();
+    for (at, value) in REGISTERS {
+        chip.write(at, value);
+    }
+    let mut loaded = chip.reload();
+    for (at, value) in REGISTERS {
+        assert_eq!(loaded.read(PhysAddr(at)), value, "{at:#x}");
+    }
+}
+
+/// The copy has some steps. A program can save the state between all of them.
+#[test]
+fn the_dma_of_the_vme_continues_after_each_step() {
+    let mut chip = Chip::new();
+    for (offset, value) in [
+        (0x10, 0x4000_0000),
+        (0x08, 0x1D),
+        (0x14, 0x7FF),
+        (0x08, 0x21),
+    ] {
+        chip = chip.reload();
+        chip.write(VME_DMA + offset, value);
+    }
+    let mut loaded = chip.reload();
+    assert_eq!(loaded.engine.warnings(), chip.engine.warnings());
+    assert_eq!(chip.engine.warnings().len(), 2);
+    loaded.engine.step(&mut loaded.bus).unwrap();
+    assert_ne!(loaded.read(FLAGS) & 1 << 5, 0, "no interrupt");
+}
+
+#[test]
+fn the_cpu_continues() {
+    let mut chip = Chip::new();
+    for _ in 0..5 {
+        chip.engine.step(&mut chip.bus).unwrap();
+    }
+    let loaded = chip.reload();
+    assert_eq!(loaded.engine.cpu.pc(), chip.engine.cpu.pc());
+}
