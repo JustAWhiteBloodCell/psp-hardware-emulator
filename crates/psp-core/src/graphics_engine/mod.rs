@@ -5,9 +5,11 @@ mod command;
 mod copy;
 mod drawing;
 mod list;
+mod morph;
 pub mod renderer;
 pub mod state;
 mod vertex_layout;
+mod vertex_number;
 mod vertices;
 
 use crate::{device::Device, fault::Fault, memory::Memory, warning::Warning};

@@ -140,6 +140,9 @@ impl List {
             command::DRAW_PRIMITIVE => {
                 drawing.draw(command, &mut self.addresses, state, memory)?;
             }
+            command::DRAW_BEZIER | command::DRAW_SPLINE => {
+                drawing.draw_surface(command, &mut self.addresses, state, memory)?;
+            }
             command::DRAW_VERTEX => drawing.draw_single_vertex(command, state)?,
             command::START_COPY => {
                 drawing.write_back(memory)?;
@@ -189,7 +192,6 @@ impl List {
 
 fn refuse(command: Command) -> Fault {
     let what = match command.number() {
-        command::DRAW_BEZIER | command::DRAW_SPLINE => "the draw command",
         command::TEST_BOX => "the box command",
         _ => "the unknown command",
     };

@@ -243,7 +243,42 @@ These facts are for through mode. `documented` [5]
 - A depth in floating point stays between 0 and 65535.
 - All positions of 8 bits are 0.
 
+These facts are for a vertex without through mode. `documented` [5]
+
+- A number of 8 bits is a part of 128, and a number of 16 bits is a part of 32768. Thus 0x40 and 0x4000 are 0.5.
+- Weights and texture coordinates have no sign. Normals and positions have a sign.
+- The position is in model coordinates, and the depth has no limits.
+
 After a draw command without indices, the vertex address is the address after the last vertex. With indices, only the index address moves. `documented` [5]
+
+### Morphing
+
+`documented` [5]
+
+- A vertex can have 2 to 8 morph vertices. They follow each other in the memory, and each one has all parts of the vertex type. An index selects a full group.
+- The commands `0x2C` to `0x33` give one weight for each morph vertex. The position, the normal, the texture coordinates and the color are the sum of the parts, each multiplied by its weight.
+- The GE ignores the fraction of a color, and the color stays between 0 and 255. In RGB565, alpha is always 255.
+- With only one morph vertex, its weight has no effect.
+- The weights of the bones come from the first morph vertex.
+
+A color of 16 bits changes to 8 bits before we multiply it. This is a `guess`. The result can be different by 1.
+
+### Curved surfaces
+
+Command `0x05` draws a Bezier surface, and command `0x06` draws a spline. `documented` [4], [5] and [6]
+
+- The vertices are control points, with one row along U after the other. The normal vertex type is for them, with indices and morph vertices.
+- A Bezier surface has (points - 1) / 3 patches in each direction, and a spline has points - 3. `documented` [5]
+- In the bits for the edges of a spline, bit 0 is the first edge and bit 1 is the last one. Bits 16 and 17 are for U, and bits 18 and 19 are for V. `documented` [5] and [6]
+- With less than 4 points in one direction, the GE draws nothing, and the addresses do not move. `documented` [5], but source [5] is not sure.
+- If not, the address moves after all control points, as for a primitive. `documented` [5]
+
+The VSH of firmware 1.50 uses such a surface for the wave behind its menu. `inferred` from `paf` and from the models in `system_plugin_bg.rco` and `opening_plugin.rco`:
+
+- The wave is one spline of 22 x 11 points. The bits for the edges are 3 in the two directions.
+- The vertex type has positions in floating point and indices of 16 bits. It has no through mode, no color, no normals and no texture coordinates.
+- Each point has 2 morph vertices in the menu and 5 in the opening.
+- For a surface without texture coordinates, `paf` sets the texture scale to 1 / patches. Thus the GE makes texture coordinates with one unit for each patch.
 
 ### Buffers
 
@@ -452,13 +487,14 @@ The modules are in `crates/psp-core/src/graphics_engine`.
 - `mod.rs` has the registers and the interrupt.
 - `list.rs` runs the lists.
 - `state` keeps the last command of each number, the matrices and the palette. Its functions give the values of each command to a renderer. It does not draw.
-- `vertices.rs` decodes the vertices. It knows only through mode, with or without indices of 8 or 16 bits.
-- `vertex_layout.rs` finds the parts of a vertex.
+- `vertices.rs` decodes the vertices, with or without indices of 8 or 16 bits.
+- `vertex_layout.rs` finds the parts of a vertex. `vertex_number.rs` has their number formats.
+- `morph.rs` mixes the morph vertices.
 - `changes.rs` finds the memory that the renderer changed.
 - `copy.rs` copies rectangles. It does not use the renderer.
 - `drawing.rs` gives the work to the renderer. See [Renderer](#renderer).
 
-These commands stop the machine: `0x05` to `0x07`, and `0xF7` if one of the commands `0xF0` to `0xF9` is not 0. Command `0x04` also stops it if there is no renderer. Commands `0x04`, `0x07` and `0xC4` continue if their number of items is 0, because there is nothing to do.
+These commands stop the machine: `0x07`, and `0xF7` if one of the commands `0xF0` to `0xF9` is not 0. Commands `0x04` to `0x06` also stop it if there is no renderer. Commands `0x04`, `0x07` and `0xC4` continue if their number of items is 0, because there is nothing to do.
 
 - A list takes no time. It runs to its end or to the stall address during the write to the register. This is a `guess`.
 - A signal or finish command sets its cause immediately. This is a `guess`.
@@ -469,9 +505,9 @@ These commands stop the machine: `0x05` to `0x07`, and `0xF7` if one of the comm
 - The reset ends immediately. It stops the list, and it clears the causes and the enabled causes. All other registers keep their values.
 - Register `0x1D400004` gives 0. This is a `guess`.
 - At the start, each command register has its number and the argument 0. All other registers are 0. This is a `guess`.
-- These vertex types are faults: no through mode, normals, weights, morph vertices, indices of 32 bits, and texture coordinates of 8 bits. Unknown bits and unknown colors are also faults.
+- These vertex types are faults: no position, and indices of 32 bits. In through mode, normals, weights, morph vertices and texture coordinates of 8 bits are also faults. Unknown bits and unknown colors are faults in the two modes.
 - A vertex without a color has the ambient color of the material. This is a `guess`.
-- A draw with a texture but without texture coordinates is a fault, because we do not know the result. In clear mode, the texture has no effect.
+- A primitive with a texture but without texture coordinates is a fault, because we do not know the result. This is not true for a texture mode that uses the position, the normal or the lights. In clear mode, the texture has no effect.
 - A vertex address must be a multiple of the largest element of the vertex. A different address is a fault.
 - The palette is 0 at the start. This is a `guess`. A palette address outside the memory is a fault.
 - These copies are faults: a stride of more than 1024, an area outside the memory, and a line that changes pixels of its own source before it reads them.
@@ -496,6 +532,7 @@ The CPU does not run during a list. Thus the CPU and the scanout always see comp
 
 - **Does a single vertex with only zeros draw a point?** Fill the color buffer with a known color. Set the commands `0xF0` to `0xF9` to 0, with and without through mode and with different offsets, and look for a changed pixel. Then set `0xF6` to a color and do it again.
 - **How does a copy move a line onto itself?** Copy a line with known pixels one pixel to the right, and read it.
+- **What does a surface with less than 4 control points do?** Draw one with 3 x 4 points, and read the vertex address.
 - **Which color does a vertex without a color have?** Draw a point in through mode with different colors of the material.
 - **What does a texture do without texture coordinates?** Draw a rectangle with a texture and a vertex type without coordinates.
 - **Which pixels does a line have?** Draw lines from one point to all pixels of a square around it, and read the pixels. Do it again with locations between two pixels.

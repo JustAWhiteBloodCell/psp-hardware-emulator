@@ -3,8 +3,8 @@
 use super::{
     DEVICE,
     changes::Changes,
-    command::Command,
-    renderer::{Draw, Primitive, Renderer, Shape},
+    command::{self, Command},
+    renderer::{Draw, Primitive, Renderer, Shape, Surface, SurfaceKind},
     state::State,
     unsupported,
     vertices::Addresses,
@@ -14,6 +14,22 @@ use crate::{
     memory::Memory,
     warning::{Warning, Warnings},
 };
+
+/// A surface needs this number of control points in each direction.
+const PATCH_POINTS: u32 = 4;
+/// The texture modes and the input of the texture matrix that need coordinates.
+/// See docs/hardware/graphics-engine.md#texture-coordinates
+const MATRIX_MODE: u32 = 1;
+const ENVIRONMENT_MODE: u32 = 2;
+const COORDINATE_INPUT: u32 = 1;
+
+/// One draw command.
+struct Work {
+    command: Command,
+    /// The number of vertices.
+    count: u32,
+    shape: Shape,
+}
 
 pub struct Drawing {
     renderer: Option<Box<dyn Renderer>>,
@@ -51,15 +67,55 @@ impl Drawing {
         state: &State,
         memory: &mut Memory,
     ) -> Result<(), Fault> {
+        let work = Work {
+            command,
+            count: command.count(),
+            shape: Shape::Primitive(primitive(command)?),
+        };
+        self.draw_shape(&work, addresses, state, memory)
+    }
+
+    /// Draws nothing if there are not sufficient control points for one patch.
+    pub fn draw_surface(
+        &mut self,
+        command: Command,
+        addresses: &mut Addresses,
+        state: &State,
+        memory: &mut Memory,
+    ) -> Result<(), Fault> {
+        let surface = surface(command);
+        let (u, v) = surface.points;
+        if u < PATCH_POINTS || v < PATCH_POINTS {
+            return Ok(());
+        }
+        let work = Work {
+            command,
+            count: u * v,
+            shape: Shape::Surface(surface),
+        };
+        self.draw_shape(&work, addresses, state, memory)
+    }
+
+    fn draw_shape(
+        &mut self,
+        work: &Work,
+        addresses: &mut Addresses,
+        state: &State,
+        memory: &mut Memory,
+    ) -> Result<(), Fault> {
         if self.changes.are_in_texture(state) {
             self.write_back(memory)?;
         }
         let renderer = self
             .renderer
             .as_mut()
-            .ok_or_else(|| unsupported("the draw command", command.0))?;
-        let shape = Shape::Primitive(primitive(command)?);
-        let vertices = addresses.read(command.count(), state, memory)?;
+            .ok_or_else(|| unsupported("the draw command", work.command.0))?;
+        let shape = work.shape;
+        if matches!(shape, Shape::Primitive(_)) && lacks_coordinates(state) {
+            let bits = state.bits(command::VERTEX_TYPE, 0, 24);
+            return Err(unsupported("a texture without coordinates in type", bits));
+        }
+        let vertices = addresses.read(work.count, state, memory)?;
         let draw = Draw {
             shape,
             vertices: &vertices,
@@ -99,4 +155,33 @@ fn primitive(command: Command) -> Result<Primitive, Fault> {
         6 => Primitive::Rectangles,
         _ => return Err(unsupported("the primitive of the command", command.0)),
     })
+}
+
+fn surface(command: Command) -> Surface {
+    let bits = |first: u32, count: u32| command.argument() >> first & ((1 << count) - 1);
+    let kind = if command.number() == command::DRAW_SPLINE {
+        SurfaceKind::Spline {
+            edges: (bits(16, 2), bits(18, 2)),
+        }
+    } else {
+        SurfaceKind::Bezier
+    };
+    Surface {
+        kind,
+        points: (bits(0, 8), bits(8, 8)),
+    }
+}
+
+/// The texture needs coordinates, but the vertices do not have them.
+fn lacks_coordinates(state: &State) -> bool {
+    let kind = state.vertex_type();
+    if kind.texture != 0 || state.texture().is_none() || state.clear().is_some() {
+        return false;
+    }
+    let mapping = state.texture_mapping();
+    kind.is_through
+        || match mapping.mode {
+            MATRIX_MODE => mapping.projection == COORDINATE_INPUT,
+            mode => mode != ENVIRONMENT_MODE,
+        }
 }
