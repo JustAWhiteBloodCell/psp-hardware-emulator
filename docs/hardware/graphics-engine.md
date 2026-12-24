@@ -256,6 +256,17 @@ These facts are `documented` [5]. We examined only through mode.
 
 Bits 8, 9 and 10 of command `0xD3` select color, alpha and depth. Clear mode ignores the texture, the tests, blending, fog and the logic operation. Dithering and the write masks stay active. `documented` [5]
 
+### Depth buffer
+
+`documented` [5]
+
+- A depth has 16 bits. Source [5] puts the lines one after the other, like the lines of the color buffer.
+- The test compares the new depth with the depth in the buffer. "Less" passes if the new one is smaller.
+- A pixel that fails the test changes nothing, if the stencil test is off.
+- Without the depth test, a draw does not change the depth. Command `0xE7` stops the writes, but not in clear mode.
+- The write masks do not change the depth.
+- The depth range has no effect in through mode.
+
 ### Texture filter
 
 `documented` [5]. These facts are for through mode, where the coordinates are in texels.
@@ -416,6 +427,7 @@ The CPU does not run during a list. Thus the CPU and the scanout always see comp
 - **Which color does a vertex without a color have?** Draw a point in through mode with different colors of the material.
 - **What does a texture do without texture coordinates?** Draw a rectangle with a texture and a vertex type without coordinates.
 - **Where is the center of a pixel?** Draw triangles that move in steps of 1/16 pixel, and read which pixels change.
+- **Which location in the memory has a depth?** Clear the depth of one pixel, and read the graphics memory through all its address ranges.
 - **How does the GE round the steps of DXT5?** Draw a texture with all eight numbers and different pairs of values, and read alpha.
 - **What does a reset change?** Write the commands and the matrices, reset the GE, and read them.
 - **What is the difference between `0x1D400300` and `0x1D400304`?** Read both with enabled and disabled causes.

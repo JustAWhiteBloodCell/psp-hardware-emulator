@@ -11,8 +11,6 @@ use sdl3::{
 
 /// Each Vulkan driver permits this size. The largest buffer of the PSP has 1024 x 1024 pixels.
 pub const LARGEST_SIDE: u32 = 4096;
-const PIXEL_SIZE: u32 = 4;
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
     /// 8 bits for red, green, blue and alpha.
@@ -21,16 +19,41 @@ pub enum Kind {
     Depth,
 }
 
+impl Kind {
+    fn format(self) -> TextureFormat {
+        match self {
+            Self::Color => TextureFormat::R8g8b8a8Unorm,
+            Self::Depth => TextureFormat::D16Unorm,
+        }
+    }
+
+    /// The bytes of one pixel.
+    fn pixel_size(self) -> u32 {
+        match self {
+            Self::Color => 4,
+            Self::Depth => 2,
+        }
+    }
+
+    fn usage(self) -> TextureUsage {
+        match self {
+            Self::Color => TextureUsage::COLOR_TARGET | TextureUsage::SAMPLER,
+            Self::Depth => TextureUsage::DEPTH_STENCIL_TARGET,
+        }
+    }
+}
+
 /// An image that a render pass can change.
 pub struct Image {
     /// This field must be before `device`. Rust releases the fields in this sequence, and a
     /// texture can only be released while its device exists.
     texture: Texture<'static>,
     device: Device,
+    kind: Kind,
 }
 
 impl Image {
-    pub fn new(device: &Device, _kind: Kind, width: u32, height: u32) -> Result<Self, Error> {
+    pub fn new(device: &Device, kind: Kind, width: u32, height: u32) -> Result<Self, Error> {
         let sides = 1..=LARGEST_SIDE;
         if !sides.contains(&width) || !sides.contains(&height) {
             return Err(Error::Size { width, height });
@@ -38,8 +61,8 @@ impl Image {
         let texture = device.create_texture(
             TextureCreateInfo::new()
                 .with_type(TextureType::_2D)
-                .with_format(TextureFormat::R8g8b8a8Unorm)
-                .with_usage(TextureUsage::COLOR_TARGET | TextureUsage::SAMPLER)
+                .with_format(kind.format())
+                .with_usage(kind.usage())
                 .with_width(width)
                 .with_height(height)
                 .with_layer_count_or_depth(1)
@@ -49,6 +72,7 @@ impl Image {
         Ok(Self {
             texture,
             device: device.clone(),
+            kind,
         })
     }
 
@@ -57,11 +81,11 @@ impl Image {
     }
 
     /// Replaces all pixels. The bytes have the same sequence as in `download`.
-    pub fn upload(&self, rgba: &[u8]) -> Result<(), Error> {
-        if rgba.len() != self.size() as usize {
-            return Err(Error::Length(rgba.len()));
+    pub fn upload(&self, pixels: &[u8]) -> Result<(), Error> {
+        if pixels.len() != self.size() as usize {
+            return Err(Error::Length(pixels.len()));
         }
-        let buffer = transfer::upload_buffer(&self.device, rgba)?;
+        let buffer = transfer::upload_buffer(&self.device, pixels)?;
         let command = transfer::copy(&self.device, |pass| {
             let (width, height) = (self.texture.width(), self.texture.height());
             let source = TextureTransferInfo::new()
@@ -94,7 +118,7 @@ impl Image {
 
     /// The number of bytes.
     fn size(&self) -> u32 {
-        self.texture.width() * self.texture.height() * PIXEL_SIZE
+        self.texture.width() * self.texture.height() * self.kind.pixel_size()
     }
 
     /// The buffer must have the size of all pixels, and the pass must be active.
@@ -114,9 +138,9 @@ impl Image {
             ..Default::default()
         };
         // SAFETY: `download` is the only caller. The pass is active, and it, the texture and the
-        // buffer come from the same device. The region is the full texture. Each pixel has
-        // `PIXEL_SIZE` bytes, so the pixels have the size of the buffer. SDL reads the two
-        // structures only during the call.
+        // buffer come from the same device. The region is the full texture. `new` made the texture
+        // with the format of `kind`, so a pixel has `pixel_size` bytes, and all pixels have the size
+        // of the buffer. SDL reads the two structures only during the call.
         unsafe { SDL_DownloadFromGPUTexture(copy.raw(), &raw const source, &raw const destination) }
     }
 }

@@ -1,11 +1,13 @@
 //! The programs and fixed settings of the GPU for a draw.
 
 use super::{Error, shapes};
+use psp_core::graphics_engine::state::Comparison;
 use sdl3::{
     gpu::{
-        ColorComponentFlags, ColorTargetBlendState, ColorTargetDescription, CullMode, Device,
-        FrontFace, GraphicsPipeline, GraphicsPipelineTargetInfo, PrimitiveType, RasterizerState,
-        Shader, ShaderFormat, ShaderStage, TextureFormat, VertexInputState,
+        ColorComponentFlags, ColorTargetBlendState, ColorTargetDescription, CompareOp, CullMode,
+        DepthStencilState, Device, FrontFace, GraphicsPipeline, GraphicsPipelineTargetInfo,
+        PrimitiveType, RasterizerState, Shader, ShaderFormat, ShaderStage, TextureFormat,
+        VertexInputState,
     },
     sys::gpu::SDL_GPUColorComponentFlags,
 };
@@ -18,6 +20,14 @@ pub struct Key {
     pub writes: [bool; 4],
     pub culling: Option<Direction>,
     pub is_textured: bool,
+    /// Nothing if the draw does not use the depth buffer.
+    pub depth: Option<DepthRule>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub struct DepthRule {
+    pub comparison: Comparison,
+    pub is_written: bool,
 }
 
 /// The direction of the corners on the screen.
@@ -85,9 +95,8 @@ impl Pipelines {
                     .with_front_face(FrontFace::Clockwise)
                     .with_cull_mode(cull_mode(key.culling)),
             )
-            .with_target_info(
-                GraphicsPipelineTargetInfo::new().with_color_target_descriptions(&[target]),
-            )
+            .with_depth_stencil_state(depth_state(key.depth))
+            .with_target_info(target_info(&[target], key.depth))
             .build()?;
         Ok(pipeline)
     }
@@ -120,6 +129,42 @@ fn components(writes: [bool; 4]) -> ColorComponentFlags {
     let none = ColorComponentFlags(SDL_GPUColorComponentFlags(0));
     let selected = all.into_iter().zip(writes).filter(|(_, write)| *write);
     selected.fold(none, |flags, (flag, _)| flags | flag)
+}
+
+fn depth_state(rule: Option<DepthRule>) -> DepthStencilState {
+    match rule {
+        None => DepthStencilState::new(),
+        Some(rule) => DepthStencilState::new()
+            .with_enable_depth_test(true)
+            .with_compare_op(compare_op(rule.comparison))
+            .with_enable_depth_write(rule.is_written),
+    }
+}
+
+fn compare_op(comparison: Comparison) -> CompareOp {
+    match comparison {
+        Comparison::Never => CompareOp::Never,
+        Comparison::Always => CompareOp::Always,
+        Comparison::Equal => CompareOp::Equal,
+        Comparison::NotEqual => CompareOp::NotEqual,
+        Comparison::Less => CompareOp::Less,
+        Comparison::LessOrEqual => CompareOp::LessOrEqual,
+        Comparison::Greater => CompareOp::Greater,
+        Comparison::GreaterOrEqual => CompareOp::GreaterOrEqual,
+    }
+}
+
+fn target_info(
+    colors: &[ColorTargetDescription],
+    depth: Option<DepthRule>,
+) -> GraphicsPipelineTargetInfo<'_> {
+    let info = GraphicsPipelineTargetInfo::new().with_color_target_descriptions(colors);
+    match depth {
+        None => info,
+        Some(_) => info
+            .with_has_depth_stencil_target(true)
+            .with_depth_stencil_format(TextureFormat::D16Unorm),
+    }
 }
 
 /// The front of a triangle is clockwise.

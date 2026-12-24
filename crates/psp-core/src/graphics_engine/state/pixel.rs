@@ -29,7 +29,7 @@ pub struct Clear {
 }
 
 /// The condition to draw a pixel.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Comparison {
     Never,
     Always,

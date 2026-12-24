@@ -9,7 +9,8 @@ use sdl3::gpu::{VertexAttribute, VertexBufferDescription, VertexElementFormat, V
 
 type Triangle = [Vertex; 3];
 
-const POSITION_SIZE: u32 = 8;
+const POSITION_SIZE: u32 = 12;
+const LARGEST_DEPTH: f32 = 65535.0;
 const TEXTURE_START: u32 = POSITION_SIZE + 4;
 const VERTEX_SIZE: u32 = TEXTURE_START + 8;
 
@@ -84,9 +85,10 @@ pub fn bytes(triangles: &[Triangle]) -> Vec<u8> {
     let vertices = triangles.as_flattened().iter();
     vertices
         .flat_map(|vertex| {
-            let [x, y, _] = vertex.position.map(f32::to_ne_bytes);
+            let [x, y, depth] = vertex.position;
+            let [x, y, depth] = [x, y, depth / LARGEST_DEPTH].map(f32::to_ne_bytes);
             let [u, v] = vertex.texture.map(f32::to_ne_bytes);
-            [x, y, vertex.color, u, v].into_iter().flatten()
+            [x, y, depth, vertex.color, u, v].into_iter().flatten()
         })
         .collect()
 }
@@ -102,7 +104,7 @@ pub fn vertex_attributes() -> [VertexAttribute; 3] {
     [
         VertexAttribute::new()
             .with_location(0)
-            .with_format(VertexElementFormat::Float2),
+            .with_format(VertexElementFormat::Float3),
         VertexAttribute::new()
             .with_location(1)
             .with_format(VertexElementFormat::Ubyte4Norm)

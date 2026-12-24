@@ -1,6 +1,6 @@
 //! Finds the settings of a draw. A setting that we do not know is a fault.
 
-use super::pipeline::Direction;
+use super::pipeline::{DepthRule, Direction};
 use psp_core::{
     fault::Fault,
     graphics_engine::{
@@ -25,10 +25,6 @@ pub fn examine(state: &State) -> Result<(), Fault> {
     let is_drawing = state.clear().is_none();
     let unknown = [
         (state.dither().is_some(), "dithering"),
-        (
-            state.clear().is_some_and(|clear| clear.depth),
-            "a clear of the depth",
-        ),
         (is_drawing && state.blend().is_some(), "blending"),
         (
             is_drawing && is_active(state.alpha_test()),
@@ -42,7 +38,6 @@ pub fn examine(state: &State) -> Result<(), Fault> {
             is_drawing && state.stencil_test().is_some(),
             "the stencil test",
         ),
-        (is_drawing && state.depth_test().is_some(), "the depth test"),
         (
             is_drawing && state.logic_operation().is_some(),
             "logic operations",
@@ -83,6 +78,19 @@ pub fn culling(primitive: Primitive, state: &State) -> Option<Direction> {
         0 => Direction::Clockwise,
         _ => Direction::CounterClockwise,
     })
+}
+
+/// Returns nothing if the draw does not use the depth buffer.
+pub fn depth(state: &State) -> Option<DepthRule> {
+    let rule = |comparison, is_written| DepthRule {
+        comparison,
+        is_written,
+    };
+    if let Some(clear) = state.clear() {
+        return clear.depth.then(|| rule(Comparison::Always, true));
+    }
+    let test = state.depth_test();
+    test.map(|comparison| rule(comparison, state.writes_depth()))
 }
 
 /// Returns nothing if the area has no pixels.

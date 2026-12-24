@@ -1,0 +1,78 @@
+//! A depth buffer of the PSP on the GPU.
+
+use super::{Error, switches::unsupported, target::Part};
+use gpu::{Image, Kind};
+use psp_core::{address::PhysAddr, graphics_engine::state::DepthBuffer, memory::Memory};
+use sdl3::gpu::Device;
+
+const DEPTH_SIZE: u32 = 2;
+
+/// The image has the size of the color image, so its lines can be longer than the used part.
+pub struct DepthTarget {
+    image: Image,
+    buffer: DepthBuffer,
+    width: u32,
+    lines: u32,
+}
+
+impl DepthTarget {
+    /// Reads the lines from their start to the end of the drawing area.
+    pub fn read(
+        device: &Device,
+        buffer: DepthBuffer,
+        part: Part,
+        color: &Image,
+        memory: &Memory,
+    ) -> Result<Self, Error> {
+        let (width, lines) = (part.last_line, part.lines);
+        if width > buffer.stride {
+            let what = "a drawing area that is wider than the stride of the depth buffer";
+            return Err(unsupported(what, buffer.stride).into());
+        }
+        let (image_width, height) = (color.texture().width(), color.texture().height());
+        let target = Self {
+            image: Image::new(device, Kind::Depth, image_width, height)?,
+            buffer,
+            width,
+            lines,
+        };
+        // No draw uses the other depths, so their value has no effect.
+        let mut depths = vec![0; (image_width * height * DEPTH_SIZE) as usize];
+        for (line, y) in depths.chunks_exact_mut(target.image_line()).zip(0..lines) {
+            let bytes = memory.slice(target.line(y), target.line_size())?;
+            line[..bytes.len()].copy_from_slice(bytes);
+        }
+        target.image.upload(&depths)?;
+        Ok(target)
+    }
+
+    pub fn image(&self) -> &Image {
+        &self.image
+    }
+
+    /// The target has at least this part of the same buffer.
+    pub fn contains(&self, buffer: DepthBuffer, part: Part) -> bool {
+        self.buffer == buffer && self.width >= part.last_line && self.lines >= part.lines
+    }
+
+    pub fn write(&self, memory: &mut Memory) -> Result<(), Error> {
+        let depths = self.image.download()?;
+        for (line, y) in depths.chunks_exact(self.image_line()).zip(0..self.lines) {
+            let bytes = memory.slice_mut(self.line(y), self.line_size())?;
+            bytes.copy_from_slice(&line[..self.line_size()]);
+        }
+        Ok(())
+    }
+
+    fn line(&self, y: u32) -> PhysAddr {
+        PhysAddr(self.buffer.address.0 + y * self.buffer.stride * DEPTH_SIZE)
+    }
+
+    fn line_size(&self) -> usize {
+        (self.width * DEPTH_SIZE) as usize
+    }
+
+    fn image_line(&self) -> usize {
+        (self.image.texture().width() * DEPTH_SIZE) as usize
+    }
+}

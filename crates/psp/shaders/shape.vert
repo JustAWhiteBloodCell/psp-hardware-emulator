@@ -4,7 +4,8 @@
 // The viewport has 1024 x 1024 pixels, which is the range of the screen coordinates.
 const float HALF_VIEWPORT = 512.0;
 
-layout(location = 0) in vec2 in_position;
+// The depth is 0.0 to 1.0.
+layout(location = 0) in vec3 in_position;
 layout(location = 1) in vec4 in_color;
 layout(location = 2) in vec2 in_texture;
 
@@ -17,7 +18,7 @@ vec2 to_clip_space(vec2 pixels) {
 }
 
 void main() {
-    gl_Position = vec4(to_clip_space(in_position), 0.0, 1.0);
+    gl_Position = vec4(to_clip_space(in_position.xy), in_position.z, 1.0);
     out_color = in_color;
     out_texture = in_texture;
 }
