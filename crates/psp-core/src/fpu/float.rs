@@ -38,6 +38,7 @@ impl Rounding {
 pub struct Format {
     pub rounding: Rounding,
     pub flush: bool,
+    pub underflow_enabled: bool,
 }
 
 /// The bits of a result and its exceptions.
@@ -119,7 +120,7 @@ impl Finite {
     /// The significand must have 26 bits or more if a sticky bit is in it.
     pub fn round(self, format: Format) -> Computed {
         let sign = if self.negative { SIGN } else { 0 };
-        let tiny = self.top_exponent() < SMALLEST_NORMAL_EXPONENT;
+        let tiny = self.is_tiny(format.rounding);
         if tiny && format.flush {
             return (sign, Exceptions::UNDERFLOW.and(Exceptions::INEXACT));
         }
@@ -130,10 +131,19 @@ impl Finite {
         if magnitude >= INFINITY {
             return overflow(self.negative, format.rounding);
         }
+        let underflow = tiny && (inexact || format.underflow_enabled);
         let exceptions = Exceptions::INEXACT
             .when(inexact)
-            .and(Exceptions::UNDERFLOW.when(tiny && inexact));
+            .and(Exceptions::UNDERFLOW.when(underflow));
         (sign | magnitude, exceptions)
+    }
+
+    /// Rounds to 24 bits with no exponent limit. See docs/hardware/fpu.md#denormal-results.
+    fn is_tiny(self, rounding: Rounding) -> bool {
+        let top = self.top_exponent();
+        let (kept, _) = self.significand_at(top - FRACTION_BITS as i32, rounding);
+        let carry = i32::from(kept == HIDDEN_BIT << 1);
+        top + carry < SMALLEST_NORMAL_EXPONENT
     }
 
     fn significand_at(self, exponent: i32, rounding: Rounding) -> (u32, bool) {

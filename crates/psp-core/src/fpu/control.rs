@@ -9,6 +9,7 @@ const FLAGS_SHIFT: u32 = 2;
 const ENABLES_SHIFT: u32 = 7;
 const CAUSE_SHIFT: u32 = 12;
 const CAUSE_BITS: u32 = 0x3F << CAUSE_SHIFT;
+const UNDERFLOW_ENABLE: u32 = Exceptions::UNDERFLOW.0 << ENABLES_SHIFT;
 const UNIMPLEMENTED: u32 = 1 << 5;
 
 /// The exceptions of one instruction, in the bit sequence of the register fields.
@@ -56,6 +57,10 @@ impl Status {
 
     pub fn flushes(&self) -> bool {
         self.0 & FLUSH != 0
+    }
+
+    pub fn enables_underflow(&self) -> bool {
+        self.0 & UNDERFLOW_ENABLE != 0
     }
 
     pub fn condition(&self) -> bool {

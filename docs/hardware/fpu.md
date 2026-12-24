@@ -50,27 +50,31 @@ A write to the status register also starts the exception if a cause bit and its 
 | A result that is not exact | Inexact | `documented` [1] |
 | A number that is not zero, divided by zero | Division by zero | `documented` [2] |
 | A conversion of NaN or of a value that is too large | Invalid | `documented` [2] |
-| Other arithmetic with a NaN operand | Invalid | `inferred` from the multiplication |
-| An exact denormal result | None | `guess` |
+| Other arithmetic and all comparisons with a NaN operand | Invalid | `inferred`. See [NaN](#nan) |
+| An exact denormal result | None, or underflow if its enable bit is 1 | `documented` [2] |
 | A result that the flush bit removes | Underflow and inexact | `guess` |
 
 ## Arithmetic
 
 The result of `add.s`, `sub.s`, `mul.s`, `div.s` and `sqrt.s` is the exact result, rounded one time with the rounding mode. An exact zero from a sum is `-0` if the mode is "down", and `+0` in the other modes. `documented` [1]
 
-`abs.s`, `neg.s` and `mov.s` change only the sign bit or nothing. The flush bit has no effect on them. `documented` [1] We do not change the status register for them, and we do this also for a NaN. This is a `guess`.
+`abs.s`, `neg.s` and `mov.s` change only the sign bit or nothing. The flush bit has no effect on them. `documented` [1] `abs.s` and `neg.s` change the cause as arithmetic instructions do, and `mov.s` does not. `documented` [2] For a NaN, we also change only the sign bit. This is a `guess`.
 
 ### NaN
 
 - An operation that makes a new NaN gives `0x7FC00000`. `documented` [1]
 - If an operand is a NaN, the result is that NaN with bit 22 set. The sign and the other bits stay. If the two operands are NaN, the result comes from the first one. `documented` [1]
+- MIPS has quiet NaN values, which give no exception, and signaling NaN values, which do [2]. On a console, a multiplication with `0x7FC00000` gives the exception "invalid" [1]. Thus we conclude that this value is signaling. `inferred`
+- For a NaN with bit 22 at 0, we also give the exception. This is a `guess`.
+- MIPS makes the new NaN `0x7FBFFFFF` [2], but a console makes `0x7FC00000` [1]. We use the value from the console.
 - The test for two NaN operands used only NaN values with bit 22 set. For other pairs, the rule is a `guess`.
 
 ### Denormal results
 
 - Denormal operands always have their full value. `documented` [1]
 - If the flush bit is 0, a denormal result is correct. `documented` [1]
-- If the flush bit is 1, a result that is smaller than the smallest normal number becomes zero with the same sign. The FPU examines this before the rounding, and the rounding mode has no effect. `documented` [1]
+- If the flush bit is 1, a tiny result becomes zero with the same sign. This occurs in all rounding modes. `documented` [1]
+- To find if a result is tiny, round it to 24 bits as if the exponent had no limit. It is tiny if it is then smaller than the smallest normal number. `documented` [2] The results in [1] agree, but no case there shows a difference from a check before the rounding.
 - `add.s` and `sub.s` do not flush the result if one operand is zero. `documented` [1]
 
 ## Conversions
@@ -88,25 +92,26 @@ The low four bits of the function field select the comparison. `documented` [2]
 | 0 | One operand is a NaN |
 | 1 | The operands are equal. `+0` and `-0` are equal |
 | 2 | The first operand is less than the second |
-| 3 | No effect on the condition. A NaN operand gives the exception "invalid" |
+| 3 | No effect on the condition. If it is 1, a quiet NaN also gives the exception "invalid" |
 
-A console gives these conditions for all 16 comparisons. `documented` [1] MIPS also gives the exception for a signaling NaN when bit 3 is 0. We do not do this, because we do not know which NaN values are signaling on this FPU. This is a `guess`.
+A console gives these conditions for all 16 comparisons. `documented` [1] A signaling NaN gives the exception in all comparisons. `documented` [2] We use each NaN as a signaling NaN, so bit 3 has no effect. See [NaN](#nan).
 
 ## What we do not emulate
 
-- **The branch directly after a comparison.** On a console, `bc1t` and the other branches use the old condition if they come directly after the comparison. `cfc1` reads the new one, and a branch after `ctc1` also uses the new one. `documented` [1] Our branch always uses the new condition. Compilers put an instruction between them, so correct programs do not see a difference.
+- **The branch directly after a comparison.** On a console, `bc1t` and the other branches use the old condition if they come directly after the comparison. `cfc1` reads the new one, and a branch after `ctc1` also uses the new one. `documented` [1] Our branch always uses the new condition. MIPS I to III need one instruction between them [2], so correct programs do not see a difference.
 - **Timing.** Each instruction is complete immediately.
 
 ## Open questions
 
 Each question needs a test program on a console.
 
-- Which exceptions does an exact denormal result give? Which does a flushed result give? Read the status register after `mul.s`.
-- Do `abs.s` and `neg.s` change the status register for a NaN? Read it after them.
-- Which NaN values give an exception in a comparison with bit 3 at 0? Compare `0x7FC00000` and `0x7F800001` with 1.
+- Which exceptions does a flushed result give? Read the status register after `mul.s`.
+- What is the result of `abs.s` and `neg.s` for `0x7F800001`?
+- Which NaN values are signaling? Read the status register after `c.eq.s` and `mul.s` with `0x7FC00000` and `0x7F800001`.
+- Does the FPU find a tiny result before or after the rounding? With the flush bit at 1, multiply `0x3F800001` by `0x007FFFFF`.
 - Do `bc1t` and an interrupt between the comparison and the branch give the old or the new condition?
 
 ## Sources
 
 1. pspautotests, [`tests/cpu/fpu`](https://github.com/hrydgard/pspautotests/tree/master/tests/cpu/fpu). We used the results in the files `denormal`, `fcr`, `fpu`, `fpu_branch_hazard`, `fpu_nan`, `rounding` and `roundmode`
-2. MIPS Technologies, MIPS IV Instruction Set, revision 3.2, 1995, appendix B
+2. [MIPS IV Instruction Set](https://www.cs.cmu.edu/afs/cs/academic/class/15740-f97/public/doc/mips-isa.pdf), revision 3.2, appendix B

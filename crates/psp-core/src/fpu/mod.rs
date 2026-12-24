@@ -7,9 +7,9 @@ mod convert;
 mod float;
 
 use arithmetic::{add, divide, multiply, square_root, subtract};
-use control::Status;
+use control::{Exceptions, Status};
 use convert::{from_integer, to_integer};
-use float::{Computed, Format, Rounding, SIGN};
+use float::{Computed, Format, Rounding, SIGN, is_nan};
 
 const REVISION: u32 = 0x3351;
 const REVISION_REGISTER: usize = 0;
@@ -109,9 +109,12 @@ impl Fpu {
             0x02 => multiply(a, b, format),
             0x03 => divide(a, b, format),
             0x04 => square_root(a, format),
-            0x05 => return self.copy(instruction, a & !SIGN),
-            0x06 => return self.copy(instruction, a),
-            0x07 => return self.copy(instruction, a ^ SIGN),
+            0x05 => change_sign(a, a & !SIGN),
+            0x06 => {
+                self.set_destination(instruction, a);
+                return Ok(());
+            }
+            0x07 => change_sign(a, a ^ SIGN),
             0x0C => to_integer(a, Rounding::Nearest),
             0x0D => to_integer(a, Rounding::Zero),
             0x0E => to_integer(a, Rounding::Up),
@@ -136,6 +139,7 @@ impl Fpu {
         Format {
             rounding: self.status.rounding(),
             flush: self.status.flushes(),
+            underflow_enabled: self.status.enables_underflow(),
         }
     }
 
@@ -148,14 +152,17 @@ impl Fpu {
 
     fn complete(&mut self, instruction: u32, (bits, exceptions): Computed) -> Result<(), Stop> {
         self.status.record(exceptions)?;
-        self.copy(instruction, bits)
-    }
-
-    /// Writes the destination and does not change the status.
-    fn copy(&mut self, instruction: u32, bits: u32) -> Result<(), Stop> {
-        self.registers[field(instruction, 6)] = bits;
+        self.set_destination(instruction, bits);
         Ok(())
     }
+
+    fn set_destination(&mut self, instruction: u32, bits: u32) {
+        self.registers[field(instruction, 6)] = bits;
+    }
+}
+
+fn change_sign(operand: u32, result: u32) -> Computed {
+    (result, Exceptions::INVALID.when(is_nan(operand)))
 }
 
 fn field(instruction: u32, first_bit: u32) -> usize {
