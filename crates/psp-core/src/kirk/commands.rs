@@ -56,8 +56,8 @@ mod slot {
     pub const DECRYPT: u32 = 5;
 }
 
-/// The data and the CMAC. See docs/hardware/kirk.md#data-layout-of-command-18
-const CERTIFICATE_SIZE: u32 = 0xB8;
+/// The CMAC is after this number of bytes. See docs/hardware/kirk.md#data-layout-of-command-18
+const CERTIFICATE_SIZE: u32 = 0xA8;
 
 const ERASE_INPUT: u32 = 1;
 const ECDSA: u32 = 1;
@@ -69,7 +69,7 @@ impl Job<'_> {
             7 => self.decrypt_with_slot(),
             11 => self.hash(),
             15 => self.seed(),
-            18 => self.refuse_certificate(),
+            18 => self.examine_certificate(),
             _ => Err(unsupported("command", command)),
         }
     }
@@ -151,14 +151,22 @@ impl Job<'_> {
         Ok(Outcome::Success)
     }
 
-    /// No certificate is for the emulated console, because its hardware has no key.
-    fn refuse_certificate(&mut self) -> Result<Outcome, Fault> {
-        self.input(0, CERTIFICATE_SIZE)?;
-        self.warnings.add(
-            "the emulated console has no key for a certificate, command",
-            18,
-        );
-        Ok(Outcome::IncorrectCertificate)
+    /// Without a key in the hardware, no certificate is for the emulated console.
+    fn examine_certificate(&mut self) -> Result<Outcome, Fault> {
+        let data = self.input(0, CERTIFICATE_SIZE)?;
+        let expected = self.block(CERTIFICATE_SIZE)?;
+        let Some(key) = self.keys.certificate() else {
+            self.warnings.add(
+                "the emulated console has no key for a certificate, command",
+                18,
+            );
+            return Ok(Outcome::IncorrectCertificate);
+        };
+        if cmac(key, data) == expected {
+            Ok(Outcome::Success)
+        } else {
+            Ok(Outcome::IncorrectCertificate)
+        }
     }
 
     /// Work in blocks from the start, because the output can be on top of the input.

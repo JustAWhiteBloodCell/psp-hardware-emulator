@@ -27,6 +27,7 @@ python3 -I tools/fw_inventory.py
 | `kirk1` | 16 | The fixed key of KIRK command 1 |
 | `kirk1-ecdsa` | 147 | Seven numbers of 21 bytes: `p`, `a`, the order, the base point and the public point. They verify signatures |
 | `kirk7-NN` | 16 | Key number `NN` of KIRK command 4 and command 7 |
+| `kirk18` | 16 | Optional. The key of one console for [KIRK command 18](../docs/hardware/kirk.md#data-layout-of-command-18). No command of this project makes it |
 | `module-TTTTTTTT-NN` | 144 | The table for `~PSP` modules with tag `TTTTTTTT`. It uses the key `kirk7-NN` |
 
 `NN` and `TTTTTTTT` are hexadecimal. The page [~PSP module](../docs/formats/psp-module.md) tells how a tool uses them.

@@ -16,7 +16,7 @@ TABLE_SIZE = 0x90
 KIRK_HEADER = 0x90
 KIRK_INFO = 0x60  # The CMAC values and signatures cover the bytes from here
 KIRK_MODE_1 = 1
-KEY_LINE = re.compile(r"(kirk1|kirk1-ecdsa|kirk7-[0-9a-f]{2}|module-[0-9a-f]{8}-[0-9a-f]{2}) *= *([0-9a-f]+)")
+KEY_LINE = re.compile(r"(kirk1|kirk1-ecdsa|kirk18|kirk7-[0-9a-f]{2}|module-[0-9a-f]{8}-[0-9a-f]{2}) *= *([0-9a-f]+)")
 
 
 class ModuleError(Exception):

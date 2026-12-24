@@ -99,6 +99,9 @@ class KeysTest(unittest.TestCase):
         text = "# comment\n\nkirk1 = " + "01" * 16 + "\nkirk7-21 = " + "02" * 16
         self.assertEqual(tool.read_keys(text), {"kirk1": MASTER, "kirk7-21": SLOT})
 
+    def test_accepts_the_key_of_a_console(self):
+        self.assertEqual(tool.read_keys("kirk18 = " + "5a" * 16), {"kirk18": b"Z" * 16})
+
     def test_error_gives_the_line_but_not_the_key(self):
         for line in ("kirk1 = c0ffeeXY", "kirk1 = c0ffee", "c0ffee", "other = c0ffee"):
             with self.subTest(line), self.assertRaisesRegex(tool.ModuleError, "line 2") as caught:

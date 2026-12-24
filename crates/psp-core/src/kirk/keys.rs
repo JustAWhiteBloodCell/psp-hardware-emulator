@@ -7,6 +7,7 @@ const SLOTS: u8 = 0x80;
 pub struct Keys {
     command_1: Block,
     slots: BTreeMap<u8, Block>,
+    certificate: Option<Block>,
 }
 
 /// This error does not contain the text of the line, because that can be a key.
@@ -20,6 +21,7 @@ impl Keys {
     pub fn parse(text: &str) -> Result<Self, KeysError> {
         let mut command_1 = None;
         let mut slots = BTreeMap::new();
+        let mut certificate = None;
         for (index, line) in text.lines().enumerate() {
             let line = line.trim();
             if line.is_empty() || line.starts_with('#') {
@@ -38,6 +40,7 @@ impl Keys {
             };
             let old = match (name, parse_slot(name)) {
                 ("kirk1", _) => command_1.replace(key),
+                ("kirk18", _) => certificate.replace(key),
                 (_, Some(slot)) => slots.insert(slot, key),
                 _ => return Err(error),
             };
@@ -46,11 +49,20 @@ impl Keys {
             }
         }
         let command_1 = command_1.ok_or(KeysError::Missing("kirk1"))?;
-        Ok(Self { command_1, slots })
+        Ok(Self {
+            command_1,
+            slots,
+            certificate,
+        })
     }
 
     pub fn command_1(&self) -> &Block {
         &self.command_1
+    }
+
+    /// The key of one console for command 18.
+    pub fn certificate(&self) -> Option<&Block> {
+        self.certificate.as_ref()
     }
 
     pub fn slot(&self, number: u8) -> Option<&Block> {

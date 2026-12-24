@@ -16,6 +16,7 @@ const MASTER_KEY: [u8; 16] = [0x11; 16];
 const SLOT_KEY: [u8; 16] = [0x22; 16];
 const DATA_KEY: [u8; 16] = [0x33; 16];
 const CMAC_KEY: [u8; 16] = [0x44; 16];
+const CERTIFICATE_KEY: [u8; 16] = [0x55; 16];
 const KEYS: &str = "# invented\n\
     kirk1 = 11111111111111111111111111111111\n\
     kirk7-21 = 22222222222222222222222222222222\n";
@@ -223,10 +224,49 @@ fn command_15_increments_the_counter_and_changes_the_seed() {
     assert_eq!(second.bytes(TARGET, 0x1C), first, "each run is equal");
 }
 
+/// 0xA8 bytes of data and their CMAC. The bytes after it are not part of the certificate.
 /// See docs/hardware/kirk.md#data-layout-of-command-18
+fn certificate() -> Vec<u8> {
+    let mut block: Vec<u8> = (0..0xA8).collect();
+    block.extend(cmac(&CERTIFICATE_KEY, &block));
+    block.extend([0xEE; 8]);
+    block
+}
+
+/// The bench of one console, with an invented key.
+fn console(input: &[u8]) -> Bench {
+    let mut bench = Bench::new(input);
+    let keys = format!(
+        "{KEYS}kirk18 = 55555555555555555555555555555555
+"
+    );
+    bench.kirk = Kirk::new(Keys::parse(&keys).unwrap(), [7; 32]);
+    bench
+}
+
 #[test]
-fn command_18_refuses_each_certificate_with_a_warning() {
-    let mut bench = Bench::new(&[1; 0xB8]);
+fn command_18_accepts_a_certificate_of_this_console() {
+    let mut bench = console(&certificate());
+    assert_eq!(bench.run(18), 0);
+    assert_eq!(bench.bytes(TARGET, 0xB8), [0; 0xB8]);
+    assert_eq!(bench.bytes(SOURCE, 0xC0), certificate());
+    assert_eq!(bench.kirk.warnings().len(), 0);
+}
+
+#[test]
+fn command_18_refuses_a_different_certificate() {
+    for offset in [0x00, 0xA7, 0xA8, 0xB7] {
+        let mut block = certificate();
+        block[offset] ^= 1;
+        let mut bench = console(&block);
+        assert_eq!(bench.run(18), 5, "byte {offset:#x}");
+        assert_eq!(bench.kirk.warnings().len(), 0);
+    }
+}
+
+#[test]
+fn command_18_without_its_key_refuses_with_a_warning() {
+    let mut bench = Bench::new(&certificate());
     assert_eq!(bench.kirk.warnings().len(), 0);
     assert_eq!(bench.run(18), 5);
     assert_eq!(bench.bytes(TARGET, 0xB8), [0; 0xB8]);
@@ -330,6 +370,7 @@ fn key_errors_give_the_line_and_not_the_text() {
         "kirk1 = 1111",
         "kirk1 = 1111111111111111111111111111111g",
         "kirk7-80 = 22222222222222222222222222222222",
+        "kirk18 = 2222",
         "other = 22222222222222222222222222222222",
         "no value",
         good,
