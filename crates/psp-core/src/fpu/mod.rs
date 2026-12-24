@@ -1,5 +1,20 @@
 //! The FPU of the Allegrex, which is coprocessor 1. See docs/hardware/fpu.md.
 
+mod arithmetic;
+mod compare;
+mod control;
+mod convert;
+mod float;
+
+use arithmetic::{add, divide, multiply, square_root, subtract};
+use control::Status;
+use convert::{from_integer, to_integer};
+use float::{Computed, Format, Rounding, SIGN};
+
+const REVISION: u32 = 0x3351;
+const REVISION_REGISTER: usize = 0;
+const STATUS_REGISTER: usize = 31;
+
 /// What the CPU must do after an instruction.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Action {
@@ -20,22 +35,129 @@ pub enum Stop {
     Exception,
 }
 
+/// The registers hold bits, because an integer and a number use the same registers.
 #[derive(Default)]
-pub struct Fpu {}
+pub struct Fpu {
+    registers: [u32; 32],
+    status: Status,
+}
 
 impl Fpu {
     pub fn new() -> Self {
         Self::default()
     }
 
-    pub fn register(&self, _number: usize) -> u32 {
-        0
+    pub fn register(&self, number: usize) -> u32 {
+        self.registers[number]
     }
 
-    pub fn set_register(&mut self, _number: usize, _bits: u32) {}
+    pub fn set_register(&mut self, number: usize, bits: u32) {
+        self.registers[number] = bits;
+    }
 
     /// Runs an instruction with the opcode 0x11. `rt` is the value of that CPU register.
-    pub fn execute(&mut self, _instruction: u32, _rt: u32) -> Result<Action, Stop> {
+    pub fn execute(&mut self, instruction: u32, rt: u32) -> Result<Action, Stop> {
+        let fs = field(instruction, 11);
+        match field(instruction, 21) {
+            0x00 => return Ok(Action::WriteCpuRegister(self.registers[fs])),
+            0x02 => return self.read_control(fs).map(Action::WriteCpuRegister),
+            0x04 => self.registers[fs] = rt,
+            0x06 => self.write_control(fs, rt)?,
+            0x08 => return self.branch(field(instruction, 16)),
+            0x10 => self.execute_single(instruction)?,
+            0x14 => self.execute_word(instruction)?,
+            _ => return Err(Stop::Unknown),
+        }
         Ok(Action::Continue)
     }
+
+    fn read_control(&self, number: usize) -> Result<u32, Stop> {
+        match number {
+            REVISION_REGISTER => Ok(REVISION),
+            25..=28 => Ok(0),
+            STATUS_REGISTER => Ok(self.status.read()),
+            _ => Err(Stop::Unknown),
+        }
+    }
+
+    fn write_control(&mut self, number: usize, value: u32) -> Result<(), Stop> {
+        match number {
+            REVISION_REGISTER => Ok(()),
+            STATUS_REGISTER => self.status.write(value),
+            _ => Err(Stop::Unknown),
+        }
+    }
+
+    fn branch(&self, branch_type: usize) -> Result<Action, Stop> {
+        if branch_type > 3 {
+            return Err(Stop::Unknown);
+        }
+        let wanted = branch_type & 1 == 1;
+        Ok(Action::Branch {
+            taken: self.status.condition() == wanted,
+            likely: branch_type & 2 != 0,
+        })
+    }
+
+    fn execute_single(&mut self, instruction: u32) -> Result<(), Stop> {
+        let a = self.registers[field(instruction, 11)];
+        let b = self.registers[field(instruction, 16)];
+        let format = self.format();
+        let computed = match instruction & 0x3F {
+            0x00 => add(a, b, format),
+            0x01 => subtract(a, b, format),
+            0x02 => multiply(a, b, format),
+            0x03 => divide(a, b, format),
+            0x04 => square_root(a, format),
+            0x05 => return self.copy(instruction, a & !SIGN),
+            0x06 => return self.copy(instruction, a),
+            0x07 => return self.copy(instruction, a ^ SIGN),
+            0x0C => to_integer(a, Rounding::Nearest),
+            0x0D => to_integer(a, Rounding::Zero),
+            0x0E => to_integer(a, Rounding::Up),
+            0x0F => to_integer(a, Rounding::Down),
+            0x24 => to_integer(a, format.rounding),
+            function @ 0x30..=0x3F => return self.compare(a, b, function & 0xF),
+            _ => return Err(Stop::Unknown),
+        };
+        self.complete(instruction, computed)
+    }
+
+    fn execute_word(&mut self, instruction: u32) -> Result<(), Stop> {
+        const CONVERT_TO_SINGLE: u32 = 0x21;
+        if instruction & 0x3F != CONVERT_TO_SINGLE {
+            return Err(Stop::Unknown);
+        }
+        let integer = self.registers[field(instruction, 11)];
+        self.complete(instruction, from_integer(integer, self.format()))
+    }
+
+    fn format(&self) -> Format {
+        Format {
+            rounding: self.status.rounding(),
+            flush: self.status.flushes(),
+        }
+    }
+
+    fn compare(&mut self, a: u32, b: u32, predicate: u32) -> Result<(), Stop> {
+        let (condition, exceptions) = compare::compare(a, b, predicate);
+        self.status.record(exceptions)?;
+        self.status.set_condition(condition);
+        Ok(())
+    }
+
+    fn complete(&mut self, instruction: u32, (bits, exceptions): Computed) -> Result<(), Stop> {
+        self.status.record(exceptions)?;
+        self.copy(instruction, bits)
+    }
+
+    /// Writes the destination and does not change the status.
+    fn copy(&mut self, instruction: u32, bits: u32) -> Result<(), Stop> {
+        self.registers[field(instruction, 6)] = bits;
+        Ok(())
+    }
+}
+
+fn field(instruction: u32, first_bit: u32) -> usize {
+    (instruction >> first_bit & 0x1F) as usize
 }
