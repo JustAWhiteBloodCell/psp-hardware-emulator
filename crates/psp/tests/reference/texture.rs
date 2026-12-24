@@ -6,11 +6,12 @@ const TEXTURE_MATRIX: u32 = 0x40;
 const SCALE_AND_OFFSET: u32 = 0x48;
 const MAPPING: u32 = 0xC0;
 const LIGHTS: u32 = 0xC1;
-const VERTEX: ModelVertex = ModelVertex {
+const VERTEX: Vertex = Vertex {
     position: [1.0, 2.0, 3.0],
     normal: [0.0, 0.0, 2.0],
     texture: [0.5, 0.25],
     color: [0; 4],
+    weights: [0.0; 8],
 };
 
 fn texture(commands: &Commands) -> [f32; 3] {

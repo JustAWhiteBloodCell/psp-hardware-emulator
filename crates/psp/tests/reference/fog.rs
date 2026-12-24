@@ -7,9 +7,9 @@ const FOG_COLOR: u32 = 0xCF;
 #[test]
 fn the_fog_of_a_vertex_uses_the_depth_of_the_view() {
     let view = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 2.0, 0.0, 0.0, -5.0];
-    let vertex = ModelVertex {
+    let vertex = Vertex {
         position: [0.0, 0.0, 1.0],
-        ..ModelVertex::default()
+        ..Vertex::default()
     };
     let commands = Commands::new()
         .matrix(VIEW, &view)

@@ -6,11 +6,12 @@ use psp_core::graphics_engine::GraphicsEngine;
 
 const SCREEN_OFFSET: u32 = 0x4C;
 const DEPTH_CLAMP: u32 = 0x1C;
-const VERTEX: ModelVertex = ModelVertex {
+const VERTEX: Vertex = Vertex {
     position: [1.0, 1.0, 1.0],
     normal: [0.0, 0.0, 1.0],
     texture: [0.0, 0.0],
     color: [10, 20, 30, 40],
+    weights: [0.0; 8],
 };
 
 fn clip_vertex(position: [f32; 4]) -> ClipVertex {

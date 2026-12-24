@@ -32,14 +32,15 @@ const POWERED_DIFFUSE: u32 = 2;
 const WHITE: u32 = 0xFF_FFFF;
 
 /// The vertex is at the point 0, and its normal is Z.
-const VERTEX: ModelVertex = ModelVertex {
+const VERTEX: Vertex = Vertex {
     position: [0.0; 3],
     normal: [0.0, 0.0, 4.0],
     texture: [0.0; 2],
     color: [128, 64, 0, 200],
+    weights: [0.0; 8],
 };
 
-fn result(vertex: &ModelVertex, commands: &Commands) -> ClipVertex {
+fn result(vertex: &Vertex, commands: &Commands) -> ClipVertex {
     transform(vertex, commands.run().state())
 }
 
@@ -130,7 +131,7 @@ fn unusual_values_give_a_color() {
 fn the_direction_of_the_normal_can_change() {
     let commands = diffuse(0, [0.0, 0.0, -1.0]);
     assert_eq!(red(&commands.clone().number(REVERSED_NORMALS, 1)), 255.0);
-    let vertex = ModelVertex {
+    let vertex = Vertex {
         normal: [0.0; 3],
         ..VERTEX
     };
@@ -156,7 +157,7 @@ fn a_point_light_becomes_weaker_with_the_distance() {
 #[test]
 fn a_point_light_uses_the_position_of_the_vertex() {
     let commands = diffuse(POINT, [1.0, 3.0, 5.0]).floats(ATTENUATION, &[1.0, 0.0, 0.0]);
-    let vertex = ModelVertex {
+    let vertex = Vertex {
         position: [1.0, 0.0, 1.0],
         ..VERTEX
     };

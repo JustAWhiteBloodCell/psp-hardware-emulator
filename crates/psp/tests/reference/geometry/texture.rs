@@ -1,13 +1,13 @@
 //! See docs/hardware/graphics-engine.md#texture-coordinates
 
-use super::{ModelVertex, vector};
+use super::{Vertex, vector};
 use psp_core::graphics_engine::state::State;
 
 const MATRIX: u32 = 1;
 const ENVIRONMENT: u32 = 2;
 
 /// S, T and Q. The normal is in world coordinates.
-pub fn coordinates(vertex: &ModelVertex, world_normal: [f32; 3], state: &State) -> [f32; 3] {
+pub fn coordinates(vertex: &Vertex, world_normal: [f32; 3], state: &State) -> [f32; 3] {
     let mapping = state.texture_mapping();
     let [u, v] = vertex.texture;
     match mapping.mode {
@@ -31,7 +31,7 @@ pub fn coordinates(vertex: &ModelVertex, world_normal: [f32; 3], state: &State) 
     }
 }
 
-fn matrix_input(vertex: &ModelVertex, state: &State) -> [f32; 3] {
+fn matrix_input(vertex: &Vertex, state: &State) -> [f32; 3] {
     let normal = super::model_normal(vertex, state);
     let [u, v] = vertex.texture;
     match state.texture_mapping().projection {
