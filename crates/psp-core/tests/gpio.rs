@@ -11,6 +11,8 @@ const INTERRUPT_ENABLE: u32 = 0x1C;
 const INTERRUPT_STATE: u32 = 0x20;
 const INTERRUPT_CLEAR: u32 = 0x24;
 const INPUT_ENABLE: u32 = 0x40;
+const CAPTURE_PINS: u32 = 0x30;
+const CAPTURE_ENABLE: u32 = 0x34;
 const CAPTURE_STATE: u32 = 0x48;
 const GPIO_LINE: u64 = 1 << 4;
 const PIN: u32 = 1 << 4;
@@ -110,12 +112,32 @@ fn no_capture_operates() {
 }
 
 #[test]
+fn a_program_can_select_capture_pins_but_not_start_a_capture() {
+    let mut board = Board::new(0);
+    board.write(CAPTURE_PINS, 0x1F03_0201);
+    assert_eq!(board.0.read(CAPTURE_PINS), Ok(0x1F03_0201));
+    board.write(CAPTURE_ENABLE, 0);
+    assert_eq!(board.0.read(CAPTURE_ENABLE), Ok(0));
+    for (offset, what, value) in [
+        (CAPTURE_PINS, "the capture pins", 0x20),
+        (CAPTURE_ENABLE, "a timer capture for ports", 1),
+    ] {
+        let fault = Fault::Unsupported {
+            device: "GPIO",
+            what,
+            value,
+        };
+        assert_eq!(board.0.write(offset, value, &mut board.1), Err(fault));
+    }
+}
+
+#[test]
 fn an_unknown_register_is_a_fault() {
     let mut board = Board::new(0);
     let fault = Fault::Register {
         device: "GPIO",
-        offset: 0x30,
+        offset: 0x28,
     };
-    assert_eq!(board.0.read(0x30), Err(fault));
-    assert_eq!(board.0.write(0x30, 0, &mut board.1), Err(fault));
+    assert_eq!(board.0.read(0x28), Err(fault));
+    assert_eq!(board.0.write(0x28, 0, &mut board.1), Err(fault));
 }
