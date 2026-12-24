@@ -31,7 +31,7 @@ def ipl(count):
 
 
 def page(image, number):
-    raw = image[number * RAW_PAGE:][:RAW_PAGE]
+    raw = image[number * RAW_PAGE:(number + 1) * RAW_PAGE]
     return raw[:512], raw[512:]
 
 
@@ -72,7 +72,7 @@ class ImageTest(unittest.TestCase):
         used = {128, *range(160, 200)}
         for number in range(65536):
             if number not in used:
-                self.assertEqual(image[number * RAW_PAGE:][:RAW_PAGE], b"\xff" * RAW_PAGE)
+                self.assertEqual(page(image, number), (b"\xff" * 512, b"\xff" * 16))
 
     def test_refuses_an_ipl_that_is_not_complete_blocks(self):
         for data in (b"", ipl(1)[:-1]):
