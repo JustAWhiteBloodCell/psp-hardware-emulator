@@ -21,7 +21,7 @@ All addresses are physical. Each register has 32 bits.
 | `0x1D101024` | DMA control | R/W | See [DMA control bits](#dma-control-bits) | `documented` [1] |
 | `0x1D101028` | DMA status | R | Zero means no error | `documented` [1] |
 | `0x1D101038` | Interrupt | R/W | See [Interrupt](#interrupt) | `documented` [1] |
-| `0x1D101200` | Unknown | R/W | PSP-1000 drivers write `0x0B040205` at the start | `documented` [3] |
+| `0x1D101200` | Unknown | R/W | A PSP-1000 driver writes `0x0B040205` at the start. The 1.50 driver and the 1.50 IPL do the same, but the 1.00 driver does not | `documented` [3], and `inferred` from the 1.00 and 1.50 modules |
 | `0x1D101300` | Serial data | R/W | The data bytes of a direct command | `documented` [1] |
 | `0x1FF00000` | Page buffer | R/W | 512 bytes of page data | `documented` [1] |
 | `0x1FF00800` | Page ECC | R/W | The ECC of the page data | `documented` [1] |

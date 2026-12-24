@@ -70,11 +70,11 @@ The KIRK ROM has an internal state with three values. We do not know how they ag
 
 | Internal state | When the ROM sets it | Evidence |
 |---|---|---|
-| 1 | Commands 1 to 18 end, with or without an error | `documented` [4] |
+| 1 | Commands 1 to 18 end, with or without an error. An unknown command also sets it if KIRK is enabled | `documented` [4] |
 | 2 | Command 0 ends without an error | `documented` [4] |
-| 3 | A fatal error. The KIRK processor then stops in an endless loop | `documented` [4] |
+| 3 | A command arrives when KIRK is not enabled. The KIRK processor then stops in an endless loop | `documented` [4] |
 
-Our `guess` is that state 1 sets bit 0, and that state 3 sets bit 4. Send a command with an unknown number on a console and read the status to answer this.
+Our `guess` is that state 1 sets bit 0, and that state 3 sets bit 4. An unknown command cannot answer this, because it also sets state 1. We do not know a safe test that gets state 3.
 
 ### Error register
 
@@ -137,7 +137,19 @@ Any other number gives the result `0xD`. `documented` [4]
 | A different driver decrypts modules and updaters | 1, 3, 7, 11 and 17 | `inferred` from [6] |
 | The kernel examines the console ID | 11 and 18 | `inferred` from [7] |
 
-The drivers in [3], [6] and [7] are from later firmware than our first targets. Our `guess` is that the kernels of 1.00 and 1.50 need only a part of this list. Log each command during the start of the two versions to answer this.
+The drivers in [3], [6] and [7] are from later firmware than our first targets. For 1.00 and 1.50, we looked for command numbers near the calls in the decrypted modules. This search can miss some of them. `inferred` from the modules in the table
+
+| Module | Firmware | Commands |
+|---|---|---|
+| `memlmd` | 1.00 and 1.50 | 1, 7, 11, 15 |
+| `mesg_led` | 1.00 and 1.50 | 1, 7, 11, 14 |
+| `openpsid` | 1.00 and 1.50 | 18 |
+| `chkreg` | 1.50 | 18 |
+| `semawm` | 1.00 or 1.50 | 14 |
+| `chnnlsv` | 1.00 or 1.50 | 4, 5, 7, 8, 14 |
+| `memab` | 1.00 or 1.50 | 4, 7, 11 to 14, 16 to 18 |
+
+`reboot.prx` also uses KIRK, but we do not know its commands. Log each command during the start to make this list complete.
 
 Implement command 1 first. Then add 15, 7 and 11.
 
@@ -279,7 +291,10 @@ No source gives the time of a command. As a `guess`, a command that ends immedia
 ## Differences between models
 
 - The third version of the boot ROM changes the mode word before it uses command 1. It also uses commands 7, 11 and 17 to examine the IPL. `documented` [5] We do not know which boot ROM version is in our PSP-1001.
-- The KIRK ROM changes the keys of some slots if one internal value has bit 31 set. `documented` [4] We do not know which models have this bit.
+- The KIRK ROM changes the keys of some slots with an internal value. `documented` [4]
+  - It always changes the first word of the key. Bit 31 of the internal value only controls the inversion of the last word.
+  - For command 7, the code does this for slots `0x28` to `0x2F` and `0x74` to `0x7B`. A comment in the same source gives `0x27` and `0x73` as the start.
+  - We do not know the internal value of each model.
 
 ## What we do not emulate
 
@@ -293,7 +308,7 @@ The module is `crates/psp-core/src/kirk`. It has the commands 1, 7, 11 and 15.
 
 - A command ends immediately. This is a `guess`. See [Timing](#timing).
 - The status is 1 after each command, also after an error result. This is a `guess`. The KIRK ROM sets internal state 1 in the two cases, and [Phase 2](#phase-2) gives the limits of this.
-- A write to the command end register does not change the status. The next start clears it. This is a `guess`. When the device has an interrupt, this write must also stop the interrupt line. See [Interrupt](#interrupt).
+- A write to the command end register does not change the status. The next start clears it. This is a `guess`. The write also stops the interrupt line. See [Interrupt](#interrupt).
 - A fixed seed replaces the random hardware, so that each run gives the same result.
 - The output seed of command 15 is only the XOR value. A console gives a different value. Firmware probably cannot find the difference, because the value is random. This is a `guess`.
 
@@ -306,8 +321,8 @@ The module is `crates/psp-core/src/kirk`. It has the commands 1, 7, 11 and 15.
 - **What is the algorithm of the random number generator?** Record many outputs of command 14 with known seeds.
 - **What do `0x1DE00020` and `0x1DE00024` do?** Read them before and after a write, with different masks.
 - **When does start register bit 0 become 0?** iplsdk waits for this, but the boot ROM does not. Read the register continuously during a command.
-- **Do 1.00 and 1.50 have IPL blocks with ECDSA signatures?** Examine offset `0x64` of each IPL block in a NAND dump. This word is not encrypted, so no key is necessary.
-- **Which commands do 1.00 and 1.50 use?** Log them in the emulator.
+- **Does the IPL of 1.00 use ECDSA signatures?** The 55 IPL blocks in the 1.50 updater use CMAC. `inferred` from the 1.50 updater. The 1.00 updater has no IPL. Examine offset `0x64` of each IPL block in a NAND dump of 1.00. This word is not encrypted, so no key is necessary.
+- **Which other commands do 1.00 and 1.50 use?** Log them in the emulator. See [Commands for the start sequence](#commands-for-the-start-sequence).
 
 ### Where the sources disagree
 

@@ -23,16 +23,19 @@ All addresses are physical. Each register has 32 bits. Access is R/W for all row
 | `0x1C100050` | Bus clock enable | See [Bus clock](#bus-clock) | `documented` [1] |
 | `0x1C100054` | Device clock enable 1 | See [Device clock](#device-clock) | `documented` [3] |
 | `0x1C100058` | Device clock enable 2 | See [Device clock](#device-clock) | `documented` [3] |
+| `0x1C10005C` | Unknown | Fields of 2 bits. Possibly a Memory Stick clock, because `mscm.prx` reads it | `inferred` from `sysreg.prx` and `mscm.prx` of 1.00 and 1.50 |
 | `0x1C100060` | Clock select | See [Clock select](#clock-select) | `documented` [3] |
 | `0x1C100064` | SPI clock select | Three bits for each port, at bit 4 × port | `documented` [2] |
 | `0x1C100068` | PLL frequency | See [Clock select](#clock-select) | `documented` [4] |
 | `0x1C100070` | Unknown | The driver of the Media Engine sets bit 2 after it switches on the AVC power | `inferred` from [5] |
+| `0x1C100074` | Unknown | The driver sets and clears bits | `inferred` from `sysreg.prx` of 1.00 and 1.50 |
 | `0x1C100078` | I/O enable | See [I/O enable](#io-enable) | `documented` [1] |
 | `0x1C10007C` | GPIO enable | One bit for each pin | `documented` [1] |
 | `0x1C100080` | Unknown | Possibly the memory protection exceptions. 7 stops them | `documented` [1] |
 | `0x1C100088`, `0x1C1000A0`, `0x1C1000A4`, `0x1C1000E0`, `0x1C1000E4` | NMI control | See [NMI](#nmi) | `documented` [1] |
 | `0x1C100090`, `0x1C100094` | Fuse ID | A number that identifies the console. Never commit it | `documented` [6] |
 | `0x1C100098` | Fuse configuration | iplsdk uses bits 8 to 10 to select a voltage | `documented` [3] |
+| `0x1C1000FC` | Unknown | The code for the PLL frequency reads bits 8 to 15. Possibly the multiplier | `inferred` from `sysreg.prx` of 1.00 and 1.50 |
 
 ## Behavior
 
@@ -264,6 +267,7 @@ The emulator must not contain a real fuse ID. The user supplies the value, or th
 - **What do the upper 16 bits of `0x1C100068` mean?** The boot ROM examines them. Read the register on a console and after a change of the frequency.
 - **Which event causes each NMI?** Enable one NMI at a time on a console.
 - **What is the version of our PSP-1001?** Read bits 24 to 31 of `0x1C100040`.
+- **What do `0x1C10005C`, `0x1C100074` and `0x1C1000FC` do?** The 1.50 IPL also contains code for `0x5C` and `0xFC`. Log the values that the firmware writes, and read the registers on a console.
 
 ### Where the sources disagree
 
@@ -281,6 +285,8 @@ The emulator must not contain a real fuse ID. The user supplies the value, or th
 | Device clock 2, PWM | iplsdk header: bit 19 [3] | iplsdk function: bit 3 [3] |
 | Device clock 2, I2C | iplsdk header: bit 21 [3] | iplsdk function: bit 5 [3] |
 | Version when the field is 0 | iplsdk: `0x00100000` [3] | uOFW: `0x10` [15] |
+
+For the I/O enable register, we use the positions of iplsdk. The 1.50 IPL and the boot ROM set bit 1 before they use the NAND, which agrees with iplsdk. `inferred` from the 1.50 IPL and [10]
 
 For the device clock, we use the header. The functions use bits that the same header gives to SPI, and the LCD driver of iplsdk uses the header.
 
