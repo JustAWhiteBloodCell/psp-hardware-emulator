@@ -15,11 +15,12 @@ mod segment;
 mod special;
 mod stop;
 mod system;
+mod vector;
 
 pub use instruction::Instruction;
 pub use stop::{Exception, Stop, StopCause};
 
-use crate::{address::VirtAddr, bus::Bus, fpu::Fpu};
+use crate::{address::VirtAddr, bus::Bus, fpu::Fpu, vfpu::Vfpu};
 use control::Control;
 use cop0::Cop0;
 use names::opcode;
@@ -39,6 +40,7 @@ pub struct Cpu {
     halted: bool,
     cop0: Cop0,
     fpu: Fpu,
+    vfpu: Vfpu,
 }
 
 impl Default for Cpu {
@@ -57,6 +59,7 @@ impl Cpu {
             halted: false,
             cop0: Cop0::default(),
             fpu: Fpu::new(),
+            vfpu: Vfpu::new(),
         }
     }
 
@@ -149,7 +152,14 @@ impl Cpu {
             }
             opcode::CACHE => self.cache(instruction),
             opcode::COP1 | opcode::LWC1 | opcode::SWC1 => self.floating_point(instruction, bus),
-            opcode::COP2 | opcode::LV_Q | opcode::SV_Q => self.vector(instruction),
+            opcode::COP2
+            | opcode::VFPU0
+            | opcode::VFPU1
+            | opcode::VFPU3
+            | opcode::LV_S
+            | opcode::VFPU4..=opcode::VFPU5
+            | opcode::SV_S
+            | opcode::VFPU6..=opcode::VFPU7 => self.vector(instruction, bus),
             _ => Err(Trap::unknown(instruction)),
         }
     }

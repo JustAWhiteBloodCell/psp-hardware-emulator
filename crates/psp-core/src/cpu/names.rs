@@ -23,6 +23,9 @@ pub mod opcode {
     pub const COP2: u32 = 0x12;
     pub const BEQL: u32 = 0x14;
     pub const BGTZL: u32 = 0x17;
+    pub const VFPU0: u32 = 0x18;
+    pub const VFPU1: u32 = 0x19;
+    pub const VFPU3: u32 = 0x1B;
     pub const SPECIAL2: u32 = 0x1C;
     pub const SPECIAL3: u32 = 0x1F;
     pub const LB: u32 = 0x20;
@@ -40,10 +43,18 @@ pub mod opcode {
     pub const CACHE: u32 = 0x2F;
     pub const LL: u32 = 0x30;
     pub const LWC1: u32 = 0x31;
+    pub const LV_S: u32 = 0x32;
+    pub const VFPU4: u32 = 0x34;
+    pub const LVL_Q: u32 = 0x35;
     pub const LV_Q: u32 = 0x36;
+    pub const VFPU5: u32 = 0x37;
     pub const SC: u32 = 0x38;
     pub const SWC1: u32 = 0x39;
+    pub const SV_S: u32 = 0x3A;
+    pub const VFPU6: u32 = 0x3C;
+    pub const SVL_Q: u32 = 0x3D;
     pub const SV_Q: u32 = 0x3E;
+    pub const VFPU7: u32 = 0x3F;
 }
 
 /// Bits 0 to 5 of an instruction with opcode `SPECIAL`.

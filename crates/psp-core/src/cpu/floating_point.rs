@@ -35,14 +35,21 @@ impl Cpu {
 
     fn execute_fpu(&mut self, instruction: Instruction) -> Result<Control, Trap> {
         match self.fpu.execute(instruction.0, self.rt(instruction)) {
-            Ok(Action::Continue) => Ok(Control::Next),
-            Ok(Action::WriteCpuRegister(value)) => {
-                self.registers.set(instruction.rt(), value);
-                Ok(Control::Next)
-            }
-            Ok(Action::Branch { taken, likely }) => Ok(self.decide(instruction, taken, likely)),
+            Ok(action) => Ok(self.complete(instruction, action)),
             Err(fpu::Stop::Unknown) => Err(Trap::unknown(instruction)),
             Err(fpu::Stop::Exception) => Err(Exception::FloatingPoint.into()),
+        }
+    }
+
+    /// Does what the FPU or the VFPU asks for.
+    pub(super) fn complete(&mut self, instruction: Instruction, action: Action) -> Control {
+        match action {
+            Action::Continue => Control::Next,
+            Action::WriteCpuRegister(value) => {
+                self.registers.set(instruction.rt(), value);
+                Control::Next
+            }
+            Action::Branch { taken, likely } => self.decide(instruction, taken, likely),
         }
     }
 }

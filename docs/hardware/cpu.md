@@ -84,6 +84,10 @@ The limit between the two results of `divu` is not in the recordings. We use `0x
 
 [fpu.md](fpu.md) describes these instructions. If bit 29 of Status is 0, each of them gives exception 11. `documented` [3] `lwc1` and `swc1` need an address that is a multiple of 4, and give the same address errors as `lw` and `sw`. `documented` [3] The branches `bc1f`, `bc1t`, `bc1fl` and `bc1tl` have a delay slot and follow the rules in [A branch in a delay slot](#a-branch-in-a-delay-slot). The console results there do not include them, so this is a `guess` for a branch in a slot.
 
+### VFPU instructions
+
+[vfpu.md](vfpu.md) describes these instructions. If bit 30 of Status is 0, each of them gives exception 11.
+
 ### Jumps
 
 `jr` and `jalr` ignore the two low bits of the address. There is no exception. `documented` [2]
@@ -208,7 +212,6 @@ Each instruction uses one cycle. This is a `guess`, and it is not correct for a 
 
 ## What we do not emulate
 
-- The VFPU. If it is off, `lv.q`, `sv.q` and the moves to the VFPU give an exception. All other VFPU instructions stop the machine.
 - The caches. Each access goes directly to the memory.
 - The trap instructions, for example `teq`. The assembler does not permit them for this CPU. `documented` [4]
 

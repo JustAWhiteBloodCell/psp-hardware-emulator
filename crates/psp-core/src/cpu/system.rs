@@ -6,7 +6,6 @@ use super::{
 };
 
 const ERET: u32 = 0x4200_0018;
-const VFPU: u32 = 2;
 
 impl Cpu {
     /// Opcode `0x10`.
@@ -70,13 +69,5 @@ impl Cpu {
             _ => return Err(Trap::unknown(instruction)),
         }
         Ok(Control::Next)
-    }
-
-    /// The VFPU is not emulated yet, but the CPU can turn it off.
-    pub(super) fn vector(&self, instruction: Instruction) -> Result<Control, Trap> {
-        if self.cop0.is_coprocessor_on(VFPU) {
-            return Err(Trap::unknown(instruction));
-        }
-        Err(Exception::Coprocessor(VFPU).into())
     }
 }
