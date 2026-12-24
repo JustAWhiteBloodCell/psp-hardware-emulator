@@ -26,6 +26,9 @@ pub const SMOOTH: u32 = 0x5000_0001;
 /// The pixel format with 32 bits.
 pub const FORMAT_8888: u32 = 0xD200_0003;
 
+/// U, V and a corner.
+pub type TexturedCorner = (u16, u16, Corner);
+
 /// X, Y and the color. The highest byte of the color is alpha.
 pub type Corner = (i16, i16, u32);
 
@@ -83,6 +86,27 @@ impl Bench {
         self.store(VERTICES, &words);
         let draw = [0x0100_2000, primitive | corners.len() as u32];
         self.run(&[commands, &draw].concat())
+    }
+
+    pub fn store_textured(&mut self, corners: &[TexturedCorner]) {
+        let pair = |low: u16, high: u16| u32::from(low) | u32::from(high) << 16;
+        let words: Vec<u32> = corners
+            .iter()
+            .flat_map(|&(u, v, (x, y, color))| [pair(u, v), color, pair(x as u16, y as u16), 0])
+            .collect();
+        self.store(VERTICES, &words);
+    }
+
+    /// Same as `draw`, with texture coordinates in pixels.
+    pub fn draw_textured(
+        &mut self,
+        commands: &[u32],
+        primitive: u32,
+        corners: &[TexturedCorner],
+    ) -> Result<(), Fault> {
+        self.store_textured(corners);
+        let vertices = [0x0100_2000, primitive | corners.len() as u32];
+        self.run(&[&[0x1280_011E], commands, &vertices].concat())
     }
 
     pub fn pixel(&self, x: u32, y: u32) -> u32 {

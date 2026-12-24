@@ -131,7 +131,6 @@ fn a_state_that_we_do_not_know_is_a_fault() {
         "switches::a_state_that_we_do_not_know_is_a_fault",
         |device| {
             for (what, commands) in [
-                ("textures", vec![0x1E00_0001]),
                 ("dithering", vec![0x2000_0001]),
                 ("blending", vec![0x2100_0001]),
                 ("the alpha test", vec![0x2200_0001]),
@@ -149,13 +148,6 @@ fn a_state_that_we_do_not_know_is_a_fault() {
                 ),
             ] {
                 let mut bench = Bench::new(device);
-                // The vertex type needs texture coordinates when a texture is on.
-                let vertex_type = if what == "textures" {
-                    0x1280_011E
-                } else {
-                    0x1280_011C
-                };
-                let commands = [&[vertex_type], &commands[..]].concat();
                 let result = bench.draw(&commands, RECTANGLES, &SQUARE);
                 let Err(Fault::Unsupported {
                     device,
