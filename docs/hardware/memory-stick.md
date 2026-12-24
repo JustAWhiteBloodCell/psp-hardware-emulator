@@ -43,7 +43,7 @@ The VSH can start the system again. For example, it does this after it repairs t
 1. It stops its DMA operations, if there are any.
 2. It reads bit 0 of `0x1D200000`. If no transfer runs, it reads bit 8 of `0x1D200038` for an error. It ignores the result.
 3. It writes 0 to `0x1D200040` with 32 bits. Before a transfer, the driver writes `0x00010000` and one more bit there.
-4. It resets the interface through the [system registers](sysreg.md), and stops its clock and its power.
+4. It resets the interface through the [system registers](sysreg.md), sets its two [connection bits](sysreg.md#memory-stick-connection), and stops its clocks. If syscon tells that the stick has power, it stops the power.
 
 ## Emulation
 

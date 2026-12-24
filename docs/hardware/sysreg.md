@@ -158,11 +158,14 @@ The driver has functions for two interfaces, N = 0 and N = 1. All facts here are
 
 | Register | Bit | Function |
 |---|---|---|
-| `0x1C100074` | 0 | The start of the driver sets it for interface 0. It possibly connects the interface to its pins, which is a `guess` |
+| `0x1C100074` | 4 × N | The start of the driver sets it for interface 0. We do not know its function |
+| `0x1C100074` | 1 + 4 × N | We do not know its function. The restart sets it |
 | `0x1C100080` | 8 + 8 × N | The state of the stick. The value for a connected stick is probably 1, which is a `guess` |
 | `0x1C100080` | 9 + 8 × N and 10 + 8 × N | Two changes of the state. Write 1 to a bit to clear it. We think that one bit is for an insertion and one is for a removal, which is a `guess` |
 
-In the emulator, there is no stick. `0x1C100080` is always 0, and it accepts only a write that clears the changes of interface 0.
+The [restart](memory-stick.md#restart) sets the two bits of interface 0 while it stops the clock and the power. Thus they possibly disconnect the interface from its pins, which is a `guess`.
+
+In the emulator, there is no stick. The two bits of interface 0 in `0x1C100074` only keep their values. `0x1C100080` is always 0, and it accepts only a write that clears the changes of interface 0.
 
 ### Clock select
 

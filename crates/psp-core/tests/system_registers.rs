@@ -126,6 +126,22 @@ fn the_fuse_id_and_unknown_registers_are_faults() {
     }
 }
 
+/// The start of the driver sets bit 0, and a restart of the system also sets bit 1.
+#[test]
+fn the_memory_stick_connection_has_two_known_bits() {
+    let mut chip = Chip::new();
+    for value in [1, 3] {
+        assert_eq!(chip.write(0x74, value), Ok(()));
+        assert_eq!(chip.registers.read(0x74), Ok(value));
+    }
+    let fault = Fault::Unsupported {
+        device: DEVICE,
+        what: "the Memory Stick connection bits",
+        value: 0x10,
+    };
+    assert_eq!(chip.write(0x74, 0x13), Err(fault));
+}
+
 /// See docs/hardware/sysreg.md#memory-stick-connection
 #[test]
 fn no_memory_stick_is_connected() {

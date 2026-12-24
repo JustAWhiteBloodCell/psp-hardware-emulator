@@ -80,7 +80,7 @@ impl SystemRegisters {
                 stored(0x64, "the SPI clock bits", 0x0077_7777),
                 stored(PLL_FREQUENCY, "the PLL bits", 0x0000_000F),
                 stored(0x70, "the AVC power bits", 0x0000_0004),
-                stored(0x74, "the Memory Stick connection bits", 0x0000_0001),
+                stored(0x74, "the Memory Stick connection bits", 0x0000_0003),
                 stored(0x78, "the I/O enable bits", 0x3F3F_7FFE),
                 stored(0x7C, "the GPIO enable bits", u32::MAX),
             ],
