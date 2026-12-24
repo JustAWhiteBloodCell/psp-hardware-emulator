@@ -1,7 +1,7 @@
 //! Selects the function for a vector instruction.
 
 use super::{
-    Unknown, Vfpu, mix,
+    Unknown, Vfpu, functions, mix,
     number::{
         ONE, add, compare, divide, is_greater_or_equal, is_less, maximum, minimum, multiply, sign,
         subtract,
@@ -92,6 +92,9 @@ impl Vfpu {
             }
             VABS | VNEG | VSAT0 | VSAT1 | VOCP | VSGN => {
                 self.change_each_lane(instruction, prefixes)
+            }
+            functions::operation::FIRST..=functions::operation::LAST => {
+                self.special_function(instruction, prefixes)
             }
             VRND_FIRST..=VRND_LAST => self.random(instruction, prefixes),
             VSBZ => self.clear_exponent(instruction, prefixes),

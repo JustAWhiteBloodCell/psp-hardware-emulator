@@ -3,11 +3,11 @@
 use super::{Unknown, Vfpu, number, prefix::Prefixes, register::Size};
 use crate::fpu::float::{INFINITY, SIGN, is_nan, is_zero};
 
-const FRACTION_BITS: u32 = 23;
-const FRACTION: u32 = (1 << FRACTION_BITS) - 1;
-const HIDDEN_BIT: u32 = 1 << FRACTION_BITS;
-const BIAS: u32 = 127;
-const LARGEST_EXPONENT: u32 = 255;
+pub const FRACTION_BITS: u32 = 23;
+pub const FRACTION: u32 = (1 << FRACTION_BITS) - 1;
+pub const HIDDEN_BIT: u32 = 1 << FRACTION_BITS;
+pub const BIAS: u32 = 127;
+pub const LARGEST_EXPONENT: u32 = 255;
 
 fn exponent_of(bits: u32) -> u32 {
     bits >> FRACTION_BITS & LARGEST_EXPONENT

@@ -6,6 +6,7 @@ mod control;
 mod convert;
 mod dot;
 mod exponent;
+mod functions;
 mod half;
 mod lanes;
 mod matrix;
