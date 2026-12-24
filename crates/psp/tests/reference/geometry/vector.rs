@@ -21,3 +21,8 @@ pub fn project(matrix: &[f32; 16], [x, y, z]: [f32; 3]) -> [f32; 4] {
         dot([x, y, z, 1.0], columns)
     })
 }
+
+/// The part is 0 for the first vector and 1 for the second one.
+pub fn mix<const N: usize>(first: [f32; N], second: [f32; N], part: f32) -> [f32; N] {
+    std::array::from_fn(|lane| first[lane] + (second[lane] - first[lane]) * part)
+}
