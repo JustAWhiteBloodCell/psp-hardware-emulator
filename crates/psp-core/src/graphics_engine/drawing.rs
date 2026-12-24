@@ -4,7 +4,7 @@ use super::{
     DEVICE,
     changes::Changes,
     command::Command,
-    renderer::{Draw, Primitive, Renderer},
+    renderer::{Draw, Primitive, Renderer, Shape},
     state::State,
     unsupported,
     vertices::Addresses,
@@ -58,10 +58,10 @@ impl Drawing {
             .renderer
             .as_mut()
             .ok_or_else(|| unsupported("the draw command", command.0))?;
-        let primitive = primitive(command)?;
+        let shape = Shape::Primitive(primitive(command)?);
         let vertices = addresses.read(command.count(), state, memory)?;
         let draw = Draw {
-            primitive,
+            shape,
             vertices: &vertices,
         };
         self.changes.add_draw(state);

@@ -2,7 +2,7 @@ use super::{
     recorder::{Call, Recorder},
     *,
 };
-use psp_core::graphics_engine::renderer::{Primitive, Vertex};
+use psp_core::graphics_engine::renderer::{Primitive, Shape, Vertex};
 
 const VERTICES: u32 = 0x118;
 const VERTEX_DATA: u32 = START + 0x1000;
@@ -40,14 +40,13 @@ fn list(commands: &[u32]) -> Vec<u32> {
 fn vertex(position: [f32; 3]) -> Vertex {
     Vertex {
         position,
-        texture: [0.0; 2],
-        color: [0; 4],
+        ..Vertex::default()
     }
 }
 
 fn rectangle(positions: [[f32; 3]; 2]) -> Call {
     Call::Draw {
-        primitive: Primitive::Rectangles,
+        shape: Shape::Primitive(Primitive::Rectangles),
         vertices: positions.map(vertex).to_vec(),
         target: TARGET,
     }
@@ -117,7 +116,7 @@ fn each_number_selects_a_primitive() {
         bench.run(&list(&[DRAW | number << 16 | 1, END])).unwrap();
         let calls = recorder.take();
         assert!(
-            matches!(calls[0], Call::Draw { primitive, .. } if primitive == expected),
+            matches!(calls[0], Call::Draw { shape, .. } if shape == Shape::Primitive(expected)),
             "{number}: {calls:?}"
         );
     }

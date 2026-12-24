@@ -91,6 +91,7 @@ impl Layout {
             color: self.color.map_or(self.material, |(format, offset)| {
                 format.rgba(&bytes[offset..])
             }),
+            ..Vertex::default()
         }
     }
 }

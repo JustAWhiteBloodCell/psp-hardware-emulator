@@ -4,7 +4,7 @@ use psp_core::{
     address::PhysAddr,
     fault::Fault,
     graphics_engine::{
-        renderer::{Draw, Primitive, Renderer, Vertex},
+        renderer::{Draw, Renderer, Shape, Vertex},
         state::State,
     },
     memory::Memory,
@@ -14,7 +14,7 @@ use std::{cell::RefCell, rc::Rc};
 #[derive(Clone, Debug, PartialEq)]
 pub enum Call {
     Draw {
-        primitive: Primitive,
+        shape: Shape,
         vertices: Vec<Vertex>,
         target: PhysAddr,
     },
@@ -42,7 +42,7 @@ impl Renderer for Recorder {
         let target = state.color_buffer().address;
         self.target = Some(target);
         self.calls.borrow_mut().push(Call::Draw {
-            primitive: draw.primitive,
+            shape: draw.shape,
             vertices: draw.vertices.to_vec(),
             target,
         });

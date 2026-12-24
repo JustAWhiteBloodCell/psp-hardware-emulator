@@ -1,7 +1,7 @@
 //! Changes each primitive into triangles. See docs/hardware/graphics-engine.md#shapes.
 
 use super::lines;
-use psp_core::graphics_engine::renderer::{Draw, Primitive, Vertex};
+use psp_core::graphics_engine::renderer::{Primitive, Vertex};
 use sdl3::gpu::{VertexAttribute, VertexBufferDescription, VertexElementFormat, VertexInputRate};
 
 pub type Triangle = [Vertex; 3];
@@ -12,9 +12,8 @@ const TEXTURE_START: u32 = POSITION_SIZE + 4;
 const VERTEX_SIZE: u32 = TEXTURE_START + 8;
 
 /// All triangles of a strip or a fan have the direction of the first one.
-pub fn triangles(draw: &Draw<'_>, is_smooth: bool) -> Vec<Triangle> {
-    let vertices = draw.vertices;
-    let mut triangles: Vec<Triangle> = match draw.primitive {
+pub fn triangles(primitive: Primitive, vertices: &[Vertex], is_smooth: bool) -> Vec<Triangle> {
+    let mut triangles: Vec<Triangle> = match primitive {
         Primitive::Triangles => vertices.as_chunks().0.to_vec(),
         Primitive::TriangleStrip => strip(vertices),
         Primitive::TriangleFan => fan(vertices),

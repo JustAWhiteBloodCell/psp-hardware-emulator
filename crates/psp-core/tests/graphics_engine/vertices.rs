@@ -4,16 +4,16 @@ use super::{
 };
 use psp_core::graphics_engine::renderer::Vertex;
 
-const VERTICES: u32 = 0x118;
-const INDICES: u32 = 0x11C;
-const VERTEX_DATA: u32 = START + 0x1000;
-const INDEX_DATA: u32 = START + 0x2000;
+pub const VERTICES: u32 = 0x118;
+pub const INDICES: u32 = 0x11C;
+pub const VERTEX_DATA: u32 = START + 0x1000;
+pub const INDEX_DATA: u32 = START + 0x2000;
 /// These commands use the high bits of `BASE`.
 const VERTEX_ADDRESS: u32 = 0x0100_2000;
 const INDEX_ADDRESS: u32 = 0x0200_3000;
 const VERTEX_TYPE: u32 = 0x1200_0000;
 const DRAW_POINTS: u32 = 0x0400_0000;
-const TEXTURE_ON: u32 = 0x1E00_0001;
+pub const TEXTURE_ON: u32 = 0x1E00_0001;
 const CLEAR_ON: u32 = 0xD300_0001;
 
 const THROUGH: u32 = 1 << 23;
@@ -24,13 +24,13 @@ const TEXTURE_FLOAT: u32 = 3;
 const INDEX_8: u32 = 1 << 11;
 const INDEX_16: u32 = 2 << 11;
 
-struct Points {
-    bench: Bench,
-    recorder: Recorder,
+pub struct Points {
+    pub bench: Bench,
+    pub recorder: Recorder,
 }
 
 impl Points {
-    fn new(vertices: &[u32]) -> Self {
+    pub fn new(vertices: &[u32]) -> Self {
         let recorder = Recorder::default();
         let engine = GraphicsEngine::with_renderer(Box::new(recorder.clone()));
         let mut bench = Bench::with_engine(engine);
@@ -39,7 +39,7 @@ impl Points {
     }
 
     /// Runs some commands and then draws points.
-    fn draw(&mut self, kind: u32, commands: &[u32], count: u32) -> Result<Vec<Vertex>, Fault> {
+    pub fn draw(&mut self, kind: u32, commands: &[u32], count: u32) -> Result<Vec<Vertex>, Fault> {
         let start = [BASE, VERTEX_ADDRESS, INDEX_ADDRESS, VERTEX_TYPE | kind];
         let end = [DRAW_POINTS | count, END];
         self.bench.run(&[&start, commands, &end].concat())?;
@@ -77,11 +77,13 @@ fn a_vertex_has_texture_coordinates_a_color_and_a_position() {
             texture: [1.0, 65535.0],
             color: [0x10, 0x20, 0x40, 0x80],
             position: [3.0, -2.0, 4.0],
+            ..Vertex::default()
         },
         Vertex {
             texture: [5.0, 6.0],
             color: [0xFF; 4],
             position: [7.0, 8.0, 9.0],
+            ..Vertex::default()
         },
     ];
     let kind = THROUGH | POSITION_16 | 7 << 2 | TEXTURE_16;
@@ -153,7 +155,10 @@ fn indices_select_the_vertices() {
 #[test]
 fn a_vertex_type_that_we_do_not_emulate_is_a_fault() {
     let cases = [
-        POSITION_16,
+        0,
+        POSITION_16 | 1 << 2,
+        POSITION_16 | 3 << 11,
+        POSITION_16 | 1 << 13,
         THROUGH,
         THROUGH | POSITION_16 | 1,
         THROUGH | POSITION_16 | 1 << 2,

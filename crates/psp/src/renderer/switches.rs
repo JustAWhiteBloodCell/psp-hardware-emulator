@@ -4,7 +4,7 @@ use super::pipeline::{DepthRule, Direction};
 use psp_core::{
     fault::Fault,
     graphics_engine::{
-        renderer::Primitive,
+        renderer::{Draw, Primitive, Shape},
         state::{Area, Blend, Comparison, State},
     },
 };
@@ -30,6 +30,20 @@ pub fn examine(state: &State) -> Result<(), Fault> {
     match unknown.into_iter().find(|(is_on, _)| *is_on) {
         Some((_, what)) => Err(unsupported(what, 1)),
         None => Ok(()),
+    }
+}
+
+/// We do not draw surfaces or vertices with a transformation.
+pub fn primitive(draw: &Draw<'_>, state: &State) -> Result<Primitive, Fault> {
+    if !state.vertex_type().is_through {
+        return Err(unsupported("a draw without through mode", 0));
+    }
+    match draw.shape {
+        Shape::Primitive(primitive) => Ok(primitive),
+        Shape::Surface(surface) => {
+            let (u, v) = surface.points;
+            Err(unsupported("a curved surface", v << 8 | u))
+        }
     }
 }
 

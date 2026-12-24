@@ -4,10 +4,12 @@ mod copy;
 mod drawing;
 mod feedback;
 mod list;
+mod model_vertices;
 mod palette;
 mod recorder;
 mod registers;
 mod state;
+mod surfaces;
 mod vertices;
 
 use psp_core::{

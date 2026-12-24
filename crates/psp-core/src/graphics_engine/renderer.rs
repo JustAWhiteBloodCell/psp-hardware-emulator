@@ -15,8 +15,31 @@ pub trait Renderer {
 }
 
 pub struct Draw<'a> {
-    pub primitive: Primitive,
+    pub shape: Shape,
     pub vertices: &'a [Vertex],
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Shape {
+    Primitive(Primitive),
+    Surface(Surface),
+}
+
+/// A curved surface. The vertices are its control points, one row along U after the other.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Surface {
+    pub kind: SurfaceKind,
+    /// The number of control points along U and along V. They are 4 or more.
+    pub points: (u32, u32),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SurfaceKind {
+    Bezier,
+    /// The two bits for the edges along U and along V. Bit 0 is the first edge.
+    Spline {
+        edges: (u32, u32),
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -31,12 +54,17 @@ pub enum Primitive {
     Rectangles,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+/// A part that the vertex type does not have is 0, but the color is the ambient material.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Vertex {
-    /// Screen coordinates in through mode. The depth is 0 to 65535.
+    /// Screen coordinates in through mode, with a depth of 0 to 65535. If not, model coordinates.
     pub position: [f32; 3],
-    /// In pixels in through mode. 0 if the vertex type has no texture coordinates.
+    /// In model coordinates. The length can be different from 1.
+    pub normal: [f32; 3],
+    /// In pixels in through mode. If not, before the texture matrix, the scale and the offset.
     pub texture: [f32; 2],
     /// Red, green, blue and alpha.
     pub color: [u8; 4],
+    /// For the bone matrices.
+    pub weights: [f32; 8],
 }
