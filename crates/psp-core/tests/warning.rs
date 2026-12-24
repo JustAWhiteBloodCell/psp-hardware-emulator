@@ -4,6 +4,7 @@ use psp_core::{
     device::Device,
     fault::Fault,
     memory::Memory,
+    saved_state::{StateError, StateFile},
     warning::{Warning, Warnings},
 };
 use std::{cell::RefCell, rc::Rc};
@@ -51,6 +52,10 @@ impl Device for Disc {
 
     fn warnings(&self) -> Vec<Warning> {
         self.0.list().to_vec()
+    }
+
+    fn state(&mut self, _: &mut StateFile<'_>) -> Result<(), StateError> {
+        Ok(())
     }
 }
 

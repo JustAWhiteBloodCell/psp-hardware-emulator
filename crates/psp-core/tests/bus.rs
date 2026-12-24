@@ -7,6 +7,7 @@ use psp_core::{
     device::{Device, Narrow},
     fault::Fault,
     memory::Memory,
+    saved_state::{StateError, StateFile},
 };
 
 const RAM: PhysAddr = PhysAddr(0x0800_0000);
@@ -37,6 +38,10 @@ impl Device for Copier {
                 });
             }
         }
+        Ok(())
+    }
+
+    fn state(&mut self, _: &mut StateFile<'_>) -> Result<(), StateError> {
         Ok(())
     }
 }
@@ -113,6 +118,10 @@ impl Device for Recorder {
         self.0 = Some((offset, width, value));
         Some(Ok(()))
     }
+
+    fn state(&mut self, _: &mut StateFile<'_>) -> Result<(), StateError> {
+        Ok(())
+    }
 }
 
 #[test]
@@ -157,6 +166,10 @@ impl Device for Lines {
     fn interrupts(&self) -> u64 {
         self.0
     }
+
+    fn state(&mut self, _: &mut StateFile<'_>) -> Result<(), StateError> {
+        Ok(())
+    }
 }
 
 #[test]
@@ -185,6 +198,10 @@ impl Device for Clock {
 
     fn advance(&mut self, cycles: u32) {
         self.0 += cycles;
+    }
+
+    fn state(&mut self, _: &mut StateFile<'_>) -> Result<(), StateError> {
+        Ok(())
     }
 }
 
@@ -269,6 +286,10 @@ impl Device for Alarm {
 
     fn cycles_to_event(&self) -> Option<u64> {
         (self.has_event && self.remaining != 0).then_some(self.remaining.into())
+    }
+
+    fn state(&mut self, _: &mut StateFile<'_>) -> Result<(), StateError> {
+        Ok(())
     }
 }
 
@@ -359,6 +380,10 @@ impl Device for Trigger {
 
     fn write(&mut self, _: u32, value: u32, _: &mut Memory) -> Result<(), Fault> {
         self.0.borrow_mut().remaining = value;
+        Ok(())
+    }
+
+    fn state(&mut self, _: &mut StateFile<'_>) -> Result<(), StateError> {
         Ok(())
     }
 }

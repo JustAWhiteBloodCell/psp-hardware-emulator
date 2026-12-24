@@ -168,25 +168,6 @@ fn a_memory_without_a_boot_rom_cannot_get_one() {
     assert!(error.to_string().contains("memory map"), "{error}");
 }
 
-/// A device without its state must not get lost without a message.
-#[test]
-fn a_device_without_a_state_is_an_error() {
-    struct Forgetful;
-    impl Device for Forgetful {
-        fn read(&mut self, _: u32) -> Result<u32, Fault> {
-            Ok(0)
-        }
-
-        fn write(&mut self, _: u32, _: u32, _: &mut Memory) -> Result<(), Fault> {
-            Ok(())
-        }
-    }
-    let mut bus = bus();
-    bus.attach(PhysAddr(0x1C70_0000), 4, Box::new(Forgetful));
-    let error = bus.state(&mut StateFile::save()).unwrap_err();
-    assert!(error.to_string().contains("Forgetful"), "{error}");
-}
-
 /// The state never contains the boot ROM, because a user can have a real dump.
 #[test]
 fn the_boot_rom_is_not_in_the_state() {

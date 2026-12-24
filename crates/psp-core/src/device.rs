@@ -65,11 +65,7 @@ pub trait Device {
 
     /// Saves or loads the state in a section with its own name. A handle to a part of a different
     /// device only calls `StateFile::saved_by`. See docs/design.md#saved-states
-    ///
-    /// This default is temporary. Write the function for each new device.
-    fn state(&mut self, _file: &mut StateFile<'_>) -> Result<(), StateError> {
-        Err(StateError::NotWritten(self.name()))
-    }
+    fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError>;
 
     /// The bus uses it in a message about an error in the device.
     fn name(&self) -> &'static str {

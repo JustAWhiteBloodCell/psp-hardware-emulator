@@ -13,8 +13,6 @@ pub enum StateError {
     BootRom,
     /// The memory did not get the pixels of the renderer.
     WriteBack(Fault),
-    /// This device has no code for its state yet.
-    NotWritten(&'static str),
     /// Two sections have this name.
     Repeated(String),
     /// No part of this machine has this name.
@@ -43,9 +41,6 @@ impl fmt::Display for StateError {
                 f.write_str("the state is for a different boot ROM, and the CPU still uses it")
             }
             Self::WriteBack(fault) => write!(f, "the memory is not complete: {fault}"),
-            Self::NotWritten(device) => {
-                write!(f, "the emulator cannot save the state of {device} yet")
-            }
             Self::Repeated(name) => write!(f, "there are two sections with the name {name}"),
             Self::Unknown(name) => write!(f, "this machine has no part with the name {name}"),
             Self::Absent(section) => write!(f, "there is no state of {section}"),
