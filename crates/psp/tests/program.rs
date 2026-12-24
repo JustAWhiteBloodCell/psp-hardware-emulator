@@ -83,11 +83,11 @@ fn boot_shows_where_the_cpu_is_after_the_last_step() {
 
 #[test]
 fn boot_shows_why_the_cpu_stopped() {
-    let output = boot("stop", &[0, 0xFFFF_FFFF], "10");
+    let output = boot("stop", &[0, 0x4FFF_FFFF], "10");
     let text = String::from_utf8(output.stderr).unwrap();
     assert!(!output.status.success());
     assert!(
-        text.contains("0xffffffff") && text.contains("0xbfc00004"),
+        text.contains("0x4fffffff") && text.contains("0xbfc00004"),
         "{text}"
     );
 }

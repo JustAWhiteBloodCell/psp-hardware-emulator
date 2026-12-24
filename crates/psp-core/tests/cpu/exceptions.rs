@@ -1,6 +1,6 @@
 use psp_core::{
     address::VirtAddr,
-    cpu::{Exception, Instruction, StopCause},
+    cpu::{Exception, StopCause},
 };
 
 use crate::{
@@ -138,16 +138,6 @@ fn a_coprocessor_that_is_off_gives_its_number() {
         let instruction = immediate(opcode, 0, 0, 0);
         let cause = cause_after(KERNEL, &[instruction]);
         assert_eq!(cause, number << 28 | 11 << 2, "{opcode:#x}");
-    }
-}
-
-#[test]
-fn a_vfpu_instruction_stops_the_machine_when_the_vfpu_is_on() {
-    for opcode in [0x12, 0x36, 0x3E] {
-        let instruction = immediate(opcode, 0, 0, 0);
-        let mut machine = Machine::new(&[instruction]).with_status(1 << 30);
-        let unknown = StopCause::Unknown(Instruction(instruction));
-        assert_eq!(machine.stop(), unknown, "{opcode:#x}");
     }
 }
 

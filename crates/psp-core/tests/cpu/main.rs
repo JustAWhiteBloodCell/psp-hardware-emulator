@@ -13,3 +13,4 @@ mod loads;
 mod machine;
 mod multiply;
 mod stops;
+mod vector;

@@ -29,3 +29,4 @@ pub mod screen;
 pub mod syscon;
 pub mod system_registers;
 pub mod system_timers;
+pub mod vfpu;
