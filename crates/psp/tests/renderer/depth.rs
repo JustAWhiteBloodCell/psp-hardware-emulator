@@ -239,3 +239,32 @@ fn the_depth_buffer_can_end_in_its_last_line() {
         },
     );
 }
+
+/// The first draw of the VSH of 1.50 has these values. Its two buffers have the same address.
+#[test]
+fn the_stride_has_no_effect_on_one_line() {
+    software_gpu::run("depth::the_stride_has_no_effect_on_one_line", |device| {
+        let one_pixel = [
+            0x9C00_0000, // the color buffer
+            0x9D04_0000 | 480,
+            0xD200_0000, // RGB565
+            0x9E00_0000, // the depth buffer
+            0x9F04_0000,
+            0x1600_0000, // the end of the region
+            scissor_end(0, 0),
+            0xD300_0701, // clear mode with color, alpha and depth
+        ];
+        let blending_and_texture = [&one_pixel[..], &[0x2100_0001, 0x1E00_0001]].concat();
+        for commands in [&one_pixel[..], &blending_and_texture] {
+            let mut bench = bench(device);
+            let buffers = 0x0400_0000;
+            bench.store(buffers, &[OLD; 2]);
+            let corners = [((0, 0, 0), 0), ((1, 1, COLOR), 0x1234)];
+            bench.draw_deep(commands, RECTANGLES, &corners).unwrap();
+            // The renderer writes the depth after the color.
+            let word = |at| u32::from_le_bytes(bench.memory.read(PhysAddr(at)).unwrap());
+            let first = OLD & 0xFFFF_0000 | 0x1234;
+            assert_eq!([word(buffers), word(buffers + 4)], [first, OLD]);
+        }
+    });
+}
