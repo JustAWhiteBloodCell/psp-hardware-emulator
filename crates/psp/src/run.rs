@@ -1,7 +1,8 @@
 //! Runs the machine and shows what it did.
 
-use crate::{boot, graphics, ppm, series::Series, window::Window};
+use crate::{boot, graphics, ppm, presses::Presses, series::Series, window::Window};
 use psp_core::{
+    buttons::Buttons,
     machine::Machine,
     screen::{HEIGHT, WIDTH},
 };
@@ -27,6 +28,7 @@ pub struct Request<'a> {
     picture: Option<&'a str>,
     /// The folder and the number of frames for each picture.
     pictures: Option<(&'a str, NonZeroU64)>,
+    presses: Presses,
     has_window: bool,
 }
 
@@ -41,6 +43,7 @@ impl<'a> Request<'a> {
             steps,
             picture: None,
             pictures: None,
+            presses: Presses::default(),
             has_window: false,
         };
         let mut options = options.iter();
@@ -66,6 +69,14 @@ impl<'a> Request<'a> {
                     .map_err(|error| format!("FRAMES is {frames}: {error}"))?;
                 self.pictures = Some((folder, interval));
             }
+            "--press" => {
+                let (Some(button), Some(first), Some(last)) =
+                    (values.next(), values.next(), values.next())
+                else {
+                    return Err("--press needs a button, a first frame and a last frame".into());
+                };
+                self.presses.add(button, first, last)?;
+            }
             "--window" => self.has_window = true,
             _ => return Err(format!("unknown option of --boot: {option}").into()),
         }
@@ -79,14 +90,19 @@ impl<'a> Request<'a> {
         let mut series = self
             .pictures
             .map(|(folder, interval)| Series::new(folder.into(), interval));
+        let mut frame = 1;
+        machine.set_buttons(self.presses.join(frame, Buttons::default()));
         let result = boot::run(&mut machine, self.steps, STEPS_PER_FRAME, |machine| {
             if let Some(series) = &mut series {
                 series.end_frame(|| Ok(machine.picture()?))?;
             }
-            match &mut window {
-                Some(window) => show_frame(machine, window),
-                None => Ok(ControlFlow::Continue(())),
-            }
+            let (flow, buttons) = match &mut window {
+                Some(window) => show_frame(machine, window)?,
+                None => (ControlFlow::Continue(()), Buttons::default()),
+            };
+            frame += 1;
+            machine.set_buttons(self.presses.join(frame, buttons));
+            Ok(flow)
         });
         let code = self.report(&mut machine, result)?;
         if let Some(series) = &series {
@@ -118,11 +134,11 @@ impl<'a> Request<'a> {
     }
 }
 
-fn show_frame(machine: &mut Machine, window: &mut Window) -> Result<ControlFlow<()>> {
+/// Returns the buttons that the user pressed during this frame.
+fn show_frame(machine: &mut Machine, window: &mut Window) -> Result<(ControlFlow<()>, Buttons)> {
     let flow = window.show(machine.picture()?.as_deref())?;
-    machine.set_buttons(window.take_buttons());
     machine.set_stick(window.stick());
-    Ok(flow)
+    Ok((flow, window.take_buttons()))
 }
 
 /// The text helps most after a stop, so show it before the reason.

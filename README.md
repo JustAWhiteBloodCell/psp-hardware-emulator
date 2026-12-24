@@ -62,6 +62,8 @@ The last number is the maximum number of steps. The program shows the debug text
 
 Add `--pictures FOLDER 60` to write one picture for each 60 frames, for example `FOLDER/frame-00000060.ppm`. The number of the first frame is 1. The program makes the folder if it does not exist. It stops with an error if a file exists, so use a new folder for each run. The pictures stay after a fault of the machine. They can show graphics of Sony, so do not commit them.
 
+Add `--press circle 440 449` to press a button in these frames, with or without a window. You can use the option more than one time. The names are `up`, `right`, `down`, `left`, `triangle`, `circle`, `cross`, `square`, `select`, `start`, `l`, `r`, `home`, `volume-up`, `volume-down`, `display` and `sound`. The same options give the same run, if you press nothing in the window.
+
 ### Buttons
 
 | PSP | Key | Controller |

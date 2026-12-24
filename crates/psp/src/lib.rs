@@ -5,6 +5,7 @@ mod graphics;
 pub mod input;
 pub mod pace;
 pub mod ppm;
+pub mod presses;
 pub mod renderer;
 pub mod run;
 pub mod series;

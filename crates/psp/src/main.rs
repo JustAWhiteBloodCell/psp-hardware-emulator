@@ -7,10 +7,11 @@ const USAGE: &str = "usage: psp [OPTION]
   --image FILE    write the picture to a PPM file, with no window
   --capture FILE  open the window, write its contents to a PPM file and close it
   --boot BOOT_ROM NAND KEYS STEPS [--picture FILE]
-         [--pictures FOLDER FRAMES] [--window]
+         [--pictures FOLDER FRAMES] [--press BUTTON FIRST LAST]... [--window]
                   start the machine. --picture writes the last picture of the
                   firmware to a PPM file. --pictures writes one PPM file
-                  for each FRAMES frames. --window shows each picture";
+                  for each FRAMES frames. --press presses a button from
+                  the frame FIRST to the frame LAST. --window shows each picture";
 
 fn main() -> ExitCode {
     match run() {
