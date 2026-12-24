@@ -13,12 +13,15 @@ const START: u32 = 0x0C;
 const COMMAND: u32 = 0x10;
 const RESULT: u32 = 0x14;
 const STATUS: u32 = 0x1C;
+const INTERRUPT_ENABLE: u32 = 0x20;
+const INTERRUPT_DISABLE: u32 = 0x24;
 const COMMAND_END: u32 = 0x28;
 const SOURCE: u32 = 0x2C;
 const TARGET: u32 = 0x30;
 
 const START_PHASE_1: u32 = 1;
 const PHASE_1_COMPLETE: u32 = 1;
+const INTERRUPT: u64 = 1 << 24;
 
 /// Each command ends immediately and in phase 1.
 pub struct Kirk {
@@ -27,6 +30,9 @@ pub struct Kirk {
     command: u32,
     result: u32,
     status: u32,
+    /// The status bits that the program did not complete.
+    pending: u32,
+    enabled: u32,
     source: u32,
     target: u32,
 }
@@ -40,6 +46,8 @@ impl Kirk {
             command: 0,
             result: 0,
             status: 0,
+            pending: 0,
+            enabled: 0,
             source: 0,
             target: 0,
         }
@@ -50,6 +58,7 @@ impl Kirk {
             return Err(unsupported("start value", value));
         }
         self.status = 0;
+        self.pending = 0;
         let mut job = Job {
             keys: &self.keys,
             random_seed: &self.random_seed,
@@ -59,6 +68,7 @@ impl Kirk {
         };
         self.result = job.run(self.command)? as u32;
         self.status = PHASE_1_COMPLETE;
+        self.pending = self.status;
         Ok(())
     }
 }
@@ -81,11 +91,21 @@ impl Device for Kirk {
             COMMAND => self.command = value,
             SOURCE => self.source = value,
             TARGET => self.target = value,
+            INTERRUPT_ENABLE => self.enabled |= value,
+            INTERRUPT_DISABLE => self.enabled &= !value,
             // The status stays until the next start. See docs/hardware/kirk.md#emulation
-            COMMAND_END => {}
+            COMMAND_END => self.pending &= !value,
             _ => return Err(unknown_register(offset)),
         }
         Ok(())
+    }
+
+    fn interrupts(&self) -> u64 {
+        if self.pending & self.enabled == 0 {
+            0
+        } else {
+            INTERRUPT
+        }
     }
 }
 
