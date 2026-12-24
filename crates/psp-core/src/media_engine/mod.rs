@@ -13,6 +13,7 @@ use crate::{
     memory::Memory,
     processor::Processor,
     system_registers::{MediaEngineState, SystemRegisters},
+    warning::Warning,
 };
 use std::{cell::RefCell, rc::Rc};
 
@@ -53,6 +54,11 @@ impl MediaEngine {
                 Ok(())
             }
         }
+    }
+
+    /// The warnings after the last call.
+    pub fn take_warnings(&mut self) -> Vec<Warning> {
+        Vec::new()
     }
 
     /// The memory and the devices as this CPU sees them.

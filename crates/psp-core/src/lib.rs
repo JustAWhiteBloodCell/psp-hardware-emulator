@@ -48,3 +48,4 @@ pub mod system_registers;
 pub mod system_timers;
 pub mod uart;
 pub mod vfpu;
+pub mod warning;
