@@ -2,6 +2,7 @@
 
 pub mod address;
 pub mod bus;
+pub mod crypto;
 pub mod device;
 pub mod fault;
 pub mod gpio;
