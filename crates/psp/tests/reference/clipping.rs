@@ -14,6 +14,7 @@ fn vertex(position: [f32; 4], red: f32) -> ClipVertex {
     ClipVertex {
         position,
         color: [red, 0.0, 0.0, 255.0],
+        ..ClipVertex::default()
     }
 }
 
@@ -63,6 +64,18 @@ fn a_vertex_before_the_near_plane_makes_two_triangles() {
     );
     assert_eq!(triangles[0].map(|v| v.color[0]), [50.0, 100.0, 200.0]);
     assert_eq!(triangles[1].map(|v| v.color[0]), [50.0, 200.0, 100.0]);
+}
+
+#[test]
+fn a_new_vertex_has_a_part_of_all_values() {
+    let mut triangle = triangle([-3.0, 1.0, 1.0]);
+    triangle[1].second_color = [2.0, 4.0, 6.0];
+    triangle[1].texture = [1.0, 2.0, 4.0];
+    triangle[1].fog = 0.5;
+    let new = clip(&triangle, with_clamp().run().state())[0][0];
+    assert_eq!(new.second_color, [1.0, 2.0, 3.0]);
+    assert_eq!(new.texture, [0.5, 1.0, 2.0]);
+    assert_eq!(new.fog, 0.25);
 }
 
 #[test]

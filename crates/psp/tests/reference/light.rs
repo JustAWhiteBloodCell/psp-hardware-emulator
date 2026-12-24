@@ -1,0 +1,226 @@
+use crate::{commands::Commands, geometry::*};
+
+const VERTEX_TYPE: u32 = 0x12;
+const COLOR_8888: u32 = 7 << 2;
+const LIGHTING: u32 = 0x17;
+const LIGHT_ON: u32 = 0x18;
+const REVERSED_NORMALS: u32 = 0x51;
+const VERTEX_COLORS: u32 = 0x53;
+const EMISSIVE: u32 = 0x54;
+const MATERIAL_AMBIENT: u32 = 0x55;
+const MATERIAL_DIFFUSE: u32 = 0x56;
+const MATERIAL_SPECULAR: u32 = 0x57;
+const MATERIAL_ALPHA: u32 = 0x58;
+const POWER: u32 = 0x5B;
+const AMBIENT_LIGHT: u32 = 0x5C;
+const AMBIENT_LIGHT_ALPHA: u32 = 0x5D;
+const SEPARATE_SPECULAR: u32 = 0x5E;
+const LIGHT_TYPE: u32 = 0x5F;
+const POSITION: u32 = 0x63;
+const DIRECTION: u32 = 0x6F;
+const ATTENUATION: u32 = 0x7B;
+const SPOT_EXPONENT: u32 = 0x87;
+const SPOT_LIMIT: u32 = 0x8B;
+const LIGHT_AMBIENT: u32 = 0x8F;
+const LIGHT_DIFFUSE: u32 = 0x90;
+const LIGHT_SPECULAR: u32 = 0x91;
+
+const POINT: u32 = 1 << 8;
+const SPOT: u32 = 2 << 8;
+const WITH_SPECULAR: u32 = 1;
+const POWERED_DIFFUSE: u32 = 2;
+const WHITE: u32 = 0xFF_FFFF;
+
+/// The vertex is at the point 0, and its normal is Z.
+const VERTEX: ModelVertex = ModelVertex {
+    position: [0.0; 3],
+    normal: [0.0, 0.0, 4.0],
+    texture: [0.0; 2],
+    color: [128, 64, 0, 200],
+};
+
+fn result(vertex: &ModelVertex, commands: &Commands) -> ClipVertex {
+    transform(vertex, commands.run().state())
+}
+
+fn red(commands: &Commands) -> f32 {
+    result(&VERTEX, commands).color[0]
+}
+
+/// Light 0 is on, but all colors are 0.
+fn lit() -> Commands {
+    Commands::new().number(LIGHTING, 1).number(LIGHT_ON, 1)
+}
+
+/// A light with this type and a white diffuse color.
+fn diffuse(kind: u32, position: [f32; 3]) -> Commands {
+    lit()
+        .number(MATERIAL_DIFFUSE, WHITE)
+        .number(LIGHT_DIFFUSE, WHITE)
+        .number(LIGHT_TYPE, kind)
+        .floats(POSITION, &position)
+}
+
+fn specular(position: [f32; 3], power: f32) -> Commands {
+    lit()
+        .number(MATERIAL_SPECULAR, WHITE)
+        .number(LIGHT_SPECULAR, WHITE)
+        .number(LIGHT_TYPE, WITH_SPECULAR)
+        .float(POWER, power)
+        .floats(POSITION, &position)
+}
+
+#[test]
+fn the_ambient_light_is_a_product_of_two_colors() {
+    let commands = lit()
+        .number(MATERIAL_AMBIENT, 0x80_80_FF)
+        .number(AMBIENT_LIGHT, 0x80_FF_FF)
+        .number(MATERIAL_ALPHA, 128)
+        .number(AMBIENT_LIGHT_ALPHA, 255);
+    let color = result(&VERTEX, &commands).color;
+    assert_eq!(color, [255.0, 128.0, 64.0, 128.0]);
+    let with_emissive = result(&VERTEX, &commands.number(EMISSIVE, 0x01_02_03)).color;
+    assert_eq!(with_emissive, [255.0, 130.0, 65.0, 128.0]);
+}
+
+#[test]
+fn a_directional_light_uses_the_angle() {
+    // The products are 511 * 511 * S / 2^19, and S is 512 * strength + 1.
+    for (position, expected) in [
+        ([0.0, 0.0, 9.0], 255.0),
+        ([0.0, 3.0, 4.0], 204.0),
+        ([0.0, 1.0, 0.0], 0.0),
+        ([0.0, 0.0, -1.0], 0.0),
+        ([0.0, 0.0, 0.0], 255.0),
+    ] {
+        assert_eq!(red(&diffuse(0, position)), expected, "{position:?}");
+    }
+}
+
+#[test]
+fn a_light_that_is_off_adds_nothing() {
+    let commands = diffuse(0, [0.0, 0.0, 1.0]);
+    assert_eq!(red(&commands.clone().number(LIGHT_ON, 0)), 0.0);
+    // Without light, the vertex keeps its color.
+    assert_eq!(red(&commands.number(LIGHTING, 0)), 128.0);
+}
+
+#[test]
+fn the_direction_of_the_normal_can_change() {
+    let commands = diffuse(0, [0.0, 0.0, -1.0]);
+    assert_eq!(red(&commands.clone().number(REVERSED_NORMALS, 1)), 255.0);
+    let vertex = ModelVertex {
+        normal: [0.0; 3],
+        ..VERTEX
+    };
+    let front = diffuse(0, [0.0, 0.0, 1.0]);
+    assert_eq!(result(&vertex, &front).color[0], 255.0);
+    assert_eq!(result(&vertex, &commands).color[0], 0.0);
+}
+
+#[test]
+fn a_point_light_becomes_weaker_with_the_distance() {
+    for (attenuation, expected) in [
+        ([1.0, 0.0, 0.0], 255.0),
+        ([0.0, 1.0, 0.0], 64.0),
+        ([0.0, 0.0, 0.25], 64.0),
+        ([0.5, 0.0, 0.0], 255.0),
+        ([-1.0, 0.0, 0.0], 0.0),
+    ] {
+        let commands = diffuse(POINT, [0.0, 0.0, 4.0]).floats(ATTENUATION, &attenuation);
+        assert_eq!(red(&commands), expected, "{attenuation:?}");
+    }
+}
+
+#[test]
+fn a_point_light_uses_the_position_of_the_vertex() {
+    let commands = diffuse(POINT, [1.0, 3.0, 5.0]).floats(ATTENUATION, &[1.0, 0.0, 0.0]);
+    let vertex = ModelVertex {
+        position: [1.0, 0.0, 1.0],
+        ..VERTEX
+    };
+    assert_eq!(result(&vertex, &commands).color[0], 204.0);
+}
+
+#[test]
+fn the_ambient_part_of_a_light_has_no_angle() {
+    let commands = lit()
+        .number(MATERIAL_AMBIENT, WHITE)
+        .number(LIGHT_AMBIENT, 0x80)
+        .number(LIGHT_TYPE, POINT)
+        .floats(POSITION, &[0.0, 0.0, -4.0])
+        .floats(ATTENUATION, &[0.0, 0.5, 0.0]);
+    // 511 * 257 * 257 / 2^19. The ambient light of the scene is 0, and 511 * 1 / 2^10 is also 0.
+    assert_eq!(red(&commands), 64.0);
+}
+
+#[test]
+fn a_spot_light_has_a_limit_and_an_exponent() {
+    let commands = diffuse(SPOT, [0.0, 3.0, 4.0])
+        .floats(ATTENUATION, &[1.0, 0.0, 0.0])
+        .floats(DIRECTION, &[0.0, 0.0, 2.0]);
+    for (exponent, limit, expected) in [
+        (0.0, 0.5, 204.0),
+        (1.0, 0.5, 163.0),
+        (2.0, 0.5, 131.0),
+        (0.0, 0.875, 0.0),
+    ] {
+        let commands = commands
+            .clone()
+            .float(SPOT_EXPONENT, exponent)
+            .float(SPOT_LIMIT, limit);
+        assert_eq!(red(&commands), expected, "{exponent}, {limit}");
+    }
+}
+
+#[test]
+fn powered_diffuse_uses_the_power_of_the_material() {
+    let commands = diffuse(POWERED_DIFFUSE, [0.0, 3.0, 4.0]);
+    assert_eq!(red(&commands.clone().float(POWER, 2.0)), 163.0);
+    assert_eq!(red(&commands.float(POWER, 0.0)), 255.0);
+}
+
+#[test]
+fn the_specular_part_uses_the_direction_between_the_light_and_the_viewer() {
+    for (position, power, expected) in [
+        ([0.0, 0.0, 1.0], 8.0, 255.0),
+        ([0.0, 1.0, 0.0], 1.0, 181.0),
+        ([0.0, 1.0, 0.0], 0.0, 255.0),
+        ([0.0, 1.0, -0.5], 1.0, 0.0),
+    ] {
+        let commands = specular(position, power);
+        assert_eq!(red(&commands), expected, "{position:?}, {power}");
+        // A light without this component adds nothing.
+        assert_eq!(red(&commands.number(LIGHT_TYPE, 0)), 0.0);
+    }
+}
+
+#[test]
+fn the_specular_part_can_go_into_the_second_color() {
+    let commands = specular([0.0, 1.0, 0.0], 1.0).number(EMISSIVE, 0xFF);
+    let vertex = result(&VERTEX, &commands);
+    assert_eq!(vertex.color[..3], [255.0, 181.0, 181.0]);
+    assert_eq!(vertex.second_color, [0.0; 3]);
+    let vertex = result(&VERTEX, &commands.number(SEPARATE_SPECULAR, 1));
+    assert_eq!(vertex.color[..3], [255.0, 0.0, 0.0]);
+    assert_eq!(vertex.second_color, [181.0; 3]);
+}
+
+#[test]
+fn the_vertex_color_can_replace_each_color_of_the_material() {
+    let commands = diffuse(0, [0.0, 0.0, 1.0])
+        .number(VERTEX_TYPE, COLOR_8888)
+        .number(MATERIAL_ALPHA, 255)
+        .number(AMBIENT_LIGHT, WHITE)
+        .number(AMBIENT_LIGHT_ALPHA, 255);
+    let color = |bits| result(&VERTEX, &commands.clone().number(VERTEX_COLORS, bits)).color;
+    assert_eq!(color(0), [255.0, 255.0, 255.0, 255.0]);
+    assert_eq!(color(1), [255.0, 255.0, 255.0, 200.0]);
+    assert_eq!(color(2), [128.0, 64.0, 0.0, 255.0]);
+    assert_eq!(color(3), [255.0, 128.0, 0.0, 200.0]);
+    let no_color = commands
+        .clone()
+        .number(VERTEX_TYPE, 0)
+        .number(VERTEX_COLORS, 2);
+    assert_eq!(red(&no_color), 255.0);
+}

@@ -3,16 +3,20 @@
 //! The formulas are in docs/hardware/graphics-engine.md#transformation
 
 mod clip;
+mod fog;
+mod light;
 mod screen;
+mod texture;
 mod vector;
 
 pub use clip::{clip, is_rectangle_visible};
+pub use fog::{add_fog, fog_level};
 pub use screen::{ScreenVertex, is_in_depth_range, to_screen};
 
 use psp_core::graphics_engine::state::State;
 
 /// A vertex as the program gives it. If the vertex type has no color, the color has no effect.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct ModelVertex {
     pub position: [f32; 3],
     pub normal: [f32; 3],
@@ -21,11 +25,17 @@ pub struct ModelVertex {
 }
 
 /// A vertex after the transformation. A color is 0 to 255.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct ClipVertex {
     /// X, Y, Z and W.
     pub position: [f32; 4],
     pub color: [f32; 4],
+    /// The separate specular color.
+    pub second_color: [f32; 3],
+    /// S, T and Q. The coordinates of a pixel are S / Q and T / Q.
+    pub texture: [f32; 3],
+    /// 1 is no fog. It can be outside 0 to 1.
+    pub fog: f32,
 }
 
 pub fn transform(vertex: &ModelVertex, state: &State) -> ClipVertex {
@@ -34,5 +44,6 @@ pub fn transform(vertex: &ModelVertex, state: &State) -> ClipVertex {
     ClipVertex {
         position: vector::project(&state.projection_matrix(), view),
         color: vertex.color.map(f32::from),
+        ..ClipVertex::default()
     }
 }

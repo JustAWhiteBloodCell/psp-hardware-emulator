@@ -312,6 +312,59 @@ Without smooth shading, all new triangles have the color of the last vertex of t
 
 A rectangle follows steps 1 and 3, with its two vertices. The GE does not clip it.
 
+### Light
+
+`documented` [5], without through mode. The GE calculates the light for each vertex, in world coordinates. N is the normal from [Transformation](#transformation).
+
+**Colors.** The GE calculates with integers. For a color C from 0 to 255, F(C) is 2 * C + 1. The GE ignores the fraction of each result. A sum of more than 255 becomes 255.
+
+- Bits 0, 1 and 2 of command `0x53` replace the ambient, diffuse and specular color of the material with the color of the vertex. They have no effect if the vertex type has no color.
+- The sum starts with the emissive color + F(ambient material) * F(ambient light of command `0x5C`) / 2^10.
+- Each enabled light adds up to three parts. A part is F(material) * F(color of the light) * S / 2^19.
+- S is 512 * strength + 1, rounded up to an integer. It is not more than 512.
+- Alpha comes only from the ambient material and the ambient light of `0x5C`.
+- The specular parts go into the second color if bit 0 of command `0x5E` is 1. If not, the GE adds them to the first color.
+
+**Strength.** L is the vector from the vertex to the light, with the length 1.
+
+| Part | Strength | Condition |
+|---|---|---|
+| Ambient | A | |
+| Diffuse | A * D, and D is N * L | D is more than 0 |
+| Specular | A * (N * H) ^ power, and H is L + (0, 0, 1) with the length 1 | D is not below 0, and the light has the specular component |
+
+- For a directional light, L is its position with the length 1, and A is 1. If the length is 0, L is (0, 0, 1).
+- For a point light, A is 1 / (constant + linear * d + quadratic * d^2), and d is the distance. A stays between 0 and 1. A result that is not a number becomes 0.
+- A spot light also has the factor (direction * L) ^ exponent. The direction has the length 1. If direction * L is below the limit of the light, the factor is 0.
+- The components are diffuse, diffuse and specular, and powered diffuse, from 0 to 2. For powered diffuse, D becomes D ^ power.
+- If a power is 0 or less, the result is 1. If the base is 0 or less, the result is the base.
+- The direction to the viewer is always (0, 0, 1). The view matrix has no effect on it.
+
+Source [4] agrees with the components. It does not give the equations.
+
+### Texture coordinates
+
+`documented` [5], without through mode. The coordinates S and T are 1 at the end of the texture. The mode is in bits 0 and 1 of command `0xC0`.
+
+| Mode | Coordinates |
+|---|---|
+| 0 | S = U * scale + offset, and T from V in the same way |
+| 1 | S, T and Q = texture matrix * input. The scale and the offset have no effect. For each pixel, the coordinates are S / Q and T / Q |
+| 2 | S = (N * L + 1) / 2, with the first light of command `0xC1`, and T with the second one. L is the position of the light with the length 1. The light can be off |
+
+- Mode 3 operates as mode 0.
+- The input of mode 1 is the position, (U, V, 0), the normal with the length 1, or the normal, from 0 to 3. These are model coordinates. Reversed normals have an effect.
+- Sources [4] and [5] put the light for S into bits 0 and 1 of command `0xC1`, and the light for T into bits 8 and 9. Source [6] gives its parameters `lu` and `lv` the opposite locations. We use [4] and [5].
+
+### Fog
+
+`documented` [5], without through mode.
+
+- The fog value of a vertex is (Z of the view + end) * slope. It is 1 if there is no fog.
+- For a pixel, the level is the value * 256 without the fraction, from 0 to 255.
+- The color of the pixel is (color * level + fog color * (255 - level) + 255) / 256, without the fraction. Alpha does not change.
+- The GE adds the fog after the texture and the second color, and before the color test.
+
 ### Buffers
 
 The pixel formats are RGB565, RGBA5551, RGBA4444 and RGBA8888, from 0 to 3. `documented` [4] and [5] The [scanout](display.md#pixel-formats) uses different numbers for these formats.
@@ -526,7 +579,7 @@ The modules are in `crates/psp-core/src/graphics_engine`.
 - `copy.rs` copies rectangles. It does not use the renderer.
 - `drawing.rs` gives the work to the renderer. See [Renderer](#renderer).
 
-The calculations of [Transformation](#transformation) and [Clipping](#clipping) are in a small reference in `crates/psp/tests/reference`. It is only for tests. See [testing.md](../testing.md#calculations-on-the-gpu). If W is 0, the reference draws nothing. This is a `guess`.
+The calculations of [Transformation](#transformation), [Clipping](#clipping), [Light](#light), [Texture coordinates](#texture-coordinates) and [Fog](#fog) are in a small reference in `crates/psp/tests/reference`. It is only for tests. See [testing.md](../testing.md#calculations-on-the-gpu). If W is 0, the reference draws nothing. This is a `guess`.
 
 These commands stop the machine: `0x07`, and `0xF7` if one of the commands `0xF0` to `0xF9` is not 0. Commands `0x04` to `0x06` also stop it if there is no renderer. Commands `0x04`, `0x07` and `0xC4` continue if their number of items is 0, because there is nothing to do.
 
@@ -590,6 +643,8 @@ The CPU does not run during a list. Thus the CPU and the scanout always see comp
 - **How long does a list take?** Read the kernel clock before and after lists of different lengths.
 - **Which positions are outside the screen coordinates?** Draw triangles near 0 and near 4096, in steps of 1/16 pixel.
 - **What does the GE do if W is 0?** Draw a triangle with one such vertex.
+- **Which light of command `0xC1` gives S?** Draw a texture in mode 2 with two different lights.
+- **How does the GE round the strength of a light?** Draw points with a light that changes its distance in small steps, and read the colors.
 - **What does command `0x15` do?** Draw the same triangle with different values.
 
 ## Sources

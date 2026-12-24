@@ -74,6 +74,7 @@ fn between(first: &ClipVertex, second: &ClipVertex, part: f32) -> ClipVertex {
     ClipVertex {
         position: mix(first.position, second.position, part),
         color: mix(first.color, second.color, part),
+        ..*first
     }
 }
 

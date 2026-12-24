@@ -3,5 +3,8 @@
 
 mod clipping;
 mod commands;
+mod fog;
 mod geometry;
+mod light;
+mod texture;
 mod transformation;
