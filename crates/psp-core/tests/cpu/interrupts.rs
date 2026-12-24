@@ -38,18 +38,13 @@ fn the_controller_interrupts_the_program() {
 #[test]
 fn each_condition_can_stop_an_interrupt() {
     let on = ENABLE | CONTROLLER_MASK;
-    let blocked = [
-        CONTROLLER_MASK,
-        ENABLE | TIMER_MASK,
-        on | EXCEPTION_LEVEL,
-        on | ERROR_LEVEL,
-    ];
+    let blocked = [ENABLE | TIMER_MASK, on | EXCEPTION_LEVEL, on | ERROR_LEVEL];
     for status in blocked {
         let mut machine = machine(status, &[NOP]);
         machine.cpu.set_interrupt(true);
         assert!(!is_in_handler(&machine.run(1)), "{status:#x}");
     }
-    let mut switched_off = Machine::new(&[NOP]).with_status(on);
+    let mut switched_off = Machine::new(&[mtic(0), NOP]).with_status(on).run(1);
     switched_off.cpu.set_interrupt(true);
     assert!(!is_in_handler(&switched_off.run(1)));
 }
@@ -91,10 +86,10 @@ fn an_interrupt_in_a_delay_slot_returns_to_the_branch() {
 
 #[test]
 fn a_program_can_start_a_software_interrupt() {
-    let mut machine = Machine::new(&[mtic(1), NOP]);
+    let mut machine = Machine::new(&[NOP]);
     machine.set_cop0(cop0::CAUSE, SOFTWARE_MASK);
-    machine = machine.with_status(ENABLE | SOFTWARE_MASK).with(&[(1, 1)]);
-    assert!(is_in_handler(&machine.run(2)));
+    machine = machine.with_status(ENABLE | SOFTWARE_MASK);
+    assert!(is_in_handler(&machine.run(1)));
 }
 
 #[test]
