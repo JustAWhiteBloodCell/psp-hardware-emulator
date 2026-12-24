@@ -15,7 +15,7 @@ All addresses are physical. Each register has 32 bits. Access is R/W for all row
 | `0x1C100000` | NMI state | Bits 0 to 15 and 16 to 31. See [NMI](#nmi) | `documented` [1] |
 | `0x1C100004` | NMI flags | Write 1 to a bit to clear that NMI | `documented` [1] |
 | `0x1C10000C` to `0x1C100034` | NMI control | One register for each NMI. See [NMI](#nmi) | `documented` [1] |
-| `0x1C10003C` | Unknown | iplsdk sets bit 0 for its display timer | `documented` [3] |
+| `0x1C10003C` | Unknown | iplsdk sets bit 0 for its display timer. `sysreg.prx` 1.50 also changes bit 0 for `display.prx` | `documented` [3] |
 | `0x1C100040` | Memory size and version | See [Memory size and version](#memory-size-and-version) | `documented` [1] |
 | `0x1C100044` | CPU interrupt | Write 1 to bit 0 to send an interrupt to the other CPU | `documented` [1] |
 | `0x1C100048` | CPU semaphore | See [Two CPUs](#two-cpus) | `documented` [1] |
@@ -23,7 +23,7 @@ All addresses are physical. Each register has 32 bits. Access is R/W for all row
 | `0x1C100050` | Bus clock enable | See [Bus clock](#bus-clock) | `documented` [1] |
 | `0x1C100054` | Device clock enable 1 | See [Device clock](#device-clock) | `documented` [3] |
 | `0x1C100058` | Device clock enable 2 | See [Device clock](#device-clock) | `documented` [3] |
-| `0x1C10005C` | Unknown | Fields of 2 bits. Possibly a Memory Stick clock, because `mscm.prx` reads it | `inferred` from `sysreg.prx` and `mscm.prx` of 1.00 and 1.50 |
+| `0x1C10005C` | Unknown | Bits 0 and 1, and bits 2 and 3, are one field for each of two devices. Bits 4 and 5 are a third field, with the values 0 to 2. Possibly clocks for the ATA and the Memory Stick, because `ata.prx` and `mscm.prx` use it | `inferred` from `sysreg.prx` and `mscm.prx` of 1.00 and 1.50 |
 | `0x1C100060` | Clock select | See [Clock select](#clock-select) | `documented` [3] |
 | `0x1C100064` | SPI clock select | Three bits for each port, at bit 4 × port | `documented` [2] |
 | `0x1C100068` | PLL frequency | See [Clock select](#clock-select) | `documented` [4] |

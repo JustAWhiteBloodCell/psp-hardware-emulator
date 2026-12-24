@@ -38,7 +38,7 @@ const fn stored(offset: u32, name: &'static str, bits: u32) -> Stored {
 pub struct SystemRegisters {
     chip_version: u8,
     cpu_reset: bool,
-    stored: [Stored; 9],
+    stored: [Stored; 12],
 }
 
 impl SystemRegisters {
@@ -48,13 +48,16 @@ impl SystemRegisters {
             chip_version,
             cpu_reset: false,
             stored: [
+                stored(0x3C, "the display timer bits", 0x0000_0001),
                 stored(RESET, "the reset bits", 0x0000_3FFC),
                 stored(0x50, "the bus clock bits", 0x0007_FFFF),
                 stored(0x54, "the device clock 1 bits", 0x0001_1307),
                 stored(0x58, "the device clock 2 bits", 0x01EF_FFFF),
+                stored(0x5C, "the storage clock bits", 0x0000_003F),
                 stored(0x60, "the clock select bits", 0x0077_7777),
                 stored(0x64, "the SPI clock bits", 0x0077_7777),
                 stored(PLL_FREQUENCY, "the PLL bits", 0x0000_000F),
+                stored(0x70, "the AVC power bits", 0x0000_0004),
                 stored(0x78, "the I/O enable bits", 0x3F3F_7FFE),
                 stored(0x7C, "the GPIO enable bits", u32::MAX),
             ],
