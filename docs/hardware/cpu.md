@@ -80,6 +80,10 @@ The assembler does not make an `ext` or `ins` with a bit field after bit 31. We 
 
 The limit between the two results of `divu` is not in the recordings. We use `0xFFFF` for values that are not more than `0xFFFF`. This is a `guess`.
 
+### FPU instructions
+
+[fpu.md](fpu.md) describes these instructions. If bit 29 of Status is 0, each of them gives exception 11. `documented` [3] `lwc1` and `swc1` need an address that is a multiple of 4, and give the same address errors as `lw` and `sw`. `documented` [3] The branches `bc1f`, `bc1t`, `bc1fl` and `bc1tl` have a delay slot and follow the rules in [A branch in a delay slot](#a-branch-in-a-delay-slot). The console results there do not include them, so this is a `guess` for a branch in a slot.
+
 ### Jumps
 
 `jr` and `jalr` ignore the two low bits of the address. There is no exception. `documented` [2]
@@ -155,6 +159,7 @@ Step 2 is `inferred` from `excep.S` in [5]: the kernel writes the address of one
 | 9 | `break` |
 | 11 | Coprocessor that is off. Bits 28 and 29 of Cause give its number |
 | 12 | Overflow |
+| 15 | An exception of the FPU. See [fpu.md](fpu.md#exceptions) |
 
 All codes are `documented` [3]. An access to an address without memory or a device stops the machine. On a console, the result is probably a bus error. This is a `guess`.
 
@@ -203,7 +208,7 @@ Each instruction uses one cycle. This is a `guess`, and it is not correct for a 
 
 ## What we do not emulate
 
-- The FPU and the VFPU. If the unit is off, the FPU instructions, `lv.q`, `sv.q` and the moves to the VFPU give an exception. All others stop the machine.
+- The VFPU. If it is off, `lv.q`, `sv.q` and the moves to the VFPU give an exception. All other VFPU instructions stop the machine.
 - The caches. Each access goes directly to the memory.
 - The trap instructions, for example `teq`. The assembler does not permit them for this CPU. `documented` [4]
 

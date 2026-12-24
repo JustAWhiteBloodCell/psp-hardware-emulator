@@ -1,11 +1,12 @@
 use super::{
     Cpu, Exception, Instruction,
     control::Control,
-    names::{cache, move0, opcode, special2},
+    names::{cache, move0, special2},
     stop::Trap,
 };
 
 const ERET: u32 = 0x4200_0018;
+const VFPU: u32 = 2;
 
 impl Cpu {
     /// Opcode `0x10`.
@@ -71,15 +72,11 @@ impl Cpu {
         Ok(Control::Next)
     }
 
-    /// The FPU and the VFPU are not emulated yet, but the CPU can turn them off.
-    pub(super) fn coprocessor(&self, instruction: Instruction) -> Result<Control, Trap> {
-        let number = match instruction.opcode() {
-            opcode::COP1 | opcode::LWC1 | opcode::SWC1 => 1,
-            _ => 2,
-        };
-        if self.cop0.is_coprocessor_on(number) {
+    /// The VFPU is not emulated yet, but the CPU can turn it off.
+    pub(super) fn vector(&self, instruction: Instruction) -> Result<Control, Trap> {
+        if self.cop0.is_coprocessor_on(VFPU) {
             return Err(Trap::unknown(instruction));
         }
-        Err(Exception::Coprocessor(number).into())
+        Err(Exception::Coprocessor(VFPU).into())
     }
 }

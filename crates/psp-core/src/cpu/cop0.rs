@@ -203,6 +203,7 @@ impl Exception {
             Self::Breakpoint => 9,
             Self::Coprocessor(number) => return number << FIRST_COPROCESSOR | 11 << 2,
             Self::Overflow => 12,
+            Self::FloatingPoint => 15,
         };
         code << 2
     }

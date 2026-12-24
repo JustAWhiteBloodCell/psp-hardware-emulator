@@ -30,6 +30,7 @@ pub enum Exception {
     Breakpoint,
     /// An instruction for a coprocessor that is off.
     Coprocessor(u32),
+    FloatingPoint,
     Interrupt,
 }
 

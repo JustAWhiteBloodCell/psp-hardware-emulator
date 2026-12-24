@@ -63,7 +63,7 @@ impl Cpu {
         }
     }
 
-    fn decide(&self, instruction: Instruction, taken: bool, is_likely: bool) -> Control {
+    pub(super) fn decide(&self, instruction: Instruction, taken: bool, is_likely: bool) -> Control {
         if taken {
             let offset = instruction.signed_immediate() << 2;
             let target = self.pc.0.wrapping_add(4).wrapping_add(offset);

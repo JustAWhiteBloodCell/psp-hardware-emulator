@@ -5,6 +5,7 @@ mod branch;
 mod control;
 mod cop0;
 mod data;
+mod floating_point;
 mod immediate;
 mod instruction;
 mod multiply;
@@ -18,7 +19,7 @@ mod system;
 pub use instruction::Instruction;
 pub use stop::{Exception, Stop, StopCause};
 
-use crate::{address::VirtAddr, bus::Bus};
+use crate::{address::VirtAddr, bus::Bus, fpu::Fpu};
 use control::Control;
 use cop0::Cop0;
 use names::opcode;
@@ -37,6 +38,7 @@ pub struct Cpu {
     /// `halt` sets it, and an interrupt clears it.
     halted: bool,
     cop0: Cop0,
+    fpu: Fpu,
 }
 
 impl Default for Cpu {
@@ -54,6 +56,7 @@ impl Cpu {
             linked: false,
             halted: false,
             cop0: Cop0::default(),
+            fpu: Fpu::new(),
         }
     }
 
@@ -145,12 +148,8 @@ impl Cpu {
                 self.access_data(instruction, bus)
             }
             opcode::CACHE => self.cache(instruction),
-            opcode::COP1
-            | opcode::LWC1
-            | opcode::SWC1
-            | opcode::COP2
-            | opcode::LV_Q
-            | opcode::SV_Q => self.coprocessor(instruction),
+            opcode::COP1 | opcode::LWC1 | opcode::SWC1 => self.floating_point(instruction, bus),
+            opcode::COP2 | opcode::LV_Q | opcode::SV_Q => self.vector(instruction),
             _ => Err(Trap::unknown(instruction)),
         }
     }

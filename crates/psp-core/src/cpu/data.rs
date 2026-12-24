@@ -13,8 +13,7 @@ impl Cpu {
         instruction: Instruction,
         bus: &mut Bus,
     ) -> Result<Control, Trap> {
-        let offset = instruction.signed_immediate();
-        let at = VirtAddr(self.rs(instruction).wrapping_add(offset));
+        let at = self.data_address(instruction);
         match instruction.opcode() {
             opcode::LB..=opcode::LWR | opcode::LL => self.load(instruction, at, bus)?,
             opcode::SB..=opcode::SW | opcode::SWR => self.store(instruction, at, bus)?,
@@ -22,6 +21,11 @@ impl Cpu {
             _ => return Err(Trap::unknown(instruction)),
         }
         Ok(Control::Next)
+    }
+
+    pub(super) fn data_address(&self, instruction: Instruction) -> VirtAddr {
+        let offset = instruction.signed_immediate();
+        VirtAddr(self.rs(instruction).wrapping_add(offset))
     }
 
     fn load(&mut self, instruction: Instruction, at: VirtAddr, bus: &mut Bus) -> Result<(), Trap> {
@@ -80,7 +84,7 @@ impl Cpu {
         self.address(at, size, Exception::AddressLoad(at))
     }
 
-    fn store_address(&self, at: VirtAddr, size: u32) -> Result<PhysAddr, Trap> {
+    pub(super) fn store_address(&self, at: VirtAddr, size: u32) -> Result<PhysAddr, Trap> {
         self.address(at, size, Exception::AddressStore(at))
     }
 
