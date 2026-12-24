@@ -4,7 +4,16 @@ const OUTPUT_ENABLE: u32 = 0x00;
 const READ: u32 = 0x04;
 const SET: u32 = 0x08;
 const CLEAR: u32 = 0x0C;
+const LEVEL_MODE: u32 = 0x10;
+const FALLING_EDGE: u32 = 0x14;
+const RISING_EDGE: u32 = 0x18;
+const INTERRUPT_ENABLE: u32 = 0x1C;
+const INTERRUPT_STATE: u32 = 0x20;
+const INTERRUPT_CLEAR: u32 = 0x24;
 const INPUT_ENABLE: u32 = 0x40;
+const CAPTURE_STATE: u32 = 0x48;
+const GPIO_LINE: u64 = 1 << 4;
+const PIN: u32 = 1 << 4;
 
 struct Board(Gpio, Memory);
 
@@ -39,12 +48,74 @@ fn set_and_clear_change_only_the_pins_with_a_1() {
 }
 
 #[test]
+fn a_rising_edge_makes_an_interrupt_until_the_program_clears_it() {
+    let mut board = Board::new(0);
+    board.write(INPUT_ENABLE, PIN);
+    board.write(RISING_EDGE, PIN);
+    board.write(INTERRUPT_ENABLE, PIN);
+    board.0.set_inputs(PIN);
+    assert_eq!(board.0.read(INTERRUPT_STATE), Ok(PIN));
+    assert_eq!(board.0.interrupts(), GPIO_LINE);
+    board.write(INTERRUPT_CLEAR, PIN);
+    assert_eq!(board.0.read(INTERRUPT_STATE), Ok(0));
+    assert_eq!(board.0.interrupts(), 0);
+    board.0.set_inputs(0);
+    assert_eq!(board.0.read(INTERRUPT_STATE), Ok(0));
+}
+
+#[test]
+fn a_falling_edge_has_its_own_selection() {
+    let mut board = Board::new(PIN);
+    board.write(INPUT_ENABLE, PIN);
+    board.write(FALLING_EDGE, PIN);
+    board.0.set_inputs(0);
+    assert_eq!(board.0.read(INTERRUPT_STATE), Ok(PIN));
+}
+
+#[test]
+fn a_disabled_interrupt_shows_in_the_state_but_not_on_the_line() {
+    let mut board = Board::new(0);
+    board.write(INPUT_ENABLE, PIN);
+    board.write(RISING_EDGE, PIN);
+    board.0.set_inputs(PIN);
+    assert_eq!(board.0.read(INTERRUPT_STATE), Ok(PIN));
+    assert_eq!(board.0.interrupts(), 0);
+}
+
+#[test]
+fn the_interrupt_selections_keep_their_values() {
+    let mut board = Board::new(0);
+    for offset in [FALLING_EDGE, RISING_EDGE, INTERRUPT_ENABLE] {
+        board.write(offset, PIN);
+        assert_eq!(board.0.read(offset), Ok(PIN), "{offset:#x}");
+    }
+}
+
+#[test]
+fn the_level_mode_is_a_fault() {
+    let mut board = Board::new(0);
+    board.write(LEVEL_MODE, 0);
+    assert_eq!(board.0.read(LEVEL_MODE), Ok(0));
+    let fault = Fault::Unsupported {
+        device: "GPIO",
+        what: "the level mode for pins",
+        value: PIN,
+    };
+    assert_eq!(board.0.write(LEVEL_MODE, PIN, &mut board.1), Err(fault));
+}
+
+#[test]
+fn no_capture_operates() {
+    assert_eq!(Board::new(0).0.read(CAPTURE_STATE), Ok(0));
+}
+
+#[test]
 fn an_unknown_register_is_a_fault() {
     let mut board = Board::new(0);
     let fault = Fault::Register {
         device: "GPIO",
-        offset: 0x10,
+        offset: 0x30,
     };
-    assert_eq!(board.0.read(0x10), Err(fault));
-    assert_eq!(board.0.write(0x10, 0, &mut board.1), Err(fault));
+    assert_eq!(board.0.read(0x30), Err(fault));
+    assert_eq!(board.0.write(0x30, 0, &mut board.1), Err(fault));
 }

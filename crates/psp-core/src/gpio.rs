@@ -26,6 +26,9 @@ impl Gpio {
             input_enable: 0,
         }
     }
+
+    /// The board changes the signals of the pins.
+    pub fn set_inputs(&mut self, _inputs: u32) {}
 }
 
 impl Device for Gpio {
