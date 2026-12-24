@@ -89,16 +89,26 @@ fn the_ambient_light_is_a_product_of_two_colors() {
 
 #[test]
 fn a_directional_light_uses_the_angle() {
-    // The products are 511 * 511 * S / 2^19, and S is 512 * strength + 1.
+    // The product of the colors is 255, and the result is 511 * (2 * S + 1) / 2^10. S is 256 * D.
     for (position, expected) in [
         ([0.0, 0.0, 9.0], 255.0),
         ([0.0, 3.0, 4.0], 204.0),
+        ([0.0, 24.0, 7.0], 71.0),
         ([0.0, 1.0, 0.0], 0.0),
         ([0.0, 0.0, -1.0], 0.0),
         ([0.0, 0.0, 0.0], 0.0),
     ] {
         assert_eq!(red(&diffuse(0, position)), expected, "{position:?}");
     }
+}
+
+#[test]
+fn the_product_of_the_two_colors_has_8_bits() {
+    let commands = diffuse(0, [0.0, 12.0, 5.0])
+        .number(MATERIAL_DIFFUSE, 40)
+        .number(LIGHT_DIFFUSE, 100);
+    // 81 * 201 / 2^10 is 15, S is 98, and 31 * 197 / 2^10 is 5.
+    assert_eq!(red(&commands), 5.0);
 }
 
 #[test]
@@ -194,7 +204,7 @@ fn the_ambient_part_of_a_light_has_no_angle() {
         .number(LIGHT_TYPE, POINT)
         .floats(POSITION, &[0.0, 0.0, -4.0])
         .floats(ATTENUATION, &[0.0, 0.5, 0.0]);
-    // 511 * 257 * 257 / 2^19. The ambient light of the scene is 0, and 511 * 1 / 2^10 is also 0.
+    // 511 * 257 / 2^10 is 128, and 257 * 257 / 2^10 is 64. The ambient light of the scene is 0, and 511 * 1 / 2^10 is also 0.
     assert_eq!(red(&commands), 64.0);
 }
 
@@ -206,7 +216,7 @@ fn a_spot_light_has_a_limit_and_an_exponent() {
     for (exponent, limit, expected) in [
         (0.0, 0.5, 204.0),
         (1.0, 0.5, 163.0),
-        (2.0, 0.5, 123.0),
+        (2.0, 0.5, 122.0),
         (0.0, 0.875, 0.0),
     ] {
         let commands = commands

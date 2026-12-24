@@ -396,27 +396,29 @@ A point follows steps 1 and 3. The depth range also operates on its pixel.
 
 - Bits 0, 1 and 2 of command `0x53` replace the ambient, diffuse and specular color of the material with the color of the vertex. They have no effect if the vertex type has no color.
 - The sum starts with the emissive color + F(ambient material) * F(ambient light of command `0x5C`) / 2^10.
-- Each enabled light adds up to three parts. A part is F(material) * F(color of the light) * S / 2^19.
-- S is 512 * strength + 1, rounded up to an integer. It is not more than 512.
+- Each enabled light adds up to three parts. A part starts with F(material) * F(color of the light) / 2^10.
+- Then the GE multiplies the part with its strengths, one after the other: C becomes F(C) * (2 * S + 1) / 2^10. S is 256 * strength without the fraction, from 0 to 256. The first strength is that of the angle, then that of the distance, and then that of the spot. `documented` [22]
 - Alpha comes only from the ambient material and the ambient light of `0x5C`.
 - The specular parts go into the second color if bit 0 of command `0x5E` is 1. If not, the GE adds them to the first color.
 
 **Strength.** L is the vector from the vertex to the light, with the length 1.
 
-| Part | Strength | Condition |
+| Part | Strength of the angle | Condition |
 |---|---|---|
-| Ambient | A | |
-| Diffuse | A * D, and D is N * L | D is more than 0 |
-| Specular | A * (N * H) ^ power, and H is L + E with the length 1 | D is not below 0, and the light has the specular component |
+| Ambient | 1 | |
+| Diffuse | D, and D is N * L | D is more than 0 |
+| Specular | (N * H) ^ power, and H is L + E with the length 1 | D is not below 0, and the light has the specular component |
 
-- For a directional light, L is its position with the length 1, and A is 1. If the length is 0, L stays 0: the light has no diffuse part, and H is E. `documented` [19]
-- For a point light, A is 1 / (constant + linear * d + quadratic * d^2), and d is the distance. A stays between 0 and 1. A result that is not a number becomes 0.
-- A spot light also has the factor (direction * L) ^ exponent. The direction has the length 1. If direction * L is below the limit of the light, the factor is 0.
+- For a directional light, L is its position with the length 1. The distance has no effect. If the length is 0, L stays 0: the light has no diffuse part, and H is E. `documented` [19]
+- For a point light, the strength of the distance is 1 / (constant + linear * d + quadratic * d^2), and d is the distance. It stays between 0 and 1. A result that is not a number becomes 0.
+- A spot light also has the strength (direction * L) ^ exponent. The direction has the length 1. If direction * L is below the limit of the light, the strength is 0.
 - The components are diffuse, diffuse and specular, and powered diffuse, from 0 to 2. For powered diffuse, D becomes D ^ power.
 - If a power is 0 or less, the result is 1. If the base is 0 or less, the result is the base.
 - A power keeps its first 5 bits. A power of 512 or more is 496, also if it is infinite. If it is not a number, it is 496 with a positive sign, and 0 with a negative sign. `documented` [20]
 - The GE does not calculate an exact power. The result is 2 ^ (power * logarithm), with two lines in place of the curves. The bits of a number in floating point, without those of 1, are such a logarithm. The GE multiplies them with the power, drops the last 4 bits of the product, and adds the bits of 1. `documented` [21] For example, 0.8 ^ 2 is 0.6.
 - E is the direction to the viewer: the third row of the view matrix without its last number, with the length 1. It is the same for all vertices. If the length is 0, E is (0, 0, 1). `documented` [10]
+
+The GE calculates the lengths and the angles with 16 bits and with a table for 1 / square root. We use more bits, so a color can be different by a small step.
 
 Source [4] agrees with the components. It does not give the equations.
 
@@ -746,7 +748,6 @@ That programs do not do this is a `guess`. Firmware 1.50 gives the same pictures
 - **Which positions are outside the screen coordinates?** Draw triangles near 0 and near 4096, in steps of 1/16 pixel.
 - **What does the GE do if W is 0?** Draw a triangle with one such vertex.
 - **Which light of command `0xC1` gives S?** Draw a texture in mode 2 with two different lights.
-- **How does the GE round the strength of a light?** Draw points with a light that changes its distance in small steps, and read the colors.
 - **What does command `0x15` do?** Draw the same triangle with different values.
 
 ## Sources
@@ -772,3 +773,4 @@ That programs do not do this is a `guess`. Firmware 1.50 gives the same pictures
 19. PPSSPP, the change for a [light without a direction](https://github.com/hrydgard/ppsspp/commit/5aa0faa340bead1a0a73190982e92b8aedabd055) of 2026-10-02
 20. PPSSPP, the change for the [limit of a power](https://github.com/hrydgard/ppsspp/commit/dcaa4d5f167d7a277bffd62e0c877765873d974b) of 2026-10-05
 21. PPSSPP, the changes for the [lines of a power](https://github.com/hrydgard/ppsspp/commit/d7a96875fb6413131c436aaf9bea2768b89b02eb) of 2026-09-30, and for the [bits of its product](https://github.com/hrydgard/ppsspp/commit/e0737c0ac2b64b2f300a243f89e621b78501b6f3) of 2026-10-01
+22. PPSSPP, the changes for the strengths of [diffuse light](https://github.com/hrydgard/ppsspp/commit/eb5fad4e1050c4004d82d430fad6e45f0a5e62ac) of 2026-09-30, and of [spot lights](https://github.com/hrydgard/ppsspp/commit/c6d345f2fd88dbd44ad1ca8b949662a602206d96) of 2026-10-01

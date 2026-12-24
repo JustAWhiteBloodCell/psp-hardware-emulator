@@ -20,27 +20,29 @@ pub struct Surface {
     pub normal: [f32; 3],
 }
 
-/// The strengths of the three parts of one light.
+/// The strength of one light at a vertex. The GE multiplies the colors with one number after the other.
 struct Strengths {
-    ambient: f32,
     diffuse: f32,
     specular: f32,
+    /// From the distance and from the spot. They change all three parts.
+    common: [f32; 2],
 }
 
 pub fn light(surface: &Surface, vertex_color: [u8; 4], state: &State) -> Colors {
     let material = material(vertex_color, state);
     let mut color = add(
         channels(material.emissive),
-        ambient(material.ambient, state.ambient_light()),
+        product(material.ambient, state.ambient_light()),
     );
     let mut specular = [0; 4];
     let viewer = viewer(state);
     for light in (0..4).map(|index| state.light(index)).filter(|l| l.is_on) {
         let strengths = strengths(&light, surface, viewer, material.specular_power);
-        color = add(
-            color,
-            part(material.ambient, light.ambient, strengths.ambient),
-        );
+        let part = |material, light, strength| {
+            let strengths = [strength, strengths.common[0], strengths.common[1]];
+            strengths.into_iter().fold(product(material, light), scale)
+        };
+        color = add(color, part(material.ambient, light.ambient, 1.0));
         color = add(
             color,
             part(material.diffuse, light.diffuse, strengths.diffuse),
@@ -89,7 +91,7 @@ fn material(vertex_color: [u8; 4], state: &State) -> Material {
 }
 
 fn strengths(light: &Light, surface: &Surface, viewer: [f32; 3], power: f32) -> Strengths {
-    let (direction, ambient) = direction_and_strength(light, surface.position);
+    let (direction, common) = direction_and_strength(light, surface.position);
     let mut angle = dot(surface.normal, direction);
     if light.components == POWERED_DIFFUSE {
         angle = raise(angle, power);
@@ -98,20 +100,16 @@ fn strengths(light: &Light, surface: &Surface, viewer: [f32; 3], power: f32) -> 
     let middle = normalize_or_z(std::array::from_fn(|axis| direction[axis] + viewer[axis]));
     let shine = raise(dot(surface.normal, middle), power);
     Strengths {
-        ambient,
-        diffuse: ambient * angle.max(0.0),
-        specular: if has_specular {
-            ambient * shine.max(0.0)
-        } else {
-            0.0
-        },
+        diffuse: angle,
+        specular: if has_specular { shine } else { 0.0 },
+        common,
     }
 }
 
-/// The direction to the light, and its strength at this position.
-fn direction_and_strength(light: &Light, position: [f32; 3]) -> ([f32; 3], f32) {
+/// The direction to the light, and its strengths at this position.
+fn direction_and_strength(light: &Light, position: [f32; 3]) -> ([f32; 3], [f32; 2]) {
     if light.kind == DIRECTIONAL {
-        return (normalize(light.position).0, 1.0);
+        return (normalize(light.position).0, [1.0; 2]);
     }
     let to_light = std::array::from_fn(|axis| light.position[axis] - position[axis]);
     let distance = normalize(to_light).1;
@@ -123,10 +121,12 @@ fn direction_and_strength(light: &Light, position: [f32; 3]) -> ([f32; 3], f32) 
     } else {
         0.0
     };
-    if light.kind == POINT {
-        return (direction, strength);
-    }
-    (direction, strength * spot(light, direction))
+    let spot = if light.kind == POINT {
+        1.0
+    } else {
+        spot(light, direction)
+    };
+    (direction, [strength, spot])
 }
 
 fn spot(light: &Light, direction: [f32; 3]) -> f32 {
@@ -176,16 +176,15 @@ fn factors(color: u32) -> [u32; 4] {
     channels(color).map(|value| value * 2 + 1)
 }
 
-fn ambient(material: u32, light: u32) -> [u32; 4] {
+fn product(material: u32, light: u32) -> [u32; 4] {
     let (material, light) = (factors(material), factors(light));
     std::array::from_fn(|channel| (material[channel] * light[channel]) >> 10)
 }
 
-/// The color that one part of a light adds.
-fn part(material: u32, light: u32, strength: f32) -> [u32; 4] {
-    let (material, light) = (factors(material), factors(light));
-    let strength = ((strength * 512.0 + 1.0).ceil() as u32).min(512);
-    std::array::from_fn(|channel| (material[channel] * light[channel] * strength) >> 19)
+/// The strength has 8 bits after the point.
+fn scale(color: [u32; 4], strength: f32) -> [u32; 4] {
+    let strength = (strength * 256.0).clamp(0.0, 256.0) as u32;
+    color.map(|value| ((value * 2 + 1) * (strength * 2 + 1)) >> 10)
 }
 
 fn add(first: [u32; 4], second: [u32; 4]) -> [u32; 4] {
