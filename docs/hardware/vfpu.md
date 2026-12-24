@@ -353,7 +353,7 @@ On a PSP-1000, `lvl.q` and `lvr.q` also change a register of the FPU. The low 5 
 
 ## Open questions
 
-Each question needs a test program on a console.
+Each question needs a test program on a console. The [VFPU recorder](../../tools/vfpu_record/README.md) can answer many of them. We have no results from it.
 
 - What are the contents of the registers after a reset? Read them in the first instructions of an IPL.
 - Which bits of register 132 can a program write, and what is its function? Write `0xFFFFFFFF` and read it.

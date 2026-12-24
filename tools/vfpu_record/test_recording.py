@@ -1,8 +1,11 @@
 """Tests for recording.py. All files here are invented."""
 
 import struct
+import subprocess
+import tempfile
 import unittest
 import zlib
+from pathlib import Path
 
 import recording
 from recording import DamagedFile
@@ -105,6 +108,34 @@ class FileTest(unittest.TestCase):
         for data in [b"", b"\x7fELF" * 8, file(END, version=2)]:
             with self.assertRaises(DamagedFile):
                 recording.read(data)
+
+
+class ProgramTest(unittest.TestCase):
+    """The program on this computer. Each result is a copy of an operand."""
+
+    @classmethod
+    def setUpClass(cls):
+        here = Path(__file__).resolve().parent
+        with tempfile.TemporaryDirectory() as folder:
+            program = Path(folder, "copy_operands")
+            sources = [here / "test_copy_operands.c", here / "record.c"]
+            subprocess.run(["cc", "-O2", "-Wall", "-Werror", "-o", program, *sources], check=True)
+            cls.data = subprocess.run([program], check=True, capture_output=True).stdout
+        cls.recording = recording.read(cls.data)
+
+    def test_the_file_is_complete(self):
+        self.assertTrue(self.recording.is_complete)
+        self.assertEqual(self.recording.firmware, 0x01050001)
+
+    def test_the_program_and_the_reader_use_the_same_operands(self):
+        for section in self.recording.sections:
+            used = min(section.inputs, section.outputs)
+            for index in range(0, section.count, max(1, section.count // 500)):
+                expected = tuple(section.operands(index)[:used])
+                self.assertEqual(section.results(index)[:used], expected, section.name)
+
+    def test_the_file_is_smaller_than_the_limit_of_the_page(self):
+        self.assertLess(len(self.data), 33_000_000)
 
 
 if __name__ == "__main__":

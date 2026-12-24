@@ -1,0 +1,98 @@
+/* SECTION(id, name, word, S, T, D, condition, kind, base, step, count, inputs, outputs)
+ * Each word uses the registers M000 and M100 for the operands and M200 for the result.
+ * An instruction with two single operands uses S000 and S001.
+ * See README.md#operands. The small sections are first, so a short file is also useful. */
+
+#undef NONE
+#define NONE 0xE4
+#define ONE(id, name, word, kind, base, step, count) \
+    SECTION(id, name, word, NONE, NONE, 0, 0, kind, base, step, count, 1, 1)
+#define TWO(id, name, word, base, mask, count) \
+    SECTION(id, name, word, NONE, NONE, 0, 0, RANDOM, base, mask, count, 2, 1)
+
+/* Special numbers, and random numbers of each type */
+#define EDGES(id, name, word, count) \
+    ONE(id##_cases, name, word, CASE, 0, 0, CASE_COUNT) \
+    ONE(id##_near, name, word, RANDOM, 0x38000000, 0x87FFFFFF, count) \
+    ONE(id##_all, name, word, RANDOM, 0, 0xFFFFFFFF, count)
+
+EDGES(vlgb, "vlgb.s", 0xD0370008, 1024)
+EDGES(vsbz, "vsbz.s", 0xD0360008, 1024)
+EDGES(vwbn, "vwbn.s 127", 0xD37F0008, 1024)
+TWO(vsbn, "vsbn.s", 0x61200008, 0, 0xFFFFFFFF, 1024)
+
+/* Constants */
+#define CONSTANT(number) \
+    SECTION(vcst_##number, "vcst.s " #number, 0xD0600008 | number << 16, \
+            NONE, NONE, 0, 0, RANDOM, 0, 0, 1, 0, 1)
+CONSTANT(0) CONSTANT(1) CONSTANT(19) CONSTANT(20) CONSTANT(21) CONSTANT(22)
+CONSTANT(23) CONSTANT(24) CONSTANT(25) CONSTANT(26) CONSTANT(27) CONSTANT(28)
+CONSTANT(29) CONSTANT(30) CONSTANT(31)
+
+/* Prefixes: a change of sign in lane 1, an inverted sequence of the lanes,
+ * a lane that is not written, and a limit. Operands are from 2^-15 to 2, with a sign. */
+#define PREFIX(id, name, word, S, T, D, condition, inputs, outputs) \
+    SECTION(id, name, word, S, T, D, condition, RANDOM, 0x38000000, 0x87FFFFFF, 32, \
+            inputs, outputs)
+#define PREFIXES(id, name, word, condition, inputs, outputs) \
+    PREFIX(id##_none, name, word, NONE, NONE, 0, condition, inputs, outputs) \
+    PREFIX(id##_sign_s, name, word, 0x200E4, NONE, 0, condition, inputs, outputs) \
+    PREFIX(id##_lanes_s, name, word, 0x1B, NONE, 0, condition, inputs, outputs) \
+    PREFIX(id##_sign_t, name, word, NONE, 0x200E4, 0, condition, inputs, outputs) \
+    PREFIX(id##_lanes_t, name, word, NONE, 0x1B, 0, condition, inputs, outputs) \
+    PREFIX(id##_mask_x, name, word, NONE, NONE, 0x100, condition, inputs, outputs) \
+    PREFIX(id##_mask_y, name, word, NONE, NONE, 0x200, condition, inputs, outputs) \
+    PREFIX(id##_mask_w, name, word, NONE, NONE, 0x800, condition, inputs, outputs) \
+    PREFIX(id##_limit_x, name, word, NONE, NONE, 0x1, condition, inputs, outputs) \
+    PREFIX(id##_limit_w, name, word, NONE, NONE, 0x40, condition, inputs, outputs)
+
+PREFIXES(vcmovt_1, "vcmovt.q 0", 0xD2A08088, 0x3F, 4, 4)
+PREFIXES(vcmovt_0, "vcmovt.q 0", 0xD2A08088, 0, 4, 4)
+PREFIXES(vcmovt_6, "vcmovt.q 6", 0xD2A68088, 0x5, 4, 4)
+PREFIXES(vcmovf_1, "vcmovf.q 0", 0xD2A88088, 0x3F, 4, 4)
+PREFIXES(vcmovf_6, "vcmovf.q 6", 0xD2AE8088, 0x5, 4, 4)
+PREFIXES(vmmul, "vmmul.q", 0xF004A088, 0, 32, 16)
+PREFIXES(vmscl, "vmscl.q", 0xF2048088, 0, 17, 16)
+PREFIXES(vmmov, "vmmov.q", 0xF3808088, 0, 16, 16)
+PREFIXES(vmidt, "vmidt.q", 0xF3838088, 0, 0, 16)
+PREFIXES(vtfm4, "vtfm4.q", 0xF1848088, 0, 20, 4)
+PREFIXES(vcrsp, "vcrsp.t", 0xF2848008, 0, 20, 4)
+PREFIXES(vqmul, "vqmul.q", 0xF2848088, 0, 20, 4)
+PREFIX(vmov_outside, "vmov.p", 0xD0000088, 0xEE, NONE, 0, 0, 4, 4)
+
+/* Rounding: operands of each type, and operands with exponents that are near */
+TWO(vadd_near, "vadd.s", 0x60200008, 0x38000000, 0x87FFFFFF, 0x20000)
+TWO(vadd_all, "vadd.s", 0x60200008, 0, 0xFFFFFFFF, 0x4000)
+TWO(vsub_near, "vsub.s", 0x60A00008, 0x38000000, 0x87FFFFFF, 0x4000)
+TWO(vmul_all, "vmul.s", 0x64200008, 0, 0xFFFFFFFF, 0x10000)
+TWO(vdiv_all, "vdiv.s", 0x63A00008, 0, 0xFFFFFFFF, 0x10000)
+SECTION(vdot_near, "vdot.q", 0x64848088, NONE, NONE, 0, 0,
+        RANDOM, 0x38000000, 0x87FFFFFF, 0x8000, 20, 1)
+
+/* Special functions. The random sections are only for the test of the tables. */
+#define ROTATION(id, word) \
+    SECTION(id, "vrot.q", word, NONE, NONE, 0, 0, \
+            RANDOM, 0x38000000, 0x87FFFFFF, 0x1000, 1, 4)
+ROTATION(vrot_04, 0xF3A48088) ROTATION(vrot_14, 0xF3B48088)
+ROTATION(vrot_00, 0xF3A08088) ROTATION(vrot_0f, 0xF3AF8088)
+
+EDGES(vnrcp, "vnrcp.s", 0xD0180008, 0x4000)
+EDGES(vnsin, "vnsin.s", 0xD01A0008, 0x4000)
+EDGES(vrexp2, "vrexp2.s", 0xD01C0008, 0x4000)
+EDGES(vcos, "vcos.s", 0xD0130008, 0x10000)
+
+/* Dense parts of 2 segments, and one operand of each 16 in the full range */
+#define FUNCTION(id, name, word, kind, base, second, mask, count) \
+    EDGES(id, name, word, 0x10000) \
+    ONE(id##_test, name, word, RANDOM, 0x3F000000, mask, 0x10000) \
+    ONE(id##_dense_1, name, word, kind, base, 1, 0x10000) \
+    ONE(id##_dense_2, name, word, kind, second, 1, 0x10000) \
+    ONE(id##_table, name, word, kind, base, 16, count)
+
+FUNCTION(vrcp, "vrcp.s", 0xD0100008, SPREAD, 0x3F800000, 0x3FC00000, 0xFFFFFF, 0x80000)
+FUNCTION(vsqrt, "vsqrt.s", 0xD0160008, SPREAD, 0x3F800000, 0x40400000, 0xFFFFFF, 0x100000)
+FUNCTION(vrsq, "vrsq.s", 0xD0110008, SPREAD, 0x3F800000, 0x40400000, 0xFFFFFF, 0x100000)
+FUNCTION(vlog2, "vlog2.s", 0xD0150008, SPREAD, 0x3F000000, 0x3FC00000, 0xFFFFFF, 0x100000)
+FUNCTION(vexp2, "vexp2.s", 0xD0140008, FIXED, 0, 0x400000, 0x7FFFFF, 0x80000)
+FUNCTION(vsin, "vsin.s", 0xD0120008, FIXED, 0, 0x400000, 0x7FFFFF, 0x80000)
+FUNCTION(vasin, "vasin.s", 0xD0170008, FIXED, 0, 0x7F0000, 0x7FFFFF, 0x80000)
