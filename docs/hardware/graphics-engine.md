@@ -747,7 +747,7 @@ That programs do not do this is a `guess`. Firmware 1.50 gives the same pictures
 5. PPSSPP 1.18.1, [`GPU`](https://github.com/hrydgard/ppsspp/tree/v1.18.1/GPU): `GPUState.h`, `ge_constants.h`, `GPUCommon.cpp` and the files in `Software`
 6. PSPSDK, [`src/gu`](https://github.com/pspdev/pspsdk/tree/master/src/gu)
 7. JPCSP, [`MMIOHandlerGe.java`](https://github.com/jpcsp/jpcsp/blob/master/src/jpcsp/memory/mmio/MMIOHandlerGe.java)
-8. PPSSPP, `GPU/Common/SplineCommon.cpp`, the changes for [Bezier surfaces](https://github.com/hrydgard/ppsspp/commit/04c03ad9226285ea1967752f3572f3a815d037cc) and [splines](https://github.com/hrydgard/ppsspp/commit/cadf5d8b2dcd05d483ab3b4ae48911735eb9c67a) of 2026-10-01
+8. PPSSPP, `GPU/Common/SplineCommon.cpp`, the changes for [Bezier surfaces](https://github.com/hrydgard/ppsspp/commit/04c03ad9226285ea1967752f3572f3a815d037cc) and [splines](https://github.com/hrydgard/ppsspp/commit/cadf5d8b2dcd05d483ab3b4ae48911735eb9c67a), and the change that added the [parts 0 and 1 of each step](https://github.com/hrydgard/ppsspp/commit/410a17443a87234dc93d65d65d80ad91041dd8bf), of 2026-10-01
 9. PPSSPP, the change for a [normal of 0](https://github.com/hrydgard/ppsspp/commit/201e1be9efc59750896ba3c6707cc630bba00917) of 2026-11-04
 10. PPSSPP, the change for the [direction to the viewer](https://github.com/hrydgard/ppsspp/commit/6f6d3e2a81f473c0aac90e82b66ea8ab17951a25) of 2026-09-30
 11. PPSSPP, the change for the [light vector of environment textures](https://github.com/hrydgard/ppsspp/commit/a6849661ba4b657a23702b58d6c9258d4f091bc9) of 2026-09-30
