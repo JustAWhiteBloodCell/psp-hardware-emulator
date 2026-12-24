@@ -66,6 +66,7 @@ fn each_device_has_its_address() {
         0x1C50_0004, // system timers
         0x1C60_0000, // clock
         0x1C80_0100, // scanout
+        0x1C80_0150, // color conversion
         0x1D00_0020, // memory controller
         0x1D10_1004, // NAND
         0x1D40_0008, // graphics engine
