@@ -95,7 +95,7 @@ fn a_directional_light_uses_the_angle() {
         ([0.0, 3.0, 4.0], 204.0),
         ([0.0, 1.0, 0.0], 0.0),
         ([0.0, 0.0, -1.0], 0.0),
-        ([0.0, 0.0, 0.0], 255.0),
+        ([0.0, 0.0, 0.0], 0.0),
     ] {
         assert_eq!(red(&diffuse(0, position)), expected, "{position:?}");
     }
@@ -134,13 +134,32 @@ fn unusual_values_give_a_color() {
 fn the_direction_of_the_normal_can_change() {
     let commands = diffuse(0, [0.0, 0.0, -1.0]);
     assert_eq!(red(&commands.clone().number(REVERSED_NORMALS, 1)), 255.0);
+}
+
+#[test]
+fn a_normal_with_the_length_0_gets_no_light() {
     let vertex = Vertex {
         normal: [0.0; 3],
         ..VERTEX
     };
-    let front = diffuse(0, [0.0, 0.0, 1.0]);
-    assert_eq!(result(&vertex, &front).color[0], 255.0);
-    assert_eq!(result(&vertex, &commands).color[0], 0.0);
+    for position in [[0.0, 0.0, 1.0], [0.0, 0.0, -1.0], [1.0, 0.0, 0.0]] {
+        for commands in [diffuse(0, position), specular(position, 2.0)] {
+            assert_eq!(result(&vertex, &commands).color[0], 0.0, "{position:?}");
+        }
+    }
+}
+
+/// The direction to the viewer is Z.
+#[test]
+fn a_directional_light_at_0_has_only_a_specular_part() {
+    let vertex = Vertex {
+        normal: [0.0, 3.0, 4.0],
+        ..VERTEX
+    };
+    let red = |commands: &Commands| result(&vertex, commands).color[0];
+    assert_eq!(red(&diffuse(0, [0.0; 3])), 0.0);
+    let same = red(&specular([0.0, 0.0, 1.0], 1.0));
+    assert_eq!((red(&specular([0.0; 3], 1.0)), same), (204.0, 204.0));
 }
 
 #[test]

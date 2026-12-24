@@ -111,6 +111,16 @@ fn a_light_without_a_direction_gives_the_middle_of_the_environment() {
 }
 
 #[test]
+fn a_normal_with_the_length_0_gives_the_middle_of_the_environment() {
+    let vertex = Vertex {
+        normal: [0.0; 3],
+        ..VERTEX
+    };
+    let engine = environment(0, [0.0, 0.0, 1.0]).run();
+    assert_eq!(transform(&vertex, engine.state()).texture, [0.5, 0.5, 1.0]);
+}
+
+#[test]
 fn the_environment_uses_the_direction_between_a_specular_light_and_the_viewer() {
     let mut view = IDENTITY;
     (view[2], view[5], view[8]) = (0.0, 2.0, 0.0);

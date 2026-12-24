@@ -330,7 +330,7 @@ The VSH of firmware 1.50 uses such a surface for the wave behind its menu. `infe
 A matrix with 12 values has four columns of three values, and the projection has four columns of four values. The commands write one column after the other. For a position V and the columns A, B, C and D, the result is A * V.x + B * V.y + C * V.z + D.
 
 1. The world matrix gives the world coordinates, the view matrix gives the view coordinates, and the projection matrix gives the clip coordinates X, Y, Z and W.
-2. A normal uses only the first three columns of the world matrix. With reversed normals, its sign changes first. Then its length becomes 1. A normal with the length 0 becomes (0, 0, 1).
+2. A normal uses only the first three columns of the world matrix. With reversed normals, its sign changes first. Then its length becomes 1. A normal with the length 0 stays 0, so it gets no diffuse and no specular light. `documented` [18]
 3. The screen coordinates are X * scale / W + center, for X, Y and the depth. The scale and the center are from the viewport.
 4. X and Y of the screen must be from 0 to 4095 and 15.5/16. If not, the GE does not draw the shape. Source [5] is not sure about the exact limit.
 5. The GE subtracts the screen offset from X and Y, and uses 1/16 pixel. It ignores smaller bits, so a position goes to the left and up. `documented` [16] The result is the position in the color buffer. We round before we subtract the offset.
@@ -409,7 +409,7 @@ A point follows steps 1 and 3. The depth range also operates on its pixel.
 | Diffuse | A * D, and D is N * L | D is more than 0 |
 | Specular | A * (N * H) ^ power, and H is L + E with the length 1 | D is not below 0, and the light has the specular component |
 
-- For a directional light, L is its position with the length 1, and A is 1. If the length is 0, L is (0, 0, 1).
+- For a directional light, L is its position with the length 1, and A is 1. If the length is 0, L stays 0: the light has no diffuse part, and H is E. `documented` [19]
 - For a point light, A is 1 / (constant + linear * d + quadratic * d^2), and d is the distance. A stays between 0 and 1. A result that is not a number becomes 0.
 - A spot light also has the factor (direction * L) ^ exponent. The direction has the length 1. If direction * L is below the limit of the light, the factor is 0.
 - The components are diffuse, diffuse and specular, and powered diffuse, from 0 to 2. For powered diffuse, D becomes D ^ power.
@@ -766,3 +766,5 @@ That programs do not do this is a `guess`. Firmware 1.50 gives the same pictures
 15. PPSSPP, the change for the [precision of the depth](https://github.com/hrydgard/ppsspp/commit/64fce1bb3fda82bf7c15c220e889856a56d7371e) of 2026-09-30
 16. PPSSPP, the change for [X, Y and the center of a pixel](https://github.com/hrydgard/ppsspp/commit/3bf25586bd43f8b7bd5e30ef7ace85413cbcca37) of 2026-09-30
 17. PPSSPP, the changes for the [depth](https://github.com/hrydgard/ppsspp/commit/df8f1663dd904d37172564033a32eeedeed3e2eb) and the [colors](https://github.com/hrydgard/ppsspp/commit/0f2b5613fbfff1f0305a8483afa8515baf0aefdd) in a triangle of 2026-09-30
+18. PPSSPP, the change for a [normal of 0 with a light](https://github.com/hrydgard/ppsspp/commit/ecaa961850f44f7d70ade7f92bc2c5206276f03c) of 2026-10-02
+19. PPSSPP, the change for a [light without a direction](https://github.com/hrydgard/ppsspp/commit/5aa0faa340bead1a0a73190982e92b8aedabd055) of 2026-10-02

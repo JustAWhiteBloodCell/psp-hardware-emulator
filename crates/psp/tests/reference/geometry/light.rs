@@ -108,7 +108,7 @@ fn strengths(light: &Light, surface: &Surface, viewer: [f32; 3], power: f32) -> 
 /// The direction to the light, and its strength at this position.
 fn direction_and_strength(light: &Light, position: [f32; 3]) -> ([f32; 3], f32) {
     if light.kind == DIRECTIONAL {
-        return (normalize_or_z(light.position), 1.0);
+        return (normalize(light.position).0, 1.0);
     }
     let to_light = std::array::from_fn(|axis| light.position[axis] - position[axis]);
     let distance = normalize(to_light).1;

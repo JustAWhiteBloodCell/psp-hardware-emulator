@@ -52,7 +52,7 @@ pub fn transform_after_bones(vertex: &Vertex, state: &State) -> ClipVertex {
     let normal = vector::turn(&state.world_matrix(), model_normal(vertex, state));
     let surface = light::Surface {
         position: world,
-        normal: vector::normalize_or_z(normal),
+        normal: vector::normalize(normal).0,
     };
     let (color, second_color) = if state.is_lighting_on() {
         light::light(&surface, vertex.color, state)

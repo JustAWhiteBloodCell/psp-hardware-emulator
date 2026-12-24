@@ -85,8 +85,7 @@ vec3 world_normal(vec3 normal) {
     precise vec3 turned = world[0].xyz * normal.x;
     turned += world[1].xyz * normal.y;
     turned += world[2].xyz * normal.z;
-    vec3 direction = to_direction(turned);
-    return direction == vec3(0.0) ? vec3(0.0, 0.0, 1.0) : direction;
+    return to_direction(turned);
 }
 
 // S or T of an environment texture. The position and the normal are in world coordinates.
