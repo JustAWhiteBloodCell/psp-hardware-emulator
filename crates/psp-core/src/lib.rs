@@ -6,6 +6,7 @@ pub mod clock;
 pub mod clock_generator;
 pub mod cpu;
 pub mod crypto;
+pub mod debug_uart;
 pub mod device;
 pub mod display_timer;
 pub mod fault;

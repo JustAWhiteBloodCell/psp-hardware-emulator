@@ -107,6 +107,11 @@ impl Machine {
         self.interrupt_controller.borrow().is_active()
     }
 
+    /// The bytes that the firmware sent to the debug UART after the last call.
+    pub fn take_debug_text(&mut self) -> Vec<u8> {
+        Vec::new()
+    }
+
     /// The picture as RGB bytes, or nothing if the scanout is off.
     pub fn picture(&self) -> Result<Option<Vec<u8>>, Fault> {
         let framebuffer = self.scanout.borrow().framebuffer();

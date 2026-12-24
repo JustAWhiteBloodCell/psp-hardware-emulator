@@ -158,3 +158,10 @@ fn the_vertical_blank_gets_to_the_cpu() {
     run(&mut machine, 100);
     assert!(machine.is_interrupt_active());
 }
+
+#[test]
+fn the_machine_gives_the_debug_text() {
+    let mut machine = machine(&[(0x1E4C_0030, 0x301), (0x1E4C_0000, 0x41)]);
+    run(&mut machine, 10);
+    assert_eq!(machine.take_debug_text(), b"A");
+}

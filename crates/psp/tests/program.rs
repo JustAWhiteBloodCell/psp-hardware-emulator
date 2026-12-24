@@ -98,3 +98,18 @@ fn boot_names_a_file_that_it_cannot_read() {
     let text = String::from_utf8(output.stderr).unwrap();
     assert!(text.contains("no-rom"), "{text}");
 }
+
+#[test]
+fn boot_shows_the_debug_text_also_after_a_stop() {
+    let send_z = [
+        0x3C08_BE4C, // lui t0, 0xBE4C
+        0x2409_0301, // addiu t1, zero, 0x301
+        0xAD09_0030, // sw t1, 0x30(t0)
+        0x2409_005A, // addiu t1, zero, 'Z'
+        0xAD09_0000, // sw t1, 0(t0)
+        0xFFFF_FFFF,
+    ];
+    let output = boot("text", &send_z, "10");
+    assert!(!output.status.success());
+    assert_eq!(output.stdout, b"Z\n");
+}
