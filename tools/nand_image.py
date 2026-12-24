@@ -1,14 +1,177 @@
 #!/usr/bin/env python3
 """Make a full NAND image. See docs/formats/nand-image.md#full-image."""
+import argparse
+import struct
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import ipl_image
+from fat_image import FatError, make_volume
+from fat_read import read_volume
+from ipl_image import NAND_BLOCKS, PAGE, PAGES_PER_BLOCK, SPARE, ImageError, spare_ecc
+
+FLASH_BLOCK = 64
+SEGMENTS = 4
+PHYSICAL_BLOCKS = 496
+LOGICAL_BLOCKS = 480
+BLOCK = PAGE * PAGES_PER_BLOCK
+RAW_PAGE = PAGE + SPARE
+RAW_BLOCK = RAW_PAGE * PAGES_PER_BLOCK
+AREA_BLOCKS = SEGMENTS * LOGICAL_BLOCKS
+GOOD_BLOCK = 0xFF
+EMPTY = b"\xff"
+# Each partition follows its extended boot record: record block, number of blocks.
+FLASH0 = (0x002, 0x5FF)
+FLASH1 = (0x602, 0x0FF)
+FAT12, EXTENDED = 0x01, 0x05
+EXTENDED_TYPES = (0x05, 0x0F)
+RECORD = struct.Struct("<4xB3xII")
+RECORDS = 0x1BE
+MARK = b"\x55\xaa"
+
+
+def flash_spare(logical):
+    area = b"\0" + bytes([GOOD_BLOCK]) + struct.pack(">H", logical) + EMPTY * 4
+    return EMPTY * 4 + area + struct.pack("<HH", 0xF000 | spare_ecc(area), 0xFFFF)
+
+
+def table(*records):
+    """Give a boot record. Each entry has a type, a first sector and a number of sectors."""
+    sector = bytearray(PAGE)
+    for number, (kind, first, blocks) in enumerate(records):
+        RECORD.pack_into(sector, RECORDS + number * RECORD.size, kind,
+                         first * PAGES_PER_BLOCK, blocks * PAGES_PER_BLOCK)
+    sector[-2:] = MARK
+    return bytes(sector)
+
+
+def make_area(files):
+    """Give the logical blocks. flash1 stays empty."""
+    area = bytearray(EMPTY * (AREA_BLOCKS * BLOCK))
+
+    def put(block, content):
+        area[block * BLOCK:block * BLOCK + len(content)] = content
+
+    (first, size0), (second, size1) = FLASH0, FLASH1
+    put(0, table((EXTENDED, first, AREA_BLOCKS - first)))
+    put(first, table((FAT12, 1, size0), (EXTENDED, second - first, 1 + size1)))
+    put(second, table((FAT12, 1, size1)))
+    start = first + 1
+    put(start, make_volume(files, size0 * PAGES_PER_BLOCK, start * PAGES_PER_BLOCK))
+    return area
 
 
 def make_image(ipl, files):
-    return b""
+    image = bytearray(ipl_image.make_image(ipl))
+    area = make_area(files)
+    for logical in range(AREA_BLOCKS):
+        segment, number = divmod(logical, LOGICAL_BLOCKS)
+        block = FLASH_BLOCK + segment * PHYSICAL_BLOCKS + number
+        spare = flash_spare(logical)
+        pages = range(logical * BLOCK, (logical + 1) * BLOCK, PAGE)
+        image[block * RAW_BLOCK:(block + 1) * RAW_BLOCK] = b"".join(
+            bytes(area[at:at + PAGE]) + spare for at in pages)
+    return bytes(image)
+
+
+def block_data(image, block):
+    pages = range(block * RAW_BLOCK, (block + 1) * RAW_BLOCK, RAW_PAGE)
+    return b"".join(image[at:at + PAGE] for at in pages)
+
+
+def logical_number(image, block):
+    """Give the number in the spare data, or None for an empty block."""
+    start = block * RAW_BLOCK + PAGE
+    spares = {bytes(image[start + page * RAW_PAGE:start + page * RAW_PAGE + SPARE])
+              for page in range(PAGES_PER_BLOCK)}
+    if spares == {EMPTY * SPARE}:
+        return None
+    for spare in spares:
+        if struct.unpack_from("<H", spare, 12)[0] != 0xF000 | spare_ecc(spare[4:12]):
+            raise ImageError(f"block {block} has an incorrect spare ECC")
+    if len(spares) != 1:
+        raise ImageError(f"block {block} has pages with different spare data")
+    return struct.unpack_from(">H", spares.pop(), 6)[0]
+
+
+def read_area(image):
+    blocks = {}
+    for block in range(FLASH_BLOCK, NAND_BLOCKS):
+        logical = logical_number(image, block)
+        if logical is None:
+            continue
+        segment = (block - FLASH_BLOCK) // PHYSICAL_BLOCKS
+        if logical in blocks or logical // LOGICAL_BLOCKS != segment:
+            raise ImageError(f"block {block} has an incorrect logical number {logical}")
+        blocks[logical] = block_data(image, block)
+    for logical in range(AREA_BLOCKS):
+        if logical not in blocks:
+            raise ImageError(f"logical block {logical} is absent")
+    return b"".join(blocks[logical] for logical in range(AREA_BLOCKS))
+
+
+def records(area, sector):
+    data = area[sector * PAGE:(sector + 1) * PAGE]
+    if data[-2:] != MARK:
+        raise ImageError(f"sector {sector} is not a boot record")
+    return [RECORD.unpack_from(data, RECORDS + number * RECORD.size) for number in range(4)]
+
+
+def partitions(area):
+    """Follow the chain of extended records. Give the first sector and size of each partition."""
+    kind, chain, _ = records(area, 0)[0]
+    record, found = chain, []
+    while kind in EXTENDED_TYPES:
+        (_, first, size), (kind, following, _), *_ = records(area, record)
+        found.append((record + first, size))
+        record = chain + following
+    return found
 
 
 def read_image(image, ipl_size):
-    return None
+    """Give the IPL and the files of flash0."""
+    entries = ipl_image.TABLE.unpack_from(image, ipl_image.TABLE_BLOCK * RAW_BLOCK)
+    count = -(-ipl_size // BLOCK)
+    ipl = b"".join(block_data(image, block) for block in entries[:count])[:ipl_size]
+    area = read_area(image)
+    first, size = partitions(area)[0]
+    return ipl, read_volume(area[first * PAGE:(first + size) * PAGE])
+
+
+def compare(image, ipl, files):
+    found_ipl, found = read_image(image, len(ipl))
+    if found_ipl != ipl:
+        raise ImageError("the IPL in the image is different")
+    for name in sorted(files.keys() | found.keys()):
+        if files.get(name) != found.get(name):
+            raise ImageError(f"{name} is different in the image")
+
+
+def read_folder(folder):
+    files = {path.relative_to(folder).as_posix(): path.read_bytes()
+             for path in folder.rglob("*") if path.is_file()}
+    if not files:
+        raise ImageError(f"{folder} contains no files")
+    return files
 
 
 def main(argv):
-    return 2
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("ipl", type=Path, help="encrypted IPL blocks of 4096 bytes")
+    parser.add_argument("flash0", type=Path, help="a folder with the files of flash0")
+    parser.add_argument("out", type=Path, help="a new file in firmware/nand")
+    args = parser.parse_args(argv)
+    try:
+        ipl, files = args.ipl.read_bytes(), read_folder(args.flash0)
+        ipl_image.write_image(make_image(ipl, files), args.out)
+        compare(args.out.read_bytes(), ipl, files)
+    except (ImageError, FatError, OSError) as error:
+        print(f"nand_image: {error}", file=sys.stderr)
+        return 1
+    print(f"wrote {args.out} and compared {len(files)} files")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

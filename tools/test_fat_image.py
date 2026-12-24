@@ -7,6 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fat_image as tool
+from fat_read import read_volume
 
 SECTORS = 49_120
 CLUSTER = 16 * 1024
@@ -135,22 +136,22 @@ class ReadTest(unittest.TestCase):
         self.volume = bytearray(tool.make_volume(self.files, SECTORS))
 
     def test_reads_all_files_back(self):
-        self.assertEqual(tool.read_volume(self.volume), self.files)
+        self.assertEqual(read_volume(self.volume), self.files)
 
     def test_a_changed_byte_is_visible(self):
         self.volume[DATA] ^= 1
-        self.assertNotEqual(tool.read_volume(self.volume), self.files)
+        self.assertNotEqual(read_volume(self.volume), self.files)
 
     def test_a_loop_in_a_chain_is_an_error(self):
         volume = bytearray(tool.make_volume({"A": bytes(2 * CLUSTER)}, SECTORS))
         volume[32 * 512 + 3:32 * 512 + 6] = b"\x03\x20\x00"
         with self.assertRaisesRegex(tool.FatError, "chain"):
-            tool.read_volume(volume)
+            read_volume(volume)
 
     def test_an_incorrect_long_name_checksum_is_an_error(self):
         self.volume[ROOT + 32 + 13] ^= 1
         with self.assertRaisesRegex(tool.FatError, "long name"):
-            tool.read_volume(self.volume)
+            read_volume(self.volume)
 
 
 if __name__ == "__main__":

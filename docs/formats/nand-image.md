@@ -1,6 +1,6 @@
 # NAND image
 
-This page gives the data that is necessary to make a NAND image for the PSP-1001. There is no full image builder yet. One tool makes an [image with only the IPL](#image-with-only-the-ipl).
+This page gives the data that is necessary to make a NAND image for the PSP-1001. One tool makes an [image with only the IPL](#image-with-only-the-ipl). A second tool makes a [full image](#full-image) with `flash0`.
 
 The emulator can also use a dump from a real console. Then a builder is not necessary.
 
@@ -59,6 +59,33 @@ python3 -I tools/ipl_image.py IPL_BLOCKS firmware/nand/NAME.bin
 - Table entries after the last block are `0xFFFF`. This block is not in the chip, so a read there is a visible error. The value in a real chip is unknown.
 - The page ECC of all pages is `0xFF`, because its algorithm is unknown. See [ECC](#ecc).
 
+## Full image
+
+This image has the IPL, the partition table and the files of `flash0`. The ID storage and `flash1` are empty.
+
+```bash
+python3 -I tools/nand_image.py IPL_BLOCKS FLASH0_FOLDER firmware/nand/NAME.bin
+```
+
+`FLASH0_FOLDER` is the folder `flash0` from `tools/psar.py extract`. The tool reads the new file again and compares the IPL and each file. It has the same limits for its output as the tool for the IPL.
+
+| Contents | First logical block | Blocks |
+|---|---|---|
+| MBR | `0x000` | 1 |
+| Extended boot record of `flash0` | `0x002` | 1 |
+| `flash0`, FAT12 | `0x003` | `0x5FF` |
+| Extended boot record of `flash1` | `0x602` | 1 |
+| `flash1`, not formatted | `0x603` | `0xFF` |
+
+We selected these values, because we have no dump:
+
+- The first blocks agree with the [partition table](#partition-table) of a console. The sizes leave one block for each extended boot record. This is a `guess`. With a third record at `0x702`, 125 blocks remain. That is 1.95 MiB, which agrees with the space for `flash2` and `flash3`.
+- The image has no `flash2` and no `flash3`.
+- Both partitions have type 1. This is a `guess`.
+- All 1920 logical blocks have a number in the spare data, also the empty ones. If a number is absent, the IPL [writes a block](#start-of-the-flash-driver).
+- Spare bytes 8 to 11 are `0xFF`. This is a `guess`.
+- All files have the date 1980-01-01, so equal files always give an equal image.
+
 ## Flash file system
 
 The area has a table of partitions and FAT partitions. The names `lflash0:0,0` to `lflash0:0,3` are the partitions for `flash0` to `flash3`.
@@ -89,6 +116,21 @@ These are the sizes in a real console. We read them only in the search summary o
 | `flash1`, FAT12 | `0x603` | 4 MiB | `documented` [3] |
 | `flash2` and `flash3` | Unknown | The remaining space is approximately 1.95 MiB | `inferred` from the rows above |
 
+### Start of the flash driver
+
+Part 3 of the IPL contains a flash driver. It examines all blocks of the area at each start. All facts in this section are `inferred` from the 1.50 IPL.
+
+1. It ignores a block if spare byte 5 is not `0xFF`, or if bit 7 of spare byte 14 is 0.
+2. It stops in an endless loop if bits 5 and 6 of spare byte 14 are not 1.
+3. It reads the logical block number. If the number is not in the range of the segment, it **erases the block** and adds it to a list of free blocks. An empty block has the number `0xFFFF`.
+4. If two blocks have the same number, it erases one of them. Bit 4 of spare byte 14 is 0 in a block that has a newer copy.
+5. If a segment then has no free block, it stops in an endless loop.
+6. It writes a new block for each logical number that is absent.
+
+A segment has 496 physical blocks and 480 logical blocks. Thus an image with all logical blocks has 16 free blocks in each segment, and the IPL erases 64 blocks at each start. An erase that gives an error does not add the block to the list. **The emulated NAND must accept the erase commands, or the IPL stops at step 5.** If all logical numbers are in the image, step 6 does not write.
+
+The driver does not examine spare byte 4 in these steps.
+
 ### FAT parameters
 
 The updater formats `flash0` with no options, so these values are the defaults of `sceLflashFatfmt`. All of them are `inferred` from this module in the 1.50 updater.
@@ -110,6 +152,15 @@ The updater formats `flash0` with no options, so these values are the defaults o
 | Hidden sectors | The driver supplies this value. The module uses 0 if the driver gives an error |
 
 Thus the data of `flash0` starts at sector 128 of the partition.
+
+### File names
+
+The FAT code in the IPL finds a file in two steps. `inferred` from the 1.50 IPL
+
+1. It compares the name with the long names (VFAT). Upper and lower case must be the same. The checksum of the short name must be correct.
+2. If this finds nothing, it changes the name to upper case and compares it with the short names. This step operates only for names that fit in 8 and 3 characters.
+
+Thus `interruptman.prx` needs a long name. The tool writes a long name for each name that is not an upper-case short name.
 
 `vshmain.prx` contains a function that formats `flash1`. It starts the format module with `lflash0:0,1`, and then it makes the folders `dic`, `registry`, `registry/system`, `vsh` and `vsh/theme`. We do not know what starts this function. `inferred` from `vshmain.prx` 1.50
 
@@ -180,7 +231,7 @@ This data is different in each console. Examples are the MAC address, the region
 
 - Which modules stop the start sequence if the ID storage is empty? Start 1.50 in the emulator, and log each leaf number and result.
 - Does the firmware make a new registry and format `flash1` if it is empty? The same test answers this.
-- What are the sizes of `flash2` and `flash3`, and the types of all partitions? A dump answers this.
+- What are the sizes of all partitions, and their types? A dump answers this.
 - What is the algorithm of the page ECC? A dump with spare data can answer this. We need it only if the emulated controller examines the ECC.
 
 ## Sources

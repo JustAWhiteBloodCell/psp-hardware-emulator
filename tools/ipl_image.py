@@ -75,12 +75,16 @@ def make_image(ipl):
     return bytes(image)
 
 
-def write_image(ipl, out):
+def check_output(out):
     folder = default_root().resolve() / "nand"
     if out.resolve().parent != folder:
         raise ImageError(f"the output must be in {folder}")
-    image = make_image(ipl)
-    folder.mkdir(exist_ok=True)
+
+
+def write_image(image, out):
+    """Write a new file in firmware/nand."""
+    check_output(out)
+    out.parent.mkdir(exist_ok=True)
     with out.open("xb") as file:
         file.write(image)
 
@@ -91,7 +95,7 @@ def main(argv):
     parser.add_argument("out", type=Path, help="a new file in firmware/nand")
     args = parser.parse_args(argv)
     try:
-        write_image(args.ipl.read_bytes(), args.out)
+        write_image(make_image(args.ipl.read_bytes()), args.out)
     except (ImageError, OSError) as error:
         print(f"ipl_image: {error}", file=sys.stderr)
         return 1
