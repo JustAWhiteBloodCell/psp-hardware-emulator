@@ -221,6 +221,7 @@ impl Check {
     fn new() -> Self {
         let drive = Rc::new(RefCell::new(AtaDrive::default()));
         drive.borrow_mut().insert(Box::new(TestDisc));
+        drive.borrow_mut().set_disc_power(true);
         let mut memory = Memory::new([0; 0x1000]);
         for at in [FIRST, SECOND] {
             memory.slice_mut(at, DATA_SIZE + 1).unwrap().fill(0xEE);

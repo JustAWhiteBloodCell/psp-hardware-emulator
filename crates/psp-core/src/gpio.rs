@@ -1,6 +1,7 @@
 //! The general input and output pins. See docs/hardware/gpio.md.
 
 use crate::{
+    ata_drive::AtaDrive,
     device::Device,
     fault::Fault,
     memory::Memory,
@@ -31,6 +32,7 @@ const CAPTURE_PIN_BITS: u32 = 0x1F1F_1F1F;
 const SYSCON_REQUEST: u32 = 1 << 3;
 const SYSCON_READY: u32 = 1 << 4;
 const UMD_ALIVE: u32 = 1 << 24;
+const DISC_POWER: u32 = 1 << 25;
 const DISC_PRESENT: u32 = 1 << 26;
 
 const INTERRUPT_LINE: u64 = 1 << 4;
@@ -48,6 +50,7 @@ pub struct Gpio {
     interrupt_state: u32,
     capture_pins: u32,
     syscon: Option<Rc<RefCell<Port>>>,
+    umd_drive: Option<Rc<RefCell<AtaDrive>>>,
 }
 
 impl Gpio {
@@ -63,6 +66,7 @@ impl Gpio {
             interrupt_state: 0,
             capture_pins: 0,
             syscon: None,
+            umd_drive: None,
         }
     }
 
@@ -82,12 +86,19 @@ impl Gpio {
         self.syscon = Some(port);
     }
 
+    pub(crate) fn connect_umd_drive(&mut self, drive: Rc<RefCell<AtaDrive>>) {
+        self.umd_drive = Some(drive);
+    }
+
     /// Syscon answers immediately. See docs/hardware/syscon.md#pins
     fn change_outputs(&mut self, outputs: u32, output_enable: u32) -> Result<(), Fault> {
         let old = self.pins();
         self.outputs = outputs;
         self.output_enable = output_enable;
         let new = self.pins();
+        if let Some(drive) = &self.umd_drive {
+            drive.borrow_mut().set_disc_power(new & DISC_POWER != 0);
+        }
         if (old ^ new) & SYSCON_REQUEST == 0 {
             return Ok(());
         }
@@ -176,6 +187,8 @@ impl Device for Gpio {
             capture_pins,
             // Syscon has its own slot.
             syscon,
+            // The drive keeps the power of the disc in its own state.
+            umd_drive: _,
         } = self;
         if syscon.is_some() {
             file.saved_by(syscon::port::DEVICE);

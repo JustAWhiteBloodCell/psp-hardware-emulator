@@ -94,6 +94,7 @@ pub struct AtaDrive {
     uses_dma: bool,
     disc: Option<Box<dyn Disc>>,
     refuses_discs: bool,
+    disc_has_power: bool,
     warnings: Warnings,
 }
 
@@ -105,6 +106,7 @@ impl Default for AtaDrive {
             uses_dma: false,
             disc: None,
             refuses_discs: false,
+            disc_has_power: false,
             warnings: Warnings::new(DEVICE),
         }
     }
@@ -113,6 +115,11 @@ impl Default for AtaDrive {
 impl AtaDrive {
     pub fn insert(&mut self, disc: Box<dyn Disc>) {
         self.disc = Some(disc);
+    }
+
+    /// Without power, the drive finds no disc. See docs/hardware/umd.md#disc-power
+    pub fn set_disc_power(&mut self, disc_has_power: bool) {
+        self.disc_has_power = disc_has_power;
     }
 
     /// From now on, no disc is genuine for this drive.
@@ -268,7 +275,7 @@ impl AtaDrive {
 
     fn run_with_disc(&mut self, packet: Packet) -> Result<(), Fault> {
         let command = u32::from(packet[0]);
-        let Some(disc) = &self.disc else {
+        let Some(disc) = self.disc.as_ref().filter(|_| self.disc_has_power) else {
             self.fail(Sense::NO_DISC);
             return Ok(());
         };
@@ -293,7 +300,7 @@ impl AtaDrive {
     fn read_sectors(&mut self, packet: &Packet) -> Result<(), Fault> {
         let (first, count) =
             ata_packet::read_range(packet).ok_or(unsupported("the packet", READ.into()))?;
-        let Some(disc) = &mut self.disc else {
+        let Some(disc) = self.disc.as_mut().filter(|_| self.disc_has_power) else {
             self.fail(Sense::NO_DISC);
             return Ok(());
         };
@@ -377,7 +384,7 @@ impl Device for AtaDrive {
     fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
         let id = SectionId {
             name: DEVICE,
-            version: 1,
+            version: 2,
         };
         file.section(id, |section| section.value(self))
     }

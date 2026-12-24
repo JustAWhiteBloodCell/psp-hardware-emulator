@@ -426,6 +426,10 @@ impl Disc for TestDisc {
 }
 
 const DISC_PIN: u32 = 1 << 26;
+const DISC_POWER: u32 = 1 << 25;
+const PIN_OUTPUT: PhysAddr = PhysAddr(0x1E24_0000);
+const PIN_SET: PhysAddr = PhysAddr(0x1E24_0008);
+const PIN_CLEAR: PhysAddr = PhysAddr(0x1E24_000C);
 const PINS: PhysAddr = PhysAddr(0x1E24_0004);
 const PIN_RISING: u32 = 0x1E24_0018;
 const PIN_INTERRUPT: u32 = 0x1E24_001C;
@@ -449,10 +453,19 @@ fn a_disc_changes_its_pin_and_makes_the_drive_ready() {
     assert_eq!(machine.bus.read32(PINS), Ok(DISC_PIN));
     assert!(machine.is_interrupt_active());
 
-    // TEST UNIT READY
+    assert_eq!(test_unit_ready(&mut machine), 0x41);
+    machine.bus.write32(PIN_OUTPUT, DISC_POWER).unwrap();
+    machine.bus.write32(PIN_SET, DISC_POWER).unwrap();
+    assert_eq!(test_unit_ready(&mut machine), 0x40);
+    machine.bus.write32(PIN_CLEAR, DISC_POWER).unwrap();
+    assert_eq!(test_unit_ready(&mut machine), 0x41);
+}
+
+/// Sends the packet and gives the status of the drive.
+fn test_unit_ready(machine: &mut Machine) -> u8 {
     machine.bus.write8(PhysAddr(0x1D70_0007), 0xA0).unwrap();
     for _ in 0..6 {
         machine.bus.write16(PhysAddr(0x1D70_0000), 0).unwrap();
     }
-    assert_eq!(machine.bus.read8(PhysAddr(0x1D70_0007)), Ok(0x40));
+    machine.bus.read8(PhysAddr(0x1D70_0007)).unwrap()
 }

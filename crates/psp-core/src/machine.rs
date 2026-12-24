@@ -97,6 +97,8 @@ impl Machine {
         let pins = shared(Gpio::new(GPIO_INPUTS));
         let syscon = syscon::attach(SYSCON, pins.clone(), &mut bus);
         let nand = nand::attach(nand, &mut bus);
+        let umd_drive = shared(AtaDrive::default());
+        pins.borrow_mut().connect_umd_drive(umd_drive.clone());
         let mut machine = Self {
             cpu: Cpu::new(Processor::Main),
             bus,
@@ -106,7 +108,7 @@ impl Machine {
             interrupt_controller: shared(InterruptController::default()),
             syscon,
             pins,
-            umd_drive: shared(AtaDrive::default()),
+            umd_drive,
             scanout: shared(Scanout::default()),
             audio: shared(Audio::default()),
             dma_controller: shared(DmaController::default()),

@@ -88,6 +88,7 @@ impl Drive {
     fn with_disc(sector_count: u32) -> Self {
         let mut drive = Self::new();
         drive.0.insert(Box::new(TestDisc(sector_count)));
+        drive.0.set_disc_power(true);
         drive
     }
 
@@ -540,4 +541,20 @@ fn a_drive_that_refuses_discs_still_tells_that_there_is_no_disc() {
     drive.0.refuse_discs();
     drive.send_with_dma(DISC_CHECK).unwrap();
     assert_eq!(drive.read(ERROR), Ok(0x20));
+}
+
+/// See docs/hardware/umd.md#disc-power
+#[test]
+fn a_drive_finds_no_disc_while_the_disc_has_no_power() {
+    let mut drive = Drive::with_disc(1);
+    drive.0.set_disc_power(false);
+    drive.send(TEST_UNIT_READY).unwrap();
+    assert_eq!(drive.read(ERROR), Ok(0x20));
+    drive.send_with_dma(read(0, 1)).unwrap();
+    assert_eq!(drive.read(ERROR), Ok(0x20));
+
+    drive.0.set_disc_power(true);
+    drive.write(0x01, 0).unwrap();
+    drive.send(TEST_UNIT_READY).unwrap();
+    assert_eq!(drive.state(), (0b11, 0x40));
 }

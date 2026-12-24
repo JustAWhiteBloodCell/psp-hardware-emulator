@@ -52,6 +52,7 @@ impl Disc for TestDisc {
 fn with(disc: TestDisc) -> AtaDrive {
     let mut drive = AtaDrive::default();
     drive.insert(Box::new(disc));
+    drive.set_disc_power(true);
     drive
 }
 
@@ -142,6 +143,17 @@ fn sectors_and_a_check_wait_for_the_controller() {
     data(&mut loaded, &DISC_CHECK);
     let mut loaded = load(self::drive(), &save(&mut loaded)).unwrap();
     assert!(loaded.send_disc_check().is_some());
+}
+
+/// Pin 25 does not change after the load, so the drive must know it.
+#[test]
+fn the_drive_keeps_the_power_of_the_disc() {
+    let mut without_power = drive();
+    without_power.set_disc_power(false);
+    let mut loaded = load(without_power, &save(&mut drive())).unwrap();
+    send(&mut loaded, &[], &[0; 12]);
+    let status = loaded.read_narrow(0x07, Narrow::Bits8);
+    assert_eq!(status, Some(Ok(0x40)), "ready");
 }
 
 /// The state does not contain the disc.

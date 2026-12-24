@@ -131,7 +131,16 @@ When the VSH starts the system again, the driver resets the drive:
 1. It writes 4 to `0x0E`. Bit 2 is the software reset of an ATA drive. `documented` [1]
 2. It waits in a loop of 6,000 turns, and writes 0 to `0x0E`.
 3. It waits in a loop of 200,000 turns. Then it waits until the drive is not busy.
-4. It sends TEST UNIT READY. If the drive reports an error, it sends REQUEST SENSE. It repeats this until the drive is ready, or has key 2, code `0x3A` and qualifier 2. With a different answer, it stops after 10 seconds, and the restart waits for all this time. `inferred` from `umdman.prx` 1.50 at `0xcd98`
+4. It sends TEST UNIT READY and REQUEST SENSE. It repeats this until the drive reports key 2, code `0x3A` and qualifier 2, which means that there is no disc. If the drive is ready, the driver asks again. It stops after 10 seconds, and the restart waits for all this time. `inferred` from `umdman.prx` 1.50 at `0xcd98`
+
+### Disc power
+
+The driver uses GPIO pin 25 as an output:
+
+- It sets the pin to 1 before it starts a disc. Then it waits for 10 ms and sends TEST UNIT READY. `inferred` from `umdman.prx` 1.50 at `0xcaac`
+- It sets the pin to 0 before the [software reset](#software-reset) of a restart. After this reset, it waits until the drive reports that there is no disc, also if there is one. `inferred` from the pins and packets of a start with a disc
+
+Thus the drive finds a disc only while the pin is 1. We do not know the function of the pin on the board. That it is a switch for the power of the disc motor or of the laser is a `guess`. To get the answer, measure the pin and the voltage of the drive on a console.
 
 ### Errors
 
@@ -254,6 +263,7 @@ The program opens the file of the user for reads only, and reads each sector fro
 The modules are `umd.rs`, `ata.rs` and `ata_drive.rs` in `crates/psp-core/src/`.
 
 - GPIO pin 26 is 1 after the program inserts a disc. The program can do this only before the first step, with the option `--disc`. It cannot remove the disc.
+- The drive finds the disc only while pin 25 is 1. It is ready immediately. On a console, the disc must first turn, so this is a `guess`.
 - Pin 24 is 1 while syscon gives power to Lepton. On a console, the chip probably needs some time first. This is a `guess`.
 - The commands 1 and 2 end immediately with no error and with bit 0 of `0x20`. Command 11 gives no interrupt. These results are a `guess`.
 - The commands 3, 4, 5 and 9 also end immediately with no error and with bit 0 of `0x20`. This is a `guess`.

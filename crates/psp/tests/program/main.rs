@@ -497,7 +497,11 @@ fn boot_names_a_disc_that_it_cannot_use() {
 }
 
 /// Starts the check of the disc and sends the status of the drive as debug text.
-const CHECK_DISC: [u32; 21] = [
+const CHECK_DISC: [u32; 25] = [
+    0x3C0A_BE24, // lui t2, 0xBE24
+    0x3C09_0200, // lui t1, 0x0200
+    0xAD49_0000, // sw t1, 0(t2), the pin for the power of the disc
+    0xAD49_0008, // sw t1, 8(t2)
     0x3C08_BD70, // lui t0, 0xBD70
     0x3409_0001, // ori t1, zero, 1
     0xA109_0001, // sb t1, 1(t0), the controller gets the data
