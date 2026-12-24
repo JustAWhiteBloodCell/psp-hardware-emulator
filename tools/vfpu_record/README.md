@@ -15,7 +15,7 @@ What the program does not do:
 - It runs as a usual program in user mode, with no access to the kernel.
 - It does not read data that identifies you or your console. The file contains the version of the firmware, the instructions and their results.
 
-You need 40 MB of free space. The short run makes a file of 82,572 bytes. The full run makes a file of 32,808,396 bytes, and we estimate a time of less than two minutes. We did not measure it on a console. The program cannot continue an interrupted run. Start it again.
+You need 40 MB of free space. The short run makes a file of 82,572 bytes. The full run makes a file of 32,808,396 bytes, and it took 11 seconds on our PSP-1001 through PSPLINK. To a Memory Stick, we did not measure the time. The program cannot continue an interrupted run. Start it again.
 
 ### Start from the menu of the console
 
@@ -45,7 +45,7 @@ Do not put the files in git.
 
 ## Firmware that can start the program
 
-We did not start the program on a console.
+We started the program only on our PSP-1001 through PSPLINK. The firmware has the devkit version `0x06060010`.
 
 | Firmware | File | Evidence |
 |---|---|---|
@@ -53,7 +53,7 @@ We did not start the program on a console.
 | 3.x OE | `EBOOT.PBP` | `documented`. The [manual of PSPLINK](https://github.com/pspdev/psplinkusb/blob/master/psplink_manual.odt) says that 3.x OE only supports PRX files |
 | 6.61 with ARK-4 | `EBOOT.PBP` | `inferred`. The [ARK-4 README](https://github.com/PSP-Archive/ARK-4) says that it supports homebrew. It does not tell the format |
 | 1.50 with no changes | The two folders of `kxploit` | `guess`. [build.mak](https://github.com/pspdev/pspsdk/blob/master/src/base/build.mak) of pspsdk makes these two folders, but it does not tell which firmware starts them |
-| PSPLINK | `vfpu_record.prx` | `documented` in [pspdev, Debugging](https://pspdev.github.io/debugging.html) |
+| PSPLINK 3.2.1 | `vfpu_record.prx` | `verified`: PSP-1001, the two recordings |
 
 Official firmware from 2.00 needs a signed program, and we do not make one. `guess`
 

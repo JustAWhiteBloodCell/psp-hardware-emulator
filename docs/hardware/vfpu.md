@@ -136,7 +136,7 @@ These cases stop the machine, because we do not know the result:
 | `vsgn` | -1, 0 or 1. The result for a NaN is -1 or 1 | `documented` [1] |
 
 - A denormal operand counts as zero with the same sign. A result that is too small becomes zero with the same sign. `documented` [1]
-- The result is rounded to the nearest number, and to an even number if two are equally near. The status register of the FPU has no effect. `documented` [1] for all four calculations. Our `vmul` and `vdiv` agree with 118,416 and 110,224 recorded results of [4]. For `vadd` and `vsub`, we have only the smaller recordings of [1].
+- The result is rounded to the nearest number, and to an even number if two are equally near. The status register of the FPU has no effect. `documented` [1] for all four calculations. Our `vmul` and `vdiv` agree with 118,416 and 110,224 recorded results of [4]. `verified`: our calculations agree with 147,456 results of `vadd.s`, 16,384 of `vsub.s`, 65,536 of `vmul.s` and 65,536 of `vdiv.s` from our PSP-1001 with the VFPU recorder. Some of the operands of `vadd` have a large difference between the exponents.
 - A NaN result is always `0x7F800001` for `vadd` and `vsub`. For `vmul`, `vdiv` and `vscl`, its sign is the sign of S times the sign of T. `documented` [1]
 - `vmin`, `vmax` and the instructions that sort do not change the bits of the value. For the comparison, a denormal is zero. If the two are equal, the result is T. A NaN is larger than infinity, and a NaN with a sign is smaller than -infinity. `documented` [1]
 
@@ -380,7 +380,6 @@ Each question needs a test program on a console. The [VFPU recorder](../../tools
 
 - Do `vmzero`, `vmone` and the matrices of a smaller size also use the prefixes only for the last step? Use a prefix D that prevents the write of one lane.
 - Does the prefix T have an effect on `vcrsp` and `vqmul`? Record a constant, an absolute value and a negative sign for each lane.
-- Does `vadd` round in all cases as we do? Record the results for operands with a large difference between the exponents.
 - Do `vcmovt` and `vcmovf` of a pair or triple use the prefixes T and D as a quad does?
 - Which bits of a NaN does `vlgb` use? Record a NaN for each bit of the fraction.
 
