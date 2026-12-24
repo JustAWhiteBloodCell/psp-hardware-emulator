@@ -20,6 +20,10 @@ const KEYS: &str = "# invented\n\
     kirk1 = 11111111111111111111111111111111\n\
     kirk7-21 = 22222222222222222222222222222222\n";
 
+const INTERRUPT: u64 = 1 << 24;
+/// The status bits that the kernel driver enables.
+const DRIVER_MASK: u32 = 0x33;
+
 const SOURCE: PhysAddr = PhysAddr(0x0800_1000);
 const TARGET: PhysAddr = PhysAddr(0x0800_8000);
 const PLAIN: &[u8; 40] = b"This is an invented program. 40 bytes!!!";
@@ -28,6 +32,8 @@ const START: u32 = 0x0C;
 const COMMAND: u32 = 0x10;
 const RESULT: u32 = 0x14;
 const STATUS: u32 = 0x1C;
+const INTERRUPT_ENABLE: u32 = 0x20;
+const INTERRUPT_DISABLE: u32 = 0x24;
 const COMMAND_END: u32 = 0x28;
 const SOURCE_ADDRESS: u32 = 0x2C;
 const TARGET_ADDRESS: u32 = 0x30;
@@ -228,6 +234,36 @@ fn a_new_start_clears_the_old_result() {
 }
 
 #[test]
+fn an_enabled_interrupt_stays_active_until_the_command_end() {
+    let mut bench = Bench::new(&slot_block(0x21));
+    bench.write(INTERRUPT_ENABLE, DRIVER_MASK).unwrap();
+    assert_eq!(bench.kirk.interrupts(), 0);
+    bench.start(7, TARGET).unwrap();
+    assert_eq!(bench.kirk.interrupts(), INTERRUPT);
+    bench.write(COMMAND_END, 1).unwrap();
+    assert_eq!(bench.kirk.interrupts(), 0);
+}
+
+#[test]
+fn a_disabled_interrupt_is_not_active() {
+    let mut bench = Bench::new(&slot_block(0x21));
+    bench.start(7, TARGET).unwrap();
+    assert_eq!(bench.kirk.interrupts(), 0);
+    bench.write(INTERRUPT_ENABLE, DRIVER_MASK).unwrap();
+    bench.write(INTERRUPT_DISABLE, DRIVER_MASK).unwrap();
+    bench.start(7, TARGET).unwrap();
+    assert_eq!(bench.kirk.interrupts(), 0);
+}
+
+#[test]
+fn an_interrupt_needs_the_status_bit_that_is_set() {
+    let mut bench = Bench::new(&slot_block(0x21));
+    bench.write(INTERRUPT_ENABLE, 2).unwrap();
+    bench.start(7, TARGET).unwrap();
+    assert_eq!(bench.kirk.interrupts(), 0);
+}
+
+#[test]
 fn unknown_operations_are_faults() {
     let unsupported = |what, value| {
         Err(Fault::Unsupported {
@@ -248,10 +284,10 @@ fn unknown_operations_are_faults() {
 
     let register = Err(Fault::Register {
         device: "KIRK",
-        offset: 0x20,
+        offset: 0x08,
     });
-    assert_eq!(bench.write(0x20, 0x33), register);
-    assert_eq!(bench.kirk.read(0x20), register.map(|()| 0));
+    assert_eq!(bench.write(0x08, 1), register);
+    assert_eq!(bench.kirk.read(0x08), register.map(|()| 0));
 }
 
 #[test]
