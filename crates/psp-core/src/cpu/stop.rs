@@ -58,15 +58,6 @@ impl From<Fault> for Trap {
     }
 }
 
-impl From<Trap> for StopCause {
-    fn from(trap: Trap) -> Self {
-        match trap {
-            Trap::Exception(exception) => Self::Exception(exception),
-            Trap::Stop(cause) => cause,
-        }
-    }
-}
-
 impl fmt::Display for Stop {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "the CPU stopped at {}: ", self.pc)?;

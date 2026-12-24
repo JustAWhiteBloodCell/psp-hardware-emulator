@@ -1,5 +1,8 @@
 use super::{Cpu, Exception, Instruction, control::Control, names::function, stop::Trap};
 
+/// The code has 20 bits, and COP0 gives it times 4.
+const SYSCALL_CODE: u32 = 0x003F_FFFC;
+
 impl Cpu {
     /// Opcode 0. The low 6 bits select the operation.
     pub(super) fn special(&mut self, instruction: Instruction) -> Result<Control, Trap> {
@@ -9,6 +12,12 @@ impl Cpu {
             | function::MULT..=function::MADDU
             | function::MSUB
             | function::MSUBU => self.multiplier(instruction),
+            function::SYNC => {}
+            function::SYSCALL => {
+                self.cop0.syscall_code = instruction.0 >> 6 << 2 & SYSCALL_CODE;
+                return Err(Exception::Syscall.into());
+            }
+            function::BREAK => return Err(Exception::Breakpoint.into()),
             _ => {
                 if let Some(value) = self.operation(instruction)? {
                     self.registers.set(instruction.rd(), value);

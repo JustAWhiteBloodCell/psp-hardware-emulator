@@ -1,0 +1,203 @@
+//! The registers of the system control coprocessor. See docs/hardware/cpu.md#cop0-registers
+
+use super::Exception;
+use crate::address::VirtAddr;
+
+const INTERRUPT_ENABLE: u32 = 1;
+const EXCEPTION_LEVEL: u32 = 1 << 1;
+const ERROR_LEVEL: u32 = 1 << 2;
+const MODE: u32 = 3 << 3;
+const INTERRUPT_BITS: u32 = 0xFF00;
+const BOOT_VECTORS: u32 = 1 << 22;
+const FIRST_COPROCESSOR: u32 = 28;
+
+const SOFTWARE_INTERRUPTS: u32 = 3 << 8;
+const CONTROLLER_INTERRUPT: u32 = 1 << 10;
+const TIMER_INTERRUPT: u32 = 1 << 15;
+const IN_DELAY_SLOT: u32 = 1 << 31;
+
+/// The two caches have 16 KiB each.
+const CACHE_SIZES: u32 = 2 << 9 | 2 << 6;
+
+mod number {
+    pub const BAD_ADDRESS: usize = 8;
+    pub const COUNT: usize = 9;
+    pub const COMPARE: usize = 11;
+    pub const STATUS: usize = 12;
+    pub const CAUSE: usize = 13;
+    pub const EPC: usize = 14;
+    pub const CONFIG: usize = 16;
+    pub const SYSCALL_CODE: usize = 21;
+    pub const CPU_ID: usize = 22;
+    pub const SECOND_CACHE: usize = 24;
+    pub const EBASE: usize = 25;
+    pub const TAG_LOW: usize = 28;
+    pub const TAG_HIGH: usize = 29;
+    pub const ERROR_EPC: usize = 30;
+}
+
+pub(super) struct Cop0 {
+    /// `cfc0` and `ctc0` use these registers. They have no function in the CPU.
+    pub control: [u32; 32],
+    pub controller_signal: bool,
+    /// `mfic` and `mtic` use this switch.
+    pub interrupt_switch: bool,
+    pub syscall_code: u32,
+    pub tags: [u32; 2],
+    status: u32,
+    /// The cause without the signals of the controller and the timer.
+    cause: u32,
+    timer_signal: bool,
+    count: u32,
+    compare: u32,
+    bad_address: u32,
+    epc: u32,
+    error_epc: u32,
+    ebase: u32,
+}
+
+impl Default for Cop0 {
+    fn default() -> Self {
+        Self {
+            control: [0; 32],
+            controller_signal: false,
+            interrupt_switch: false,
+            syscall_code: 0,
+            tags: [0; 2],
+            status: BOOT_VECTORS | ERROR_LEVEL,
+            cause: 0,
+            timer_signal: false,
+            count: 0,
+            compare: 0,
+            bad_address: 0,
+            epc: 0,
+            error_epc: 0,
+            ebase: 0,
+        }
+    }
+}
+
+impl Cop0 {
+    /// Gives no value for a register that we do not know.
+    pub fn read(&self, register: usize) -> Option<u32> {
+        Some(match register {
+            number::BAD_ADDRESS => self.bad_address,
+            number::COUNT => self.count,
+            number::COMPARE => self.compare,
+            number::STATUS => self.status,
+            number::CAUSE => self.cause(),
+            number::EPC => self.epc,
+            number::CONFIG => CACHE_SIZES,
+            number::SYSCALL_CODE => self.syscall_code,
+            // This is the main CPU of a PSP-1000. It has no second-level cache.
+            number::CPU_ID | number::SECOND_CACHE => 0,
+            number::EBASE => self.ebase,
+            number::TAG_LOW => self.tags[0],
+            number::TAG_HIGH => self.tags[1],
+            number::ERROR_EPC => self.error_epc,
+            _ => return None,
+        })
+    }
+
+    pub fn write(&mut self, register: usize, value: u32) -> Option<()> {
+        match register {
+            number::COUNT => self.count = value,
+            number::COMPARE => {
+                self.compare = value;
+                self.timer_signal = false;
+            }
+            number::STATUS => self.status = value,
+            number::CAUSE => {
+                self.cause = self.cause & !SOFTWARE_INTERRUPTS | value & SOFTWARE_INTERRUPTS;
+            }
+            number::EPC => self.epc = value,
+            number::EBASE => self.ebase = value,
+            number::TAG_LOW => self.tags[0] = value,
+            number::TAG_HIGH => self.tags[1] = value,
+            number::ERROR_EPC => self.error_epc = value,
+            _ => return None,
+        }
+        Some(())
+    }
+
+    pub fn advance(&mut self) {
+        self.count = self.count.wrapping_add(1);
+        self.timer_signal |= self.count == self.compare;
+    }
+
+    pub fn is_kernel(&self) -> bool {
+        self.status & MODE == 0 || self.status & (EXCEPTION_LEVEL | ERROR_LEVEL) != 0
+    }
+
+    pub fn is_coprocessor_on(&self, coprocessor: u32) -> bool {
+        self.status >> (FIRST_COPROCESSOR + coprocessor) & 1 != 0
+    }
+
+    /// An active interrupt that the status register does not mask.
+    pub fn has_interrupt(&self) -> bool {
+        self.cause() & self.status & INTERRUPT_BITS != 0
+    }
+
+    pub fn accepts_interrupts(&self) -> bool {
+        let level = self.status & (INTERRUPT_ENABLE | EXCEPTION_LEVEL | ERROR_LEVEL);
+        self.interrupt_switch && level == INTERRUPT_ENABLE
+    }
+
+    /// Gives the address of the handler, or nothing if we do not know it.
+    /// See docs/hardware/cpu.md#exceptions
+    pub fn enter(
+        &mut self,
+        exception: Exception,
+        pc: VirtAddr,
+        is_in_slot: bool,
+    ) -> Option<VirtAddr> {
+        if self.status & BOOT_VECTORS != 0 {
+            return None;
+        }
+        let kept = self.cause & SOFTWARE_INTERRUPTS;
+        let mut slot_bit = self.cause & IN_DELAY_SLOT;
+        if self.status & EXCEPTION_LEVEL == 0 {
+            slot_bit = if is_in_slot { IN_DELAY_SLOT } else { 0 };
+            self.epc = pc.0.wrapping_sub(if is_in_slot { 4 } else { 0 });
+        }
+        self.cause = slot_bit | kept | exception.cause_bits();
+        if let Exception::AddressLoad(at) | Exception::AddressStore(at) = exception {
+            self.bad_address = at.0;
+        }
+        self.status |= EXCEPTION_LEVEL;
+        Some(VirtAddr(self.ebase))
+    }
+
+    /// Gives the address where the program continues.
+    pub fn leave(&mut self) -> VirtAddr {
+        if self.status & ERROR_LEVEL != 0 {
+            self.status &= !ERROR_LEVEL;
+            return VirtAddr(self.error_epc);
+        }
+        self.status &= !EXCEPTION_LEVEL;
+        VirtAddr(self.epc)
+    }
+
+    fn cause(&self) -> u32 {
+        let signal = |is_active, bit| if is_active { bit } else { 0 };
+        self.cause
+            | signal(self.controller_signal, CONTROLLER_INTERRUPT)
+            | signal(self.timer_signal, TIMER_INTERRUPT)
+    }
+}
+
+impl Exception {
+    /// The exception code, and the number of a coprocessor that is off.
+    fn cause_bits(self) -> u32 {
+        let code = match self {
+            Self::Interrupt => 0,
+            Self::AddressLoad(_) => 4,
+            Self::AddressStore(_) => 5,
+            Self::Syscall => 8,
+            Self::Breakpoint => 9,
+            Self::Coprocessor(number) => return number << FIRST_COPROCESSOR | 11 << 2,
+            Self::Overflow => 12,
+        };
+        code << 2
+    }
+}

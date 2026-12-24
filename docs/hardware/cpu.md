@@ -27,6 +27,8 @@ The CPU has no page table. The high bits of the address select a segment, and th
 
 A console ran the same code through the segments KU0 and KU1. `documented` [2]
 
+User mode cannot use K0 and K1. The result is an address error. `documented` [3]
+
 The machine stops at all other addresses. PSPTEK also gives the segments K2 and K3 at `0xC0000000` and `0xE0000000`, but not their translation.
 
 ## Instructions
@@ -98,13 +100,107 @@ The MIPS manual does not permit this, but the CPU has a fixed behavior. All rule
 | Likely branch that is not taken | Jump | The jump and its delay slot run, but there is no link |
 | Likely branch that is not taken | Branch | No effect |
 
+## COP0 registers
+
+`mfc0` and `mtc0` use these registers. The machine stops if a program uses a different one.
+
+| Number | Name | Function | Label |
+|---|---|---|---|
+| 8 | BadVAddr | The address of the last address error | `documented` [3] |
+| 9 | Count | A counter. See [Timer](#timer) | `documented` [3] |
+| 11 | Compare | The value for the timer interrupt | `documented` [3] |
+| 12 | Status | See the subsequent table | `documented` [3] |
+| 13 | Cause | The exception code, the active interrupts and the delay slot bit | `documented` [3] |
+| 14 | EPC | The return address of an exception | `documented` [3] |
+| 16 | Config | Bits 6 to 8 give the size of the data cache, and bits 9 to 11 that of the instruction cache. The size is 4 KiB, and it doubles for each step | `inferred` from `cache.S` in [5] |
+| 21 | SCCode | The code of the last `syscall`, times 4 | `inferred` from `syscallExcepHandler` in [5] |
+| 22 | CPUId | 0 on the main CPU and 1 on the Media Engine | `documented` [5] |
+| 24 | | Bit 0 tells if there is a second-level cache. We use 0 for the PSP-1000 | `inferred` from `start.S` of sysmem in [5] |
+| 25 | EBase | The address of the exception handler | `inferred` from `excep.S` in [5] |
+| 28, 29 | TagLo, TagHi | The tags of the two ways of a cache line | `inferred` from `start.S` of sysmem in [5] |
+| 30 | ErrorEPC | The return address of an error | `documented` [3] |
+
+Each cache has 16 KiB. `documented` [1] Thus our Config value is `0x480`. The value of the other bits is a `guess`.
+
+Bits of the Status register:
+
+| Bits | Function | Label |
+|---|---|---|
+| 0 | IE: permit interrupts | `documented` [3] |
+| 1 | EXL: an exception is active | `documented` [3] |
+| 2 | ERL: an error is active. It is 1 after a reset | `documented` [3] |
+| 3 and 4 | The mode. 0 is kernel mode. EXL and ERL also select kernel mode | `documented` [3] |
+| 8 to 15 | Permit each interrupt | `documented` [3] |
+| 22 | BEV: use the exception handlers in the boot ROM. It is 1 after a reset | `documented` [3] |
+| 28 to 30 | Turn on COP0 for user mode, the FPU and the VFPU | `documented` [3] |
+
+`cfc0` and `ctc0` use 32 more registers. The kernel keeps its own values there, for example the return address and the stack of an exception. `documented` [5] We found no function of the hardware in them.
+
+## Exceptions
+
+1. The CPU writes the exception code to Cause, and the return address to EPC. In a delay slot, EPC has the address of the branch, and bit 31 of Cause is 1.
+2. It sets EXL and continues at the address in EBase.
+3. `eret` goes to EPC and clears EXL. If ERL is 1, it goes to ErrorEPC and clears only ERL. The instruction after `eret` does not run.
+
+Step 1 is `documented` [3]. If EXL is already 1, EPC and bit 31 of Cause do not change. Step 3 is `documented` [2].
+
+Step 2 is `inferred` from `excep.S` in [5]: the kernel writes the address of one handler to EBase, and this handler reads the exception code. This is different from the MIPS manual, which gives a fixed address.
+
+| Code | Exception |
+|---|---|
+| 0 | Interrupt |
+| 4 | Address error of a load or an instruction |
+| 5 | Address error of a store |
+| 8 | `syscall` |
+| 9 | `break` |
+| 11 | Coprocessor that is off. Bits 28 and 29 of Cause give its number |
+| 12 | Overflow |
+
+All codes are `documented` [3]. An access to an address without memory or a device stops the machine. On a console, the result is probably a bus error. This is a `guess`.
+
+The machine also stops if BEV is 1, because the sources do not agree on the address of the handler. The MIPS manual gives `0xBFC00380` [3], and JPCSP gives `0xBFC00200` [6].
+
+## Interrupts
+
+| Bit in Cause | Source | Label |
+|---|---|---|
+| 8 and 9 | A program sets these bits in Cause | `documented` [3] |
+| 10 | The interrupt controller | `inferred` from `interruptman.c` in [5] |
+| 15 | The timer | `documented` [3] |
+
+An interrupt starts if all these conditions are true:
+
+- Its bit is 1 in Cause and in Status.
+- IE is 1, and EXL and ERL are 0.
+- The interrupt switch is on.
+
+The interrupt switch is not in the MIPS manual. `mtic` writes it and `mfic` reads it. The kernel uses only the values 0 and 1. `inferred` from `intr.S` in [5] JPCSP also needs the switch and IE together. `documented` [6] The switch is off after a reset. This is a `guess`.
+
+`halt` stops the CPU until an interrupt. We continue when a bit is 1 in Cause and in Status, also if the switch is off. This is a `guess`.
+
+## Timer
+
+Count increases by 1 in each CPU cycle. `inferred` from the name `sceKernelGetCpuClockCounter` in [5] The MIPS manual gives half of that speed. [3]
+
+When Count is equal to Compare, the timer interrupt becomes active. A write to Compare clears it. `documented` [3]
+
+## Cache
+
+We have no cache, so a program always sees the newest data. `cache` operates as follows:
+
+- The operations that read a tag give 0, so each line is not valid.
+- The other operations that the kernel uses have no effect.
+- An operation that we did not see in the kernel stops the machine.
+
+This is different from a console in two cases. If a program does not write its data back, a device on a console sees the old data. If a program discards changed data, the memory on a console keeps the old data.
+
 ## Timing
 
 Each instruction uses one cycle. This is a `guess`, and it is not correct for a load that misses the cache, or for a division. A test on a console can measure this with the Count register.
 
 ## What we do not emulate
 
-- The FPU and the VFPU. These instructions stop the machine.
+- The FPU and the VFPU. If the unit is off, the FPU instructions, `lv.q`, `sv.q` and the moves to the VFPU give an exception. All others stop the machine.
 - The caches. Each access goes directly to the memory.
 - The trap instructions, for example `teq`. The assembler does not permit them for this CPU. `documented` [4]
 
@@ -113,6 +209,11 @@ Each instruction uses one cycle. This is a `guess`, and it is not correct for a 
 - **What is the limit for `divu` by 0?** Divide `0xFFFF`, `0x10000` and `0xFFFFF` by 0.
 - **What do `ext` and `ins` do with a field after bit 31?** Run them with data words, because the assembler refuses them.
 - **What do the segments at `0x20000000`, `0x60000000`, `0xC0000000` and `0xE0000000` contain?** Load one word from each segment, and record the exception.
+- **Do `mtic` and IE operate together?** The interrupt handler of the kernel clears IE, and then turns on the switch for a nested interrupt. With our rule, a nested interrupt cannot start. Set IE to 0 and the switch to 1, and then start an interrupt.
+- **What are the values of Config, Status and the switch after a reset?** Read them in the first instructions of an IPL.
+- **Is Count as fast as the CPU clock?** Compare it with the system timer.
+- **Does `halt` end if the switch is off?** Turn it off, start a timer interrupt, and then run `halt`.
+- **What is the value of COP0 register 15?** Read it on each model.
 - **Does `sc` fail after an interrupt?** Run `ll` and `sc` in a loop with a timer interrupt.
 
 ## Sources
@@ -121,3 +222,5 @@ Each instruction uses one cycle. This is a `guess`, and it is not correct for a 
 2. [pspautotests](https://github.com/hrydgard/pspautotests/tree/49ed32cd5890d3817d18d253fa7ea95b7faa8279/tests/cpu), the `.expected` files in `cpu_alu`, `delayslot`, `exec`, `jump` and `lsu`
 3. [MIPS R4000 Microprocessor User's Manual](https://groups.csail.mit.edu/cag/raw/documents/R4400_Uman_book_Ed2.pdf), second edition
 4. pspdev binutils, [mips-opc.c](https://github.com/pspdev/binutils-gdb/blob/allegrex-v2.44/opcodes/mips-opc.c)
+5. uOFW, [src/kd](https://github.com/uofw/uofw/tree/f7b0623168842f02cddbdbf9437ac0c2380c51c8/src/kd) and [include/common](https://github.com/uofw/uofw/tree/f7b0623168842f02cddbdbf9437ac0c2380c51c8/include/common)
+6. JPCSP, [RuntimeContextLLE.java](https://github.com/jpcsp/jpcsp/blob/00ac4d6daedd89c0492093ae83fb0d3d819af414/src/jpcsp/Allegrex/compiler/RuntimeContextLLE.java)

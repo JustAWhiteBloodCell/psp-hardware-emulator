@@ -3,6 +3,7 @@
 mod bits;
 mod branch;
 mod control;
+mod cop0;
 mod data;
 mod immediate;
 mod instruction;
@@ -12,15 +13,14 @@ mod registers;
 mod segment;
 mod special;
 mod stop;
+mod system;
 
 pub use instruction::Instruction;
 pub use stop::{Exception, Stop, StopCause};
 
-use crate::{
-    address::{PhysAddr, VirtAddr},
-    bus::Bus,
-};
+use crate::{address::VirtAddr, bus::Bus};
 use control::Control;
+use cop0::Cop0;
 use names::opcode;
 use registers::Registers;
 use stop::Trap;
@@ -34,6 +34,9 @@ pub struct Cpu {
     slot: Control,
     /// `ll` sets it, and `sc` needs it.
     linked: bool,
+    /// `halt` sets it, and an interrupt clears it.
+    halted: bool,
+    cop0: Cop0,
 }
 
 impl Default for Cpu {
@@ -49,6 +52,8 @@ impl Cpu {
             pc: RESET_VECTOR,
             slot: Control::Next,
             linked: false,
+            halted: false,
+            cop0: Cop0::default(),
         }
     }
 
@@ -75,24 +80,52 @@ impl Cpu {
     }
 
     /// The signal from the interrupt controller. It stays until the next call.
-    pub fn set_interrupt(&mut self, _is_active: bool) {}
+    pub fn set_interrupt(&mut self, is_active: bool) {
+        self.cop0.controller_signal = is_active;
+    }
 
-    /// Runs one instruction.
+    /// Runs one instruction or starts an interrupt. This takes one cycle.
     pub fn step(&mut self, bus: &mut Bus) -> Result<(), Stop> {
-        match self.run_instruction(bus) {
-            Ok(next) => {
-                self.continue_with(next);
-                Ok(())
-            }
-            Err(trap) => Err(Stop {
-                pc: self.pc,
-                cause: trap.into(),
-            }),
+        let result = self.interrupt_or_run(bus);
+        self.cop0.advance();
+        match result {
+            Ok(()) => Ok(()),
+            Err(Trap::Exception(exception)) => self.enter(exception),
+            Err(Trap::Stop(cause)) => Err(self.stop(cause)),
         }
     }
 
+    fn interrupt_or_run(&mut self, bus: &mut Bus) -> Result<(), Trap> {
+        if self.cop0.has_interrupt() {
+            self.halted = false;
+            if self.cop0.accepts_interrupts() {
+                return Err(Exception::Interrupt.into());
+            }
+        }
+        if !self.halted {
+            let next = self.run_instruction(bus)?;
+            self.continue_with(next);
+        }
+        Ok(())
+    }
+
+    fn enter(&mut self, exception: Exception) -> Result<(), Stop> {
+        let is_in_slot = self.slot != Control::Next;
+        match self.cop0.enter(exception, self.pc, is_in_slot) {
+            Some(handler) => {
+                self.set_pc(handler);
+                Ok(())
+            }
+            None => Err(self.stop(StopCause::Exception(exception))),
+        }
+    }
+
+    fn stop(&self, cause: StopCause) -> Stop {
+        Stop { pc: self.pc, cause }
+    }
+
     fn run_instruction(&mut self, bus: &mut Bus) -> Result<Control, Trap> {
-        let instruction = Instruction(bus.read32(self.translate(self.pc)?)?);
+        let instruction = Instruction(bus.read32(self.load_address(self.pc, 4)?)?);
         if self.slot == Control::Skip {
             return Ok(self.skip(instruction));
         }
@@ -105,16 +138,21 @@ impl Cpu {
             opcode::COMPARE_ZERO => self.compare_zero(instruction),
             opcode::J..=opcode::BGTZ | opcode::BEQL..=opcode::BGTZL => self.branch(instruction),
             opcode::ADDI..=opcode::LUI => self.immediate(instruction),
+            opcode::COP0 => self.system(instruction),
+            opcode::SPECIAL2 => self.special2(instruction),
             opcode::SPECIAL3 => self.special3(instruction),
             opcode::LB..=opcode::SWR | opcode::LL | opcode::SC => {
                 self.access_data(instruction, bus)
             }
+            opcode::CACHE => self.cache(instruction),
+            opcode::COP1
+            | opcode::LWC1
+            | opcode::SWC1
+            | opcode::COP2
+            | opcode::LV_Q
+            | opcode::SV_Q => self.coprocessor(instruction),
             _ => Err(Trap::unknown(instruction)),
         }
-    }
-
-    fn translate(&self, at: VirtAddr) -> Result<PhysAddr, Trap> {
-        segment::translate(at).ok_or(Trap::Stop(StopCause::Segment(at)))
     }
 
     fn rs(&self, instruction: Instruction) -> u32 {

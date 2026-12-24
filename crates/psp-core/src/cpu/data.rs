@@ -1,4 +1,6 @@
-use super::{Cpu, Exception, Instruction, control::Control, names::opcode, stop::Trap};
+use super::{
+    Cpu, Exception, Instruction, StopCause, control::Control, names::opcode, segment, stop::Trap,
+};
 use crate::{
     address::{PhysAddr, VirtAddr},
     bus::Bus,
@@ -25,12 +27,12 @@ impl Cpu {
     fn load(&mut self, instruction: Instruction, at: VirtAddr, bus: &mut Bus) -> Result<(), Trap> {
         let old = self.rt(instruction);
         let value = match instruction.opcode() {
-            opcode::LB => bus.read8(self.translate(at)?)? as i8 as u32,
+            opcode::LB => bus.read8(self.load_address(at, 1)?)? as i8 as u32,
             opcode::LH => bus.read16(self.load_address(at, 2)?)? as i16 as u32,
-            opcode::LWL => load_left(old, bus.read32(self.word_of(at)?)?, bit_offset(at)),
-            opcode::LBU => bus.read8(self.translate(at)?)?.into(),
+            opcode::LWL => load_left(old, bus.read32(self.load_word_of(at)?)?, bit_offset(at)),
+            opcode::LBU => bus.read8(self.load_address(at, 1)?)?.into(),
             opcode::LHU => bus.read16(self.load_address(at, 2)?)?.into(),
-            opcode::LWR => load_right(old, bus.read32(self.word_of(at)?)?, bit_offset(at)),
+            opcode::LWR => load_right(old, bus.read32(self.load_word_of(at)?)?, bit_offset(at)),
             opcode::LW | opcode::LL => bus.read32(self.load_address(at, 4)?)?,
             _ => return Err(Trap::unknown(instruction)),
         };
@@ -42,11 +44,11 @@ impl Cpu {
     fn store(&mut self, instruction: Instruction, at: VirtAddr, bus: &mut Bus) -> Result<(), Trap> {
         let value = self.rt(instruction);
         match instruction.opcode() {
-            opcode::SB => bus.write8(self.translate(at)?, value as u8)?,
+            opcode::SB => bus.write8(self.store_address(at, 1)?, value as u8)?,
             opcode::SH => bus.write16(self.store_address(at, 2)?, value as u16)?,
             opcode::SW => bus.write32(self.store_address(at, 4)?, value)?,
             part => {
-                let word = self.word_of(at)?;
+                let word = self.store_word_of(at)?;
                 let store_part = if part == opcode::SWL {
                     store_left
                 } else {
@@ -74,24 +76,34 @@ impl Cpu {
         Ok(())
     }
 
-    fn load_address(&self, at: VirtAddr, size: u32) -> Result<PhysAddr, Trap> {
-        if !at.0.is_multiple_of(size) {
-            return Err(Exception::AddressLoad(at).into());
-        }
-        self.translate(at)
+    pub(super) fn load_address(&self, at: VirtAddr, size: u32) -> Result<PhysAddr, Trap> {
+        self.address(at, size, Exception::AddressLoad(at))
     }
 
     fn store_address(&self, at: VirtAddr, size: u32) -> Result<PhysAddr, Trap> {
-        if !at.0.is_multiple_of(size) {
-            return Err(Exception::AddressStore(at).into());
-        }
-        self.translate(at)
+        self.address(at, size, Exception::AddressStore(at))
     }
 
-    /// `lwl`, `lwr`, `swl` and `swr` use the word that contains the address.
-    fn word_of(&self, at: VirtAddr) -> Result<PhysAddr, Trap> {
-        self.translate(VirtAddr(at.0 & !3))
+    fn address(&self, at: VirtAddr, size: u32, error: Exception) -> Result<PhysAddr, Trap> {
+        let is_permitted = self.cop0.is_kernel() || !segment::is_kernel_only(at);
+        if !is_permitted || !at.0.is_multiple_of(size) {
+            return Err(error.into());
+        }
+        segment::translate(at).ok_or(Trap::Stop(StopCause::Segment(at)))
     }
+
+    /// `lwl` and `lwr` use the word that contains the address.
+    fn load_word_of(&self, at: VirtAddr) -> Result<PhysAddr, Trap> {
+        self.load_address(at, 1).map(word_of)
+    }
+
+    fn store_word_of(&self, at: VirtAddr) -> Result<PhysAddr, Trap> {
+        self.store_address(at, 1).map(word_of)
+    }
+}
+
+fn word_of(at: PhysAddr) -> PhysAddr {
+    PhysAddr(at.0 & !3)
 }
 
 fn bit_offset(at: VirtAddr) -> u32 {

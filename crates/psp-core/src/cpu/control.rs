@@ -12,12 +12,15 @@ pub(super) enum Control {
     Skip,
     Branch(VirtAddr),
     Jump(VirtAddr),
+    /// The end of an exception. It has no delay slot.
+    Return(VirtAddr),
 }
 
 impl Cpu {
     pub(super) fn continue_with(&mut self, next: Control) {
-        use Control::{Branch, Jump};
+        use Control::{Branch, Jump, Return};
         let target = match (self.slot, next) {
+            (_, Return(target)) => Some(target),
             (Branch(outer), Jump(_)) => Some(outer),
             (Branch(_) | Jump(_), Branch(inner) | Jump(inner)) => Some(inner),
             (Branch(outer) | Jump(outer), _) => Some(outer),

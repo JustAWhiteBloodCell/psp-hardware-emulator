@@ -18,8 +18,12 @@ pub mod opcode {
     pub const ORI: u32 = 0x0D;
     pub const XORI: u32 = 0x0E;
     pub const LUI: u32 = 0x0F;
+    pub const COP0: u32 = 0x10;
+    pub const COP1: u32 = 0x11;
+    pub const COP2: u32 = 0x12;
     pub const BEQL: u32 = 0x14;
     pub const BGTZL: u32 = 0x17;
+    pub const SPECIAL2: u32 = 0x1C;
     pub const SPECIAL3: u32 = 0x1F;
     pub const LB: u32 = 0x20;
     pub const LH: u32 = 0x21;
@@ -33,8 +37,13 @@ pub mod opcode {
     pub const SWL: u32 = 0x2A;
     pub const SW: u32 = 0x2B;
     pub const SWR: u32 = 0x2E;
+    pub const CACHE: u32 = 0x2F;
     pub const LL: u32 = 0x30;
+    pub const LWC1: u32 = 0x31;
+    pub const LV_Q: u32 = 0x36;
     pub const SC: u32 = 0x38;
+    pub const SWC1: u32 = 0x39;
+    pub const SV_Q: u32 = 0x3E;
 }
 
 /// Bits 0 to 5 of an instruction with opcode `SPECIAL`.
@@ -49,6 +58,9 @@ pub mod function {
     pub const JALR: u32 = 0x09;
     pub const MOVZ: u32 = 0x0A;
     pub const MOVN: u32 = 0x0B;
+    pub const SYSCALL: u32 = 0x0C;
+    pub const BREAK: u32 = 0x0D;
+    pub const SYNC: u32 = 0x0F;
     pub const MFHI: u32 = 0x10;
     pub const MTHI: u32 = 0x11;
     pub const MFLO: u32 = 0x12;
@@ -83,4 +95,36 @@ pub mod function3 {
     pub const INS: u32 = 0x04;
     pub const NO_EFFECT: u32 = 0x18;
     pub const REORDER: u32 = 0x20;
+}
+
+/// Bits 0 to 5 of an instruction with opcode `SPECIAL2`.
+pub mod special2 {
+    pub const HALT: u32 = 0x00;
+    pub const MFIC: u32 = 0x24;
+    pub const MTIC: u32 = 0x26;
+}
+
+/// Bits 21 to 25 of an instruction with opcode `COP0`.
+pub mod move0 {
+    pub const MFC0: u32 = 0;
+    pub const CFC0: u32 = 2;
+    pub const MTC0: u32 = 4;
+    pub const CTC0: u32 = 6;
+}
+
+/// Bits 16 to 20 of `cache`. I is the instruction cache, and D is the data cache.
+pub mod cache {
+    pub const LOAD_TAG_I0: u32 = 0x00;
+    pub const STORE_TAG_I0: u32 = 0x01;
+    pub const LOAD_TAG_I1: u32 = 0x02;
+    pub const STORE_TAG_I1: u32 = 0x03;
+    pub const INVALIDATE_I: u32 = 0x04;
+    pub const HIT_INVALIDATE_I: u32 = 0x08;
+    pub const LOAD_TAG_D0: u32 = 0x10;
+    pub const STORE_TAG_D0: u32 = 0x11;
+    pub const LOAD_TAG_D1: u32 = 0x12;
+    pub const STORE_TAG_D1: u32 = 0x13;
+    pub const WRITE_BACK_INVALIDATE_D: u32 = 0x14;
+    pub const CREATE_DIRTY_D: u32 = 0x18;
+    pub const HIT_WRITE_BACK_INVALIDATE_D: u32 = 0x1B;
 }
