@@ -12,6 +12,7 @@ pub mod texture;
 
 pub use error::Error;
 
+use error::report;
 use pipeline::{Key, Pipelines};
 use psp_core::{
     fault::Fault,
@@ -107,10 +108,10 @@ impl GpuRenderer {
 
 impl Renderer for GpuRenderer {
     fn draw(&mut self, draw: &Draw<'_>, state: &State, memory: &mut Memory) -> Result<(), Fault> {
-        Ok(self.draw_shapes(draw, state, memory)?)
+        self.draw_shapes(draw, state, memory).map_err(report)
     }
 
     fn write_back(&mut self, memory: &mut Memory) -> Result<(), Fault> {
-        Ok(self.targets.write(memory)?)
+        self.targets.write(memory).map_err(report)
     }
 }
