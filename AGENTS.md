@@ -4,9 +4,9 @@ These rules are for each person and each agent that works in this repo. This fil
 
 ## Goal
 
-Make an accurate hardware emulator of the Sony PSP. It must start existing firmware with no changes to that firmware. The first target is the PSP-1001 with firmware 1.00. The next versions are 1.50, 2.71, 3.52, 5.50 and 6.61. See [docs/targets.md](docs/targets.md).
+Make an accurate hardware emulator of the Sony PSP. It must start existing firmware with no changes to that firmware. The first target is the PSP-1001 with firmware 1.50. The other versions are 1.00, 2.71, 3.52, 5.50 and 6.61. See [docs/targets.md](docs/targets.md).
 
-**Phase: first screen.** The owner permitted Rust on 2026-12-24. Make the emulator start firmware 1.00 or 1.50 until it shows a picture. See [docs/design.md](docs/design.md). Change this line when the phase changes.
+**Phase: first screen.** The owner permitted Rust on 2026-12-24. Make the emulator start firmware 1.50 until it shows a picture. See [docs/design.md](docs/design.md). Change this line when the phase changes.
 
 ## The five habits
 
@@ -20,6 +20,7 @@ Make an accurate hardware emulator of the Sony PSP. It must start existing firmw
 
 - The emulator uses Rust. SDL3, through the Rust `sdl3` package, does the window, the rendering and the controller input. We do not use GPUI or iced. A small menu bar in the SDL window is sufficient.
 - Emulate hardware, not firmware behavior. Do not patch firmware or replace its functions. Do not add special code for one version.
+- The Python tools can use libcrypto from OpenSSL. They have no other dependencies.
 - The owner supplies firmware as updater `EBOOT.PBP` files.
 - Those files do not contain the boot ROM of the CPU, so the project makes its own version. A user can supply a real dump. Read [docs/hardware/boot.md](docs/hardware/boot.md) for the limits.
 - You can emulate syscon, and other chips that have a CPU, at the protocol level. Write this on the page of that chip.

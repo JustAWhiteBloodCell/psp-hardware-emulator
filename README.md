@@ -1,6 +1,6 @@
 # psp-hardware-emulator
 
-This project emulates the hardware of the Sony PSP. Its goal is to start existing firmware with no changes. The first target is a PSP-1001 with firmware 1.00.
+This project emulates the hardware of the Sony PSP. Its goal is to start existing firmware with no changes. The first target is a PSP-1001 with firmware 1.50.
 
 The project is new. It has memory, a bus and a window, but no CPU yet.
 
