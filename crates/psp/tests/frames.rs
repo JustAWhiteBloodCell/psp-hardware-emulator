@@ -39,7 +39,7 @@ fn a_fast_host_waits_for_the_next_frame() {
     let mut pace = Pace::default();
     assert_eq!(pace.delay(Duration::ZERO), FRAME);
     let work = Duration::from_millis(5);
-    assert_eq!(pace.delay(FRAME + work), FRAME - work);
+    assert_eq!(pace.delay(FRAME + work) + work, FRAME);
 }
 
 /// The lost time does not come back as frames that are too fast.

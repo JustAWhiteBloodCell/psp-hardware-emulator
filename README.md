@@ -43,7 +43,7 @@ You need Rust and the SDL3 development files. On Debian 13, the package is `libs
 cargo run -p psp
 ```
 
-This shows a test picture. The emulator cannot show a firmware yet.
+This shows a test picture. No firmware shows a picture yet.
 
 To start an IPL, make our boot ROM and a [NAND image](docs/formats/nand-image.md) first. The boot ROM needs the PSP compiler from pspdev.
 
@@ -55,4 +55,4 @@ make -C bootrom build/bootrom.bin
 cargo run --release -p psp -- --boot bootrom/build/bootrom.bin firmware/nand/NAME.bin firmware/keys.txt 300000000
 ```
 
-The last number is the maximum number of steps. The program shows the debug text of the firmware. Then it tells where the CPU stopped, and why. Add `--picture FILE.ppm` to write the last picture of the firmware to a file. If the scanout is off, there is no picture, and the program tells this.
+The last number is the maximum number of steps. The program shows the debug text of the firmware. Then it tells where the CPU stopped, and why. Add `--window` to see each picture while the machine runs. The window stays open after the last step. Add `--picture FILE.ppm` to write the last picture of the firmware to a file. If the scanout is off, there is no picture, and the program tells this.

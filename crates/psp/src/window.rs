@@ -1,4 +1,4 @@
-use crate::ppm;
+use crate::{pace::Pace, ppm};
 use psp_core::screen::{HEIGHT, WIDTH};
 use sdl3::{
     EventPump,
@@ -7,14 +7,16 @@ use sdl3::{
     render::{ScaleMode, WindowCanvas},
     sys::render::SDL_LOGICAL_PRESENTATION_LETTERBOX,
 };
-use std::{error::Error, time::Duration};
+use std::{error::Error, ops::ControlFlow, time::Instant};
 
 const SCALE: u32 = 2;
-const FRAME: Duration = Duration::from_millis(16);
 
 pub struct Window {
     canvas: WindowCanvas,
     events: EventPump,
+    start: Instant,
+    pace: Pace,
+    is_closed: bool,
 }
 
 impl Window {
@@ -32,17 +34,32 @@ impl Window {
         Ok(Self {
             canvas,
             events: sdl.event_pump()?,
+            start: Instant::now(),
+            pace: Pace::default(),
+            is_closed: false,
         })
     }
 
-    /// Show one picture until the user closes the window.
-    pub fn run(&mut self, rgb: &[u8]) -> Result<(), Box<dyn Error>> {
-        while !self.closed() {
-            self.draw(rgb)?;
-            self.canvas.present();
-            std::thread::sleep(FRAME);
-        }
+    /// Shows one picture until the user closes the window. No picture is a black screen.
+    pub fn hold(&mut self, rgb: Option<&[u8]>) -> Result<(), Box<dyn Error>> {
+        while !self.is_closed && self.show(rgb)?.is_continue() {}
         Ok(())
+    }
+
+    /// Shows the picture of one frame, and waits for the end of the frame.
+    pub fn show(&mut self, rgb: Option<&[u8]>) -> Result<ControlFlow<()>, Box<dyn Error>> {
+        match rgb {
+            Some(rgb) => self.draw(rgb)?,
+            None => self.clear(),
+        }
+        self.canvas.present();
+        std::thread::sleep(self.pace.delay(self.start.elapsed()));
+        self.is_closed |= self.has_close_event();
+        Ok(if self.is_closed {
+            ControlFlow::Break(())
+        } else {
+            ControlFlow::Continue(())
+        })
     }
 
     /// Draw one picture and return the window contents as a PPM file.
@@ -64,10 +81,15 @@ impl Window {
         Ok(ppm::encode(&pixels, width, height))
     }
 
-    fn closed(&mut self) -> bool {
+    fn has_close_event(&mut self) -> bool {
         self.events
             .poll_iter()
             .any(|event| matches!(event, Event::Quit { .. }))
+    }
+
+    fn clear(&mut self) {
+        self.canvas.set_draw_color(Color::BLACK);
+        self.canvas.clear();
     }
 
     fn draw(&mut self, rgb: &[u8]) -> Result<(), Box<dyn Error>> {
@@ -76,8 +98,7 @@ impl Window {
             textures.create_texture_streaming(PixelFormat::RGB24, WIDTH as u32, HEIGHT as u32)?;
         texture.set_scale_mode(ScaleMode::Nearest);
         texture.update(None, rgb, WIDTH * 3)?;
-        self.canvas.set_draw_color(Color::BLACK);
-        self.canvas.clear();
+        self.clear();
         self.canvas.copy(&texture, None, None)?;
         Ok(())
     }

@@ -6,13 +6,13 @@ const USAGE: &str = "usage: psp [OPTION]
   no option       show the test picture in a window
   --image FILE    write the picture to a PPM file, with no window
   --capture FILE  open the window, write its contents to a PPM file and close it
-  --boot BOOT_ROM NAND KEYS STEPS [--picture FILE]
-                  start the machine, with no window. --picture writes the last
-                  picture of the firmware to a PPM file";
+  --boot BOOT_ROM NAND KEYS STEPS [--picture FILE] [--window]
+                  start the machine. --picture writes the last picture of the
+                  firmware to a PPM file. --window shows each picture";
 
 fn main() -> ExitCode {
     match run() {
-        Ok(()) => ExitCode::SUCCESS,
+        Ok(code) => code,
         Err(error) => {
             eprintln!("{error}");
             ExitCode::FAILURE
@@ -20,18 +20,19 @@ fn main() -> ExitCode {
     }
 }
 
-fn run() -> Result<(), Box<dyn Error>> {
+fn run() -> Result<ExitCode, Box<dyn Error>> {
     let bars = test_picture::color_bars();
     let rgb = to_rgb(&bars, test_picture::STRIDE, PixelFormat::Rgba8888)
         .ok_or("the framebuffer is too small")?;
     let args: Vec<String> = env::args().skip(1).collect();
     match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
-        [] => Window::open()?.run(&rgb),
-        ["--image", file] => Ok(fs::write(file, ppm::encode(&rgb, WIDTH, HEIGHT))?),
-        ["--capture", file] => Ok(fs::write(file, Window::open()?.capture(&rgb)?)?),
+        [] => Window::open()?.hold(Some(&rgb))?,
+        ["--image", file] => fs::write(file, ppm::encode(&rgb, WIDTH, HEIGHT))?,
+        ["--capture", file] => fs::write(file, Window::open()?.capture(&rgb)?)?,
         ["--boot", boot_rom, nand, keys, steps, ref options @ ..] => {
-            Request::new([boot_rom, nand, keys], steps, options)?.run()
+            return Request::new([boot_rom, nand, keys], steps, options)?.run();
         }
-        _ => Err(USAGE.into()),
+        _ => return Err(USAGE.into()),
     }
+    Ok(ExitCode::SUCCESS)
 }

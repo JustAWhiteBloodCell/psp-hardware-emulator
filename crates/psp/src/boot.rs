@@ -28,15 +28,22 @@ pub fn load(
 pub fn run(
     machine: &mut Machine,
     steps: u64,
-    _frame: u64,
-    _after_frame: impl FnMut(&Machine) -> Result<ControlFlow<()>, Box<dyn Error>>,
+    frame: u64,
+    mut after_frame: impl FnMut(&Machine) -> Result<ControlFlow<()>, Box<dyn Error>>,
 ) -> Result<String, Box<dyn Error>> {
-    for step in 0..steps {
-        machine
-            .step()
-            .map_err(|stop| format!("after {step} steps, {stop}"))?;
+    let mut step = 0;
+    while step < steps {
+        for _ in 0..frame.min(steps - step) {
+            machine
+                .step()
+                .map_err(|stop| format!("after {step} steps, {stop}"))?;
+            step += 1;
+        }
+        if after_frame(machine)?.is_break() {
+            break;
+        }
     }
-    Ok(format!("{steps} steps, the CPU is at {}", machine.cpu.pc()))
+    Ok(format!("{step} steps, the CPU is at {}", machine.cpu.pc()))
 }
 
 /// Our boot ROM is smaller than the memory. The other bytes are 0.
