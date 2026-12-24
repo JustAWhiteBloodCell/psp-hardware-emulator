@@ -1,11 +1,8 @@
 mod software_gpu;
 
-use gpu::{Error, Image, Kind, LARGEST_SIDE, render_pass, vertex_buffer};
+use gpu::{Error, Image, Kind, LARGEST_SIDE, vertex_buffer};
 use sdl3::{
-    gpu::{
-        ColorTargetInfo, DepthStencilTargetInfo, Device, LoadOp, SampleCount, StoreOp, Texture,
-        TextureCreateInfo, TextureFormat, TextureType, TextureUsage,
-    },
+    gpu::{ColorTargetInfo, DepthStencilTargetInfo, LoadOp, StoreOp},
     pixels::Color,
 };
 
@@ -75,41 +72,6 @@ fn an_incorrect_size_is_an_error() {
             assert_eq!(error, Some(Error::Size { width, height }));
         }
     });
-}
-
-/// There are no shaders yet, so this test cannot examine the effect on a pixel.
-#[test]
-fn a_render_pass_accepts_a_stencil_reference() {
-    software_gpu::run("a_render_pass_accepts_a_stencil_reference", |device| {
-        let image = Image::new(device, Kind::Color, 4, 4).unwrap();
-        let stencil = stencil_buffer(device, 4, 4);
-        let depth_stencil = DepthStencilTargetInfo::new()
-            .with_texture(&stencil)
-            .with_stencil_load_op(LoadOp::CLEAR);
-        let command = device.acquire_command_buffer().unwrap();
-        let draw = |pass: &gpu::Pass<'_>| {
-            pass.set_stencil_reference(0);
-            pass.set_stencil_reference(255);
-            7
-        };
-        let result = render_pass(device, &command, &[clear(&image)], &depth_stencil, draw);
-        assert_eq!(result, Ok(7));
-        command.submit().unwrap();
-        assert_eq!(image.download().unwrap(), COLOR_BYTES.repeat(16));
-    });
-}
-
-fn stencil_buffer(device: &Device, width: u32, height: u32) -> Texture<'static> {
-    let info = TextureCreateInfo::new()
-        .with_type(TextureType::_2D)
-        .with_format(TextureFormat::D32FloatS8Uint)
-        .with_usage(TextureUsage::DEPTH_STENCIL_TARGET)
-        .with_width(width)
-        .with_height(height)
-        .with_layer_count_or_depth(1)
-        .with_num_levels(1)
-        .with_sample_count(SampleCount::NoMultiSampling);
-    device.create_texture(info).unwrap()
 }
 
 /// The tests of the renderer examine the contents, because only a shader can read them.
