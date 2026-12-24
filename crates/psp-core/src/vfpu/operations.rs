@@ -16,6 +16,7 @@ const VSUB: u32 = 0x0C1;
 const VDIV: u32 = 0x0C7;
 const VMUL: u32 = 0x0C8;
 const VDOT: u32 = 0x0C9;
+const VSBN: u32 = 0x0C2;
 const VSCL: u32 = 0x0CA;
 const VHDP: u32 = 0x0CC;
 const VCRS: u32 = 0x0CD;
@@ -36,6 +37,10 @@ const VSAT0: u32 = 0x004;
 const VSAT1: u32 = 0x005;
 const VZERO: u32 = 0x006;
 const VONE: u32 = 0x007;
+const VRND_FIRST: u32 = 0x020;
+const VRND_LAST: u32 = 0x023;
+const VSBZ: u32 = 0x036;
+const VLGB: u32 = 0x037;
 const VOCP: u32 = 0x044;
 const VFAD: u32 = 0x046;
 const VAVG: u32 = 0x047;
@@ -48,6 +53,8 @@ const VF2I_FIRST: u32 = 0x200;
 const VF2I_LAST: u32 = 0x27F;
 const VI2F_FIRST: u32 = 0x280;
 const VI2F_LAST: u32 = 0x29F;
+const VWBN_FIRST: u32 = 0x300;
+const VWBN_LAST: u32 = 0x3FF;
 const VCMOV_FIRST: u32 = 0x2A0;
 const VCMOV_LAST: u32 = 0x2BF;
 
@@ -67,6 +74,7 @@ impl Vfpu {
             VSCL => self.scale(instruction, prefixes),
             VCRS => return self.half_cross_product(instruction, prefixes),
             VDIV => return self.lane_after_lane(instruction, prefixes, divide),
+            VSBN => return self.set_exponent(instruction, prefixes),
             VDOT => return self.dot_product(instruction, prefixes),
             VHDP => return self.homogeneous_dot_product(instruction, prefixes),
             VDET => return self.determinant(instruction, prefixes),
@@ -82,6 +90,10 @@ impl Vfpu {
             VABS | VNEG | VSAT0 | VSAT1 | VOCP | VSGN => {
                 self.change_each_lane(instruction, prefixes)
             }
+            VRND_FIRST..=VRND_LAST => self.random(instruction, prefixes),
+            VSBZ => self.clear_exponent(instruction, prefixes),
+            VLGB => self.read_exponent(instruction, prefixes),
+            VWBN_FIRST..=VWBN_LAST => self.wrap(instruction, prefixes),
             VFAD => self.sum_of_lanes(instruction, prefixes),
             VAVG => self.average(instruction, prefixes),
             VIDT => self.identity_line(instruction, prefixes),

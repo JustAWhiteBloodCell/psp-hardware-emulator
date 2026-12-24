@@ -5,6 +5,7 @@ mod constants;
 mod control;
 mod convert;
 mod dot;
+mod exponent;
 mod half;
 mod lanes;
 mod matrix;
@@ -15,6 +16,7 @@ mod operations;
 mod pack;
 mod prefix;
 mod products;
+mod random;
 mod register;
 mod sums;
 

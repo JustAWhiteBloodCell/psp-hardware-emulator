@@ -284,6 +284,42 @@ With a NaN, the conditions 1, 2, 3, 6 and 7 are false, and 5 is true. A denormal
 - `vcmp` stops the machine if a prefix selects a lane outside the vector, because we do not know the result.
 - `vcmovt` and `vcmovf` use the prefix S. `documented` [2] A prefix T or D that has an effect stops the machine, because [2] does not say that they use it.
 
+## Exponents
+
+These instructions have only a form for single values. Other sizes stop the machine.
+
+| Instruction | Function | Label |
+|---|---|---|
+| `vsbn` | Replaces the exponent of S. The new one is the low 8 bits of the integer T + 127 | `documented` [1] |
+| `vsbz` | Replaces the exponent of S with that of 1 | `documented` [2] |
+| `vlgb` | The exponent of S as a number, for example 6 for 100 | `documented` [2] |
+| `vwbn` | Replaces the exponent of S with the 8 bits of the instruction, and moves the fraction | `documented` [2] |
+
+- `vsbn` keeps zero, infinity and NaN. `documented` [1] and [2] `vsbz` keeps zero and NaN. `documented` [2]
+- `vlgb` of zero, a denormal, infinity or a NaN stops the machine. We have no recorded result.
+- `vwbn` moves the significand, with its hidden bit, by the difference between the two exponents. It moves to the left if the old exponent is larger or equal, and to the right if not. The console uses only the low 4 bits of the difference. `documented` [2], and the results in [1] agree. If the old exponent is 0 or 255, the result is the bits of S or the new exponent. `documented` [1]
+
+## Random numbers
+
+| Instruction | Function | Label |
+|---|---|---|
+| `vrnds.s` | Uses the bits of S as the seed. The field of the result has no effect | `documented` [1] |
+| `vrndi` | An integer with 32 bits | `documented` [1] |
+| `vrndf1` | A number from 1 to 2: `0x3F800000` with the low 23 bits of the integer | `documented` [1] |
+| `vrndf2` | A number from 2 to 4: `0x40000000` with the low 23 bits of the integer | `documented` [1] |
+
+The recorded numbers agree with an old version of the generator KISS by G. Marsaglia. The state has five words: X, Y, Z, W and a carry C. `vrnds` gives the seed to all five. All 32-bit calculations lose the bits that do not fit. Each step does this work. `inferred` from the 292 single numbers and the states in [1]:
+
+1. X = 69069 * X + 1.
+2. Y = Y xor (Y << 13), then Y xor (Y >> 17), then Y xor (Y << 5).
+3. The new W is 2 * W + Z + C. The new Z is the old W.
+4. The new C is ((Z >> 2) + (W >> 3) + (C >> 2)) >> 30, with the old values.
+5. The result is X + Y + the new W.
+
+The control registers 136 to 143 contain the state. The low 16 bits of 136 to 139 are the low halves of X, Y, Z and W, and those of 140 to 143 are the high halves. Bits 16 to 19 of the eight registers are the 32 bits of C, from the low bits to the high bits. `inferred` from the same results.
+
+A vector gets the first number in its last lane. As for the other [instructions with more than one step](#instructions-with-more-than-one-step), only this lane uses the prefix D, with the bits of the first lane. `documented` [1] A prefix S that has an effect stops the machine for `vrnds`, and has no effect on the others.
+
 ## Matrices
 
 | Instruction | Function | Label |
@@ -331,6 +367,7 @@ Each question needs a test program on a console.
 - Which steps of `vcrsp` and `vqmul` use the prefixes S and T, and what is their fixed part?
 - Does `vadd` round in all cases as we do? Record the results for operands with a large difference between the exponents.
 - Do `vcmovt` and `vcmovf` use the prefixes T and D?
+- What does `vlgb` give for zero, a denormal, infinity and a NaN?
 - What does `vcst` give for the numbers 0 and 20 to 31?
 
 ## Sources

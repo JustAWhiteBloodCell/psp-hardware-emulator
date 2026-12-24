@@ -3,6 +3,7 @@
 use super::{
     Unknown,
     prefix::{Destination, Prefixes, Source},
+    random,
 };
 
 /// The numbers without bit 7. Thus 0 is the register 128 of the assembler.
@@ -25,7 +26,7 @@ const RANDOM_EXPONENT: u32 = 0x3F80_0000;
 pub struct Control {
     pub prefixes: Prefixes,
     condition: u32,
-    random: [u32; 8],
+    pub random: random::Registers,
 }
 
 /// The prefixes have no effect. The other values are those that the kernel gives to a new thread.
