@@ -2,10 +2,12 @@
 
 mod command;
 mod list;
+pub mod renderer;
 pub mod state;
 
 use crate::{device::Device, fault::Fault, memory::Memory};
 use list::List;
+use renderer::Renderer;
 use state::State;
 
 const DEVICE: &str = "graphics engine";
@@ -47,6 +49,11 @@ pub struct GraphicsEngine {
 }
 
 impl GraphicsEngine {
+    /// Without a renderer, a draw command is a fault.
+    pub fn with_renderer(_renderer: Box<dyn Renderer>) -> Self {
+        Self::default()
+    }
+
     /// The state for the renderer.
     pub fn state(&self) -> &State {
         &self.state

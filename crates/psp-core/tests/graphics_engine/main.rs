@@ -1,6 +1,8 @@
 //! All lists in these tests are invented.
 
+mod drawing;
 mod list;
+mod recorder;
 mod registers;
 mod state;
 
@@ -30,8 +32,12 @@ struct Bench {
 
 impl Bench {
     fn new() -> Self {
+        Self::with_engine(GraphicsEngine::default())
+    }
+
+    fn with_engine(engine: GraphicsEngine) -> Self {
         Self {
-            engine: GraphicsEngine::default(),
+            engine,
             memory: Memory::new([0; 0x1000]),
         }
     }
