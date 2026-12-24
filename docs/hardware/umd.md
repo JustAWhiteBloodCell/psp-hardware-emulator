@@ -122,6 +122,14 @@ A start with no disc uses only the packet INQUIRY. This is the sequence of a pac
 
 Linux gives the same functions to these bits, and to bit 6 of the status, which is 1 when the drive is ready. `documented` [1]
 
+### Software reset
+
+When the VSH starts the system again, the driver resets the drive:
+
+1. It writes 4 to `0x0E`. Bit 2 is the software reset of an ATA drive. `documented` [1]
+2. It waits in a loop of 6,000 turns, and writes 0 to `0x0E`.
+3. It waits in a loop of 200,000 turns. Then it waits until the drive is not busy.
+
 ### INQUIRY
 
 The packet is `0x12` with a length of 56 bytes. The driver keeps only the bytes 36 to 55. A later function compares the bytes 36 to 40 with the text `1.090`. If they are equal, it sends one more command to the drive. If they are different, it does nothing. Thus these bytes are probably the version of the drive, which is a `guess`. The driver ignores all other bytes.
@@ -222,6 +230,8 @@ The modules are `umd.rs`, `ata.rs` and `ata_drive.rs` in `crates/psp-core/src/`.
 - `0x24` and `0x2C` read as 0. This is a `guess`.
 - Each register is 0 at the start. This is a `guess`.
 - The drive has its signature and is never busy. Before the first packet, all its status bits are 0. This is a `guess`, because a usual drive also shows that it is ready.
+- A software reset ends a packet, and the drive then has the state after power-on. It is complete immediately. This is a `guess`, because a usual drive is busy for some time.
+- The drive sends no interrupt, also after the driver writes 0 to `0x0E`.
 - The drive accepts only the packet INQUIRY. Its answer is a `guess` and gives a warning: byte 0 is 5, which is the type of an optical drive in Linux [2], and all other bytes are 0. The driver accepts this answer.
 - Each other packet, and each other value in a register, is a fault.
 - A write of an unknown bit is a fault. For the ATA controller, each value that is not on this page is a fault.

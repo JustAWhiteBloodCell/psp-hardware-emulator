@@ -200,3 +200,15 @@ fn all_other_accesses_are_faults() {
     drive.send(INQUIRY).unwrap();
     assert_eq!(drive.read(0x04), Err(unknown_register(0x04)));
 }
+
+#[test]
+fn a_software_reset_ends_a_packet_and_shows_the_signature() {
+    let mut drive = Drive::new();
+    drive.start();
+    drive.write_data(0x12).unwrap();
+    assert_eq!(drive.write(ALTERNATE_STATUS, 0x04), Ok(()));
+    assert_eq!(drive.write(ALTERNATE_STATUS, 0x00), Ok(()));
+    assert_eq!(drive.state(), (1, 0));
+    assert_eq!(drive.read(0x05), Ok(0xEB));
+    assert_eq!(drive.send(INQUIRY), Ok(()));
+}

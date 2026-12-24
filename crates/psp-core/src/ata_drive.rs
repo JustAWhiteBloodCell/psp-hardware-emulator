@@ -13,12 +13,14 @@ const DATA: u32 = 0x00;
 const REASON: u32 = 0x02;
 const DRIVE: u32 = 0x06;
 const COMMAND: u32 = 0x07;
+/// A read gives the status, and a write controls the drive.
 const ALTERNATE_STATUS: u32 = 0x0E;
+const DEVICE_CONTROL: u32 = ALTERNATE_STATUS;
 
 /// The registers 2 to 6 of an ATAPI drive after a reset. The last one selects drive 0.
 const SIGNATURE: [u32; 5] = [0x01, 0x01, 0x14, 0xEB, 0x00];
 /// The only value that the driver writes to each register.
-const KNOWN: [(u32, u32); 9] = [
+const KNOWN: [(u32, u32); 8] = [
     (0x01, 0x00),
     (0x02, 0x00),
     (0x03, 0x00),
@@ -27,8 +29,13 @@ const KNOWN: [(u32, u32); 9] = [
     (DRIVE, 0x00),
     (COMMAND, 0xA0),
     (0x08, 0x00),
-    (0x0E, 0x0A),
 ];
+
+/// See docs/hardware/umd.md#software-reset
+const SOFTWARE_RESET: u32 = 1 << 2;
+const END_OF_RESET: u32 = 0;
+/// The interrupt of the drive is off.
+const POLLING: u32 = 0x0A;
 
 const READY: u32 = 1 << 6;
 const HAS_TRANSFER: u32 = 1 << 3;
@@ -95,7 +102,19 @@ impl AtaDrive {
         }
     }
 
+    fn control(&mut self, value: u32) -> Result<(), Fault> {
+        match value {
+            SOFTWARE_RESET => self.phase = Phase::AfterReset,
+            END_OF_RESET | POLLING => {}
+            _ => return Err(unsupported("the register value", value)),
+        }
+        Ok(())
+    }
+
     fn write_register(&mut self, offset: u32, value: u32) -> Result<(), Fault> {
+        if offset == DEVICE_CONTROL {
+            return self.control(value);
+        }
         let (_, known) = KNOWN
             .iter()
             .find(|(register, _)| *register == offset)
