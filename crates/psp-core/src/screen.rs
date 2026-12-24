@@ -32,12 +32,23 @@ impl PixelFormat {
             Self::Rgba8888 => [pixel[0], pixel[1], pixel[2], pixel[3]],
         }
     }
-}
 
-impl PixelFormat {
-    /// The pixel in the first `size` bytes. This is the opposite of `rgba`.
-    pub fn encode(self, _rgba: [u8; 4]) -> [u8; 4] {
-        [0; 4]
+    /// The pixel in the first `size` bytes. The low bits of each color get lost, so this is the
+    /// opposite of `rgba`.
+    pub fn encode(self, rgba: [u8; 4]) -> [u8; 4] {
+        let counts = match self {
+            Self::Rgb565 => [5, 6, 5, 0],
+            Self::Rgba5551 => [5, 5, 5, 1],
+            Self::Rgba4444 => [4; 4],
+            Self::Rgba8888 => return rgba,
+        };
+        let mut pixel = 0;
+        let mut shift = 0;
+        for (color, count) in rgba.into_iter().zip(counts) {
+            pixel |= (u32::from(color) >> (8 - count)) << shift;
+            shift += count;
+        }
+        pixel.to_le_bytes()
     }
 }
 

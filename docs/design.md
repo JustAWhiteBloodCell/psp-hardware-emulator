@@ -8,7 +8,7 @@ This page gives the parts of the emulator and the interfaces between them.
 |---|---|
 | `crates/psp-core` | The hardware. It has no window, no files and no threads |
 | `crates/psp` | The program. It shows the screen in an SDL3 window or writes it to an image. Now it shows only a test picture |
-| `crates/gpu` | The GPU calls that the safe interface of `sdl3` does not have. No other crate uses it yet |
+| `crates/gpu` | The GPU calls that the safe interface of `sdl3` does not have. `crates/psp` uses it for the renderer |
 
 ## Interfaces
 
@@ -49,6 +49,13 @@ The VME, sound and video are not in this plan. An instruction or a DMA command f
 **Speed.** We measured a temporary copy with 200 million steps, two times each. It took 10.8 and 11.2 s with the second CPU, and 11.2 and 10.8 s without it. The Media Engine slept most of the time, so this does not show the cost of a decoder.
 
 **Other possibility.** `Bus` can keep a flag that tells which CPU uses it. This needs less code, but each access of the main CPU must examine the flag, and a wrong flag is difficult to find.
+
+## Renderer
+
+The renderer is in `crates/psp/src/renderer`. It is not complete, and the program does not use it yet.
+
+- `target.rs` reads a color buffer from the memory into an image, and writes it back. The image has 8 bits for each color. A pixel that no draw changed gets its exact bits back. A drawn pixel loses the low bits that its format does not have.
+- The image has the width of the stride, because a line of the buffer has this length in the memory.
 
 ## Decisions
 

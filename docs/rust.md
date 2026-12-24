@@ -53,7 +53,7 @@ Do not add an exception to `Cargo.toml` to make a change pass. Such a change nee
 
 Only `crates/gpu` can have `unsafe` code. The owner permitted it on 2026-12-24. See [design.md](design.md#decisions).
 
-- Add a call only if the safe interface of `sdl3` does not have it and we use it now.
+- Add a call only if we use it now, and if the safe interface of `sdl3` does not have it or can cause undefined behavior. An example is `TransferBuffer::map`, which does not examine a null pointer.
 - The public functions are safe. No caller can cause undefined behavior with the calls of this crate.
 - The `SAFETY:` comment tells why each condition of the call is true. It does not only repeat the condition.
 - Use the types in `sdl3::sys`. Do not add `sdl3-sys` as a dependency.
