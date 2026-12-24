@@ -15,7 +15,7 @@ Get the expected value before you write the code. Take it from a source or from 
 
 Documents and spikes do not need a test first. All other changes do.
 
-A test commit fails by design. To find a bad change, use `git bisect --first-parent`. It examines merges only.
+A test commit fails by design. To find a bad change, use `git bisect`, and run `git bisect skip` on a test commit.
 
 ## Regression tests for bugs
 

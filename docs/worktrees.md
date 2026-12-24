@@ -30,8 +30,9 @@ Use `<type>/<name>` in lowercase, with hyphens.
 2. Go to the new folder and do the task there. Use tests first.
 3. Run `tools/check.sh`.
 4. Ask for a review. The reviewer runs `tools/wt.sh review fix/nand-ecc`.
-5. The owner merges the branch into `main` with a merge commit.
-6. Remove the worktrees: `tools/wt.sh done fix/nand-ecc`, then `tools/wt.sh done review-fix-nand-ecc`.
+5. If `main` changed, run `git rebase main` in the worktree. Then run `tools/check.sh` again.
+6. The owner runs `git merge --ff-only fix/nand-ecc` in the main folder. This makes no merge commit.
+7. Remove the worktrees: `tools/wt.sh done fix/nand-ecc`, then `tools/wt.sh done review-fix-nand-ecc`.
 
 `tools/wt.sh list` shows all worktrees.
 
@@ -41,8 +42,10 @@ The `done` command stops if the work is not committed or not merged. It also sto
 
 - **Parallel work.** Two tasks can run at the same time if they change different files. If they must change the same file, do them in sequence.
 - **Shared contracts first.** If two tasks use a new interface, merge a small change with that interface first.
-- **Update often.** When `main` changes, merge `main` into your branch before the review.
-- **Use merge commits, not squash.** A squash removes the proof that the test came first.
+- **Update often.** When `main` changes, rebase your branch on `main` before the review.
+- **Rebase. Do not make merge commits.** The history of `main` is one line.
+- **Do not squash a test into its fix.** The two commits show that the test came first.
+- **Rebase only your own branch.** Do not rebase `main`. If the branch is on GitHub, ask the owner before you push it with `--force-with-lease`.
 - **Shared firmware.** All worktrees read `firmware/` from the main folder. Do not copy firmware into a worktree. Set `PSP_FIRMWARE_DIR` to use a different folder.
 - **Disk space.** Each worktree has its own build folder. Remove a worktree when its task is complete.
 - **Spikes.** Write the answer in a document or an issue. Then ask the owner before you delete the branch.

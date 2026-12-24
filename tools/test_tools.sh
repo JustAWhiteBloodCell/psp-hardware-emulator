@@ -97,7 +97,7 @@ expect 1 "wt: refuses to remove unsaved work" tools/wt.sh done fix/nand-ecc
 git -C "$wt/fix-nand-ecc" add new.txt
 git -C "$wt/fix-nand-ecc" -c user.name=t -c user.email=t@example.invalid commit -qm "Add a file"
 expect 1 "wt: refuses to remove unmerged work" tools/wt.sh done fix/nand-ecc
-git -c user.name=t -c user.email=t@example.invalid merge -q --no-ff -m "Merge the fix" fix/nand-ecc
+git -c user.name=t -c user.email=t@example.invalid merge -q --ff-only fix/nand-ecc
 mkdir -p "$wt/fix-nand-ecc/firmware"
 echo x >"$wt/fix-nand-ecc/firmware/keys.txt"
 expect 1 "wt: refuses to remove local firmware files" tools/wt.sh done fix/nand-ecc

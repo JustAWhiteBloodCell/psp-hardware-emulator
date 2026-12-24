@@ -10,7 +10,7 @@ Make an accurate hardware emulator of the Sony PSP. It must start existing firmw
 
 ## The five habits
 
-1. **Worktrees.** Each task has its own worktree. Do not work in the main folder. See [docs/worktrees.md](docs/worktrees.md).
+1. **Worktrees.** Each task has its own worktree. Do not work in the main folder. Rebase, and do not make merge commits. See [docs/worktrees.md](docs/worktrees.md).
 2. **Tests first.** Write the test and see it fail. Then write the code. Each bug gets a regression test. See [docs/testing.md](docs/testing.md).
 3. **ASD-STE100 only.** Write everything in Simplified Technical English. This includes chat replies, documents, comments, commits, reviews and UI text. There are no exceptions for short or informal messages. See [docs/language.md](docs/language.md).
 4. **Small, clear code.** Keep files, types and functions small. Let the code explain itself. See [docs/code.md](docs/code.md).

@@ -13,7 +13,7 @@ Only the owner merges.
 5. The reviewer reads the change and reports findings. Each finding has a severity.
 6. The author corrects each finding, or answers it with evidence.
 7. The reviewer examines the corrections. If there is no agreement after two rounds, the owner decides.
-8. The **owner** merges with a merge commit.
+8. The **owner** merges with `git merge --ff-only`. If this fails, the author rebases the branch first.
 
 ## More steps for some changes
 
