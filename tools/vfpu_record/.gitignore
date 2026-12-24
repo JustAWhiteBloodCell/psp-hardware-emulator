@@ -1,4 +1,5 @@
 PARAM.SFO
-vfpu.bin
+*.prx
+*.bin
 vfpu_record/
 vfpu_record%/

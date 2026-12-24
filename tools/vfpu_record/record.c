@@ -110,13 +110,15 @@ int write_start(uint32_t firmware)
 
 int write_section(const struct section *section, uint32_t most)
 {
-    (void)most;
+    struct section part = *section;
+    if (part.header.count > most)
+        part.header.count = most;
     checksum = 0xFFFFFFFF;
-    if (!put((const uint32_t *)&section->header, sizeof section->header / 4))
+    if (!put((const uint32_t *)&part.header, sizeof part.header / 4))
         return 0;
-    if (section->header.kind == CASE && !put(cases, section->header.count))
+    if (part.header.kind == CASE && !put(cases, part.header.count))
         return 0;
-    return write_results(section) && write_checksum();
+    return write_results(&part) && write_checksum();
 }
 
 int write_end(void)

@@ -6,40 +6,78 @@ This program runs on a PSP. It gives numbers to the vector unit of the CPU (the 
 
 What the program does:
 
-- It makes the folder `VFPUREC` on the Memory Stick and writes the file `vfpu.bin` in it. If this file is there from a previous run, the program replaces it.
-- It calculates. It shows text on the screen, and it reads the buttons at the end.
+- It writes two files into its own folder: `short.bin` and `vfpu.bin`. If they are there from a previous run, the program replaces them.
+- It calculates. It shows text on the screen, reads the buttons, and prevents the sleep mode during the run.
 
 What the program does not do:
 
-- It does not write to the flash memory of the console, and it does not change the firmware or the settings.
+- It does not write to the flash memory of the console, and it does not change the firmware or the settings. It refuses to write to a device that is not the Memory Stick or the computer.
 - It runs as a usual program in user mode, with no access to the kernel.
 - It does not read data that identifies you or your console. The file contains the version of the firmware, the instructions and their results.
 
-You need a console that can start homebrew programs, and 40 MB of free space on the Memory Stick. We estimate a time of less than two minutes. We did not measure it on a console.
+You need 40 MB of free space. The short run makes a file of 82,572 bytes. The full run makes a file of 32,808,396 bytes, and we estimate a time of less than two minutes. We did not measure it on a console. The program cannot continue an interrupted run. Start it again.
+
+### Start from the menu of the console
 
 1. Copy the program to the Memory Stick. See [Build](#build).
 2. Charge the battery, or connect the power supply.
-3. Start "VFPU recorder" from the Game menu. The screen shows the number of the part.
-4. Wait for the text "Complete". Do not remove the Memory Stick before that.
-5. Push the cross button. The console goes back to its menu.
-6. Copy `VFPUREC/vfpu.bin` to your computer. You can then delete the folder and the program.
-7. Write down the model of the console, for example PSP-1001. The file does not contain it.
+3. Start "VFPU recorder" from the Game menu. The short run starts immediately.
+4. Push the circle button to stop. Then copy `short.bin` to the computer and [examine it](#examine-the-file).
+5. Start the program again. After the short run, push the cross button to start the full run.
+6. Wait for the text "Complete". Do not push the power switch or remove the Memory Stick before that.
+7. Push the circle button. Copy `vfpu.bin` to the computer. You can then delete the folder of the program.
+8. Write down the model of the console, for example PSP-1001. The file does not contain it.
 
-If the screen shows "ERROR", or if the program stops for more than five minutes, hold the power switch up until the console goes off. Send us the number of the part. The small parts are first, so an incomplete file is also useful.
+### Start through PSPLINK
 
-Do not put the file in git.
+The files go to the folder of the program on the computer, because this folder is on `host0:`. Start `usbhostfs_pc` in the folder of `vfpu_record.prx`, and use these commands in `pspsh`:
+
+| Command | Function |
+|---|---|
+| `./vfpu_record.prx` | The short run. The buttons then operate as above |
+| `./vfpu_record.prx full` | The full run, with no short run before it |
+
+### If there is an error
+
+If the screen shows "ERROR", or if the number of the part does not change for five minutes, hold the power switch up until the console goes off. Send us the number of the part. The small parts are first, so an incomplete file is also useful.
+
+Do not put the files in git.
+
+## Firmware that can start the program
+
+We did not start the program on a console. These facts are from the sources.
+
+| Firmware | File | Source |
+|---|---|---|
+| 6.60 and 6.61 with PRO | `EBOOT.PBP` | [Infinity](https://github.com/DaveeFTW/Infinity) supports PRO on 6.60 and 6.61. `documented`. That the PRX format operates there is `inferred` from the next line |
+| 3.x OE | `EBOOT.PBP` | The [manual of PSPLINK](https://github.com/pspdev/psplinkusb/blob/master/psplink_manual.pdf) says that 3.x OE only supports PRX files. `documented` |
+| 6.61 with ARK-4 | `EBOOT.PBP` | The [ARK-4 README](https://github.com/PSP-Archive/ARK-4) says that it supports homebrew. `documented` |
+| 1.50 with no changes | The two folders of `kxploit` | The kxploit method needs [two folders](https://playstationdev.wiki/pspdevwiki/Homebrew). `documented`, but we read this only through a search result |
+| PSPLINK | `vfpu_record.prx` | [pspdev, Debugging](https://pspdev.github.io/debugging.html). `documented` |
+
+Official firmware from 2.00 needs a signed program, and we do not make one. `guess`
+
+The program uses only 12 functions of the firmware, for the screen, the buttons, the files, the threads and the sleep mode. It does not use the C library of pspdev, because that library needs functions that firmware 1.50 does not have.
 
 ## Build
 
 You need pspdev in `~/pspdev`. Build in a copy of this folder or here. Git ignores the results.
 
+For custom firmware and PSPLINK:
+
 ```bash
 PSPDEV=~/pspdev PATH=$PATH:~/pspdev/bin make -C tools/vfpu_record
 ```
 
-Copy `EBOOT.PBP` to the folder `PSP/GAME/VFPUREC` of the Memory Stick. This is for custom firmware.
+Copy `EBOOT.PBP` to the folder `PSP/GAME/VFPUREC` of the Memory Stick. The file `vfpu_record.prx` is for PSPLINK.
 
-Firmware 1.50 without changes needs two folders. Add the word `kxploit` to the command. Copy the folders `vfpu_record` and `vfpu_record%` to `PSP/GAME`.
+For firmware 1.50 with no changes:
+
+```bash
+PSPDEV=~/pspdev PATH=$PATH:~/pspdev/bin make -C tools/vfpu_record BUILD_PRX=0 clean kxploit
+```
+
+Copy the folders `vfpu_record` and `vfpu_record%` to `PSP/GAME`.
 
 ## Examine the file
 
@@ -101,4 +139,4 @@ Before each calculation, the operands go to the registers M000 and M100. The ope
 
 ## Tests
 
-`test_recording.py` tests the reader. It also builds `record.c` for the computer, and makes sure that the program and the reader use the same operands.
+`test_recording.py` tests the reader. It also builds `record.c` and `output.c` for the computer. It makes sure that the program and the reader use the same operands, and that the output goes only to the folder of the program.
