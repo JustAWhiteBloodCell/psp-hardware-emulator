@@ -34,10 +34,18 @@ impl Changes {
         };
         (0..=texture.last_level as u8)
             .map(|index| level(&state.texture_level(index), texture.format))
-            .any(|read| {
-                let overlaps = |area: &Range<u64>| read.start < area.end && area.start < read.end;
-                self.0.iter().any(overlaps)
-            })
+            .any(|read| self.overlap(&read))
+    }
+
+    /// Tells if a palette load of this size reads from the changed areas.
+    pub fn are_in_palette(&self, state: &State, size: usize) -> bool {
+        let start = u64::from(state.palette().address.0);
+        size > 0 && self.overlap(&(start..start + size as u64))
+    }
+
+    fn overlap(&self, read: &Range<u64>) -> bool {
+        let overlaps = |area: &Range<u64>| read.start < area.end && area.start < read.end;
+        self.0.iter().any(overlaps)
     }
 
     /// Returns true if there were changes.

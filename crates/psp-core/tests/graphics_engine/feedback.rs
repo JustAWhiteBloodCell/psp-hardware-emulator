@@ -1,4 +1,4 @@
-//! A texture that reads the pixels of an earlier draw in the same list.
+//! A texture or a palette that reads the pixels of an earlier draw in the same list.
 
 use super::{
     recorder::{Call, Recorder},
@@ -95,6 +95,37 @@ fn each_level_of_a_texture_can_read_the_pixels() {
     assert!(writes_back(&[], &levels));
     levels.push(0xC200_0000);
     assert!(!writes_back(&[], &levels), "the level is not in use");
+}
+
+/// A load of palettes that have 32 bytes for each block.
+fn palette(address: u32, blocks: u32) -> [u32; 3] {
+    [
+        0xB000_0000 | address & 0xFF_FFFF,
+        0xB100_0000 | (address >> 24) << 16,
+        0xC400_0000 | blocks,
+    ]
+}
+
+/// Each write-back waits for the GPU, so a load must not make one without a reason.
+#[test]
+fn a_palette_load_sees_only_the_changed_buffers() {
+    let cases = [
+        (0x0810_0000, 32, false),
+        (0x0400_1000, 1, true),
+        (0x0400_0FE0, 1, false),
+        (0x0400_0FE0, 2, true),
+        (0x0400_1000, 0, false),
+        (COLOR_END - 32, 1, true),
+        (COLOR_END, 32, false),
+        // A load stops after 1024 bytes.
+        (0x0400_0C00, 63, false),
+        (DEPTH_END - 32, 1, false),
+    ];
+    for (address, blocks, expected) in cases {
+        let actual = writes_back(&[], &palette(address, blocks));
+        assert_eq!(actual, expected, "{address:#x}, {blocks} blocks");
+    }
+    assert!(writes_back(&[DEPTH_TEST_ON], &palette(DEPTH_END - 32, 1)));
 }
 
 #[test]

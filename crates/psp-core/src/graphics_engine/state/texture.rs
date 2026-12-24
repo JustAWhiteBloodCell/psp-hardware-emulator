@@ -58,6 +58,11 @@ pub struct Palette {
     pub start: u32,
 }
 
+/// A load has blocks of 32 bytes, and it stops at the end of the palette.
+pub(in crate::graphics_engine) fn palette_load_size(blocks: u32) -> usize {
+    PALETTE_SIZE.min(blocks as usize * 32)
+}
+
 impl State {
     /// Returns `None` when textures are off.
     pub fn texture(&self) -> Option<Texture> {
@@ -109,13 +114,12 @@ impl State {
         }
     }
 
-    /// Loads blocks of 32 bytes. The other bytes keep their values.
+    /// Loads the bytes at the start of the palette. The other bytes keep their values.
     pub(in crate::graphics_engine) fn load_palette(
         &mut self,
-        blocks: u32,
+        size: usize,
         memory: &Memory,
     ) -> Result<(), Fault> {
-        let size = PALETTE_SIZE.min(blocks as usize * 32);
         let bytes = memory.slice(self.palette().address, size)?;
         self.palette[..size].copy_from_slice(bytes);
         Ok(())

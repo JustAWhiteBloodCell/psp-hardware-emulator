@@ -12,6 +12,7 @@ pub use copy::{Copy, CopyArea};
 pub use geometry::{Area, Patch, VertexType, Viewport};
 pub use light::{Light, Material};
 pub use pixel::{Blend, Clear, ColorBuffer, Comparison, DepthBuffer, Fog, Test};
+pub(in crate::graphics_engine) use texture::palette_load_size;
 pub use texture::{Palette, Texture, TextureLevel, TextureMapping};
 
 use super::{

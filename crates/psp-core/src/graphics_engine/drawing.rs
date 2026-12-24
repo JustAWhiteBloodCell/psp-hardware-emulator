@@ -5,7 +5,7 @@ use super::{
     changes::Changes,
     command::{self, Command},
     renderer::{Draw, Primitive, Renderer, Shape, Surface, SurfaceKind},
-    state::State,
+    state::{State, palette_load_size},
     unsupported,
     vertices::Addresses,
 };
@@ -133,6 +133,20 @@ impl Drawing {
         self.warnings
             .add("did not draw the single vertex", command.0);
         Ok(())
+    }
+
+    /// The palette can be in a buffer that the renderer changed.
+    pub fn load_palette(
+        &mut self,
+        blocks: u32,
+        state: &mut State,
+        memory: &mut Memory,
+    ) -> Result<(), Fault> {
+        let size = palette_load_size(blocks);
+        if self.changes.are_in_palette(state, size) {
+            self.write_back(memory)?;
+        }
+        state.load_palette(size, memory)
     }
 
     /// After this, the memory has all pixels.

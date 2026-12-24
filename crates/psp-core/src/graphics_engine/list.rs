@@ -149,8 +149,7 @@ impl List {
                 copy::run(command, &state.copy(), memory)?;
             }
             command::LOAD_PALETTE => {
-                drawing.write_back(memory)?;
-                state.load_palette(command.count(), memory)?;
+                drawing.load_palette(command.count(), state, memory)?;
             }
             _ => return Err(refuse(command)),
         }
