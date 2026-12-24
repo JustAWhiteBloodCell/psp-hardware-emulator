@@ -285,7 +285,7 @@ The GE changes the surface into triangles. `documented` [5]
 - If the vertices have no texture coordinates, U is the number of the patch + the part of the patch, and V is the same. The scale and the offset operate on it. If they have no color, the surface has the color of its first control point.
 - The normals of the control points have no effect. The normal is the cross product of the direction along U and the direction along V. For this, the vertices must have normals, the light must be on, or the [texture mode](#texture-coordinates) must be 2. Bit 0 of command `0x38` changes its sign. Source [4] tells that this bit selects the front, with 0 for clockwise. If not, the normal is (0, 0, 1).
 - Version 1.18.1 of source [5] does not calculate the normal for texture mode 2 without light. A later [change](https://github.com/hrydgard/ppsspp/commit/410a17443a87234dc93d65d65d80ad91041dd8bf) does, and its author gives a test on a console as the reason. We use the later one. We did not measure it.
-- Each division has two triangles. With the corners (u, v), they are (0, 0), (0, 1), (1, 0) and (1, 0), (0, 1), (1, 1).
+- Each division has two triangles. With the corners (u, v), they are (0, 0), (0, 1), (1, 0) and (1, 0), (0, 1), (1, 1). The vertices have this sequence. Thus without smooth shading, the corner (1, 0) gives the color of the first triangle, and (1, 1) gives that of the second one.
 - The triangles of a spline are in rows along U. For a Bezier surface, all triangles of one patch come first. The next patch is the next one along V.
 
 A color of a surface is a rounded number. This is a `guess`, because source [5] rounds in different ways on different computers. For a spline with only one patch and two open edges, source [5] uses weights that are not a B-spline. We use the B-spline. This is a `guess`.
@@ -326,7 +326,7 @@ Between the vertices, the values change in these ways: `documented` [5]
 | Value | Change |
 |---|---|
 | Color, second color, fog, depth | Linear on the screen, without perspective |
-| S, T and Q of the texture | With 1/W, so they have the correct perspective. Then the GE divides S and T by Q |
+| S, T and Q of the texture | With 1/W, so they have the correct perspective. Then the GE divides S and T by Q. This is also correct for a Q that is not 1 |
 
 ### Clipping
 
@@ -343,6 +343,10 @@ For a triangle, the GE does these steps in this sequence:
 Without smooth shading, all new triangles have the color of the last vertex of the first triangle.
 
 A rectangle follows steps 1 and 3, with its two vertices. The GE does not clip it.
+
+A line follows steps 1 and 3 with its two vertices, and then steps 4 and 5. Step 2 does not apply. If the GE clips a line without smooth shading, we keep the color of its last vertex. This is a `guess`: source [5] mixes the color for a new last vertex.
+
+A point follows only step 1. Its Z has no other limit, but the depth range operates on its pixel.
 
 ### Light
 
@@ -665,6 +669,7 @@ The CPU does not run during a list. Thus the CPU and the scanout always see comp
 - **What does a texture do without texture coordinates?** Draw a rectangle with a texture and a vertex type without coordinates.
 - **Which pixels does a line have?** Draw lines from one point to all pixels of a square around it, and read the pixels. Do it again with locations between two pixels.
 - **Which color does each pixel of a line have?** Draw a line of 16 pixels with two colors, with and without smooth shading. Do the same with a depth and with a texture.
+- **Which color does a clipped line have without smooth shading?** Draw a line with two colors through the plane Z = -W, with the last vertex in front of the plane and behind it.
 - **Where is the center of a pixel?** Draw triangles that move in steps of 1/16 pixel, and read which pixels change.
 - **Which location in the memory has a depth?** Clear the depth of one pixel, and read the graphics memory through all its address ranges. Do it again with the same address for the color and the depth.
 - **Which value is on the left side of each pixel test?** Draw with the comparison "less" and a reference that is one more and one less than the value. Do this for the alpha test and the stencil test. For the depth test, do the same with the old depth.
