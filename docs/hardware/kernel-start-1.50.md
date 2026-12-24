@@ -176,7 +176,7 @@ The accesses to the DMA controller at `0x1C900000` agree with the registers of t
 | `ata` | None | `0x1C10004C`, `0x1C10005C` | |
 | `umdman` | `0x1DF00008` to `0x1DF0008C`, `0x1D600010`, `0x1D700007`, `0x1D70000E` | ATA, syscon, I2C, GPIO | 6 |
 | `blkdev`, `umd9660`, `isofs` | None | | |
-| `mscm` | None | Syscon, `0x1C10005C`, `0x1C100074`, `0x1C100080` | 7, 60, 61 |
+| `mscm` | `0x1D200004`, `0x1D20003C` | Syscon, `0x1C10005C`, `0x1C100074`, `0x1C100080` | 7, 60, 61 |
 | `msstor`, `fatmsmod` | None | | |
 | `wlan` | None | | 8, from a thread |
 | `registry`, `mgr`, `msaudio`, `semawm`, `peq` | None | | |
@@ -224,7 +224,7 @@ The run used these answers. None of them is evidence for a value in a console. T
 
 ## Open questions
 
-- **What does the kernel need after `umdman`?** In the first run, a thread of `umdman` waited forever for interrupt 6. With the [UMD controller](umd.md), the kernel continues to `mscm`, the driver of the Memory Stick. The first new access there is a read of `0x1C100080`.
+- **What does the kernel need after `umdman`?** In the first run, a thread of `umdman` waited forever for interrupt 6. With the [UMD controller](umd.md), the kernel continues to `mscm`, the driver of the Memory Stick. With the [Memory Stick controller](memory-stick.md), it continues until `umdman` uses the ATA drive. The first new access is a read of 8 bits at `0x1D70000E`.
 - **Can the kernel start without the second CPU?** `mebooter` waits for it, and `me_wrapper` sends it commands. The answer decides when we must emulate it.
 
 ## Sources

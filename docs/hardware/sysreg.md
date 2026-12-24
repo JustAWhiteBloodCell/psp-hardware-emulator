@@ -28,10 +28,10 @@ All addresses are physical. Each register has 32 bits. Access is R/W for all row
 | `0x1C100064` | SPI clock select | Three bits for each port, at bit 4 × port | `documented` [2] |
 | `0x1C100068` | PLL frequency | See [Clock select](#clock-select) | `documented` [4] |
 | `0x1C100070` | Unknown | The driver of the Media Engine sets bit 2 after it switches on the AVC power | `inferred` from [5] |
-| `0x1C100074` | Unknown | The driver sets and clears bits | `inferred` from `sysreg.prx` of 1.00 and 1.50 |
+| `0x1C100074` | Memory Stick connection | See [Memory Stick connection](#memory-stick-connection) | `inferred` from `sysreg.prx` of 1.00 and 1.50 |
 | `0x1C100078` | I/O enable | See [I/O enable](#io-enable) | `documented` [1] |
 | `0x1C10007C` | GPIO enable | One bit for each pin | `documented` [1] |
-| `0x1C100080` | Unknown | Possibly the memory protection exceptions. 7 stops them | `documented` [1] |
+| `0x1C100080` | Memory Stick state, and unknown bits | Bits 0 to 2 are possibly the memory protection exceptions. 7 stops them. For the other bits, see [Memory Stick connection](#memory-stick-connection) | `documented` [1] for bits 0 to 2 |
 | `0x1C100088`, `0x1C1000A0`, `0x1C1000A4`, `0x1C1000E0`, `0x1C1000E4` | NMI control | See [NMI](#nmi) | `documented` [1] |
 | `0x1C100090`, `0x1C100094` | Fuse ID | A number that identifies the console. Never commit it | `documented` [6] |
 | `0x1C100098` | Fuse configuration | See [Fuse configuration](#fuse-configuration) | `documented` [3] |
@@ -151,6 +151,18 @@ This sequence is `inferred` from [7] and [8]. After the reset, the SRAM is at `0
 | 24 to 29 | SPI 0 to 5 | `documented` [3] |
 
 Three other drivers agree with these positions. Boot ROM code uses bit 1 for the NAND [10]. The 6.61 audio functions use bits 7, 8 and 11 [11]. The uOFW Memory Stick code uses bit 4 [12].
+
+### Memory Stick connection
+
+The driver has functions for two interfaces, N = 0 and N = 1. All facts here are `inferred` from `sysreg.prx` and `mscm.prx` of 1.50.
+
+| Register | Bit | Function |
+|---|---|---|
+| `0x1C100074` | 0 | The start of the driver sets it for interface 0. It possibly connects the interface to its pins, which is a `guess` |
+| `0x1C100080` | 8 + 8 × N | The state of the stick. The value for a connected stick is probably 1, which is a `guess` |
+| `0x1C100080` | 9 + 8 × N and 10 + 8 × N | Two changes of the state. Write 1 to a bit to clear it. We think that one bit is for an insertion and one is for a removal, which is a `guess` |
+
+In the emulator, there is no stick. `0x1C100080` is always 0, and it accepts only a write that clears the changes of interface 0.
 
 ### Clock select
 

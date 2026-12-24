@@ -23,6 +23,7 @@ use crate::{
     memory::{BOOT_ROM_SIZE, Memory},
     memory_controller::MemoryController,
     memory_protection::MemoryProtection,
+    memory_stick::MemoryStick,
     nand::{self, NandImage},
     processor::Processor,
     pwm::Pwm,
@@ -111,6 +112,11 @@ impl Machine {
             PhysAddr(0x1D50_0000),
             0x100,
             Box::<GraphicsMemory>::default(),
+        );
+        bus.attach(
+            PhysAddr(0x1D20_0000),
+            0x40,
+            Box::new(MemoryStick::default()),
         );
         bus.attach(PhysAddr(0x1D60_0000), 0x48, Box::new(Ata::default()));
         bus.attach(PhysAddr(0x1DF0_0000), 0x94, Box::new(Umd::default()));
