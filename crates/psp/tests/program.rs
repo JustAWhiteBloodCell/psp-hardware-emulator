@@ -113,3 +113,12 @@ fn boot_shows_the_debug_text_also_after_a_stop() {
     assert!(!output.status.success());
     assert_eq!(output.stdout, b"Z\n");
 }
+
+/// Regression: the error did not name the argument.
+#[test]
+fn boot_names_a_number_of_steps_that_is_not_correct() {
+    let output = boot("steps", &[0x1000_FFFF, 0], "many");
+    let text = String::from_utf8(output.stderr).unwrap();
+    assert!(!output.status.success());
+    assert!(text.contains("STEPS") && text.contains("many"), "{text}");
+}
