@@ -73,7 +73,7 @@ pub fn identity() -> Vec<u32> {
     commands
 }
 
-fn words(vertices: &[Vertex], has_normal: bool) -> Vec<u32> {
+pub fn words(vertices: &[Vertex], has_normal: bool) -> Vec<u32> {
     let vertices = vertices.iter();
     vertices
         .flat_map(|vertex| {

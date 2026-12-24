@@ -2,8 +2,8 @@ use crate::{
     bench::Bench,
     geometry::{Vertex, surface_triangles, transform_after_bones},
     model::{
-        DEPTH_CLAMP, Random, VERTEX_TYPE, assert_same, deep_bench, draw, draw_reference,
-        environment, float, identity,
+        DEPTH_CLAMP, Random, VERTEX_TYPE, VERTICES, assert_same, deep_bench, draw, draw_reference,
+        environment, float, identity, words,
     },
     software_gpu,
 };
@@ -153,7 +153,7 @@ fn a_surface_makes_its_texture_coordinates_and_its_color() {
                 [part(at % 7), part(at / 7), 0.0]
             });
             let words: Vec<u32> = points.flatten().map(f32::to_bits).collect();
-            bench.store(crate::model::VERTICES, &words);
+            bench.store(VERTICES, &words);
             bench.store(0x0803_0000, &(0..16).collect::<Vec<u32>>());
             let commands = [
                 &identity()[..],
@@ -200,6 +200,46 @@ fn a_part_of_a_surface_that_we_do_not_know_is_a_fault() {
                     Err(Fault::Unsupported { what: found, .. }) if found == what
                 );
                 assert!(is_correct, "{what}: {result:?}");
+            }
+        },
+    );
+}
+
+/// Each draw has different vertices, and some of them read the old colors.
+#[test]
+fn one_list_gives_the_same_pixels_as_many_lists() {
+    software_gpu::run(
+        "surfaces::one_list_gives_the_same_pixels_as_many_lists",
+        |device| {
+            for seed in 1..=24 {
+                let mut random = Random(seed);
+                let mut together = deep_bench(device);
+                let mut alone = deep_bench(device);
+                let mut list = identity();
+                alone.run(&list).unwrap();
+                for number in 0..4 {
+                    let points = (4 + random.below(4), 4 + random.below(4));
+                    let address = VERTICES + number * 0x1_0000;
+                    let net = words(&net(&mut random, points), false);
+                    together.store(address, &net);
+                    alone.store(address, &net);
+                    let draw = [
+                        0x2100_0000 | random.below(2), // blending
+                        0xDF00_0032,
+                        DIVISIONS | (random.below(4) + 1) << 8 | (random.below(4) + 1),
+                        0x1000_0000 | (address >> 24) << 16,
+                        0x0100_0000 | address & 0xFF_FFFF,
+                        [
+                            SPLINE | 0xF << 16 | points.1 << 8 | points.0,
+                            BEZIER | points.1 << 8 | points.0,
+                            crate::bench::TRIANGLES | 12,
+                        ][random.below(3) as usize],
+                    ];
+                    alone.run(&draw).unwrap();
+                    list.extend(draw);
+                }
+                together.run(&list).unwrap();
+                assert_same(&format!("seed {seed}"), &together, &alone, 0);
             }
         },
     );
