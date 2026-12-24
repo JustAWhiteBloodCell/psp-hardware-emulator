@@ -1,0 +1,22 @@
+# Memory map
+
+These are physical addresses. We did not measure them on our console.
+
+| Address | Size | Contents | Label |
+|---|---|---|---|
+| `0x00010000` | 16 KiB | Scratchpad | `documented` [1] |
+| `0x04000000` | 2 MiB | Graphics memory | `documented` [1] |
+| `0x08000000` | 32 MiB | Main RAM of the PSP-1000 | `documented` [1] |
+| `0x1FC00000` | 4 KiB | Boot ROM until the first CPU reset. After that, the shared RAM | `documented` [2] |
+| `0x1FD00000` | 4 KiB | Shared RAM until the first CPU reset. After that, nothing | `documented` [2] |
+
+The bus also has these rules:
+
+- A write to the boot ROM is a fault. The effect on a console is a `guess`. A test on a console can give the answer.
+- An access to a device register must be 32 bits wide. This is a `guess`. Correct it when a firmware uses a different width.
+- Main RAM starts with all bits 0. On a console, the contents are probably random. This is a `guess`.
+
+## Sources
+
+1. [PSPTEK](https://problemkaputt.de/psptek.htm), memory map
+2. moonlight, [custom IPL sample](https://forums.ps2dev.org/viewtopic.php?t=8850), 2007

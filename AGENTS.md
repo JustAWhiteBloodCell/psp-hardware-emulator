@@ -18,7 +18,7 @@ Make an accurate hardware emulator of the Sony PSP. It must start existing firmw
 
 ## Decisions
 
-- The emulator uses Rust. SDL does the rendering and the controller input. The UI toolkit is not decided. GPUI and iced are the candidates.
+- The emulator uses Rust. SDL3, through the Rust `sdl3` package, does the window, the rendering and the controller input. We do not use GPUI or iced. A small menu bar in the SDL window is sufficient.
 - Emulate hardware, not firmware behavior. Do not patch firmware or replace its functions. Do not add special code for one version.
 - The owner supplies firmware as updater `EBOOT.PBP` files.
 - Those files do not contain the boot ROM of the CPU, so the project makes its own version. A user can supply a real dump. Read [docs/hardware/boot.md](docs/hardware/boot.md) for the limits.
