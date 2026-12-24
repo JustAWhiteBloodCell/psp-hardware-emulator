@@ -194,3 +194,49 @@ fn a_test_that_always_passes_is_not_a_fault() {
         },
     );
 }
+
+#[test]
+fn a_list_can_draw_in_two_buffers() {
+    software_gpu::run("switches::a_list_can_draw_in_two_buffers", |device| {
+        let mut bench = Bench::new(device);
+        // The second buffer starts after the first one.
+        let second = TARGET + SIDE * SIDE * 4;
+        bench.store(second, &[OLD; 16]);
+        let commands = [
+            DRAW_AGAIN[0],
+            DRAW_AGAIN[1],
+            0x9C00_0000 | second & 0xFF_FFFF,
+        ];
+        bench.draw(&commands, RECTANGLES, &SQUARE).unwrap();
+        for at in [TARGET, second] {
+            let pixel =
+                |x: u32| u32::from_le_bytes(bench.memory.read(PhysAddr(at + x * 4)).unwrap());
+            assert_eq!([pixel(0), pixel(4)], [drawn(COLOR), OLD], "{at:#x}");
+        }
+    });
+}
+
+/// The end of the last line is after the end of the graphics memory, but nothing draws there.
+#[test]
+fn the_buffer_can_end_in_its_last_line() {
+    software_gpu::run("switches::the_buffer_can_end_in_its_last_line", |device| {
+        let mut bench = Bench::new(device);
+        // Two lines, and 4 pixels of the third one.
+        let start = 0x0420_0000 - (SIDE * 2 + 4) * 4;
+        bench.store(start, &[OLD; (SIDE * 2 + 4) as usize]);
+        let commands = [0x9C00_0000 | start & 0xFF_FFFF, scissor_end(3, 2)];
+        bench.draw(&commands, RECTANGLES, &SQUARE).unwrap();
+        let pixel = |x: u32, y: u32| {
+            let at = PhysAddr(start + (y * SIDE + x) * 4);
+            u32::from_le_bytes(bench.memory.read(at).unwrap())
+        };
+        assert_eq!(
+            [pixel(3, 0), pixel(4, 0), pixel(3, 2)],
+            [drawn(COLOR), OLD, drawn(COLOR)]
+        );
+
+        // The drawn part does not fit now.
+        let result = bench.draw(&[scissor_end(4, 2)], RECTANGLES, &SQUARE);
+        assert_eq!(result, Err(Fault::Unmapped(PhysAddr(start))));
+    });
+}

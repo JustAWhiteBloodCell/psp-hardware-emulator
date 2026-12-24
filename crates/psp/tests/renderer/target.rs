@@ -135,8 +135,8 @@ fn a_buffer_that_we_cannot_read_is_an_error() {
             };
             assert_eq!(read(no_stride, LINES), Some(Error::Gpu(size)));
 
-            // The last line ends 16 bytes after the end of the graphics memory.
-            let address = PhysAddr(0x0420_0000 - STRIDE * LINES * 4 + 16);
+            // The last line starts at the end of the graphics memory.
+            let address = PhysAddr(0x0420_0000 - STRIDE * (LINES - 1) * 4);
             let outside = ColorBuffer {
                 address,
                 ..buffer(format)
