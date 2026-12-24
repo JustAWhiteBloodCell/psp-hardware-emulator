@@ -6,3 +6,4 @@ mod shapes;
 mod software_gpu;
 mod switches;
 mod target;
+mod texture;

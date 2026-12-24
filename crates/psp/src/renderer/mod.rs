@@ -5,6 +5,7 @@ mod pipeline;
 mod shapes;
 mod switches;
 pub mod target;
+pub mod texture;
 
 pub use error::Error;
 
