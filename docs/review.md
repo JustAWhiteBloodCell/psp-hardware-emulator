@@ -32,7 +32,7 @@ Only the owner merges.
 4. **Hidden gaps.** Does the code log unknown behavior, or does it invent a value?
 5. **Special code.** Look for code that depends on a firmware version, address or hash.
 6. **Correct operation.** Examine limits, sizes, signs, sequence and interrupts.
-7. **Clear code.** Is each part small, with one job? Do the names explain it? Can a page in `docs/` replace a long comment?
+7. **Clear code.** Is each part small, with one job? Do the names explain it? Can a page in `docs/` replace a long comment? Does Rust code agree with [rust.md](rust.md)? Is each new `#[expect]` necessary?
 8. **Documents.** Does the hardware page agree with the code? Do the links from the code operate?
 9. **Language.** Is all text in STE?
 

@@ -13,7 +13,7 @@ Make an accurate hardware emulator of the Sony PSP. It must start existing firmw
 1. **Worktrees.** Each task has its own worktree. Do not work in the main folder. Rebase, and do not make merge commits. See [docs/worktrees.md](docs/worktrees.md).
 2. **Tests first.** Write the test and see it fail. Then write the code. Each bug gets a regression test. See [docs/testing.md](docs/testing.md).
 3. **ASD-STE100 only.** Write everything in Simplified Technical English. This includes chat replies, documents, comments, commits, reviews and UI text. There are no exceptions for short or informal messages. See [docs/language.md](docs/language.md).
-4. **Small, clear code.** Keep files, types and functions small. Let the code explain itself. See [docs/code.md](docs/code.md).
+4. **Small, clear code.** Keep files, types and functions small. Let the code explain itself. See [docs/code.md](docs/code.md), and [docs/rust.md](docs/rust.md) for Rust.
 5. **Documents with the code.** Put long explanations and hardware facts in `docs/`, and point to them from the code. We will publish a wiki from these files. See [docs/documents.md](docs/documents.md).
 
 ## Decisions
@@ -68,6 +68,7 @@ Give each register, timing or unusual behavior one of these labels. Put the fact
 | `docs/testing.md` | Test-driven development, test tiers and the firmware suite |
 | `docs/language.md` | The rules for ASD-STE100 |
 | `docs/code.md` | How we write code |
+| `docs/rust.md` | The rules for Rust, and which tool enforces each one |
 | `docs/documents.md` | How we write pages for the wiki |
 | `docs/review.md` | How we review changes |
 | `docs/targets.md` | The firmware versions that we test |

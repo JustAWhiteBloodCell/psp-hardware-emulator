@@ -10,8 +10,9 @@ bootrom/test.sh
 PATH=$PATH:$HOME/.cargo/bin
 if git ls-files --error-unmatch Cargo.toml >/dev/null 2>&1; then
     cargo fmt --all --check
-    cargo clippy --all-targets -- -D warnings
-    cargo test
+    cargo clippy --locked --workspace --all-targets -- -D warnings
+    RUSTDOCFLAGS="-D warnings" cargo doc --locked --workspace --no-deps --document-private-items --quiet
+    cargo test --locked --workspace
 else
     echo "rust: skipped, no committed workspace yet"
 fi

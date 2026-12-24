@@ -1,5 +1,14 @@
 //! The PSP hardware. See docs/design.md.
 
+#![warn(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::unreachable,
+    clippy::print_stdout,
+    clippy::print_stderr
+)]
+
 pub mod address;
 pub mod bus;
 pub mod clock;

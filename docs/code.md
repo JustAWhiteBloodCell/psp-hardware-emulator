@@ -1,6 +1,6 @@
 # Code
 
-Write code that a new reader understands without help.
+Write code that a new reader understands without help. Rust has more rules in [rust.md](rust.md).
 
 ## Small parts
 
