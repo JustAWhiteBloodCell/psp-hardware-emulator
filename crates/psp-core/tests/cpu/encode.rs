@@ -31,3 +31,27 @@ pub fn compare_zero(code: u32, rs: u32, offset: i16) -> u32 {
 pub fn special3(function: u32, rt: u32, rs: u32, rd: u32, shift: u32) -> u32 {
     0x1F << 26 | special(function, rd, rs, rt, shift)
 }
+
+pub const SYSCALL: u32 = 0x0C;
+pub const ERET: u32 = 0x4200_0018;
+pub const HALT: u32 = 0x7000_0000;
+
+/// Copies from a COP0 register to `rt`.
+pub fn mfc0(rt: u32, register: u32) -> u32 {
+    0x4000_0000 | rt << 16 | register << 11
+}
+
+/// Copies from `rt` to a COP0 register.
+pub fn mtc0(rt: u32, register: u32) -> u32 {
+    0x4080_0000 | rt << 16 | register << 11
+}
+
+/// Reads the interrupt switch.
+pub fn mfic(rt: u32) -> u32 {
+    0x7000_0024 | rt << 16
+}
+
+/// Writes the interrupt switch.
+pub fn mtic(rt: u32) -> u32 {
+    0x7000_0026 | rt << 16
+}

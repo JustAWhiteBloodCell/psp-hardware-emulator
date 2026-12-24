@@ -74,6 +74,9 @@ impl Cpu {
         self.registers.set(number, value);
     }
 
+    /// The signal from the interrupt controller. It stays until the next call.
+    pub fn set_interrupt(&mut self, _is_active: bool) {}
+
     /// Runs one instruction.
     pub fn step(&mut self, bus: &mut Bus) -> Result<(), Stop> {
         match self.run_instruction(bus) {

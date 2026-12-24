@@ -26,6 +26,11 @@ pub enum Exception {
     AddressLoad(VirtAddr),
     AddressStore(VirtAddr),
     Overflow,
+    Syscall,
+    Breakpoint,
+    /// An instruction for a coprocessor that is off.
+    Coprocessor(u32),
+    Interrupt,
 }
 
 /// The reason why an instruction did not complete.

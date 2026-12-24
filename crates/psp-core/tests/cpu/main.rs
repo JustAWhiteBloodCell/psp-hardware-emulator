@@ -3,8 +3,11 @@
 mod arithmetic;
 mod bits;
 mod branches;
+mod cop0;
 mod delay_slots;
 mod encode;
+mod exceptions;
+mod interrupts;
 mod loads;
 mod machine;
 mod multiply;
