@@ -1,5 +1,6 @@
-use psp_core::{debug_uart::DebugUart, device::Device, fault::Fault, memory::Memory};
+use psp_core::{device::Device, fault::Fault, memory::Memory, uart::Uart};
 
+const NAME: &str = "test UART";
 const DATA: u32 = 0x00;
 const STATUS: u32 = 0x18;
 const LINE_CONTROL: u32 = 0x2C;
@@ -8,11 +9,11 @@ const INTERRUPT_ENABLE: u32 = 0x38;
 const INTERRUPT_CLEAR: u32 = 0x44;
 const ON: u32 = 0x301;
 
-struct Board(DebugUart, Memory);
+struct Board(Uart, Memory);
 
 impl Board {
     fn new() -> Self {
-        Self(DebugUart::default(), Memory::new([0; 0x1000]))
+        Self(Uart::new(NAME), Memory::new([0; 0x1000]))
     }
 
     fn write(&mut self, offset: u32, value: u32) -> Result<(), Fault> {
@@ -22,7 +23,7 @@ impl Board {
 
 fn unsupported(what: &'static str, value: u32) -> Fault {
     Fault::Unsupported {
-        device: "debug UART",
+        device: NAME,
         what,
         value,
     }
@@ -89,7 +90,7 @@ fn received_data_and_interrupts_are_faults() {
 fn an_unknown_register_is_a_fault() {
     let mut board = Board::new();
     let fault = Fault::Register {
-        device: "debug UART",
+        device: NAME,
         offset: 0x48,
     };
     assert_eq!(board.0.read(0x48), Err(fault));

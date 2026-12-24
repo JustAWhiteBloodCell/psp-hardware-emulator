@@ -24,7 +24,7 @@ The 1.50 IPL selects 9600 bits each second. It writes `0x9C` and `0x30` to the d
 
 ## Emulation
 
-The module is `crates/psp-core/src/debug_uart.rs`.
+The module is `crates/psp-core/src/uart.rs`.
 
 - Each byte goes out immediately. The speed has no effect.
 - The machine collects the text, and the program shows it after the run.

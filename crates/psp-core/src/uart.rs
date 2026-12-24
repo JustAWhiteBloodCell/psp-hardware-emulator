@@ -1,8 +1,7 @@
-//! The serial port for debug text. See docs/hardware/uart.md.
+//! A serial port. See docs/hardware/uart.md.
 
 use crate::{device::Device, fault::Fault, memory::Memory};
 
-const DEVICE: &str = "debug UART";
 const DATA: u32 = 0x00;
 const STATUS: u32 = 0x18;
 const DIVISOR: u32 = 0x24;
@@ -18,9 +17,10 @@ const TRANSMIT_EMPTY: u32 = 1 << 7;
 /// Bit 0 is the UART, and bit 8 is its transmitter.
 const TRANSMITTER_ON: u32 = 1 << 8 | 1;
 
-/// The text goes out immediately, and no data comes in.
-#[derive(Default)]
-pub struct DebugUart {
+/// The bytes go out immediately, and no data comes in.
+pub struct Uart {
+    /// The name in a fault.
+    name: &'static str,
     output: Vec<u8>,
     divisor: u32,
     divisor_fraction: u32,
@@ -29,7 +29,19 @@ pub struct DebugUart {
     queue_levels: u32,
 }
 
-impl DebugUart {
+impl Uart {
+    pub fn new(name: &'static str) -> Self {
+        Self {
+            name,
+            output: Vec::new(),
+            divisor: 0,
+            divisor_fraction: 0,
+            line_control: 0,
+            control: 0,
+            queue_levels: 0,
+        }
+    }
+
     /// The bytes that the program sent after the last call.
     pub fn take_output(&mut self) -> Vec<u8> {
         std::mem::take(&mut self.output)
@@ -38,18 +50,33 @@ impl DebugUart {
     fn send(&mut self, value: u32) -> Result<(), Fault> {
         if self.control & TRANSMITTER_ON != TRANSMITTER_ON {
             let what = "a write while the control value is";
-            return Err(unsupported(what, self.control));
+            return Err(self.unsupported(what, self.control));
         }
         self.output.push(value as u8);
         Ok(())
     }
+
+    fn unknown_register(&self, offset: u32) -> Fault {
+        Fault::Register {
+            device: self.name,
+            offset,
+        }
+    }
+
+    fn unsupported(&self, what: &'static str, value: u32) -> Fault {
+        Fault::Unsupported {
+            device: self.name,
+            what,
+            value,
+        }
+    }
 }
 
-impl Device for DebugUart {
+impl Device for Uart {
     fn read(&mut self, offset: u32) -> Result<u32, Fault> {
         const EMPTY: u32 = TRANSMIT_EMPTY | RECEIVE_EMPTY;
         match offset {
-            DATA => Err(unsupported("a read of the empty queue, status", EMPTY)),
+            DATA => Err(self.unsupported("a read of the empty queue, status", EMPTY)),
             STATUS => Ok(EMPTY),
             DIVISOR => Ok(self.divisor),
             DIVISOR_FRACTION => Ok(self.divisor_fraction),
@@ -58,7 +85,7 @@ impl Device for DebugUart {
             QUEUE_LEVELS => Ok(self.queue_levels),
             // We refuse all other values of the enable register, so nothing is active.
             INTERRUPT_ENABLE | INTERRUPT_CLEAR => Ok(0),
-            _ => Err(unknown_register(offset)),
+            _ => Err(self.unknown_register(offset)),
         }
     }
 
@@ -71,25 +98,10 @@ impl Device for DebugUart {
             CONTROL => self.control = value,
             QUEUE_LEVELS => self.queue_levels = value,
             INTERRUPT_ENABLE if value == 0 => {}
-            INTERRUPT_ENABLE => return Err(unsupported("the interrupt enable value", value)),
+            INTERRUPT_ENABLE => return Err(self.unsupported("the interrupt enable value", value)),
             INTERRUPT_CLEAR => {}
-            _ => return Err(unknown_register(offset)),
+            _ => return Err(self.unknown_register(offset)),
         }
         Ok(())
-    }
-}
-
-fn unknown_register(offset: u32) -> Fault {
-    Fault::Register {
-        device: DEVICE,
-        offset,
-    }
-}
-
-fn unsupported(what: &'static str, value: u32) -> Fault {
-    Fault::Unsupported {
-        device: DEVICE,
-        what,
-        value,
     }
 }

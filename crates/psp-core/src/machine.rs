@@ -8,7 +8,6 @@ use crate::{
     clock_generator::ClockGenerator,
     color_conversion::ColorConversion,
     cpu::{Cpu, Stop},
-    debug_uart::DebugUart,
     display_timer::DisplayTimer,
     fault::Fault,
     gpio::Gpio,
@@ -27,6 +26,7 @@ use crate::{
     syscon::{self, Syscon},
     system_registers::SystemRegisters,
     system_timers::SystemTimers,
+    uart::Uart,
 };
 use std::{cell::RefCell, rc::Rc};
 
@@ -51,7 +51,7 @@ pub struct Machine {
     system_registers: Rc<RefCell<SystemRegisters>>,
     interrupt_controller: Rc<RefCell<InterruptController>>,
     scanout: Rc<RefCell<Scanout>>,
-    debug_uart: Rc<RefCell<DebugUart>>,
+    debug_uart: Rc<RefCell<Uart>>,
 }
 
 impl Machine {
@@ -62,7 +62,7 @@ impl Machine {
             system_registers: shared(SystemRegisters::new(CHIP_VERSION)),
             interrupt_controller: shared(InterruptController::default()),
             scanout: shared(Scanout::default()),
-            debug_uart: shared(DebugUart::default()),
+            debug_uart: shared(Uart::new("debug UART")),
         };
         machine.attach_devices(keys);
         nand::attach(nand, &mut machine.bus);
