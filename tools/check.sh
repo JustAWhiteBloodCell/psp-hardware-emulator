@@ -1,0 +1,15 @@
+#!/bin/sh
+# Everything a change must pass. Never runs the firmware suite.
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+tools/guard.sh
+tools/test_tools.sh
+if git ls-files --error-unmatch Cargo.toml >/dev/null 2>&1; then
+    cargo fmt --all --check
+    cargo clippy --all-targets -- -D warnings
+    cargo test
+else
+    echo "rust: skipped, no committed workspace yet"
+fi
+echo "firmware suite: not run (opt-in, see docs/testing.md)"
+echo "check: ok"

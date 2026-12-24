@@ -1,0 +1,33 @@
+#!/bin/sh
+# Refuse firmware, dumps and key files in git. Checks the index, so it sees
+# exactly what a commit would contain, including files forced past .gitignore.
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+list=$(mktemp)
+trap 'rm -f "$list"' EXIT
+git -c core.quotePath=false ls-files --cached >"$list"
+
+bad=0
+refuse() { echo "guard: $1: $2" >&2; bad=1; }
+
+while IFS= read -r f; do
+    lower=$(printf %s "$f" | tr '[:upper:]' '[:lower:]')
+    case $lower in
+        firmware/readme.md) ;;
+        firmware/*) refuse "$f" "firmware/ is for local files only"; continue ;;
+        *.pbp | *.prx | *.psar) refuse "$f" "firmware file type"; continue ;;
+        */keys.txt | keys.txt) refuse "$f" "key file"; continue ;;
+    esac
+    # NUL, ~ and P are kept by name: PBP "\0PBP", modules "~PSP", archives "PSAR".
+    magic=$(git cat-file blob ":$f" 2>/dev/null | od -An -tx1 -N4 | tr -d ' \n')
+    case $magic in
+        00504250) refuse "$f" "PBP package" ;;
+        7e505350) refuse "$f" "encrypted PSP module" ;;
+        50534152) refuse "$f" "PSAR archive" ;;
+    esac
+    size=$(git cat-file -s ":$f" 2>/dev/null || echo 0)
+    [ "$size" -le 4194304 ] || refuse "$f" "over 4 MiB, possible dump"
+done <"$list"
+
+[ "$bad" -eq 0 ] && echo "guard: ok"
+exit "$bad"

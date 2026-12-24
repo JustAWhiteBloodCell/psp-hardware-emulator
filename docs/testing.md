@@ -1,0 +1,78 @@
+# Tests
+
+## Test-driven development
+
+Use this cycle for each change of behavior:
+
+1. **Red.** Write one small test. Run it. Make sure that it fails, and that it fails for the correct reason.
+2. **Commit** the test alone, with the failure in the commit message.
+3. **Green.** Write the minimum code that makes the test pass. Commit it.
+4. **Refactor.** Improve the code while all tests pass. Commit this separately.
+
+A test that fails because the code does not compile is not red. Add an empty function first, and then run the test.
+
+Get the expected value before you write the code. Take it from a source or from a console. Do not copy it from the output of the emulator.
+
+Documents and spikes do not need a test first. All other changes do.
+
+A test commit fails by design. To find a bad change, use `git bisect --first-parent`. It examines merges only.
+
+## Regression tests for bugs
+
+Each bug gets a test before it gets a fix.
+
+1. Reproduce the bug.
+2. Make the smallest test that shows it, in the lowest tier that can. If firmware found the bug, make a tier 1 or tier 2 test that does not need firmware.
+3. Make sure that the test fails without the fix.
+4. Correct the bug. Make sure that the test passes.
+5. Give the test a name that tells what went wrong. Add the issue link in a comment.
+
+Keep regression tests permanently. If new evidence shows that a test is wrong, change it in a separate commit. Give the evidence.
+
+## Tiers
+
+| Tier | What it examines | What it needs | When it runs |
+|---|---|---|---|
+| 0 Hygiene | Files in git and scripts | Nothing | Each change |
+| 1 Unit | One instruction or device | Nothing | Each change |
+| 2 Guest | Our small PSP programs, from the reset vector | Nothing. The built programs are in git | Each change |
+| 3 Firmware | Real firmware gets to known milestones | Your files in `firmware/` | Only when a person starts it |
+| 4 Console | The same guest programs on a real PSP | A PSP-1001 | Manually, to answer a hardware question |
+
+Tiers 0, 1 and 2 must pass on a new clone. Only tier 0 and the firmware inventory exist now. The other tiers are the design for the Rust phase.
+
+## Tier 2: guest programs
+
+- We write these programs and build them with pspdev. The source is adjacent to the binary.
+- They use invented keys. Thus we can test the full path from the boot ROM to the IPL without Sony keys.
+- They report through the serial port. Each check has one line. The last line is `PASS` or `FAIL`.
+- Write them so that they can also run on a console. The console output can make a fact `verified`.
+
+## Tier 3: firmware suite
+
+The default test run does not include this suite. [targets.md](targets.md) lists the versions that it uses.
+
+- **A skip is not a pass.** If a file is missing, the suite reports `SKIP` and the reason. If no test ran, the suite gives an error.
+- **Milestones.** The suite records the last milestone for each version:
+  1. The updater is parsed.
+  2. The updater is unpacked.
+  3. The NAND image is built.
+  4. The IPL starts.
+  5. The second stage of the IPL starts.
+  6. The kernel starts.
+  7. The first frame shows.
+  8. The home menu operates.
+- **No steps back.** The last milestone for each version is in git. If a version stops before it, the suite fails. If a version gets further, increase the milestone.
+- **Identify files by SHA-256.** Do not trust the version in the file. Our 3.80 updater says `9.99`, and our 1.00 updater gives no version.
+- **Repeatable.** Each run uses a fixed number of cycles, a fixed clock and a fixed random seed. The results give the emulator commit and the SHA-256 of the updater. They also tell if the boot ROM is real or recreated.
+- **Safe to share.** The results contain hashes, addresses and register names. They do not contain firmware bytes or data that identifies a console.
+
+Exit codes: `0` is a pass, `1` is a failure and `2` means that no test ran.
+
+## Commands
+
+| Command | Function |
+|---|---|
+| `tools/check.sh` | Runs tier 0. It also runs the Rust checks when the workspace is in git |
+| `python3 -I tools/fw_inventory.py` | Lists the files that the suite can use |
+| `git config core.hooksPath .githooks` | Starts the commit hooks. Do this one time for each clone |

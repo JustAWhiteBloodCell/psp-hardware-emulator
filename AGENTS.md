@@ -1,0 +1,75 @@
+# AGENTS.md
+
+These rules are for each person and each agent that works in this repo. This file is the only source for steering. If a tool must have its own file, make that file refer to this one.
+
+## Goal
+
+Make an accurate hardware emulator of the Sony PSP. It must start existing firmware with no changes to that firmware. The first target is the PSP-1001 with firmware 1.00. The next versions are 1.50, 2.71, 3.52, 5.50 and 6.61. See [docs/targets.md](docs/targets.md).
+
+**Phase: setup.** Do not write Rust until the owner tells you to. Change this line when the phase changes.
+
+## The five habits
+
+1. **Worktrees.** Each task has its own worktree. Do not work in the main folder. See [docs/worktrees.md](docs/worktrees.md).
+2. **Tests first.** Write the test and see it fail. Then write the code. Each bug gets a regression test. See [docs/testing.md](docs/testing.md).
+3. **ASD-STE100 only.** Write everything in Simplified Technical English. This includes chat replies, documents, comments, commits, reviews and UI text. There are no exceptions for short or informal messages. See [docs/language.md](docs/language.md).
+4. **Small, clear code.** Keep files, types and functions small. Let the code explain itself. See [docs/code.md](docs/code.md).
+5. **Documents with the code.** Put long explanations and hardware facts in `docs/`, and point to them from the code. We will publish a wiki from these files. See [docs/documents.md](docs/documents.md).
+
+## Decisions
+
+- The emulator uses Rust. SDL does the rendering and the controller input. The UI toolkit is not decided. GPUI and iced are the candidates.
+- Emulate hardware, not firmware behavior. Do not patch firmware or replace its functions. Do not add special code for one version.
+- The owner supplies firmware as updater `EBOOT.PBP` files.
+- Those files do not contain the boot ROM of the CPU, so the project makes its own version. A user can supply a real dump. Read [docs/hardware/boot.md](docs/hardware/boot.md) for the limits.
+- You can emulate syscon, and other chips that have a CPU, at the protocol level. Write this on the page of that chip.
+
+## Do not commit
+
+- Sony code or data. Examples are updaters, NAND dumps, boot ROM dumps and decrypted modules.
+- Cryptographic keys, in code, tests or documents. This includes KIRK keys. Users supply keys in `firmware/keys.txt`.
+- Data that identifies one console. Examples are IDStorage, the MAC address and the fuse ID.
+
+`tools/guard.sh` finds the usual errors. It does not find all of them.
+
+## Hardware facts must have evidence
+
+Give each register, timing or unusual behavior one of these labels. Put the fact and its label in `docs/hardware/`. The code points to that page.
+
+| Label | Meaning |
+|---|---|
+| `verified` | We measured it on a real console. Give the model and the test. |
+| `documented` | A source gives this fact. Add a link. |
+| `inferred` | We concluded it from firmware or driver code. Name that code. |
+| `guess` | There is no evidence. Write which test can give the answer. |
+
+- Make unknown behavior visible. Log it or stop when the guest uses a register or instruction that we do not emulate. Do not return an invented value silently.
+- When sources disagree, record the two values. A real console gives the correct answer.
+
+## Other projects
+
+- uOFW, PPSSPP and similar projects are references for facts. Do not copy or translate their code. First examine the license and ask the owner.
+- Do not write "clean-room" if the author read a different implementation. Write "recreated".
+
+## Work rules
+
+- Run `tools/check.sh` before you say that a change is complete. Report the real output.
+- Put one subject in each change. Do not mix refactoring with a change of behavior.
+- Write what you did not test. "I did not run the firmware suite" is a good sentence.
+- Ask the owner before you add a dependency, install software, commit, push or do more than the task.
+- Do not weaken, skip or delete a test to make a change pass.
+
+## Map
+
+| Path | Contents |
+|---|---|
+| `docs/worktrees.md` | How we divide and merge work |
+| `docs/testing.md` | Test-driven development, test tiers and the firmware suite |
+| `docs/language.md` | The rules for ASD-STE100 |
+| `docs/code.md` | How we write code |
+| `docs/documents.md` | How we write pages for the wiki |
+| `docs/review.md` | How we review changes |
+| `docs/targets.md` | The firmware versions that we test |
+| `docs/hardware/` | Hardware facts with evidence labels |
+| `firmware/` | Your firmware files. Git ignores them |
+| `tools/` | Checks and scripts |

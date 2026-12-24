@@ -1,0 +1,8 @@
+/target
+/firmware/*
+!/firmware/README.md
+*.elf
+*.o
+# Never commit console dumps or Sony files.
+*.PBP
+*.pbp

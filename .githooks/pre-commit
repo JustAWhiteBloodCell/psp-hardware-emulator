@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+top=$(git rev-parse --show-toplevel)
+if [ "$(git symbolic-ref -q --short HEAD || true)" = main ] &&
+    [ ! -e "$(git rev-parse --git-path MERGE_HEAD)" ]; then
+    echo "hook: do not commit on main. Use tools/wt.sh new <type>/<name>" >&2
+    exit 1
+fi
+exec "$top/tools/guard.sh"

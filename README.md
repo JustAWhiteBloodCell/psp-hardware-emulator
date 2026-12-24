@@ -1,1 +1,17 @@
 # psp-hardware-emulator
+
+This project emulates the hardware of the Sony PSP. Its goal is to start existing firmware with no changes. The first target is a PSP-1001 with firmware 1.00.
+
+The project is in the setup phase. There is no emulator to run yet.
+
+- [AGENTS.md](AGENTS.md): the goal, the decisions and the work rules
+- [docs/targets.md](docs/targets.md): the firmware versions that we test
+- [docs/worktrees.md](docs/worktrees.md): how we divide and merge work
+- [docs/testing.md](docs/testing.md): test-driven development and the firmware suite
+- [docs/code.md](docs/code.md): how we write code
+- [docs/documents.md](docs/documents.md): how we write pages for the wiki
+- [docs/review.md](docs/review.md): how we review changes
+- [docs/language.md](docs/language.md): how we write
+- [docs/hardware/boot.md](docs/hardware/boot.md): the boot sequence and its limits
+
+This repo contains no firmware and no keys. You supply your own files. See [firmware/README.md](firmware/README.md).

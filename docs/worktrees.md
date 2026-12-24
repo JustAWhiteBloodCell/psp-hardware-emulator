@@ -1,0 +1,48 @@
+# Worktrees
+
+One task has one branch, one worktree and one author. An author is a person or an agent session. Thus two authors never change the same folder.
+
+## Layout
+
+| Folder | Use |
+|---|---|
+| `psp-hardware-emulator/` | Stays on `main`. Nobody edits files here. Your firmware files are here |
+| `psp-hardware-emulator.worktrees/fix-nand-ecc/` | The worktree for the branch `fix/nand-ecc` |
+| `psp-hardware-emulator.worktrees/review-fix-nand-ecc/` | A review worktree. It has no branch, so a reviewer cannot commit to the work by accident |
+
+The worktrees are adjacent to the repo, not in it. Thus search tools and Cargo do not find a second copy of the code.
+
+## Branch names
+
+Use `<type>/<name>` in lowercase, with hyphens.
+
+| Type | Use |
+|---|---|
+| `feat` | New behavior |
+| `fix` | A bug. It must have a regression test |
+| `docs` | Documents only |
+| `tool` | Scripts, checks and hooks |
+| `spike` | An experiment. It answers a question and we never merge it |
+
+## Procedure
+
+1. Make the worktree: `tools/wt.sh new fix/nand-ecc`.
+2. Go to the new folder and do the task there. Use tests first.
+3. Run `tools/check.sh`.
+4. Ask for a review. The reviewer runs `tools/wt.sh review fix/nand-ecc`.
+5. The owner merges the branch into `main` with a merge commit.
+6. Remove the worktrees: `tools/wt.sh done fix/nand-ecc`, then `tools/wt.sh done review-fix-nand-ecc`.
+
+`tools/wt.sh list` shows all worktrees.
+
+The `done` command stops if the work is not committed or not merged. It also stops if the worktree contains local firmware files.
+
+## Rules
+
+- **Parallel work.** Two tasks can run at the same time if they change different files. If they must change the same file, do them in sequence.
+- **Shared contracts first.** If two tasks use a new interface, merge a small change with that interface first.
+- **Update often.** When `main` changes, merge `main` into your branch before the review.
+- **Use merge commits, not squash.** A squash removes the proof that the test came first.
+- **Shared firmware.** All worktrees read `firmware/` from the main folder. Do not copy firmware into a worktree. Set `PSP_FIRMWARE_DIR` to use a different folder.
+- **Disk space.** Each worktree has its own build folder. Remove a worktree when its task is complete.
+- **Spikes.** Write the answer in a document or an issue. Then ask the owner before you delete the branch.
