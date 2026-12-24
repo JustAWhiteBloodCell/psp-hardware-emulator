@@ -1,6 +1,6 @@
 //! Runs the machine and shows what it did.
 
-use crate::{boot, graphics, ppm, window::Window};
+use crate::{boot, graphics, ppm, series::Series, window::Window};
 use psp_core::{
     machine::Machine,
     screen::{HEIGHT, WIDTH},
@@ -9,6 +9,7 @@ use std::{
     error::Error,
     fs,
     io::{self, Write},
+    num::NonZeroU64,
     ops::ControlFlow,
     process::ExitCode,
 };
@@ -23,6 +24,8 @@ pub struct Request<'a> {
     files: [&'a str; 3],
     steps: u64,
     picture: Option<&'a str>,
+    /// The folder and the number of frames for each picture.
+    pictures: Option<(&'a str, NonZeroU64)>,
     has_window: bool,
 }
 
@@ -36,6 +39,7 @@ impl<'a> Request<'a> {
             files,
             steps,
             picture: None,
+            pictures: None,
             has_window: false,
         };
         let mut options = options.iter();
@@ -44,6 +48,15 @@ impl<'a> Request<'a> {
                 "--picture" => {
                     let file = options.next().ok_or("--picture needs a file")?;
                     request.picture = Some(file);
+                }
+                "--pictures" => {
+                    let (Some(folder), Some(frames)) = (options.next(), options.next()) else {
+                        return Err("--pictures needs a folder and a number of frames".into());
+                    };
+                    let interval = frames
+                        .parse()
+                        .map_err(|error| format!("FRAMES is {frames}: {error}"))?;
+                    request.pictures = Some((folder, interval));
                 }
                 "--window" => request.has_window = true,
                 _ => return Err(format!("unknown option of --boot: {option}").into()),
@@ -56,22 +69,22 @@ impl<'a> Request<'a> {
     pub fn run(&self) -> Result<ExitCode> {
         let mut machine = boot::load(self.files, graphics::engine())?;
         let mut window = self.has_window.then(Window::open).transpose()?;
-        let result =
-            boot::run(
-                &mut machine,
-                self.steps,
-                STEPS_PER_FRAME,
-                |machine| match &mut window {
-                    Some(window) => {
-                        let flow = window.show(machine.picture()?.as_deref())?;
-                        machine.set_buttons(window.take_buttons());
-                        machine.set_stick(window.stick());
-                        Ok(flow)
-                    }
-                    None => Ok(ControlFlow::Continue(())),
-                },
-            );
+        let mut series = self
+            .pictures
+            .map(|(folder, interval)| Series::new(folder.into(), interval));
+        let result = boot::run(&mut machine, self.steps, STEPS_PER_FRAME, |machine| {
+            if let Some(series) = &mut series {
+                series.end_frame(|| Ok(machine.picture()?))?;
+            }
+            match &mut window {
+                Some(window) => show_frame(machine, window),
+                None => Ok(ControlFlow::Continue(())),
+            }
+        });
         let code = self.report(&mut machine, result)?;
+        if let Some(series) = &series {
+            println!("{series}");
+        }
         if let Some(window) = &mut window {
             window.hold(machine.picture()?.as_deref())?;
         }
@@ -96,6 +109,13 @@ impl<'a> Request<'a> {
         }
         Ok(code)
     }
+}
+
+fn show_frame(machine: &mut Machine, window: &mut Window) -> Result<ControlFlow<()>> {
+    let flow = window.show(machine.picture()?.as_deref())?;
+    machine.set_buttons(window.take_buttons());
+    machine.set_stick(window.stick());
+    Ok(flow)
 }
 
 /// The text helps most after a stop, so show it before the reason.

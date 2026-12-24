@@ -7,5 +7,6 @@ pub mod pace;
 pub mod ppm;
 pub mod renderer;
 pub mod run;
+pub mod series;
 pub mod test_picture;
 pub mod window;

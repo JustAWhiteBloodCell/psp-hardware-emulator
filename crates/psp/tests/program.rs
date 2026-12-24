@@ -195,6 +195,38 @@ fn boot_tells_that_the_scanout_is_off() {
     assert_eq!(picture, None);
 }
 
+/// The run is shorter than one frame, and its end is the end of the frame.
+#[test]
+fn boot_writes_a_series_of_pictures() {
+    let name = format!("psp-series-program-{}", std::process::id());
+    let folder = env::temp_dir().join(name);
+    let options = ["--pictures", folder.to_str().unwrap(), "1"];
+    let first = boot_with("series", &RED_PIXEL, "20", &options);
+    let second = boot_with("series-again", &RED_PIXEL, "20", &options);
+    let picture = fs::read(folder.join("frame-00000001.ppm"));
+    if folder.exists() {
+        fs::remove_dir_all(&folder).unwrap();
+    }
+    let text = String::from_utf8(first.stdout).unwrap();
+    assert!(first.status.success(), "{text}");
+    assert!(text.contains("frames: 1, pictures saved: 1"), "{text}");
+    let picture = picture.unwrap();
+    let pixels = picture.strip_prefix(b"P6\n480 272\n255\n").unwrap();
+    assert_eq!(pixels[..6], [0xFF, 0, 0, 0, 0, 0]);
+    let error = String::from_utf8(second.stderr).unwrap();
+    assert!(!second.status.success(), "the file exists");
+    assert!(error.contains("frame-00000001.ppm"), "{error}");
+}
+
+#[test]
+fn boot_names_an_interval_that_is_not_correct() {
+    let options = ["--pictures", "no-folder", "0"];
+    let output = boot_with("interval", &[0x1000_FFFF, 0], "1", &options);
+    let text = String::from_utf8(output.stderr).unwrap();
+    assert!(!output.status.success());
+    assert!(text.contains("FRAMES is 0"), "{text}");
+}
+
 #[test]
 fn boot_names_an_option_that_it_does_not_know() {
     let output = boot_with("option", &[0x1000_FFFF, 0], "1", &["--film"]);
