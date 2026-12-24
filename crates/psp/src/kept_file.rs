@@ -1,13 +1,9 @@
 //! A file that keeps data of the console for the next run: a magic value, a version, the
 //! data and a hash. See docs/formats/nand-changes.md
 
+use crate::output;
 use psp_core::crypto::sha1::sha1;
-use std::{
-    error::Error,
-    fs::{self, File},
-    io::{ErrorKind, Write},
-    path::{Path, PathBuf},
-};
+use std::{error::Error, fs, io::ErrorKind, path::PathBuf};
 
 pub type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
@@ -36,7 +32,7 @@ impl KeptFile {
         let data = match fs::read(&path) {
             Ok(bytes) => format.data(&bytes).and_then(decode).map(Some),
             Err(error) if error.kind() == ErrorKind::NotFound => {
-                examine_folder(&path).map(|()| None)
+                output::examine_folder(&path).map(|()| None)
             }
             Err(error) => Err(error.into()),
         };
@@ -44,14 +40,8 @@ impl KeptFile {
         Ok((Self { path, format }, data))
     }
 
-    /// Replaces the file only after the new one is complete.
     pub fn save(&self, data: &[u8]) -> Result<()> {
-        let mut name = self.path.clone().into_os_string();
-        name.push(".new");
-        let new = PathBuf::from(name);
-        write(&new, &self.format.encode(data))
-            .and_then(|()| fs::rename(&new, &self.path))
-            .map_err(|error| format!("{}: {error}", new.display()).into())
+        output::replace(&self.path, &self.format.encode(data))
     }
 }
 
@@ -79,22 +69,6 @@ pub fn take<const N: usize>(data: &mut &[u8]) -> Option<[u8; N]> {
     let (first, rest) = data.split_first_chunk()?;
     *data = rest;
     Some(*first)
-}
-
-fn write(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    let mut file = File::create(path)?;
-    file.write_all(bytes)?;
-    file.sync_all()
-}
-
-/// The run writes the file at its end, so an absent folder must be an error at the start.
-fn examine_folder(path: &Path) -> Result<()> {
-    let folder = path.parent().unwrap_or(Path::new(""));
-    if folder == Path::new("") || folder.is_dir() {
-        Ok(())
-    } else {
-        Err("the folder does not exist".into())
-    }
 }
 
 /// The bytes between the magic value and the hash, if both are correct.
