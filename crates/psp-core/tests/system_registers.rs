@@ -1,6 +1,6 @@
 use psp_core::{
     device::Device, fault::Fault, memory::Memory, processor::Processor,
-    system_registers::SystemRegisters,
+    system_registers::SystemRegisters, warning::Warning,
 };
 
 const DEVICE: &str = "system registers";
@@ -104,6 +104,23 @@ fn a_frequency_change_is_complete_immediately() {
     let mut chip = Chip::new();
     chip.write(0x68, 0x83).unwrap();
     assert_eq!(chip.registers.read(0x68), Ok(3));
+}
+
+/// The CPU of the emulator always has 222 MHz, which is index 3.
+#[test]
+fn the_pll_agrees_with_the_constant_cpu_clock() {
+    let mut chip = Chip::new();
+    assert_eq!(chip.registers.read(0x68), Ok(3));
+    chip.write(0x68, 0x83).unwrap();
+    assert_eq!(chip.registers.warnings(), []);
+    chip.write(0x68, 0x85).unwrap();
+    let warning = Warning {
+        device: DEVICE,
+        what: "the emulator keeps 222 MHz for the PLL index",
+        value: 5,
+        count: 1,
+    };
+    assert_eq!(chip.registers.warnings(), [warning]);
 }
 
 #[test]

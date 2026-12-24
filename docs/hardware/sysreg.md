@@ -300,11 +300,12 @@ The module is `crates/psp-core/src/system_registers.rs`.
 - A write to a bit that has no function on this page is a fault. An unknown register is also a fault.
 - The CPU reset is a request that the machine reads. Bit 1 then reads as 0. This is a `guess`.
 - A change of the PLL ends immediately, and bit 7 then reads as 0. This is a `guess`.
+- The PLL index is 3 after power-on, which is 222 MHz. This is a `guess`. It agrees with the CPU of the emulator, which always has 222 MHz. Each other index gives a warning, and does not change the speed.
 - There are no NMIs. `0x1C100000` reads as 0, and a write to `0x1C100004` has no effect. The NMI control registers are faults.
 - `0x1C100044` and `0x1C100048` operate as [Two CPUs](#two-cpus) describes. The module is `crates/psp-core/src/cpu_link.rs`. A read of `0x1C100044`, and a different value in one of the two registers, are faults.
 - A write of 0 to the semaphore also has no effect if the other CPU has the lock. This is a `guess`.
 - The fuse ID registers are faults.
-- All registers are 0 after power-on, except the memory size and version. This is a `guess`. It does not agree with our `guess` that some devices start in reset, but the boot ROM sets the bits that it needs.
+- All registers are 0 after power-on, except the PLL index, the memory size and the version. This is a `guess`. It does not agree with our `guess` that some devices start in reset, but the boot ROM sets the bits that it needs.
 - The machine supplies the chip version. See [Memory size and version](#memory-size-and-version).
 
 The emulator must not contain a real fuse ID. The user supplies the value, or the emulator uses a value that is clearly artificial.
@@ -316,6 +317,7 @@ The emulator must not contain a real fuse ID. The user supplies the value, or th
 - **What are the values after power-on?** Dump all registers as early as possible.
 - **Does reset bit 1 read as 1 after a CPU reset?** Read it in the first instructions after the reset.
 - **Which registers does a CPU reset change?** Dump the block before and after the reset.
+- **What is the PLL index after power-on?** In our run, firmware 1.50 does not write it before the VSH starts the system again. Read `0x1C100068` on a console with firmware 1.50.
 - **What do the upper 16 bits of `0x1C100068` mean?** The boot ROM examines them. Read the register on a console and after a change of the frequency.
 - **Which event causes each NMI?** Enable one NMI at a time on a console.
 - **What is the version of our PSP-1001?** Read bits 24 to 31 of `0x1C100040`.

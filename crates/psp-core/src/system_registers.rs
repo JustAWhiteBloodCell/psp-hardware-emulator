@@ -1,7 +1,12 @@
 //! Reset, clocks and I/O enable. See docs/hardware/sysreg.md.
 
 use crate::{
-    cpu_link::CpuLink, device::Device, fault::Fault, memory::Memory, processor::Processor,
+    cpu_link::CpuLink,
+    device::Device,
+    fault::Fault,
+    memory::Memory,
+    processor::Processor,
+    warning::{Warning, Warnings},
 };
 
 const DEVICE: &str = "system registers";
@@ -22,6 +27,8 @@ const RESET_CPU: u32 = 1 << 1;
 const RESET_MEDIA_ENGINE: u32 = 1 << 2;
 const MEDIA_ENGINE_CLOCK: u32 = 1;
 const PLL_CHANGE: u32 = 1 << 7;
+/// The index of 222 MHz. The CPU of the emulator always has this frequency.
+const PLL_222_MHZ: u32 = 3;
 /// See docs/hardware/sysreg.md#pll-multiplier
 const MULTIPLIER_9: u32 = 9 << 8;
 const MEMORY_32_MIB: u32 = 1;
@@ -59,6 +66,7 @@ pub struct SystemRegisters {
     pub link: CpuLink,
     media_engine_state: MediaEngineState,
     stored: [Stored; 13],
+    warnings: Warnings,
 }
 
 impl SystemRegisters {
@@ -78,12 +86,16 @@ impl SystemRegisters {
                 stored(0x5C, "the storage clock bits", 0x0000_003F),
                 stored(0x60, "the clock select bits", 0x0077_7777),
                 stored(0x64, "the SPI clock bits", 0x0077_7777),
-                stored(PLL_FREQUENCY, "the PLL bits", 0x0000_000F),
+                Stored {
+                    value: PLL_222_MHZ,
+                    ..stored(PLL_FREQUENCY, "the PLL bits", 0x0000_000F)
+                },
                 stored(0x70, "the AVC power bits", 0x0000_0004),
                 stored(0x74, "the Memory Stick connection bits", 0x0000_0003),
                 stored(0x78, "the I/O enable bits", 0x3F3F_7FFE),
                 stored(0x7C, "the GPIO enable bits", u32::MAX),
             ],
+            warnings: Warnings::new(DEVICE),
         }
     }
 
@@ -103,11 +115,20 @@ impl SystemRegisters {
                 self.cpu_reset |= value & RESET_CPU != 0;
                 Ok(())
             }
-            PLL_FREQUENCY => self.store(offset, value & !PLL_CHANGE),
+            PLL_FREQUENCY => self.change_pll(value & !PLL_CHANGE),
             MEMORY_SIZE_AND_VERSION => examine_memory_size(value),
             MEMORY_STICK_STATE => clear_memory_stick_changes(value),
             _ => self.store(offset, value),
         }
+    }
+
+    fn change_pll(&mut self, index: u32) -> Result<(), Fault> {
+        self.store(PLL_FREQUENCY, index)?;
+        if index != PLL_222_MHZ {
+            self.warnings
+                .add("the emulator keeps 222 MHz for the PLL index", index);
+        }
+        Ok(())
     }
 
     /// The machine needs it for each step, so a write calculates it.
@@ -174,6 +195,10 @@ impl Device for SystemRegisters {
 
     fn write(&mut self, offset: u32, value: u32, _: &mut Memory) -> Result<(), Fault> {
         self.write_from(Processor::Main, offset, value)
+    }
+
+    fn warnings(&self) -> Vec<Warning> {
+        self.warnings.list().to_vec()
     }
 }
 
