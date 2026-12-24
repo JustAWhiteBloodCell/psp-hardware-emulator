@@ -97,7 +97,7 @@ The modules are `crates/psp-core/src/scanout.rs` and `crates/psp-core/src/lcd_co
 ## Open questions
 
 - **When does a new framebuffer address have an effect?** Change the address in the middle of a picture on a console.
-- **How does a driver clear interrupt 30?** Trace the access to `0x1E740000` in the firmware driver.
+- **How does the timer at `0x1E740000` start interrupt 30?** `display.prx` of 1.50 uses the offsets `0x00` to `0x24` of this timer. Read its code. The interrupt controller holds interrupt 30, and the kernel clears it there. See [interrupts.md](interrupts.md#held-interrupts).
 - **What does configuration bit 1 do?** Clear it on a console.
 
 ## Sources

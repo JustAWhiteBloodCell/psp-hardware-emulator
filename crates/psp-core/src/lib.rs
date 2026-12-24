@@ -18,6 +18,7 @@ pub mod lcd_controller;
 pub mod memory;
 pub mod memory_controller;
 pub mod nand;
+mod rate;
 pub mod scanout;
 pub mod screen;
 pub mod syscon;

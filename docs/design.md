@@ -14,7 +14,7 @@ This page gives the parts of the emulator and the interfaces between them.
 - **Addresses.** `PhysAddr` and `VirtAddr` are different types. Only the CPU changes one into the other.
 - **Memory.** `Memory` holds all RAM and the boot ROM. A device receives it as a parameter when it needs to copy data.
 - **Devices.** Each register block implements `Device`. A device uses 32-bit registers with an offset from its base address.
-- **Interrupts.** A device shows its active interrupt lines as bits. The bus joins them. The interrupt controller reads them and the CPU gets one signal. A line stays active until the program clears its cause in the device.
+- **Interrupts.** A device shows its active interrupt lines as bits. The bus joins them. After each step, the machine gives them to the interrupt controller, and the CPU gets one signal. A line stays active until the program clears its cause in the device.
 - **Time.** The machine tells the bus how many CPU cycles are complete, and the bus tells each device.
 - **Handles.** If the machine must talk to a device, for example to give it buttons, it keeps an `Rc<RefCell<...>>`. The bus gets a clone.
 - **Two address ranges.** A device with registers and buffers in different locations uses one shared state and two small types that implement `Device`. Only one of them forwards time and interrupts.

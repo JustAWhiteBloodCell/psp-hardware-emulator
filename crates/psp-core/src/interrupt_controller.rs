@@ -1,22 +1,92 @@
+//! Joins the interrupt lines into one signal for the CPU. See docs/hardware/interrupts.md.
+
 use crate::{device::Device, fault::Fault, memory::Memory};
 
+const DEVICE: &str = "interrupt controller";
+const ACTIVE: u32 = 0x00;
+const FLAGS: u32 = 0x04;
+const MASK: u32 = 0x08;
+const BANK_SIZE: u32 = 0x10;
+
+/// The controller holds these interrupts until the program clears them.
+const HELD: u64 = 1 << 30 | 1 << 31;
+
+/// Bit N of each field is interrupt N.
 #[derive(Default)]
-pub struct InterruptController;
+pub struct InterruptController {
+    lines: u64,
+    held: u64,
+    mask: u64,
+}
 
 impl InterruptController {
-    pub fn set_lines(&mut self, _: u64) {}
+    /// The machine gives the lines of all devices after each step.
+    pub fn set_lines(&mut self, lines: u64) {
+        self.held |= lines & !self.lines & HELD;
+        self.lines = lines;
+    }
 
+    /// The signal to the CPU.
     pub fn is_active(&self) -> bool {
-        false
+        self.active() != 0
+    }
+
+    fn flags(&self) -> u64 {
+        self.lines & !HELD | self.held
+    }
+
+    fn active(&self) -> u64 {
+        self.flags() & self.mask
+    }
+
+    fn clear(&mut self, bits: u64, value: u32) -> Result<(), Fault> {
+        if bits & !HELD != 0 {
+            return Err(Fault::Unsupported {
+                device: DEVICE,
+                what: "clear value",
+                value,
+            });
+        }
+        self.held &= !bits;
+        Ok(())
     }
 }
 
 impl Device for InterruptController {
-    fn read(&mut self, _: u32) -> Result<u32, Fault> {
-        Ok(0)
+    fn read(&mut self, offset: u32) -> Result<u32, Fault> {
+        let (shift, register) = bank(offset)?;
+        let value = match register {
+            ACTIVE => self.active(),
+            FLAGS => self.flags(),
+            MASK => self.mask,
+            _ => return Err(unknown_register(offset)),
+        };
+        Ok((value >> shift) as u32)
     }
 
-    fn write(&mut self, _: u32, _: u32, _: &mut Memory) -> Result<(), Fault> {
+    fn write(&mut self, offset: u32, value: u32, _: &mut Memory) -> Result<(), Fault> {
+        let (shift, register) = bank(offset)?;
+        let bits = u64::from(value) << shift;
+        match register {
+            ACTIVE => self.clear(bits, value)?,
+            MASK => self.mask = self.mask & !(0xFFFF_FFFF << shift) | bits,
+            _ => return Err(unknown_register(offset)),
+        }
         Ok(())
+    }
+}
+
+/// Returns the first interrupt of the bank, and the register in it.
+fn bank(offset: u32) -> Result<(u32, u32), Fault> {
+    match offset / BANK_SIZE {
+        number @ 0..=1 => Ok((number * 32, offset % BANK_SIZE)),
+        _ => Err(unknown_register(offset)),
+    }
+}
+
+fn unknown_register(offset: u32) -> Fault {
+    Fault::Register {
+        device: DEVICE,
+        offset,
     }
 }
