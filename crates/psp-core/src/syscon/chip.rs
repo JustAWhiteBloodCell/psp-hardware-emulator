@@ -9,6 +9,7 @@ const GET_POWER_SUPPLY: u8 = 0x0B;
 const GET_START_REASON: u8 = 0x0E;
 const GET_BUILD_TIME: u8 = 0x11;
 const READ_SCRATCHPAD: u8 = 0x24;
+const SET_PARAMETER: u8 = 0x25;
 const SET_WATCHDOG: u8 = 0x31;
 const RESET_DEVICE: u8 = 0x32;
 const SET_STICK_POLLING: u8 = 0x33;
@@ -64,6 +65,8 @@ impl Syscon {
             (GET_POWER_SUPPLY, []) => Ok(vec![NO_BATTERY]),
             (READ_SCRATCHPAD, &[selection]) => self.read_scratchpad(selection),
             (GET_POWER_STATUS, []) => Ok(NO_POWER_STATUS.to_le_bytes().to_vec()),
+            // We have no battery, so its limits have no effect.
+            (SET_PARAMETER, [_, _, _, _, _, _, _, _]) => Ok(Vec::new()),
             // The voltage has no effect on the emulator.
             (SET_VOLTAGE, [_, _, _]) => Ok(Vec::new()),
             (
@@ -73,7 +76,7 @@ impl Syscon {
             ) => accept_switch(command, value),
             (
                 GET_VERSION | GET_TEMPERATURE | GET_BUTTONS | GET_POWER_SUPPLY | GET_START_REASON
-                | GET_BUILD_TIME | READ_SCRATCHPAD | SET_WATCHDOG | RESET_DEVICE
+                | GET_BUILD_TIME | READ_SCRATCHPAD | SET_PARAMETER | SET_WATCHDOG | RESET_DEVICE
                 | SET_STICK_POLLING | SET_REMOTE_POWER | SET_VOLTAGE | GET_POWER_STATUS | SET_LEDS
                 | SET_UMD_POWER,
                 _,

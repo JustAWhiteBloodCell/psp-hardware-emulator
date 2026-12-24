@@ -99,6 +99,7 @@ These are the commands that the 1.50 IPL and the 1.50 kernel send. The names are
 | `0x0E` | Read the start reason | 2 bytes in [4]. Bit 7 shows a resume |
 | `0x11` | Read the build time | 12 digits: the year, month, day, hour and minute |
 | `0x24` | Read the scratchpad | 1, 2, 4 or 8 bytes. See [Scratchpad](#scratchpad) |
+| `0x25` | Set a parameter | No data. The command has 8 bytes. A new syscon also permits a byte with the parameter number. Parameter 0 is for the battery. `documented` [3] The 1.50 IPL sends it with the 8-byte form |
 | `0x31` | Set the watchdog timer | No data. See [Watchdog](#watchdog) |
 | `0x32` | Reset a device | No data. See [Switches](#switches) |
 | `0x33` | Set the polling of the analog stick | No data |
@@ -165,6 +166,7 @@ The modules are in `crates/psp-core/src/syscon/`.
 - The scratchpad contains only zeros. This is a `guess`. A program cannot write to it yet.
 - The temperature is 0, and there is no battery. This is a `guess`.
 - The switches have no effect, because we do not emulate their devices yet.
+- The battery parameter has no effect, because there is no battery. The form with the parameter number is a fault.
 - The watchdog has no effect. The device examines the data byte and does not start a timer. Thus a CPU that does not operate gets no reset.
 - The voltage command has no effect, and the device does not examine its value.
 - The version and the build time come from the machine, because they are different between models. It uses `0x00010600` and `200409230625`. iplsdk gives these values for the board TA-079 v1. `documented` [6] We do not know the board of our console.
