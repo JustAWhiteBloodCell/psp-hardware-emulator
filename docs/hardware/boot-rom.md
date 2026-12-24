@@ -1,0 +1,217 @@
+# Boot ROM
+
+This page describes what the boot ROM does. It contains no code, and it is sufficient to write a new boot ROM. [boot.md](boot.md) shows its position in the full boot sequence.
+
+**For the author of the code:** use only this page and the pages that it links to in this repo. Do not open uOFW `src/preipl` or a different copy of the boot ROM. If this page is not clear, ask for a correction to the page.
+
+## Summary
+
+The boot ROM is a 4 KiB program in the CPU. It starts the minimum hardware, finds the IPL, decrypts it and jumps to it. The PSP-1000 version is the subject of this page.
+
+All facts have the label `documented` from source [1], unless the text gives a different label. We did not measure them on our console.
+
+## Memory
+
+| Physical address | Size | Use |
+|---|---|---|
+| `0x1FC00000` | 4 KiB | The boot ROM. It is read-only |
+| `0x00010000` | 16 KiB | Scratchpad. It holds the second stage, the variables and the stack |
+| `0x1FD00000` | 4 KiB | Block buffer. KIRK decrypts each block here |
+| `0x04000000` | 2 MiB | Graphics memory. The IPL goes here, so it must operate before the copy |
+
+To get an uncached kernel address, add `0xA0000000`. To get a cached one, add `0x80000000`. Use uncached addresses for all registers and for the block buffer.
+
+Main RAM does not operate at this time. The IPL starts it.
+
+## Fixed locations in the ROM
+
+| Offset | Contents |
+|---|---|
+| `0x000` | Entry point after a reset |
+| `0x200` | Exception entry point. It does the same as offset `0x000` |
+| `0xFFC` | Version word. The oldest known version has `0x20040420`, and our ROM uses this value |
+
+Bit 31 of the version word must be 0. The 2.60 IPL reads this bit to select how it removes the ROM. `documented` [2]
+
+## Registers
+
+| Address | Name | Use in the boot ROM |
+|---|---|---|
+| `0x1C100000` | NMI enable | Zero after a power-on reset |
+| `0x1C10004C` | Device reset | 1 keeps a device in reset. Bit 3 is graphics and bit 10 is KIRK |
+| `0x1C100050` | Bus clock enable | Bits 1 to 3 are graphics, bit 7 is KIRK, bit 13 is NAND and bit 14 is the peripheral bus |
+| `0x1C100058` | Device clock enable | Bit 23 is GPIO |
+| `0x1C100068` | Clock frequency | Only the upper 16 bits are used here |
+| `0x1C100078` | I/O enable | Bit 1 is NAND and bit 11 is the audio clock output |
+| `0x1C10007C` | GPIO pin enable | One bit for each pin |
+| `0x1D101004` | NAND status | Bit 0 is 1 when the NAND is ready |
+| `0x1D101008` | NAND command | `0xFF` is reset |
+| `0x1D101014` | NAND controller reset | Write 1 |
+| `0x1D101020` | NAND DMA address | The page number, moved left by 10 bits |
+| `0x1D101024` | NAND DMA control | Bit 0 starts the transfer and stays 1 until its end. Bit 8 selects page data. Bit 9 selects spare data |
+| `0x1D101028` | NAND DMA status | Zero means no error |
+| `0x1FF00000` | NAND page buffer | 512 bytes. Read it as words |
+| `0x1FF00900` | NAND spare buffer | The ID is the second word, at `0x1FF00904` |
+| `0x1D500010` | Graphics memory reset | Write 1. Bit 0 becomes 0 at the end |
+| `0x1D500040` | Graphics memory enable | Write 1 |
+| `0x1DE0000C` | KIRK start | 1 starts phase 1. 2 starts phase 2 |
+| `0x1DE00010` | KIRK command | 1 decrypts an IPL block |
+| `0x1DE00014` | KIRK result | Zero means no error |
+| `0x1DE0001C` | KIRK status | Bit 0: phase 1 is complete. Bit 1: phase 2 is complete. Bit 4: phase 2 is necessary |
+| `0x1DE00028` | KIRK command end | Write the status here to complete a command |
+| `0x1DE0002C` | KIRK source | Physical address |
+| `0x1DE00030` | KIRK destination | Physical address |
+| `0x1E240000` | GPIO output enable | One bit for each pin |
+| `0x1E240004` | GPIO input value | One bit for each pin |
+| `0x1E240040` | GPIO input enable | One bit for each pin |
+
+## Behavior
+
+### 1. Start
+
+1. If the NMI enable register is not zero, an NMI caused this entry. See [What we do not recreate](#what-we-do-not-recreate).
+2. Set COP0 control register 9 to zero.
+3. Invalidate the instruction cache and the data cache. See [Caches](#caches).
+4. Copy the second stage to the scratchpad through an uncached address.
+5. Set the stack near the top of the scratchpad. See [Changes that we make](#changes-that-we-make). Jump to the second stage through a cached address.
+
+The copy is necessary because the ROM cannot hold variables.
+
+### 2. Hardware initialization
+
+Do these steps in sequence. "Set" and "clear" change only the bits in the table.
+
+| Step | Register | Action |
+|---|---|---|
+| 1 | `0x1C100058` | Set `0x00800000` |
+| 2 | `0x1C100050` | Set `0x0000608E` |
+| 3 | `0x1C10004C` | Clear `0x00000408` |
+| 4 | `0x1C100078` | Set `0x00000002` |
+| 5 | `0x1E240000` | Clear `0x00000010` |
+| 6 | `0x1E240040` | Set `0x00000010` |
+| 7 | None | Wait for approximately 100 loop cycles |
+| 8 | `0x1D500010` | Write 1. Then wait until bit 0 is 0 |
+| 9 | `0x1D500040` | Write 1 |
+
+### 3. Boot source
+
+1. Read `0x1C100068`. If the upper 16 bits are zero, set bit 4 of `0x1C10007C`. If not, set bit 11 of `0x1C100078`.
+2. Wait for approximately 1000 loop cycles.
+3. Read GPIO pin 4. If it is 0, use the NAND. If it is 1, use the Memory Stick.
+
+### 4. NAND page read
+
+1. Wait until the NAND is ready.
+2. Write the page number, moved left by 10 bits, to the DMA address.
+3. Write `0x301` to the DMA control. Wait until bit 0 is 0.
+4. If the DMA status is not zero, the read has an error.
+5. Read the page from the page buffer. Read the ID from the spare buffer. The real ROM reads three spare words, but it uses only the ID.
+
+A page is an IPL page if the word at `0x1FF00904` is `0x6DC64A38`.
+
+### 5. Block table
+
+1. Send the NAND reset command. Wait until the NAND is ready. Then write 1 to the controller reset.
+2. Read page 128. If it has an error or is not an IPL page, add 32 to the page number and try again.
+3. The first correct page is the block table. It contains 256 values of 16 bits. Each value is a NAND block number.
+
+### 6. IPL blocks
+
+An IPL block has 4 KiB, which is 8 pages. One NAND block of 32 pages holds four IPL blocks.
+
+For IPL block `n`, the first page is `table[n / 4] * 32 + (n % 4) * 8`. The division gives an integer.
+
+Start with `n = 0` and a checksum of 0. Then do these steps for each block:
+
+1. Read the 8 pages in sequence to the block buffer. Each page must be an IPL page and have no error. If not, stop.
+2. Decrypt the block. See [KIRK](#7-kirk). The source and the destination are the same address.
+3. Read the four words at the start of the buffer:
+
+| Offset | Meaning |
+|---|---|
+| `0x0` | Load address |
+| `0x4` | Data size in bytes |
+| `0x8` | Entry point, or zero if this is not the last block |
+| `0xC` | Checksum of the previous block |
+
+4. If the word at `0xC` is not equal to the checksum, stop.
+5. If the load address is not zero, copy the data from offset `0x10` of the buffer to the load address. Copy full words until the number of copied bytes is equal to or more than the size. Always copy a minimum of one word. The new checksum is the 32-bit sum of these words. Ignore overflow.
+6. If the load address is zero, do not copy. The checksum does not change.
+7. If the entry point is zero, continue with the next block. If not, go to [Jump to the IPL](#8-jump-to-the-ipl).
+
+### 7. KIRK
+
+1. Write 1 to the command register.
+2. Write `0x1FD00000` to the source and to the destination.
+3. Make sure that all writes are complete with a `sync` instruction. Write 1 to the start register.
+4. Read the status until bit 0 or bit 4 is 1. Write the value of these two bits to the command end register.
+5. If bit 4 is 1, write 2 to the start register. Wait until bit 1 of the status is 1, and write that value to the command end register. This is an error.
+6. If the result register is not zero, this is an error.
+
+If there is an error, stop.
+
+### 8. Jump to the IPL
+
+1. Write the data cache back to memory and invalidate it.
+2. Invalidate the instruction cache.
+3. Jump to the entry point. Use the address from the block without a change.
+
+The IPL sets its own stack. We know of no register values that it expects. `guess`: start the 1.00 and 1.50 IPLs to answer this.
+
+### Caches
+
+The COP0 `Config` register gives the cache sizes. Bits 9 to 11 are for the instruction cache, and bits 6 to 8 are for the data cache. Each line has 64 bytes.
+
+| Operation | `cache` codes for each line | Range in bytes |
+|---|---|---|
+| Invalidate the instruction cache | `0x01` and `0x03` | 4096, moved left by the size field |
+| Invalidate the data cache | `0x11` and `0x13` | 4096, moved left by the size field |
+| Write back and invalidate the data cache | `0x14`, two times | 2048, moved left by the size field |
+
+Set `TagLo` and `TagHi` to zero before the first two operations. Use `sync` after the last one.
+
+### Stop
+
+The boot ROM shows no error message. It stays in an endless loop.
+
+## Differences between models
+
+Later boot ROM versions have more initialization steps. The third version also examines a signature and uses more keys. The PSP-1001 does not need these, but we do not know which version is in our console.
+
+## What we do not recreate
+
+- **The exact bytes.** Firmware from 2.60 needs them. See [boot.md](boot.md#why-the-boot-rom-is-important).
+- **The Memory Stick source.** If GPIO pin 4 is 1, stop.
+- **The NMI entry.** The real ROM jumps to a handler that the firmware installed. If the NMI enable register is not zero, stop.
+- **The copyright text of Sony.**
+
+## Changes that we make
+
+These changes do not have an effect on a correct NAND:
+
+- **An error code.** Before each stop, write a code to physical address `0x00013FFC`. The table gives the codes. A debugger or a test can then read the cause. Write it through an uncached address. The stack is cached, so it must not use the same 64-byte cache line. Start the stack at `0x00013FC0` or lower.
+- **A last page.** The real ROM looks for the block table with no limit. Stop after page 65535.
+- **A block limit.** The table has space for 1024 IPL blocks. The real ROM does not examine this limit. Stop if block 1023 has no entry point.
+- **A size limit.** The real ROM does not examine the data size. Stop if it is more than `0xFF0`, because the data is then larger than the buffer. Do this only if the load address is not zero.
+
+| Code | Cause |
+|---|---|
+| `0xB0070001` | NMI entry |
+| `0xB0070002` | Memory Stick source |
+| `0xB0070003` | No block table |
+| `0xB0070004` | An IPL page has an error or an incorrect ID |
+| `0xB0070005` | KIRK error |
+| `0xB0070006` | Incorrect checksum |
+| `0xB0070007` | Incorrect data size |
+| `0xB0070008` | No entry point in 1024 blocks |
+
+## Open questions
+
+- Which boot ROM version is in our PSP-1001? A dump answers this.
+- What does the upper half of `0x1C100068` mean? A test on a console can show its value.
+- Do the IPLs of 1.00 and 1.50 read the boot ROM or its version word? Decrypt them to answer this.
+
+## Sources
+
+1. uOFW, `src/preipl/loader.S` and `src/preipl/payload.S`. The author of our code must not open them.
+2. uOFW, [`src/ipl/ipl.c`](https://github.com/uofw/uofw/blob/master/src/ipl/ipl.c)

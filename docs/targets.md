@@ -15,7 +15,7 @@ We calculated these hashes from our own files. We did not compare them with an o
 
 ## Boot ROM
 
-The 2.60 IPL needs the exact bytes of the real boot ROM. We do not know if the IPLs of 2.71, 3.52, 5.50 and 6.61 also need them. If they do, a dump is necessary for four of the six targets. See [hardware/boot.md](hardware/boot.md#why-the-boot-rom-is-important).
+Firmware from 2.60 needs the exact bytes of the real boot ROM. Thus a dump is probably necessary for 2.71, 3.52, 5.50 and 6.61. See [hardware/boot.md](hardware/boot.md#why-the-boot-rom-is-important).
 
 ## Open questions
 
