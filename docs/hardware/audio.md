@@ -75,16 +75,21 @@ To start an output, the driver does these steps. `inferred` from [1]
 1. It stops the channel, and waits until it is not active.
 2. It resets the queue and clears the interrupt.
 3. It writes 24 zeros to the queue. It waits for space before each one. Thus the queue can hold 24 words or more.
-4. It starts the DMA controller, and then the channel.
+4. It starts the channel, and then the [DMA controller](dma-controller.md).
 
 If the DMA has no more data, the interrupt becomes active. The driver then turns the channel off.
 
-## What we do not emulate
+## Emulation
 
-The module is `crates/psp-core/src/audio.rs`. It is sufficient for the start sequence, and it plays no sound.
+The module is `crates/psp-core/src/audio.rs`. It plays no sound, but output 0 uses its samples at the correct time.
 
-- The start of a channel is a fault. A write to a queue is also a fault. Both need the DMA controllers and the time of each sample.
-- Because no channel can start, no channel is active, the queues are always empty, and there is no interrupt.
+- Output 0 removes 44,100 or 48,000 words from its queue each second. Each start gives a warning, because the samples are lost.
+- The rate of output 0 comes from `0x1E000038`. We do not know which output uses `0x1E00003C`, so this is a `guess`. A start with no rate is a fault.
+- The queue of output 0 holds 24 words. This is the minimum that the driver needs, and the real size is unknown. A word for a full queue is a fault.
+- If output 0 needs a word and its queue is empty, bit 0 of Interrupt state becomes 1. The output continues.
+- Output 0 requests data from the [DMA controller](dma-controller.md) while it is on, its bit in DMA request is 1 and its queue has space.
+- After a stop, the channel is off immediately.
+- The start of output 1 or of the input is a fault. A write to the queue of output 1 is also a fault.
 - A change of the volume or of the converted rate ends immediately. The real time is unknown.
 - A value that is not on this page is a fault.
 - A read of a setting gives the last value that a program wrote. This is a `guess`, because the driver does not read them.

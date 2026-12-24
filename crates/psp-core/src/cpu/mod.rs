@@ -122,7 +122,7 @@ impl Cpu {
         }
     }
 
-    fn stop(&self, cause: StopCause) -> Stop {
+    pub(crate) fn stop(&self, cause: StopCause) -> Stop {
         Stop {
             processor: self.processor,
             pc: self.pc,

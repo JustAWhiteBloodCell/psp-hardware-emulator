@@ -1,6 +1,7 @@
 //! All parts of a PSP-1000. See docs/design.md.
 
 use crate::{
+    access::Access,
     address::PhysAddr,
     ata::{Ata, AtaDrive},
     audio::Audio,
@@ -9,8 +10,9 @@ use crate::{
     clock::Clock,
     clock_generator::ClockGenerator,
     color_conversion::ColorConversion,
-    cpu::{Cpu, Stop},
+    cpu::{Cpu, Stop, StopCause},
     display_timer::DisplayTimer,
+    dma_controller::{DmaController, Transfer},
     dma_copy,
     fault::Fault,
     gpio::Gpio,
@@ -63,6 +65,8 @@ pub struct Machine {
     interrupt_controller: Rc<RefCell<InterruptController>>,
     syscon: Rc<RefCell<syscon::Port>>,
     scanout: Rc<RefCell<Scanout>>,
+    audio: Rc<RefCell<Audio>>,
+    dma_controller: Rc<RefCell<DmaController>>,
     debug_uart: Rc<RefCell<Uart>>,
 }
 
@@ -85,6 +89,8 @@ impl Machine {
             interrupt_controller: shared(InterruptController::default()),
             syscon,
             scanout: shared(Scanout::default()),
+            audio: shared(Audio::default()),
+            dma_controller: shared(DmaController::default()),
             debug_uart: shared(Uart::new("debug UART")),
         };
         machine.attach_devices(keys, graphics_engine);
@@ -129,7 +135,9 @@ impl Machine {
         bus.attach(PhysAddr(0x1DE0_0000), 0x54, kirk);
         let memory_controller = Box::new(MemoryController::default());
         bus.attach(PhysAddr(0x1D00_0000), 0x100, memory_controller);
-        bus.attach(PhysAddr(0x1E00_0000), 0x100, Box::new(Audio::default()));
+        bus.attach(PhysAddr(0x1E00_0000), 0x100, Box::new(self.audio.clone()));
+        let dma_controller = Box::new(self.dma_controller.clone());
+        bus.attach(PhysAddr(0x1C90_0000), 0x200, dma_controller);
         let i2c = Box::new(I2c::new(ClockGenerator::new(CLOCK_REGISTERS)));
         bus.attach(PhysAddr(0x1E20_0000), 0x100, i2c);
         bus.attach(PhysAddr(0x1E30_0000), 0x60, Box::new(Pwm::default()));
@@ -152,11 +160,32 @@ impl Machine {
         self.cpu.step(&mut self.bus)?;
         self.media_engine.step(&mut self.bus)?;
         self.bus.advance(1);
+        if self.bus.take_change() {
+            self.send_audio()
+                .map_err(|fault| self.cpu.stop(StopCause::Fault(fault)))?;
+        }
         let lines = self.interrupt_lines();
         self.interrupt_controller.borrow_mut().set_lines(lines);
         if self.system_registers.borrow_mut().take_cpu_reset() {
             self.bus.memory.hide_boot_rom();
             self.cpu.reset();
+        }
+        Ok(())
+    }
+
+    /// Moves one word from the DMA controller to the audio if the audio requests it.
+    fn send_audio(&mut self) -> Result<(), Fault> {
+        let requests = self.audio.borrow().dma_requests();
+        if requests == 0 {
+            return Ok(());
+        }
+        let mut controller = self.dma_controller.borrow_mut();
+        let transfer = controller.next(requests, &self.bus.memory)?;
+        // The destination can be a register of the controller itself.
+        drop(controller);
+        if let Some(Transfer { destination, value }) = transfer {
+            self.bus.write32(PhysAddr(destination), value)?;
+            self.bus.find_next_event();
         }
         Ok(())
     }

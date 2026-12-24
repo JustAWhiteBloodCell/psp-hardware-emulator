@@ -2,7 +2,7 @@
 //! with single steps. See docs/design.md#events
 
 use psp_core::{
-    access::Access, address::PhysAddr, bus::Bus, clock::Clock, device::Device,
+    access::Access, address::PhysAddr, audio::Audio, bus::Bus, clock::Clock, device::Device,
     lcd_controller::LcdController, memory::Memory, system_timers::SystemTimers,
 };
 
@@ -26,6 +26,16 @@ const LCD_ON: u32 = 3;
 const LCD_POSITION: [u32; 2] = [LCD + 0x30, LCD + 0x34];
 const BLANK_LINE: u64 = 1 << 30;
 
+const AUDIO: u32 = 0x1E00_0000;
+const AUDIO_RUN: u32 = AUDIO + 0x04;
+const AUDIO_DMA_REQUEST: u32 = AUDIO + 0x08;
+const AUDIO_CLEAR: u32 = AUDIO + 0x20;
+const AUDIO_ENABLE: u32 = AUDIO + 0x24;
+const AUDIO_QUEUE_STATE: u32 = AUDIO + 0x28;
+const AUDIO_RATE: u32 = AUDIO + 0x38;
+const AUDIO_QUEUE: u32 = AUDIO + 0x60;
+const AUDIO_LINE: u64 = 1 << 10;
+
 /// The first bus moves the devices in each cycle, and the second one at events.
 struct Pair([Bus; 2]);
 
@@ -37,6 +47,7 @@ impl Pair {
             bus.attach(PhysAddr(COUNT), 0x14, Box::new(Clock::default()));
             bus.attach(PhysAddr(TIMERS), 0x140, Box::new(SystemTimers::default()));
             bus.attach(PhysAddr(LCD), 0x74, Box::new(LcdController::default()));
+            bus.attach(PhysAddr(AUDIO), 0x100, Box::new(Audio::default()));
             bus
         }))
     }
@@ -184,6 +195,39 @@ fn a_write_can_make_the_picture_smaller() {
     assert_eq!(pair.run(1000), BLANK_LINE);
 }
 
+/// Two words at 48000 Hz have 9250 cycles, and the output needs the third one after 13875.
+#[test]
+fn an_empty_audio_queue_gives_its_interrupt_in_the_same_cycle() {
+    let mut pair = Pair::started();
+    pair.write(AUDIO_RATE, 0x100);
+    pair.write(AUDIO_ENABLE, 1);
+    pair.write(AUDIO_QUEUE, 0);
+    pair.write(AUDIO_QUEUE, 0);
+    pair.write(AUDIO_RUN, 1);
+    assert_eq!(pair.cycles_until(AUDIO_LINE), 13_875);
+    // The output continues, so the next word is also missing.
+    pair.write(AUDIO_CLEAR, 1);
+    assert_eq!(pair.cycles_until(AUDIO_LINE), 4625);
+    pair.write(AUDIO_RUN, 0);
+    pair.write(AUDIO_CLEAR, 1);
+    assert_eq!(pair.run(10_000), 0);
+}
+
+#[test]
+fn a_program_sees_the_space_in_the_audio_queue_in_the_same_cycle() {
+    let mut pair = Pair::started();
+    pair.write(AUDIO_RATE, 0x80);
+    pair.write(AUDIO_DMA_REQUEST, 1);
+    pair.write(AUDIO_RUN, 1);
+    for _ in 0..24 {
+        pair.write(AUDIO_QUEUE, 0);
+    }
+    for _ in 0..200 {
+        pair.run(97);
+        pair.read(AUDIO_QUEUE_STATE);
+    }
+}
+
 /// Small numbers that are different in each call, and the same in each run.
 struct Numbers(u32);
 
@@ -244,6 +288,21 @@ fn a_device_knows_its_next_event() {
     assert_eq!(timers.cycles_to_event(), None);
     timers.write(0, START | 47, &mut memory).unwrap();
     assert_eq!(timers.cycles_to_event(), Some(222));
+
+    let mut audio = Audio::default();
+    assert_eq!(audio.cycles_to_event(), None);
+    for (offset, value) in [(0x38, 0x100), (0x60, 0), (0x04, 1)] {
+        audio.write(offset, value, &mut memory).unwrap();
+    }
+    // The queue becomes empty, and then the output needs one more word.
+    assert_eq!(audio.cycles_to_event(), Some(2 * 4625));
+    for _ in 0..23 {
+        audio.write(0x60, 0, &mut memory).unwrap();
+    }
+    assert_eq!(audio.cycles_to_event(), Some(25 * 4625));
+    // The output requests data when the full queue has space.
+    audio.write(0x08, 1, &mut memory).unwrap();
+    assert_eq!(audio.cycles_to_event(), Some(4625));
 
     let mut lcd = LcdController::default();
     assert_eq!(lcd.cycles_to_event(), None);

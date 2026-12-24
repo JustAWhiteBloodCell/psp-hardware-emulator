@@ -36,6 +36,8 @@ pub struct Bus {
     pending: u32,
     /// The cycles until time can change `lines`.
     until_event: u32,
+    /// An access or an event occurred after the last `take_change`.
+    has_change: bool,
     checks_events: bool,
 }
 
@@ -47,6 +49,7 @@ impl Bus {
             lines: 0,
             pending: 0,
             until_event: LONGEST_WAIT,
+            has_change: false,
             checks_events: cfg!(debug_assertions),
         }
     }
@@ -87,6 +90,11 @@ impl Bus {
         self.lines
     }
 
+    /// Tells if a device can have new work for the machine, after an access or an event.
+    pub fn take_change(&mut self) -> bool {
+        std::mem::take(&mut self.has_change)
+    }
+
     /// The warnings of all devices.
     pub fn warnings(&self) -> Vec<Warning> {
         self.slots
@@ -123,7 +131,10 @@ impl Bus {
         }
     }
 
-    fn find_next_event(&mut self) {
+    /// Reads the lines and the next event of all devices again. The machine calls it after it
+    /// changes a device through a handle.
+    pub fn find_next_event(&mut self) {
+        self.has_change = true;
         self.lines = 0;
         let mut until_event = u64::from(LONGEST_WAIT);
         for slot in &mut self.slots {

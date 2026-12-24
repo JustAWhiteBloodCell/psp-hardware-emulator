@@ -113,7 +113,7 @@ We continued the run in a temporary copy with more invented answers. The kernel 
 | Commands `0x05` and `0x06`, Bezier and spline patches | | It ignored them. Thus the picture is possibly black |
 | Command `0xFF` | | It ignored it |
 | Audio: samples in the queue, and the start of the channels | `0x1E000060`, `0x1E000004` | It ignored them |
-| A DMA controller for the audio samples | `0x1C900030` | It kept the values |
+| A DMA controller for the audio samples. See [dma-controller.md](dma-controller.md) | `0x1C900030` | It kept the values |
 
 The accesses to the DMA controller at `0x1C900000` agree with the registers of the PL080. This is a `guess`.
 
@@ -211,7 +211,7 @@ The run used these answers. None of them is evidence for a value in a console. T
 
 ## Open questions
 
-- **What does the kernel need after `umdman`?** In the first run, a thread of `umdman` waited forever for interrupt 6. With the [UMD controller](umd.md), the kernel continues to `mscm`, the driver of the Memory Stick. With the [Memory Stick controller](memory-stick.md), it continues until `umdman` uses the ATA drive. With the signature of that drive, the two images continue in different ways. An image with an ID storage stops at a packet for the drive. See [umd.md](umd.md#start). An image with no ID storage gets to the VSH and draws. If the renderer accepts these draws, it then uses the [DMA copy channel](dma.md), and stops at the graphics engine command `0x05`, which draws a curved patch.
+- **What does the kernel need after `umdman`?** In the first run, a thread of `umdman` waited forever for interrupt 6. With the [UMD controller](umd.md), the kernel continues to `mscm`, the driver of the Memory Stick. With the [Memory Stick controller](memory-stick.md), it continues until `umdman` uses the ATA drive. With the signature of that drive, the two images continue in different ways. An image with an ID storage stops at a packet for the drive. See [umd.md](umd.md#start). An image with no ID storage gets to the VSH and draws. It then uses the [DMA copy channel](dma.md), and starts the [audio output](audio.md) with the [DMA controller](dma-controller.md). If the renderer accepts all draws, this image has no stop in 600,000,000 steps.
 - **Can the kernel start without the second CPU?** `mebooter` waits for it, and `me_wrapper` sends it commands. The answer decides when we must emulate it.
 
 ## Sources

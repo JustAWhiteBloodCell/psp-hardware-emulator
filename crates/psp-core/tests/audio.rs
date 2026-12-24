@@ -16,6 +16,8 @@ const OUTPUT_QUEUE: u32 = 0x60;
 
 const ALL_CHANNELS: u32 = 7;
 const OUTPUTS_HAVE_SPACE: u32 = 0x30;
+const OUTPUT_1_HAS_SPACE: u32 = 0x20;
+const QUEUE_SIZE: u32 = 24;
 
 struct Bench(Audio, Memory);
 
@@ -97,24 +99,135 @@ fn an_idle_device_has_no_interrupt() {
     assert_eq!(audio.0.interrupts(), 0);
 }
 
-/// We do not play sound yet, so the machine must show that a program needs it.
-#[test]
-fn the_start_of_a_channel_is_a_fault() {
-    let mut audio = Bench::new();
-    for channels in 1..=ALL_CHANNELS {
-        let fault = unsupported("the start of the channels", channels);
-        assert_eq!(audio.write(RUN, channels), Err(fault));
-        assert_eq!(audio.read(ACTIVE), Ok(0));
+/// The steps of the driver before it starts the DMA. See docs/hardware/audio.md#output
+fn fill_and_start(audio: &mut Bench) {
+    audio.write(0x38, 0x80).unwrap();
+    audio.write(QUEUE_RESET, 1).unwrap();
+    fill(audio);
+    audio.write(RUN, 1).unwrap();
+    audio.write(DMA_REQUEST, ALL_CHANNELS).unwrap();
+}
+
+fn fill(audio: &mut Bench) {
+    for _ in 0..QUEUE_SIZE {
+        assert_eq!(audio.read(QUEUE_STATE), Ok(OUTPUTS_HAVE_SPACE));
+        audio.write(OUTPUT_QUEUE, 0x1234_5678).unwrap();
     }
 }
 
 #[test]
-fn a_sample_is_a_fault() {
+fn a_queue_holds_24_words() {
     let mut audio = Bench::new();
-    for queue in [OUTPUT_QUEUE, 0x70] {
-        let fault = unsupported("a sample in the queue at offset", queue);
-        assert_eq!(audio.write(queue, 0), Err(fault));
+    fill(&mut audio);
+    assert_eq!(audio.read(QUEUE_STATE), Ok(OUTPUT_1_HAS_SPACE));
+    let fault = unsupported("a sample in a full queue at offset", OUTPUT_QUEUE);
+    assert_eq!(audio.write(OUTPUT_QUEUE, 0), Err(fault));
+    audio.write(QUEUE_RESET, 1).unwrap();
+    assert_eq!(audio.read(QUEUE_STATE), Ok(OUTPUTS_HAVE_SPACE));
+}
+
+#[test]
+fn a_reset_of_a_different_channel_keeps_the_queue() {
+    let mut audio = Bench::new();
+    fill(&mut audio);
+    audio.write(QUEUE_RESET, 6).unwrap();
+    assert_eq!(audio.read(QUEUE_STATE), Ok(OUTPUT_1_HAS_SPACE));
+}
+
+#[test]
+fn the_output_uses_44100_words_each_second() {
+    let mut audio = Bench::new();
+    fill_and_start(&mut audio);
+    assert_eq!(audio.read(ACTIVE), Ok(1));
+    // One word is 222,000,000 / 44,100 = 5034.01 cycles.
+    audio.0.advance(5034);
+    assert_eq!(audio.read(QUEUE_STATE), Ok(OUTPUT_1_HAS_SPACE));
+    audio.0.advance(1);
+    assert_eq!(audio.read(QUEUE_STATE), Ok(OUTPUTS_HAVE_SPACE));
+}
+
+#[test]
+fn an_output_at_48000_hz_is_faster() {
+    let mut audio = Bench::new();
+    fill_and_start(&mut audio);
+    audio.write(0x38, 0x100).unwrap();
+    audio.0.advance(4624);
+    assert_eq!(audio.read(QUEUE_STATE), Ok(OUTPUT_1_HAS_SPACE));
+    audio.0.advance(1);
+    assert_eq!(audio.read(QUEUE_STATE), Ok(OUTPUTS_HAVE_SPACE));
+}
+
+#[test]
+fn an_output_that_is_off_uses_no_words() {
+    let mut audio = Bench::new();
+    fill_and_start(&mut audio);
+    audio.write(RUN, 0).unwrap();
+    assert_eq!(audio.read(ACTIVE), Ok(0));
+    audio.0.advance(1_000_000);
+    assert_eq!(audio.read(QUEUE_STATE), Ok(OUTPUT_1_HAS_SPACE));
+    assert_eq!(audio.read(INTERRUPT_STATE), Ok(0));
+}
+
+#[test]
+fn an_output_with_no_data_gives_an_interrupt() {
+    let mut audio = Bench::new();
+    fill_and_start(&mut audio);
+    audio.0.advance(QUEUE_SIZE * 5035);
+    assert_eq!(audio.read(INTERRUPT_STATE), Ok(0));
+    audio.0.advance(5035);
+    assert_eq!(audio.read(INTERRUPT_STATE), Ok(1));
+    assert_eq!(audio.0.interrupts(), 0);
+    audio.write(INTERRUPT_ENABLE, 1).unwrap();
+    assert_eq!(audio.0.interrupts(), 1 << 10);
+    audio.write(RUN, 0).unwrap();
+    audio.write(INTERRUPT_CLEAR, 1).unwrap();
+    assert_eq!(audio.0.interrupts(), 0);
+}
+
+#[test]
+fn an_output_requests_data_while_it_has_space() {
+    let mut audio = Bench::new();
+    audio.write(DMA_REQUEST, ALL_CHANNELS).unwrap();
+    assert_eq!(audio.0.dma_requests(), 0);
+    fill_and_start(&mut audio);
+    assert_eq!(audio.0.dma_requests(), 0);
+    audio.0.advance(5035);
+    assert_eq!(audio.0.dma_requests(), 1 << 5);
+    audio.write(DMA_REQUEST, 6).unwrap();
+    assert_eq!(audio.0.dma_requests(), 0);
+}
+
+/// We do not play sound yet, so the machine must show that a program needs it.
+#[test]
+fn each_start_of_the_output_gives_a_warning() {
+    let mut audio = Bench::new();
+    assert_eq!(audio.0.warnings().len(), 0);
+    fill_and_start(&mut audio);
+    audio.write(RUN, 1).unwrap();
+    let warnings = audio.0.warnings();
+    assert_eq!(warnings.len(), 1);
+    assert_eq!(warnings[0].what, "played no sound of output");
+    assert_eq!((warnings[0].value, warnings[0].count), (0, 1));
+}
+
+#[test]
+fn a_start_without_a_sample_rate_is_a_fault() {
+    let mut audio = Bench::new();
+    let fault = unsupported("a start with the sample rate", 0);
+    assert_eq!(audio.write(RUN, 1), Err(fault));
+}
+
+#[test]
+fn the_other_channels_are_faults() {
+    let mut audio = Bench::new();
+    audio.write(0x38, 0x80).unwrap();
+    for channels in 2..=ALL_CHANNELS {
+        let fault = unsupported("the start of the channels", channels);
+        assert_eq!(audio.write(RUN, channels), Err(fault));
+        assert_eq!(audio.read(ACTIVE), Ok(0));
     }
+    let fault = unsupported("a sample in the queue at offset", 0x70);
+    assert_eq!(audio.write(0x70, 0), Err(fault));
 }
 
 #[test]

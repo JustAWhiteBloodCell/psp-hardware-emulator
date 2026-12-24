@@ -83,6 +83,7 @@ fn each_device_has_its_address() {
         0x1C80_0100, // scanout
         0x1C80_0150, // color conversion
         0x1C80_01C0, // DMA copy
+        0x1C90_0030, // DMA controller
         0x1D00_0020, // memory controller
         0x1D10_1004, // NAND
         0x1D40_0008, // graphics engine
@@ -123,6 +124,74 @@ fn time_moves_forward_with_each_step() {
     let mut machine = machine(&[(0x1C60_000C, 1), (0x1C60_0008, 48)]);
     run(&mut machine, 10 + 2220);
     assert_eq!(machine.bus.read32(PhysAddr(0x1C60_0000)), Ok(10));
+}
+
+/// The start of an output in audio.prx 1.50. See docs/hardware/dma-controller.md
+#[test]
+fn the_dma_controller_sends_words_to_the_audio_output() {
+    const WORDS: u32 = 30;
+    let mut machine = machine(&[
+        (0x1E00_0038, 0x80),
+        (0x1E00_0008, 7),
+        (0x1E00_0004, 1),
+        (0x1C90_0030, 1),
+        (0x1C90_0100, 0x0800_0000),
+        (0x1C90_0104, 0x1E00_0060),
+        (0x1C90_010C, 0x8448_9000 | WORDS),
+        (0x1C90_0110, 0x0100_C941),
+    ]);
+    // The queue holds 24 words, so the other words wait for the output.
+    run(&mut machine, 100);
+    let read = |machine: &mut Machine, at| machine.bus.read32(PhysAddr(at)).unwrap();
+    assert_eq!(read(&mut machine, 0x1C90_010C) & 0xFFF, WORDS - 24);
+    assert_eq!(read(&mut machine, 0x1C90_0004), 0);
+    run(&mut machine, 6 * 5035);
+    assert_eq!(read(&mut machine, 0x1C90_0004), 1);
+    assert_eq!(read(&mut machine, 0x1C30_0004), 1 << 22);
+}
+
+/// See docs/design.md#events
+#[test]
+fn the_words_for_the_audio_move_in_the_same_step_with_events() {
+    let [with_steps, with_events] = [true, false].map(|checks_events| {
+        let mut machine = machine(&[
+            (0x1C30_0008, 1 << 22),
+            (0x1E00_0038, 0x80),
+            (0x1E00_0008, 7),
+            (0x1E00_0004, 1),
+            (0x1C90_0030, 1),
+            (0x1C90_0100, 0x0800_0000),
+            (0x1C90_0104, 0x1E00_0060),
+            (0x1C90_010C, 0x8448_9000 | 30),
+            (0x1C90_0110, 0x0100_C941),
+        ]);
+        machine.bus.check_events(checks_events);
+        (0..100_000)
+            .find(|_| {
+                machine.step().unwrap();
+                machine.is_interrupt_active()
+            })
+            .expect("the DMA controller must end")
+    });
+    assert_eq!(with_events, with_steps);
+    assert!((5 * 5034..7 * 5035).contains(&with_steps));
+}
+
+/// A write to memory is not an access to a device, but the line must change.
+#[test]
+fn the_end_of_a_transfer_to_memory_gives_an_interrupt() {
+    let mut machine = machine(&[
+        (0x1E00_0038, 0x80),
+        (0x1E00_0008, 7),
+        (0x1E00_0004, 1),
+        (0x1C90_0030, 1),
+        (0x1C90_0100, 0x0800_0000),
+        (0x1C90_0104, 0x0800_0100),
+        (0x1C90_010C, 0x8448_9001),
+        (0x1C90_0110, 0x0100_C941),
+    ]);
+    run(&mut machine, 100);
+    assert_eq!(machine.bus.interrupts(), 1 << 22);
 }
 
 #[test]

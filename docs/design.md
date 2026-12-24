@@ -35,7 +35,8 @@ A device needs its cycles only when a program looks at it, or when time changes 
 - **The next event.** `Device::cycles_to_event` gives the CPU cycles until time can change the lines. The bus uses the smallest number of all devices. A number that is too small costs only time. A number that is too large makes an interrupt late.
 - **No event.** The default is `None`. It is correct for a device whose lines change only during an access.
 - **Accesses.** Before each access to a device, all devices get their cycles, so a clock shows the exact value. After the access, the bus reads all lines and events again. An access to one device can thus change the line of a different device. Accesses to memory do not do this work.
-- **Handles.** The machine can hold a handle to a device. A function that it calls through this handle must not change the interrupt lines.
+- **Handles.** The machine can hold a handle to a device. If a function that it calls through this handle can change the interrupt lines, the machine must then call `Bus::find_next_event`.
+- **Work between devices.** `Bus::take_change` tells if an access or an event occurred. Only then, the machine asks the [audio](hardware/audio.md) for its requests, and moves one word from the [DMA controller](hardware/dma-controller.md). Thus the audio also has an event when its full queue gets space. The next word moves in the next step.
 - **Check.** A debug build gives each cycle to the devices immediately, and compares the lines with the kept ones after each step. If they are different, it stops with the name of the device. Thus the tests find a device that forgets its event. `Bus::check_events` sets this on or off.
 - **Test.** `crates/psp-core/tests/events.rs` compares the two methods in each cycle, for each device that has events.
 
