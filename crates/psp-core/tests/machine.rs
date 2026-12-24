@@ -5,6 +5,7 @@ use psp_core::{
     kirk::keys::Keys,
     machine::Machine,
     nand::{IMAGE_SIZE, NandImage},
+    processor::Processor,
     screen::{HEIGHT, WIDTH},
 };
 
@@ -178,4 +179,22 @@ fn the_machine_gives_the_debug_text() {
 fn the_chip_version_is_from_the_board_ta_079_v1() {
     let version = machine(&[]).bus.read32(PhysAddr(0x1C10_0040));
     assert_eq!(version, Ok(0x1400_0001));
+}
+
+/// Both CPUs start at the reset vector, so both run this program.
+#[test]
+fn the_media_engine_can_interrupt_the_main_cpu() {
+    let mut machine = machine(&[(0x1C30_0008, 1 << 31), (0x1C10_0050, 1), (0x1C10_0044, 1)]);
+    run(&mut machine, 15);
+    assert!(!machine.is_interrupt_active());
+    run(&mut machine, 15);
+    assert!(machine.is_interrupt_active());
+}
+
+/// Only the main CPU can use the graphics memory.
+#[test]
+fn a_fault_of_the_media_engine_stops_the_machine() {
+    let mut machine = machine(&[(0x1C10_0050, 1), (0x0400_0000, 1)]);
+    let stop = (0..30).find_map(|_| machine.step().err()).unwrap();
+    assert_eq!(stop.processor, Processor::MediaEngine);
 }
