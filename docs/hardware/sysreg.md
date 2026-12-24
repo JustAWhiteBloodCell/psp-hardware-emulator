@@ -198,6 +198,8 @@ PSPTEK gives `0x40` in this field for a PSP-1001. `documented` [1] Our own conso
 
 iplsdk identifies the model from this version and two versions from syscon. `inferred` from [3] Thus the emulator must use values from the same board.
 
+The emulator uses `0x14`, for the board TA-079 v1. The syscon versions are from the same board, see [syscon.md](syscon.md#emulation). The choice of this board is a `guess`, because we do not know the board of our console. The table of iplsdk has no board with the version 0. `documented` [3], `src/model`
+
 ### Fuse configuration
 
 `0x1C100098`. The programs use two fields to select voltages:
@@ -273,7 +275,7 @@ The module is `crates/psp-core/src/system_registers.rs`.
 - There are no NMIs. `0x1C100000` reads as 0, and a write to `0x1C100004` has no effect. The NMI control registers are faults.
 - The registers for the two CPUs (`0x1C100044` and `0x1C100048`) and the fuse registers are faults.
 - All registers are 0 after power-on, except the memory size and version. This is a `guess`. It does not agree with our `guess` that some devices start in reset, but the boot ROM sets the bits that it needs.
-- The caller supplies the chip version, because we do not know the version of our console.
+- The machine supplies the chip version. See [Memory size and version](#memory-size-and-version).
 
 The emulator must not contain a real fuse ID. The user supplies the value, or the emulator uses a value that is clearly artificial.
 

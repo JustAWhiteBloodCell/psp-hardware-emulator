@@ -25,8 +25,8 @@ use crate::{
 };
 use std::{cell::RefCell, rc::Rc};
 
-/// Not verified on our console. See docs/hardware/sysreg.md#memory-size-and-version
-const CHIP_VERSION: u8 = 0;
+/// The board of `SYSCON`. See docs/hardware/sysreg.md#memory-size-and-version
+const CHIP_VERSION: u8 = 0x14;
 /// Pin 4 is 0, so the boot ROM uses the NAND. See docs/hardware/gpio.md#pins
 const GPIO_INPUTS: u32 = 0;
 /// The first PSP-1000 board. See docs/hardware/syscon.md#emulation
