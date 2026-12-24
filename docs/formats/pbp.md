@@ -37,8 +37,12 @@ The file does not contain its own length. Thus a tool cannot find a truncated la
 | `python3 -I tools/pbp.py list FILE` | Shows the sections |
 | `python3 -I tools/pbp.py extract FILE FOLDER` | Writes the sections to a new folder |
 | `python3 -I tools/pbp.py build FOLDER FILE` | Makes a new package from that folder |
-| `python3 -I tools/pbp.py verify FILE...` | Examines the structure and rebuilds the file in memory |
+| `python3 -I tools/pbp.py verify FILE...` | Examines the structure and shows the SHA-256 |
 
 To change a package, extract it, replace a file and build it. The tool does not write over existing files.
 
 Extract Sony files only into `firmware/`, because Git ignores that folder. Use changed packages for experiments only. The firmware suite uses the original files.
+
+## Sources
+
+The section names and their sequence agree with PPSSPP, [Core/ELF/PBPReader.h](https://github.com/hrydgard/ppsspp/blob/master/Core/ELF/PBPReader.h). For 1.00, we also examined the file type of each PNG and sound section.

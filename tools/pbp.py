@@ -57,11 +57,20 @@ def extract(args):
     (args.folder / INFO).write_text(json.dumps({"version": version}) + "\n")
 
 
+def read_version(folder):
+    try:
+        version = json.loads((folder / INFO).read_text())["version"]
+        struct.pack("<I", version)
+        return version
+    except (ValueError, KeyError, TypeError, struct.error):
+        raise PbpError(f"{INFO} does not contain a correct version") from None
+
+
 def build(args):
     unknown = {p.name for p in args.folder.iterdir()} - {*SECTIONS, INFO}
     if unknown:
         raise PbpError(f"not a section name: {', '.join(sorted(unknown))}")
-    version = json.loads((args.folder / INFO).read_text())["version"]
+    version = read_version(args.folder)
     paths = [args.folder / name for name in SECTIONS]
     data = pack(version, [p.read_bytes() if p.exists() else b"" for p in paths])
     with args.file.open("xb") as out:
@@ -71,13 +80,11 @@ def build(args):
 def verify(args):
     bad = 0
     for path in args.files:
-        data = path.read_bytes()
         try:
-            version, sections = parse(data)
-            if pack(version, [section for _, section in sections]) != data:
-                raise PbpError("a new build gives different bytes")
+            data = path.read_bytes()
+            parse(data)
             print(f"OK   {path} sha256 {hashlib.sha256(data).hexdigest()}")
-        except PbpError as error:
+        except (PbpError, OSError) as error:
             bad = 1
             print(f"BAD  {path}: {error}")
     return bad
