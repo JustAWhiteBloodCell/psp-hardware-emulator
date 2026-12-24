@@ -72,6 +72,7 @@ fn each_device_has_its_address() {
         0x1D40_0008, // graphics engine
         0x1D50_0010, // graphics memory
         0x1DE0_001C, // KIRK
+        0x1E00_0000, // audio
         0x1E14_0000, // LCD controller
         0x1E20_0000, // I2C
         0x1E24_0004, // GPIO
