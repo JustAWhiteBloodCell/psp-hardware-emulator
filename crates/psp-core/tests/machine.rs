@@ -165,3 +165,10 @@ fn the_machine_gives_the_debug_text() {
     run(&mut machine, 10);
     assert_eq!(machine.take_debug_text(), b"A");
 }
+
+/// All version values are from one board. See docs/hardware/sysreg.md#memory-size-and-version
+#[test]
+fn the_chip_version_is_from_the_board_ta_079_v1() {
+    let version = machine(&[]).bus.read32(PhysAddr(0x1C10_0040));
+    assert_eq!(version, Ok(0x1400_0001));
+}
