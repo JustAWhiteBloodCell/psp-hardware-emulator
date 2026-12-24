@@ -316,6 +316,13 @@ The sources disagree. We use [5] and [6], because [6] is the library that homebr
 
 The operations are add, subtract, reverse subtract, minimum, maximum and absolute difference, from 0 to 5. `documented` [5]
 
+The GE calculates with integers. `documented` [5]
+
+- For add and the two subtractions, each product is (2 × color + 1) × (2 × factor + 1) / 1024, without the fraction. A result below 0 becomes 0, and a result of more than 255 becomes 255.
+- A color buffer with 16 bits for each pixel drops the low bits of each color when the GE writes it. It does not round up.
+- The next pixel at the same location reads this shorter color. The GE fills its low bits again: it repeats the high bits.
+- This also occurs between two shapes of one draw.
+
 ### Stencil operations
 
 Bits 0 to 2 are for a stencil failure, bits 8 to 10 for a depth failure, and bits 16 to 18 for a pass. `documented` [5] and [6] Source [4] has a different sequence.
@@ -428,6 +435,7 @@ The CPU does not run during a list. Thus the CPU and the scanout always see comp
 - **What does a texture do without texture coordinates?** Draw a rectangle with a texture and a vertex type without coordinates.
 - **Where is the center of a pixel?** Draw triangles that move in steps of 1/16 pixel, and read which pixels change.
 - **Which location in the memory has a depth?** Clear the depth of one pixel, and read the graphics memory through all its address ranges.
+- **How does the GE round when it blends?** Draw all pairs of a color and a factor on a buffer with 32 bits. Then do two draws on the same pixels of a buffer with 16 bits, and compare the result.
 - **How does the GE round the steps of DXT5?** Draw a texture with all eight numbers and different pairs of values, and read alpha.
 - **What does a reset change?** Write the commands and the matrices, reset the GE, and read them.
 - **What is the difference between `0x1D400300` and `0x1D400304`?** Read both with enabled and disabled causes.
