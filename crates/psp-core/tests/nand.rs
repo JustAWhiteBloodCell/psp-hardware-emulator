@@ -1,0 +1,173 @@
+use psp_core::{
+    address::PhysAddr,
+    bus::Bus,
+    fault::Fault,
+    memory::Memory,
+    nand::{self, IMAGE_SIZE, NandImage, PAGE_SIZE},
+};
+
+const DEVICE: &str = "NAND";
+const REGISTERS: u32 = 0x1D10_1000;
+const CONTROL: u32 = REGISTERS;
+const STATUS: u32 = REGISTERS + 0x04;
+const COMMAND: u32 = REGISTERS + 0x08;
+const ADDRESS: u32 = REGISTERS + 0x0C;
+const RESET: u32 = REGISTERS + 0x14;
+const DMA_ADDRESS: u32 = REGISTERS + 0x20;
+const DMA_CONTROL: u32 = REGISTERS + 0x24;
+const DMA_STATUS: u32 = REGISTERS + 0x28;
+const INTERRUPT: u32 = REGISTERS + 0x38;
+const SERIAL_DATA: u32 = REGISTERS + 0x300;
+const PAGE_BUFFER: u32 = 0x1FF0_0000;
+const PAGE_ECC: u32 = 0x1FF0_0800;
+const SPARE: u32 = 0x1FF0_0900;
+const READ_PAGE: u32 = 0x301;
+const PAGE: usize = 129;
+
+/// Byte N of the test page contains N, and all other bytes are 0xFF.
+struct Machine(Bus);
+
+impl Machine {
+    fn new() -> Self {
+        let mut image = vec![0xFF; IMAGE_SIZE];
+        for (n, byte) in image[PAGE * PAGE_SIZE..][..PAGE_SIZE]
+            .iter_mut()
+            .enumerate()
+        {
+            *byte = n as u8;
+        }
+        let mut bus = Bus::new(Memory::new([0; 0x1000]));
+        nand::attach(NandImage::new(image).unwrap(), &mut bus);
+        Self(bus)
+    }
+
+    fn read(&mut self, at: u32) -> u32 {
+        self.0.read32(PhysAddr(at)).unwrap()
+    }
+
+    fn write(&mut self, at: u32, value: u32) {
+        self.0.write32(PhysAddr(at), value).unwrap();
+    }
+
+    fn write_fault(&mut self, at: u32, value: u32) -> Fault {
+        self.0.write32(PhysAddr(at), value).unwrap_err()
+    }
+}
+
+fn unsupported(what: &'static str, value: u32) -> Fault {
+    Fault::Unsupported {
+        device: DEVICE,
+        what,
+        value,
+    }
+}
+
+#[test]
+fn an_image_must_have_the_size_of_the_chip() {
+    assert!(NandImage::new(vec![0; IMAGE_SIZE]).is_some());
+    assert!(NandImage::new(vec![0; IMAGE_SIZE - 1]).is_none());
+}
+
+#[test]
+fn a_dma_read_puts_the_page_in_the_buffers() {
+    let mut nand = Machine::new();
+    assert_eq!(nand.read(STATUS) & 1, 1);
+    nand.write(DMA_ADDRESS, (PAGE as u32) << 10);
+    nand.write(DMA_CONTROL, READ_PAGE);
+    assert_eq!(nand.read(DMA_CONTROL) & 1, 0);
+    assert_eq!(nand.read(DMA_STATUS), 0);
+    assert_eq!(nand.read(PAGE_BUFFER), 0x0302_0100);
+    assert_eq!(nand.read(PAGE_BUFFER + 508), 0xFFFE_FDFC);
+    assert_eq!(nand.read(PAGE_ECC), 0x0302_0100);
+    assert_eq!(nand.read(SPARE), 0x0706_0504);
+    assert_eq!(nand.read(SPARE + 8), 0x0F0E_0D0C);
+}
+
+#[test]
+fn a_dma_read_after_the_last_page_is_a_fault() {
+    let mut nand = Machine::new();
+    nand.write(DMA_ADDRESS, 65535 << 10);
+    nand.write(DMA_CONTROL, READ_PAGE);
+    assert_eq!(nand.read(PAGE_BUFFER), u32::MAX);
+    for address in [65536 << 10, 1] {
+        let fault = nand.write_fault(DMA_ADDRESS, address);
+        assert_eq!(fault, unsupported("the page address", address));
+    }
+}
+
+#[test]
+fn the_end_of_a_transfer_starts_an_interrupt() {
+    let mut nand = Machine::new();
+    nand.write(INTERRUPT, 0x303);
+    nand.write(DMA_CONTROL, READ_PAGE);
+    assert_eq!(nand.0.interrupts(), 0, "bit 0 stops the interrupt");
+    assert_eq!(nand.read(INTERRUPT), 0x103);
+
+    nand.write(INTERRUPT, 0x002);
+    assert_eq!(nand.0.interrupts(), 1 << 20);
+    nand.write(INTERRUPT, 0x102);
+    assert_eq!(nand.0.interrupts(), 0, "a 1 in bit 8 clears the event");
+    assert_eq!(nand.read(INTERRUPT), 0x002);
+}
+
+#[test]
+fn direct_commands_give_serial_data() {
+    let mut nand = Machine::new();
+    nand.write(COMMAND, 0xFF);
+    nand.write(COMMAND, 0x70);
+    assert_eq!(nand.read(SERIAL_DATA), 0x80);
+
+    nand.write(COMMAND, 0x90);
+    nand.write(ADDRESS, 0);
+    assert_eq!([(); 2].map(|_| nand.read(SERIAL_DATA)), [0xEC, 0x75]);
+
+    nand.write(COMMAND, 0x50);
+    nand.write(ADDRESS, (PAGE as u32) << 10);
+    let spare = [0x0302_0100, 0x0706_0504, 0x0B0A_0908, 0x0F0E_0D0C];
+    assert_eq!([(); 4].map(|_| nand.read(SERIAL_DATA)), spare);
+    nand.write(RESET, 1);
+}
+
+#[test]
+fn serial_data_without_a_command_is_a_fault() {
+    let mut nand = Machine::new();
+    nand.write(COMMAND, 0x70);
+    nand.write(RESET, 1);
+    let fault = nand.0.read32(PhysAddr(SERIAL_DATA)).unwrap_err();
+    assert_eq!(fault, unsupported("more serial data after command", 0x70));
+}
+
+#[test]
+fn write_protection_and_ecc_bits_stay() {
+    let mut nand = Machine::new();
+    assert_eq!(nand.read(STATUS), 0x01);
+    nand.write(STATUS, 0x81);
+    assert_eq!(nand.read(STATUS), 0x81);
+    nand.write(CONTROL, 0x3_0000);
+    assert_eq!(nand.read(CONTROL), 0x3_0000);
+}
+
+#[test]
+fn operations_that_we_do_not_emulate_are_faults() {
+    let mut nand = Machine::new();
+    for (at, value, what) in [
+        (COMMAND, 0x60, "command"),
+        (DMA_CONTROL, 0x303, "the DMA operation"),
+        (CONTROL, 1, "the control value"),
+        (STATUS, 2, "the status value"),
+        (INTERRUPT, 4, "the interrupt value"),
+        (RESET, 0, "the reset value"),
+    ] {
+        assert_eq!(nand.write_fault(at, value), unsupported(what, value));
+    }
+    let register = |offset| Fault::Register {
+        device: DEVICE,
+        offset,
+    };
+    assert_eq!(nand.write_fault(REGISTERS + 0x10, 0), register(0x10));
+    let buffer = Fault::Register {
+        device: "NAND buffer",
+        offset: 0x90C,
+    };
+    assert_eq!(nand.0.read32(PhysAddr(SPARE + 12)), Err(buffer));
+}

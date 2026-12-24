@@ -1,0 +1,97 @@
+use psp_core::{device::Device, fault::Fault, memory::Memory, system_registers::SystemRegisters};
+
+const DEVICE: &str = "system registers";
+const RESET: u32 = 0x4C;
+const CPU: u32 = 1 << 1;
+
+struct Chip {
+    registers: SystemRegisters,
+    memory: Memory,
+}
+
+impl Chip {
+    fn new() -> Self {
+        Self {
+            registers: SystemRegisters::new(0x20),
+            memory: Memory::new([0; 0x1000]),
+        }
+    }
+
+    fn write(&mut self, offset: u32, value: u32) -> Result<(), Fault> {
+        self.registers.write(offset, value, &mut self.memory)
+    }
+}
+
+#[test]
+fn enable_registers_keep_their_known_bits() {
+    let mut chip = Chip::new();
+    for (offset, value) in [
+        (0x4C, 0x0000_0408),
+        (0x50, 0x0000_608E),
+        (0x54, 0x0000_0100),
+        (0x58, 0x0080_0000),
+        (0x60, 0x0010_0001),
+        (0x64, 0x0000_0010),
+        (0x78, 0x0000_0802),
+        (0x7C, 0x8000_0010),
+    ] {
+        assert_eq!(chip.write(offset, value), Ok(()), "{offset:#x}");
+        assert_eq!(chip.registers.read(offset), Ok(value), "{offset:#x}");
+    }
+}
+
+#[test]
+fn a_bit_that_we_do_not_know_is_a_fault() {
+    let mut chip = Chip::new();
+    let fault = Fault::Unsupported {
+        device: DEVICE,
+        what: "the bus clock bits",
+        value: 1 << 31,
+    };
+    assert_eq!(chip.write(0x50, 1 << 31 | 1 << 13), Err(fault));
+    assert_eq!(chip.registers.read(0x50), Ok(0));
+}
+
+#[test]
+fn a_cpu_reset_is_one_request() {
+    let mut chip = Chip::new();
+    chip.write(RESET, 0).unwrap();
+    assert!(!chip.registers.take_cpu_reset());
+
+    chip.write(RESET, CPU | 1 << 3).unwrap();
+    assert_eq!(chip.registers.read(RESET), Ok(1 << 3));
+    assert!(chip.registers.take_cpu_reset());
+    assert!(!chip.registers.take_cpu_reset());
+}
+
+#[test]
+fn the_chip_shows_its_version_and_32_mib() {
+    assert_eq!(Chip::new().registers.read(0x40), Ok(0x2000_0001));
+}
+
+#[test]
+fn a_frequency_change_is_complete_immediately() {
+    let mut chip = Chip::new();
+    chip.write(0x68, 0x83).unwrap();
+    assert_eq!(chip.registers.read(0x68), Ok(3));
+}
+
+#[test]
+fn there_is_no_active_nmi() {
+    let mut chip = Chip::new();
+    chip.write(0x04, u32::MAX).unwrap();
+    assert_eq!(chip.registers.read(0x00), Ok(0));
+}
+
+#[test]
+fn the_fuse_id_and_unknown_registers_are_faults() {
+    let mut chip = Chip::new();
+    for offset in [0x90, 0x94, 0x5C] {
+        let fault = Fault::Register {
+            device: DEVICE,
+            offset,
+        };
+        assert_eq!(chip.registers.read(offset), Err(fault));
+        assert_eq!(chip.write(offset, 0), Err(fault));
+    }
+}
