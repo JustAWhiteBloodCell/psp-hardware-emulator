@@ -25,6 +25,8 @@ const PIN_INPUT: u32 = 0x1E24_0040;
 
 const REQUEST: u32 = 1 << 3;
 const READY: u32 = 1 << 4;
+/// The UMD controller operates. See docs/hardware/gpio.md#pins
+const UMD_ALIVE: u32 = 1 << 24;
 const PORT_ON: u32 = 6;
 const PORT_OFF: u32 = 4;
 const RECEIVED: u32 = 1 << 2;
@@ -238,6 +240,19 @@ fn the_ready_pin_follows_the_request_pin() {
     assert_eq!(machine.read(PIN_READ) & READY, READY);
     machine.write(PIN_CLEAR, REQUEST);
     assert_eq!(machine.read(PIN_READ) & READY, 0);
+}
+
+#[test]
+fn a_pin_shows_the_power_of_the_umd_controller() {
+    let mut machine = Machine::new();
+    machine.write(PIN_INPUT, READY | UMD_ALIVE);
+    assert_eq!(machine.read(PIN_READ) & UMD_ALIVE, 0);
+    machine.exchange(&[0x4B, 3, 1]);
+    assert_eq!(machine.read(PIN_READ) & UMD_ALIVE, UMD_ALIVE);
+    machine.exchange(&[0x33, 3, 0]);
+    assert_eq!(machine.read(PIN_READ) & UMD_ALIVE, UMD_ALIVE);
+    machine.exchange(&[0x4B, 3, 0]);
+    assert_eq!(machine.read(PIN_READ) & UMD_ALIVE, 0);
 }
 
 #[test]

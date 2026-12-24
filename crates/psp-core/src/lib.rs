@@ -11,6 +11,7 @@
 
 pub mod access;
 pub mod address;
+pub mod ata;
 pub mod audio;
 mod audio_codec;
 pub mod bus;
@@ -47,5 +48,6 @@ pub mod syscon;
 pub mod system_registers;
 pub mod system_timers;
 pub mod uart;
+pub mod umd;
 pub mod vfpu;
 pub mod warning;
