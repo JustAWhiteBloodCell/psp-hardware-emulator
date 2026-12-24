@@ -1,6 +1,7 @@
 //! All lists and pictures in these tests are invented.
 
 mod bench;
+mod blending;
 mod depth;
 mod pixel_tests;
 mod shapes;
