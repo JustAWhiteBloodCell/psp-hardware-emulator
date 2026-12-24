@@ -1,6 +1,11 @@
 //! A small reference for the geometry of the graphics engine. It is only for tests.
 //! It calculates vertices, and it does not draw pixels.
 //! The formulas are in docs/hardware/graphics-engine.md#transformation
+#![allow(
+    dead_code,
+    unused_imports,
+    reason = "the renderer tests use only a part"
+)]
 
 mod bones;
 mod clip;

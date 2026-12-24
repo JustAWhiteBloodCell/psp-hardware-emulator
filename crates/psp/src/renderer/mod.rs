@@ -2,6 +2,7 @@
 
 mod depth_target;
 mod error;
+mod geometry;
 mod groups;
 mod lines;
 mod passes;
@@ -18,7 +19,8 @@ pub mod texture;
 pub use error::Error;
 
 use error::report;
-use passes::{Job, Passes};
+use geometry::Model;
+use passes::{Job, Passes, Shapes};
 use pipeline::Pipelines;
 use psp_core::{
     fault::Fault,
@@ -76,19 +78,25 @@ impl GpuRenderer {
         memory: &mut Memory,
     ) -> Result<(), Error> {
         switches::examine(state)?;
-        let primitive = switches::primitive(draw, state)?;
-        let triangles = shapes::triangles(primitive, draw.vertices, state.has_smooth_shading());
+        let shapes = if state.vertex_type().is_through {
+            let primitive = switches::flat_primitive(draw)?;
+            let is_smooth = state.has_smooth_shading();
+            Shapes::Flat(shapes::triangles(primitive, draw.vertices, is_smooth))
+        } else {
+            switches::examine_transformation(draw, state)?;
+            Shapes::Model(Box::new(Model::new(draw, state)?))
+        };
         let sampling = Sampling::read(&self.device, state, memory)?;
-        let steps = self.steps(steps::steps(primitive, state))?;
+        let steps = self.steps(steps::steps(switches::host_primitive(draw), state))?;
         let Some(area) = switches::drawing_area(state)? else {
             return Ok(());
         };
-        if triangles.is_empty() || steps.is_empty() {
+        if shapes.is_empty() || steps.is_empty() {
             return Ok(());
         }
         self.read_targets(state, area, memory)?;
         self.waiting.push(Job {
-            triangles,
+            shapes,
             steps,
             sampling,
             area,

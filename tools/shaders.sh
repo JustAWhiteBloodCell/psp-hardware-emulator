@@ -8,7 +8,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 command=${1:-}
 cd "${2:-$here/../crates/psp/shaders}"
 
-sources() { find . -name '*.vert' -o -name '*.frag' | LC_ALL=C sort; }
+sources() { find . -name '*.vert' -o -name '*.frag' -o -name '*.comp' | LC_ALL=C sort; }
 parts() { find . -name '*.glsl' | LC_ALL=C sort; }
 hashes() {
     sources | while IFS= read -r source; do sha256sum "$source" "$source.spv"; done

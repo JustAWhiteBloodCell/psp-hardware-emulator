@@ -2,18 +2,20 @@
 //! See docs/design.md#waiting-draws
 
 use super::{
-    Error, groups,
+    Error,
+    geometry::{Geometry, Model, RESULTS},
+    groups,
     rules::Rules,
     sampling::Sampling,
-    shapes::{self, Triangle},
+    shapes::{self, Triangle, VERTEX_SIZE},
     targets::Targets,
 };
 use gpu::{Image, Kind};
 use psp_core::graphics_engine::state::Area;
 use sdl3::{
     gpu::{
-        Buffer, BufferBinding, CommandBuffer, Device, GraphicsPipeline, RenderPass, Sampler,
-        SamplerCreateInfo, TextureSamplerBinding, Viewport,
+        Buffer, BufferBinding, BufferUsageFlags, CommandBuffer, Device, GraphicsPipeline,
+        RenderPass, Sampler, SamplerCreateInfo, TextureSamplerBinding, Viewport,
     },
     rect::Rect,
 };
@@ -24,13 +26,19 @@ const VIEWPORT: f32 = 1024.0;
 
 /// One draw of the PSP after all calculations of the CPU.
 pub struct Job {
-    pub triangles: Vec<Triangle>,
+    pub shapes: Shapes,
     /// The GPU does these steps for each group of triangles.
     pub steps: Vec<(GraphicsPipeline, Rules)>,
     pub sampling: Sampling,
     pub area: Area,
     pub reads_old_colors: bool,
     pub has_depth: bool,
+}
+
+pub enum Shapes {
+    /// Triangles in screen coordinates.
+    Flat(Vec<Triangle>),
+    Model(Box<Model>),
 }
 
 /// Triangles of a job that the GPU can draw without a new copy of the colors.
@@ -43,6 +51,7 @@ struct Piece<'a> {
 }
 
 pub struct Passes {
+    geometry: Geometry,
     /// The shader reads single texels, so the settings of the sampler have no effect.
     sampler: Sampler,
     /// The shader always needs its images. This one is for a draw that does not use them.
@@ -50,11 +59,26 @@ pub struct Passes {
     count: u64,
 }
 
+impl Shapes {
+    pub fn is_empty(&self) -> bool {
+        self.count() == 0
+    }
+
+    /// The number of triangles in the buffer of the GPU.
+    fn count(&self) -> usize {
+        match self {
+            Self::Flat(triangles) => triangles.len(),
+            Self::Model(model) => model.corners.len() * RESULTS as usize,
+        }
+    }
+}
+
 impl Passes {
     pub fn new(device: &Device) -> Result<Self, Error> {
         let blank = Image::new(device, Kind::Color, 1, 1)?;
         blank.upload(&[0; 4])?;
         Ok(Self {
+            geometry: Geometry::new(device)?,
             sampler: device.create_sampler(SamplerCreateInfo::new())?,
             blank,
             count: 0,
@@ -76,17 +100,55 @@ impl Passes {
         if pieces.is_empty() {
             return Ok(());
         }
-        let triangles = jobs.iter().flat_map(|job| &job.triangles);
-        let vertices = gpu::vertex_buffer(device, &shapes::bytes(triangles))?;
         let command = device.acquire_command_buffer()?;
-        for pieces in pieces.chunk_by(share_a_pass) {
-            let result = self.record(device, &command, pieces, &vertices, targets);
-            if let Err(error) = result {
-                command.cancel();
-                return Err(error);
-            }
+        let result = self.record_all(device, &command, jobs, &pieces, targets);
+        if let Err(error) = result {
+            command.cancel();
+            return Err(error);
         }
         Ok(command.submit()?)
+    }
+
+    fn record_all(
+        &mut self,
+        device: &Device,
+        command: &CommandBuffer,
+        jobs: &[Job],
+        pieces: &[Piece<'_>],
+        targets: &mut Targets,
+    ) -> Result<(), Error> {
+        let vertices = self.vertices(device, command, jobs)?;
+        for pieces in pieces.chunk_by(share_a_pass) {
+            self.record(device, command, pieces, &vertices, targets)?;
+        }
+        Ok(())
+    }
+
+    /// The vertices of all flat triangles, and then those of all models.
+    fn vertices(
+        &self,
+        device: &Device,
+        command: &CommandBuffer,
+        jobs: &[Job],
+    ) -> Result<Buffer, Error> {
+        let shapes = || jobs.iter().map(|job| &job.shapes);
+        let flat = shapes().filter_map(|shapes| match shapes {
+            Shapes::Flat(triangles) => Some(triangles),
+            Shapes::Model(_) => None,
+        });
+        let models = shapes().filter_map(|shapes| match shapes {
+            Shapes::Flat(_) => None,
+            Shapes::Model(model) => Some(&**model),
+        });
+        let models: Vec<&Model> = models.collect();
+        let bytes = shapes::bytes(flat.flatten());
+        let usage = BufferUsageFlags::VERTEX | BufferUsageFlags::COMPUTE_STORAGE_WRITE;
+        let count: usize = shapes().map(Shapes::count).sum();
+        let buffer = gpu::new_buffer(device, usage, &bytes, count as u32 * 3 * VERTEX_SIZE)?;
+        let flat = bytes.len() as u32 / (3 * VERTEX_SIZE);
+        self.geometry
+            .record(device, command, &models, &buffer, flat)?;
+        Ok(buffer)
     }
 
     /// Only the first piece can need a copy.
@@ -142,27 +204,57 @@ fn share_a_pass(first: &Piece<'_>, second: &Piece<'_>) -> bool {
     second.copy.is_none() && first.job.has_depth == second.job.has_depth
 }
 
+/// The buffer has the flat triangles first and then the models.
 fn pieces(jobs: &[Job]) -> Vec<Piece<'_>> {
-    let mut start = 0;
+    let flat = jobs.iter().filter_map(|job| match &job.shapes {
+        Shapes::Flat(triangles) => Some(triangles.len()),
+        Shapes::Model(_) => None,
+    });
+    let (mut next_flat, mut next_model) = (0, flat.sum());
     let mut pieces = Vec::new();
     for job in jobs {
-        let groups = if job.reads_old_colors {
-            groups::groups(&job.triangles)
-        } else {
-            iter::once(0..job.triangles.len()).collect()
+        let (start, groups) = match &job.shapes {
+            Shapes::Flat(triangles) => (&mut next_flat, flat_groups(job, triangles)),
+            Shapes::Model(_) => (&mut next_model, model_groups(job)),
         };
-        for group in groups {
-            // Without an area, the group has no pixels.
-            let area = groups::covered_area(&job.triangles[group.clone()], job.area);
-            pieces.extend(area.map(|area| Piece {
-                job,
-                triangles: start + group.start..start + group.end,
-                copy: job.reads_old_colors.then_some(area),
-            }));
-        }
-        start += job.triangles.len();
+        pieces.extend(groups.into_iter().map(|(group, area)| Piece {
+            job,
+            triangles: *start + group.start..*start + group.end,
+            copy: job.reads_old_colors.then_some(area),
+        }));
+        *start += job.shapes.count();
     }
     pieces
+}
+
+/// The groups with pixels, and the area of each one.
+fn flat_groups(job: &Job, triangles: &[Triangle]) -> Vec<(Range<usize>, Area)> {
+    let groups = if job.reads_old_colors {
+        groups::groups(triangles)
+    } else {
+        iter::once(0..triangles.len()).collect()
+    };
+    let groups = groups.into_iter();
+    groups
+        .filter_map(|group| {
+            let area = groups::covered_area(&triangles[group.clone()], job.area)?;
+            Some((group, area))
+        })
+        .collect()
+}
+
+/// The CPU does not know the positions, so each triangle of the model is a group with the full
+/// area. See docs/design.md#old-colors
+fn model_groups(job: &Job) -> Vec<(Range<usize>, Area)> {
+    let size = if job.reads_old_colors {
+        RESULTS as usize
+    } else {
+        job.shapes.count().max(1)
+    };
+    let starts = (0..job.shapes.count()).step_by(size);
+    starts
+        .map(|start| (start..start + size, job.area))
+        .collect()
 }
 
 fn scissor(area: Area) -> Rect {

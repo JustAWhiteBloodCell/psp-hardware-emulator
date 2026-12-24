@@ -1,0 +1,67 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+// Calculates the vertices of a curved surface from its control points.
+// See docs/hardware/graphics-engine.md#curved-surfaces
+
+#include "geometry.glsl"
+
+// A location along U or along V. geometry/curve.rs has the same sequence.
+struct Sample {
+    // The first of the four control points.
+    uint first_point;
+    float coordinate;
+    float weights[4];
+};
+
+layout(std430, set = 0, binding = 0) readonly buffer Samples {
+    Sample samples[];
+};
+layout(std430, set = 1, binding = 0) buffer Points {
+    Point points[];
+};
+
+// The structure Settings in geometry/surface.rs has the same sequence.
+layout(set = 2, binding = 0) uniform Settings {
+    // The samples along U are before the samples along V.
+    uvec2 size;
+    // The control points along U.
+    uint row_size;
+    bool has_texture;
+    bool has_color;
+    uint first_sample;
+    uint first_point;
+    uint first_result;
+};
+
+vec4 to_color(uint color) {
+    return round(unpackUnorm4x8(color) * 255.0);
+}
+
+void main() {
+    uint index = gl_GlobalInvocationID.x;
+    if (index >= size.x * size.y) {
+        return;
+    }
+    Sample u = samples[first_sample + index % size.x];
+    Sample v = samples[first_sample + size.x + index / size.x];
+    precise vec3 position = vec3(0.0);
+    precise vec4 color = vec4(0.0);
+    precise vec2 texture_position = vec2(0.0);
+    for (uint row = 0; row < 4; row++) {
+        for (uint column = 0; column < 4; column++) {
+            uint line = (v.first_point + row) * row_size;
+            Point point = points[first_point + line + u.first_point + column];
+            precise float weight = u.weights[column] * v.weights[row];
+            position += vec3(point.position[0], point.position[1], point.position[2]) * weight;
+            color += to_color(point.color) * weight;
+            texture_position += point.texture_position * weight;
+        }
+    }
+    color = clamp(floor(color + 0.5), 0.0, 255.0);
+    Point result;
+    result.texture_position =
+        has_texture ? texture_position : vec2(u.coordinate, v.coordinate);
+    result.color = has_color ? packUnorm4x8(color / 255.0) : points[first_point].color;
+    result.position = float[](position.x, position.y, position.z);
+    points[first_result + index] = result;
+}

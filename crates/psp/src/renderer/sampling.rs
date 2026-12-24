@@ -31,6 +31,7 @@ pub struct Settings {
     environment: [i32; 3],
     level_bias: i32,
     is_textured: i32,
+    has_perspective: i32,
 }
 
 impl Sampling {
@@ -41,7 +42,10 @@ impl Sampling {
                 settings: Settings::default(),
             });
         };
-        let settings = settings(&texture)?;
+        let settings = Settings {
+            has_perspective: (!state.vertex_type().is_through).into(),
+            ..settings(&texture)?
+        };
         let texels = Source {
             format: texture.format,
             is_swizzled: texture.is_swizzled,
@@ -81,5 +85,6 @@ fn settings(texture: &Texture) -> Result<Settings, Fault> {
         environment: [red, green, blue].map(i32::from),
         level_bias: texture.level_bias.into(),
         is_textured: 1,
+        has_perspective: 0,
     })
 }

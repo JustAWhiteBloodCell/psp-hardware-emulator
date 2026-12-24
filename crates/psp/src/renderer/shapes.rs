@@ -6,10 +6,11 @@ use sdl3::gpu::{VertexAttribute, VertexBufferDescription, VertexElementFormat, V
 
 pub type Triangle = [Vertex; 3];
 
-const POSITION_SIZE: u32 = 12;
 const LARGEST_DEPTH: f32 = 65535.0;
-const TEXTURE_START: u32 = POSITION_SIZE + 4;
-const VERTEX_SIZE: u32 = TEXTURE_START + 8;
+const COLOR_START: u32 = 12;
+const TEXTURE_START: u32 = COLOR_START + 16;
+/// The shader `clip.comp` writes vertices with the same size.
+pub const VERTEX_SIZE: u32 = TEXTURE_START + 12;
 
 /// All triangles of a strip or a fan have the direction of the first one.
 pub fn triangles(primitive: Primitive, vertices: &[Vertex], is_smooth: bool) -> Vec<Triangle> {
@@ -39,8 +40,19 @@ pub fn triangles(primitive: Primitive, vertices: &[Vertex], is_smooth: bool) -> 
     triangles
 }
 
+/// The vertices of each triangle. Returns nothing for a primitive that has no triangles.
+pub fn corners(primitive: Primitive, count: u32) -> Option<Vec<[u32; 3]>> {
+    let vertices: Vec<u32> = (0..count).collect();
+    match primitive {
+        Primitive::Triangles => Some(vertices.as_chunks().0.to_vec()),
+        Primitive::TriangleStrip => Some(strip(&vertices)),
+        Primitive::TriangleFan => Some(fan(&vertices)),
+        Primitive::Points | Primitive::Lines | Primitive::LineStrip | Primitive::Rectangles => None,
+    }
+}
+
 /// The last vertex must stay the last one, because it gives the color.
-fn strip(vertices: &[Vertex]) -> Vec<Triangle> {
+fn strip<T: Copy>(vertices: &[T]) -> Vec<[T; 3]> {
     let corners = vertices.array_windows().enumerate();
     corners
         .map(|(index, &[first, second, third])| {
@@ -53,7 +65,7 @@ fn strip(vertices: &[Vertex]) -> Vec<Triangle> {
         .collect()
 }
 
-fn fan(vertices: &[Vertex]) -> Vec<Triangle> {
+fn fan<T: Copy>(vertices: &[T]) -> Vec<[T; 3]> {
     let Some((&center, rest)) = vertices.split_first() else {
         return Vec::new();
     };
@@ -88,10 +100,12 @@ pub fn bytes<'a>(triangles: impl Iterator<Item = &'a Triangle>) -> Vec<u8> {
         .flatten()
         .flat_map(|vertex| {
             let [x, y, depth] = vertex.position;
-            let [x, y, depth] = [x, y, depth / LARGEST_DEPTH].map(f32::to_ne_bytes);
-            let [u, v] = vertex.texture.map(f32::to_ne_bytes);
-            [x, y, depth, vertex.color, u, v].into_iter().flatten()
+            let [red, green, blue, alpha] = vertex.color.map(|part| f32::from(part) / 255.0);
+            let [u, v] = vertex.texture;
+            let depth = depth / LARGEST_DEPTH;
+            [x, y, depth, red, green, blue, alpha, u, v, 1.0]
         })
+        .flat_map(f32::to_ne_bytes)
         .collect()
 }
 
@@ -109,11 +123,11 @@ pub fn vertex_attributes() -> [VertexAttribute; 3] {
             .with_format(VertexElementFormat::Float3),
         VertexAttribute::new()
             .with_location(1)
-            .with_format(VertexElementFormat::Ubyte4Norm)
-            .with_offset(POSITION_SIZE),
+            .with_format(VertexElementFormat::Float4)
+            .with_offset(COLOR_START),
         VertexAttribute::new()
             .with_location(2)
-            .with_format(VertexElementFormat::Float2)
+            .with_format(VertexElementFormat::Float3)
             .with_offset(TEXTURE_START),
     ]
 }

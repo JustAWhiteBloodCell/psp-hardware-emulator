@@ -153,6 +153,10 @@ impl Bench {
         self.run(&[&[0x1280_011E], commands, &vertices].concat())
     }
 
+    pub fn state(&self) -> &State {
+        self.engine.state()
+    }
+
     pub fn pixel(&self, x: u32, y: u32) -> u32 {
         let at = PhysAddr(TARGET + (y * SIDE + x) * 4);
         u32::from_le_bytes(self.memory.read(at).unwrap())

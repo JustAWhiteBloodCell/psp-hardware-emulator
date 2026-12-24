@@ -1,5 +1,6 @@
 #version 450
-// Puts a vertex of through mode on the screen. See docs/design.md#renderer
+// Puts a vertex in screen coordinates on the screen. See docs/design.md#renderer
+// W is 1, so all values change in a linear way on the screen.
 
 // The viewport has 1024 x 1024 pixels, which is the range of the screen coordinates.
 const float HALF_VIEWPORT = 512.0;
@@ -7,10 +8,10 @@ const float HALF_VIEWPORT = 512.0;
 // The depth is 0.0 to 1.0.
 layout(location = 0) in vec3 in_position;
 layout(location = 1) in vec4 in_color;
-layout(location = 2) in vec2 in_texture;
+layout(location = 2) in vec3 in_texture;
 
 layout(location = 0) out vec4 out_color;
-layout(location = 1) out vec2 out_texture;
+layout(location = 1) out vec3 out_texture;
 
 // The Y axis of SDL points up, and the Y axis of the PSP points down.
 vec2 to_clip_space(vec2 pixels) {

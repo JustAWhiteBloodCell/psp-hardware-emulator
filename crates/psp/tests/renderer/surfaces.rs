@@ -1,0 +1,166 @@
+use crate::{
+    bench::Bench,
+    geometry::{Vertex, surface_triangles, transform_after_bones},
+    model::{
+        DEPTH_CLAMP, Random, VERTEX_TYPE, assert_same, deep_bench, draw, draw_reference, float,
+        identity,
+    },
+    software_gpu,
+};
+use psp_core::{
+    fault::Fault,
+    graphics_engine::renderer::{Surface, SurfaceKind},
+};
+use sdl3::gpu::Device;
+
+const BEZIER: u32 = 0x0500_0000;
+const SPLINE: u32 = 0x0600_0000;
+const DIVISIONS: u32 = 0x3600_0000;
+
+/// A net of points over the full buffer, with small changes.
+fn net(random: &mut Random, (columns, rows): (u32, u32)) -> Vec<Vertex> {
+    let part = |at: u32, count: u32| f32::from(at as u16) / f32::from(count as u16 - 1) * 2.0 - 1.0;
+    let points = (0..rows).flat_map(|row| (0..columns).map(move |column| (column, row)));
+    points
+        .map(|(column, row)| {
+            let mut vertex = random.vertex(0.6);
+            vertex.position[0] += part(column, columns);
+            vertex.position[1] += part(row, rows);
+            vertex
+        })
+        .collect()
+}
+
+fn compare(device: &Device, name: &str, commands: &[u32], surface: Surface, points: &[Vertex]) {
+    let (columns, rows) = surface.points;
+    let command = match surface.kind {
+        SurfaceKind::Bezier => BEZIER,
+        SurfaceKind::Spline { edges: (u, v) } => SPLINE | u << 16 | v << 18,
+    };
+    let mut bench = deep_bench(device);
+    draw(&mut bench, commands, points, command | rows << 8 | columns);
+    let expected = draw_reference(device, commands, |state| {
+        let triangles = surface_triangles(&surface, points, state);
+        let triangles = triangles.iter();
+        triangles
+            .map(|corners| corners.each_ref().map(|v| transform_after_bones(v, state)))
+            .collect()
+    });
+    assert_same(name, &bench, &expected, 0);
+}
+
+#[test]
+fn a_surface_has_the_pixels_of_the_reference() {
+    software_gpu::run(
+        "surfaces::a_surface_has_the_pixels_of_the_reference",
+        |device| {
+            for seed in 1..=48 {
+                let mut random = Random(seed);
+                let edges = (seed % 4, seed / 4 % 4);
+                let (kind, points) = if seed > 32 {
+                    let count = |random: &mut Random| random.below(3) * 3 + 4 + random.below(3);
+                    (
+                        SurfaceKind::Bezier,
+                        (count(&mut random), count(&mut random)),
+                    )
+                } else {
+                    let count = |random: &mut Random| random.below(8) + 4;
+                    let points = (count(&mut random), count(&mut random));
+                    (SurfaceKind::Spline { edges }, points)
+                };
+                let divisions = random.below(5) << 8 | random.below(5);
+                // Without the depth test, the sequence of the triangles has an effect.
+                let depth_test = 0x2300_0000 | (seed / 16 % 2);
+                let commands = [DIVISIONS | divisions, DEPTH_CLAMP, depth_test];
+                let commands = [&identity()[..], &commands].concat();
+                let net = net(&mut random, points);
+                let name = format!("seed {seed}: {kind:?} {points:?}");
+                compare(device, &name, &commands, Surface { kind, points }, &net);
+            }
+        },
+    );
+}
+
+/// The wave of the VSH of 1.50 has these numbers. The positions are invented.
+#[test]
+fn a_surface_like_the_wave_has_the_pixels_of_the_reference() {
+    software_gpu::run(
+        "surfaces::a_surface_like_the_wave_has_the_pixels_of_the_reference",
+        |device| {
+            let points = (22, 11);
+            let surface = Surface {
+                kind: SurfaceKind::Spline { edges: (3, 3) },
+                points,
+            };
+            let net = net(&mut Random(1), points);
+            let commands = [&identity()[..], &[DIVISIONS | 0x0404]].concat();
+            compare(device, "the wave", &commands, surface, &net);
+        },
+    );
+}
+
+/// The texture has one color for each patch, and the scale is 1 / patches.
+#[test]
+fn a_surface_makes_its_texture_coordinates_and_its_color() {
+    software_gpu::run(
+        "surfaces::a_surface_makes_its_texture_coordinates_and_its_color",
+        |device| {
+            let mut bench = Bench::new(device);
+            // The surface is flat, so 4 x 4 patches with open edges cover the full buffer.
+            let points = (0..49).map(|at| {
+                // The averages of the knots give a linear surface.
+                let part = |index: usize| [0.0, 1.0, 3.0, 6.0, 9.0, 11.0, 12.0][index] / 6.0 - 1.0;
+                [part(at % 7), part(at / 7), 0.0]
+            });
+            let words: Vec<u32> = points.flatten().map(f32::to_bits).collect();
+            bench.store(crate::model::VERTICES, &words);
+            bench.store(0x0803_0000, &(0..16).collect::<Vec<u32>>());
+            let commands = [
+                &identity()[..],
+                &[
+                    VERTEX_TYPE & !0x1F,
+                    DIVISIONS | 0x0202,
+                    float(0x48, 0.25),
+                    float(0x49, 0.25),
+                    0x1E00_0001,
+                    0xA003_0000,
+                    0xA808_0004,
+                    0xB800_0202,
+                    0xC300_0003,
+                    0xC900_0003,
+                    0x0120_0000,
+                    SPLINE | 0xF << 16 | 7 << 8 | 7,
+                ],
+            ]
+            .concat();
+            bench.run(&commands).unwrap();
+            bench.assert_pixels("the patches", |x, y| 0x4000_0000 | (x / 4) | (y / 4 * 4));
+        },
+    );
+}
+
+#[test]
+fn a_part_of_a_surface_that_we_do_not_know_is_a_fault() {
+    software_gpu::run(
+        "surfaces::a_part_of_a_surface_that_we_do_not_know_is_a_fault",
+        |device| {
+            let cases = [
+                (0x3700_0001, "the lines or points of a surface"),
+                (0x3700_0002, "the lines or points of a surface"),
+                (0x2600_0001, "the culling of a surface"),
+                (DIVISIONS | 0x7F7F, "a surface with too many triangles"),
+                (0x1280_019F, "a curved surface in through mode"),
+            ];
+            for (command, what) in cases {
+                let mut bench = Bench::new(device);
+                let commands = [&identity()[..], &[command, 0x0120_0000, SPLINE | 0x2020]].concat();
+                let result = bench.run(&commands);
+                let is_correct = matches!(
+                    result,
+                    Err(Fault::Unsupported { what: found, .. }) if found == what
+                );
+                assert!(is_correct, "{what}: {result:?}");
+            }
+        },
+    );
+}

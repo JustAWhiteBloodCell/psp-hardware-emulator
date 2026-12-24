@@ -18,4 +18,6 @@ layout(set = 3, binding = 1) uniform Rules {
     int blend_operation;
     int logic_operation;
     int stencil_operation;
+    int lowest_depth;
+    int highest_depth;
 };

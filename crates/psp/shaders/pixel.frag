@@ -12,8 +12,7 @@ ivec4 to_integers(vec4 color) {
 #include "blending.glsl"
 
 layout(location = 0) in vec4 in_color;
-// In texels.
-layout(location = 1) in vec2 in_texture;
+layout(location = 1) in vec3 in_texture;
 
 layout(location = 0) out vec4 out_color;
 
@@ -35,8 +34,16 @@ ivec4 round_to_format(ivec4 color) {
     return result & 255;
 }
 
+bool is_in_depth_range() {
+    int depth = int(round(gl_FragCoord.z * 65535.0));
+    return lowest_depth <= depth && depth <= highest_depth;
+}
+
 void main() {
-    ivec4 color = apply_texture(to_integers(in_color), in_texture);
+    if (!is_in_depth_range()) {
+        discard;
+    }
+    ivec4 color = apply_texture(to_integers(in_color), to_texels(in_texture));
     if (!passes_alpha_test(color.a) || !passes_color_test(color.rgb)) {
         discard;
     }

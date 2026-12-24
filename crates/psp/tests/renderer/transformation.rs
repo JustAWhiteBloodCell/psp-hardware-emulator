@@ -1,0 +1,302 @@
+use crate::{
+    bench::{
+        Bench, FORMAT_8888, LINES, OLD, POINTS, RECTANGLES, SMOOTH, TARGET, TRIANGLE_FAN,
+        TRIANGLE_STRIP, TRIANGLES,
+    },
+    geometry::{Vertex, transform},
+    model::{
+        DEPTH_CLAMP, PROJECTION, Random, VERTEX_TYPE, VIEW, VIEWPORT, WORLD, assert_same,
+        deep_bench, draw, draw_reference, fit, float, identity, matrix,
+    },
+    software_gpu,
+};
+use psp_core::fault::Fault;
+use sdl3::gpu::Device;
+
+const TEXTURE: u32 = 0x0803_0000;
+
+/// Draws the vertices as single triangles, and compares them with the reference.
+fn compare(device: &Device, name: &str, commands: &[u32], vertices: &[Vertex], tolerance: u8) {
+    let mut bench = deep_bench(device);
+    let count = vertices.len() as u32;
+    draw(&mut bench, commands, vertices, TRIANGLES | count);
+    let expected = draw_reference(device, commands, |state| {
+        let triangles = vertices.as_chunks().0.iter();
+        triangles
+            .map(|corners: &[Vertex; 3]| corners.each_ref().map(|v| transform(v, state)))
+            .collect()
+    });
+    assert_same(name, &bench, &expected, tolerance);
+}
+
+/// All matrices are different from the identity, and W changes with the position.
+fn random_view(random: &mut Random) -> Vec<u32> {
+    let mut near = |first: &[f32], change: f32| -> Vec<f32> {
+        let values = first.iter();
+        values
+            .map(|value| fit(value + random.float(change)))
+            .collect()
+    };
+    let turn = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0];
+    let projection = [
+        1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 2.0,
+    ];
+    [
+        identity(),
+        matrix(WORLD, &near(&turn, 0.5)),
+        matrix(VIEW, &near(&turn, 0.5)),
+        matrix(PROJECTION, &near(&projection, 0.5)),
+    ]
+    .concat()
+}
+
+/// The pixels are identical, because the shader does the same steps as the reference.
+#[test]
+fn triangles_have_the_pixels_of_the_reference() {
+    software_gpu::run(
+        "transformation::triangles_have_the_pixels_of_the_reference",
+        |device| {
+            for seed in 1..=40 {
+                let mut random = Random(seed);
+                let mut commands = random_view(&mut random);
+                commands.extend([
+                    DEPTH_CLAMP & !1 | (seed % 2),
+                    0x1D00_0000 | (seed / 2 % 2), // culling
+                    0x9B00_0000 | (seed / 4 % 2),
+                ]);
+                let vertices: Vec<Vertex> = (0..60).map(|_| random.vertex(1.5)).collect();
+                compare(device, &format!("seed {seed}"), &commands, &vertices, 0);
+            }
+        },
+    );
+}
+
+#[test]
+fn smooth_colors_are_the_colors_of_the_reference() {
+    software_gpu::run(
+        "transformation::smooth_colors_are_the_colors_of_the_reference",
+        |device| {
+            for seed in 1..=20 {
+                let mut random = Random(seed);
+                let mut commands = random_view(&mut random);
+                commands.extend([DEPTH_CLAMP, SMOOTH]);
+                let vertices: Vec<Vertex> = (0..12).map(|_| random.vertex(1.5)).collect();
+                // Through mode has only whole numbers for the colors of the clipped corners.
+                compare(device, &format!("seed {seed}"), &commands, &vertices, 1);
+            }
+        },
+    );
+}
+
+#[test]
+fn unusual_positions_follow_the_reference() {
+    software_gpu::run(
+        "transformation::unusual_positions_follow_the_reference",
+        |device| {
+            // W is the Z of the vertex, so it can be 0 or negative.
+            let projection = [
+                1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.5, 1.0, 0.0, 0.0, -0.25, 0.0,
+            ];
+            let perspective = matrix(PROJECTION, &projection);
+            let viewports = [
+                vec![],
+                (0..3).map(|axis| float(VIEWPORT + axis, 0.0)).collect(),
+                (0..3).map(|axis| float(VIEWPORT + axis, -8.0)).collect(),
+            ];
+            let special = [
+                0.0, 1.0, -1.0, 0.25, 1e-30, 1e30, -1e30, 255.75, -256.0, 0.5,
+            ];
+            for seed in 1..=60 {
+                let mut random = Random(seed);
+                let commands = [
+                    identity(),
+                    perspective.clone(),
+                    viewports[seed as usize % 3].clone(),
+                    vec![DEPTH_CLAMP & !1 | (seed / 3 % 2)],
+                ]
+                .concat();
+                let vertices: Vec<Vertex> = (0..60)
+                    .map(|_| {
+                        let mut vertex = random.vertex(1.0);
+                        let axis = random.below(3) as usize;
+                        if random.below(2) == 0 {
+                            vertex.position[axis] = special[random.below(10) as usize];
+                        }
+                        vertex
+                    })
+                    .collect();
+                compare(device, &format!("seed {seed}"), &commands, &vertices, 0);
+            }
+        },
+    );
+}
+
+#[test]
+fn a_strip_and_a_fan_have_the_colors_of_through_mode() {
+    software_gpu::run(
+        "transformation::a_strip_and_a_fan_have_the_colors_of_through_mode",
+        |device| {
+            let corners = [(0, 0, 1), (0, 8, 2), (8, 0, 3), (8, 8, 4), (15, 2, 5)];
+            let vertices = corners.map(|(x, y, color): (i16, i16, u32)| Vertex {
+                position: [x, y, 0].map(|at| f32::from(at) / 8.0 - 1.0),
+                color: color.to_le_bytes(),
+                ..Vertex::default()
+            });
+            for primitive in [TRIANGLE_STRIP, TRIANGLE_FAN] {
+                for culling in [0x1D00_0000, 0x1D00_0001] {
+                    let mut model = Bench::new(device);
+                    let commands = [&identity()[..], &[culling]].concat();
+                    draw(&mut model, &commands, &vertices, primitive | 5);
+                    let mut flat = Bench::new(device);
+                    flat.draw(&[culling], primitive, &corners).unwrap();
+                    model.assert_pixels("a strip or a fan", |x, y| flat.pixel(x, y));
+                }
+            }
+        },
+    );
+}
+
+/// A triangle that covers the full buffer.
+fn large_triangle(z: f32) -> [Vertex; 3] {
+    [[-1.0, -1.0], [3.0, -1.0], [-1.0, 3.0]].map(|[x, y]| Vertex {
+        position: [x, y, z],
+        texture: [x / 2.0 + 0.5, y / 2.0 + 0.5],
+        color: [255; 4],
+        ..Vertex::default()
+    })
+}
+
+#[test]
+fn the_depth_range_limits_the_pixels() {
+    software_gpu::run(
+        "transformation::the_depth_range_limits_the_pixels",
+        |device| {
+            // The depth is 0.5 * 32767 + 32767, without the fraction.
+            let depth = 49150;
+            for (minimum, maximum, is_drawn) in [
+                (depth, depth, true),
+                (0, depth, true),
+                (0, depth - 1, false),
+                (depth, 0xFFFF, true),
+                (depth + 1, 0xFFFF, false),
+            ] {
+                let mut bench = Bench::new(device);
+                let limits = [0xD600_0000 | minimum, 0xD700_0000 | maximum];
+                let commands = [&identity()[..], &limits].concat();
+                draw(&mut bench, &commands, &large_triangle(0.5), TRIANGLES | 3);
+                let color = if is_drawn { OLD | 0xFF_FFFF } else { OLD };
+                bench.assert_pixels(&format!("{minimum} to {maximum}"), |_, _| color);
+            }
+        },
+    );
+}
+
+/// The red of each texel is its column, and its green is the line.
+fn textured(bench: &mut Bench) -> Vec<u32> {
+    let texels: Vec<u32> = (0..256).map(|at| (at % 16) | ((at / 16) << 8)).collect();
+    bench.store(TEXTURE, &texels);
+    vec![
+        0x1E00_0001,
+        0xA000_0000 | TEXTURE & 0xFF_FFFF,
+        0xA808_0010,
+        0xB800_0404,
+        0xC300_0003,
+        0xC900_0003,
+    ]
+}
+
+#[test]
+fn texture_coordinates_have_a_scale_and_an_offset() {
+    software_gpu::run(
+        "transformation::texture_coordinates_have_a_scale_and_an_offset",
+        |device| {
+            let mut bench = Bench::new(device);
+            let change = [
+                float(0x48, 0.5),
+                float(0x49, 2.0),
+                float(0x4A, 0.25),
+                float(0x4B, 0.0),
+            ];
+            let commands = [&identity()[..], &textured(&mut bench), &change].concat();
+            draw(&mut bench, &commands, &large_triangle(0.0), TRIANGLES | 3);
+            bench.assert_pixels("scale and offset", |x, y| {
+                let (u, v) = (u32::midpoint(x, 8), (y * 2 + 1) % 16);
+                OLD & 0xFF00_0000 | u | v << 8
+            });
+        },
+    );
+}
+
+#[test]
+fn a_texture_has_the_correct_perspective() {
+    software_gpu::run(
+        "transformation::a_texture_has_the_correct_perspective",
+        |device| {
+            let mut bench = Bench::new(device);
+            // W is 1 + Z, and Z does not change the depth.
+            let projection = [
+                1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0,
+            ];
+            // On the screen, W is 1 on the left side, and it is 4 at the corner on the right.
+            let vertices = large_triangle(0.0).map(|vertex| {
+                let [x, y, _] = vertex.position;
+                let w = if x < 0.0 { 1.0 } else { 4.0 };
+                Vertex {
+                    position: [x * w, y * w, w - 1.0],
+                    ..vertex
+                }
+            });
+            let texture = textured(&mut bench);
+            let commands = [identity(), matrix(PROJECTION, &projection), texture].concat();
+            draw(&mut bench, &commands, &vertices, TRIANGLES | 3);
+            bench.assert_pixels("perspective", |x, y| {
+                // The part of the way to each of the two far corners. Their coordinate is 2.
+                let [right, down] = [x, y].map(|at| (f64::from(at) + 0.5) / 32.0);
+                let inverse_w = 1.0 - right + right / 4.0;
+                let coordinates = [right / 4.0, down].map(|part| 2.0 * part / inverse_w);
+                let [column, line] = coordinates.map(|part| (part * 16.0) as u32 % 16);
+                OLD & 0xFF00_0000 | column | line << 8
+            });
+        },
+    );
+}
+
+#[test]
+fn a_part_that_we_do_not_know_is_a_fault() {
+    software_gpu::run(
+        "transformation::a_part_that_we_do_not_know_is_a_fault",
+        |device| {
+            let texture = [0x1E00_0001, 0xA000_0000, 0xA804_0010, 0xC300_0003];
+            let cases = [
+                (vec![0x1700_0001], TRIANGLES, "light"),
+                (vec![0x1F00_0001], TRIANGLES, "fog"),
+                (vec![VERTEX_TYPE | 3 << 9], TRIANGLES, "bones"),
+                (
+                    [&texture[..], &[0xC000_0001]].concat(),
+                    TRIANGLES,
+                    "a texture matrix or an environment texture",
+                ),
+                (
+                    [&texture[..], &[0xC000_0002]].concat(),
+                    TRIANGLES,
+                    "a texture matrix or an environment texture",
+                ),
+                (vec![], POINTS, "this primitive with a transformation"),
+                (vec![], LINES, "this primitive with a transformation"),
+                (vec![], RECTANGLES, "this primitive with a transformation"),
+            ];
+            for (commands, primitive, what) in cases {
+                let mut bench = Bench::new(device);
+                let setup = [&[FORMAT_8888][..], &identity(), &commands].concat();
+                let draw = [0x0120_0000, primitive | 6];
+                let result = bench.run(&[&setup[..], &draw].concat());
+                let is_correct = matches!(
+                    result,
+                    Err(Fault::Unsupported { device: "renderer", what: found, .. }) if found == what
+                );
+                assert!(is_correct, "{what}: {result:?}");
+                assert_eq!(bench.pixel(0, 0), OLD, "{what} at {TARGET:#x}");
+            }
+        },
+    );
+}

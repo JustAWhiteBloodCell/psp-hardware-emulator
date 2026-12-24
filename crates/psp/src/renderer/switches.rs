@@ -27,23 +27,51 @@ pub fn examine(state: &State) -> Result<(), Fault> {
         (state.dither().is_some(), "dithering"),
         (is_drawing && state.has_smooth_edges(), "smooth edges"),
     ];
-    match unknown.into_iter().find(|(is_on, _)| *is_on) {
+    first_fault(&unknown)
+}
+
+fn first_fault(unknown: &[(bool, &'static str)]) -> Result<(), Fault> {
+    match unknown.iter().find(|(is_on, _)| *is_on) {
         Some((_, what)) => Err(unsupported(what, 1)),
         None => Ok(()),
     }
 }
 
-/// We do not draw surfaces or vertices with a transformation.
-pub fn primitive(draw: &Draw<'_>, state: &State) -> Result<Primitive, Fault> {
-    if !state.vertex_type().is_through {
-        return Err(unsupported("a draw without through mode", 0));
-    }
+/// The parts that only a draw with a transformation uses.
+pub fn examine_transformation(draw: &Draw<'_>, state: &State) -> Result<(), Fault> {
+    let mapping = state.texture_mapping().mode;
+    let has_texture = state.clear().is_none() && state.texture().is_some();
+    let is_surface = matches!(draw.shape, Shape::Surface(_));
+    let patch = state.patch();
+    let unknown = [
+        (
+            is_surface && patch.primitive != 0,
+            "the lines or points of a surface",
+        ),
+        (is_surface && patch.is_culled, "the culling of a surface"),
+        (state.is_lighting_on(), "light"),
+        (state.fog().is_some(), "fog"),
+        (state.vertex_type().weight != 0, "bones"),
+        (
+            has_texture && matches!(mapping, 1 | 2),
+            "a texture matrix or an environment texture",
+        ),
+    ];
+    first_fault(&unknown)
+}
+
+pub fn flat_primitive(draw: &Draw<'_>) -> Result<Primitive, Fault> {
     match draw.shape {
         Shape::Primitive(primitive) => Ok(primitive),
-        Shape::Surface(surface) => {
-            let (u, v) = surface.points;
-            Err(unsupported("a curved surface", v << 8 | u))
-        }
+        Shape::Surface(_) => Err(unsupported("a curved surface in through mode", 0)),
+    }
+}
+
+/// A surface has triangles.
+pub fn host_primitive(draw: &Draw<'_>) -> Primitive {
+    match draw.shape {
+        Shape::Primitive(primitive) => primitive,
+        Shape::Surface(_) => Primitive::Triangles,
     }
 }
 

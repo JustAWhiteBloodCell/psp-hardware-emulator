@@ -30,6 +30,8 @@ pub struct Rules {
     blend_operation: i32,
     logic_operation: i32,
     stencil_operation: i32,
+    lowest_depth: i32,
+    highest_depth: i32,
 }
 
 impl Rules {
@@ -45,6 +47,7 @@ impl Rules {
             fixed_source: 0,
             fixed_destination: 0,
         });
+        let (lowest_depth, highest_depth) = depth_range(state);
         let logic = state.logic_operation().filter(|_| !is_clear);
         Self {
             bits: bits(state.color_buffer().format),
@@ -60,7 +63,18 @@ impl Rules {
             blend_operation: blend.operation as i32,
             logic_operation: logic.unwrap_or(COPY) as i32,
             stencil_operation: stencil_operation as i32,
+            lowest_depth: lowest_depth as i32,
+            highest_depth: highest_depth as i32,
         }
+    }
+}
+
+/// The range has no effect in through mode.
+fn depth_range(state: &State) -> (u32, u32) {
+    if state.vertex_type().is_through {
+        (0, 0xFFFF)
+    } else {
+        state.depth_range()
     }
 }
 

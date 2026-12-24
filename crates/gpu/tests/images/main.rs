@@ -1,8 +1,8 @@
 mod software_gpu;
 
-use gpu::{Error, Image, Kind, LARGEST_SIDE, vertex_buffer};
+use gpu::{Error, Image, Kind, LARGEST_SIDE, new_buffer};
 use sdl3::{
-    gpu::{ColorTargetInfo, DepthStencilTargetInfo, LoadOp, StoreOp},
+    gpu::{BufferUsageFlags, ColorTargetInfo, DepthStencilTargetInfo, LoadOp, StoreOp},
     pixels::Color,
 };
 
@@ -76,11 +76,14 @@ fn an_incorrect_size_is_an_error() {
 
 /// The tests of the renderer examine the contents, because only a shader can read them.
 #[test]
-fn a_vertex_buffer_has_the_size_of_its_data() {
-    software_gpu::run("a_vertex_buffer_has_the_size_of_its_data", |device| {
-        assert_eq!(vertex_buffer(device, &[1; 12]).unwrap().len(), 12);
-        let empty = vertex_buffer(device, &[]).err();
-        assert_eq!(empty, Some(Error::Length(0)));
+fn a_buffer_can_be_larger_than_its_data() {
+    software_gpu::run("a_buffer_can_be_larger_than_its_data", |device| {
+        let buffer = |bytes, size| new_buffer(device, BufferUsageFlags::VERTEX, bytes, size);
+        assert_eq!(buffer(&[1; 12], 12).unwrap().len(), 12);
+        assert_eq!(buffer(&[1; 12], 16).unwrap().len(), 16);
+        assert_eq!(buffer(&[], 16).unwrap().len(), 16);
+        assert_eq!(buffer(&[], 0).err(), Some(Error::Length(0)));
+        assert_eq!(buffer(&[1; 12], 11).err(), Some(Error::Length(12)));
     });
 }
 

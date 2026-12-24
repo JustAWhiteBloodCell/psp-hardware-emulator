@@ -3,13 +3,18 @@
 mod bench;
 mod blending;
 mod depth;
+#[path = "../reference/geometry/mod.rs"]
+mod geometry;
 mod lines;
+mod model;
 mod pixel_tests;
 mod render_passes;
 mod shapes;
 #[path = "../../../gpu/tests/images/software_gpu.rs"]
 mod software_gpu;
+mod surfaces;
 mod switches;
 mod target;
 mod texture;
 mod textured_shapes;
+mod transformation;

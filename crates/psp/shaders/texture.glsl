@@ -16,12 +16,21 @@ layout(set = 3, binding = 0) uniform Settings {
     // In 1/16 of a level.
     int level_bias;
     bool is_textured;
+    // The coordinates are S / W, T / W and Q / W. In through mode, they are texels.
+    bool has_perspective;
 };
 
 const int DECAL = 1;
 const int BLEND = 2;
 const int REPLACE = 3;
 const int MODULATE = 0;
+
+vec2 to_texels(vec3 coordinates) {
+    if (!has_perspective) {
+        return coordinates.xy;
+    }
+    return coordinates.xy / coordinates.z * vec2(textureSize(texels, 0));
+}
 
 // The size is a power of 2.
 ivec2 to_texel(ivec2 position) {

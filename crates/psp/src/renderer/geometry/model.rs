@@ -1,0 +1,157 @@
+//! A draw in model coordinates, for the shaders `transform.comp` and `clip.comp`.
+
+use super::{
+    super::{shapes, switches::unsupported},
+    surface::Grid,
+};
+use psp_core::{
+    fault::Fault,
+    graphics_engine::{
+        renderer::{Draw, Shape, Vertex},
+        state::State,
+    },
+};
+
+pub struct Model {
+    /// The vertices, or the control points of a surface.
+    pub points: Vec<Vertex>,
+    pub grid: Option<Grid>,
+    /// The vertices of each triangle.
+    pub corners: Vec<[u32; 3]>,
+    pub transformation: Transformation,
+    pub clipping: Clipping,
+}
+
+/// The block in the shader has the same sequence. The last three numbers are 0 until the renderer
+/// knows the place of the draw in the buffers.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct Transformation {
+    world: [[f32; 4]; 4],
+    view: [[f32; 4]; 4],
+    projection: [[f32; 4]; 4],
+    texture_scale: [f32; 2],
+    texture_offset: [f32; 2],
+    first_point: u32,
+    first_result: u32,
+    count: u32,
+}
+
+/// The block in the shader has the same sequence. A switch is 1 or 0. The last three numbers are 0
+/// until the renderer knows the place of the draw in the buffers.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct Clipping {
+    viewport_scale: [f32; 3],
+    is_depth_clamped: u32,
+    viewport_center: [f32; 3],
+    is_smooth: u32,
+    screen_offset: [f32; 2],
+    first: u32,
+    first_result: u32,
+    count: u32,
+}
+
+impl Model {
+    pub fn new(draw: &Draw<'_>, state: &State) -> Result<Self, Fault> {
+        let (grid, corners) = match draw.shape {
+            Shape::Primitive(primitive) => {
+                let corners = shapes::corners(primitive, draw.vertices.len() as u32);
+                let what = "this primitive with a transformation";
+                (
+                    None,
+                    corners.ok_or_else(|| unsupported(what, primitive as u32))?,
+                )
+            }
+            Shape::Surface(surface) => {
+                let grid = Grid::new(&surface, state)?;
+                let corners = grid.corners();
+                (Some(grid), corners)
+            }
+        };
+        Ok(Self {
+            points: draw.vertices.to_vec(),
+            grid,
+            corners,
+            transformation: transformation(state),
+            clipping: clipping(state),
+        })
+    }
+
+    /// The number of vertices after the shader for surfaces.
+    pub fn vertex_count(&self) -> u32 {
+        match &self.grid {
+            Some(grid) => grid.len(),
+            None => self.points.len() as u32,
+        }
+    }
+}
+
+impl Transformation {
+    /// The place of the vertices in the buffers.
+    pub fn at(self, first_point: u32, first_result: u32, count: u32) -> Self {
+        Self {
+            first_point,
+            first_result,
+            count,
+            ..self
+        }
+    }
+}
+
+impl Clipping {
+    /// The place of the triangles in the buffers.
+    pub fn at(self, first: u32, first_result: u32, count: u32) -> Self {
+        Self {
+            first,
+            first_result,
+            count,
+            ..self
+        }
+    }
+}
+
+fn transformation(state: &State) -> Transformation {
+    let (texture, projection) = (state.texture_mapping(), state.projection_matrix());
+    Transformation {
+        world: columns(&state.world_matrix()),
+        view: columns(&state.view_matrix()),
+        projection: std::array::from_fn(|column| {
+            std::array::from_fn(|row| projection[column * 4 + row])
+        }),
+        texture_scale: texture.scale.into(),
+        texture_offset: texture.offset.into(),
+        first_point: 0,
+        first_result: 0,
+        count: 0,
+    }
+}
+
+/// The shader does not use the fourth row.
+fn columns(matrix: &[f32; 12]) -> [[f32; 4]; 4] {
+    std::array::from_fn(|column| {
+        let [x, y, z] = std::array::from_fn(|row| matrix[column * 3 + row]);
+        [x, y, z, 0.0]
+    })
+}
+
+fn clipping(state: &State) -> Clipping {
+    let viewport = state.viewport();
+    Clipping {
+        viewport_scale: viewport.scale,
+        is_depth_clamped: state.is_depth_clamped().into(),
+        viewport_center: viewport.center,
+        is_smooth: state.has_smooth_shading().into(),
+        screen_offset: state.screen_offset().into(),
+        first: 0,
+        first_result: 0,
+        count: 0,
+    }
+}
+
+/// The structure `Point` in the shader has the same sequence.
+pub fn point_bytes(point: &Vertex) -> impl Iterator<Item = u8> {
+    let ([u, v], [x, y, z]) = (point.texture, point.position);
+    let [u, v, x, y, z] = [u, v, x, y, z].map(f32::to_ne_bytes);
+    [u, v, point.color, x, y, z].into_iter().flatten()
+}
