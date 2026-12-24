@@ -83,9 +83,9 @@ fn rectangle(&[first, second]: &[Vertex; 2]) -> [Triangle; 2] {
 }
 
 /// The data for the vertex shader.
-pub fn bytes(triangles: &[Triangle]) -> Vec<u8> {
-    let vertices = triangles.as_flattened().iter();
-    vertices
+pub fn bytes<'a>(triangles: impl Iterator<Item = &'a Triangle>) -> Vec<u8> {
+    triangles
+        .flatten()
         .flat_map(|vertex| {
             let [x, y, depth] = vertex.position;
             let [x, y, depth] = [x, y, depth / LARGEST_DEPTH].map(f32::to_ne_bytes);

@@ -64,7 +64,19 @@ It draws all primitives in through mode, with colors and textures. Culling, the 
 - `pipeline.rs` keeps one GPU pipeline for each set of write masks, culling and depth rules.
 - The viewport always has 1024 x 1024 pixels. Thus the positions of the PSP have no rounding errors, and the scissor area limits the pixels.
 
-Each draw has its own command buffer, and the end of each list waits for the GPU. Each draw also reads its texture again. This is slow, but simple. Measure it before you change it. Only `targets.rs` and the two targets know when the pixels move, so a faster version can keep the buffers on the GPU.
+The end of each list waits for the GPU, and each draw reads its texture again. This is slow, but simple. Measure it before you change it. Only `targets.rs` and the two targets know when the pixels move, so a faster version can keep the buffers on the GPU.
+
+### Waiting draws
+
+A render pass and a small upload have a high cost, so the renderer collects the draws. It reads the vertices, the texture and the state of a draw immediately. `passes.rs` then draws all waiting draws with one vertex buffer and one command buffer.
+
+The waiting draws go to the GPU in these conditions:
+
+- The list ends, or a different part needs the pixels in the memory.
+- A draw needs a buffer that the GPU does not have.
+- 256 draws wait. Each one keeps its texture on the GPU, so more draws can fill its memory.
+
+Draws after each other share a render pass. A new pass starts if a group needs a copy of the [old colors](#old-colors), or if only one of two draws uses the depth buffer. `GpuRenderer::render_passes` counts the passes.
 
 ### Pixel shader
 

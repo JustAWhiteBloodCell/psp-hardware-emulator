@@ -26,41 +26,44 @@ pub struct Targets {
 }
 
 impl Targets {
-    /// Keeps the present color buffer if it has the correct pixels.
+    /// The GPU has the correct pixels for a draw, so `read` changes nothing.
+    pub fn contain(&self, color: ColorBuffer, depth: Option<DepthBuffer>, part: Part) -> bool {
+        self.contain_color(color, part) && depth.is_none_or(|depth| self.contain_depth(depth, part))
+    }
+
+    /// Reads the buffers that the GPU does not have, and writes the old ones back.
     pub fn read(
         &mut self,
         device: &Device,
-        buffer: ColorBuffer,
+        color: ColorBuffer,
+        depth: Option<DepthBuffer>,
         part: Part,
         memory: &mut Memory,
     ) -> Result<(), Error> {
-        let is_correct = |target: &Target| target.contains(buffer, part);
-        if !self.color.as_ref().is_some_and(is_correct) {
+        if !self.contain_color(color, part) {
             self.write(memory)?;
             self.old_colors = None;
-            self.color = Some(Target::read(device, buffer, part, memory)?);
+            self.color = Some(Target::read(device, color, part, memory)?);
         }
-        Ok(())
-    }
-
-    /// Reads the depth of the same pixels. The color buffer must be there.
-    pub fn read_depth(
-        &mut self,
-        device: &Device,
-        buffer: DepthBuffer,
-        part: Part,
-        memory: &mut Memory,
-    ) -> Result<(), Error> {
-        let is_correct = |target: &DepthTarget| target.contains(buffer, part);
-        let Some(color) = &self.color else {
+        let (Some(color), Some(buffer)) = (&self.color, depth) else {
             return Ok(());
         };
-        if !self.depth.as_ref().is_some_and(is_correct) {
+        if !self.contain_depth(buffer, part) {
             write_depth(&mut self.depth, memory)?;
             let depth = DepthTarget::read(device, buffer, part, color.image(), memory)?;
             self.depth = Some(depth);
         }
         Ok(())
+    }
+
+    fn contain_color(&self, buffer: ColorBuffer, part: Part) -> bool {
+        let is_correct = |target: &Target| target.contains(buffer, part);
+        self.color.as_ref().is_some_and(is_correct)
+    }
+
+    fn contain_depth(&self, buffer: DepthBuffer, part: Part) -> bool {
+        let is_correct = |target: &DepthTarget| target.contains(buffer, part);
+        self.depth.as_ref().is_some_and(is_correct)
     }
 
     /// Writes all pixels to the memory.
