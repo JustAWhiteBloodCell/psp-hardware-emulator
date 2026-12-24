@@ -275,7 +275,6 @@ Command `0x05` draws a Bezier surface, and command `0x06` draws a spline. `docum
 - With less than 4 points in one direction, the GE draws nothing, and the addresses do not move. `documented` [5], but source [5] is not sure.
 - If not, the address moves after all control points, as for a primitive. `documented` [5]
 - Command `0x37` selects triangles, lines or points, from 0 to 2. Source [5] uses points for 3, and source [4] gives no name for it.
-- Command `0x38` selects the front. Source [4] tells that 0 is clockwise and 1 is counterclockwise. Source [5] uses this bit to reverse the normals.
 
 The GE changes the surface into triangles. `documented` [5]
 
@@ -284,7 +283,7 @@ The GE changes the surface into triangles. `documented` [5]
 - Along U and along V, the four weights are the cubic B-spline functions. The knots have a distance of 1. The knots before an open first edge move to this edge, and the knots after an open last edge move to that one. Thus the surface goes to its last control points. For a Bezier patch, the weights are the Bernstein polynomials.
 - The position, the color and the texture coordinates are the sum of the control points with these weights.
 - If the vertices have no texture coordinates, U is the number of the patch + the part of the patch, and V is the same. The scale and the offset operate on it. If they have no color, the surface has the color of its first control point.
-- The normals of the control points have no effect. If the vertices have normals or the light is on, the normal is the cross product of the direction along U and the direction along V. Bit 0 of command `0x38` changes its sign. If not, the normal is (0, 0, 1).
+- The normals of the control points have no effect. If the vertices have normals or the light is on, the normal is the cross product of the direction along U and the direction along V. Bit 0 of command `0x38` changes its sign. Source [4] tells that this bit selects the front, with 0 for clockwise. If not, the normal is (0, 0, 1).
 - Each division has two triangles. With the corners (u, v), they are (0, 0), (0, 1), (1, 0) and (1, 0), (0, 1), (1, 1).
 - The triangles of a spline are in rows along U. For a Bezier surface, all triangles of one patch come first. The next patch is the next one along V.
 
