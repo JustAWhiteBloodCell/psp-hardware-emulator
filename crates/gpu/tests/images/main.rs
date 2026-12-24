@@ -4,8 +4,7 @@ use gpu::{Error, Image, LARGEST_SIDE, render_pass};
 use sdl3::{
     gpu::{
         ColorTargetInfo, DepthStencilTargetInfo, Device, LoadOp, SampleCount, StoreOp, Texture,
-        TextureCreateInfo, TextureFormat, TextureRegion, TextureTransferInfo, TextureType,
-        TextureUsage, TransferBufferUsage,
+        TextureCreateInfo, TextureFormat, TextureType, TextureUsage,
     },
     pixels::Color,
 };
@@ -45,35 +44,21 @@ fn a_download_keeps_the_sequence_of_the_pixels() {
     software_gpu::run("a_download_keeps_the_sequence_of_the_pixels", |device| {
         let bytes: Vec<u8> = (0..3 * 5 * 4).collect();
         let image = Image::new(device, 3, 5).unwrap();
-        upload(device, &image, &bytes);
+        image.upload(&bytes).unwrap();
         assert_eq!(image.download().unwrap(), bytes);
         assert_eq!(image.download().unwrap(), bytes, "the second download");
     });
 }
 
-fn upload(device: &Device, image: &Image, bytes: &[u8]) {
-    let buffer = device
-        .create_transfer_buffer()
-        .with_usage(TransferBufferUsage::UPLOAD)
-        .with_size(bytes.len() as u32)
-        .build()
-        .unwrap();
-    let mut memory = buffer.map::<u8>(device, false);
-    memory.mem_mut().copy_from_slice(bytes);
-    memory.unmap();
-    let command = device.acquire_command_buffer().unwrap();
-    let copy = device.begin_copy_pass(&command).unwrap();
-    copy.upload_to_gpu_texture(
-        TextureTransferInfo::new().with_transfer_buffer(&buffer),
-        TextureRegion::new()
-            .with_texture(image.texture())
-            .with_width(image.texture().width())
-            .with_height(image.texture().height())
-            .with_depth(1),
-        false,
-    );
-    device.end_copy_pass(copy);
-    command.submit().unwrap();
+#[test]
+fn an_upload_needs_the_size_of_the_image() {
+    software_gpu::run("an_upload_needs_the_size_of_the_image", |device| {
+        let image = Image::new(device, 2, 2).unwrap();
+        for length in [0, 15, 17] {
+            let result = image.upload(&vec![0; length]);
+            assert_eq!(result, Err(Error::Length(length)));
+        }
+    });
 }
 
 #[test]

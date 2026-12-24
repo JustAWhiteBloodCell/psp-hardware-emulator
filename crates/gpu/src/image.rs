@@ -52,6 +52,11 @@ impl Image {
         &self.texture
     }
 
+    /// Replaces all pixels. The bytes have the same sequence as in `download`.
+    pub fn upload(&self, _rgba: &[u8]) -> Result<(), Error> {
+        Ok(())
+    }
+
     /// Waits for the GPU and returns the pixels, line by line from the top.
     pub fn download(&self) -> Result<Vec<u8>, Error> {
         let buffer = self

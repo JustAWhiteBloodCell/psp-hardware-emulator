@@ -11,7 +11,8 @@ pub enum PixelFormat {
 }
 
 impl PixelFormat {
-    pub(crate) fn size(self) -> usize {
+    /// The bytes of one pixel.
+    pub fn size(self) -> usize {
         match self {
             Self::Rgba8888 => 4,
             Self::Rgb565 | Self::Rgba5551 | Self::Rgba4444 => 2,
@@ -19,7 +20,7 @@ impl PixelFormat {
     }
 
     /// Red, green, blue and alpha. A format without alpha gives 255.
-    pub(crate) fn rgba(self, pixel: &[u8]) -> [u8; 4] {
+    pub fn rgba(self, pixel: &[u8]) -> [u8; 4] {
         let bits = |shift, count| {
             let value = u16::from_le_bytes([pixel[0], pixel[1]]) >> shift;
             widen(value & ((1_u16 << count) - 1), count)
@@ -30,6 +31,13 @@ impl PixelFormat {
             Self::Rgba4444 => [bits(0, 4), bits(4, 4), bits(8, 4), bits(12, 4)],
             Self::Rgba8888 => [pixel[0], pixel[1], pixel[2], pixel[3]],
         }
+    }
+}
+
+impl PixelFormat {
+    /// The pixel in the first `size` bytes. This is the opposite of `rgba`.
+    pub fn encode(self, _rgba: [u8; 4]) -> [u8; 4] {
+        [0; 4]
     }
 }
 

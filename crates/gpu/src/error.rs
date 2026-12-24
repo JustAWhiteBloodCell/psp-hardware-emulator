@@ -7,6 +7,8 @@ pub enum Error {
         width: u32,
         height: u32,
     },
+    /// The number of bytes does not agree with the size of the image.
+    Length(usize),
     Sdl(sdl3::Error),
 }
 
@@ -16,6 +18,7 @@ impl fmt::Display for Error {
             Self::Size { width, height } => {
                 write!(f, "an image cannot have {width} x {height} pixels")
             }
+            Self::Length(length) => write!(f, "{length} bytes do not fill the image"),
             Self::Sdl(error) => write!(f, "SDL: {error}"),
         }
     }

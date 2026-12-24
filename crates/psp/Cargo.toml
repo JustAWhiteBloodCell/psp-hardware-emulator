@@ -6,6 +6,7 @@ publish.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+gpu = { path = "../gpu" }
 psp-core = { path = "../psp-core" }
 sdl3 = { version = "0.24", features = ["use-pkg-config"] }
 
