@@ -1,3 +1,8 @@
+//! All lists and pictures in these tests are invented.
+
+mod bench;
+mod shapes;
 #[path = "../../../gpu/tests/images/software_gpu.rs"]
 mod software_gpu;
+mod switches;
 mod target;

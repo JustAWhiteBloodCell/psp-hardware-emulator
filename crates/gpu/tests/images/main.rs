@@ -1,6 +1,6 @@
 mod software_gpu;
 
-use gpu::{Error, Image, LARGEST_SIDE, render_pass};
+use gpu::{Error, Image, LARGEST_SIDE, render_pass, vertex_buffer};
 use sdl3::{
     gpu::{
         ColorTargetInfo, DepthStencilTargetInfo, Device, LoadOp, SampleCount, StoreOp, Texture,
@@ -110,4 +110,14 @@ fn stencil_buffer(device: &Device, width: u32, height: u32) -> Texture<'static> 
         .with_num_levels(1)
         .with_sample_count(SampleCount::NoMultiSampling);
     device.create_texture(info).unwrap()
+}
+
+/// The tests of the renderer examine the contents, because only a shader can read them.
+#[test]
+fn a_vertex_buffer_has_the_size_of_its_data() {
+    software_gpu::run("a_vertex_buffer_has_the_size_of_its_data", |device| {
+        assert_eq!(vertex_buffer(device, &[1; 12]).unwrap().len(), 12);
+        let empty = vertex_buffer(device, &[]).err();
+        assert_eq!(empty, Some(Error::Length(0)));
+    });
 }

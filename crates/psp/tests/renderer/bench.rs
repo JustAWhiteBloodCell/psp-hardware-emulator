@@ -1,0 +1,112 @@
+//! Runs display lists with the renderer and reads the pixels from the memory.
+
+use psp::renderer::GpuRenderer;
+use psp_core::{
+    address::PhysAddr, device::Device as _, fault::Fault, graphics_engine::GraphicsEngine,
+    memory::Memory,
+};
+use sdl3::gpu::Device;
+
+const LIST_REGISTER: u32 = 0x108;
+const RUN_REGISTER: u32 = 0x100;
+const LIST: u32 = 0x0800_1000;
+const VERTICES: u32 = 0x0800_2000;
+pub const TARGET: u32 = 0x0400_1000;
+
+pub const SIDE: u32 = 16;
+/// The color of each pixel before a test.
+pub const OLD: u32 = 0x4030_2010;
+
+const END: u32 = 0x0C00_0000;
+pub const TRIANGLES: u32 = 0x0403_0000;
+pub const TRIANGLE_STRIP: u32 = 0x0404_0000;
+pub const TRIANGLE_FAN: u32 = 0x0405_0000;
+pub const RECTANGLES: u32 = 0x0406_0000;
+pub const SMOOTH: u32 = 0x5000_0001;
+/// The pixel format with 32 bits.
+pub const FORMAT_8888: u32 = 0xD200_0003;
+
+/// X, Y and the color. The highest byte of the color is alpha.
+pub type Corner = (i16, i16, u32);
+
+pub struct Bench {
+    engine: GraphicsEngine,
+    pub memory: Memory,
+}
+
+impl Bench {
+    /// The color buffer has `SIDE` x `SIDE` pixels in RGBA8888.
+    pub fn new(device: &Device) -> Self {
+        let renderer = GpuRenderer::new(device.clone()).unwrap();
+        let mut bench = Self {
+            engine: GraphicsEngine::with_renderer(Box::new(renderer)),
+            memory: Memory::new([0; 0x1000]),
+        };
+        bench.store(TARGET, &[OLD; (SIDE * SIDE) as usize]);
+        let commands = [
+            0x1008_0000,                     // the high bits of the addresses
+            0x1280_011C, // through mode, a color of 32 bits and a position of 16 bits
+            0x9C00_1000, // the color buffer
+            0x9D00_0000 | SIDE, // its stride
+            FORMAT_8888, // its format
+            0x1600_0000 | 1023 << 10 | 1023, // the end of the region
+            scissor_end(SIDE - 1, SIDE - 1),
+        ];
+        bench.run(&commands).unwrap();
+        bench
+    }
+
+    pub fn store(&mut self, at: u32, words: &[u32]) {
+        for (at, word) in (at..).step_by(4).zip(words) {
+            let bytes = word.to_le_bytes();
+            self.memory.write(PhysAddr(at), bytes).unwrap();
+        }
+    }
+
+    pub fn run(&mut self, commands: &[u32]) -> Result<(), Fault> {
+        self.store(LIST, &[commands, &[END]].concat());
+        self.engine.write(LIST_REGISTER, LIST, &mut self.memory)?;
+        self.engine.write(RUN_REGISTER, 1, &mut self.memory)
+    }
+
+    /// Runs the commands and then draws all corners.
+    pub fn draw(
+        &mut self,
+        commands: &[u32],
+        primitive: u32,
+        corners: &[Corner],
+    ) -> Result<(), Fault> {
+        let words: Vec<u32> = corners
+            .iter()
+            .flat_map(|&(x, y, color)| [color, u32::from(x as u16) | u32::from(y as u16) << 16, 0])
+            .collect();
+        self.store(VERTICES, &words);
+        let draw = [0x0100_2000, primitive | corners.len() as u32];
+        self.run(&[commands, &draw].concat())
+    }
+
+    pub fn pixel(&self, x: u32, y: u32) -> u32 {
+        let at = PhysAddr(TARGET + (y * SIDE + x) * 4);
+        u32::from_le_bytes(self.memory.read(at).unwrap())
+    }
+
+    /// Compares all pixels with the function.
+    pub fn assert_pixels(&self, name: &str, expected: impl Fn(u32, u32) -> u32) {
+        for y in 0..SIDE {
+            for x in 0..SIDE {
+                let (pixel, expected) = (self.pixel(x, y), expected(x, y));
+                assert_eq!(pixel, expected, "{name}: ({x}, {y}) is {pixel:#x}");
+            }
+        }
+    }
+}
+
+/// The last pixel of the scissor area.
+pub fn scissor_end(x: u32, y: u32) -> u32 {
+    0xD500_0000 | y << 10 | x
+}
+
+/// The GE does not change alpha without the stencil test.
+pub fn drawn(color: u32) -> u32 {
+    color & 0xFF_FFFF | OLD & 0xFF00_0000
+}
