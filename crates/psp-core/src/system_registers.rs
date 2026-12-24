@@ -1,10 +1,7 @@
 //! Reset, clocks and I/O enable. See docs/hardware/sysreg.md.
 
 use crate::{
-    cpu_link::{CpuLink, Processor},
-    device::Device,
-    fault::Fault,
-    memory::Memory,
+    cpu_link::CpuLink, device::Device, fault::Fault, memory::Memory, processor::Processor,
 };
 
 const DEVICE: &str = "system registers";

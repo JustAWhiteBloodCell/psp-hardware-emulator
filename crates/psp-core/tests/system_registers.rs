@@ -1,5 +1,5 @@
 use psp_core::{
-    cpu_link::Processor, device::Device, fault::Fault, memory::Memory,
+    device::Device, fault::Fault, memory::Memory, processor::Processor,
     system_registers::SystemRegisters,
 };
 

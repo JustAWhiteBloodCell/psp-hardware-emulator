@@ -1,27 +1,10 @@
 //! How the two CPUs talk to each other. See docs/hardware/sysreg.md#two-cpus
 
-use crate::fault::Fault;
+use crate::{fault::Fault, processor::Processor};
 
 const DEVICE: &str = "system registers";
 const SEND: u32 = 1;
 const FREE: u32 = 0;
-
-/// The PSP has two CPUs of the same type.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Processor {
-    Main,
-    MediaEngine,
-}
-
-impl Processor {
-    /// The value of this CPU in the semaphore.
-    fn lock(self) -> u32 {
-        match self {
-            Self::Main => 1,
-            Self::MediaEngine => 2,
-        }
-    }
-}
 
 /// The interrupt that each CPU can send to the other one, and their semaphore.
 #[derive(Debug, Default)]
@@ -56,11 +39,19 @@ impl CpuLink {
 
     /// A write has no effect if the other CPU has the lock.
     pub fn write_semaphore(&mut self, from: Processor, value: u32) -> Result<(), Fault> {
-        refuse(value & !from.lock(), "the semaphore value")?;
-        if self.semaphore == FREE || self.semaphore == from.lock() {
+        refuse(value & !lock(from), "the semaphore value")?;
+        if self.semaphore == FREE || self.semaphore == lock(from) {
             self.semaphore = value;
         }
         Ok(())
+    }
+}
+
+/// The value of this CPU in the semaphore.
+fn lock(processor: Processor) -> u32 {
+    match processor {
+        Processor::Main => 1,
+        Processor::MediaEngine => 2,
     }
 }
 

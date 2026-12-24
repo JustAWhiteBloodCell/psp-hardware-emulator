@@ -1,9 +1,7 @@
 use psp_core::{
-    cpu_link::{
-        CpuLink,
-        Processor::{Main, MediaEngine},
-    },
+    cpu_link::CpuLink,
     fault::Fault,
+    processor::Processor::{Main, MediaEngine},
 };
 
 const DEVICE: &str = "system registers";

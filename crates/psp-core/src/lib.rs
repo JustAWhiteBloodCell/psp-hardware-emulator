@@ -36,6 +36,7 @@ pub mod memory;
 pub mod memory_controller;
 pub mod memory_protection;
 pub mod nand;
+pub mod processor;
 pub mod pwm;
 mod raster;
 mod rate;
