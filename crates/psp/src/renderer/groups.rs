@@ -4,6 +4,7 @@
 //! pixel in common. See docs/design.md#old-colors
 
 use super::shapes::Triangle;
+use psp_core::graphics_engine::state::Area;
 use std::ops::Range;
 
 type Point = [f64; 2];
@@ -27,6 +28,27 @@ pub fn groups(triangles: &[Triangle]) -> Vec<Range<usize>> {
         groups.push(start..shapes.len());
     }
     groups
+}
+
+/// The pixels that the triangles can change. Returns nothing if there are none.
+pub fn covered_area(triangles: &[Triangle], area: Area) -> Option<Area> {
+    let positions = triangles.as_flattened().iter();
+    let positions = positions.map(|vertex| vertex.position);
+    let range = |axis: usize, start: u32, end: u32| {
+        let values = positions.clone().map(|position| position[axis]);
+        // The conversion changes a negative number into 0.
+        let first = values.clone().fold(f32::INFINITY, f32::min).floor() as u32;
+        let after = values.fold(0.0, f32::max).ceil() as u32;
+        let last = after.checked_sub(1)?.min(end);
+        let first = first.max(start);
+        (first <= last).then_some((first, last))
+    };
+    let (left, right) = range(0, area.start.0, area.end.0)?;
+    let (top, bottom) = range(1, area.start.1, area.end.1)?;
+    Some(Area {
+        start: (left, top),
+        end: (right, bottom),
+    })
 }
 
 fn corners(triangle: &Triangle) -> Corners {

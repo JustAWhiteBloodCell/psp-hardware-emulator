@@ -7,7 +7,7 @@ use super::{
 };
 use gpu::{Image, Kind};
 use psp_core::{
-    graphics_engine::state::{ColorBuffer, DepthBuffer},
+    graphics_engine::state::{Area, ColorBuffer, DepthBuffer},
     memory::Memory,
 };
 use sdl3::gpu::{
@@ -71,23 +71,29 @@ impl Targets {
         write_depth(&mut self.depth, memory)
     }
 
-    /// Copies all colors. The color buffer must be there.
-    pub fn copy_colors(&mut self, device: &Device, command: &CommandBuffer) -> Result<(), Error> {
+    /// Copies the colors of an area. The color buffer must be there.
+    pub fn copy_colors(
+        &mut self,
+        device: &Device,
+        command: &CommandBuffer,
+        area: Area,
+    ) -> Result<(), Error> {
         let Some(color) = &self.color else {
             return Ok(());
         };
         let source = color.image().texture();
-        let (width, height) = (source.width(), source.height());
         let copy = match self.old_colors.take() {
             Some(copy) => copy,
-            None => Image::new(device, Kind::Color, width, height)?,
+            None => Image::new(device, Kind::Color, source.width(), source.height())?,
         };
+        let (x, y) = area.start;
+        let (width, height) = (area.end.0 + 1 - x, area.end.1 + 1 - y);
         command.blit_texture(
             BlitInfo::default()
                 .with_source_texture(source)
-                .with_source_region(0, 0, 0, width, height)
+                .with_source_region(0, x, y, width, height)
                 .with_destination_texture(copy.texture())
-                .with_destination_region(0, 0, 0, width, height)
+                .with_destination_region(0, x, y, width, height)
                 .with_load_op(LoadOp::DONT_CARE)
                 .with_filter(Filter::Nearest),
         );

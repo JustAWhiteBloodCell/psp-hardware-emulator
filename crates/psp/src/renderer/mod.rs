@@ -60,7 +60,7 @@ struct Job {
     groups: Vec<Range<usize>>,
     steps: Vec<Step>,
     sampling: Sampling,
-    scissor: Rect,
+    area: Area,
     reads_old_colors: bool,
     has_depth: bool,
 }
@@ -112,7 +112,7 @@ impl GpuRenderer {
             groups,
             steps,
             sampling,
-            scissor: scissor(area),
+            area,
             reads_old_colors,
             has_depth,
         })
@@ -164,7 +164,11 @@ impl GpuRenderer {
         pipelines: &[GraphicsPipeline],
     ) -> Result<(), Error> {
         if job.reads_old_colors {
-            self.targets.copy_colors(&self.device, command)?;
+            let triangles = &job.triangles[group.clone()];
+            let Some(area) = groups::covered_area(triangles, job.area) else {
+                return Ok(());
+            };
+            self.targets.copy_colors(&self.device, command, area)?;
         }
         let old_colors = self.targets.old_colors().filter(|_| job.reads_old_colors);
         let images = [job.sampling.image.as_ref(), old_colors].map(|image| {
@@ -178,7 +182,7 @@ impl GpuRenderer {
             .render(&self.device, command, job.has_depth, |pass| {
                 self.device
                     .set_viewport(pass, Viewport::new(0.0, 0.0, VIEWPORT, VIEWPORT, 0.0, 1.0));
-                pass.set_scissor(job.scissor);
+                pass.set_scissor(scissor(job.area));
                 for (step, pipeline) in job.steps.iter().zip(pipelines) {
                     pass.bind_graphics_pipeline(pipeline);
                     pass.bind_vertex_buffers(0, &[BufferBinding::new().with_buffer(vertices)]);
