@@ -2,51 +2,63 @@
 
 use super::Error;
 use gpu::Image;
-use psp_core::{graphics_engine::state::ColorBuffer, memory::Memory, screen::PixelFormat};
+use psp_core::{graphics_engine::state::ColorBuffer, memory::Memory};
 use sdl3::gpu::Device;
+
+/// The part of a buffer that a draw can change. It ends after the last pixel of the last line.
+#[derive(Clone, Copy, Debug)]
+pub struct Part {
+    pub lines: u32,
+    /// The pixels of the last line. All other lines are complete.
+    pub last_line: u32,
+}
 
 pub struct Target {
     image: Image,
     buffer: ColorBuffer,
+    part: Part,
 }
 
 impl Target {
-    /// Reads the first lines of the buffer from the memory. A line has the width of the stride.
+    /// Reads a part of the buffer from the memory. A line has the width of the stride.
     pub fn read(
         device: &Device,
         buffer: ColorBuffer,
-        lines: u32,
+        part: Part,
         memory: &Memory,
     ) -> Result<Self, Error> {
-        let image = Image::new(device, buffer.stride, lines)?;
+        let image = Image::new(device, buffer.stride, part.lines)?;
         let format = buffer.format;
-        let pixels = memory.slice(buffer.address, size(&image, format))?;
-        let rgba: Vec<u8> = pixels
+        let pixels = memory.slice(buffer.address, size(buffer, part))?;
+        let mut rgba: Vec<u8> = pixels
             .chunks_exact(format.size())
             .flat_map(|pixel| format.rgba(pixel))
             .collect();
+        // No draw changes the other pixels of the last line, so their color has no effect.
+        rgba.resize((buffer.stride * part.lines) as usize * 4, 0);
         image.upload(&rgba)?;
-        Ok(Self { image, buffer })
+        Ok(Self {
+            image,
+            buffer,
+            part,
+        })
     }
 
     pub fn image(&self) -> &Image {
         &self.image
     }
 
-    pub fn buffer(&self) -> ColorBuffer {
-        self.buffer
+    /// The target has at least this part of the same buffer.
+    pub fn contains(&self, buffer: ColorBuffer, part: Part) -> bool {
+        self.buffer == buffer && size(buffer, self.part) >= size(buffer, part)
     }
 
-    pub fn lines(&self) -> u32 {
-        self.image.texture().height()
-    }
-
-    /// Writes the lines back to the memory. A pixel without a change keeps its bits.
+    /// Writes the part back to the memory. A pixel without a change keeps its bits.
     pub fn write(&self, memory: &mut Memory) -> Result<(), Error> {
         let format = self.buffer.format;
         let rgba = self.image.download()?;
         let (colors, _) = rgba.as_chunks();
-        let pixels = memory.slice_mut(self.buffer.address, size(&self.image, format))?;
+        let pixels = memory.slice_mut(self.buffer.address, size(self.buffer, self.part))?;
         for (pixel, &color) in pixels.chunks_exact_mut(format.size()).zip(colors) {
             pixel.copy_from_slice(&format.encode(color)[..format.size()]);
         }
@@ -54,8 +66,8 @@ impl Target {
     }
 }
 
-/// The bytes of the image in the memory of the PSP.
-fn size(image: &Image, format: PixelFormat) -> usize {
-    let texture = image.texture();
-    (texture.width() * texture.height()) as usize * format.size()
+/// The bytes from the start of the buffer to the end of the part.
+fn size(buffer: ColorBuffer, part: Part) -> usize {
+    let pixels = buffer.stride * (part.lines - 1) + part.last_line;
+    pixels as usize * buffer.format.size()
 }

@@ -21,7 +21,7 @@ use sdl3::{
     gpu::{BufferBinding, ColorTargetInfo, Device, LoadOp, RenderPass, StoreOp, Viewport},
     rect::Rect,
 };
-use target::Target;
+use target::{Part, Target};
 
 /// The range of the screen coordinates. The vertex shader has the same number.
 const VIEWPORT: f32 = 1024.0;
@@ -60,7 +60,11 @@ impl GpuRenderer {
         if shapes.is_empty() || key.writes == [false; 4] {
             return Ok(());
         }
-        self.read_target(state.color_buffer(), area.end.1 + 1, memory)?;
+        let part = Part {
+            lines: area.end.1 + 1,
+            last_line: area.end.0 + 1,
+        };
+        self.read_target(state.color_buffer(), part, memory)?;
         let (width, height) = (area.end.0 - area.start.0, area.end.1 - area.start.1);
         let scissor = Rect::new(
             area.start.0 as i32,
@@ -83,13 +87,13 @@ impl GpuRenderer {
     fn read_target(
         &mut self,
         buffer: ColorBuffer,
-        lines: u32,
+        part: Part,
         memory: &mut Memory,
     ) -> Result<(), Error> {
-        let is_correct = |target: &Target| target.buffer() == buffer && target.lines() >= lines;
+        let is_correct = |target: &Target| target.contains(buffer, part);
         if !self.target.as_ref().is_some_and(is_correct) {
             self.write_target(memory)?;
-            self.target = Some(Target::read(&self.device, buffer, lines, memory)?);
+            self.target = Some(Target::read(&self.device, buffer, part, memory)?);
         }
         Ok(())
     }
