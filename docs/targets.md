@@ -5,9 +5,7 @@ The firmware suite uses these six versions, in this sequence. Other versions are
 | Version | Reason | SHA-256 of our updater |
 |---|---|---|
 | 1.50 | The first target. Its updater contains the IPL | `8c1510e901c0891cc761c546967540f7fd4a148144583e852fa9da218e505801` |
-| 1.00 | It is not a public release. Its updater has no IPL, so it needs a NAND dump | `1e1741559f867d102ccc8730520f917a1e0e0d7f197f5a7158af89170a9e6eec` |
-| 1.00 | The first target. It is not a public release. Its programs have log messages, but no symbol tables and no debug sections. Its updater has no IPL | `1e1741559f867d102ccc8730520f917a1e0e0d7f197f5a7158af89170a9e6eec` |
-| 1.50 | The first version after 1.00 that we have | `8c1510e901c0891cc761c546967540f7fd4a148144583e852fa9da218e505801` |
+| 1.00 | The oldest version that we have. It is not a public release. Its updater has no IPL, so it needs a NAND dump | `1e1741559f867d102ccc8730520f917a1e0e0d7f197f5a7158af89170a9e6eec` |
 | 2.71 | The last target before 3.x | `ff9e9ad487de79e0827e21f91d6f7deac2f648ffdc5476b2572c9092657876ee` |
 | 3.52 | The target for 3.x | `8cebe7978607e68300d1a42e63c80bde5c013da775f5d27f6b733de01185c8c6` |
 | 5.50 | The target for 5.x | `be3147e9b413099f952552a2610b67cc387a069492255ece01857d2410130094` |
@@ -21,6 +19,55 @@ The modules of 1.00 and 1.50 have no symbol tables and no debug sections. The up
 
 Firmware from 2.60 needs the exact bytes of the real boot ROM. Thus a dump is probably necessary for 2.71, 3.52, 5.50 and 6.61. See [hardware/boot.md](hardware/boot.md#why-the-boot-rom-is-important).
 
+## Custom firmware
+
+Custom firmware (CFW) is Sony firmware that other persons changed. The emulator must also run it. It must operate because the emulated hardware is correct. Do not add special code for a CFW.
+
+The first CFW is PRO on 6.61. ARK-4 is the second one. The owner selected them.
+
+A person can install a CFW in different ways:
+
+- **In memory.** A program on the Memory Stick starts the CFW. ARK-4 calls this a "live" CFW: the person must start the program again after each start of the console. `documented` [1]
+- **In the NAND.** The person installs a changed IPL, a cIPL. Then the CFW starts with the console. `documented` [2]
+- **From the Memory Stick.** The Time Machine of ARK-4 starts 6.61 and the CFW from the Memory Stick. Despertar del Cementerio also starts from it, with a service battery or with the new cIPL. `documented` [1]
+
+### What CFW needs from the hardware
+
+| Need | Reason | Evidence | What we have now |
+|---|---|---|---|
+| The Sony firmware for that CFW | The new cIPL of ARK-4 needs 6.60 or 6.61 | `documented` [2] | Only 1.50 starts, and it does not show a picture yet |
+| The exact bytes of the boot ROM, for versions from 2.60 | The IPL decrypts its second stage with them. See [Boot ROM](#boot-rom) | `documented` in [boot.md](hardware/boot.md#why-the-boot-rom-is-important) | A user can supply a dump. We do not have one, and we did not test one |
+| A Memory Stick | The installation programs and the plugins are on it. The CFW reads games from it | `documented` [1] | The controller, but no stick. See [memory-stick.md](hardware/memory-stick.md) |
+| A NAND that keeps its changes after the emulator stops | The installation writes modules to the flash. A cIPL is also in the NAND | `documented` [1] [2] | The device can erase and write pages. The changes stay in memory, and the emulator loses them when it stops |
+| A boot ROM that accepts a classic cIPL | This cIPL contains a false block, and the boot ROM of old models accepts it | `documented` [2] | We did not test this. A dump of the boot ROM does the same as the console, if our KIRK is correct |
+| The correct effect of a reset on the boot ROM | The new cIPL uses an error in the reset, and the boot ROM is then not in the memory map | `documented` [2] | A reset hides the boot ROM. We did not compare the details |
+| The start from the Memory Stick | The boot ROM reads GPIO pin 4. If it is 1, the boot ROM loads the IPL from the Memory Stick. The position of the IPL is possibly sector 16 | `documented` in [boot.md](hardware/boot.md#sequence) for the pin. The sector is a `guess` | Our boot ROM stops if the pin is 1 |
+| The signal of the service battery | A service battery makes the console start from the Memory Stick. Syscon possibly knows it by the serial number `0xFFFFFFFF`, and then possibly sets GPIO pin 4 | `documented` [1] for the start. The serial number and the work of syscon are a `guess` | Syscon has no battery, and no function changes the pin |
+
+The PSP-1000 accepts the classic cIPL. `documented` [2] It probably also accepts the service battery. This is a `guess`.
+
+The guesses about sector 16 and the serial number come from a search result. We could not read the page, so it is not a source.
+
+### Sequence of the work
+
+Games also need the first four steps.
+
+1. Get a picture from 1.50.
+2. Add the buttons and the analog stick. This is complete, but we did not test it with firmware.
+3. Add the Memory Stick, with an image file of the user.
+4. Keep the changes of the NAND between runs. The owner must decide how: in the image file, or in a different file.
+5. Get a dump of the boot ROM from a console, and start 6.61 with it. Games for new firmware versions need this step too.
+6. Start PRO on 6.61 as a live CFW. It does not need a cIPL or a service battery.
+7. Start a CFW from the NAND with a cIPL.
+8. Add the service battery and the start from the Memory Stick.
+
 ## Open questions
 
+- **How does syscon tell the boot ROM about a service battery?** Read the serial number of the battery and GPIO pin 4 on a console, with the two types of battery.
+- Does the boot ROM of our console agree with [2]? Start a classic cIPL on a PSP-1001.
 - Which IPLs use the boot ROM as key material? Decrypt the first stage of each IPL to answer this.
+
+## Sources
+
+1. ARK-4, [README](https://github.com/PSP-Archive/ARK-4/blob/main/README.md) and [Installation on PSP](https://github.com/PSP-Archive/ARK-4/wiki/Installation-on-PSP)
+2. ARK-4, [cIPL](https://github.com/PSP-Archive/ARK-4/wiki/cIPL)
