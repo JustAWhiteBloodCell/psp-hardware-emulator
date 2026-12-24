@@ -12,6 +12,7 @@ use std::{
     num::NonZeroU64,
     ops::ControlFlow,
     process::ExitCode,
+    slice::Iter,
 };
 
 /// 525 x 286 pixels at 9 MHz, with a CPU of 222 MHz. See docs/hardware/display.md.
@@ -44,25 +45,31 @@ impl<'a> Request<'a> {
         };
         let mut options = options.iter();
         while let Some(&option) = options.next() {
-            match option {
-                "--picture" => {
-                    let file = options.next().ok_or("--picture needs a file")?;
-                    request.picture = Some(file);
-                }
-                "--pictures" => {
-                    let (Some(folder), Some(frames)) = (options.next(), options.next()) else {
-                        return Err("--pictures needs a folder and a number of frames".into());
-                    };
-                    let interval = frames
-                        .parse()
-                        .map_err(|error| format!("FRAMES is {frames}: {error}"))?;
-                    request.pictures = Some((folder, interval));
-                }
-                "--window" => request.has_window = true,
-                _ => return Err(format!("unknown option of --boot: {option}").into()),
-            }
+            request.add_option(option, &mut options)?;
         }
         Ok(request)
+    }
+
+    /// Takes the values of the option from `values`.
+    fn add_option(&mut self, option: &str, values: &mut Iter<'_, &'a str>) -> Result<()> {
+        match option {
+            "--picture" => {
+                let file = values.next().ok_or("--picture needs a file")?;
+                self.picture = Some(file);
+            }
+            "--pictures" => {
+                let (Some(folder), Some(frames)) = (values.next(), values.next()) else {
+                    return Err("--pictures needs a folder and a number of frames".into());
+                };
+                let interval = frames
+                    .parse()
+                    .map_err(|error| format!("FRAMES is {frames}: {error}"))?;
+                self.pictures = Some((folder, interval));
+            }
+            "--window" => self.has_window = true,
+            _ => return Err(format!("unknown option of --boot: {option}").into()),
+        }
+        Ok(())
     }
 
     /// Shows each error of the run itself, because the window can stay open after it.
