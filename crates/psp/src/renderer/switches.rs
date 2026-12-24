@@ -7,6 +7,7 @@ use psp_core::{
         renderer::{Draw, Primitive, Shape},
         state::{Area, Blend, Comparison, State},
     },
+    screen::PixelFormat,
 };
 
 /// This factor and all higher ones are the fixed color.
@@ -93,22 +94,47 @@ pub fn has_stencil_test(state: &State) -> bool {
     state.clear().is_none() && state.stencil_test().is_some()
 }
 
-/// The result of a pixel depends on the present pixel.
+/// The shader needs the present pixel.
 pub fn reads_old_colors(state: &State) -> bool {
-    let is_part = |kept: u8| kept != 0 && kept != 0xFF;
     has_stencil_test(state)
-        || state.write_mask().to_le_bytes().into_iter().any(is_part)
+        || keeps_single_bits(state)
         || state.clear().is_none()
             && (state.blend().is_some_and(|blend| blends_old_color(&blend))
+                && !adds_to_old_color(state)
                 || state.logic_operation().is_some_and(uses_old_bits))
+}
+
+/// The result is the new color + the full old color, so the GPU can add them without the shader.
+/// See docs/design.md#old-colors
+pub fn adds_to_old_color(state: &State) -> bool {
+    let is_addition = |blend: Blend| {
+        blend.operation == 0
+            && !is_source_from_old(&blend)
+            && blend.destination >= FIXED_FACTOR
+            && blend.fixed_destination == 0xFF_FFFF
+    };
+    state.color_buffer().format == PixelFormat::Rgba8888
+        && state.clear().is_none()
+        && state.blend().is_some_and(is_addition)
+        && state.logic_operation().is_none()
+        && !has_stencil_test(state)
+        && !keeps_single_bits(state)
+}
+
+fn keeps_single_bits(state: &State) -> bool {
+    let is_part = |kept: u8| kept != 0 && kept != 0xFF;
+    state.write_mask().to_le_bytes().into_iter().any(is_part)
+}
+
+fn is_source_from_old(blend: &Blend) -> bool {
+    matches!(blend.source, 0 | 1 | 4 | 5 | 8 | 9)
 }
 
 /// The factors have no effect on the operations 3 to 5, and there are no operations 6 and 7.
 fn blends_old_color(blend: &Blend) -> bool {
-    let is_source_from_old = matches!(blend.source, 0 | 1 | 4 | 5 | 8 | 9);
     let drops_old = blend.destination >= FIXED_FACTOR && blend.fixed_destination == 0;
     match blend.operation {
-        0..=2 => is_source_from_old || !drops_old,
+        0..=2 => is_source_from_old(blend) || !drops_old,
         operation => operation <= 5,
     }
 }

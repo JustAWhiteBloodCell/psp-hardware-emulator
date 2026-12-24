@@ -4,10 +4,10 @@ use super::{Error, shapes};
 use psp_core::graphics_engine::state::Comparison;
 use sdl3::{
     gpu::{
-        ColorComponentFlags, ColorTargetBlendState, ColorTargetDescription, CompareOp, CullMode,
-        DepthStencilState, Device, FrontFace, GraphicsPipeline, GraphicsPipelineTargetInfo,
-        PrimitiveType, RasterizerState, Shader, ShaderFormat, ShaderStage, TextureFormat,
-        VertexInputState,
+        BlendFactor, BlendOp, ColorComponentFlags, ColorTargetBlendState, ColorTargetDescription,
+        CompareOp, CullMode, DepthStencilState, Device, FrontFace, GraphicsPipeline,
+        GraphicsPipelineTargetInfo, PrimitiveType, RasterizerState, Shader, ShaderFormat,
+        ShaderStage, TextureFormat, VertexInputState,
     },
     sys::gpu::SDL_GPUColorComponentFlags,
 };
@@ -21,6 +21,8 @@ pub struct Key {
     pub culling: Option<Direction>,
     /// Nothing if the draw does not use the depth buffer.
     pub depth: Option<DepthRule>,
+    /// The GPU adds the color of the shader to the present color.
+    pub adds_colors: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
@@ -66,11 +68,7 @@ impl Pipelines {
     fn make(&self, device: &Device, key: Key) -> Result<GraphicsPipeline, Error> {
         let target = ColorTargetDescription::new()
             .with_format(TextureFormat::R8g8b8a8Unorm)
-            .with_blend_state(
-                ColorTargetBlendState::new()
-                    .with_enable_color_write_mask(true)
-                    .with_color_write_mask(components(key.writes)),
-            );
+            .with_blend_state(blend_state(key));
         let pipeline = device
             .create_graphics_pipeline()
             .with_vertex_shader(&self.vertex)
@@ -103,6 +101,20 @@ fn shader(device: &Device, code: &[u8], stage: ShaderStage, inputs: u32) -> Resu
         .with_uniform_buffers(inputs)
         .build()?;
     Ok(shader)
+}
+
+/// Alpha does not change, because `writes` does not have it when the GPU adds the colors.
+fn blend_state(key: Key) -> ColorTargetBlendState {
+    ColorTargetBlendState::new()
+        .with_enable_color_write_mask(true)
+        .with_color_write_mask(components(key.writes))
+        .with_enable_blend(key.adds_colors)
+        .with_color_blend_op(BlendOp::Add)
+        .with_src_color_blendfactor(BlendFactor::One)
+        .with_dst_color_blendfactor(BlendFactor::One)
+        .with_alpha_blend_op(BlendOp::Add)
+        .with_src_alpha_blendfactor(BlendFactor::One)
+        .with_dst_alpha_blendfactor(BlendFactor::Zero)
 }
 
 fn components(writes: [bool; 4]) -> ColorComponentFlags {

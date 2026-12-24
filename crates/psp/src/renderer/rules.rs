@@ -1,5 +1,6 @@
 //! The rules of a draw for each pixel, for the shader `rules.glsl`.
 
+use super::switches;
 use psp_core::{
     graphics_engine::state::{Blend, Comparison, State, Test},
     screen::PixelFormat,
@@ -40,13 +41,18 @@ impl Rules {
         let is_clear = state.clear().is_some();
         let used = |test: Option<Test>| test.filter(|_| !is_clear);
         let [comparison, reference, mask, _] = numbers(used(state.stencil_test()));
-        let blend = state.blend().filter(|_| !is_clear).unwrap_or(Blend {
+        let mut blend = state.blend().filter(|_| !is_clear).unwrap_or(Blend {
             source: 0,
             destination: 0,
             operation: NO_BLENDING,
             fixed_source: 0,
             fixed_destination: 0,
         });
+        if switches::adds_to_old_color(state) {
+            // The GPU adds the old color. The shader has no copy of it, and the value that it reads
+            // is not defined. With this factor, that value has no effect.
+            blend.fixed_destination = 0;
+        }
         let (lowest_depth, highest_depth) = depth_range(state);
         let logic = state.logic_operation().filter(|_| !is_clear);
         Self {

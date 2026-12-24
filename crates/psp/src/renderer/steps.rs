@@ -25,6 +25,7 @@ pub fn steps(primitive: Primitive, state: &State) -> Vec<Step> {
             writes,
             culling,
             depth,
+            adds_colors: switches::adds_to_old_color(state),
         },
         rules: Rules::new(state, draws_failures, operation),
     };

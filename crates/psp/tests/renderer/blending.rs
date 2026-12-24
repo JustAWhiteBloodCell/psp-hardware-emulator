@@ -249,3 +249,87 @@ fn a_draw_that_ignores_the_old_colors_makes_no_copy() {
         },
     );
 }
+
+/// Adds the new color, multiplied by a factor, to the full old color.
+fn addition(source_factor: u32) -> [u32; 4] {
+    [
+        BLEND_ON,
+        0xDF00_0000 | FIXED << 4 | source_factor,
+        0xE000_0000 | FIXED_SOURCE,
+        0xE1FF_FFFF,
+    ]
+}
+
+/// This stencil test changes nothing, but the renderer must copy the old colors for it.
+const WITH_COPY: [u32; 3] = [0x2400_0001, 0xDCFF_0001, 0xDD00_0000];
+
+/// The GPU adds the colors without a copy. All pairs of an old and a new value have the same
+/// result as with a copy.
+#[test]
+fn an_addition_needs_no_copy() {
+    software_gpu::run("blending::an_addition_needs_no_copy", |device| {
+        let old: Vec<u32> = (0..256)
+            .map(|value| (value * 0x1_0101) | 0x5A00_0000)
+            .collect();
+        let draw = |bench: &mut Bench, commands: &[u32], corners: &[Corner]| {
+            bench.store(TARGET, &old);
+            bench.draw(commands, RECTANGLES, corners).unwrap();
+        };
+        let (mut added, mut copied) = (Bench::new(device), Bench::new(device));
+        let side = SIDE as i16;
+        for value in 0..=255 {
+            // The alpha is different for each value, and the three colors are different.
+            let new =
+                value | (255 - value) << 8 | (value * 7 % 256) << 16 | (value * 3 % 256) << 24;
+            for factor in [SOURCE_ALPHA, INVERSE_SOURCE_ALPHA, 6, 7, FIXED] {
+                // The second rectangle covers a part of the first one.
+                let corners = [(0, 0, 0), (side, side, new), (3, 3, 0), (side, 9, new)];
+                draw(&mut added, &addition(factor), &corners);
+                let commands = [&addition(factor)[..], &WITH_COPY].concat();
+                draw(&mut copied, &commands, &corners);
+                added.assert_pixels(&format!("{new:#x}, factor {factor}"), |x, y| {
+                    copied.pixel(x, y)
+                });
+            }
+        }
+        assert_eq!(added.renderer.borrow().copied_pixels(), 0);
+        assert_ne!(copied.renderer.borrow().copied_pixels(), 0);
+    });
+}
+
+#[test]
+fn an_addition_with_a_different_use_of_the_old_color_makes_a_copy() {
+    software_gpu::run(
+        "blending::an_addition_with_a_different_use_of_the_old_color_makes_a_copy",
+        |device| {
+            let add = addition(SOURCE_ALPHA);
+            let cases = [
+                (add.to_vec(), 0),
+                ([&add[..], &WITH_COPY].concat(), 16),
+                ([&add[..], &[LOGIC_ON, 0xE600_0006]].concat(), 16),
+                // The write mask keeps single bits, or a full color.
+                ([&add[..], &[0xE800_000F]].concat(), 16),
+                ([&add[..], &[0xE800_00FF]].concat(), 0),
+                ([&add[..], &[0xE1FF_FFFE]].concat(), 16),
+                // The formats with 16 bits have less than 8 bits for a color.
+                ([&add[..], &[0xD200_0000]].concat(), 16),
+                ([&add[..], &[0xD200_0001]].concat(), 16),
+                ([&add[..], &[0xD200_0002]].concat(), 16),
+                // The source factor is the old color or the old alpha.
+                (addition(0).to_vec(), 16),
+                (addition(4).to_vec(), 16),
+                // The two subtractions.
+                ([&add[..], &[0xDF00_01A2]].concat(), 16),
+                ([&add[..], &[0xDF00_02A2]].concat(), 16),
+            ];
+            for (commands, pixels) in cases {
+                let mut bench = Bench::new(device);
+                bench
+                    .draw(&commands, RECTANGLES, &[(0, 0, 0), (4, 4, 0x80FF_FFFF)])
+                    .unwrap();
+                let copied = bench.renderer.borrow().copied_pixels();
+                assert_eq!(copied, pixels, "{commands:x?}");
+            }
+        },
+    );
+}

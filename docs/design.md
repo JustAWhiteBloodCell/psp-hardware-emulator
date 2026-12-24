@@ -100,7 +100,9 @@ Blending, the logic operations, the stencil test and a write mask for single bit
 
 - Shapes that cover the same pixels must see each other. `groups.rs` divides a draw into groups of triangles that do not overlap, and the renderer makes a new copy before each group.
 - Two triangles with only an edge in common can be in the same group, because the GPU draws a pixel on the edge one time.
-- With the transformation, the CPU does not know the positions. Thus each triangle is a group, and the renderer copies the full drawing area for it. This is correct, but slow: an invented surface with 4,864 triangles needs 5 ms without blending and 790 ms with it, with the software driver.
+- With the transformation, the CPU does not know the positions. Thus each triangle is a group, and the renderer copies the full drawing area for it. This is correct, but slow: an invented surface with 4,864 triangles needs 790 ms with the software driver.
+- One type of blending needs no copy: the GE adds the new color to the old color, and the factor of the old color is 255. With this factor, the [formula](hardware/graphics-engine.md#blending) gives exactly the old color. Thus the shader calculates only the new part, and the GPU adds it. The same surface then needs 5 ms.
+- The buffer must have 32 bits for each pixel, because the GE drops the low bits of a shorter color after each shape. Logic operations, the stencil test and a write mask for single bits also need the copy.
 - A draw that does not need the present pixels makes no copy and has one group.
 - The renderer copies only the pixels that the group can change. `GpuRenderer::copied_pixels` counts them, so a test can find a copy that is not necessary.
 
