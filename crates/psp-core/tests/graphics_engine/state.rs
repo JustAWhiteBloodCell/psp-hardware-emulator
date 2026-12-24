@@ -6,6 +6,11 @@ const ONE: u32 = 0x3F_8000;
 const TWO: u32 = 0x40_0000;
 const HALF: u32 = 0x3F_0000;
 
+/// Y is in bits 10 to 19.
+fn pair(x: u32, y: u32) -> u32 {
+    y << 10 | x
+}
+
 /// The state after commands with these numbers and arguments.
 fn state(commands: &[(u32, u32)]) -> GraphicsEngine {
     let mut list: Vec<u32> = commands
@@ -87,10 +92,10 @@ fn the_screen_has_a_viewport_and_limits() {
         (0x47, ONE),
         (0x4C, 0x7108),
         (0x4D, 0x0010),
-        (0x15, 2 << 10 | 1),
-        (0x16, 271 << 10 | 479),
-        (0xD4, 4 << 10 | 3),
-        (0xD5, 100 << 10 | 200),
+        (0x15, pair(1, 2)),
+        (0x16, pair(479, 271)),
+        (0xD4, pair(3, 4)),
+        (0xD5, pair(200, 100)),
         (0xD6, 0x1234),
         (0xD7, 0xFFFF),
         (0x1C, 1),
@@ -411,9 +416,9 @@ fn a_copy_has_two_areas() {
         (0xB3, 0x08_0200),
         (0xB4, 0x08_8000),
         (0xB5, 0x04_0100),
-        (0xEB, 2 << 10 | 1),
-        (0xEC, 4 << 10 | 3),
-        (0xEE, 271 << 10 | 479),
+        (0xEB, pair(1, 2)),
+        (0xEC, pair(3, 4)),
+        (0xEE, pair(479, 271)),
     ]);
     let area = |address, stride, x, y| CopyArea {
         address: PhysAddr(address),

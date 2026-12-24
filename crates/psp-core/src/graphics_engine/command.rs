@@ -13,6 +13,12 @@ impl Command {
         self.0 & 0x00FF_FFFF
     }
 
+    /// The number of items to draw, test or load. Its size depends on the command.
+    pub fn count(self) -> u32 {
+        let bits = if self.number() == LOAD_PALETTE { 6 } else { 16 };
+        self.argument() & ((1 << bits) - 1)
+    }
+
     /// Commands that change only the state.
     pub fn is_state(self) -> bool {
         matches!(

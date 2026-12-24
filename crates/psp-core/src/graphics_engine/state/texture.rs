@@ -14,6 +14,10 @@ pub struct TextureLevel {
 
 /// The numbers are in docs/hardware/graphics-engine.md#texture.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "the GE has an independent bit for each one"
+)]
 pub struct Texture {
     pub format: u32,
     pub is_swizzled: bool,

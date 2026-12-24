@@ -90,7 +90,7 @@ impl State {
 
     /// The GE subtracts this offset from the coordinates.
     pub fn screen_offset(&self) -> (f32, f32) {
-        let pixels = |number| self.bits(number, 0, 16) as f32 / 16.0;
+        let pixels = |number| f32::from(self.argument(number) as u16) / 16.0;
         (
             pixels(command::SCREEN_OFFSET),
             pixels(command::SCREEN_OFFSET + 1),

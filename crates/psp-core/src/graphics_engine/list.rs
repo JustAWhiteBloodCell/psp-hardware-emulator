@@ -80,7 +80,7 @@ impl List {
     fn execute(&mut self, command: Command, state: &mut State) -> Result<u32, Fault> {
         state.set(command);
         let argument = command.argument();
-        let mut next = self.address + 4;
+        let mut next = self.address.wrapping_add(4);
         let mut causes = 0;
         match command.number() {
             command::NOP | command::BASE => {}
@@ -105,7 +105,7 @@ impl List {
                 causes = END_CAUSE;
                 self.is_running = false;
             }
-            command::TEST_BOX if argument & 0xFFFF == 0 => self.skips_jump = false,
+            command::TEST_BOX if command.count() == 0 => self.skips_jump = false,
             _ if command.is_state() => {}
             _ if state.set_matrix(command)? => {}
             _ => check_nothing_to_draw(command)?,
@@ -150,8 +150,7 @@ impl List {
 /// There is no renderer, so each command that draws or copies is a fault.
 fn check_nothing_to_draw(command: Command) -> Result<(), Fault> {
     let what = match command.number() {
-        command::DRAW_PRIMITIVE if command.argument() & 0xFFFF == 0 => return Ok(()),
-        command::LOAD_PALETTE if command.argument() & 0x3F == 0 => return Ok(()),
+        command::DRAW_PRIMITIVE | command::LOAD_PALETTE if command.count() == 0 => return Ok(()),
         command::DRAW_PRIMITIVE
         | command::DRAW_BEZIER
         | command::DRAW_SPLINE
