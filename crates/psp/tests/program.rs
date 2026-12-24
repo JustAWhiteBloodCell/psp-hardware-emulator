@@ -1,7 +1,7 @@
 use std::{
     env, fs,
     io::{BufRead, BufReader},
-    path::PathBuf,
+    path::{Path, PathBuf},
     process::{Command, Output, Stdio},
 };
 
@@ -381,6 +381,26 @@ fn boot_keeps_the_nand_changes_for_the_next_run() {
     assert!(second.status.success(), "{text}");
     assert_eq!(second.stdout[..2], *b"Y\n");
     assert_eq!(alone.stdout[..2], [0xFF, b'\n']);
+}
+
+/// The part of the half second in the file. See docs/formats/syscon-state.md
+fn kept_cycles(file: &Path) -> u32 {
+    let bytes = fs::read(file).unwrap();
+    u32::from_le_bytes(bytes[16..20].try_into().unwrap())
+}
+
+/// The second run stops with an error.
+#[test]
+fn boot_continues_the_clock_of_the_last_run() {
+    let file = env::temp_dir().join(format!("psp-syscon-{}", std::process::id()));
+    let options = ["--syscon-state", file.to_str().unwrap()];
+    let first = boot_with("syscon-1", &[0x1000_FFFF, 0], "20", &options);
+    assert!(first.status.success(), "{first:?}");
+    assert_eq!(kept_cycles(&file), 20);
+    let second = boot_with("syscon-2", &[0, 0, 0, 0x4FFF_FFFF], "20", &options);
+    assert!(!second.status.success());
+    assert_eq!(kept_cycles(&file), 23);
+    fs::remove_file(file).unwrap();
 }
 
 /// The boot ROM sends pin 26, which shows that there is a disc, as one byte.

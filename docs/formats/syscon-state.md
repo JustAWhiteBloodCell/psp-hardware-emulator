@@ -1,0 +1,35 @@
+# Syscon state
+
+This file keeps the data that [syscon](../hardware/syscon.md) of a real console keeps while the console is off: the clock, the alarm and the 32 bytes of the scratchpad. The format is our own. The code is `crates/psp/src/syscon_state.rs`, and `KeptState` in `psp-core`.
+
+**Do not commit the file.** It has the date that the user set. Put it in `firmware/nand/`, for example as `NAME.syscon`. Git ignores this folder, and `tools/guard.sh` finds the file by its first bytes.
+
+## Use
+
+```bash
+cargo run --profile fast -p psp -- --boot BOOT_ROM firmware/nand/NAME.bin firmware/keys.txt STEPS --nand-changes firmware/nand/NAME.changes --syscon-state firmware/nand/NAME.syscon
+```
+
+- **Start.** If the file exists, the clock continues from the end of the last run. If it does not exist, the clock is 0 and the console has no date.
+- **End.** The program writes the file at the same times as the [NAND changes](nand-changes.md#use).
+- **Without the option**, the clock is 0 at each start, and its value is lost at the end.
+- **Use the two files together.** The NAND has the settings, and this file has the date. If only one of them continues, the firmware can ask for the date again.
+- **Equal runs stay equal.** The clock moves only with the CPU cycles of the emulator. Two runs with a copy of the same file give the same result.
+
+## Layout
+
+All numbers are little-endian and 32 bits long.
+
+| Offset | Size | Contents |
+|---|---|---|
+| `0x00` | 8 | The magic value `PSPCLOCK` |
+| `0x08` | 4 | The version of the format: 1 |
+| `0x0C` | 4 | The [clock](../hardware/syscon.md#clock-and-alarm) in half seconds |
+| `0x10` | 4 | The part of the present half second, in cycles of 222 MHz. It is less than 111,000,000 |
+| `0x14` | 4 | The alarm, or `0xFFFFFFFF` if it is off |
+| `0x18` | 32 | The [scratchpad](../hardware/syscon.md#scratchpad) |
+| `0x38` | 20 | The SHA-1 of all bytes before it |
+
+## Errors
+
+The run does not start if the file is damaged or has a different version. A failure during the write keeps the old file, as for the [NAND changes](nand-changes.md#errors).

@@ -2,7 +2,7 @@
 
 use crate::{
     boot, graphics, iso_file::IsoFile, nand_changes::NandChanges, ppm, presses::Presses,
-    series::Series, window::Window,
+    series::Series, syscon_state::SysconState, window::Window,
 };
 use psp_core::{
     buttons::Buttons,
@@ -34,6 +34,8 @@ pub struct Request<'a> {
     pictures: Option<(&'a str, NonZeroU64)>,
     /// The file that keeps the changes to the NAND.
     nand_changes: Option<&'a str>,
+    /// The file that keeps the clock and the memory of syscon.
+    syscon_state: Option<&'a str>,
     presses: Presses,
     disc: Option<&'a str>,
     has_window: bool,
@@ -53,6 +55,7 @@ impl<'a> Request<'a> {
             picture: None,
             pictures: None,
             nand_changes: None,
+            syscon_state: None,
             presses: Presses::default(),
             disc: None,
             has_window: false,
@@ -86,6 +89,10 @@ impl<'a> Request<'a> {
                 let file = values.next().ok_or("--nand-changes needs a file")?;
                 self.nand_changes = Some(file);
             }
+            "--syscon-state" => {
+                let file = values.next().ok_or("--syscon-state needs a file")?;
+                self.syscon_state = Some(file);
+            }
             "--press" => {
                 let (Some(button), Some(first), Some(last)) =
                     (values.next(), values.next(), values.next())
@@ -113,11 +120,7 @@ impl<'a> Request<'a> {
             self.accepts_each_certificate,
             graphics::engine(self.stalls),
         )?;
-        let open = |file| NandChanges::open(file, self.files[1]);
-        let nand_changes = self.nand_changes.map(open).transpose()?;
-        if let Some(changes) = &nand_changes {
-            machine.nand.apply(changes.pages());
-        }
+        let (nand_changes, syscon_state) = self.continue_last_run(&mut machine)?;
         if let Some(file) = self.disc {
             machine.insert_disc(Box::new(IsoFile::open(file)?));
         }
@@ -140,10 +143,10 @@ impl<'a> Request<'a> {
             Ok(flow)
         });
         // Do this first, because the report can fail and the window can stay open.
-        let kept = match &nand_changes {
-            Some(changes) => changes.save(&machine.nand.changes()),
-            None => Ok(()),
-        };
+        let kept = [
+            nand_changes.map_or(Ok(()), |file| file.save(&machine.nand.changes())),
+            syscon_state.map_or(Ok(()), |file| file.save(&machine.syscon_state())),
+        ];
         let code = self.report(&mut machine, result, kept)?;
         if let Some(series) = &series {
             println!("{series}");
@@ -154,11 +157,28 @@ impl<'a> Request<'a> {
         Ok(code)
     }
 
+    /// Gives the kept data to the machine. The run writes the files again at its end.
+    fn continue_last_run(
+        &self,
+        machine: &mut Machine,
+    ) -> Result<(Option<NandChanges>, Option<SysconState>)> {
+        let open = |file| NandChanges::open(file, self.files[1]);
+        let nand_changes = self.nand_changes.map(open).transpose()?;
+        if let Some(changes) = &nand_changes {
+            machine.nand.apply(changes.pages());
+        }
+        let syscon_state = self.syscon_state.map(SysconState::open).transpose()?;
+        if let Some(state) = syscon_state.as_ref().and_then(SysconState::state) {
+            machine.set_syscon_state(state);
+        }
+        Ok((nand_changes, syscon_state))
+    }
+
     fn report(
         &self,
         machine: &mut Machine,
         result: Result<String>,
-        kept: Result<()>,
+        kept: [Result<()>; 2],
     ) -> Result<ExitCode> {
         show_debug_text(&machine.take_debug_text())?;
         for warning in machine.warnings() {
@@ -169,7 +189,8 @@ impl<'a> Request<'a> {
             None => Ok(()),
         };
         let mut code = ExitCode::SUCCESS;
-        for part in [result.map(|text| println!("{text}")), saved, kept] {
+        let result = result.map(|text| println!("{text}"));
+        for part in [result, saved].into_iter().chain(kept) {
             if let Err(error) = part {
                 eprintln!("{error}");
                 code = ExitCode::FAILURE;

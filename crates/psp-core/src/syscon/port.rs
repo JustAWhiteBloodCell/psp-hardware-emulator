@@ -1,6 +1,6 @@
 //! The serial port between the CPU and syscon. See docs/hardware/syscon.md#serial-port.
 
-use super::{Syscon, chip::Connections};
+use super::{KeptState, Syscon, chip::Connections};
 use crate::{
     buttons::{Buttons, Stick},
     device::Device,
@@ -69,6 +69,16 @@ impl Port {
     /// The firmware gets the position with its next command.
     pub fn set_stick(&mut self, stick: Stick) {
         self.connections.stick = stick;
+    }
+
+    /// The data that syscon keeps while the console is off.
+    pub fn kept_state(&self) -> KeptState {
+        self.connections.clock.kept_state(self.chip.scratchpad)
+    }
+
+    pub fn restore(&mut self, state: &KeptState) {
+        self.connections.clock.restore(state);
+        self.chip.scratchpad = state.scratchpad;
     }
 
     /// The CPU asks syscon to do the command in the transmit queue.

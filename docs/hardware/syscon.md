@@ -200,9 +200,9 @@ The modules are in `crates/psp-core/src/syscon/`.
 - The power status is 0: no optional part has power. This is a `guess`.
 - The program gives the buttons to the machine. The switches of bits 13 and 14 are off, and there is no remote, no disc and no Memory Stick.
 - The stick stays in the center until the program moves it. The polling command `0x33` has no effect on it, which is a `guess`.
-- The clock is 0 at the start, so the console has no date, and the alarm is off. A new clock value starts a full half second. These are a `guess`. The clock uses the constant 222 MHz of the CPU, and not the time of the host.
+- With no [kept state](../formats/syscon-state.md), the clock is 0 at the start, so the console has no date, and the alarm is off. A new clock value starts a full half second. These are a `guess`. The clock uses the constant 222 MHz of the CPU, and not the time of the host.
 - The alarm keeps its value, but it does not ring. Each value that is not `0xFFFFFFFF` gives a warning.
-- The scratchpad contains only zeros at the start. This is a `guess`. It loses its contents when the program ends.
+- With no kept state, the scratchpad contains only zeros at the start. This is a `guess`.
 - The temperature is 0, and there is no battery. This is a `guess`.
 - The switch of the UMD controller changes GPIO pin 24. See [umd.md](umd.md#emulation). The other switches have no effect, because we do not emulate their devices yet.
 - The battery parameter has no effect, because there is no battery. The form with the parameter number is a fault.

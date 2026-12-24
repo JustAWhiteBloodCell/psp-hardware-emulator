@@ -40,7 +40,7 @@ use crate::{
     processor::Processor,
     pwm::Pwm,
     scanout::Scanout,
-    syscon::{self, Syscon},
+    syscon::{self, KeptState, Syscon},
     system_registers::SystemRegisters,
     system_timers::SystemTimers,
     uart::Uart,
@@ -254,6 +254,17 @@ impl Machine {
     /// The firmware gets the buttons when it asks syscon for them.
     pub fn set_buttons(&mut self, buttons: Buttons) {
         self.syscon.borrow_mut().set_buttons(buttons);
+    }
+
+    /// The data that syscon keeps for the next run. See docs/formats/syscon-state.md
+    pub fn syscon_state(&mut self) -> KeptState {
+        self.bus.catch_up();
+        self.syscon.borrow().kept_state()
+    }
+
+    /// Continues from the end of a run. Use this before the first step.
+    pub fn set_syscon_state(&mut self, state: &KeptState) {
+        self.syscon.borrow_mut().restore(state);
     }
 
     /// The bytes that the firmware sent to the debug UART after the last call.

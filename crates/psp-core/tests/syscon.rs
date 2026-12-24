@@ -6,7 +6,7 @@ use psp_core::{
     fault::Fault,
     gpio::Gpio,
     memory::Memory,
-    syscon::{self, Port, Syscon},
+    syscon::{self, KeptState, Port, Syscon},
     warning::Warning,
 };
 use std::{cell::RefCell, rc::Rc};
@@ -453,6 +453,38 @@ fn a_new_clock_value_continues_from_there() {
     machine.0.advance(1);
     let next = answer(&[0x00, 0x00, 0x35, 0x12]);
     assert_eq!(machine.exchange(&[0x09, 2]), next);
+}
+
+/// See docs/formats/syscon-state.md
+#[test]
+fn a_different_console_continues_from_the_kept_state() {
+    let mut first = Machine::new();
+    first.exchange(&[0x20, 6, 7, 0, 0, 0]);
+    first.exchange(&[0x22, 6, 9, 0, 0, 0]);
+    first.exchange(&[0x23, 4, 0, 0x5A]);
+    first.0.advance(HALF_SECOND - 1);
+    first.exchange(&[0x09, 2]);
+
+    let bytes = first.1.borrow().kept_state().to_bytes();
+    let mut second = Machine::new();
+    let state = KeptState::from_bytes(&bytes).unwrap();
+    second.1.borrow_mut().restore(&state);
+    assert_eq!(second.exchange(&[0x09, 2]), answer(&[7, 0, 0, 0]));
+    assert_eq!(second.exchange(&[0x0A, 2]), answer(&[9, 0, 0, 0]));
+    assert_eq!(second.exchange(&[0x24, 3, 0]), answer(&[0x5A]));
+    second.0.advance(1);
+    assert_eq!(second.exchange(&[0x09, 2]), answer(&[8, 0, 0, 0]));
+}
+
+#[test]
+fn a_kept_state_has_less_than_a_full_half_second() {
+    let state = |cycles: u32| {
+        let mut bytes = [0; KeptState::SIZE];
+        bytes[4..8].copy_from_slice(&cycles.to_le_bytes());
+        KeptState::from_bytes(&bytes).map(|state| state.to_bytes() == bytes)
+    };
+    assert_eq!(state(HALF_SECOND - 1), Some(true));
+    assert_eq!(state(HALF_SECOND), None);
 }
 
 #[test]

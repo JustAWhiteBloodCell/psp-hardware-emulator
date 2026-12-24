@@ -1,12 +1,12 @@
 //! The clock of syscon, which operates while the console is off.
 //! See docs/hardware/syscon.md#clock-and-alarm.
 
+use super::KeptState;
 use crate::saved_state::{Section, StateError, Value};
-
 use crate::warning::{Warning, Warnings};
 
 /// 222 MHz. See docs/hardware/timers.md#emulation
-const CYCLES_PER_HALF_SECOND: u32 = 111_000_000;
+pub(super) const CYCLES_PER_HALF_SECOND: u32 = 111_000_000;
 const NO_ALARM: u32 = u32::MAX;
 
 pub(super) struct Clock {
@@ -29,6 +29,21 @@ impl Default for Clock {
 }
 
 impl Clock {
+    pub(super) fn kept_state(&self, scratchpad: [u8; 32]) -> KeptState {
+        KeptState {
+            half_seconds: self.half_seconds,
+            cycles: self.cycles,
+            alarm: self.alarm,
+            scratchpad,
+        }
+    }
+
+    pub(super) fn restore(&mut self, state: &KeptState) {
+        self.half_seconds = state.half_seconds;
+        self.cycles = state.cycles;
+        self.set_alarm(state.alarm);
+    }
+
     pub(super) fn half_seconds(&self) -> u32 {
         self.half_seconds
     }

@@ -169,7 +169,7 @@ impl Bus {
     }
 
     /// Gives the devices the cycles that they did not get yet.
-    fn catch_up(&mut self) {
+    pub(crate) fn catch_up(&mut self) {
         let cycles = std::mem::take(&mut self.pending);
         if cycles != 0 {
             self.move_devices(cycles);

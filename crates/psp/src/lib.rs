@@ -12,5 +12,6 @@ pub mod presses;
 pub mod renderer;
 pub mod run;
 pub mod series;
+pub mod syscon_state;
 pub mod test_picture;
 pub mod window;

@@ -69,6 +69,8 @@ Add `--press circle 440 449` to press a button in these frames, with or without 
 
 Add `--nand-changes firmware/nand/NAME.changes` to keep the changes to the NAND for the next run, for example the settings. The image does not change. See [NAND changes](docs/formats/nand-changes.md).
 
+Add `--syscon-state firmware/nand/NAME.syscon` to keep the clock of the console for the next run. Without it, the firmware asks for the date again. See [Syscon state](docs/formats/syscon-state.md).
+
 Add `--disc FILE.iso` to insert the image of a UMD before the start. The program opens the file for reads only. The firmware reads the disc only if the NAND image has the [ID storage](docs/formats/nand-image.md#id-storage-input). See [UMD](docs/hardware/umd.md#disc-image).
 
 Add `--accept-certificates` to let KIRK accept each certificate of the console and not examine it. No console does this. See [KIRK](docs/hardware/kirk.md#emulation).

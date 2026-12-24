@@ -15,6 +15,7 @@ use psp_core::{
     nand::{IMAGE_SIZE, NandImage},
     processor::Processor,
     screen::{HEIGHT, WIDTH},
+    syscon::KeptState,
 };
 
 const T0: u32 = 8;
@@ -378,6 +379,22 @@ fn syscon_gets_the_buttons_of_the_machine() {
     let mut machine = ask_syscon(0x07);
     machine.set_buttons([Button::Cross].into_iter().collect());
     assert_eq!(syscon_answer(&mut machine), [0x0007, 0x82BF]);
+}
+
+/// The bus has cycles that the devices did not get yet.
+#[test]
+fn the_kept_state_of_syscon_has_each_cycle() {
+    let mut machine = machine(&[]);
+    machine.check_events(false);
+    run(&mut machine, 1000);
+    let bytes = machine.syscon_state().to_bytes();
+    assert_eq!(bytes[4..8], 1000_u32.to_le_bytes());
+
+    let mut next = self::machine(&[]);
+    next.set_syscon_state(&KeptState::from_bytes(&bytes).unwrap());
+    run(&mut next, 10);
+    let bytes = next.syscon_state().to_bytes();
+    assert_eq!(bytes[4..8], 1010_u32.to_le_bytes());
 }
 
 #[test]

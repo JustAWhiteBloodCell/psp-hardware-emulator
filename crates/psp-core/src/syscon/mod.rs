@@ -2,10 +2,12 @@
 
 mod chip;
 mod clock;
+mod kept_state;
 pub(crate) mod port;
 
 use crate::{address::PhysAddr, bus::Bus, gpio::Gpio};
 pub use chip::Syscon;
+pub use kept_state::KeptState;
 pub use port::Port;
 use std::{cell::RefCell, rc::Rc};
 
