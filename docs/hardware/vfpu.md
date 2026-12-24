@@ -207,9 +207,7 @@ The assembler has only one size for `vdet`, `vcrsp` and `vqmul`. The console acc
 | `vidt.p` | The same with bit 0 of the line | `inferred` from `vidt.q` |
 | `vcst` | A constant of the table in [2], with a number from 1 to 19. The others stop the machine | `documented` [2] |
 | `viim` | An integer with 16 bits and a sign | `documented` [2] |
-| `vfim` | A half-precision number | `documented` [1] |
-
-For `vfim`, a denormal half-precision number gives zero with the same sign. The fraction of a NaN does not move: `0x7E01` gives `0x7F800201`. `documented` [1]
+| `vfim` | A [half-precision number](#half-precision-numbers) | `documented` [1] |
 
 `vcst`, `viim` and `vfim` use the prefix D. S and T have no effect. This is `inferred`.
 
@@ -228,6 +226,63 @@ For `vfim`, a denormal half-precision number gives zero with the same sign. The 
 If two lanes are equal but have different bits, `vsrt1` and `vsrt2` give the first lane two times. `vsrt3` and `vsrt4` give the second lane two times. This is important only for `-0` and denormals. `documented` [1]
 
 With a prefix S or T that has an effect, these instructions stop the machine.
+
+## Conversions
+
+| Instruction | Function | Label |
+|---|---|---|
+| `vf2in`, `vf2iz`, `vf2iu`, `vf2id` | Number * 2^n to an integer. It rounds to the nearest integer (even if two are equally near), to zero, up or down | `documented` [1] |
+| `vi2f` | Integer / 2^n to the nearest number | `documented` [1] |
+| `vf2h`, `vh2f` | To or from [half precision](#half-precision-numbers) | `documented` [1] |
+| `vc2i`, `vs2i` | An integer with 8 or 16 bits to the high bits of 32 bits | `documented` [1] |
+| `vus2i` | An integer with 16 bits to bits 15 to 30 | `documented` [1] |
+| `vuc2ifs` | An integer with 8 bits, four times one after the other, and then one bit to the right | `documented` [1] |
+| `vi2c`, `vi2s` | The high 8 or 16 bits | `documented` [1] |
+| `vi2uc`, `vi2us` | Bits 23 to 30, or 15 to 30. A negative integer gives 0 | `documented` [1] |
+| `vt4444`, `vt5551`, `vt5650` | A color with 32 bits to 16 bits. The low bits of each part are lost | `documented` [1] |
+
+- `vf2i` limits the result to the integers with 32 bits. Each NaN gives `0x7FFFFFFF`. A denormal gives 0 for all types of rounding. `documented` [1]
+- The first lane uses the low bits of a register, and the next lane uses the higher bits. `documented` [1]
+- The prefix S changes the bits of the operand before the conversion. The prefix D has one lane for each register of the result, and the limits compare the bits as a number. `documented` [1] for the instructions in the files `prefix_unpack` and `prefix_consume`. It is `inferred` for the others.
+- The sizes are those that the assembler permits. `vc2i` and `vuc2ifs` also accept the size "quad" and use the first lane. `documented` [1] Other sizes stop the machine.
+- If the prefix S selects a lane outside the vector, the console repeats a value of an earlier instruction. `documented` [1] We do not emulate this value, so the machine stops. This is not necessary for `vf2i` and `vi2f`, which follow the rule for [lanes outside the vector](#lanes-outside-the-vector). That is `inferred`.
+
+### Half-precision numbers
+
+`vf2h` does not round: the bits that do not fit are lost. Thus `0x477FF000`, which is near 65536, gives the largest number `0x7BFF`. From 65536, the result is infinity. A number that is too small for a normal half-precision number gives zero with the same sign. `documented` [1]
+
+`vh2f` gives zero with the same sign for a denormal. `documented` [1]
+
+The fraction of a NaN does not move in the two directions: its 10 low bits stay. Thus `vf2h` changes `0x7FC00000` to `0x7C00`, which is infinity. `documented` [1]
+
+## Comparisons
+
+`vcmp` writes the condition bits. Bits 0 to 3 belong to the lanes. Bit 4 is 1 if a lane is true, and bit 5 is 1 if all lanes are true. The bits of lanes that the vector does not have keep their values. `documented` [1]
+
+| Number | Condition | Number | Condition |
+|---|---|---|---|
+| 0 `FL` | Never | 8 `EZ` | S is 0 |
+| 1 `EQ` | S = T | 9 `EN` | S is a NaN |
+| 2 `LT` | S < T | 10 `EI` | S is infinity |
+| 3 `LE` | S <= T | 11 `ES` | S is a NaN or infinity |
+| 4 `TR` | Always | 12 `NZ` | S is not 0 |
+| 5 `NE` | S is not equal to T | 13 `NN` | S is not a NaN |
+| 6 `GE` | S >= T | 14 `NI` | S is not infinity |
+| 7 `GT` | S > T | 15 `NS` | S is not a NaN and not infinity |
+
+With a NaN, the conditions 1, 2, 3, 6 and 7 are false, and 5 is true. A denormal counts as 0. `documented` [1]
+
+| Instruction | Function | Label |
+|---|---|---|
+| `vscmp` | -1, 0 or 1 if S is less than, equal to or greater than T. A NaN has the same order as for `vmin` | `documented` [1] |
+| `vsge`, `vslt` | 1 if S >= T or S < T, and 0 if not or for a NaN | `documented` [1] |
+| `vcmovt`, `vcmovf` | Move S if a condition bit is 1 or 0. The number 6 uses the bit of each lane | `documented` [1] |
+| `bvt`, `bvf`, `bvtl`, `bvfl` | Branch if a condition bit is 1 or 0 | `documented` [1] |
+
+- The numbers 6 and 7 for a branch, and 7 for a move, use a condition that is always 0. `documented` [1]
+- Bit 20 has no effect on `vcmovt` and `vcmovf`. `documented` [1]
+- `vcmp` stops the machine if a prefix selects a lane outside the vector, because we do not know the result.
+- `vcmovt` and `vcmovf` use the prefix S. `documented` [2] A prefix T or D that has an effect stops the machine, because [2] does not say that they use it.
 
 ## Matrices
 
@@ -275,11 +330,12 @@ Each question needs a test program on a console.
 - Which line, if any, uses the prefixes of `vmmul`, `vmscl`, `vmidt` and `vmmov`? Use a prefix D that prevents the write of one lane.
 - Which steps of `vcrsp` and `vqmul` use the prefixes S and T, and what is their fixed part?
 - Does `vadd` round in all cases as we do? Record the results for operands with a large difference between the exponents.
+- Do `vcmovt` and `vcmovf` use the prefixes T and D?
 - What does `vcst` give for the numbers 0 and 20 to 31?
 
 ## Sources
 
-1. pspautotests, [`tests/cpu/vfpu`](https://github.com/hrydgard/pspautotests/tree/49ed32cd5890d3817d18d253fa7ea95b7faa8279/tests/cpu/vfpu). We used the results in the files `fcr31`, `matrix`, `minmax`, `minmax_tie`, `minmax_zero`, `nan_gen`, `overlap`, `overlap_vcrsp`, `prefix_branch`, `prefix_consume`, `prefix_ctrl`, `prefix_lanes`, `prefix_load`, `prefix_sat`, `prefixes`, `signed_zero`, `specials`, `undefined`, `vavg`, `vbranch`, `vbranch_hazard`, `vector`, `vfim` and `vrnd`
+1. pspautotests, [`tests/cpu/vfpu`](https://github.com/hrydgard/pspautotests/tree/49ed32cd5890d3817d18d253fa7ea95b7faa8279/tests/cpu/vfpu). We used the results in the files `colors`, `convert`, `convert_scaled`, `fcr31`, `matrix`, `minmax`, `minmax_tie`, `minmax_zero`, `nan_gen`, `overlap`, `overlap_vcrsp`, `prefix_branch`, `prefix_consume`, `prefix_ctrl`, `prefix_lanes`, `prefix_load`, `prefix_sat`, `prefix_unpack`, `prefixes`, `signed_zero`, `specials`, `undefined`, `vavg`, `vbranch`, `vbranch_hazard`, `vector`, `vfim` and `vrnd`
 2. [vfpu-docs](https://github.com/pspdev/vfpu-docs/tree/f283bbb8d2ed39b6fa3414bd9f62632143b63e06), the text and the test programs. The license is GPLv3, so we use only its facts
 3. pspdev binutils, [mips-opc.c](https://github.com/pspdev/binutils-gdb/blob/allegrex-v2.44/opcodes/mips-opc.c), and the output of its assembler
 4. PPSSPP, [issue 21070](https://github.com/hrydgard/ppsspp/issues/21070). It contains recordings of a console by danzel, and an analysis of the dot product by fp64. We used the recordings only for a comparison outside this repository

@@ -2,7 +2,11 @@
 
 use super::{
     Unknown, Vfpu, mix,
-    number::{ONE, add, divide, maximum, minimum, multiply, sign, subtract},
+    number::{
+        ONE, add, compare, divide, is_greater_or_equal, is_less, maximum, minimum, multiply, sign,
+        subtract,
+    },
+    pack,
     prefix::{ALL_LANES, Constant, Limit, Prefixes},
 };
 
@@ -16,8 +20,12 @@ const VSCL: u32 = 0x0CA;
 const VHDP: u32 = 0x0CC;
 const VCRS: u32 = 0x0CD;
 const VDET: u32 = 0x0CE;
+const VCMP: u32 = 0x0D8;
 const VMIN: u32 = 0x0DA;
 const VMAX: u32 = 0x0DB;
+const VSCMP: u32 = 0x0DD;
+const VSGE: u32 = 0x0DE;
+const VSLT: u32 = 0x0DF;
 
 /// Bits 16 to 25 of the instructions with one operand.
 const VMOV: u32 = 0x000;
@@ -36,6 +44,12 @@ const VMFVC: u32 = 0x050;
 const VMTVC: u32 = 0x051;
 const VCST_FIRST: u32 = 0x060;
 const VCST_LAST: u32 = 0x07F;
+const VF2I_FIRST: u32 = 0x200;
+const VF2I_LAST: u32 = 0x27F;
+const VI2F_FIRST: u32 = 0x280;
+const VI2F_LAST: u32 = 0x29F;
+const VCMOV_FIRST: u32 = 0x2A0;
+const VCMOV_LAST: u32 = 0x2BF;
 
 impl Vfpu {
     pub(super) fn with_two_operands(&mut self, instruction: u32) -> Result<(), Unknown> {
@@ -46,6 +60,10 @@ impl Vfpu {
             VMUL => self.each_lane(instruction, prefixes, multiply),
             VMIN => self.each_lane(instruction, prefixes, minimum),
             VMAX => self.each_lane(instruction, prefixes, maximum),
+            VSCMP => self.each_lane(instruction, prefixes, compare),
+            VSGE => self.each_lane(instruction, prefixes, is_greater_or_equal),
+            VSLT => self.each_lane(instruction, prefixes, is_less),
+            VCMP => return self.compare_vectors(instruction, prefixes),
             VSCL => self.scale(instruction, prefixes),
             VCRS => return self.half_cross_product(instruction, prefixes),
             VDIV => return self.lane_after_lane(instruction, prefixes, divide),
@@ -72,6 +90,19 @@ impl Vfpu {
             VCST_FIRST..=VCST_LAST => self.load_constant(instruction, prefixes),
             VMFVC => self.move_from_control(instruction, prefixes),
             VMTVC => self.move_to_control(instruction, prefixes),
+            VF2I_FIRST..=VF2I_LAST => {
+                self.convert_to_integers(instruction, prefixes);
+                Ok(())
+            }
+            VI2F_FIRST..=VI2F_LAST => {
+                self.convert_from_integers(instruction, prefixes);
+                Ok(())
+            }
+            VCMOV_FIRST..=VCMOV_LAST => self.move_with_condition(instruction, prefixes),
+            pack::operation::FIRST..=pack::operation::LAST
+            | pack::operation::VT4444..=pack::operation::VT5650 => {
+                self.pack_or_unpack(instruction, prefixes)
+            }
             mix::operation::VSOCP => self.complements(instruction, prefixes),
             _ => self.mix_lanes(instruction, prefixes),
         }

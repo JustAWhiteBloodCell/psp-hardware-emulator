@@ -15,9 +15,16 @@ pub fn to_integer(bits: u32, rounding: Rounding) -> Computed {
     if is_nan(bits) {
         return (LARGEST_INTEGER, Exceptions::INVALID);
     }
-    let x = Finite::unpack(bits);
-    // A larger exponent gives a magnitude of 2^32 or more.
-    if is_infinite(bits) || x.exponent > 8 {
+    if is_infinite(bits) {
+        return out_of_range(is_negative(bits));
+    }
+    round_to_integer(Finite::unpack(bits), rounding)
+}
+
+/// The significand must have 24 bits or less.
+pub fn round_to_integer(x: Finite, rounding: Rounding) -> Computed {
+    // A larger exponent gives a magnitude of 2^32 or more, or the number is 0.
+    if x.exponent > 8 {
         return out_of_range(x.negative);
     }
     // The two lowest bits are the half and all lower bits.

@@ -1,7 +1,7 @@
 //! Instructions that load constants. See docs/hardware/vfpu.md#constants.
 
 use super::{
-    Unknown, Vfpu, number,
+    Unknown, Vfpu, half,
     prefix::{ALL_LANES, Constant, Prefixes, Source},
     register::{Size, Vector},
 };
@@ -92,7 +92,7 @@ impl Vfpu {
         let prefixes = self.take_prefixes();
         let immediate = instruction as u16;
         let value = if instruction & HALF_PRECISION != 0 {
-            number::from_half(immediate.into())
+            half::to_single(immediate.into())
         } else {
             // A number with 16 bits is always exact, so the host has no effect.
             f32::from(immediate as i16).to_bits()

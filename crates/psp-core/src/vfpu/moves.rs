@@ -7,18 +7,22 @@ use super::{
     register::{Size, Vector},
 };
 
-/// Bits 21 to 25 of the moves from and to the CPU registers.
+/// Bits 21 to 25 of the moves from and to the CPU registers, and of the branches.
 const FROM_VFPU: u32 = 3;
 const TO_VFPU: u32 = 7;
+const BRANCH: u32 = 8;
 const CONTROL: u32 = 1 << 7;
 
 impl Vfpu {
-    /// `mfv`, `mtv`, `mfvc` and `mtvc`.
-    pub(super) fn move_cpu_register(
+    /// `mfv`, `mtv`, `mfvc`, `mtvc` and the branches.
+    pub(super) fn coprocessor_instruction(
         &mut self,
         instruction: u32,
         rt: u32,
     ) -> Result<Action, Unknown> {
+        if instruction >> 21 & 0x1F == BRANCH {
+            return Ok(self.branch(instruction));
+        }
         if instruction & 0xFF00 != 0 {
             return Err(Unknown);
         }

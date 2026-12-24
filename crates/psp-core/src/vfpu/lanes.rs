@@ -25,13 +25,13 @@ impl Vfpu {
         instruction: u32,
         s: Source,
         d: Destination,
-        operation: fn(u32) -> u32,
+        operation: impl Fn(u32) -> u32,
     ) {
         let size = Size::of(instruction);
         let values = self.read(Vector::new(instruction >> 8, size));
         let results = s
             .select(values, size)
-            .map(|value| value.map_or(0, operation));
+            .map(|value| value.map_or(0, &operation));
         self.write_lanes(instruction, d, results);
     }
 

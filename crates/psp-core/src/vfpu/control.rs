@@ -54,6 +54,16 @@ impl Control {
         }
     }
 
+    /// Bits 0 to 3 belong to the lanes. Bit 4 is 1 if a lane is 1, and bit 5 if all lanes are 1.
+    pub fn condition(&self, bit: u32) -> bool {
+        self.condition >> bit & 1 != 0
+    }
+
+    /// Changes only the bits in `mask`.
+    pub fn set_conditions(&mut self, mask: u32, bits: u32) {
+        self.condition = self.condition & !mask | bits & mask;
+    }
+
     pub fn write(&mut self, number: u32, value: u32) -> Result<(), Unknown> {
         match number {
             number::PREFIX_S => self.prefixes.s = Source::new(value),

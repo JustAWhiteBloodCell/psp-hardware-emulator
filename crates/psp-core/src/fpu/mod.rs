@@ -3,7 +3,7 @@
 pub(crate) mod arithmetic;
 mod compare;
 mod control;
-mod convert;
+pub(crate) mod convert;
 pub(crate) mod float;
 
 use arithmetic::{add, divide, multiply, square_root, subtract};

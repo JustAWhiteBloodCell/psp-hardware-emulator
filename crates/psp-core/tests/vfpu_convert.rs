@@ -149,6 +149,9 @@ fn integers_with_8_bits_become_integers_with_32_bits() {
     assert_eq!(result, [0x0100_0000, 0x8000_0000, 0x7F00_0000, 0xFF00_0000]);
     let result = one(VUC2IFS, bytes);
     assert_eq!(result, [0x0080_8080, 0x4040_4040, 0x3FBF_BFBF, 0x7FFF_FFFF]);
+    for opcode in [VC2I, VUC2IFS] {
+        assert_eq!(one(opcode | QUAD, bytes), one(opcode, bytes));
+    }
 }
 
 #[test]
@@ -221,7 +224,7 @@ fn sizes_that_the_assembler_refuses_stop() {
         VI2S | TRIPLE,
         VI2US | SINGLE,
         VC2I | PAIR,
-        VUC2IFS | QUAD,
+        VUC2IFS | TRIPLE,
         VS2I | TRIPLE,
         VUS2I | QUAD,
         VF2H | SINGLE,

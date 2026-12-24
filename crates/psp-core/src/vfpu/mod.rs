@@ -1,14 +1,18 @@
 //! The vector unit of the Allegrex, which is coprocessor 2. See docs/hardware/vfpu.md.
 
+mod compare;
 mod constants;
 mod control;
+mod convert;
 mod dot;
+mod half;
 mod lanes;
 mod matrix;
 mod mix;
 mod moves;
 mod number;
 mod operations;
+mod pack;
 mod prefix;
 mod products;
 mod register;
@@ -27,7 +31,7 @@ pub struct Unknown;
 
 /// Bits 26 to 31 of the instructions.
 mod opcode {
-    pub const MOVE: u32 = 0x12;
+    pub const COPROCESSOR: u32 = 0x12;
     pub const VECTORS_1: u32 = 0x18;
     pub const VECTORS_2: u32 = 0x19;
     pub const VECTORS_3: u32 = 0x1B;
@@ -65,7 +69,7 @@ impl Vfpu {
     /// Runs an instruction that does not access the memory. `rt` is the value of that CPU register.
     pub fn execute(&mut self, instruction: u32, rt: u32) -> Result<Action, Unknown> {
         match instruction >> 26 {
-            opcode::MOVE => return self.move_cpu_register(instruction, rt),
+            opcode::COPROCESSOR => return self.coprocessor_instruction(instruction, rt),
             opcode::VECTORS_1 | opcode::VECTORS_2 | opcode::VECTORS_3 => {
                 self.with_two_operands(instruction)?;
             }

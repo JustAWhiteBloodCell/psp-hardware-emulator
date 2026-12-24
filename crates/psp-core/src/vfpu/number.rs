@@ -1,8 +1,10 @@
 //! Calculations with one or two numbers. See docs/hardware/vfpu.md#arithmetic.
 
+use std::cmp::Ordering;
+
 use crate::fpu::{
     arithmetic,
-    float::{Computed, Format, INFINITY, Rounding, SIGN, is_nan, is_negative},
+    float::{Computed, Format, Rounding, SIGN, is_nan, is_negative},
 };
 
 pub const NAN: u32 = 0x7F80_0001;
@@ -70,25 +72,40 @@ fn order(bits: u32) -> i32 {
     }
 }
 
+/// -1, 0 or 1, for the order that `minimum` and `maximum` use.
+pub fn compare(s: u32, t: u32) -> u32 {
+    match order(s).cmp(&order(t)) {
+        Ordering::Less => ONE | SIGN,
+        Ordering::Equal => 0,
+        Ordering::Greater => ONE,
+    }
+}
+
+/// A NaN has no relation to a number or to a different NaN.
+pub fn relation(s: u32, t: u32) -> Option<Ordering> {
+    let has_nan = is_nan(s) || is_nan(t);
+    (!has_nan).then(|| order(s).cmp(&order(t)))
+}
+
+/// 1 or 0. The result for a NaN is 0.
+pub fn is_greater_or_equal(s: u32, t: u32) -> u32 {
+    one_if(relation(s, t).is_some_and(Ordering::is_ge))
+}
+
+/// 1 or 0. The result for a NaN is 0.
+pub fn is_less(s: u32, t: u32) -> u32 {
+    one_if(relation(s, t) == Some(Ordering::Less))
+}
+
+fn one_if(condition: bool) -> u32 {
+    if condition { ONE } else { 0 }
+}
+
 /// -1, 0 or 1.
 pub fn sign(bits: u32) -> u32 {
     if flush(bits) & !SIGN == 0 {
         0
     } else {
         ONE | bits & SIGN
-    }
-}
-
-/// The half-precision number is in the low 16 bits.
-pub fn from_half(half: u32) -> u32 {
-    const FRACTION_SHIFT: u32 = 13;
-    const EXPONENT_DIFFERENCE: u32 = 127 - 15;
-    let sign = (half & 0x8000) << 16;
-    let fraction = half & 0x3FF;
-    sign | match half >> 10 & 0x1F {
-        0 => 0,
-        // The fraction does not move, so it is not correct for a NaN.
-        0x1F => INFINITY | fraction,
-        exponent => (exponent + EXPONENT_DIFFERENCE) << 23 | fraction << FRACTION_SHIFT,
     }
 }
