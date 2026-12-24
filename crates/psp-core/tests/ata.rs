@@ -1,14 +1,16 @@
 use psp_core::{ata::Ata, device::Device, fault::Fault, memory::Memory};
 
 const DEVICE: &str = "ATA controller";
-/// The writes of the driver at the start. See docs/hardware/umd.md#ata-controller
-const START: [(u32, u32); 6] = [
+/// The writes of the driver at the start, and before data for the controller. See docs/hardware/umd.md#ata-controller
+const WRITES: [(u32, u32); 8] = [
     (0x44, 0xFECC_0000),
     (0x10, 1),
     (0x14, 0x0105_0A01),
     (0x34, 0),
     (0x1C, 0x0002_0A0C),
     (0x04, 0x0402_8002),
+    (0x38, 0x0001_0100),
+    (0x40, 1),
 ];
 
 fn write(ata: &mut Ata, offset: u32, value: u32) -> Result<(), Fault> {
@@ -16,9 +18,9 @@ fn write(ata: &mut Ata, offset: u32, value: u32) -> Result<(), Fault> {
 }
 
 #[test]
-fn the_controller_accepts_the_start_of_the_driver() {
+fn the_controller_keeps_the_values_of_the_driver() {
     let mut ata = Ata::default();
-    for (offset, value) in START {
+    for (offset, value) in WRITES {
         assert_eq!(ata.read(offset), Ok(0));
         write(&mut ata, offset, value).unwrap();
         assert_eq!(ata.read(offset), Ok(value));
@@ -28,7 +30,7 @@ fn the_controller_accepts_the_start_of_the_driver() {
 #[test]
 fn a_different_value_is_a_fault() {
     let mut ata = Ata::default();
-    for (offset, value) in START {
+    for (offset, value) in WRITES {
         assert_eq!(
             write(&mut ata, offset, value ^ 2),
             Err(Fault::Unsupported {
@@ -54,7 +56,7 @@ fn the_controller_shows_its_identity() {
 #[test]
 fn an_unknown_register_is_a_fault() {
     let mut ata = Ata::default();
-    for offset in [0x08, 0x40, 0x4C] {
+    for offset in [0x08, 0x3C, 0x4C] {
         let fault = Fault::Register {
             device: DEVICE,
             offset,

@@ -39,7 +39,7 @@ The driver reads `0x24` and `0x2C` before it writes them, and adds one bit to th
 
 `0x1D600000` contains the identity of the controller. The driver continues only if the value is `0x00010033`.
 
-The start of the driver writes each of these registers with one constant value. We do not know their functions.
+The driver writes each of these registers with one constant value. It writes `0x38` and `0x40` before the commands 8 and 10, and the others at the start. We do not know their functions.
 
 | Address | Value |
 |---|---|
@@ -48,6 +48,8 @@ The start of the driver writes each of these registers with one constant value. 
 | `0x1D600014` | `0x01050A01` |
 | `0x1D60001C` | `0x00020A0C` |
 | `0x1D600034` | 0. The driver reads it first |
+| `0x1D600038` | `0x00010100` |
+| `0x1D600040` | 1 in bit 0. The driver reads the register first, and does not write it if bit 1 is 1. Possibly bit 0 starts a transfer and bit 1 shows that it is active, which is a `guess` |
 | `0x1D600044` | `0xFECC0000` |
 
 ### ATA drive
