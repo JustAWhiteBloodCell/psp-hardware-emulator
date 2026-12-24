@@ -20,6 +20,7 @@ use crate::{
     memory_controller::MemoryController,
     memory_protection::MemoryProtection,
     nand::{self, NandImage},
+    pwm::Pwm,
     scanout::Scanout,
     syscon::{self, Syscon},
     system_registers::SystemRegisters,
@@ -87,6 +88,7 @@ impl Machine {
         bus.attach(PhysAddr(0x1D00_0000), 0x100, memory_controller);
         let i2c = Box::new(I2c::new(ClockGenerator::new(CLOCK_REGISTERS)));
         bus.attach(PhysAddr(0x1E20_0000), 0x100, i2c);
+        bus.attach(PhysAddr(0x1E30_0000), 0x60, Box::new(Pwm::default()));
         syscon::attach(SYSCON, Gpio::new(GPIO_INPUTS), bus);
         let lcd = shared(LcdController::default());
         bus.attach(PhysAddr(0x1E14_0000), 0x74, Box::new(lcd.clone()));
