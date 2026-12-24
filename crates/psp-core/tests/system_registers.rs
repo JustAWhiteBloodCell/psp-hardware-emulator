@@ -38,6 +38,7 @@ fn enable_registers_keep_their_known_bits() {
         (0x60, 0x0010_0001),
         (0x64, 0x0000_0010),
         (0x70, 0x0000_0004),
+        (0x74, 0x0000_0001),
         (0x78, 0x0000_0802),
         (0x7C, 0x8000_0010),
     ] {
@@ -115,7 +116,7 @@ fn there_is_no_active_nmi() {
 #[test]
 fn the_fuse_id_and_unknown_registers_are_faults() {
     let mut chip = Chip::new();
-    for offset in [0x90, 0x94, 0x74] {
+    for offset in [0x90, 0x94, 0x84] {
         let fault = Fault::Register {
             device: DEVICE,
             offset,
@@ -123,6 +124,23 @@ fn the_fuse_id_and_unknown_registers_are_faults() {
         assert_eq!(chip.registers.read(offset), Err(fault));
         assert_eq!(chip.write(offset, 0), Err(fault));
     }
+}
+
+/// See docs/hardware/sysreg.md#memory-stick-connection
+#[test]
+fn no_memory_stick_is_connected() {
+    let mut chip = Chip::new();
+    assert_eq!(chip.registers.read(0x80), Ok(0));
+    for value in [0, 0x0600] {
+        assert_eq!(chip.write(0x80, value), Ok(()));
+        assert_eq!(chip.registers.read(0x80), Ok(0));
+    }
+    let fault = Fault::Unsupported {
+        device: DEVICE,
+        what: "the Memory Stick state bits",
+        value: 7,
+    };
+    assert_eq!(chip.write(0x80, 0x0207), Err(fault));
 }
 
 #[test]

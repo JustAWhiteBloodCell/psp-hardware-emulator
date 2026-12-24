@@ -38,6 +38,7 @@ pub mod media_engine;
 pub mod memory;
 pub mod memory_controller;
 pub mod memory_protection;
+pub mod memory_stick;
 pub mod nand;
 pub mod processor;
 pub mod pwm;
