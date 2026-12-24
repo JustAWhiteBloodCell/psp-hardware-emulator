@@ -1,15 +1,15 @@
 //! Gives the machine the GPU of the host. See docs/design.md#renderer.
 
 use crate::renderer::GpuRenderer;
-use psp_core::graphics_engine::GraphicsEngine;
+use psp_core::graphics_engine::{GraphicsEngine, Stalls};
 use sdl3::gpu::{Device, ShaderFormat};
 use std::error::Error;
 
 /// A program with no draw commands does not need a GPU, so an error is only a message here.
 /// The first draw command then stops the machine.
-pub fn engine() -> GraphicsEngine {
+pub fn engine(stalls: Stalls) -> GraphicsEngine {
     match renderer() {
-        Ok(renderer) => GraphicsEngine::with_renderer(Box::new(renderer)),
+        Ok(renderer) => GraphicsEngine::with_renderer(Box::new(renderer)).with_stalls(stalls),
         Err(error) => {
             eprintln!("warning: there is no renderer, so a draw stops the machine: {error}");
             GraphicsEngine::default()

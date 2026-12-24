@@ -2,8 +2,12 @@ use super::{
     recorder::{Call, Recorder},
     *,
 };
-use psp_core::graphics_engine::renderer::{Primitive, Shape, Vertex};
+use psp_core::graphics_engine::{
+    Stalls,
+    renderer::{Primitive, Shape, Vertex},
+};
 
+const RESET: u32 = 0x000;
 const VERTICES: u32 = 0x118;
 const VERTEX_DATA: u32 = START + 0x1000;
 /// Uses the high bits of `BASE`.
@@ -11,13 +15,18 @@ const VERTEX_ADDRESS: u32 = 0x0100_2000;
 /// Through mode, with a position of 16 bits.
 const VERTEX_TYPE: u32 = 0x1280_0100;
 const DRAW: u32 = 0x0400_0000;
+const SIGNAL: u32 = 0x0E00_0000;
 const RECTANGLES: u32 = 6 << 16;
 const COLOR_BUFFER: u32 = 0x9C00_1000;
 const TARGET: PhysAddr = PhysAddr(0x0400_1000);
 
 fn bench() -> (Bench, Recorder) {
+    bench_with(Stalls::default())
+}
+
+fn bench_with(stalls: Stalls) -> (Bench, Recorder) {
     let recorder = Recorder::default();
-    let engine = GraphicsEngine::with_renderer(Box::new(recorder.clone()));
+    let engine = GraphicsEngine::with_renderer(Box::new(recorder.clone())).with_stalls(stalls);
     let mut bench = Bench::with_engine(engine);
     // (1, -2, 0xFFFF), (3, 4, 5), (6, 7, 8) and (9, 10, 11)
     let vertices = [
@@ -91,6 +100,99 @@ fn the_memory_has_the_pixels_at_the_stall_address() {
 
     bench.write(STALL, 0).unwrap();
     assert_eq!(recorder.take(), [], "nothing changed after the stall");
+}
+
+/// Runs the first draw, and then the list waits before these commands.
+fn wait_after_a_draw(stalls: Stalls, next: &[u32]) -> (Bench, Recorder) {
+    let (mut bench, recorder) = bench_with(stalls);
+    let commands = [&[DRAW | RECTANGLES | 2], next].concat();
+    bench.store(START, &list(&commands));
+    bench.write(LIST, START).unwrap();
+    bench.write(STALL, START + 20).unwrap();
+    bench.write(RUN, 1).unwrap();
+    (bench, recorder)
+}
+
+/// This is the known difference from the exact mode.
+/// See docs/hardware/graphics-engine.md#fast-stalls
+#[test]
+fn with_fast_stalls_the_memory_has_old_pixels_while_a_list_waits() {
+    for (stalls, pixel) in [(Stalls::Exact, Recorder::PIXEL), (Stalls::Fast, [0; 4])] {
+        let (bench, _) = wait_after_a_draw(stalls, &[END]);
+        assert_eq!(bench.memory.read(TARGET), Ok(pixel), "{stalls:?}");
+    }
+}
+
+#[test]
+fn with_fast_stalls_the_pixels_of_a_full_list_go_to_the_memory_one_time() {
+    let next = [DRAW | RECTANGLES | 2, END];
+    let (mut bench, recorder) = wait_after_a_draw(Stalls::Fast, &next);
+    bench.write(STALL, START + 24).unwrap();
+    assert_eq!(recorder.take(), [rectangle(FIRST), rectangle(SECOND)]);
+    bench.write(STALL, 0).unwrap();
+    assert_eq!(recorder.take(), [Call::WriteBack]);
+    assert_eq!(bench.memory.read(TARGET), Ok(Recorder::PIXEL));
+}
+
+/// A program can read the pixels after an interrupt.
+#[test]
+fn with_fast_stalls_an_interrupt_of_a_waiting_list_writes_the_pixels() {
+    for command in [SIGNAL, FINISH] {
+        let (mut bench, _) = wait_after_a_draw(Stalls::Fast, &[command, END]);
+        bench.write(STALL, START + 24).unwrap();
+        assert_eq!(
+            bench.memory.read(TARGET),
+            Ok(Recorder::PIXEL),
+            "{command:#x}"
+        );
+    }
+}
+
+#[test]
+fn with_fast_stalls_a_stop_or_a_reset_writes_the_pixels() {
+    for (register, value) in [(RUN, 0), (RESET, 1)] {
+        let (mut bench, _) = wait_after_a_draw(Stalls::Fast, &[END]);
+        bench.write(register, value).unwrap();
+        assert_eq!(
+            bench.memory.read(TARGET),
+            Ok(Recorder::PIXEL),
+            "{register:#x}"
+        );
+    }
+}
+
+/// A palette, a texture and a copy can read the pixels after the stall.
+#[test]
+fn with_fast_stalls_the_next_commands_see_the_pixels() {
+    let palette = vec![0xB000_1000, 0xB104_0000, 0xC400_0001];
+    let copy = vec![
+        0xB200_1000,
+        0xB304_0010,
+        0xB400_2000,
+        0xB504_0010,
+        0xEB00_0000,
+        0xEC00_0000,
+        0xEE00_0000,
+        0xEA00_0001,
+    ];
+    let texture = vec![
+        0x1E00_0001,
+        0xC300_0003,
+        0xA000_1000,
+        0xA804_0010,
+        0xB800_0000,
+        0x1280_0102,
+        DRAW | 1,
+    ];
+    for next in [palette, copy, texture] {
+        let (mut bench, recorder) = wait_after_a_draw(Stalls::Fast, &[&next[..], &[END]].concat());
+        assert_eq!(recorder.take(), [rectangle(FIRST)]);
+        // The list waits again, before its end.
+        bench
+            .write(STALL, START + 20 + next.len() as u32 * 4)
+            .unwrap();
+        assert_eq!(recorder.take().first(), Some(&Call::WriteBack), "{next:x?}");
+    }
 }
 
 #[test]

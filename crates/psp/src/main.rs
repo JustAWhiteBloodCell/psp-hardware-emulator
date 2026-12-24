@@ -9,11 +9,14 @@ const USAGE: &str = "usage: psp [OPTION]
   --boot BOOT_ROM NAND KEYS STEPS [--picture FILE]
          [--pictures FOLDER FRAMES] [--press BUTTON FIRST LAST]... [--window]
          [--accept-certificates]
+         [--fast-stalls]
                   start the machine. --picture writes the last picture of the
                   firmware to a PPM file. --pictures writes one PPM file
                   for each FRAMES frames. --press presses a button from
                   the frame FIRST to the frame LAST. --window shows each picture.
-                  --accept-certificates accepts each certificate of the console";
+                  --accept-certificates accepts each certificate of the console.
+                  --fast-stalls can be faster, but a program that reads the
+                  pixels of a list too early sees old pixels";
 
 fn main() -> ExitCode {
     match run() {

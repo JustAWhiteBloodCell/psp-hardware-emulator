@@ -62,6 +62,11 @@ impl List {
         Ok(())
     }
 
+    /// After `run`, a running list waits at the stall address.
+    pub fn is_running(&self) -> bool {
+        self.is_running
+    }
+
     pub fn stop(&mut self) {
         self.is_running = false;
     }

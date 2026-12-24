@@ -46,11 +46,23 @@ const MEMORY_MODE_2_MIB: u32 = 4;
 const ALL_CAUSES: u32 = 0xF;
 const INTERRUPT: u64 = 1 << 25;
 
+/// What the engine does with new pixels while a list waits at the stall address.
+/// See docs/hardware/graphics-engine.md#fast-stalls
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Stalls {
+    /// The memory gets the pixels at each stall.
+    #[default]
+    Exact,
+    /// The renderer keeps the pixels until the list ends, stops or gives an interrupt.
+    Fast,
+}
+
 #[derive(Default)]
 pub struct GraphicsEngine {
     list: List,
     state: State,
     drawing: Drawing,
+    stalls: Stalls,
     causes: u32,
     enabled: u32,
     geometry_clock: u32,
@@ -66,19 +78,29 @@ impl GraphicsEngine {
         }
     }
 
+    #[must_use]
+    pub fn with_stalls(self, stalls: Stalls) -> Self {
+        Self { stalls, ..self }
+    }
+
     pub fn state(&self) -> &State {
         &self.state
     }
 
-    fn reset(&mut self) {
+    fn reset(&mut self, memory: &mut Memory) -> Result<(), Fault> {
         self.list.stop();
         self.causes = 0;
         self.enabled = 0;
+        self.drawing.write_back(memory)
     }
 
     /// A list takes no time. See docs/hardware/graphics-engine.md#emulation
     fn run(&mut self, memory: &mut Memory) -> Result<(), Fault> {
-        self.causes |= self.list.run(&mut self.state, &mut self.drawing, memory)?;
+        let causes = self.list.run(&mut self.state, &mut self.drawing, memory)?;
+        self.causes |= causes;
+        if self.stalls == Stalls::Fast && self.list.is_running() && causes == 0 {
+            return Ok(());
+        }
         self.drawing.write_back(memory)
     }
 
@@ -136,7 +158,7 @@ impl Device for GraphicsEngine {
 
     fn write(&mut self, offset: u32, value: u32, memory: &mut Memory) -> Result<(), Fault> {
         match (offset, value) {
-            (RESET, 1) => self.reset(),
+            (RESET, 1) => self.reset(memory)?,
             (RESET, _) => return Err(unsupported("the reset value", value)),
             (RUN, _) => {
                 self.list.set_control(value)?;

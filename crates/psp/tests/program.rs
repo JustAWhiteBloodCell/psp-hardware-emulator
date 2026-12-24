@@ -126,6 +126,13 @@ fn boot_shows_the_debug_text_also_after_a_stop() {
     assert_eq!(output.stdout, b"Z\n");
 }
 
+#[test]
+fn boot_accepts_fast_stalls() {
+    let output = boot_with("stalls", &[0x1000_FFFF, 0], "10", &["--fast-stalls"]);
+    let text = String::from_utf8(output.stderr).unwrap();
+    assert!(output.status.success(), "{text}");
+}
+
 /// Regression: the error did not name the argument.
 #[test]
 fn boot_names_a_number_of_steps_that_is_not_correct() {

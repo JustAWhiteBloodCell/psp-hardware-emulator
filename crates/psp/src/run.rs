@@ -3,6 +3,7 @@
 use crate::{boot, graphics, ppm, presses::Presses, series::Series, window::Window};
 use psp_core::{
     buttons::Buttons,
+    graphics_engine::Stalls,
     machine::Machine,
     screen::{HEIGHT, WIDTH},
 };
@@ -31,6 +32,7 @@ pub struct Request<'a> {
     presses: Presses,
     has_window: bool,
     accepts_each_certificate: bool,
+    stalls: Stalls,
 }
 
 impl<'a> Request<'a> {
@@ -47,6 +49,7 @@ impl<'a> Request<'a> {
             presses: Presses::default(),
             has_window: false,
             accepts_each_certificate: false,
+            stalls: Stalls::default(),
         };
         let mut options = options.iter();
         while let Some(&option) = options.next() {
@@ -81,6 +84,7 @@ impl<'a> Request<'a> {
             }
             "--accept-certificates" => self.accepts_each_certificate = true,
             "--window" => self.has_window = true,
+            "--fast-stalls" => self.stalls = Stalls::Fast,
             _ => return Err(format!("unknown option of --boot: {option}").into()),
         }
         Ok(())
@@ -91,7 +95,7 @@ impl<'a> Request<'a> {
         let mut machine = boot::load(
             self.files,
             self.accepts_each_certificate,
-            graphics::engine(),
+            graphics::engine(self.stalls),
         )?;
         let mut window = self.has_window.then(Window::open).transpose()?;
         let mut series = self
