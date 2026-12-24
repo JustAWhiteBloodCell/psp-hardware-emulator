@@ -161,3 +161,4 @@ pub const COPY_SIZE: u8 = 0xEE;
 pub const VERTEX_X: u8 = 0xF0;
 pub const DRAW_VERTEX: u8 = 0xF7;
 pub const VERTEX_SECOND_COLOR: u8 = 0xF9;
+pub const SECOND_NOP: u8 = 0xFF;

@@ -96,7 +96,7 @@ impl List {
         let mut next = self.address.wrapping_add(4);
         let mut causes = 0;
         match command.number() {
-            command::NOP | command::BASE => {}
+            command::NOP | command::SECOND_NOP | command::BASE => {}
             command::VERTEX_ADDRESS => self.addresses.vertices = self.resolve(argument, state),
             command::INDEX_ADDRESS => self.addresses.indices = self.resolve(argument, state),
             command::OFFSET => self.offset = argument << 8,

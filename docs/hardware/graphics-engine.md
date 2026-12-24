@@ -133,6 +133,8 @@ The names are ours. The source for each table is in the line before it.
 | `0xF0` to `0xF6`, `0xF8`, `0xF9` | Parts of one vertex | See [Single vertex](#single-vertex) |
 | `0xF7` | Draw the vertex of `0xF0` to `0xF9` | See [Single vertex](#single-vertex) |
 
+Command `0xFF` also does nothing, with each argument. `documented` [5] The other sources do not have this command.
+
 The primitive types are points, lines, line strip, triangles, triangle strip, triangle fan and rectangles, from 0 to 6. `documented` [4]
 
 A conditional jump clears bit 1 of the run register. `documented` [3] Source [5] does not clear it. A box without vertices also clears the bit. `documented` [5]
@@ -617,6 +619,7 @@ The CPU does not run during a list. Thus the CPU and the scanout always see comp
 
 ## Open questions
 
+- **Does command `0xFF` do nothing?** Run it with the arguments 0 and 0xFFFFFF. Compare all registers, the causes and the color buffer before and after it.
 - **Does a single vertex with only zeros draw a point?** Fill the color buffer with a known color. Set the commands `0xF0` to `0xF9` to 0, with and without through mode and with different offsets, and look for a changed pixel. Then set `0xF6` to a color and do it again.
 - **How does a copy move a line onto itself?** Copy a line with known pixels one pixel to the right, and read it.
 - **What does a surface with less than 4 control points do?** Draw one with 3 x 4 points, and read the vertex address.
