@@ -23,6 +23,8 @@ impl Value for AtaDrive {
             uses_dma,
             // The disc is a file of the user. The state only identifies it.
             disc,
+            // This is an option of the new run.
+            refuses_discs: _,
             warnings,
         } = self;
         let present = disc.as_mut().map(|disc| identity(disc.as_mut()));

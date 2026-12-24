@@ -9,7 +9,8 @@ const USAGE: &str = "usage: psp [OPTION]
   --boot BOOT_ROM NAND KEYS STEPS [--picture FILE]
          [--pictures FOLDER FRAMES] [--press BUTTON FIRST LAST]... [--window]
          [--nand-changes FILE] [--syscon-state FILE]
-         [--add-closed-time] [--disc FILE] [--accept-certificates]
+         [--add-closed-time] [--disc FILE] [--refuse-disc]
+         [--accept-certificates]
          [--fast-stalls] [--save-state FILE STEP]... [--load-state FILE]
                   start the machine and stop it after STEPS. --picture writes
                   the last picture of the firmware to a PPM file. --pictures writes one PPM file
@@ -21,6 +22,7 @@ const USAGE: &str = "usage: psp [OPTION]
                   continues with it in the next run. --add-closed-time also
                   adds the time that passed after the last run.
                   --disc inserts a disc image, which is an ISO file.
+                  --refuse-disc makes the drive refuse the disc as not genuine.
                   --accept-certificates accepts each certificate of the console.
                   --fast-stalls can be faster, but a program that reads the
                   pixels of a list too early sees old pixels.

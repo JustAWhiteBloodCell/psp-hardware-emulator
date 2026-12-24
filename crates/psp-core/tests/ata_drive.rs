@@ -515,3 +515,29 @@ fn a_read_with_an_unknown_option_is_a_fault() {
         assert_eq!(Drive::with_disc(20).send_with_dma(packet), Err(fault));
     }
 }
+
+/// See docs/hardware/umd.md#refusal
+#[test]
+fn a_drive_can_refuse_a_disc_that_is_not_genuine() {
+    let mut drive = Drive::with_disc(1);
+    drive.0.refuse_discs();
+    drive.send(TEST_UNIT_READY).unwrap();
+    assert_eq!(drive.state(), (0b11, 0x40));
+
+    drive.send_with_dma(DISC_CHECK).unwrap();
+    assert_eq!(drive.state(), (0b11, 0x41));
+    assert_eq!(drive.0.send_disc_check(), None);
+    assert_eq!(drive.read(ERROR), Ok(0x90));
+    drive.write(0x01, 0).unwrap();
+    drive.send(REQUEST_SENSE).unwrap();
+    let sense = drive.receive(18);
+    assert_eq!((sense[2], sense[12]), (0x09, 0x05));
+}
+
+#[test]
+fn a_drive_that_refuses_discs_still_tells_that_there_is_no_disc() {
+    let mut drive = Drive::new();
+    drive.0.refuse_discs();
+    drive.send_with_dma(DISC_CHECK).unwrap();
+    assert_eq!(drive.read(ERROR), Ok(0x20));
+}

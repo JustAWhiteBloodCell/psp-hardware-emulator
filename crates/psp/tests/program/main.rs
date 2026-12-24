@@ -495,3 +495,44 @@ fn boot_names_a_disc_that_it_cannot_use() {
     let text = String::from_utf8(output.stderr).unwrap();
     assert!(text.contains("--disc needs a file"), "{text}");
 }
+
+/// Starts the check of the disc and sends the status of the drive as debug text.
+const CHECK_DISC: [u32; 21] = [
+    0x3C08_BD70, // lui t0, 0xBD70
+    0x3409_0001, // ori t1, zero, 1
+    0xA109_0001, // sb t1, 1(t0), the controller gets the data
+    0x3409_00A0, // ori t1, zero, 0xA0
+    0xA109_0007, // sb t1, 7(t0), a packet comes
+    0x3409_01F1, // ori t1, zero, 0x01F1
+    0xA509_0000, // sh t1, 0(t0)
+    0x3409_0010, // ori t1, zero, 0x0010
+    0xA509_0000, // sh t1, 0(t0)
+    0xA500_0000, // sh zero, 0(t0)
+    0x3409_0800, // ori t1, zero, 0x0800
+    0xA509_0000, // sh t1, 0(t0)
+    0xA500_0000, // sh zero, 0(t0)
+    0xA500_0000, // sh zero, 0(t0)
+    0x910A_0007, // lbu t2, 7(t0)
+    0x3C08_BE4C, // lui t0, 0xBE4C
+    0x3409_0301, // ori t1, zero, 0x301
+    0xAD09_0030, // sw t1, 0x30(t0)
+    0xAD0A_0000, // sw t2, 0(t0)
+    0x1000_FFFF, // wait
+    0,
+];
+
+/// See docs/hardware/umd.md#refusal
+#[test]
+fn boot_can_refuse_a_disc() {
+    let disc = env::temp_dir().join(format!("psp-refused-{}", std::process::id()));
+    fs::write(&disc, vec![0; 2048]).unwrap();
+    let insert = ["--disc", disc.to_str().unwrap()];
+    let accepted = boot_with("genuine-disc", &CHECK_DISC, "40", &insert);
+    let refused = [&insert[..], &["--refuse-disc"]].concat();
+    let refused = boot_with("refused-disc", &CHECK_DISC, "40", &refused);
+    fs::remove_file(disc).unwrap();
+    let error = String::from_utf8(refused.stderr).unwrap();
+    assert!(refused.status.success(), "{error}");
+    assert_eq!(accepted.stdout[..2], [0x48, b'\n']);
+    assert_eq!(refused.stdout[..2], [0x41, b'\n']);
+}

@@ -273,7 +273,7 @@ The modules are `umd.rs`, `ata.rs` and `ata_drive.rs` in `crates/psp-core/src/`.
 - Each other packet, and each other value in a register, is a fault.
 - A write of an unknown bit is a fault. For the ATA controller, each value that is not on this page is a fault.
 
-The owner decided that the drive accepts each disc image as genuine, and that a setting makes the drive refuse it. This setting does not exist yet. That a console accepts such a disc is a `guess`.
+The owner decided that the drive accepts each disc image as genuine, and that a setting makes the drive refuse it. The setting is the option `--refuse-disc`: packet `0xF1` then has an error with sense key 9 and code 5. That a drive gives this answer for a disc that is not genuine is a `guess`. The driver stops at this answer, see [Refusal](#refusal). That a console accepts such a disc is a `guess`.
 
 ## Open questions
 

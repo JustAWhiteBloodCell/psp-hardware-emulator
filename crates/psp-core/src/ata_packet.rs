@@ -53,6 +53,12 @@ impl Sense {
         qualifier: 2,
     };
 
+    pub const NOT_GENUINE: Self = Self {
+        key: 9,
+        code: 5,
+        qualifier: 0,
+    };
+
     pub fn of_sector(error: SectorError) -> Self {
         match error {
             SectorError::Missing => Self {

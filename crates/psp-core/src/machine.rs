@@ -246,6 +246,11 @@ impl Machine {
         self.bus.find_next_event();
     }
 
+    /// The drive then acts as for a disc that is not genuine.
+    pub fn refuse_discs(&mut self) {
+        self.umd_drive.borrow_mut().refuse_discs();
+    }
+
     /// The firmware gets the position when it asks syscon for it.
     pub fn set_stick(&mut self, stick: Stick) {
         self.syscon.borrow_mut().set_stick(stick);

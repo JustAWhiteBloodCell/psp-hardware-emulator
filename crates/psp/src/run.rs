@@ -49,6 +49,7 @@ pub struct Request<'a> {
     states: states::Options<'a>,
     presses: Presses,
     disc: Option<&'a str>,
+    refuses_disc: bool,
     has_window: bool,
     accepts_each_certificate: bool,
     stalls: Stalls,
@@ -71,6 +72,7 @@ impl<'a> Request<'a> {
             states: states::Options::default(),
             presses: Presses::default(),
             disc: None,
+            refuses_disc: false,
             has_window: false,
             accepts_each_certificate: false,
             stalls: Stalls::default(),
@@ -132,6 +134,7 @@ impl<'a> Request<'a> {
                 self.disc = Some(file);
             }
             "--add-closed-time" => self.adds_closed_time = true,
+            "--refuse-disc" => self.refuses_disc = true,
             "--accept-certificates" => self.accepts_each_certificate = true,
             "--window" => self.has_window = true,
             "--fast-stalls" => self.stalls = Stalls::Fast,
@@ -150,6 +153,9 @@ impl<'a> Request<'a> {
             graphics::engine(self.stalls),
         )?;
         let (nand_changes, syscon_state) = self.continue_last_run(&mut machine)?;
+        if self.refuses_disc {
+            machine.refuse_discs();
+        }
         if let Some(file) = self.disc {
             machine.insert_disc(Box::new(IsoFile::open(file)?));
         }

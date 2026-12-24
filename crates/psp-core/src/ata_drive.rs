@@ -93,6 +93,7 @@ pub struct AtaDrive {
     sense: Sense,
     uses_dma: bool,
     disc: Option<Box<dyn Disc>>,
+    refuses_discs: bool,
     warnings: Warnings,
 }
 
@@ -103,6 +104,7 @@ impl Default for AtaDrive {
             sense: Sense::NO_ERROR,
             uses_dma: false,
             disc: None,
+            refuses_discs: false,
             warnings: Warnings::new(DEVICE),
         }
     }
@@ -111,6 +113,11 @@ impl Default for AtaDrive {
 impl AtaDrive {
     pub fn insert(&mut self, disc: Box<dyn Disc>) {
         self.disc = Some(disc);
+    }
+
+    /// From now on, no disc is genuine for this drive.
+    pub fn refuse_discs(&mut self) {
+        self.refuses_discs = true;
     }
 
     /// The regions of the disc, or nothing if the driver did not ask for the check.
@@ -274,6 +281,7 @@ impl AtaDrive {
             }
             DISC_TYPE => self.invent(command, ata_packet::disc_type()),
             MODE_SENSE => self.invent(command, ata_packet::mode()),
+            DISC_CHECK if self.refuses_discs => self.fail(Sense::NOT_GENUINE),
             DISC_CHECK => self.phase = Phase::DiscCheck,
             MODE_SELECT => self.ignore(command, Phase::Settings { received: 0 }),
             AFTER_CHECK => self.ignore(command, Phase::Complete),
