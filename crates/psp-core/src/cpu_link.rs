@@ -33,6 +33,14 @@ impl CpuLink {
         })
     }
 
+    /// Tells if this CPU did not take its interrupt yet.
+    pub fn calls(&self, to: Processor) -> bool {
+        match to {
+            Processor::Main => self.to_main,
+            Processor::MediaEngine => self.to_media_engine,
+        }
+    }
+
     pub fn semaphore(&self) -> u32 {
         self.semaphore
     }

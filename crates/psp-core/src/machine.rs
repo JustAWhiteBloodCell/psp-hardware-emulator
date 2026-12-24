@@ -1,5 +1,7 @@
 //! All parts of a PSP-1000. See docs/design.md.
 
+mod idle;
+
 use crate::{
     access::Access,
     address::PhysAddr,
@@ -43,6 +45,8 @@ use crate::{
 };
 use std::{cell::RefCell, rc::Rc};
 
+/// One place for this number, because a real clock can change it later.
+const CYCLES_PER_STEP: u32 = 1;
 /// The board of `SYSCON`. See docs/hardware/sysreg.md#memory-size-and-version
 const CHIP_VERSION: u8 = 0x14;
 /// Pin 4 is 0, so the boot ROM uses the NAND. See docs/hardware/gpio.md#pins
@@ -169,7 +173,7 @@ impl Machine {
         self.cpu.set_interrupt(self.is_interrupt_active());
         self.cpu.step(&mut self.bus)?;
         self.media_engine.step(&mut self.bus)?;
-        self.bus.advance(1);
+        self.bus.advance(CYCLES_PER_STEP);
         if self.bus.take_change() {
             self.send_audio()
                 .map_err(|fault| self.cpu.stop(StopCause::Fault(fault)))?;
@@ -205,6 +209,13 @@ impl Machine {
         let is_called = registers.link.take_interrupt(Processor::Main);
         drop(registers);
         self.bus.interrupts() | u64::from(is_called) << FROM_MEDIA_ENGINE
+    }
+
+    /// The check does each step and looks at all devices after it. This is the slow reference.
+    /// A debug build does it from the start. See docs/design.md#idle-steps
+    pub fn check_events(&mut self, is_on: bool) {
+        self.bus.check_events(is_on);
+        self.media_engine.check_events(is_on);
     }
 
     /// The signal from the interrupt controller to the CPU.

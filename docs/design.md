@@ -40,6 +40,18 @@ A device needs its cycles only when a program looks at it, or when time changes 
 - **Check.** A debug build gives each cycle to the devices immediately, and compares the lines with the kept ones after each step. If they are different, it stops with the name of the device. Thus the tests find a device that forgets its event. `Bus::check_events` sets this on or off.
 - **Test.** `crates/psp-core/tests/events.rs` compares the two methods in each cycle, for each device that has events.
 
+## Idle steps
+
+`halt` stops a CPU until an interrupt. While both CPUs are halted, a step only counts. `Machine::skip_idle` in `crates/psp-core/src/machine/idle.rs` does many of these steps at one time. In the opening of 1.50, 83 % of the steps are idle.
+
+- **The limit.** The jump ends one step before the next event. Then `Machine::step` does the event as usual, so there is no second copy of this work.
+- **What ends a jump.** These are the next event of the bus, the timers of the two CPUs, and the limit of the caller. `boot::run` gives the end of the frame as the limit, because the buttons change there.
+- **When there is no jump.** A CPU is not halted. An interrupt that is not masked waits. The interrupt lines at a controller are not the present ones. The bus has a change, so the audio can get a word. A CPU called the other one, or asked for a reset.
+- **Only `halt`.** A program that waits in a loop does each step.
+- **Cycles.** `CYCLES_PER_STEP` in `machine.rs` tells how many cycles of the devices one step has. The count register of a CPU always counts steps.
+- **Reference.** `Machine::check_events` turns the jumps off. A debug build starts in this way.
+- **Test.** `crates/psp-core/tests/idle/` compares the two methods after each jump and each step.
+
 ## Second CPU
 
 The module is `crates/psp-core/src/media_engine/`. [media-engine.md](hardware/media-engine.md) has the facts.

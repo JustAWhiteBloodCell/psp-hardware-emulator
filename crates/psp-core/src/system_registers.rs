@@ -104,6 +104,11 @@ impl SystemRegisters {
         std::mem::take(&mut self.cpu_reset)
     }
 
+    /// Tells if the next step changes the main CPU or its interrupt lines.
+    pub(crate) fn has_request(&self) -> bool {
+        self.cpu_reset || self.link.calls(Processor::Main)
+    }
+
     /// The bus uses this for the main CPU.
     pub fn write_from(&mut self, from: Processor, offset: u32, value: u32) -> Result<(), Fault> {
         match offset {

@@ -86,6 +86,25 @@ impl Cpu {
         self.cop0.controller_signal = is_active;
     }
 
+    pub(crate) fn is_halted(&self) -> bool {
+        self.halted
+    }
+
+    /// How many steps only count, if the signal of the interrupt controller stays `signal`.
+    pub(crate) fn idle_steps(&self, signal: bool) -> u32 {
+        let has_signal = self.cop0.controller_signal == signal;
+        if self.halted && has_signal && !self.cop0.has_interrupt() {
+            self.cop0.steps_before_timer()
+        } else {
+            0
+        }
+    }
+
+    /// The same as this number of idle steps.
+    pub(crate) fn skip_idle(&mut self, steps: u32) {
+        self.cop0.skip(steps);
+    }
+
     /// Runs one instruction or starts an interrupt. This takes one cycle.
     pub fn step(&mut self, bus: &mut impl Access) -> Result<(), Stop> {
         let result = self.interrupt_or_run(bus);

@@ -46,8 +46,7 @@ impl MediaEngine {
 
     /// Runs one instruction, if the main CPU permits it.
     pub fn step(&mut self, shared: &mut Bus) -> Result<(), Stop> {
-        let state = self.system_registers.borrow().media_engine_state();
-        match state {
+        match self.state() {
             MediaEngineState::Running => self.run(shared),
             MediaEngineState::NoClock => Ok(()),
             MediaEngineState::Reset => {
@@ -55,6 +54,47 @@ impl MediaEngine {
                 Ok(())
             }
         }
+    }
+
+    /// How many steps only count, if the main CPU does nothing.
+    pub(crate) fn idle_steps(&self) -> u32 {
+        match self.state() {
+            MediaEngineState::NoClock => u32::MAX,
+            MediaEngineState::Reset if self.is_in_reset => u32::MAX,
+            MediaEngineState::Reset => 0,
+            MediaEngineState::Running => self.running_idle_steps(),
+        }
+    }
+
+    fn running_idle_steps(&self) -> u32 {
+        let controller = self.interrupt_controller.borrow();
+        let is_called = self
+            .system_registers
+            .borrow()
+            .link
+            .calls(Processor::MediaEngine);
+        if is_called || !controller.has_lines(self.private.interrupts()) {
+            return 0;
+        }
+        let steps = self.cpu.idle_steps(controller.is_active());
+        // The private devices get no time, so this is 0 only if the bus checks its events.
+        steps.min(self.private.quiet_cycles())
+    }
+
+    /// The same as this number of idle steps.
+    pub(crate) fn skip_idle(&mut self, steps: u32) {
+        match self.state() {
+            MediaEngineState::Running => self.cpu.skip_idle(steps),
+            MediaEngineState::NoClock | MediaEngineState::Reset => {}
+        }
+    }
+
+    pub(crate) fn check_events(&mut self, is_on: bool) {
+        self.private.check_events(is_on);
+    }
+
+    fn state(&self) -> MediaEngineState {
+        self.system_registers.borrow().media_engine_state()
     }
 
     /// The warnings of the private devices.

@@ -26,6 +26,11 @@ impl InterruptController {
         self.lines = lines;
     }
 
+    /// Tells if `set_lines` with these lines changes nothing.
+    pub fn has_lines(&self, lines: u64) -> bool {
+        self.lines == lines
+    }
+
     /// The signal to the CPU.
     pub fn is_active(&self) -> bool {
         self.active() != 0

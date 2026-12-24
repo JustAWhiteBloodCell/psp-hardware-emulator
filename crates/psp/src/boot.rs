@@ -38,17 +38,26 @@ pub fn run(
 ) -> Result<String, Box<dyn Error>> {
     let mut step = 0;
     while step < steps {
-        for _ in 0..frame.min(steps - step) {
-            machine
-                .step()
-                .map_err(|stop| format!("after {step} steps, {stop}"))?;
-            step += 1;
-        }
+        let end = step + frame.min(steps - step);
+        run_until(machine, &mut step, end)?;
         if after_frame(machine)?.is_break() {
             break;
         }
     }
     Ok(format!("{step} steps, the CPU is at {}", machine.cpu.pc()))
+}
+
+fn run_until(machine: &mut Machine, step: &mut u64, end: u64) -> Result<(), Box<dyn Error>> {
+    while *step < end {
+        *step += machine.skip_idle(end - *step);
+        if *step < end {
+            machine
+                .step()
+                .map_err(|stop| format!("after {step} steps, {stop}"))?;
+            *step += 1;
+        }
+    }
+    Ok(())
 }
 
 /// Our boot ROM is smaller than the memory. The other bytes are 0.

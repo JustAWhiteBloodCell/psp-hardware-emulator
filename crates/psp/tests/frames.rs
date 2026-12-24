@@ -1,5 +1,7 @@
 use psp::{boot, pace::Pace};
 use psp_core::{
+    access::Access,
+    address::PhysAddr,
     graphics_engine::GraphicsEngine,
     kirk::keys::Keys,
     machine::Machine,
@@ -9,9 +11,13 @@ use std::{ops::ControlFlow, time::Duration};
 
 /// The boot ROM contains only `nop`.
 fn machine() -> Machine {
+    machine_with(&[0; 0x1000])
+}
+
+fn machine_with(rom: &[u8; 0x1000]) -> Machine {
     let nand = NandImage::new(vec![0xFF; IMAGE_SIZE]).unwrap();
     let keys = Keys::parse("kirk1 = 11111111111111111111111111111111").unwrap();
-    Machine::new([0; 0x1000], nand, keys, GraphicsEngine::default())
+    Machine::new(*rom, nand, keys, GraphicsEngine::default())
 }
 
 #[test]
@@ -30,6 +36,33 @@ fn each_frame_has_the_same_number_of_steps() {
 fn a_frame_can_end_the_run() {
     let result = boot::run(&mut machine(), 25, 10, |_| Ok(ControlFlow::Break(())));
     assert_eq!(result.unwrap(), "10 steps, the CPU is at 0xbfc00028");
+}
+
+/// A jump over idle steps must end at each frame, because the buttons change there.
+#[test]
+fn a_halted_cpu_has_the_same_frames() {
+    const HALT: u32 = 0x7000_0000;
+    const START_CLOCK: [u32; 4] = [
+        0x3C08_BC60, // lui t0, 0xBC60
+        0x2409_0001, // li t1, 1
+        0xAD09_000C, // sw t1, 0xC(t0), the divisor
+        0xAD09_0008, // sw t1, 8(t0), the multiplier
+    ];
+    let mut rom = [0; 0x1000];
+    let code = START_CLOCK.into_iter().chain([HALT]);
+    for (bytes, word) in rom.as_chunks_mut().0.iter_mut().zip(code) {
+        *bytes = word.to_le_bytes();
+    }
+    let mut machine = machine_with(&rom);
+    machine.check_events(false);
+    let mut times = Vec::new();
+    let result = boot::run(&mut machine, 5000, 2220, |machine| {
+        times.push(machine.bus.read32(PhysAddr(0x1C60_0000)).unwrap());
+        Ok(ControlFlow::Continue(()))
+    });
+    assert_eq!(result.unwrap(), "5000 steps, the CPU is at 0xbfc00014");
+    // The clock counts at 48 MHz, and the CPU at 222 MHz.
+    assert_eq!(times, [479, 959, 1080]);
 }
 
 const FRAME: Duration = Duration::from_nanos(16_683_333);

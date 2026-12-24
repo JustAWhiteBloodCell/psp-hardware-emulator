@@ -95,6 +95,19 @@ impl Bus {
         std::mem::take(&mut self.has_change)
     }
 
+    pub(crate) fn has_change(&self) -> bool {
+        self.has_change
+    }
+
+    /// The cycles before the next event. In them, time changes no interrupt line.
+    pub(crate) fn quiet_cycles(&self) -> u32 {
+        if self.checks_events {
+            0
+        } else {
+            self.until_event.saturating_sub(1)
+        }
+    }
+
     /// The warnings of all devices.
     pub fn warnings(&self) -> Vec<Warning> {
         self.slots
