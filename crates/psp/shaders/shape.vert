@@ -6,9 +6,10 @@
 const float HALF_VIEWPORT = 512.0;
 // The depth buffer rounds to the nearest of its 65536 numbers, and the GE drops the fraction. The
 // small part keeps a number without a fraction.
-const float DEPTH_SHIFT = (0.5 - 1.0 / 64.0) / 65535.0;
+const float DEPTH_SHIFT = 0.5 - 1.0 / 64.0;
+const float LAST_DEPTH = 65535.0;
 
-// The depth is 0.0 to 1.0.
+// The depth is 0 to 65535.
 layout(location = 0) in vec3 in_position;
 layout(location = 1) in vec4 in_color;
 layout(location = 2) in vec3 in_texture;
@@ -22,7 +23,8 @@ vec2 to_clip_space(vec2 pixels) {
 }
 
 void main() {
-    gl_Position = vec4(to_clip_space(in_position.xy), in_position.z - DEPTH_SHIFT, 1.0);
+    float depth = (in_position.z - DEPTH_SHIFT) / LAST_DEPTH;
+    gl_Position = vec4(to_clip_space(in_position.xy), depth, 1.0);
     out_color = in_color;
     out_texture = in_texture;
 }

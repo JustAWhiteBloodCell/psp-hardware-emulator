@@ -6,7 +6,6 @@ use sdl3::gpu::{VertexAttribute, VertexBufferDescription, VertexElementFormat, V
 
 pub type Triangle = [Vertex; 3];
 
-const LARGEST_DEPTH: f32 = 65535.0;
 const COLOR_START: u32 = 12;
 const TEXTURE_START: u32 = COLOR_START + 16;
 /// The shader `clip.comp` writes vertices with the same size.
@@ -102,7 +101,6 @@ pub fn bytes<'a>(triangles: impl Iterator<Item = &'a Triangle>) -> Vec<u8> {
             let [x, y, depth] = vertex.position;
             let [red, green, blue, alpha] = vertex.color.map(|part| f32::from(part) / 255.0);
             let [u, v] = vertex.texture;
-            let depth = depth / LARGEST_DEPTH;
             [x, y, depth, red, green, blue, alpha, u, v, 1.0]
         })
         .flat_map(f32::to_ne_bytes)
