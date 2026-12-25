@@ -280,7 +280,17 @@ A disc image is an ISO file: the sectors of the disc in sequence, with 2048 byte
 
 The program opens the file of the user for reads only, and reads each sector from it at the time of the request. It makes no copy. A file with an incomplete sector is not an image. A sector that does not exist, or that the host cannot read, is an error of the drive and does not stop the emulator.
 
+### Files that the menu needs
+
+We made an invented image to find what the menu of 1.50 needs. All facts of this section are from runs in the emulator, so they are `inferred`.
+
+- The menu reads `UMD_DATA.BIN` first, and then `PSP_GAME/PARAM.SFO`. A small image with these files and the folder `PSP_GAME/SYSDIR` shows its title in the menu.
+- Each entry of a folder needs the 14 bytes of CD-XA data after its name. Without them, the driver found `UMD_DATA.BIN` but not `PARAM.SFO`, and the menu showed "The disc could not be read." We added the text `CD-XA001` at byte 1024 of the volume descriptor at the same time, so we do not know if one of the two is sufficient.
+- If `PSP_SYSTEM_VER` in `PARAM.SFO` is newer than the firmware, the disc shows in the menu. When the user starts it, the menu shows "To start, you must update the system software."
+
 ## Emulation
+
+The owner has no UMD disc. Thus we cannot measure the facts about a drive with a disc, and they stay a `guess` until a person with a console and a disc does the tests in [Open questions](#open-questions).
 
 The modules are `umd.rs`, `ata.rs` and `ata_drive.rs` in `crates/psp-core/src/`.
 
