@@ -227,6 +227,12 @@ impl Machine {
         self.kept.syscon.borrow().kept_state()
     }
 
+    /// Counts the changes of the firmware to this data, but not the clock that runs. A saved state
+    /// does not have this number.
+    pub fn syscon_write_count(&self) -> u64 {
+        self.kept.syscon.borrow().write_count()
+    }
+
     /// Continues from the end of a run. Use this before the first step.
     pub fn set_syscon_state(&mut self, state: &KeptState) {
         self.kept.syscon.borrow_mut().restore(state);

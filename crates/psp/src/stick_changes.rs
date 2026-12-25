@@ -28,6 +28,11 @@ impl StickChanges {
         Ok(Self { file, image })
     }
 
+    /// The writes to the image.
+    pub fn write_count(&self) -> u64 {
+        self.image.write_count()
+    }
+
     pub fn save(&self) -> Result<()> {
         self.file.save(&encode(&self.image)?)
     }

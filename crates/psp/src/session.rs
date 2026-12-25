@@ -6,6 +6,7 @@ use crate::{
     host::Host,
     menu::{Item, Status},
     menu_state::MenuState,
+    next_run::{NextRun, SaveError},
     power_notice::PowerNotice,
     presses::Presses,
     series::Series,
@@ -36,6 +37,7 @@ pub struct Session<'a> {
     pub host: Host,
     pub power_notice: PowerNotice,
     pub menu_state: Option<MenuState>,
+    pub next_run: NextRun,
     pub watches: &'a [Rc<dyn DrawWatch>],
     /// Makes a machine with the options of the run and with no media.
     pub new_machine: &'a dyn Fn() -> Result<Machine>,
@@ -106,6 +108,7 @@ impl Session<'_> {
         self.power_notice.examine(machine.power());
         machine.set_buttons(self.presses.join(frame(step), wishes.buttons));
         self.power_notice.examine(machine.power());
+        self.keep_files(machine);
         match wishes.item {
             Some(Item::Stick) => self.slots.stick.change(machine),
             Some(Item::Disc) => self.slots.disc.change(machine),
@@ -121,6 +124,18 @@ impl Session<'_> {
         }
         self.slots.start_frame(machine, frame(step));
         Ok(wishes.flow)
+    }
+
+    /// The computer of a user can stop before the end of the run.
+    fn keep_files(&mut self, machine: &mut Machine) {
+        if !self.host.has_window() {
+            return;
+        }
+        for SaveError { data, error } in self.next_run.end_frame(machine) {
+            eprintln!("the data of the {data} is not saved: {error}");
+            let text = format!("the data of the {data} is not saved");
+            self.host.show_message(&text);
+        }
     }
 
     fn save(&mut self, machine: &mut Machine, step: u64) {
@@ -146,6 +161,7 @@ impl Session<'_> {
                 }
                 self.power_notice.examine(machine.power());
                 self.loaded_step = Some(step);
+                self.next_run.replace_machine();
             }
             Err(error) => show_error(&mut self.host, state, "no load", &error.to_string()),
         }

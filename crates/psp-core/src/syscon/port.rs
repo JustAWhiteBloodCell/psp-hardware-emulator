@@ -47,6 +47,7 @@ pub struct Port {
     transmit: VecDeque<u16>,
     receive: VecDeque<u16>,
     overrun: bool,
+    write_count: u64,
 }
 
 impl Port {
@@ -59,6 +60,7 @@ impl Port {
             transmit: VecDeque::new(),
             receive: VecDeque::new(),
             overrun: false,
+            write_count: 0,
         }
     }
 
@@ -90,6 +92,8 @@ impl Port {
             transmit,
             receive,
             overrun,
+            // Only the program uses it.
+            write_count: _,
         } = self;
         connections.umd_has_power = false;
         *control_0 = 0;
@@ -121,6 +125,11 @@ impl Port {
         self.connections.clock.kept_state(self.chip.scratchpad)
     }
 
+    /// Counts the commands that change this data. The clock that runs is not such a change.
+    pub fn write_count(&self) -> u64 {
+        self.write_count
+    }
+
     pub fn restore(&mut self, state: &KeptState) {
         self.connections.clock.restore(state);
         self.chip.scratchpad = state.scratchpad;
@@ -132,7 +141,11 @@ impl Port {
             return Err(unsupported("a request with control value", self.control_1));
         }
         let request: Vec<u8> = self.transmit.drain(..).flat_map(u16::to_be_bytes).collect();
+        let kept = self.kept_state();
         let answer = self.chip.exchange(&request, &mut self.connections)?;
+        if self.kept_state() != kept {
+            self.write_count += 1;
+        }
         for &pair in answer.as_chunks().0 {
             self.accept(u16::from_be_bytes(pair));
         }
@@ -232,6 +245,8 @@ impl Device for Port {
             transmit,
             receive,
             overrun,
+            // Only the program uses it.
+            write_count: _,
         } = self;
         file.section(id, |section| {
             section.value(chip)?;

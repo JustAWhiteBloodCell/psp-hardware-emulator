@@ -72,7 +72,7 @@ target/fast/psp --boot bootrom/build/bootrom.bin firmware/nand/my-psp.bin firmwa
 4. Wait for the menu of the console.
 5. Click `End` on the menu bar, or close the window. The program then writes your settings.
 
-**Always end the program in this way.** If a different program stops it immediately, your changes are lost.
+**Always end the program in this way.** If the program or the computer stops immediately, you lose only the last changes. The program writes your files approximately 2 seconds after the last change of the console. During a long copy to the Memory Stick, it writes them after 30 seconds. If it stops during such a copy, the files on the stick can be damaged.
 
 ## Start the game
 
@@ -110,7 +110,7 @@ Use a controller if you can, because the keyboard has no keys for the analog sti
 
 There are two ways. The first one is the safer one.
 
-- **In the game.** The game writes its data on the Memory Stick, as on a console. On the next day, start the game again and load the data.
+- **In the game.** The game writes its data on the Memory Stick, as on a console. On the next day, start the game again and load the data. Wait some seconds after the game saved, and then the data is also in your file.
 - **With the menu bar.** `Save` keeps the complete console at this moment, and the bar shows "Saved". `Load` goes back to this moment. On the next day, start the same command and click `Load`.
 
 Obey these rules for the menu bar:
@@ -149,6 +149,7 @@ We tried only one game, up to its main menu.
 | "no load: ... No such file or directory" | There is no state. Click `Save` first |
 | "no load: the stick has different data ..." | The game saved after the `Save` of the menu bar. Load the data in the game |
 | "unknown video unit register at offset 0x112" | The option `--video-never-ready` is absent |
+| "the data of the Memory Stick is not saved", or of the NAND or the clock | The program cannot write the file, for example because the disk is full. The terminal shows the reason. Correct it, and the program then writes the file |
 | "the CPU stopped at ..." | The emulator does not have this function of the hardware. Send us the complete text of the terminal, but no state and no files of Sony |
 
 The menu bar has space for 58 characters. The terminal shows the complete text.

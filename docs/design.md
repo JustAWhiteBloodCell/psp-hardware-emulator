@@ -114,7 +114,7 @@ A saved state has all state of the machine between two steps. A new process can 
 - **Versions.** Each part has its own section with a version. If the state of a part changes, its version must change. An absent, old or unknown section is an error that names the part. A part can read its old version with explicit code. There is never a silent default.
 - **Incorrect files.** The loader makes a new machine or gives an error, and it never causes a panic. Each list has a limit, and each index and enum has a check.
 - **Files of the user.** The state has only the SHA-1 of the boot ROM and of the NAND image. A different image is an error. A different boot ROM is an error only while the CPU can read it. After that, the program gives a warning, because we change our boot ROM sometimes.
-- **Files for the next run.** The state has the changes to the NAND and the data of syscon. Thus the program refuses `--load-state` with a file of `--nand-changes` or `--syscon-state` that exists. The two options can make a new file, and the run writes its data at the end.
+- **Files for the next run.** The state has the changes to the NAND and the data of syscon. Thus the program refuses `--load-state` with a file of `--nand-changes` or `--syscon-state` that exists. The two options can make a new file for the data of the run.
 - **Disc.** The state has the number of sectors and the SHA-1 of sector 16, which is the volume descriptor. A load needs the same disc. A state without a disc refuses `--disc`. If `--remove-disc` kept the disc outside at the save, the load needs the same option. The hash of a complete disc is slow, so a load cannot find a change in a different sector.
 - **Memory Stick.** The state has the number of sectors and an identity that the storage gives. For an image file, this is the SHA-1 of sector 0 and of the changed sectors. Thus a load needs the same changes, and it can use the same file with changes. If the image itself changed after sector 0, a load cannot find this.
 - **Two CPUs.** The names of the parts of the Media Engine start with `Media Engine`. The two buses have devices of the same type.
@@ -127,6 +127,29 @@ A saved state has all state of the machine between two steps. A new process can 
 **Speed.** A state of the memories has 37 MB, and its SHA-1 needs 0.16 s in a release build.
 
 **Other possibilities.** `serde` is a dependency. A function for each direction is easy to write, but the two can become different.
+
+## Files during the run
+
+A run with `--window` can be the game of a user, and the computer can stop at each moment. Thus the program writes the files of [`--nand-changes`](formats/nand-changes.md), [`--syscon-state`](formats/syscon-state.md) and [`--memory-stick-changes`](formats/stick-image.md) also before the end of the run. The code is `crates/psp/src/live_file.rs` and `crates/psp/src/next_run.rs`.
+
+- **When.** The NAND, syscon and the image of the stick each count their writes. At the end of each frame, the program compares the counts. It writes the file of a device after 120 frames with no new write, which are 2 seconds of the console.
+- **A long copy.** If the firmware writes with no pause, the program writes the file 1800 frames after the first write, which are 30 seconds. The file system in this file can be in the middle of a change. The next file corrects this.
+- **The clock.** The clock of syscon always runs, and this is not a write. Thus the clock in the file is from the last write to syscon. `--add-closed-time` adds the missing time, because the file has the time of the host.
+- **After a load on the menu bar**, the program writes all files again.
+- **A stop during the write.** The program writes a new file and then replaces the old one. Thus there is always one complete file.
+- **Errors.** The run continues, and the old file stays. The bar and the terminal show the error. The program tries again after 120 frames, and shows only a different error or an error after a correct write.
+- **The machine does not see this.** The counts are not in a saved state, and the frames are frames of the console. Without `--window`, the program writes the files only at the end.
+
+**The run waits for the write.** These are the times for the changes of a stick, from a build with the profile `fast` on a busy computer:
+
+| Changes | Complete write | Only a copy in the memory |
+|---|---|---|
+| 0.6 MB, a game with its saved data | 7 to 13 ms | 0.06 ms |
+| 1 MB | 12 to 18 ms | 0.3 ms |
+| 10 MB | 88 to 135 ms | 1.8 ms |
+| 100 MB | 810 to 822 ms | 17 ms |
+
+**Other possibility.** A second thread can write the files. The run then waits only for the copy. The machine does not see this thread, and the end of the program waits for it. This is a new type of part in the program, and a stick with 100 MB of changes is rare. It is the possible next step if a user has such a stick.
 
 ## Sleep
 

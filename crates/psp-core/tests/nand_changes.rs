@@ -124,3 +124,19 @@ fn a_page_outside_the_chip_does_not_exist() {
     assert!(ChangedPage::new(PAGES - 1, [0; PAGE_SIZE]).is_some());
     assert!(ChangedPage::new(PAGES, [0; PAGE_SIZE]).is_none());
 }
+
+/// The program can then see that the chip has new data.
+#[test]
+fn the_chip_counts_only_the_operations_that_change_a_page() {
+    let mut machine = Machine::new();
+    assert_eq!(machine.nand.write_count(), 0);
+    machine.erase(0);
+    assert_eq!(machine.nand.write_count(), 0, "the block is empty");
+    machine.write_page(3, 5, 6);
+    let after_write = machine.nand.write_count();
+    assert!(after_write > 0);
+    machine.first_word(3);
+    assert_eq!(machine.nand.write_count(), after_write, "a read");
+    machine.erase(0);
+    assert!(machine.nand.write_count() > after_write);
+}

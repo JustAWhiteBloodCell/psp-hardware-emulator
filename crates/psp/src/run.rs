@@ -203,13 +203,14 @@ impl<'a> Request<'a> {
             series: self.series_after(first / STEPS_PER_FRAME),
             power_notice: PowerNotice::default(),
             menu_state,
+            next_run,
             watches: &self.graphics.watches,
             new_machine: &|| self.new_machine(graphics::engine_with_renderer(&self.graphics)?),
             loaded_step: None,
         };
         let result = session.run(&mut machine, steps);
         // Do this first, because the report can fail and the window can stay open.
-        let kept = next_run.save(&mut machine);
+        let kept = session.next_run.save(&mut machine);
         let code = self.report(&mut machine, result, kept)?;
         session.end(&machine)?;
         Ok(code)

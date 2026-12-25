@@ -213,3 +213,14 @@ fn an_absent_folder_is_an_error_at_the_start() {
         .unwrap();
     assert!(error.to_string().contains("no-folder"), "{error}");
 }
+
+#[test]
+fn the_image_counts_each_write_but_no_read() {
+    let folder = Folder::new("count");
+    let mut image = folder.open();
+    assert_eq!(image.write_count(), 0);
+    image.write_sector(1, &[7; 512]).unwrap();
+    image.write_sector(1, &[8; 512]).unwrap();
+    image.read_sector(1, &mut [0; 512]).unwrap();
+    assert_eq!(image.write_count(), 2);
+}

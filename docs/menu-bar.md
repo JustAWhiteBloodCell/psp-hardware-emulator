@@ -36,7 +36,7 @@ A state does not have [the changes of the Memory Stick](design.md#saved-states),
 - **A load makes a new machine.** It has the same options as the first one, for example `--refuse-disc`. The old machine goes away only after the load succeeded, and also a missing renderer is an error of the load.
 - **The frame number goes back.** After a load, the run continues with the step and the frame number of the state. Thus `--press`, `--remove-disc`, `--remove-memory-stick` and `--save-state` apply again to these frames. `--pictures` replaces the pictures that this run wrote for them.
 - **The state must be before the last step.** If it is not, the load fails.
-- **The files for the next run agree with the last machine.** At the end, `--nand-changes`, `--syscon-state` and `--memory-stick-changes` contain the data after the load, and not the data of the old machine.
+- **The files for the next run agree with the last machine.** Approximately 2 seconds after the load, the program writes `--nand-changes`, `--syscon-state` and `--memory-stick-changes` [again](design.md#files-during-the-run). They then do not have the data of the old machine.
 - **Only a saved state.** A save replaces a saved state, but no other file. It first writes a new file, so an error keeps the old state.
 
 ## Rules

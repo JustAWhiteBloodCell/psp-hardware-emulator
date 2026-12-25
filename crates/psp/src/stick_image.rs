@@ -18,6 +18,7 @@ pub struct StickImage(Rc<RefCell<Image>>);
 struct Image {
     sectors: SectorFile<SECTOR_SIZE>,
     changes: Changes,
+    write_count: u64,
 }
 
 impl StickImage {
@@ -25,6 +26,7 @@ impl StickImage {
         Ok(Self(Rc::new(RefCell::new(Image {
             sectors: SectorFile::open(path, "a Memory Stick image")?,
             changes: Changes::new(),
+            write_count: 0,
         }))))
     }
 
@@ -32,9 +34,16 @@ impl StickImage {
         self.0.borrow().changes.clone()
     }
 
+    /// Counts each write to a sector and each replacement of all changes.
+    pub fn write_count(&self) -> u64 {
+        self.0.borrow().write_count
+    }
+
     /// Replaces all changes. Each sector must be in the image.
     pub(crate) fn set_changes(&self, changes: Changes) {
-        self.0.borrow_mut().changes = changes;
+        let mut image = self.0.borrow_mut();
+        image.changes = changes;
+        image.write_count += 1;
     }
 
     /// The hash of the first sector and of the sectors in the file that have changes. A
@@ -89,6 +98,7 @@ impl Storage for StickImage {
         } else {
             image.changes.insert(number, *bytes);
         }
+        image.write_count += 1;
         Ok(())
     }
 

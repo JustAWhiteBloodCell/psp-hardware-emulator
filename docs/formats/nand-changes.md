@@ -11,7 +11,8 @@ cargo run --profile fast -p psp -- --boot BOOT_ROM firmware/nand/NAME.bin firmwa
 ```
 
 - **Start.** If the file exists, the program puts its pages over the image in the memory. If it does not exist, there are no changes yet.
-- **End.** The program writes the file after the last step, after a stop of the CPU, and when the user closes the window during the run. It also writes the file after Ctrl+C (SIGINT) and SIGTERM. The program stops at the end of the present frame. SIGKILL stops it immediately, and the file does not change.
+- **End.** The program writes the file after the last step, after a stop of the CPU, and when the user closes the window during the run. It also writes the file after Ctrl+C (SIGINT) and SIGTERM. The program stops at the end of the present frame. SIGKILL stops it immediately, and the program then does not write the file.
+- **During a run with `--window`**, the program also writes the file some time after the last write to the NAND. See [Files during the run](../design.md#files-during-the-run).
 - **Later runs.** The new file has the changes of all runs. Delete it to start with the image again.
 - **Without the option**, the changes are lost at the end of the run.
 - **One run at a time.** If two runs use the same file, only the changes of the last one stay.

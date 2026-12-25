@@ -10,12 +10,12 @@ This file keeps the data that [syscon](../hardware/syscon.md) of a real console 
 cargo run --profile fast -p psp -- --boot BOOT_ROM firmware/nand/NAME.bin firmware/keys.txt STEPS --nand-changes firmware/nand/NAME.changes --syscon-state firmware/nand/NAME.syscon
 ```
 
-- **Start.** If the file exists, the clock continues from the end of the last run. If it does not exist, the clock is 0 and the console has no date.
+- **Start.** If the file exists, the clock continues from the time in the file, which is usually the end of the last run. If it does not exist, the clock is 0 and the console has no date.
 - **End.** The program writes the file at the same times as the [NAND changes](nand-changes.md#use).
 - **Without the option**, the clock is 0 at each start, and its value is lost at the end.
 - **Use the two files together.** The NAND has the settings, and this file has the date. If only one of them continues, the firmware can ask for the date again.
 - **Equal runs stay equal.** The clock moves only with the CPU cycles of the emulator. Two runs with a copy of the same file give the same result. Only the time of the host in the new files is different.
-- **`--add-closed-time`** adds the time of the host that passed after the end of the last run, as on a real console that is off. Then two runs are not equal. If the time of the host went back, the program adds nothing and gives a warning.
+- **`--add-closed-time`** adds the time of the host that passed after the write of the file, as on a real console that is off. Then two runs are not equal. If the time of the host went back, the program adds nothing and gives a warning.
 
 ## What the file does not have
 
@@ -35,7 +35,7 @@ All numbers are little-endian.
 | `0x10` | 4 | The part of the present half second, in cycles of 222 MHz. It is less than 111,000,000 |
 | `0x14` | 4 | The alarm, or `0xFFFFFFFF` if it is off |
 | `0x18` | 32 | The [scratchpad](../hardware/syscon.md#scratchpad) |
-| `0x38` | 8 | The time of the host at the end of the run, in microseconds after 1 January 1970 UTC. Only `--add-closed-time` uses it |
+| `0x38` | 8 | The time of the host at the write of the file, in microseconds after 1 January 1970 UTC. Only `--add-closed-time` uses it |
 | `0x40` | 20 | The SHA-1 of all bytes before it |
 
 ## Errors

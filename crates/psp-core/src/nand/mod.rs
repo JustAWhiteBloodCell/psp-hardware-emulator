@@ -55,6 +55,11 @@ impl Nand {
         self.0.borrow().image.changes()
     }
 
+    /// Counts each change of a page. A saved state does not have this number.
+    pub fn write_count(&self) -> u64 {
+        self.0.borrow().image.write_count()
+    }
+
     /// Continues with the changes of an earlier run. Do this before the first step.
     pub fn apply(&self, changes: &[ChangedPage]) {
         self.0.borrow_mut().image.apply(changes);

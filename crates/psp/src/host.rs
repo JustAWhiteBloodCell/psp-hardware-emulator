@@ -33,6 +33,10 @@ impl Host {
         })
     }
 
+    pub fn has_window(&self) -> bool {
+        matches!(self, Self::Window(..))
+    }
+
     /// Shows the short text on the menu bar, if there is one.
     pub fn show_message(&mut self, text: &str) {
         if let Self::Window(window, _) = self {

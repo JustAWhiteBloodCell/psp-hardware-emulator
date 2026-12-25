@@ -15,6 +15,7 @@ pub struct NandImage {
     bytes: Vec<u8>,
     /// The pages that are different from the file of the user.
     changed: BTreeSet<u32>,
+    write_count: u64,
 }
 
 impl NandImage {
@@ -23,6 +24,7 @@ impl NandImage {
         (bytes.len() == IMAGE_SIZE).then_some(Self {
             bytes,
             changed: BTreeSet::new(),
+            write_count: 0,
         })
     }
 
@@ -33,6 +35,10 @@ impl NandImage {
     /// The new contents of the changed pages. The page numbers increase.
     pub(super) fn changes(&self) -> Vec<ChangedPage> {
         self.changes_of(&self.changed)
+    }
+
+    pub(super) fn write_count(&self) -> u64 {
+        self.write_count
     }
 
     fn changes_of(&self, numbers: &BTreeSet<u32>) -> Vec<ChangedPage> {
@@ -60,6 +66,7 @@ impl NandImage {
         if cells != page {
             cells.copy_from_slice(page);
             self.changed.insert(number);
+            self.write_count += 1;
         }
     }
 
@@ -89,6 +96,8 @@ impl Value for NandImage {
             // The file of the user is not in the state.
             bytes: _,
             changed,
+            // Only the program uses it.
+            write_count: _,
         } = self;
         let old = std::mem::take(changed);
         let mut pages = self.changes_of(&old);

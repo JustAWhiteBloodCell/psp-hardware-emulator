@@ -1,6 +1,7 @@
 //! The files that keep data of the console for the next run.
 
 use crate::{
+    live_file::LiveFile,
     nand_changes::NandChanges,
     slot::{Removals, Slot},
     stick_changes::StickChanges,
@@ -27,11 +28,11 @@ pub struct Options<'a> {
     pub removals: Removals,
 }
 
-/// The run writes these files at its end.
+/// The run writes these files at its end, and a run with a window also writes them before it.
 pub struct NextRun {
-    nand_changes: Option<NandChanges>,
-    syscon_state: Option<SysconState>,
-    stick_changes: Option<StickChanges>,
+    nand_changes: Option<LiveFile<NandChanges>>,
+    syscon_state: Option<LiveFile<SysconState>>,
+    stick_changes: Option<LiveFile<StickChanges>>,
 }
 
 impl Options<'_> {
@@ -87,10 +88,15 @@ impl Options<'_> {
             (Some(image), Some(file)) => Some(StickChanges::open(file, image.clone())?),
             _ => None,
         };
+        let nand_writes = machine.nand.write_count();
+        let syscon_writes = machine.syscon_write_count();
         let next_run = NextRun {
-            nand_changes,
-            syscon_state,
-            stick_changes,
+            nand_changes: nand_changes.map(|file| LiveFile::new(file, nand_writes)),
+            syscon_state: syscon_state.map(|file| LiveFile::new(file, syscon_writes)),
+            stick_changes: stick_changes.map(|file| {
+                let writes = file.write_count();
+                LiveFile::new(file, writes)
+            }),
         };
         Ok((next_run, Slot::new(image, self.removals.clone())))
     }
@@ -112,19 +118,66 @@ impl Options<'_> {
     }
 }
 
+/// An error of one file during the run.
+#[derive(Debug)]
+pub struct SaveError {
+    /// The name of the data for the user.
+    pub data: &'static str,
+    pub error: Box<dyn Error>,
+}
+
 impl NextRun {
+    /// Writes a file some time after the last write of the firmware to its device. Call this
+    /// one time between two frames.
+    pub fn end_frame(&mut self, machine: &mut Machine) -> Vec<SaveError> {
+        let nand = self.nand_changes.as_mut().map_or(Ok(()), |live| {
+            let count = machine.nand.write_count();
+            live.end_frame(count, |file| save_nand(file, machine))
+        });
+        let syscon = self.syscon_state.as_mut().map_or(Ok(()), |live| {
+            let count = machine.syscon_write_count();
+            live.end_frame(count, |file| save_syscon(file, machine))
+        });
+        let stick = self.stick_changes.as_mut().map_or(Ok(()), |live| {
+            let count = live.file().write_count();
+            live.end_frame(count, StickChanges::save)
+        });
+        [("NAND", nand), ("clock", syscon), ("Memory Stick", stick)]
+            .into_iter()
+            .filter_map(|(data, result)| result.err().map(|error| SaveError { data, error }))
+            .collect()
+    }
+
+    /// The user loaded a state, so all data can be different.
+    pub fn replace_machine(&mut self) {
+        if let Some(live) = &mut self.nand_changes {
+            live.replace_data();
+        }
+        if let Some(live) = &mut self.syscon_state {
+            live.replace_data();
+        }
+        if let Some(live) = &mut self.stick_changes {
+            live.replace_data();
+        }
+    }
+
     /// Writes each file, also after an error of a different one.
     pub fn save(&self, machine: &mut Machine) -> Vec<Result<()>> {
-        let nand = self.nand_changes.as_ref();
-        let syscon = self.syscon_state.as_ref();
+        let nand = self.nand_changes.as_ref().map(LiveFile::file);
+        let syscon = self.syscon_state.as_ref().map(LiveFile::file);
+        let stick = self.stick_changes.as_ref().map(LiveFile::file);
         vec![
-            nand.map_or(Ok(()), |file| file.save(&machine.nand.changes())),
-            syscon.map_or(Ok(()), |file| {
-                file.save(&machine.syscon_state(), SystemTime::now())
-            }),
-            self.stick_changes
-                .as_ref()
-                .map_or(Ok(()), StickChanges::save),
+            nand.map_or(Ok(()), |file| save_nand(file, machine)),
+            syscon.map_or(Ok(()), |file| save_syscon(file, machine)),
+            stick.map_or(Ok(()), StickChanges::save),
         ]
     }
+}
+
+fn save_nand(file: &NandChanges, machine: &Machine) -> Result<()> {
+    file.save(&machine.nand.changes())
+}
+
+fn save_syscon(file: &SysconState, machine: &mut Machine) -> Result<()> {
+    file.save(&machine.syscon_state(), SystemTime::now())
 }

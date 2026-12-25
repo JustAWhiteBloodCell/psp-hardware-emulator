@@ -555,6 +555,23 @@ fn a_program_can_change_the_scratchpad() {
     assert_eq!(machine.exchange(&[0x24, 3, 0x04]), answer(&[1]));
 }
 
+/// The program can then see that there is new data for the next run.
+#[test]
+fn syscon_counts_only_the_commands_that_change_its_kept_data() {
+    let mut machine = Machine::new();
+    let write = [0x23, 4, 0x7C, 5];
+    let set_clock = [0x20, 6, 0x10, 0x32, 0x54, 0x76];
+    let set_alarm = [0x22, 6, 0x10, 0x32, 0x54, 0x76];
+    for (count, command) in (1..).zip([&write[..], &set_clock, &set_alarm]) {
+        machine.exchange(command);
+        assert_eq!(machine.1.borrow().write_count(), count, "{command:x?}");
+    }
+    machine.0.advance(2 * HALF_SECOND);
+    machine.exchange(&write);
+    machine.exchange(&[0x24, 3, 0x7C]);
+    assert_eq!(machine.1.borrow().write_count(), 3);
+}
+
 #[test]
 fn an_incorrect_scratchpad_write_is_a_fault() {
     let fault = Machine::new().request_fault(&with_checksum(&[0x23, 4, 0x80, 1]));
