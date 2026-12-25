@@ -59,25 +59,15 @@ fn one_list_gives_the_same_pixels_as_many_lists() {
     software_gpu::run(
         "render_passes::one_list_gives_the_same_pixels_as_many_lists",
         |device| {
-            for seed in 1..=4 {
+            for seed in 1..=8 {
                 let mut random = Random(seed);
-                let draws: Vec<Vec<u32>> = (0..700).map(|_| random.draw()).collect();
-                let vertices: Vec<u32> = (0..700 * 6).flat_map(|_| random.vertex()).collect();
+                let draws: Vec<Vec<u32>> = (0..350)
+                    .map(|number| random.draw((seed + number % 2) % 8))
+                    .collect();
+                let vertices: Vec<u32> = (0..350 * 6).flat_map(|_| random.vertex()).collect();
                 let texels: Vec<u32> = (0..256).map(|_| random.next()).collect();
-                let bench = || {
-                    let mut bench = Bench::new(device);
-                    bench.store(0x0805_0000, &vertices);
-                    bench.store(TEXTURE, &texels);
-                    // The first vertex address. Each draw starts after the last one.
-                    bench.run(&[0x0105_0000]).unwrap();
-                    bench
-                };
-                let (mut one, mut many) = (bench(), bench());
-                one.run(&draws.concat()).unwrap();
-                for draw in &draws {
-                    many.run(draw).unwrap();
-                }
-                let (one, many) = (pixels(&one), pixels(&many));
+                let (one, _) = run_lists(device, &vertices, &texels, &[draws.concat()]);
+                let (many, _) = run_lists(device, &vertices, &texels, &draws);
                 assert_eq!(one, many, "seed {seed}");
             }
         },
@@ -220,42 +210,51 @@ fn small_draws_have_the_same_pixels_in_a_shared_pass() {
     software_gpu::run(
         "render_passes::small_draws_have_the_same_pixels_in_a_shared_pass",
         |device| {
-            for seed in 1..=2 {
+            for seed in 1..=8 {
                 let mut random = Random(seed);
                 let texels: Vec<u32> = (0..256).map(|_| random.next()).collect();
                 let (mut vertices, mut draws) = (Vec::new(), Vec::new());
-                for number in 0..400 {
-                    let mut draw = random.draw();
+                for number in 0..100 {
+                    let mut draw = random.draw(seed - 1);
                     let end = draw.pop().unwrap();
                     draw.extend(random.masks());
                     // A different buffer, a larger area or a change of the depth test starts a pass.
                     draw.extend([FIRST_TARGET, scissor_end(15, 15)]);
                     let [left, top] = [4; 2].map(|end| random.below(end));
                     draw.push(0xD400_0000 | top << 10 | left);
-                    draw.push(0x2300_0000 | ((number / 50) % 2));
+                    draw.push(0x2300_0000 | ((number / 25) % 2));
                     draw.push(end);
                     let place = [random.below(14), random.below(14)];
                     vertices.extend((0..end & 0xFFFF).flat_map(|_| random.near(place)));
                     draws.push(draw);
                 }
-                let run = |lists: &[Vec<u32>]| {
-                    let mut bench = Bench::new(device);
-                    bench.store(0x0805_0000, &vertices);
-                    bench.store(TEXTURE, &texels);
-                    bench.run(&[0x0105_0000]).unwrap();
-                    for list in lists {
-                        bench.run(list).unwrap();
-                    }
-                    let passes = bench.renderer.borrow().render_passes();
-                    (pixels(&bench), passes)
-                };
-                let (one, few) = run(&[draws.concat()]);
-                let (many, all) = run(&draws);
+                let (one, few) = run_lists(device, &vertices, &texels, &[draws.concat()]);
+                let (many, all) = run_lists(device, &vertices, &texels, &draws);
                 assert_eq!(one, many, "seed {seed}");
                 assert!(few * 3 < all * 2, "seed {seed}: {few} of {all} passes");
             }
         },
     );
+}
+
+/// Returns the pixels and the number of the render passes. The renderer ends with the function,
+/// because the software driver needs many megabytes for its pipelines.
+fn run_lists(
+    device: &Device,
+    vertices: &[u32],
+    texels: &[u32],
+    lists: &[Vec<u32>],
+) -> (Vec<u32>, u64) {
+    let mut bench = Bench::new(device);
+    bench.store(0x0805_0000, vertices);
+    bench.store(TEXTURE, texels);
+    // The first vertex address. Each draw starts after the last one.
+    bench.run(&[0x0105_0000]).unwrap();
+    for list in lists {
+        bench.run(list).unwrap();
+    }
+    let passes = bench.renderer.borrow().render_passes();
+    (pixels(&bench), passes)
 }
 
 /// The two color buffers and the depth buffer.
@@ -303,8 +302,9 @@ impl Random {
         ]
     }
 
-    /// All state that changes, and one draw.
-    fn draw(&mut self) -> Vec<u32> {
+    /// All state that changes, and one draw. The caller selects the comparison of the depths. Each
+    /// one has its own pipelines, and all of them together need much memory.
+    fn draw(&mut self, comparison: u32) -> Vec<u32> {
         let target = [FIRST_TARGET, SECOND_TARGET][usize::from(self.below(8) == 0)];
         // The second texture is the color buffer.
         let texture = [TEXTURE, TARGET][usize::from(self.below(8) == 0)];
@@ -327,7 +327,7 @@ impl Random {
             0x2100_0000 | u32::from(self.below(4) == 0),
             0xDF00_0032,
             0x2300_0000 | self.below(2),
-            0xDE00_0000 | self.below(8),
+            0xDE00_0000 | comparison,
             0xE700_0000 | self.below(2),
             0x2400_0000 | u32::from(self.below(4) == 0),
             0xDCFF_0001,
