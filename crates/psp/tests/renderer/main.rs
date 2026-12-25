@@ -3,6 +3,7 @@
 mod bench;
 mod blending;
 mod depth;
+mod fog;
 #[path = "../reference/geometry/mod.rs"]
 mod geometry;
 mod light;

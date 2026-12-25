@@ -38,11 +38,16 @@ pub struct Transformation {
     /// The lights for S and T of an environment texture.
     lights: [[f32; 4]; 2],
     viewers: [[f32; 4]; 2],
+    /// From model coordinates to Z of the view.
+    view_depth: [f32; 4],
     lighting: Lighting,
     texture_scale: [f32; 2],
     texture_offset: [f32; 2],
     has_environment: u32,
     has_reversed_normals: u32,
+    has_fog: u32,
+    fog_end: f32,
+    fog_slope: f32,
     first_point: u32,
     first_result: u32,
     count: u32,
@@ -127,20 +132,23 @@ fn transformation(state: &State) -> Transformation {
     let projection =
         std::array::from_fn(|column| std::array::from_fn(|row| values[column * 4 + row]));
     let world = columns(&state.world_matrix());
+    let world_view = combine(&world, &columns(&state.view_matrix()));
+    let fog = state.fog();
     let lights = [texture.lights.0, texture.lights.1].map(|light| state.light(light as u8));
     Transformation {
         world,
-        clip: combine(
-            &combine(&world, &columns(&state.view_matrix())),
-            &projection,
-        ),
+        clip: combine(&world_view, &projection),
         lights: lights.map(|light| place_or_direction(&light)),
         viewers: lights.map(|light| viewer(&light, state)),
+        view_depth: world_view.map(|column| column[2]),
         lighting: Lighting::new(state),
         texture_scale: texture.scale.into(),
         texture_offset: texture.offset.into(),
         has_environment: (texture.mode == ENVIRONMENT).into(),
         has_reversed_normals: state.has_reversed_normals().into(),
+        has_fog: fog.is_some().into(),
+        fog_end: fog.map_or(0.0, |fog| fog.end),
+        fog_slope: fog.map_or(0.0, |fog| fog.slope),
         first_point: 0,
         first_result: 0,
         count: 0,

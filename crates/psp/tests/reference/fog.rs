@@ -1,4 +1,7 @@
-use crate::{commands::Commands, commands::VIEW, geometry::*};
+use crate::{
+    commands::{Commands, IDENTITY, VIEW},
+    geometry::*,
+};
 
 const FOG: u32 = 0x1F;
 const FOG_END: u32 = 0xCD;
@@ -15,8 +18,27 @@ fn the_fog_of_a_vertex_uses_the_depth_of_the_view() {
         .matrix(VIEW, &view)
         .floats(FOG_END, &[5.0, 0.25]);
     let fog = |commands: Commands| transform(&vertex, commands.run().state()).fog;
-    assert_eq!(fog(commands.clone().number(FOG, 1)), 0.5);
-    assert_eq!(fog(commands), 1.0);
+    assert_eq!(fog(commands.clone().number(FOG, 1)), 128.0);
+    assert_eq!(fog(commands), 255.0);
+}
+
+/// The sum loses the bits below the last bit of the end, which is 2^-3 here.
+#[test]
+fn the_fog_has_the_precision_of_the_ge() {
+    let level = |depth: f32| {
+        let vertex = Vertex {
+            position: [0.0, 0.0, depth],
+            ..Vertex::default()
+        };
+        let commands = Commands::new()
+            .matrix(VIEW, &IDENTITY)
+            .floats(FOG_END, &[-4096.0, 1.0])
+            .number(FOG, 1);
+        transform(&vertex, commands.run().state()).fog
+    };
+    assert_eq!(level(4096.125), 32.0);
+    let below = f32::from_bits(4096.125_f32.to_bits() - 1);
+    assert_eq!(level(below), 0.0);
 }
 
 #[test]
@@ -30,6 +52,10 @@ fn the_level_has_eight_bits() {
         (0.999, 255),
         (1.0, 255),
         (1000.0, 255),
+        (f32::INFINITY, 255),
+        (f32::NEG_INFINITY, 0),
+        (f32::NAN, 255),
+        (-f32::NAN, 0),
     ] {
         assert_eq!(fog_level(fog), level, "{fog}");
     }

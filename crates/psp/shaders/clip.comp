@@ -12,7 +12,7 @@ layout(std430, set = 0, binding = 0) readonly buffer Corners {
 layout(std430, set = 0, binding = 1) readonly buffer Vertices {
     ClipVertex vertices[];
 };
-// The vertex shader reads the position, the colors and the texture coordinates of each corner.
+// The vertex shader reads the position, the colors, the texture coordinates and the fog of each corner.
 layout(std430, set = 1, binding = 0) writeonly buffer Results {
     float results[];
 };
@@ -30,7 +30,7 @@ layout(set = 2, binding = 0) uniform Clipping {
     uint count;
 };
 
-const uint RESULT_SIZE = 13;
+const uint RESULT_SIZE = 14;
 // The first position after the screen coordinates.
 const float SCREEN_END = 4095.0 + 15.5 / 16.0;
 const float DEPTH_END = 65536.0;
@@ -93,6 +93,11 @@ vec4 between(vec4 first_value, vec4 second_value, float part) {
     return result;
 }
 
+// The second color and the fog.
+vec4 effects_of(ClipVertex vertex) {
+    return vec4(vertex.second_color, vertex.fog);
+}
+
 // Gives the corners of the part that is not before the plane Z = -W. Returns their number. Without
 // the clamp of the depth, the triangle does not change.
 int cut(ClipVertex triangle[3], out ClipVertex shape[4]) {
@@ -107,11 +112,13 @@ int cut(ClipVertex triangle[3], out ClipVertex shape[4]) {
         }
         if ((start < 0.0) != (end < 0.0)) {
             precise float part = start / (start - end);
+            vec4 effects = between(effects_of(vertex), effects_of(next), part);
             shape[size++] = ClipVertex(
                 between(vertex.position, next.position, part),
                 between(vertex.color, next.color, part),
                 between(vertex.texture_position, next.texture_position, part),
-                between(vec4(vertex.second_color, 0.0), vec4(next.second_color, 0.0), part).rgb
+                effects.rgb,
+                effects.a
             );
         }
     }
@@ -129,7 +136,8 @@ void write_corner(uint index, ClipVertex vertex, ClipVertex last) {
         screen.x, screen.y, screen.z,
         color.r, color.g, color.b, color.a,
         texture_position.x, texture_position.y, texture_position.z,
-        second_color.r, second_color.g, second_color.b
+        second_color.r, second_color.g, second_color.b,
+        vertex.fog / 255.0
     );
     for (uint i = 0; i < RESULT_SIZE; i++) {
         results[index * RESULT_SIZE + i] = values[i];

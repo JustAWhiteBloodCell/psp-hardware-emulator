@@ -8,13 +8,26 @@ type Matrix4 = [f32; 16];
 
 /// X, Y, Z and W of a position in clip coordinates.
 pub fn to_clip(position: [f32; 3], state: &State) -> [f32; 4] {
-    let world_view = combine(
+    let matrix = combine(&world_and_view(state), &state.projection_matrix());
+    std::array::from_fn(|row| move_axis(&matrix, position, row))
+}
+
+/// Z of a position in view coordinates.
+pub fn view_depth(position: [f32; 3], state: &State) -> f32 {
+    move_axis(&world_and_view(state), position, 2)
+}
+
+fn world_and_view(state: &State) -> Matrix4 {
+    combine(
         &extend(&state.world_matrix()),
         &extend(&state.view_matrix()),
-    );
-    let matrix = combine(&world_view, &state.projection_matrix());
+    )
+}
+
+/// One number of the position after the matrix.
+fn move_axis(matrix: &Matrix4, position: [f32; 3], row: usize) -> f32 {
     let [x, y, z] = position.map(shorten);
-    std::array::from_fn(|row| sum([x, y, z, 1.0], std::array::from_fn(|k| matrix[k * 4 + row])))
+    sum([x, y, z, 1.0], std::array::from_fn(|k| matrix[k * 4 + row]))
 }
 
 /// Adds the row 0, 0, 0, 1.

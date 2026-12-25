@@ -24,11 +24,16 @@ layout(set = 2, binding = 0) uniform Transformation {
     vec4 lights[2];
     // The direction to the viewer, or 0 for a light without a specular part.
     vec4 viewers[2];
+    // From model coordinates to Z of the view.
+    vec4 view_depth;
     Lighting lighting;
     vec2 texture_scale;
     vec2 texture_offset;
     bool has_environment;
     bool has_reversed_normals;
+    bool has_fog;
+    float fog_end;
+    float fog_slope;
     uint first_point;
     uint first_result;
     uint count;
@@ -70,6 +75,20 @@ vec4 clip_position(vec3 position) {
         result[row] = sum_products(point, floatBitsToInt(factors));
     }
     return result;
+}
+
+// The first 8 bits after the point. A value that is not a number has the level of its sign.
+// See docs/hardware/graphics-engine.md#fog
+int fog_level(vec3 position) {
+    if (!has_fog) {
+        return 255;
+    }
+    float depth = sum_products(floatBitsToInt(vec4(position, 1.0)), floatBitsToInt(view_depth));
+    float value = multiply(add(depth, fog_end), fog_slope);
+    if (floatBitsToInt(value) < 0) {
+        return 0;
+    }
+    return exponent_bits(value) >= 127 ? 255 : int(value * 256.0);
 }
 
 // The normal in world coordinates, with the length 1.
@@ -127,5 +146,6 @@ void main() {
     results[index].position = clip_position(position);
     results[index].color = vec4(colors.first);
     results[index].second_color = vec3(colors.second);
+    results[index].fog = float(fog_level(position));
     results[index].texture_position = vec4(texture_position, 1.0, 0.0);
 }

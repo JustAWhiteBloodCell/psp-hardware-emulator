@@ -377,7 +377,8 @@ For a triangle, the GE does these steps in this sequence:
 1. It draws nothing if a vertex is outside the screen coordinates. See [Transformation](#transformation). With the clamp of the depth, a vertex with Z < -W does not count, because step 4 removes it. A vertex with Z = -W counts. `documented` [13]
 2. With the clamp of the depth, it draws nothing if W is below 0 for all three vertices. Without the clamp, one vertex with a W of 0 or less is sufficient to draw nothing. `documented` [13]
 3. It compares X, Y and Z with W and with -W. It draws nothing if all vertices are outside the same one of these six limits. A vertex at a limit is inside. The clamp of the depth has no effect on this. `documented` [12]
-4. With the clamp of the depth, the GE clips a triangle at the plane Z = -W if a vertex has Z < -W. Without the clamp, it draws the full triangle, also the part before this plane. `documented` [13] The viewport has no effect on this. The new vertices are on the sides of the triangle, and their values change in a linear way in clip coordinates.
+4. With the clamp of the depth, the GE clips a triangle at the plane Z = -W if a vertex has Z < -W. Without the clamp, it draws the full triangle, also the part before this plane. `documented` [13] The viewport has no effect on this. The new vertices are on the sides of the triangle. Their values change in a linear way in clip coordinates.
+   Our positions of a new vertex do not have the exact bits of the GE. For the colors and the fog, the GE rounds the part of the side to 1/256 `documented` [25], and we do not round it.
 5. It does not draw a new triangle with a vertex outside the screen coordinates.
 
 Without smooth shading, all new triangles have the color of the last vertex of the first triangle.
@@ -445,8 +446,9 @@ Source [4] agrees with the components. It does not give the equations.
 
 `documented` [5], without through mode.
 
-- The fog value of a vertex is (Z of the view + end) * slope. It is 1 if there is no fog.
-- For a pixel, the level is the value * 256 without the fraction, from 0 to 255.
+- The fog value of a vertex is (Z of the view + end) * slope. Z has the [precision of the matrices](#precision-of-the-matrices). The sum and the product have the 16 bits and the rules of the [division by W](#division-by-w). `documented` [24]
+- The level is the value * 256 without the fraction, from 0 to 255. The GE calculates it for each vertex. Between the vertices, it changes in the same way as a color, and it has no fraction. `documented` [24]
+- An infinite value, or one that is not a number, gives 0 with a negative sign and 255 with a positive sign. `documented` [5]
 - The color of the pixel is (color * level + fog color * (255 - level) + 255) / 256, without the fraction. Alpha does not change.
 - The GE adds the fog after the texture and the second color, and before the color test.
 
@@ -776,3 +778,5 @@ That programs do not do this is a `guess`. Firmware 1.50 gives the same pictures
 21. PPSSPP, the changes for the [lines of a power](https://github.com/hrydgard/ppsspp/commit/d7a96875fb6413131c436aaf9bea2768b89b02eb) of 2026-09-30, and for the [bits of its product](https://github.com/hrydgard/ppsspp/commit/e0737c0ac2b64b2f300a243f89e621b78501b6f3) of 2026-10-01
 22. PPSSPP, the changes for the strengths of [diffuse light](https://github.com/hrydgard/ppsspp/commit/eb5fad4e1050c4004d82d430fad6e45f0a5e62ac) of 2026-09-30, and of [spot lights](https://github.com/hrydgard/ppsspp/commit/c6d345f2fd88dbd44ad1ca8b949662a602206d96) of 2026-10-01
 23. PPSSPP, the change for the [double second color](https://github.com/hrydgard/ppsspp/commit/85d788db065adbee2500ee554a69af7a85a6b5ad) of 2026-10-01
+24. PPSSPP, the changes for the [fog value](https://github.com/hrydgard/ppsspp/commit/bc8a1370e3730f1f92c847c98990986e70184336) of 2026-10-01, and for the [level of a vertex](https://github.com/hrydgard/ppsspp/commit/c35f7527a3413be8c9e1913c73546b6cdcb0850f) of 2026-09-30
+25. PPSSPP, the change for the [colors and the fog of a new vertex](https://github.com/hrydgard/ppsspp/commit/61c74786792c92db57e977e8b828fcf9ab0935c2) of 2026-10-01

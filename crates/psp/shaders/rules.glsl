@@ -15,6 +15,8 @@ layout(set = 3, binding = 1) uniform Rules {
     int source_factor;
     ivec3 fixed_destination;
     int destination_factor;
+    ivec3 fog_color;
+    bool has_fog;
     int blend_operation;
     int logic_operation;
     int stencil_operation;

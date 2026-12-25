@@ -4,8 +4,8 @@
 //! which has its own tests. See docs/testing.md#calculations-on-the-gpu
 
 use crate::{
-    bench::{Bench, SIDE, TARGET, TRIANGLES, scissor_end},
-    geometry::{ClipVertex, Vertex, add_second_color, clip, to_screen},
+    bench::{Bench, SIDE, SMOOTH, TARGET, TRIANGLES, scissor_end},
+    geometry::{ClipVertex, Vertex, add_fog, add_second_color, clip, to_screen},
 };
 use psp_core::{address::PhysAddr, graphics_engine::state::State};
 use sdl3::gpu::Device;
@@ -128,29 +128,34 @@ pub fn draw(bench: &mut Bench, commands: &[u32], vertices: &[Vertex], command: u
     bench.run(&draw).unwrap();
 }
 
-/// Draws the triangles of the reference with the same state. Through mode has no second color, so
-/// the CPU adds it to each pixel.
+/// Draws the triangles of the reference with the same state. Through mode has no second color and no
+/// fog, so the CPU adds them to each pixel.
 pub fn draw_reference(
     device: &Device,
     commands: &[u32],
     triangles: impl Fn(&State) -> Vec<[ClipVertex; 3]>,
 ) -> Bench {
     let mut bench = draw_layer(device, commands, &[], &triangles, |vertex| vertex.color);
-    if !bench.state().has_separate_specular() {
+    if !bench.state().has_separate_specular() && bench.state().fog().is_none() {
         return bench;
     }
     let second = draw_layer(device, commands, &NO_TEXTURE, &triangles, |vertex| {
         let [red, green, blue] = vertex.second_color;
         [red, green, blue, 0.0]
     });
-    let mask = draw_layer(device, commands, &NO_TEXTURE, &triangles, |_| [255.0; 4]);
+    // Green and blue show that the pixel is in a triangle.
+    let smooth = [NO_TEXTURE[0], SMOOTH];
+    let fog = draw_layer(device, commands, &smooth, &triangles, |vertex| {
+        [vertex.fog, 255.0, 255.0, 0.0]
+    });
     for at in 0..SIDE * SIDE {
-        let [color, second, mask] = [&bench, &second, &mask].map(|b| b.pixel(at % SIDE, at / SIDE));
-        if mask & 0xFF_FFFF != 0xFF_FFFF {
+        let layers = [&bench, &second, &fog].map(|layer| layer.pixel(at % SIDE, at / SIDE));
+        let [color, second, [level, 255, 255, _]] = layers.map(u32::to_le_bytes) else {
             continue;
-        }
-        let [[red, green, blue, alpha], [second @ .., _]] = [color, second].map(u32::to_le_bytes);
-        let [red, green, blue] = add_second_color([red, green, blue], second, bench.state());
+        };
+        let ([color @ .., alpha], [second @ .., _]) = (color, second);
+        let color = add_second_color(color, second, bench.state());
+        let [red, green, blue] = add_fog(color, level, bench.state());
         let color = u32::from_le_bytes([red, green, blue, alpha]);
         bench.store(TARGET + at * 4, &[color]);
     }

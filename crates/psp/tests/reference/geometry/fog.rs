@@ -1,18 +1,31 @@
 //! See docs/hardware/graphics-engine.md#fog
 
+use super::{
+    matrix,
+    number::{add, multiply},
+};
 use psp_core::graphics_engine::state::State;
 
-/// The value of a vertex. 1 is no fog.
-pub fn vertex_fog(view_depth: f32, state: &State) -> f32 {
-    state
-        .fog()
-        .map_or(1.0, |fog| (view_depth + fog.end) * fog.slope)
+/// Without fog, a color keeps its value.
+const NO_FOG: u8 = 255;
+
+/// The level of a vertex in model coordinates.
+pub fn vertex_level(position: [f32; 3], state: &State) -> u8 {
+    state.fog().map_or(NO_FOG, |fog| {
+        let depth = matrix::view_depth(position, state);
+        fog_level(multiply(add(depth, fog.end), fog.slope))
+    })
 }
 
-/// The level of a pixel. 255 is no fog.
-pub fn fog_level(fog: f32) -> u8 {
-    // This cast ignores the fraction, and it limits the result to 0 to 255.
-    (fog * 256.0) as u8
+/// The first 8 bits after the point. A value that is not a number has the level of its sign.
+pub fn fog_level(value: f32) -> u8 {
+    if value.is_sign_negative() {
+        0
+    } else if value < 1.0 {
+        (value * 256.0) as u8
+    } else {
+        255
+    }
 }
 
 pub fn add_fog(color: [u8; 3], level: u8, state: &State) -> [u8; 3] {

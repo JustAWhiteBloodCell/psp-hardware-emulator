@@ -38,7 +38,7 @@ pub struct ClipVertex {
     pub second_color: [f32; 3],
     /// S, T and Q. The coordinates of a pixel are S / Q and T / Q.
     pub texture: [f32; 3],
-    /// 1 is no fog. It can be outside 0 to 1.
+    /// The level of the fog. 255 is no fog.
     pub fog: f32,
 }
 
@@ -49,7 +49,6 @@ pub fn transform(vertex: &Vertex, state: &State) -> ClipVertex {
 /// For the vertices of a surface. The bones changed its control points.
 pub fn transform_after_bones(vertex: &Vertex, state: &State) -> ClipVertex {
     let world = vector::move_point(&state.world_matrix(), vertex.position);
-    let view = vector::move_point(&state.view_matrix(), world);
     let normal = vector::turn(&state.world_matrix(), model_normal(vertex, state));
     let surface = light::Surface {
         position: world,
@@ -65,7 +64,7 @@ pub fn transform_after_bones(vertex: &Vertex, state: &State) -> ClipVertex {
         color,
         second_color,
         texture: texture::coordinates(vertex, &surface, state),
-        fog: fog::vertex_fog(view[2], state),
+        fog: fog::vertex_level(vertex.position, state).into(),
     }
 }
 

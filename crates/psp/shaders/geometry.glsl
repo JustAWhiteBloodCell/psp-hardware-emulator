@@ -24,4 +24,6 @@ struct ClipVertex {
     vec4 texture_position;
     // 0 to 255.
     vec3 second_color;
+    // 0 to 255, and 255 is no fog.
+    float fog;
 };

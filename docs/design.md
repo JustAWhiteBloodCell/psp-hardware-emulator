@@ -98,7 +98,7 @@ The VME, sound and video do not exist. The nine DMA transfers at the start of th
 
 The renderer is in `crates/psp/src/renderer`. It implements the trait [`Renderer`](hardware/graphics-engine.md#renderer). It is not complete. The program gives it to the machine at the start. If the host has no GPU that SDL can use, the program shows a warning, and the first draw stops the machine.
 
-It draws all primitives in through mode, with colors and textures. With the transformation, it draws triangles, strips, fans and curved surfaces, with light, but without fog and bones. Culling, the scissor area, the write mask, the pixel tests, blending, the logic operations and clear mode operate. All other states are a fault. Examples are smaller texture levels, dithering and smooth edges.
+It draws all primitives in through mode, with colors and textures. With the transformation, it draws triangles, strips, fans and curved surfaces, with light and fog, but without bones. Culling, the scissor area, the write mask, the pixel tests, blending, the logic operations and clear mode operate. All other states are a fault. Examples are smaller texture levels, dithering and smooth edges.
 
 - `target.rs` reads a color buffer from the memory into an image, and writes it back. The image has 8 bits for each color. A pixel that no draw changed gets its exact bits back. A drawn pixel loses the low bits that its format does not have.
 - The image has the width of the stride, because a line of the buffer has this length in the memory. Its height comes from the drawing area. The renderer reads and writes the last line only to the end of this area, because the buffer can end there.
@@ -119,7 +119,7 @@ The end of each list waits for the GPU, and each draw reads its texture again. T
 Compute shaders on the GPU calculate the positions. The GE removes a full triangle if one corner is outside the screen, and a usual vertex shader sees only one corner.
 
 1. `surface.comp` calculates the vertices of a curved surface and their normals from its control points. `curve.rs` gives it the locations along U and V. The shader mixes the points with integers, as the GE does.
-2. `transform.comp` calculates the clip coordinates, the colors and the texture coordinates of each vertex. `light.glsl` has the light, and `light.rs` gives it the lights that are on. An environment texture uses the normal and the directions to two lights.
+2. `transform.comp` calculates the clip coordinates, the colors, the fog and the texture coordinates of each vertex. `light.glsl` has the light, and `light.rs` gives it the lights that are on. An environment texture uses the normal and the directions to two lights.
 3. `clip.comp` clips each triangle and calculates the screen coordinates. It writes two triangles for each one. A triangle that does not exist has no area.
 
 The CPU makes only the list of the corners of each triangle. The usual vertex shader and `pixel.frag` then draw the result. W is 1 there, so all values change in a linear way on the screen. The shaders divide the texture coordinates by W, and `pixel.frag` divides S and T by Q.
@@ -142,7 +142,7 @@ A possible later step makes [fast stalls](hardware/graphics-engine.md#fast-stall
 
 ### Pixel shader
 
-`pixel.frag` calculates each pixel with integers, and it includes one file each for the texture, the pixel tests and the blending. After the texture, it adds the second color of the light. As its last step, it drops the low bits that the [format](hardware/graphics-engine.md#blending) does not have, and repeats the high bits. Thus the image always has the colors that the memory would have.
+`pixel.frag` calculates each pixel with integers, and it includes one file each for the texture, the pixel tests and the blending. After the texture, it adds the second color of the light and the fog. As its last step, it drops the low bits that the [format](hardware/graphics-engine.md#blending) does not have, and repeats the high bits. Thus the image always has the colors that the memory would have.
 
 ### Old colors
 

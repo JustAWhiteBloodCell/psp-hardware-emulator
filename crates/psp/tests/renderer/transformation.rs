@@ -16,7 +16,7 @@ use sdl3::gpu::Device;
 const TEXTURE: u32 = 0x0803_0000;
 
 /// Draws the vertices as single triangles, and compares them with the reference.
-fn compare(device: &Device, name: &str, commands: &[u32], vertices: &[Vertex], tolerance: u8) {
+pub fn compare(device: &Device, name: &str, commands: &[u32], vertices: &[Vertex], tolerance: u8) {
     let mut bench = deep_bench(device);
     let count = vertices.len() as u32;
     draw(&mut bench, commands, vertices, TRIANGLES | count);
@@ -30,7 +30,7 @@ fn compare(device: &Device, name: &str, commands: &[u32], vertices: &[Vertex], t
 }
 
 /// All matrices are different from the identity, and W changes with the position.
-fn random_view(random: &mut Random) -> Vec<u32> {
+pub fn random_view(random: &mut Random) -> Vec<u32> {
     let mut near = |first: &[f32], change: f32| -> Vec<f32> {
         let values = first.iter();
         values
@@ -209,7 +209,7 @@ fn a_strip_and_a_fan_have_the_colors_of_through_mode() {
 }
 
 /// A triangle that covers the full buffer.
-fn large_triangle(z: f32) -> [Vertex; 3] {
+pub fn large_triangle(z: f32) -> [Vertex; 3] {
     [[-1.0, -1.0], [3.0, -1.0], [-1.0, 3.0]].map(|[x, y]| Vertex {
         position: [x, y, z],
         texture: [x / 2.0 + 0.5, y / 2.0 + 0.5],
@@ -352,7 +352,6 @@ fn a_part_that_we_do_not_know_is_a_fault() {
         |device| {
             let texture = [0x1E00_0001, 0xA000_0000, 0xA804_0010, 0xC300_0003];
             let cases = [
-                (vec![0x1F00_0001], TRIANGLES, "fog"),
                 (vec![VERTEX_TYPE | 3 << 9], TRIANGLES, "bones"),
                 (
                     [&texture[..], &[0xC000_0001]].concat(),

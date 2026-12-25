@@ -28,6 +28,8 @@ pub struct Rules {
     source_factor: i32,
     fixed_destination: [i32; 3],
     destination_factor: i32,
+    fog_color: [i32; 3],
+    has_fog: i32,
     blend_operation: i32,
     logic_operation: i32,
     stencil_operation: i32,
@@ -55,6 +57,9 @@ impl Rules {
             blend.fixed_destination = 0;
         }
         let (lowest_depth, highest_depth) = depth_range(state);
+        let fog = state
+            .fog()
+            .filter(|_| !is_clear && !state.vertex_type().is_through);
         let logic = state.logic_operation().filter(|_| !is_clear);
         Self {
             bits: bits(state.color_buffer().format),
@@ -67,6 +72,8 @@ impl Rules {
             source_factor: blend.source as i32,
             fixed_destination: color(blend.fixed_destination),
             destination_factor: blend.destination as i32,
+            fog_color: color(fog.map_or(0, |fog| fog.color)),
+            has_fog: fog.is_some().into(),
             blend_operation: blend.operation as i32,
             logic_operation: logic.unwrap_or(COPY) as i32,
             stencil_operation: stencil_operation as i32,

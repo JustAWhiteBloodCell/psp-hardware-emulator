@@ -50,7 +50,6 @@ pub fn examine_transformation(draw: &Draw<'_>, state: &State) -> Result<(), Faul
             "the lines or points of a surface",
         ),
         (is_surface && patch.is_culled, "the culling of a surface"),
-        (state.fog().is_some(), "fog"),
         (state.vertex_type().weight != 0, "bones"),
         (has_texture && mapping == 1, "a texture matrix"),
     ];

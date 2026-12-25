@@ -19,7 +19,8 @@ ivec4 drop_fractions(vec4 color) {
 
 layout(location = 0) in vec4 in_color;
 layout(location = 1) in vec3 in_texture;
-layout(location = 2) in vec3 in_second_color;
+// The second color and the fog.
+layout(location = 2) in vec4 in_effects;
 
 layout(location = 0) out vec4 out_color;
 
@@ -41,9 +42,13 @@ ivec4 round_to_format(ivec4 color) {
     return result & 255;
 }
 
-ivec3 add_second_color(ivec3 color) {
-    ivec3 second = drop_fractions(vec4(in_second_color, 0.0)).rgb;
+ivec3 add_second_color(ivec3 color, ivec3 second) {
     return min(color + second * second_color_scale, 255);
+}
+
+// The level 255 is no fog.
+ivec3 add_fog(ivec3 color, int level) {
+    return has_fog ? (color * level + fog_color * (255 - level) + 255) / 256 : color;
 }
 
 bool is_in_depth_range() {
@@ -56,7 +61,8 @@ void main() {
         discard;
     }
     ivec4 color = apply_texture(drop_fractions(in_color), to_texels(in_texture));
-    color.rgb = add_second_color(color.rgb);
+    ivec4 effects = drop_fractions(in_effects);
+    color.rgb = add_fog(add_second_color(color.rgb, effects.rgb), effects.a);
     if (!passes_alpha_test(color.a) || !passes_color_test(color.rgb)) {
         discard;
     }
