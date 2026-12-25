@@ -25,6 +25,7 @@ pub mod opcode {
     pub const BGTZL: u32 = 0x17;
     pub const VFPU0: u32 = 0x18;
     pub const VFPU1: u32 = 0x19;
+    pub const MFVME: u32 = 0x1A;
     pub const VFPU3: u32 = 0x1B;
     pub const SPECIAL2: u32 = 0x1C;
     pub const SPECIAL3: u32 = 0x1F;
@@ -39,6 +40,7 @@ pub mod opcode {
     pub const SH: u32 = 0x29;
     pub const SWL: u32 = 0x2A;
     pub const SW: u32 = 0x2B;
+    pub const MTVME: u32 = 0x2C;
     pub const SWR: u32 = 0x2E;
     pub const CACHE: u32 = 0x2F;
     pub const LL: u32 = 0x30;

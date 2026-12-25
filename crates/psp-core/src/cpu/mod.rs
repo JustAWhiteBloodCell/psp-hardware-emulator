@@ -17,6 +17,7 @@ mod special;
 mod stop;
 mod system;
 mod vector;
+mod video;
 
 pub use instruction::Instruction;
 pub use stop::{Exception, Stop, StopCause};
@@ -171,6 +172,7 @@ impl Cpu {
             opcode::COP0 => self.system(instruction),
             opcode::SPECIAL2 => self.special2(instruction),
             opcode::SPECIAL3 => self.special3(instruction),
+            opcode::MFVME | opcode::MTVME => self.video(instruction),
             opcode::LB..=opcode::SWR | opcode::LL | opcode::SC => {
                 self.access_data(instruction, bus)
             }

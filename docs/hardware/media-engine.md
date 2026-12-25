@@ -68,6 +68,23 @@ The base address is `0x040FF000`. The program uses it through `0x440FF000`, with
 
 The end of a transfer sets bit 5 of `0x1C300004`. The program reads this bit in a loop.
 
+### Video registers
+
+Two instructions of the Media Engine use the registers of a video unit. The main CPU does not have them.
+
+| Instruction | Bits | Function | Label |
+|---|---|---|---|
+| `mtvme` | `0xB0E00000`, with the register in bits 16 to 20 and the number in bits 0 to 15 | Write a CPU register to a video register | `documented` [3] |
+| `mfvme` | `0x68E00000`, with the same fields | Read a video register | `documented` [3] |
+
+A different source reads the fields differently: bits 16 to 20 select a bank, and are not a CPU register. `documented` [4] The program of 1.50 puts 1 or 0 into register 2 immediately before `mtvme` with register 2. Thus we use the first source, but the two do not agree. A test on a console must give the answer.
+
+The program of 1.50 uses 244 numbers, from 0 to `0x585`. `inferred` No source gives their functions.
+
+- Number 0 is a reset. The program writes 1, waits, and writes 0. Between the two writes, it switches bit 7 of `0x1C100050` on and off, and sets and clears bit 1 of `0x1C100054`. `inferred`
+- Command 9 uses only number 0. Command 2 uses all 244 numbers. No other command uses the unit through direct calls. We did not follow calls through a register. `inferred`
+- The unit probably decodes video. `documented` [5], but that source also only thinks so.
+
 ## Behavior
 
 ### Start
@@ -125,6 +142,7 @@ The module is `crates/psp-core/src/media_engine/`.
 - The [DMA of the VME](#dma-of-the-vme) accepts only the values from the start of the program. All other values are a fault. The address in the local RAM can be different, because each version of the program can have a different one.
 - A transfer ends immediately, and it copies nothing. The bits 9, 11 and 12 of the control register stay 0, and interrupt 5 stays active. This is a `guess`. Each transfer gives a warning, and the program `psp` shows it at the end of the run.
 - The graphics memory is a fault, because we do not know if the Media Engine can use it.
+- The video unit does no work. `mtvme` accepts only 0 and 1 for number 0, with no effect. All other numbers, and each `mfvme`, are a fault.
 - All other addresses go to the devices of the main CPU.
 - A fault of the Media Engine stops the machine.
 
@@ -144,9 +162,13 @@ The state -4 needs only the first answer. The answer for the DMA is necessary fo
 - **What does the DMA of the VME do?** Do a transfer on a console, and compare the local RAM before and after it.
 - **Does the Media Engine see the graphics memory or other devices?** Read `0x04000000` on a console from the Media Engine.
 - **What is the speed of the two CPUs?** Read the Count register of each CPU at the same time.
-- **Which instructions control the VME?** Our run used none. The functions for sound and video use them.
+- **What do the video registers do?** Read them on a console before and after command 2, with a known video.
+- **Do bits 16 to 20 of `mtvme` select a CPU register or a bank?** Write two different values from two CPU registers to one number on a console, and read them.
 
 ## Sources
 
 1. `mebooter.prx` and `me_wrapper.prx` of 1.50. See [kernel-start-1.50.md](kernel-start-1.50.md)
 2. [PSPTEK](https://uofw.github.io/upspd/docs/hardware/PSPTEK.htm), memory map, "PSP VirtualMobileEngine Controller" and "System Config"
+3. ghidra-allegrex, [issue 56](https://github.com/kotcrab/ghidra-allegrex/issues/56)
+4. psp-media-engine-cracking-the-unknown, [`mt-mf-vme.md`](https://github.com/mcidclan/psp-media-engine-cracking-the-unknown/blob/main/mt-mf-vme.md). The author measured on a PSP Slim and calls the result a work in progress
+5. uOFW wiki, [ME](https://github.com/uofw/upspd/wiki/ME)
