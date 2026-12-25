@@ -74,7 +74,18 @@ Each queue has 8 words. This is `inferred` from [5], which reads a maximum of 8 
 | 3 and more | The data |
 | Last | The checksum |
 
-The two formats are `documented` [1] [3]. The bits of the status byte are `documented` [3].
+The two formats are `documented` [1] [3]. The bits of the status byte are `documented` [3]. These are the bits for the PSP-1000:
+
+| Bit | Function |
+|---|---|
+| 0 | The power adapter gives power |
+| 1 | The WLAN has power |
+| 2 | The headphone remote has power |
+| 3 | The alarm rings |
+| 4 | The user holds the power switch |
+| 5 | The battery is low |
+
+`syscon.prx` 1.50 compares this byte with the byte of the answer before it, and tells `power.prx` about a change of bit 4. The menu then goes to sleep after a short press. `inferred` from `syscon.prx` and from our run
 
 ### Result codes
 
@@ -213,7 +224,7 @@ The modules are in `crates/psp-core/src/syscon/`.
 
 - Syscon answers immediately. On a console, it needs time. This is a `guess` that no program needs the delay.
 - Pin 4 becomes high with the answer, and low when pin 3 becomes low. This is `inferred` from the edge mode that [5] selects. The time of the low edge is a `guess`.
-- The status byte is always 0. This is a `guess`.
+- Bit 4 of the status byte shows the power switch. The other bits are always 0. This is a `guess`.
 - The start reason is 0, a cold start. This is a `guess`.
 - The power status is 0: no optional part has power. This is a `guess`.
 - The program gives the buttons to the machine. The switches of bits 13 and 14 are off, and there is no remote and no disc. Bit 21 is 1 while the machine has a Memory Stick.

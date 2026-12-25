@@ -192,6 +192,26 @@ fn a_released_button_is_not_pressed() {
     assert_eq!(machine.exchange(&[0x07, 2]), none);
 }
 
+/// The bit is in the status byte, which is the first byte of each answer.
+#[test]
+fn each_answer_shows_the_power_switch() {
+    let mut machine = Machine::new();
+    let pressed = [Button::Power].into_iter().collect();
+    machine.1.borrow_mut().set_buttons(pressed);
+    for command in [&[0x07, 2][..], &[0x25, 10, 0, 0, 0, 0, 0, 0, 0, 0]] {
+        let received = machine.exchange(command);
+        assert_eq!(received[0], 0x10, "{command:x?}");
+        let sum = received[..received[1].into()]
+            .iter()
+            .fold(0u8, |sum, byte| sum.wrapping_add(*byte));
+        assert_eq!(received[usize::from(received[1])], !sum, "the checksum");
+    }
+    let buttons = machine.exchange(&[0x07, 2]);
+    assert_eq!(buttons[3..7], [0xFF, 0x7F, 0x0F, 0x02], "no other button");
+    machine.1.borrow_mut().set_buttons(Buttons::default());
+    assert_eq!(machine.exchange(&[0x07, 2])[0], 0);
+}
+
 /// The buttons come first, and then the horizontal and the vertical position.
 #[test]
 fn syscon_gives_the_buttons_with_the_stick() {

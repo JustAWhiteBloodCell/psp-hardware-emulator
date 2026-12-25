@@ -5,7 +5,7 @@ use std::{num::NonZeroU64, ops::RangeInclusive};
 
 type Result<T> = std::result::Result<T, String>;
 
-const NAMES: [(&str, Button); 17] = [
+const NAMES: [(&str, Button); 18] = [
     ("up", Button::Up),
     ("right", Button::Right),
     ("down", Button::Down),
@@ -23,6 +23,7 @@ const NAMES: [(&str, Button); 17] = [
     ("volume-down", Button::VolumeDown),
     ("display", Button::Display),
     ("sound", Button::Sound),
+    ("power", Button::Power),
 ];
 
 /// Each button with its frames. The first frame of a run has the number 1.

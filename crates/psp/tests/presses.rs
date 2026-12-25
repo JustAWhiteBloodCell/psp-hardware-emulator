@@ -24,6 +24,14 @@ fn different_presses_and_the_window_can_use_the_same_frame() {
 }
 
 #[test]
+fn the_power_switch_is_a_button() {
+    let mut presses = Presses::default();
+    presses.add("power", "1", "1").unwrap();
+    let pressed = presses.join(1, Buttons::default());
+    assert_eq!(pressed, buttons([Button::Power]));
+}
+
+#[test]
 fn an_error_names_the_value_that_is_not_correct() {
     let mut presses = Presses::default();
     let cases = [

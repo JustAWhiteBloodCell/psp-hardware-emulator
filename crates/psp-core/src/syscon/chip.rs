@@ -2,7 +2,7 @@
 
 use super::clock::Clock;
 use crate::{
-    buttons::{Buttons, Stick},
+    buttons::{Button, Buttons, Stick},
     fault::Fault,
     memory_stick::MemoryStick,
     saved_state::{Section, StateError, Value},
@@ -43,9 +43,11 @@ const WATCHDOG_ON: u8 = 1 << 7;
 
 const HEADER_SIZE: usize = 2;
 const ANSWER_HEADER_SIZE: u8 = 3;
-const NO_STATUS: u8 = 0;
 const SUCCESS: u8 = 0x82;
 const PADDING: u8 = 0xFF;
+
+/// This bit of the status byte is 1 while the user holds the power switch.
+const POWER_SWITCH_ON: u8 = 1 << 4;
 
 /// A pressed button is 0.
 const NO_BUTTONS: u32 = 0x020F_7FFF;
@@ -74,6 +76,15 @@ impl Connections {
             0
         };
         (NO_BUTTONS & !self.buttons.bits() | memory_stick).to_le_bytes()
+    }
+
+    /// The first byte of each answer.
+    fn status(&self) -> u8 {
+        if self.buttons.has(Button::Power) {
+            POWER_SWITCH_ON
+        } else {
+            0
+        }
     }
 
     /// Changes a part that we emulate. `execute` already refused the unknown commands.
@@ -108,7 +119,7 @@ impl Syscon {
         let (command, data) = parse(request)?;
         let answer = self.execute(command, data, connections)?;
         connections.switch(command, data);
-        Ok(pack(&answer))
+        Ok(pack(connections.status(), &answer))
     }
 
     fn execute(
@@ -254,9 +265,9 @@ fn parse(request: &[u8]) -> Result<(u8, &[u8]), Fault> {
     }
 }
 
-fn pack(data: &[u8]) -> Vec<u8> {
+fn pack(status: u8, data: &[u8]) -> Vec<u8> {
     let length = ANSWER_HEADER_SIZE + data.len() as u8;
-    let mut answer = vec![NO_STATUS, length, SUCCESS];
+    let mut answer = vec![status, length, SUCCESS];
     answer.extend(data);
     answer.push(checksum(&answer));
     if answer.len() % 2 == 1 {

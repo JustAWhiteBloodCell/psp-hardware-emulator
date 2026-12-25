@@ -22,6 +22,8 @@ pub enum Button {
     VolumeDown = 17,
     Display = 18,
     Sound = 19,
+    /// The answer of syscon has this one in a different byte. See docs/hardware/syscon.md#answer
+    Power = 31,
 }
 
 /// The buttons that are pressed at the same time.
@@ -32,6 +34,10 @@ impl Buttons {
     #[must_use]
     pub fn with(self, button: Button) -> Self {
         Self(self.0 | 1 << button as u32)
+    }
+
+    pub(crate) fn has(self, button: Button) -> bool {
+        self.0 & 1 << button as u32 != 0
     }
 
     /// One bit for each pressed button.
