@@ -94,12 +94,12 @@ impl MediaEngine {
     ) -> Result<(), Fault> {
         if direction == Direction::WordsIn {
             let bytes = self.memory(local, shared)?.read(local)?;
-            let mut memory = self.vme_memory.borrow_mut();
+            let mut memory = self.vme.memory.borrow_mut();
             return memory
                 .set_word(word, u32::from_le_bytes(bytes))
                 .ok_or(absent(word));
         }
-        let value = self.vme_memory.borrow().word(word).ok_or(absent(word))?;
+        let value = self.vme.memory.borrow().word(word).ok_or(absent(word))?;
         let memory = self.memory(local, shared)?;
         if direction == Direction::HalvesOut {
             memory.write(local, (value as u16).to_le_bytes())

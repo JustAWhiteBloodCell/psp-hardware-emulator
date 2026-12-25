@@ -25,7 +25,7 @@ pub(super) enum Transfer {
 impl MediaEngine {
     /// Does the transfer that the last instruction started.
     pub(super) fn run_vme_dma(&mut self, shared: &mut Memory) -> Result<(), Fault> {
-        let transfer = self.vme_dma.borrow_mut().take_transfer()?;
+        let transfer = self.vme.dma.borrow_mut().take_transfer()?;
         let Some(transfer) = transfer else {
             return Ok(());
         };
@@ -37,14 +37,14 @@ impl MediaEngine {
                 buffers,
                 value,
             } => fill_buffers(
-                &mut self.vme_memory.borrow_mut(),
+                &mut self.vme.memory.borrow_mut(),
                 (start, count),
                 buffers,
                 value,
             )?,
             Transfer::Copy(copy) => self.copy_vme(&copy, shared)?,
         }
-        self.vme_dma.borrow_mut().complete(&transfer);
+        self.vme.dma.borrow_mut().complete(&transfer);
         // The interrupt line changed without an access.
         self.private.find_next_event();
         Ok(())

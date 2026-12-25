@@ -4,7 +4,9 @@ mod private_devices;
 mod saved_state;
 mod view;
 mod vme;
+mod vme_codes;
 mod vme_copy;
+mod vme_decode;
 mod vme_dma;
 mod vme_memory;
 mod vme_transfer;
@@ -23,8 +25,7 @@ use crate::{
     warning::Warning,
 };
 use std::{cell::RefCell, rc::Rc};
-use vme_dma::VmeDma;
-use vme_memory::VmeMemory;
+use vme::Vme;
 
 /// The interrupt that the main CPU sends.
 const FROM_MAIN_CPU: u32 = 31;
@@ -37,8 +38,7 @@ pub struct MediaEngine {
     private: Bus,
     interrupt_controller: Rc<RefCell<InterruptController>>,
     system_registers: Rc<RefCell<SystemRegisters>>,
-    vme_dma: Rc<RefCell<VmeDma>>,
-    vme_memory: Rc<RefCell<VmeMemory>>,
+    vme: Vme,
     is_in_reset: bool,
     /// The steps that only count, if the main CPU uses no device.
     quiet_steps: u32,
@@ -50,20 +50,14 @@ impl MediaEngine {
     pub fn new(system_registers: Rc<RefCell<SystemRegisters>>) -> Self {
         let interrupt_controller = Rc::default();
         let mut private = Bus::new(Memory::local_ram());
-        let (vme_dma, vme_memory) = Default::default();
-        private_devices::attach(
-            &mut private,
-            &interrupt_controller,
-            &system_registers,
-            (&vme_dma, &vme_memory),
-        );
+        let vme = Vme::default();
+        private_devices::attach(&mut private, &interrupt_controller, &system_registers, &vme);
         Self {
             cpu: Cpu::new(Processor::MediaEngine),
             private,
             interrupt_controller,
             system_registers,
-            vme_dma,
-            vme_memory,
+            vme,
             is_in_reset: false,
             quiet_steps: 0,
             is_running: false,
@@ -198,6 +192,7 @@ impl MediaEngine {
             return Ok(());
         }
         self.run_vme_dma(&mut shared.memory)
+            .and_then(|()| self.run_vme_codes(&mut shared.memory))
             .map_err(|fault| self.cpu.stop(StopCause::Fault(fault)))
     }
 

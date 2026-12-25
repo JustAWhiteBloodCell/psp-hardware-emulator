@@ -1,9 +1,8 @@
 //! See docs/hardware/media-engine.md#private-registers
 
 use super::{
-    vme::VmeControl,
-    vme_dma::VmeDma,
-    vme_memory::{self, VmeMemory},
+    vme::{Vme, VmeControl},
+    vme_codes, vme_memory,
 };
 use crate::{
     address::PhysAddr,
@@ -27,7 +26,7 @@ pub(super) fn attach(
     bus: &mut Bus,
     interrupts: &Rc<RefCell<InterruptController>>,
     registers: &Rc<RefCell<SystemRegisters>>,
-    vme: (&Rc<RefCell<VmeDma>>, &Rc<RefCell<VmeMemory>>),
+    vme: &Vme,
 ) {
     let protection = Box::new(MemoryProtection::new(Processor::MediaEngine));
     bus.attach(PhysAddr(0x1C00_0000), 0x48, protection);
@@ -38,10 +37,12 @@ pub(super) fn attach(
     let frequency = Box::new(Register::new("the clock frequency", 0x01FF_01FF));
     bus.attach(PhysAddr(0x1C20_0000), 4, frequency);
     bus.attach(PhysAddr(0x1C30_0000), 0x30, Box::new(interrupts.clone()));
-    let (dma, memory) = vme;
+    let Vme { memory, dma, codes } = vme;
     let size = vme_memory::SIZE;
     bus.attach(PhysAddr(0x0400_0000), size, Box::new(memory.clone()));
     bus.attach(PhysAddr(0x040F_F000), 0x1000, Box::new(dma.clone()));
+    let size = vme_codes::SIZE;
+    bus.attach(PhysAddr(0x0410_0000), size, Box::new(codes.clone()));
     let control = Box::<VmeControl>::default();
     bus.attach(PhysAddr(0x1CC0_0000), 0x100, control);
 }

@@ -78,7 +78,7 @@ The base address is `0x040FF000`. The program uses it through `0x440FF000`, with
 | `0x28` | W | 0, `0x00010800` | Bits 0 to 15: the step between two words of a row. Bits 16 to 31: the step between two rows |
 | `0x2C` | W | `0x4000` | The value of a fill |
 
-Offset `0x1C` has a value other than 0 only during a fill. Bits 1 to 3 are for the buffers 1 to 3 of the first group, and bits 5 to 7 for the ones of the second group. A fill then writes the same block in each selected buffer. `guess` In all 188 fills of the trial, the block was in buffer 0 of the group that the bits select. Do such a fill on a console, and read all buffers.
+Offset `0x1C` has a value other than 0 only during a fill. Bits 1 to 3 are for the buffers 1 to 3 of the first group, and bits 5 to 7 for the ones of the second group. A fill then writes the same block in each selected buffer. `inferred` for `0x0E` from the [result of the unit for variable lengths](#unit-for-variable-lengths), and `guess` for the other values. In all 188 fills of the trial, the block was in buffer 0 of the group that the bits select. Do such a fill on a console, and read all buffers.
 
 The end of a transfer sets bit 5 of `0x1C300004`. The program reads this bit in a loop.
 
@@ -116,19 +116,38 @@ The program of 1.50 uses 244 numbers, from 0 to `0x585`. `inferred` No source gi
 
 ### Unit for variable lengths
 
-The sound decoder uses a unit at `0x04100000`, through `0x44100000`. All facts are `inferred` from the program of 1.50.
+This unit reads the codes of the sound data, and writes the values into the VME. It has the base address `0x04100000`, and the program uses it through `0x44100000`. The program describes each code table with 20 bytes, and it copies these bytes to the registers.
 
-| Offset | Access | Function |
-|---|---|---|
-| `0x00` | R/W | A write starts the unit. Bit 0 is 1 while it works. Bit 1 is 1 after an error |
-| `0x04` to `0x3C` | W | The number of values, the format of the codes, and the addresses of the data, the tables and the result |
-| `0x20` | R | A new position in the data, after the end without an error. The program reads it from there |
+| Offset | Access | Function | Label |
+|---|---|---|---|
+| `0x00` | R/W | A write starts the unit: `0x000105C1` or `0x000106C1`. For a read, bit 0 is 1 while it works, and bit 1 is 1 after an error. The program then writes the value that it read, without bit 1 | `inferred` |
+| `0x04` | W | The number of values | `inferred` |
+| `0x08` | W | The number of symbols in a group: 1, 2 or 4 | `inferred` from the tables |
+| `0x0C` | W | The number of values in a symbol: 1, 2 or 4 | `inferred` from the tables |
+| `0x10` | W | The bits of a value in the symbol: 1 to 6 | `inferred` from the tables |
+| `0x14` | W | The bits of the longest code: 3 to 12 | `inferred` [7] |
+| `0x18`, `0x2C` | W | Always 0 | Unknown |
+| `0x1C` | W | The address of the data | `inferred` |
+| `0x20` | R/W | The position of the next bit in the data. The unit changes it if there is no error | `inferred` |
+| `0x24` | W | The address of the symbols, with one byte for each value of the longest code | `inferred` [7] |
+| `0x28` | W | The address of the code lengths, with one byte for each symbol | `inferred` [7] |
+| `0x30` | W | The address of the result: `0x44000000`, plus 4 for each value before it | `inferred` |
+| `0x3C` | W | Always `0x2000`, which is the size of a buffer | `inferred` |
 
-A source has names for most of these registers, but many have a question mark. `documented` [6] It also gives offset `0x20` as the position in the data.
+A source has names for most of these registers, but many have a question mark. `documented` [6]
 
-In the [trial](vme.md), a frame started the unit 8 or 22 times, always with the same configuration value.
+**The codes**
 
-The program has no time limit for bit 0. After an error it gives -1, but the decoder of a sound frame continues with the next part. It then uses the memory of the VME at `0x04000000` and `0x04020000`.
+1. A group with more than one symbol starts with one bit. If it is 0, all values of the group are 0, and the group has no symbols. A group with one symbol does not have this bit. `documented` [8]
+2. A code starts at the highest bit of a byte. The unit uses the next bits, as many as the longest code has, as the index of the symbol. Then the length of this symbol tells how many bits the code has. `inferred` [7]
+3. The first value is in the low bits of the symbol. `documented` [8]
+4. With `0x000105C1`, the highest bit of each value is its sign. With `0x000106C1`, a value has no sign, and one more bit follows the symbol for each value that is not 0. If it is 1, the value is negative. The bits have the sequence of the values. `documented` [8]. The tables agree: only the ones for `0x000105C1` have symbols that need a sign
+
+**The result.** Value N is in buffer `N % 4` of the first group, at the word `N / 4`. `inferred`: if a part of the sound has no codes, the program fills the same part of the four buffers with 0, and uses one quarter of the number of values.
+
+All 112 tables of the program agree with this page: each symbol has the correct number of indexes for its length, and each symbol has sufficient bits for its values.
+
+The program has no time limit for bit 0. After an error it gives -1, but the decoder of a sound frame continues with the next part.
 
 ## Behavior
 
@@ -204,7 +223,10 @@ The module is `crates/psp-core/src/media_engine/`.
 - `0x1CC00030`, `0x1CC00040` and `0x1CC00070` accept only the value of the start code. A read of them is a fault.
 - The [DMA of the VME](#dma-of-the-vme) does the fills and the copies `0x40`, `0x50`, `0x58` and `0x5A`. All other commands are a fault, and also each word outside the buffers and lines that overlap.
 - Command `0x1D` does nothing, because we do not have the configurations. It gives a warning, and the program `psp` shows it at the end of the run.
-- The Media Engine does a transfer at the end of the instruction that starts it, because a device cannot see the main RAM. The bits 9, 11 and 12 of the control register stay 0, and interrupt 5 stays active. This is a `guess`.
+- The [unit for variable lengths](#unit-for-variable-lengths) accepts only the values that the tables of the program use. All other values are a fault.
+- A symbol without a length, or with one that is longer than the longest code, gives the error bit and a warning. The position does not change. This is a `guess`, because no table of the program has such a symbol.
+- The unit for variable lengths is ready immediately. This is a `guess`.
+- The Media Engine does the work of these two units at the end of the instruction that starts them, because a device cannot see the main RAM. The bits 9, 11 and 12 of the control register stay 0, and interrupt 5 stays active. This is a `guess`.
 - The buffers of the VME have the first addresses of the graphics memory. The other addresses of the graphics memory are a fault, because we do not know if the Media Engine can use them.
 - The video unit does no work. `mtvme` accepts only 0 and 1 for number 0, with no effect. All other numbers, and each `mfvme`, are a fault.
 - All other addresses go to the devices of the main CPU.
@@ -225,6 +247,7 @@ The state -4 needs only the first answer. The answer for the DMA is necessary fo
 - **Which registers are private?** Start a program on the Media Engine of a console. Write a register on one CPU, and read it on the other one.
 - **What does the DMA of the VME do?** Do each command on a console, and compare the local RAM before and after it.
 - **Does the Media Engine see the graphics memory or other devices?** Read `0x04008000` on a console from the Media Engine.
+- **When does the unit for variable lengths give an error?** Use an invented table on a console that has a symbol with the length 0. Read the error bit and the position.
 - **What is the speed of the two CPUs?** Read the Count register of each CPU at the same time.
 - **What do the video registers do?** Read them on a console before and after command 2, with a known video.
 - **Do bits 16 to 20 of `mtvme` select a CPU register or a bank?** Write two different values from two CPU registers to one number on a console, and read them.
@@ -237,3 +260,5 @@ The state -4 needs only the first answer. The answer for the DMA is necessary fo
 4. psp-media-engine-cracking-the-unknown, [`mt-mf-vme.md`](https://github.com/mcidclan/psp-media-engine-cracking-the-unknown/blob/main/mt-mf-vme.md). The author measured on a PSP Slim and calls the result a work in progress
 5. uOFW wiki, [ME](https://github.com/uofw/upspd/wiki/ME)
 6. psp-media-engine-reload, [`README.md`](https://github.com/mcidclan/psp-media-engine-reload). The license is MIT
+7. The software decoder in the same program (`mebooter.prx` of 1.50, the function at `0x883B7AC4`), which uses the same tables
+8. FFmpeg, [`atrac3plus.c`](https://github.com/FFmpeg/FFmpeg/blob/master/libavcodec/atrac3plus.c), a decoder in software. We used only these facts. It does not describe the hardware
