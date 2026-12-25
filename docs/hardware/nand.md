@@ -271,6 +271,17 @@ A [sleep](../design.md#sleep) or a [power-off](../design.md#power-off) removes t
 - From CPU version `0x00500000`, the driver writes `0x0B060309` to `0x1D101200`. `inferred` from [2], `sceNandInit2`
 - From firmware 3.00, software scrambles the page data of some areas. The controller does not do this. `documented` [2]
 
+### Scramble of the page data
+
+These facts are from `boot2` of 6.61 on the emulated PSP-1000. `inferred` from its code and from a run
+
+- The scramble is also active on the PSP-1000.
+- The driver has one seed for each partition. A mask selects the partitions that have a seed. The calculation of the seed uses the number of the partition and the [fuse ID](sysreg.md). If the seed is 0, the driver does not change the data.
+- In our run, the seed of `flash0` was not 0. The driver read the MBR and the extended boot records with the seed 0, thus as plain data.
+- The driver changes the data when it copies a page from the page buffer. The page number is also an input.
+
+Thus an image of 6.61 needs scrambled pages for `flash0`. `tools/nand_image.py` writes plain pages, which are correct only for older versions. We do not know the first version that needs this for the PSP-1000. 2.50 reads plain pages.
+
 ## What we do not emulate
 
 The module is `crates/psp-core/src/nand`. Its input is a dump of 34,603,008 bytes, where the 16 spare bytes follow the data of each page.
