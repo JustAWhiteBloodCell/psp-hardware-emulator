@@ -11,19 +11,42 @@ use psp_core::{
     fault::Fault,
     interrupt_controller::InterruptController,
     memory::Memory,
-    saved_state::{StateError, StateFile},
+    saved_state::{SectionId, StateError, StateFile},
 };
 
 /// The vertical blank ended, but the program did not clear it. Interrupt 20 is active now.
 #[test]
 fn the_interrupts_stay_active() {
     let mut interrupts = InterruptController::default();
-    write(&mut interrupts, &[(0x08, 1 << 30 | 1 << 20), (0x18, 5)]);
+    write(
+        &mut interrupts,
+        &[(0x08, 1 << 30 | 1 << 20), (0x18, 5), (0x28, 6)],
+    );
     interrupts.set_lines(1 << 30);
     interrupts.set_lines(1 << 20);
     let loaded = load(InterruptController::default(), &save(&mut interrupts)).unwrap();
     assert!(loaded.is_active() && loaded.has_lines(1 << 20));
-    check(0x20, InterruptController::default, interrupts);
+    check(0x30, InterruptController::default, interrupts);
+}
+
+/// Version 1 did not have the third bank, and each access to that bank was a fault.
+#[test]
+fn an_old_state_of_the_interrupts_has_no_third_mask() {
+    let version_1 = SectionId {
+        name: "interrupt controller",
+        version: 1,
+    };
+    let mut file = StateFile::save();
+    file.section(version_1, |section| {
+        section.value(&mut (1u64 << 20))?;
+        section.value(&mut (1u64 << 30))?;
+        section.value(&mut (5u64 << 32 | 1 << 20))
+    })
+    .unwrap();
+    let mut loaded = load(InterruptController::default(), &file.into_bytes().unwrap()).unwrap();
+    assert!(loaded.is_active() && loaded.has_lines(1 << 20));
+    let registers = [0x04, 0x08, 0x18, 0x28].map(|offset| loaded.read(offset).unwrap());
+    assert_eq!(registers, [1 << 20 | 1 << 30, 1 << 20, 5, 0]);
 }
 
 /// A line that is already active does not give its interrupt again.

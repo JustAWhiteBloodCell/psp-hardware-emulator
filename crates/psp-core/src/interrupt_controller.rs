@@ -13,6 +13,16 @@ const FLAGS: u32 = 0x04;
 const MASK: u32 = 0x08;
 const BANK_SIZE: u32 = 0x10;
 
+const STATE: SectionId = SectionId {
+    name: DEVICE,
+    version: 2,
+};
+/// An emulator with this version had no third bank, so the mask of that bank was not in use.
+const OLD_STATE: SectionId = SectionId {
+    version: 1,
+    ..STATE
+};
+
 /// The controller holds these interrupts until the program clears them.
 const HELD: u64 = 1 << 30 | 1 << 31;
 
@@ -134,20 +144,22 @@ impl Device for InterruptController {
     }
 
     fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
-        let id = SectionId {
-            name: DEVICE,
-            version: 2,
-        };
         let Self {
             lines,
             held,
             mask,
             third_mask,
         } = self;
+        let without_third_bank = file.has_version(OLD_STATE);
+        let id = if without_third_bank { OLD_STATE } else { STATE };
         file.section(id, |section| {
             section.value(lines)?;
             section.value(held)?;
             section.value(mask)?;
+            if without_third_bank {
+                *third_mask = 0;
+                return Ok(());
+            }
             section.value(third_mask)
         })
     }
