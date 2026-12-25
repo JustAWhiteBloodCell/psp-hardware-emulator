@@ -112,6 +112,11 @@ class CommandTest(unittest.TestCase):
         self.assertEqual(self.run_tool(out), 0)
         self.assertEqual(out.read_bytes(), tool.make_image(ipl(2)))
 
+    def test_writes_the_image_to_the_folder_of_a_console(self):
+        out = self.root / "consoles/my-psp/nand.bin"
+        self.assertEqual(self.run_tool(out), 0)
+        self.assertEqual(out.read_bytes(), tool.make_image(ipl(2)))
+
     def test_does_not_write_over_a_file(self):
         out = self.root / "nand/old.bin"
         out.parent.mkdir()
@@ -119,8 +124,9 @@ class CommandTest(unittest.TestCase):
         self.assertEqual(self.run_tool(out), 1)
         self.assertEqual(out.read_bytes(), b"old")
 
-    def test_does_not_write_outside_the_nand_folder(self):
-        for out in (self.root / "ipl.bin", self.root / "nand/../ipl.bin", self.dir / "x"):
+    def test_does_not_write_outside_the_folders_for_images(self):
+        for out in (self.root / "ipl.bin", self.root / "consoles/ipl.bin",
+                    self.root / "nand/../ipl.bin", self.dir / "x"):
             with self.subTest(out):
                 self.assertEqual(self.run_tool(out), 1)
                 self.assertFalse(out.exists())

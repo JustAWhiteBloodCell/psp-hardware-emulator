@@ -66,7 +66,7 @@ This image is for the first start of the IPL in the emulator. It has no ID stora
 python3 -I tools/ipl_image.py IPL_BLOCKS firmware/nand/NAME.bin
 ```
 
-`IPL_BLOCKS` is a file with the encrypted blocks of 4 KiB. The tool writes only into `firmware/nand`, and it does not write over a file.
+`IPL_BLOCKS` is a file with the encrypted blocks of 4 KiB. The tool writes only into `firmware/nand` or `firmware/consoles/NAME`, and it does not write over a file.
 
 | Blocks | Contents |
 |---|---|

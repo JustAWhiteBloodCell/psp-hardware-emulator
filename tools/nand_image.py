@@ -178,7 +178,8 @@ def main(argv):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("ipl", type=Path, help="encrypted IPL blocks of 4096 bytes")
     parser.add_argument("flash0", type=Path, help="a folder with the files of flash0")
-    parser.add_argument("out", type=Path, help="a new file in firmware/nand")
+    parser.add_argument("out", type=Path,
+                        help="a new file in firmware/nand or in firmware/consoles/NAME")
     leaf_options = parser.add_mutually_exclusive_group()
     leaf_options.add_argument("--id-storage", type=Path, metavar="FILE",
                               help="leaves 0 to 0x13F from a console, 512 bytes each")

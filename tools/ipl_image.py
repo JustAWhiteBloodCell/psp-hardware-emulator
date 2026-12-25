@@ -79,15 +79,17 @@ def make_image(ipl):
 
 
 def check_output(out):
-    folder = default_root().resolve() / "nand"
-    if out.resolve().parent != folder:
-        raise ImageError(f"the output must be in {folder}")
+    """Git ignores these folders, so nobody commits an image."""
+    root = default_root().resolve()
+    folder = out.resolve().parent
+    if folder != root / "nand" and folder.parent != root / "consoles":
+        raise ImageError(f"the output must be in {root}/nand or in {root}/consoles/NAME")
 
 
 def write_image(image, out):
-    """Write a new file in firmware/nand."""
+    """Write a new file in firmware/nand or in the folder of a console."""
     check_output(out)
-    out.parent.mkdir(exist_ok=True)
+    out.parent.mkdir(parents=True, exist_ok=True)
     with out.open("xb") as file:
         file.write(image)
 
@@ -95,7 +97,8 @@ def write_image(image, out):
 def main(argv):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("ipl", type=Path, help="encrypted IPL blocks of 4096 bytes")
-    parser.add_argument("out", type=Path, help="a new file in firmware/nand")
+    parser.add_argument("out", type=Path,
+                        help="a new file in firmware/nand or in firmware/consoles/NAME")
     args = parser.parse_args(argv)
     try:
         write_image(make_image(args.ipl.read_bytes()), args.out)
