@@ -38,7 +38,7 @@ The main CPU has its scratchpad at `0x00010000`. For the Media Engine, this addr
 | `0x1C100044` | A write of 1 sends interrupt 31 to the other CPU | Yes |
 | `0x1C100048` | Semaphore. The Media Engine uses bit 1. See [sysreg.md](sysreg.md#two-cpus) | Yes |
 | `0x1C100050` | Clocks. The program writes `0x07` and `0x27` | Probably not. See [Private registers](#private-registers) |
-| `0x1C200000` | Clock frequency. The program writes `0x00010002` before it sleeps, and the old value after that | Unknown |
+| `0x1C200000` | Clock frequency. The program writes `0x00010002` before it sleeps, and the old value after that. 2.50 also writes it at the start of an exception | Unknown |
 | `0x1C300000` to `0x1C300008` | [Interrupt controller](interrupts.md) | Probably not |
 | `0x1CC00010` | VME reset. The start code writes 1 and waits until the register does not read 1. `documented` [2]: it reads `0xFFFFFFFF` during the reset, and then 0 | No. `documented` [2] |
 | `0x1CC00030`, `0x1CC00040`, `0x1CC00070` | Unknown. The start code writes 8, 2 and 1 | No. `documented` [2] |
@@ -219,7 +219,7 @@ The module is `crates/psp-core/src/media_engine/`.
 - A reset changes only the CPU. The local RAM and the private registers keep their values. This is a `guess`.
 - After the reset, all registers of this CPU are as after power-on, thus usually 0. This is a `guess`. It is different from the [reset of the main CPU](cpu.md#reset), for which we have evidence.
 - The registers with "Probably not" in the [table](#registers) are private. The main CPU cannot see them.
-- `0x1C200000` is also private, and it is 0 at the start. This is a `guess`. It has two fields, bits 0 to 8 and 16 to 24, because the program compares these fields. The clocks have no effect on the speed.
+- `0x1C200000` is also private, and it is 0 at the start. This is a `guess`. It has two fields, bits 0 to 8 and 16 to 24, because the program compares these fields. The register ignores the other bits: the exception handler of 2.50 writes the value `0xBC200020`, which has `0x20` in the two fields. `inferred` from `meimg.img` of 2.50 at `0x8830214C` The clocks have no effect on the speed.
 - The reset of the VME is complete immediately. This is a `guess`.
 - `0x1CC00030`, `0x1CC00040` and `0x1CC00070` accept only the value of the start code. A read of them is a fault.
 - The [DMA of the VME](#dma-of-the-vme) does the fills, the copies `0x40`, `0x50`, `0x58` and `0x5A`, and the commands in the subsequent points. All other commands are a fault, and also each word outside the buffers and lines that overlap.

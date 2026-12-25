@@ -122,7 +122,9 @@ fn the_clock_frequency_keeps_its_two_fields() {
     let frequency = PhysAddr(0x1C20_0000);
     chip.write(frequency, 0x0001_0002).unwrap();
     assert_eq!(chip.read(frequency), Ok(0x0001_0002));
-    assert!(chip.write(frequency, 1 << 9).is_err());
+    // The exception handler of 2.50 writes this value.
+    chip.write(frequency, 0xBC20_0020).unwrap();
+    assert_eq!(chip.read(frequency), Ok(0x0020_0020));
 }
 
 #[test]
