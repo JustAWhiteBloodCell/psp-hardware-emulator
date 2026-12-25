@@ -7,6 +7,7 @@ tools/test_tools.sh
 tools/shaders.sh check
 python3 -I tools/test_pbp.py
 bootrom/test.sh
+guest/test.sh
 # rustup does not always put cargo on the PATH.
 PATH=$PATH:$HOME/.cargo/bin
 if git ls-files --error-unmatch Cargo.toml >/dev/null 2>&1; then

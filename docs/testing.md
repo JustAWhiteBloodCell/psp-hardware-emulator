@@ -171,6 +171,7 @@ It needs Rust, the SDL3 development files and a Vulkan driver, but no file of th
 | `tools/check.sh` | Runs tier 0. It also runs the Rust checks when the workspace is in git |
 | `tools/shaders.sh build` | Compiles the shaders with `glslc`. Run it after you change a shader or a `.glsl` part, and commit the results |
 | `tools/shaders.sh check` | Finds a compiled shader that does not agree with its source. It does not need `glslc` |
+| `guest/test.sh` | Builds [our own programs for the PSP](guest-programs.md) and examines their form |
 | `python3 -I tools/firmware_suite.py` | Runs the [firmware suite](#tier-3-firmware-suite) |
 | `python3 -I tools/fw_inventory.py` | Lists the files that the suite can use |
 | `python3 -I tools/pbp.py` | Lists, extracts, builds and verifies [PBP packages](formats/pbp.md) |

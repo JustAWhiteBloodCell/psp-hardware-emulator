@@ -1,0 +1,60 @@
+# Our own programs for the PSP
+
+The folder `guest/` has small programs that run on the PSP, and thus on the emulator. We wrote them, so they need no game and no file of a different author. Git has only the source.
+
+## Invented colors
+
+`guest/colors` shows two color ramps and a line of 12 cells. A cell is yellow while you hold its button. The sequence is up, right, down, left, triangle, circle, cross, square, L, R, SELECT and START.
+
+START ends the program. HOME also ends it, through the menu of the firmware.
+
+The program draws with the CPU. It does not use the graphics engine or sound.
+
+## Build
+
+The build needs the [toolchain of pspdev](https://github.com/pspdev/pspdev) in `~/pspdev`. Set `PSPDEV` if it is in a different folder.
+
+```bash
+make -C guest/colors stick
+```
+
+```bash
+python3 -I tools/stick_image.py guest/colors/build/stick firmware/sticks/colors.img
+```
+
+`guest/test.sh` builds the program and examines its form. `tools/check.sh` runs this script. The script tells "SKIPPED" if the toolchain is absent.
+
+## Form for 1.50
+
+A program with no signature needs two folders in `PSP/GAME`:
+
+| File | Contents |
+|---|---|
+| `COLORS%/EBOOT.PBP` | A [PBP package](formats/pbp.md) with the title, and with no program |
+| `COLORS/EBOOT.PBP` | The program as an ELF file, and not a package |
+
+The name of the first folder is the name of the second folder with `%` at its end. `documented` [1], target `kxploit`
+
+We tried the two forms with firmware 1.50 in a temporary copy of the emulator. See [Animation before the start](#animation-before-the-start). These results are `inferred` from the runs:
+
+| Form | Result |
+|---|---|
+| Two folders | The menu shows two entries: "Corrupted Data" for the ELF file, and our title for the package. The entry with our title starts the program |
+| Two folders, but start "Corrupted Data" | The menu tells that the data is corrupted |
+| One folder, with the ELF file in the package | The menu shows our title. After the animation, it shows the error `80020001` |
+
+We think that the menu examines the package, and that a later part of the firmware then opens the path without `%`. This is a `guess`. We did not look for this code.
+
+### Region
+
+`mksfo` writes the value `0x8000` for `REGION`. Without region leaves in the ID storage, the menu refuses the program, because its region code is not correct. With the invented [region table](hardware/umd.md#region-codes) of the firmware suite, the menu accepts it. `inferred` from the runs
+
+## Animation before the start
+
+Before each start, 1.50 plays an animation with sound. The Media Engine must decode it, and the emulator has no decoders. Thus the emulator stops before our program starts. See [Media Engine](hardware/media-engine.md#commands-at-the-start-of-a-disc).
+
+In the temporary copy, the commands `0x2`, `0x20` and `0x27` of the Media Engine gave an error, with no other change. The firmware showed a still logo and then started our program. The program showed its colors and the buttons. START and HOME went back to the menu. The run had no other stop.
+
+## Sources
+
+1. PSPSDK, [`src/base/build.mak`](https://github.com/pspdev/pspsdk/blob/c3da4314d783ac26323e5cdaf8163ac369c2089d/src/base/build.mak)

@@ -161,7 +161,8 @@ When the user starts a disc in the menu of 1.50, the firmware plays an animation
 | 2 | Decodes one H.264 picture. The parameters have the address in the local RAM and the number of bytes | Video registers |
 
 - The sound is first. The emulator stops at command 27, at the unknown register `0x1C` of the DMA of the VME.
-- The copy gave an error for each command 20 and 2, without any work. The firmware then showed a still logo and continued. It returned to the menu, because the disc had no program. Thus the decoders are not necessary to continue, but we did not see the start of a program.
+- The copy gave an error for each command 20 and 2, without any work. The firmware then showed a still logo and continued. It returned to the menu, because the disc had no program. Thus the decoders are not necessary to continue.
+- A different copy gave an error for the commands 2, 20 and 27, and did not send them to the Media Engine. [Our own program](../guest-programs.md) then started from the Memory Stick.
 - If the video unit is never ready, command 2 gives an error with no invented value: 34 pictures of the animation gave -8. The sound has no such simple error. With an error of the unit for variable lengths and a VME that does no work, 3 of 26 frames were "correct", 23 gave `0x80004005`, and then the Media Engine jumped to data.
 - We do not know the registers for one complete picture. With invented answers, command 2 stopped with an error after a small number of registers. It first writes `0x112`, and reads `0x200` in a loop.
 
