@@ -538,8 +538,8 @@ These two draws also use the same address for the color and the depth. The rende
 
 `documented` [5]. These facts are for through mode, where the coordinates are in texels.
 
-- The GE uses 8 bits after the point of a coordinate. The nearest filter ignores them.
-- The linear filter mixes the four texels with the nearest centers. It uses 4 bits for the location between them, and it ignores the fraction of the result.
+- The GE uses 4 bits after the point of a coordinate, and it drops the other bits toward 0. Thus -0.9 / 16 is 0. The nearest filter then ignores the 4 bits. `documented` [32]
+- The linear filter mixes the four texels with the nearest centers. It uses the 4 bits for the location between them, and it ignores the fraction of the result.
 - Level = log2(texels for one pixel) + bias. The GE uses the larger number of texels, from X to X and from Y to Y. The logarithm has 4 bits after the point, and between two powers of 2 it is linear.
 - With a constant level, only the bias counts.
 - If the level is more than 0, the GE uses the filter for a smaller picture. Bit 0 of command `0xC6` selects the linear filter for it.
@@ -815,3 +815,4 @@ That programs do not do this is a `guess`. Firmware 1.50 gives the same pictures
 29. PPSSPP, the change for the [clipping at the near plane](https://github.com/hrydgard/ppsspp/commit/524fac1c32c9c66a94232ded7a0b7e8d11f52ef7) of 2026-09-30
 30. PPSSPP, the change for the [morphing of colors and of weights](https://github.com/hrydgard/ppsspp/commit/23acecbe307b1e33603875b2c833791a4ad8eb2d) of 2026-10-01
 31. PPSSPP, the changes for [turned rectangles](https://github.com/hrydgard/ppsspp/commit/f5bfa778415c3ddd15835051225edcff507796fa) and for [rectangles with a different W at each corner](https://github.com/hrydgard/ppsspp/commit/9bca02467419410469f35f070b2645b526ed0b50) of 2026-10-01
+32. PPSSPP, the change for the [coordinates of a texel](https://github.com/hrydgard/ppsspp/commit/15467e24c4a630b9115f88d05577226cefead952) of 2026-09-30

@@ -294,6 +294,38 @@ pub fn textured(bench: &mut Bench) -> Vec<u32> {
     ]
 }
 
+/// U starts at -2.875 / 16 texel and grows by 1/64 texel for each pixel. Texel -1 is texel 15.
+#[test]
+fn a_texel_coordinate_loses_its_small_bits_toward_0() {
+    software_gpu::run(
+        "transformation::a_texel_coordinate_loses_its_small_bits_toward_0",
+        |device| {
+            for is_linear in [0, 1] {
+                let mut bench = Bench::new(device);
+                let change = [
+                    0xC600_0000 | is_linear << 8 | is_linear,
+                    float(0x48, 1.0 / 64.0),
+                    float(0x49, 0.0),
+                    float(0x4A, -3.0 / 256.0),
+                    float(0x4B, 0.53125),
+                ];
+                let commands = [&identity()[..], &textured(&mut bench), &change].concat();
+                draw(&mut bench, &commands, &large_triangle(0.0), TRIANGLES | 3);
+                bench.assert_pixels(&format!("linear {is_linear}"), |x, _| {
+                    let sixteenths = ((f64::from(x) + 0.5) / 4.0 - 3.0) as i32;
+                    let red = match (is_linear, sixteenths) {
+                        (0, ..0) => 15,
+                        (0, _) => 0,
+                        // The center of texel 0 is at 8 / 16.
+                        (_, at) => 15 * (8 - at) / 16,
+                    };
+                    OLD & 0xFF00_0000 | red as u32 | 8 << 8
+                });
+            }
+        },
+    );
+}
+
 #[test]
 fn texture_coordinates_have_a_scale_and_an_offset() {
     software_gpu::run(

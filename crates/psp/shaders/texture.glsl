@@ -49,14 +49,13 @@ ivec4 read_texel(ivec2 position) {
 }
 
 ivec4 read_nearest(ivec2 position) {
-    return read_texel(position >> 8);
+    return read_texel(position >> 4);
 }
 
-// Uses 4 bits for the location between the centers of the texels.
 ivec4 read_linear(ivec2 position) {
-    ivec2 corner = position - 128;
-    ivec2 part = corner >> 4 & 15;
-    ivec2 texel = corner >> 8;
+    ivec2 corner = position - 8;
+    ivec2 part = corner & 15;
+    ivec2 texel = corner >> 4;
     ivec4 top = read_texel(texel) * (16 - part.x) + read_texel(texel + ivec2(1, 0)) * part.x;
     ivec4 bottom = read_texel(texel + ivec2(0, 1)) * (16 - part.x)
         + read_texel(texel + ivec2(1, 1)) * part.x;
@@ -76,8 +75,8 @@ bool is_picture_smaller(vec2 coordinates) {
 }
 
 ivec4 read_texture(vec2 coordinates) {
-    // The coordinates have 8 bits after the point.
-    ivec2 position = ivec2(coordinates * 256.0);
+    // The coordinates have 4 bits after the point. This conversion goes toward 0.
+    ivec2 position = ivec2(coordinates * 16.0);
     bool linear = is_picture_smaller(coordinates) ? is_linear.x : is_linear.y;
     return linear ? read_linear(position) : read_nearest(position);
 }
