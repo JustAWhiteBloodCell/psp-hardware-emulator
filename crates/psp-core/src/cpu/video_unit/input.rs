@@ -46,6 +46,10 @@ impl Input {
         )
     }
 
+    pub fn window(&self) -> u32 {
+        self.window
+    }
+
     /// 1.50 writes 1, and 2.50 writes 0.
     pub fn set_memory_mode(&mut self, value: u32) -> Result<(), Fault> {
         self.memory_mode = value;
@@ -98,8 +102,20 @@ impl Input {
         self.part = self.used.len() as u32;
     }
 
+    /// The parts since the last picture, without the zeros that are before the next start code.
+    pub fn picture(&self, zeros: u8) -> &[u8] {
+        &self.used[..self.used.len().saturating_sub(zeros.into())]
+    }
+
     pub fn last_part(&self) -> &[u8] {
         self.used.get(self.part as usize..).unwrap_or(&[])
+    }
+
+    /// The zeros belong to the next picture.
+    pub fn remove_picture(&mut self, zeros: u8) {
+        self.used
+            .drain(..self.used.len().saturating_sub(zeros.into()));
+        self.part = 0;
     }
 }
 

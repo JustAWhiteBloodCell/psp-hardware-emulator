@@ -103,6 +103,11 @@ impl BitReader {
         Ok(())
     }
 
+    /// The zeros that can belong to the next start code.
+    pub fn zeros(&self) -> u8 {
+        self.zeros
+    }
+
     fn bit(&mut self, input: &mut Input, bus: &mut impl Access) -> Result<u32, Fault> {
         if self.left == 0 {
             let Some(byte) = self.next_byte(input, bus)? else {

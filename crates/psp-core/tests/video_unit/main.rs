@@ -3,5 +3,8 @@
 mod bit_reader;
 mod decoder;
 mod input;
+mod output;
+mod picture;
+mod player;
 mod slice;
 mod stream;

@@ -3,48 +3,39 @@
 mod address;
 mod bit_reader;
 mod input;
+mod macroblocks;
+mod output;
+mod register;
 mod slice;
 
 use crate::{
     access::Access,
     fault::Fault,
     saved_state::{Section, StateError},
-    video_decoder::SharedDecoder,
+    video_decoder::{DecodeError, Picture, SharedDecoder},
     warning::{Warning, Warnings},
 };
 use bit_reader::BitReader;
 use input::Input;
+use macroblocks::Macroblocks;
+use output::Output;
 
 const DEVICE: &str = "video unit";
 /// Bit 0 is 1 if a part of the unit is ready. Each part does its work immediately.
 const READY: u32 = 1;
-
-mod register {
-    pub const RESET: u32 = 0;
-    pub const WINDOW: u32 = 0x111;
-    pub const MEMORY_MODE: u32 = 0x112;
-    /// A read gives the ready bit.
-    pub const INPUT_ADDRESS: u32 = 0x200;
-    pub const INPUT_BLOCKS: u32 = 0x201;
-    pub const INPUT_MODE: u32 = 0x202;
-    pub const INPUT_START: u32 = 0x203;
-    pub const READER_MODE: u32 = 0x350;
-    pub const READER_COUNT: u32 = 0x360;
-    pub const READER_READY: u32 = 0x361;
-    pub const READER_RESULT: u32 = 0x362;
-    pub const READER_END: u32 = 0x363;
-    pub const FIRST_BYTE_READY: u32 = 0x370;
-    pub const FIRST_BYTE: u32 = 0x371;
-}
 
 pub struct VideoUnit {
     /// The user selected this. No console does it.
     is_never_ready: bool,
     input: Input,
     reader: BitReader,
+    macroblocks: Macroblocks,
+    output: Output,
     warnings: Warnings,
     /// It is outside the console, so it is not in the state.
     decoder: Option<SharedDecoder>,
+    /// Only to use its memory again.
+    picture: Picture,
 }
 
 impl Default for VideoUnit {
@@ -53,8 +44,11 @@ impl Default for VideoUnit {
             is_never_ready: false,
             input: Input::default(),
             reader: BitReader::default(),
+            macroblocks: Macroblocks::default(),
+            output: Output::default(),
             warnings: Warnings::new(DEVICE),
             decoder: None,
+            picture: Picture::default(),
         }
     }
 }
@@ -86,6 +80,12 @@ impl VideoUnit {
             register::READER_END => Ok(self.reader.is_after_end().into()),
             register::FIRST_BYTE_READY => Ok(self.reader.first().is_some().into()),
             register::FIRST_BYTE => Ok(self.reader.first().unwrap_or(0).into()),
+            register::POSITION => Ok(self.macroblocks.position()),
+            register::IS_LAST => Ok(self.macroblocks.is_complete().into()),
+            register::HAS_ERROR => Ok(self.macroblocks.has_error().into()),
+            _ if register::is_ready_bit(number) => Ok(READY),
+            // `start_slice` gives the warning, because the program reads them for each macroblock.
+            _ if register::is_macroblock_value(number) => Ok(0),
             _ => Err(unknown_register(number)),
         }
     }
@@ -110,6 +110,13 @@ impl VideoUnit {
             }
             register::READER_MODE => self.set_reader_mode(value, bus),
             register::READER_COUNT => self.read_bits(value, bus),
+            register::SIZE => self.macroblocks.set_size(value),
+            register::LAYOUT => Macroblocks::set_layout(value),
+            register::NEXT_MACROBLOCK => self.start_macroblock(bus),
+            register::OUTPUT..=register::LAST_OUTPUT => {
+                self.output.set_address(number - register::OUTPUT, value)
+            }
+            _ if register::is_for_hardware(number) => Ok(()),
             _ => Err(unknown_register(number)),
         }
     }
@@ -118,12 +125,23 @@ impl VideoUnit {
         if mode == bit_reader::DECODE_SLICE {
             return self.start_slice(bus);
         }
+        self.check_last_picture()?;
         self.reader.set_mode(mode, &mut self.input, bus)?;
         if mode == bit_reader::FIND_PART && self.reader.first().is_none() {
             self.warnings
                 .add("found no more data for the register", register::READER_MODE);
         }
         Ok(())
+    }
+
+    /// The decoder needs each picture, because later ones can refer to it.
+    fn check_last_picture(&self) -> Result<(), Fault> {
+        if !self.macroblocks.is_started() || self.macroblocks.is_complete() {
+            Ok(())
+        } else {
+            let place = self.macroblocks.position();
+            Err(unsupported("a picture that ends at the macroblock", place))
+        }
     }
 
     fn start_slice(&mut self, bus: &mut impl Access) -> Result<(), Fault> {
@@ -134,7 +152,50 @@ impl VideoUnit {
                 first.into(),
             ));
         }
+        self.warnings.add(
+            "gave 0 for the values of the macroblocks, for a picture with the size",
+            self.macroblocks.size(),
+        );
         slice::finish(&mut self.reader, &mut self.input, bus)
+    }
+
+    /// The complete picture is ready at the last macroblock.
+    fn start_macroblock(&mut self, bus: &mut impl Access) -> Result<(), Fault> {
+        self.macroblocks.start_next()?;
+        if self.macroblocks.is_complete() {
+            self.decode(bus)?;
+        }
+        Ok(())
+    }
+
+    fn decode(&mut self, bus: &mut impl Access) -> Result<(), Fault> {
+        let size = self.macroblocks.size();
+        let Some(decoder) = &self.decoder else {
+            return Err(unsupported("a picture without a decoder", size));
+        };
+        let zeros = self.reader.zeros();
+        let stream = self.input.picture(zeros);
+        let result = decoder.borrow_mut().decode(stream, &mut self.picture);
+        self.input.remove_picture(zeros);
+        match result {
+            Ok(()) => self.write_picture(bus),
+            Err(DecodeError::Data) => {
+                self.macroblocks.set_error();
+                self.warnings
+                    .add("found an error in a picture with the size", size);
+                Ok(())
+            }
+            Err(DecodeError::Unsupported(what)) => Err(unsupported(what, size)),
+        }
+    }
+
+    fn write_picture(&self, bus: &mut impl Access) -> Result<(), Fault> {
+        let size = self.macroblocks.size();
+        let (width, height) = self.macroblocks.pixels();
+        if !self.picture.has_size(width, height) {
+            return Err(unsupported("a decoder with a different size than", size));
+        }
+        self.output.write(&self.picture, self.input.window(), bus)
     }
 
     fn read_bits(&mut self, count: u32, bus: &mut impl Access) -> Result<(), Fault> {
@@ -175,15 +236,20 @@ impl VideoUnit {
         if value > 1 {
             return Err(unsupported("the reset value", value));
         }
+        self.remove_data();
+        Ok(())
+    }
+
+    fn remove_data(&mut self) {
         self.input = Input::default();
         self.reader = BitReader::default();
-        Ok(())
+        self.macroblocks = Macroblocks::default();
+        self.output = Output::default();
     }
 
     /// The state of a program version without a decoder. It had only the warnings.
     pub(crate) fn idle_state(&mut self, section: &mut Section<'_>) -> Result<(), StateError> {
-        self.input = Input::default();
-        self.reader = BitReader::default();
+        self.remove_data();
         section.value(&mut self.warnings)
     }
 
@@ -193,11 +259,16 @@ impl VideoUnit {
             is_never_ready: _,
             input,
             reader,
+            macroblocks,
+            output,
             warnings,
             decoder: _,
+            picture: _,
         } = self;
         section.value(input)?;
         section.value(reader)?;
+        section.value(macroblocks)?;
+        section.value(output)?;
         section.value(warnings)
     }
 }

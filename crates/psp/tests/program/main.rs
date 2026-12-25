@@ -386,7 +386,7 @@ const DECODE_PICTURE: [u32; 11] = [
 fn boot_continues_with_a_video_unit_that_is_never_ready() {
     let mut unknown = DECODE_PICTURE;
     for word in unknown.iter_mut().filter(|word| **word == 0xB0E2_0112) {
-        *word = 0xB0E2_0400; // mtvme v0, 0x400
+        *word = 0xB0E2_0600; // mtvme v0, 0x600
     }
     for (name, program, options, succeeds, text) in [
         (

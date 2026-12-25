@@ -21,7 +21,9 @@ All numbers are hexadecimal.
 | 300 to 32F | [Entropy decoding](#entropy-decoding) | `inferred` |
 | 330 to 33F | [Coefficients](#coefficients) | `inferred` |
 | 350, 360 to 371 | [Bit reader](#bit-reader) | `inferred` |
-| 400 to 41A | Size of the picture, weights, settings of the deblocking filter, and addresses of pictures | `inferred` |
+| 400, 401 | [Size and layout of the picture](#size-and-layout) | `inferred` |
+| 402 to 416 | Weights, settings of the deblocking filter, and addresses of older pictures | `inferred` |
+| 417 to 41A | [Addresses of the new picture](#output) | `inferred` |
 | 430 to 482, 4FF | [Data of one macroblock](#data-of-one-macroblock) for the calculation of the pixels | `inferred` |
 | 500 to 54F | [Motion vectors](#motion-vectors) | `inferred` |
 | 580 to 58F | [Prediction modes](#prediction-modes) in a picture | `inferred` |
@@ -46,6 +48,13 @@ The other errors do not come from a ready bit:
 - 18: register 337 is not 0 after a macroblock.
 - 19: a value in a header is out of its range.
 - 21: the number of macroblocks does not agree with the size of the picture.
+
+### Size and layout
+
+| Number | Contents |
+|---|---|
+| 400 | A write gives the width in macroblocks in bits 0 to 7, and the height in bits 8 to 15. A read gives the ready bit |
+| 401 | Bit 0: one field. Bit 1: the second field. Bit 2: pairs of macroblocks |
 
 ### Input data
 
@@ -175,7 +184,20 @@ A decoded picture is in 8 buffers. `inferred` from `mpegbase.prx` 2.50, which ex
 - Four buffers have 1/4 of the brightness each: 64 bytes for each macroblock.
 - Four buffers have 1/4 of the color each: 32 bytes for each macroblock.
 
-JPCSP also has 4 buffers for the brightness and 4 for the color. In its description, the even and odd lines are in different buffers, and also the left and right 16 pixels of each 32 pixels. The two color values of a pixel pair are adjacent. `documented` [2], but we did not examine this. The [color conversion](display.md#color-conversion) of the main CPU is a different unit.
+The program writes four addresses for each picture, in the [form of the unit](#input-data). Each one is for two buffers. The second buffer is 512 KiB after the first one. `inferred` from the addresses that the driver of 2.50 gives to the color conversion for the same picture
+
+| Number | Contents of the two buffers |
+|---|---|
+| 417 | Brightness of the even lines |
+| 418 | Brightness of the odd lines |
+| 419 | Color of the even lines |
+| 41A | Color of the odd lines |
+
+- The first buffer has the left 16 pixels of each 32 pixels, and the second one has the right 16 pixels.
+- A buffer has columns with a width of 16 bytes. All lines of one column come before the next column.
+- The two color values of a pixel pair are adjacent. The blue value is the first one.
+
+`inferred` from our run: a game on 2.50 shows its video correctly with these rules. JPCSP describes the same division. `documented` [2] The [color conversion](display.md#color-conversion) of the main CPU reads these buffers.
 
 ### Errors
 
@@ -189,12 +211,14 @@ JPCSP also has 4 buffers for the brightness and 4 for the color. In its descript
 - The input data and the bit reader for headers. All parts are ready immediately.
 - A reset removes the data. This is a `guess`.
 - The unit reads each byte of the stream when it needs it. The hardware possibly reads more bytes earlier. This is important only if a program changes the stream at that time.
-- After the headers of the first picture, the program reads number 400. This is a fault, and it stops the machine. All other numbers are also a fault.
+- Pictures, with a [decoder of the host](#decoder-of-the-host). Without one, the first picture stops the machine.
+- The [output](#output) into the 8 buffers.
+- An interlaced picture and an unknown number stop the machine.
 - With the [option](media-engine.md#option-for-the-video-unit), the unit does no work.
 
 ## Decoder of the host
 
-`P` controls the unit one macroblock at a time. But it uses only a small number of the values that it reads, and the bytes of the stream are in the memory. Thus a decoder for complete pictures can do the work. `psp-core` has no decoder, and it only has the interface `VideoDecoder`.
+`P` is the program of the Media Engine. It controls the unit one macroblock at a time. But it uses only a small number of the values that it reads, and the bytes of the stream are in the memory. Thus a decoder for complete pictures can do the work. `psp-core` has no decoder, and it only has the interface `VideoDecoder`.
 
 - The decoder gets the bytes of one picture with all its headers. It gives the brightness and the two colors of this picture immediately.
 - A decoder that gives its pictures later, or in the order of the display, must solve this itself. If it cannot, it tells the unit, and the machine stops.
@@ -209,6 +233,26 @@ When `P` starts the data of a slice, the unit takes all bytes from the end of th
 - **Old data.** The end of an older and larger picture can be behind the slice, in the same data. The unit does not use it. `inferred` from our run of a game on 2.50
 - The limit of 1 MiB for one picture is our own.
 
+The program then starts each macroblock with a write to 33F, and the unit counts these writes. At the last one, the decoder makes the complete picture, and the unit writes it into the 8 buffers.
+
+| Number | The unit gives |
+|---|---|
+| 2 | The position of the last macroblock |
+| 336 | 1 after the last macroblock |
+| 337 | 1 after an error of the decoder. The buffers then do not change |
+
+- The hardware writes each macroblock when it is ready, and the emulator writes all of them at the end. A program that reads the picture earlier sees old pixels.
+- The hardware probably gives an error at the macroblock that has it. The emulator gives it at the last one. `guess`
+- A picture that is not complete stops the machine, because later pictures can refer to it.
+
+### Values that are not real
+
+`P` reads the types, the data for the neighbors, the motion vectors and the prediction modes of each macroblock. A decoder for complete pictures does not give them. The unit gives 0 for 302 to 32F, 332, 333, 33F, 503 to 52F, 582 to 585 and 58F.
+
+- `P` uses these values only as inputs for the unit. `inferred` from its code, and from a run of 643 pictures in which each value was 0
+- The unit ignores the numbers that `P` calculates from them.
+- There is one warning for each picture. A different program that uses the values does not operate correctly.
+
 ## Open questions
 
 - **What is behind the last byte of a slice?** The size of the data is a multiple of 128 bytes, so there can be old bytes with no start code. The decoder gets them as a part of the slice. Compare the size of the stream with the size in 201.
@@ -217,8 +261,9 @@ When `P` starts the data of a slice, the unit takes all bytes from the end of th
 - **What does 112 change?** Decode the same picture with 0 and 1 on a console, and compare the memory.
 - **Are the names of the fields correct?** Read clauses 7 to 9 of the standard [1], and compare them with this page.
 - **What do the registers contain after a macroblock?** Decode a video of our own on a console, and read all numbers after each start.
-- **What are the addresses in 403 to 41A?** Decode two pictures of our own on a console. Change one register, and find the change in the memory.
-- **Which pixels are in each of the 8 buffers?** Decode a picture on a console that has a different color in each line and column.
+- **What are the addresses in 403 to 416?** Decode two pictures of our own on a console. Change one register, and find the change in the memory.
+- **Is the layout of the 8 buffers correct in all details?** Decode a picture on a console that has a different value in each pixel, and compare the memory.
+- **When does the unit write a macroblock?** Read the buffers on a console after each macroblock.
 - **What do the values 0, 1 and 2 of 54F select?** Write each one on a console with the same inputs, and compare the results.
 - **Does each write to 326 and 327 go to the next word?** Write 16 different words on a console, and compare the results with those of 16 equal words.
 - **When does the program give -3?** Read its function after the last macroblock, or give it a video with a missing reference picture on a console.
