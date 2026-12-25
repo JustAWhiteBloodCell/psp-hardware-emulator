@@ -2,6 +2,7 @@
 
 pub mod boot;
 mod graphics;
+mod host;
 pub mod input;
 pub mod iso_file;
 mod kept_file;

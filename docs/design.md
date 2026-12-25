@@ -29,6 +29,7 @@ This page gives the parts of the emulator and the interfaces between them.
 - **Clock of the console.** The owner decided that the clock continues from the last run, and that equal runs stay equal. With `--syscon-state`, a [file](formats/syscon-state.md) keeps the clock and the memory of syscon. `Machine::syscon_state` gives them, and first gives all cycles to the devices. Only the option `--add-closed-time` lets the time of the host change a run.
 - **Screen.** `screen::to_rgb` changes a framebuffer into RGB pixels. The image file and the window use the same function.
 - **Frames.** `boot::run` calls a function after each 3,703,700 steps, which is one picture of the LCD at 222 MHz. The window shows the scanout there, and waits if the host is faster than 59.94 pictures each second. The machine does not know the window, so the result is the same without it. The buttons change only between two frames. The same buttons in the same frames thus give the same result, with or without a window. The frame does not start at the vertical blank.
+- **End of a run.** SDL catches SIGINT and SIGTERM, and changes them into the event that also closes a window. `Host` reads the events after each frame, also without a window. The run then ends as after the last step, with the same files and the same exit code.
 
 ## Events
 

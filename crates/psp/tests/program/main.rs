@@ -1,4 +1,5 @@
 mod saved_states;
+mod signals;
 
 use psp::syscon_state::SysconState;
 use psp_core::syscon::KeptState;

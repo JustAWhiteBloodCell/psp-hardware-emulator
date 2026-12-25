@@ -2,6 +2,7 @@
 
 use crate::{
     boot, graphics,
+    host::Host,
     iso_file::IsoFile,
     nand_changes::NandChanges,
     ppm,
@@ -9,7 +10,6 @@ use crate::{
     series::Series,
     states::{self, States},
     syscon_state::{LastRun, SysconState},
-    window::Window,
 };
 use psp_core::{
     buttons::{Buttons, Stick},
@@ -156,7 +156,7 @@ impl<'a> Request<'a> {
         let (mut machine, first) = states.load(machine)?;
         let steps = first..self.steps;
         states.examine_steps(&steps)?;
-        let mut window = self.has_window.then(Window::open).transpose()?;
+        let mut host = Host::open(self.has_window)?;
         let mut series = self.pictures.map(|(folder, interval)| {
             Series::new(folder.into(), interval).after(first / STEPS_PER_FRAME)
         });
@@ -175,10 +175,7 @@ impl<'a> Request<'a> {
             if let Some(series) = &mut series {
                 series.end_frame(|| Ok(machine.picture()?))?;
             }
-            let (flow, buttons) = match &mut window {
-                Some(window) => show_frame(machine, window)?,
-                None => (ControlFlow::Continue(()), Buttons::default()),
-            };
+            let (flow, buttons) = host.end_frame(machine)?;
             machine.set_buttons(self.presses.join(frame(step), buttons));
             Ok(flow)
         });
@@ -193,7 +190,7 @@ impl<'a> Request<'a> {
         if let Some(series) = &series {
             println!("{series}");
         }
-        if let Some(window) = &mut window {
+        if let Host::Window(window) = &mut host {
             window.hold(machine.picture()?.as_deref())?;
         }
         Ok(code)
@@ -279,13 +276,6 @@ impl<'a> Request<'a> {
 /// The number of the frame after this step. The first frame of the machine has the number 1.
 fn frame(step: u64) -> u64 {
     step / STEPS_PER_FRAME + 1
-}
-
-/// Returns the buttons that the user pressed during this frame.
-fn show_frame(machine: &mut Machine, window: &mut Window) -> Result<(ControlFlow<()>, Buttons)> {
-    let flow = window.show(machine.picture()?.as_deref())?;
-    machine.set_stick(window.stick());
-    Ok((flow, window.take_buttons()))
 }
 
 /// The text helps most after a stop, so show it before the reason.
