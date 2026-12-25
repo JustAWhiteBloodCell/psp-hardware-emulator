@@ -125,7 +125,20 @@ We found no driver that uses the last three commands directly.
 
 For `0x50`, the driver reads the serial data register four times. Each read gives four bytes, with the first byte in bits 0 to 7. `inferred` from [3] For `0x90`, it reads the register one time for each ID byte and uses only the low byte. `inferred` from [2] and [3]
 
-After an erase, the driver sends `0x70`. Bit 0 of the answer must be 0 and bit 7 must be 1. `inferred` from [2], `sceNandEraseBlock`
+### Status of the chip
+
+The command `0x70` gives one byte. The table is `documented` for a similar chip, the K9F5608U0C [6].
+
+| Bit | Function |
+|---|---|
+| 0 | 1 shows an error in the last write or erase |
+| 1 to 5 | 0 |
+| 6 | 1 when the chip is ready, 0 when it is busy |
+| 7 | 1 when writes are possible, 0 when the chip has write protection |
+
+After an erase, `emc_sm.prx` 1.50 and the 1.50 IPL examine two bits. If bit 7 is 0, the error is `0x80230007`. If bit 0 is 1, the error is `0x80230004`. After a reset of the chip, the driver examines only bit 0. They do not examine bit 6. `inferred` from `emc_sm.prx` 1.50 and part 3 of the 1.50 IPL
+
+Bit 7 follows bit 7 of the status register of the controller. `lfatfs.prx` 1.50 has a function for each value. It sets the bit in the controller, sends `0x70`, and compares bit 7 of the answer. If the value is not correct after 6 reads, the function returns the error `0x80270001`. `inferred` from `lfatfs.prx` 1.50 at `0xBAC4` and `0xBB44`
 
 ### Interrupt
 
@@ -267,7 +280,7 @@ The device uses these values, which a console can disprove:
 
 - The chip ID is `0xEC`, `0x75`. It is one of the known IDs for 2048 blocks.
 - `0x1FF00800` gives the ECC from the dump, as uOFW uses it.
-- Command `0x70` always gives `0x80`, which means that there is no error.
+- Command `0x70` gives bit 6 as 1 and bit 0 as 0, because the chip is always ready and has no errors. Bit 7 follows bit 7 of the status register.
 - After power-on, the control register is 0, writes are not permitted and the two interrupts are not enabled. This is a `guess`.
 
 ## Open questions
@@ -293,7 +306,7 @@ The device uses these values, which a console can disprove:
 | Size of the spare buffer | PSPTEK: 16 bytes [1] | Drivers use 12 bytes [2] [3] |
 | `0x1FF00800` after a read | PSPTEK and iplsdk: the calculated ECC [1] [3] | uOFW returns it as spare bytes 0 to 3 [2] |
 | Spare byte 14 | uOFW: reserved [2] | iplsdk: flags of the flash file system [3] |
-| Bit 7 of the chip status | iplsdk: ready [3] | uOFW uses a different error code from an erase failure, so it is possibly write protection [2] |
+| Bit 7 of the chip status | iplsdk: ready [3] | The data sheet of a similar chip: write protection [6]. The different error code of the drivers agrees |
 
 ## Sources
 
@@ -302,6 +315,6 @@ The device uses these values, which a console can disprove:
 3. iplsdk, [`src/emcsm`](https://github.com/DaveeFTW/iplsdk/tree/ca02f07c4e068fff84d3336d63d2db7b220e4bd5/src/emcsm) and [`src/lflash/lflash.c`](https://github.com/DaveeFTW/iplsdk/blob/ca02f07c4e068fff84d3336d63d2db7b220e4bd5/src/lflash/lflash.c)
 4. uOFW, `src/preipl/payload.S`. The author of our boot ROM must not open it.
 5. uOFW, [`src/kd/idstorage/idstorage.c`](https://github.com/uofw/uofw/blob/f7b0623168842f02cddbdbf9437ac0c2380c51c8/src/kd/idstorage/idstorage.c)
-6. Samsung, data sheet of the [K9F5608U0C](https://dtsheet.com/model/2169496), "Program/Erase Characteristics" and "AC Characteristics for Operation"
+6. Samsung, data sheet of the [K9F5608U0C](https://dtsheet.com/model/2169496), "Read Status Register Definition", "Program/Erase Characteristics" and "AC Characteristics for Operation"
 7. [yet another PlayStationPortable Documentation](https://gigawiz.github.io/yapspd/html_chapters_split/chap3.html), "TA-079"
 8. Samsung, data sheet of the [K9F5608U0D](https://dtsheet.com/model/2169535), "AC Characteristics for Operation"

@@ -45,7 +45,9 @@ const COMMAND_READ_STATUS: u32 = 0x70;
 const COMMAND_READ_ID: u32 = 0x90;
 const COMMAND_START_ERASE: u32 = 0xD0;
 const COMMAND_RESET: u32 = 0xFF;
-const CHIP_READY_WITH_NO_ERROR: u32 = 0x80;
+/// The write protection is `WRITE_ENABLE`, also in the status of the chip.
+/// See docs/hardware/nand.md#status-of-the-chip
+const CHIP_READY: u32 = 1 << 6;
 const CHIP_ID: [u32; 2] = [0xEC, 0x75];
 
 /// Each operation ends immediately.
@@ -120,7 +122,7 @@ impl Controller {
         let erase_page = self.erase_page.take();
         match (command, erase_page) {
             (COMMAND_START_ERASE, Some(page)) => self.erase(page)?,
-            (COMMAND_READ_STATUS, _) => self.serial_data.push_back(CHIP_READY_WITH_NO_ERROR),
+            (COMMAND_READ_STATUS, _) => self.serial_data.push_back(CHIP_READY | self.write_enable),
             (COMMAND_READ_SPARE | COMMAND_READ_ID | COMMAND_RESET | COMMAND_ERASE, _) => {}
             _ => return Err(unsupported("command", command)),
         }

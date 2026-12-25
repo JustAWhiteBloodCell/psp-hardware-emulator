@@ -131,7 +131,7 @@ fn direct_commands_give_serial_data() {
     let mut nand = Machine::new();
     nand.write(COMMAND, 0xFF);
     nand.write(COMMAND, 0x70);
-    assert_eq!(nand.read(SERIAL_DATA), 0x80);
+    assert_eq!(nand.read(SERIAL_DATA), 0x40);
 
     nand.write(COMMAND, 0x90);
     nand.write(ADDRESS, 0);
@@ -142,6 +142,17 @@ fn direct_commands_give_serial_data() {
     let spare = [0x0302_0100, 0x0706_0504, 0x0B0A_0908, 0x0F0E_0D0C];
     assert_eq!([(); 4].map(|()| nand.read(SERIAL_DATA)), spare);
     nand.write(RESET, 1);
+}
+
+/// See docs/hardware/nand.md#status-of-the-chip
+#[test]
+fn the_status_of_the_chip_follows_the_write_protection() {
+    let mut nand = Machine::new();
+    for (register, status) in [(0x80, 0xC0), (0, 0x40)] {
+        nand.write(STATUS, register);
+        nand.write(COMMAND, 0x70);
+        assert_eq!(nand.read(SERIAL_DATA), status);
+    }
 }
 
 #[test]
@@ -209,7 +220,7 @@ fn an_erase_sets_all_bytes_of_one_block() {
     nand.write(ADDRESS, BLOCK_PAGE << 10);
     nand.write(COMMAND, 0xD0);
     nand.write(COMMAND, 0x70);
-    assert_eq!(nand.read(SERIAL_DATA), 0x80);
+    assert_eq!(nand.read(SERIAL_DATA), 0xC0);
 
     nand.write(DMA_ADDRESS, (PAGE as u32) << 10);
     nand.write(DMA_CONTROL, READ_PAGE);
