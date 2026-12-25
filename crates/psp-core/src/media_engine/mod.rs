@@ -61,10 +61,7 @@ impl MediaEngine {
     /// Runs one instruction, if the main CPU permits it.
     pub fn step(&mut self, shared: &mut Bus) -> Result<(), Stop> {
         if self.quiet_steps != 0 && !shared.has_change() {
-            self.quiet_steps -= 1;
-            if self.is_running {
-                self.cpu.skip_idle(1);
-            }
+            self.skip_quiet(1);
             return Ok(());
         }
         match self.state() {
@@ -82,6 +79,20 @@ impl MediaEngine {
     /// The last step was not an instruction, and the next one is also not an instruction.
     pub(crate) fn is_quiet(&self) -> bool {
         self.quiet_steps != 0
+    }
+
+    /// The steps that only count, if the main CPU uses no device.
+    pub(crate) fn quiet_steps(&self) -> u32 {
+        self.quiet_steps
+    }
+
+    /// The same as this number of quiet steps. The main CPU can have changed the clock or the
+    /// reset after them, so this does not look at the present state.
+    pub(crate) fn skip_quiet(&mut self, steps: u32) {
+        self.quiet_steps -= steps;
+        if self.is_running {
+            self.cpu.skip_idle(steps);
+        }
     }
 
     /// How many steps only count, if the main CPU does nothing.

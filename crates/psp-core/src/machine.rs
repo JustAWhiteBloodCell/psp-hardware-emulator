@@ -4,6 +4,7 @@ mod dma;
 mod idle;
 mod parts;
 mod power;
+mod run;
 mod saved_state;
 
 use parts::Kept;
@@ -86,6 +87,11 @@ impl Machine {
             self.cpu.set_interrupt(self.is_interrupt_active());
         }
         self.cpu.step(&mut self.bus)?;
+        self.finish_step()
+    }
+
+    /// The work of a step after the instruction of the main CPU.
+    fn finish_step(&mut self) -> Result<(), Stop> {
         self.media_engine.step(&mut self.bus)?;
         self.bus.advance(CYCLES_PER_STEP);
         let has_change = self.bus.take_change();

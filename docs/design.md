@@ -75,6 +75,16 @@ A device needs its cycles only when a program looks at it, or when time changes 
 - **Reference.** `Machine::check_events` turns the jumps off. A debug build starts in this way.
 - **Test.** `crates/psp-core/tests/idle/` compares the two methods after each jump and each step.
 
+## Quiet steps
+
+While the main CPU works, the other parts usually only count. `Machine::run` in `crates/psp-core/src/machine/run.rs` does these steps in a short loop, which has only the instruction and the time of the bus. `boot::run` uses it.
+
+- **The limit.** The loop ends one step before the next event of the bus, before the next work of the Media Engine, and at the limit of the caller. The main CPU looks at its own timer and at its signal in each step, as usual.
+- **An access to a device.** It can give work to each part. Thus the step with the access is the last one of the loop, and it ends with the same code as `Machine::step`.
+- **The Media Engine.** It gets its steps after the loop. The last instruction can stop its clock, so the count uses the state before the loop.
+- **Speed.** 199 frames of the start animation of 2.50 need 4.81 s of CPU time with it, and 5.24 s without it. These are the means of 6 runs in the profile `fast`, and they contain the renderer. The timer of the CPU writes its signal only when it ends. A write in each step stops the short loop for some cycles, because the next step reads the signal together with the byte beside it (`guess`: we did not measure the cause).
+- **Test.** `crates/psp-core/tests/idle/run.rs` compares `Machine::run` with single steps, for all programs of the idle steps.
+
 ## Saved states
 
 A saved state has all state of the machine between two steps. A new process can continue from it, also after a change of one device. Thus a trial can start directly before a stop. The [format](formats/saved-state.md) is on its own page. The code is `crates/psp-core/src/saved_state/`.

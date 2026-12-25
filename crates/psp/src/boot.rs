@@ -52,16 +52,9 @@ pub fn run(
 }
 
 fn run_until(machine: &mut Machine, step: &mut u64, end: u64) -> Result<(), Box<dyn Error>> {
-    while *step < end {
-        *step += machine.skip_idle(end - *step);
-        if *step < end {
-            machine
-                .step()
-                .map_err(|stop| format!("after {step} steps, {stop}"))?;
-            *step += 1;
-        }
-    }
-    Ok(())
+    machine
+        .run(step, end)
+        .map_err(|stop| format!("after {step} steps, {stop}").into())
 }
 
 /// Our boot ROM is smaller than the memory. The other bytes are 0.

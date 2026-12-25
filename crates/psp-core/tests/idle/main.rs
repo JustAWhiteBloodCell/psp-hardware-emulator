@@ -3,6 +3,7 @@
 
 mod outside;
 mod program;
+mod run;
 mod saved_state;
 
 use program::{CONTROLLER, RECORDS, SWITCH, TIMER, Task, boot_rom};
@@ -15,6 +16,7 @@ use psp_core::{
     machine::Machine,
     nand::{IMAGE_SIZE, NandImage},
 };
+use run::compare_run;
 
 const STEPS: u64 = 20_000;
 const MASK: u32 = 0x1C30_0008;
@@ -67,6 +69,7 @@ struct Result {
 
 /// Compares the two machines after each step that the first one does.
 fn compare(main: Task<'_>, media_engine: Task<'_>) -> Result {
+    compare_run(main, media_engine);
     let mut jumping = machine(main, media_engine);
     jumping.check_events(false);
     let mut slow = machine(main, media_engine);
@@ -263,6 +266,7 @@ fn each_source_wakes_the_media_engine_during_work_of_the_main_cpu() {
     let reset = [(RESETS, IN_RESET), (RESETS, 0)];
     test("a reset", &reset, with_timer, 2);
     test("no clock", &[(CLOCKS, 0)], with_timer, 2);
+    test("a pause", &[(CLOCKS, 0), (CLOCKS, 1)], with_timer, 13);
 }
 
 /// The queue of the audio has 24 words, so the other words move at events.

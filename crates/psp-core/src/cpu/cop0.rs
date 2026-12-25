@@ -143,7 +143,9 @@ impl Cop0 {
 
     pub fn advance(&mut self) {
         self.count = self.count.wrapping_add(1);
-        self.timer_signal |= self.count == self.compare;
+        if self.count == self.compare {
+            self.timer_signal = true;
+        }
     }
 
     /// How many times `advance` only counts.
