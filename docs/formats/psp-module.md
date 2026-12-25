@@ -2,7 +2,7 @@
 
 A `~PSP` file is an encrypted program or module. It has a header of `0x150` bytes and then the encrypted data. The updaters contain one as `DATA.PSP`.
 
-This page describes the type 0 format only. The updater programs of our six targets use it, with tag `0x0B000000`. The other types put the header fields in different locations.
+This page describes the formats of type 0 and [type 1](#type-1). The updater programs of our six targets use it, with tag `0x0B000000`. The modules in the archives of 2.00, 2.01 and 2.50 have type 1. The other types put the header fields in different locations.
 
 ## Evidence
 
@@ -45,6 +45,16 @@ This layer hides the KIRK header. Each tag has a table of `0x90` bytes and a key
 
 The last `0x20` bytes of the block are not encrypted. The block is now a header for KIRK command 1.
 
+### Type 1
+
+Type 1 has one more step before the first layer. It uses the same table and the same key number.
+
+1. Join the bytes from `0xD4` to `0x150` and the bytes from `0x80` to `0xD0`. The result has `0xCC` bytes.
+2. Decrypt `0xA0` bytes from the offset `0x0C` of this data, with KIRK command 7.
+3. Put the result back into the two ranges. The header now has type 0.
+
+The header does not show its type to us. The tool first examines the SHA-1 as type 0, and then as type 1.
+
 ## Second layer
 
 KIRK command 1 gets the header from the first layer, the first `0x80` bytes of the module and the encrypted program. It ignores the `0x80` bytes when it decrypts, but the hashes include them.
@@ -67,7 +77,7 @@ ECDSA uses a curve of 160 bits and SHA-1. Each signature is `r` and then `s`, wi
 
 ## Results
 
-The program is an ELF file for each target. The size agrees with the header.
+The updater program is an ELF file for each target. The size agrees with the header.
 
 | Updater | Hash of the KIRK header and data |
 |---|---|

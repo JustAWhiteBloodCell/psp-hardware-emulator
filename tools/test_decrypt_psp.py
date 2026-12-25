@@ -73,6 +73,15 @@ def make_module(program=PROGRAM, mode=1, signature=0, size=None, front=FRONT):
     return seal(module + body)
 
 
+def make_type_1(module=None):
+    """Encrypt 160 bytes of the header again, and put its fields in the sequence of type 1."""
+    module = module or make_module()
+    fields = module[0xD4:0x150] + module[0x80:0xD0]
+    hidden = crypto.aes_cbc(SLOT, fields[0x0C:0xAC], encrypt=True)
+    fields = fields[:0x0C] + hidden + fields[0xAC:]
+    return module[:0x80] + fields[0x7C:] + module[0xD0:0xD4] + fields[:0x7C] + module[0x150:]
+
+
 class CipherTest(unittest.TestCase):
     def test_aes_agrees_with_fips_197(self):
         key = bytes(range(16))
@@ -114,6 +123,17 @@ class KeysTest(unittest.TestCase):
 
 
 class DecryptTest(unittest.TestCase):
+    def test_type_1_gives_the_program(self):
+        self.assertEqual(tool.decrypt_module(make_type_1(), KEYS), PROGRAM)
+
+    def test_refuses_a_changed_header_of_type_1(self):
+        module = make_type_1()
+        for at in (0x10, 0x80, 0xCC, 0xD4, 0xE0, 0x14F):
+            changed = bytearray(module)
+            changed[at] ^= 1
+            with self.subTest(hex(at)):
+                self.refuse(bytes(changed), "SHA-1 of the header")
+
     def refuse(self, module, reason, keys=KEYS):
         with self.assertRaisesRegex(tool.ModuleError, reason):
             tool.decrypt_module(module, keys)

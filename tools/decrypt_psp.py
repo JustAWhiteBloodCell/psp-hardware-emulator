@@ -67,13 +67,26 @@ def find_table(tag, keys):
     raise ModuleError(f"keys.txt has no table for tag {tag:#010x}")
 
 
+def has_correct_hash(module, table):
+    hashed = table[:0x14] + module[0xE8:0x150] + module[0x80:0xD0] + module[:0x80]
+    return hashlib.sha1(hashed).digest() == module[0xD4:0xE8]
+
+
+def change_to_type_0(module, key):
+    """See docs/formats/psp-module.md#type-1."""
+    fields = module[0xD4:MODULE_HEADER] + module[0x80:0xD0]
+    fields = fields[:0x0C] + aes_cbc(key, fields[0x0C:0xAC]) + fields[0xAC:]
+    return module[:0x80] + fields[0x7C:] + module[0xD0:0xD4] + fields[:0x7C]
+
+
 def unwrap_kirk_header(module, keys):
     """See docs/formats/psp-module.md#first-layer."""
     tag, = struct.unpack_from("<I", module, 0xD0)
     table, key = find_table(tag, keys)
+    if not has_correct_hash(module, table):
+        module = change_to_type_0(module, key)
+    check("SHA-1 of the header", has_correct_hash(module, table))
     block = module[0x110:0x150] + module[0x80:0xD0]
-    hashed = table[:0x14] + module[0xE8:0x110] + block + module[:0x80]
-    check("SHA-1 of the header", hashlib.sha1(hashed).digest() == module[0xD4:0xE8])
     hidden = aes_cbc(key, xor(block[:0x70], table[0x14:0x84]))
     return xor(hidden, table[0x20:]) + block[0x70:]
 
