@@ -3,7 +3,7 @@
 //! The shader reads the colors from before its group. Thus two triangles of a group must not have a
 //! pixel in common. See docs/design.md#old-colors
 
-use super::shapes::Triangle;
+use super::{shapes::Triangle, tiles::Tiles};
 use psp_core::graphics_engine::state::Area;
 use std::ops::Range;
 
@@ -13,15 +13,15 @@ pub type Corners = [Point; 3];
 /// The groups have the sequence of the triangles.
 pub fn groups(shapes: &[Corners]) -> Vec<Range<usize>> {
     let mut groups = Vec::new();
+    let mut tiles = Tiles::new();
     let mut start = 0;
     for (index, shape) in shapes.iter().enumerate() {
-        if shapes[start..index]
-            .iter()
-            .any(|other| overlap(shape, other))
-        {
+        let overlaps = |other: usize| overlap(shape, &shapes[other]);
+        if tiles.any(shape, (start, index), overlaps) {
             groups.push(start..index);
             start = index;
         }
+        tiles.add(index, shape);
     }
     if start < shapes.len() {
         groups.push(start..shapes.len());
@@ -88,10 +88,82 @@ fn side(start: Point, end: Point, point: Point) -> f64 {
     (x1 - x0) * (y - y0) - (y1 - y0) * (x - x0)
 }
 
-fn largest([a, b, c]: [f64; 3]) -> f64 {
+pub fn largest([a, b, c]: [f64; 3]) -> f64 {
     a.max(b).max(c)
 }
 
-fn smallest([a, b, c]: [f64; 3]) -> f64 {
+pub fn smallest([a, b, c]: [f64; 3]) -> f64 {
     a.min(b).min(c)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Compares all pairs.
+    fn slow_groups(shapes: &[Corners]) -> Vec<Range<usize>> {
+        let mut groups = Vec::new();
+        let mut start = 0;
+        for index in 1..=shapes.len() {
+            let overlaps = |shape| {
+                shapes[start..index]
+                    .iter()
+                    .any(|other| overlap(shape, other))
+            };
+            if shapes.get(index).is_none_or(overlaps) {
+                groups.push(start..index);
+                start = index;
+            }
+        }
+        groups
+    }
+
+    struct Random(u32);
+
+    impl Random {
+        fn below(&mut self, end: u32) -> f64 {
+            self.0 ^= self.0 << 13;
+            self.0 ^= self.0 >> 17;
+            self.0 ^= self.0 << 5;
+            f64::from((self.0 >> 8) % end)
+        }
+
+        /// The place can be out of the screen, and the size can be 0 or larger than the screen.
+        fn triangle(&mut self) -> Corners {
+            let size = [2, 20, 90, 1500][self.below(4) as usize];
+            let place = [(); 2].map(|()| self.below(1400) - 200.0);
+            let mut corners = [(); 3].map(|()| place.map(|at| at + self.below(size)));
+            if self.below(50) < 1.0 {
+                corners = corners.map(|[x, _]| [x, f64::NAN]);
+            }
+            corners
+        }
+    }
+
+    #[test]
+    fn the_tiles_do_not_change_the_groups() {
+        for seed in 1..=200 {
+            let mut random = Random(seed);
+            let count = random.below(300) as usize;
+            let shapes: Vec<Corners> = (0..count).map(|_| random.triangle()).collect();
+            assert_eq!(groups(&shapes), slow_groups(&shapes), "seed {seed}");
+        }
+    }
+
+    /// The squares of a net have edges in common, so all of them are one group.
+    #[test]
+    fn a_net_is_one_group() {
+        let corner = |x: u32, y: u32| [f64::from(x) * 7.0, f64::from(y) * 5.0];
+        let squares = (0..50).flat_map(|y| (0..60).map(move |x| (x, y)));
+        let shapes: Vec<Corners> = squares
+            .flat_map(|(x, y)| {
+                let [right, below] = [corner(x + 1, y), corner(x, y + 1)];
+                [
+                    [corner(x, y), right, below],
+                    [right, below, corner(x + 1, y + 1)],
+                ]
+            })
+            .collect();
+        assert_eq!(groups(&shapes).len(), 1);
+    }
 }

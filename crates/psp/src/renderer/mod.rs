@@ -16,6 +16,7 @@ mod switches;
 pub mod target;
 mod targets;
 pub mod texture;
+mod tiles;
 
 pub use error::Error;
 pub use geometry::Geometry;
