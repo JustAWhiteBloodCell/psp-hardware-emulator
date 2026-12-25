@@ -116,6 +116,7 @@ Only `crates/gpu` can have `unsafe` code. The owner permitted it on 2026-12-24. 
 
 - The work of each step must not allocate memory. This is the instruction, `advance` and `interrupts`. A register access that starts a transfer or a command can allocate.
 - Measure a release build before and after a change for speed, and give the two numbers.
+- A debug build optimizes `psp-core` a little, because the tests calculate the SHA-1 of large files. All checks of a debug build stay on.
 - Use the profile `fast` for long runs of a firmware. It has link-time optimization. Use `--release` during development, because its build takes half of the time.
 
 ## Tests in Rust
