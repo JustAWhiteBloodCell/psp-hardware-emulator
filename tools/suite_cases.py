@@ -1,4 +1,5 @@
 """The cases of the firmware suite for 1.50. See docs/testing.md#cases."""
+import shutil
 import subprocess
 import sys
 from collections.abc import Callable
@@ -28,6 +29,17 @@ class Run:
     def nand(self):
         return self.folder / "nand.bin"
 
+    @property
+    def nand_with_regions(self):
+        return self.folder / "nand-regions.bin"
+
+    @property
+    def disc(self):
+        return self.folder / "disc.iso"
+
+    def file(self, case, name):
+        return self.folder / case / name
+
 
 @dataclass(frozen=True)
 class Case:
@@ -38,6 +50,11 @@ class Case:
     presses: tuple
     # Gives the other options of the program.
     options: Callable = lambda run, folder: []
+    # This case uses files of the case with this name.
+    needs: str | None = None
+    has_regions: bool = False
+    # Gives the files that must be equal, in pairs.
+    pairs: Callable = lambda run, folder: []
 
     def start(self, run):
         """Run the program. Give the result, or nothing if the program stopped early."""
@@ -55,7 +72,8 @@ class Case:
 
     def command(self, run, folder):
         steps = self.last_frame * STEPS_PER_FRAME
-        command = [run.program, "--boot", run.files.boot_rom, run.nand, run.files.keys, steps]
+        nand = run.nand_with_regions if self.has_regions else run.nand
+        command = [run.program, "--boot", run.files.boot_rom, nand, run.files.keys, steps]
         for button, frame in self.presses:
             command += ["--press", button, frame, frame + PRESS_FRAMES]
         command += ["--pictures", folder / "pictures", PICTURE_INTERVAL]
@@ -66,21 +84,86 @@ def picture(folder, frame):
     return folder / "pictures" / f"frame-{frame:08}.ppm"
 
 
-def new_kept_files(run, folder):
-    return ["--nand-changes", folder / "nand.changes", "--syscon-state", folder / "syscon"]
-
-
 # The NAND image has no settings, so the firmware repairs them and asks the first questions.
 FIRST_PRESSES = (("circle", 440), ("right", 910), ("right", 970), ("right", 1030),
                  ("right", 1090), ("cross", 1150))
+FIRST_FRAMES = 1500
+MENU_PRESSES = (("left", 1510), ("left", 1540), ("left", 1570), ("left", 1600),
+                ("down", 1650), ("down", 1680), ("cross", 1710))
+MENU_FRAMES = 1800
+# This is not the end of a frame, because a state must be correct after each step.
+MIDDLE_STEP = 1640 * STEPS_PER_FRAME + 12_345
+END, MIDDLE = "end.state", "middle.state"
+CHANGES, SYSCON = "nand.changes", "syscon"
+
+
+def kept_files(folder):
+    return ["--nand-changes", folder / CHANGES, "--syscon-state", folder / SYSCON]
+
+
+def save_end(folder, frames):
+    return ["--save-state", folder / END, frames * STEPS_PER_FRAME]
+
+
+def first_start(run, folder):
+    return kept_files(folder) + save_end(folder, FIRST_FRAMES)
+
+
+def menu(run, folder):
+    return ["--load-state", run.file("first-start", END),
+            "--save-state", folder / MIDDLE, MIDDLE_STEP, *save_end(folder, MENU_FRAMES)]
+
+
+def saved_state(run, folder):
+    return ["--load-state", run.file("menu", MIDDLE), *save_end(folder, MENU_FRAMES)]
+
+
+def second_start(run, folder):
+    for name in (CHANGES, SYSCON):
+        shutil.copy(run.file("first-start", name), folder)
+    return kept_files(folder)
+
 
 CASES = (
     Case(
         name="first-start",
-        last_frame=1500,
+        last_frame=FIRST_FRAMES,
         pictures={420: "repair message", 900: "language", 1140: "list of the settings",
                   1500: "menu, Game"},
         presses=FIRST_PRESSES,
-        options=new_kept_files,
+        options=first_start,
+    ),
+    Case(
+        name="menu",
+        last_frame=MENU_FRAMES,
+        pictures={1620: "menu, Settings", 1800: "System Settings"},
+        presses=MENU_PRESSES,
+        options=menu,
+        needs="first-start",
+    ),
+    Case(
+        name="second-start",
+        last_frame=600,
+        pictures={180: "company name", 600: "menu, Game"},
+        presses=(),
+        options=second_start,
+        needs="first-start",
+    ),
+    Case(
+        name="saved-state",
+        last_frame=MENU_FRAMES,
+        pictures={1800: "System Settings"},
+        presses=MENU_PRESSES,
+        options=saved_state,
+        needs="menu",
+        pairs=lambda run, folder: [("end state", run.file("menu", END), folder / END)],
+    ),
+    Case(
+        name="disc",
+        last_frame=FIRST_FRAMES,
+        pictures={1500: "menu, title of the disc"},
+        presses=FIRST_PRESSES,
+        options=lambda run, folder: ["--disc", run.disc],
+        has_regions=True,
     ),
 )

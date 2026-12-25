@@ -17,3 +17,60 @@ picture 420 ef89ad466bf10517ee51f4d5f34c87c996a0d9bbdc799098e91e51a7effe8368 rep
 picture 900 fcf31fdae655a03a5b45394b7ad162de1cf09abd5bc5ec4e5fa864b1ba4f7152 language
 picture 1140 055b8cf97b45e44034135abe65f4134299bced1f4bed6454a906126896c616f8 list of the settings
 picture 1500 57095d2d52d8cf8a82815ef03186fa658da8cbc4282966e9cafedce5bed7aa41 menu, Game
+
+[menu]
+steps 6666660000
+warning graphics engine: did not draw the single vertex 0xf7000000 (2 times)
+warning UMD controller: did no work for command 0x10b (3 times)
+warning UMD controller: did no work for command 0x101 (3 times)
+warning UMD controller: did no work for command 0x102 (3 times)
+warning audio: played no sound of output 0x0 (15 times)
+warning VME DMA: copied nothing for command 0x1d (5 times)
+warning VME DMA: copied nothing for command 0x21 (40 times)
+picture 1620 c13796e52093499f0a8013cb55dc7a33a11d1166e2ee13dc74052c51af625e8a menu, Settings
+picture 1800 8d6cfa3a2509b69e64555de269977123d5846d00b3a3ce4cb72038d985d01855 System Settings
+
+[second-start]
+steps 2222220000
+warning graphics engine: did not draw the single vertex 0xf7000000
+warning UMD controller: did no work for command 0x10b
+warning UMD controller: did no work for command 0x101
+warning UMD controller: did no work for command 0x102
+warning audio: played no sound of output 0x0
+warning VME DMA: copied nothing for command 0x1d (2 times)
+warning VME DMA: copied nothing for command 0x21 (16 times)
+picture 180 1bc71ed538edb58155de27ce2014a69f19716d24797f01f23c9ea82d0385bf80 company name
+picture 600 26c1c0b7e147b3cdaeda281fd2ebf2e6aaf67985e7c2e8ad98c069bcc4ee3567 menu, Game
+
+[saved-state]
+steps 6666660000
+warning graphics engine: did not draw the single vertex 0xf7000000 (2 times)
+warning UMD controller: did no work for command 0x10b (3 times)
+warning UMD controller: did no work for command 0x101 (3 times)
+warning UMD controller: did no work for command 0x102 (3 times)
+warning audio: played no sound of output 0x0 (15 times)
+warning VME DMA: copied nothing for command 0x1d (5 times)
+warning VME DMA: copied nothing for command 0x21 (40 times)
+picture 1800 8d6cfa3a2509b69e64555de269977123d5846d00b3a3ce4cb72038d985d01855 System Settings
+
+[disc]
+steps 5555550000
+warning graphics engine: did not draw the single vertex 0xf7000000 (2 times)
+warning ATA drive: invented the answer to packet 0x12 (3 times)
+warning ATA drive: invented the answer to packet 0xad (3 times)
+warning ATA drive: invented the answer to packet 0xf0 (3 times)
+warning ATA drive: did no work for packet 0xf7 (3 times)
+warning ATA drive: invented the answer to packet 0x5a (3 times)
+warning ATA drive: did no work for packet 0x55 (3 times)
+warning UMD controller: did no work for command 0x10b (3 times)
+warning UMD controller: did no work for command 0x101 (3 times)
+warning UMD controller: did no work for command 0x102 (3 times)
+warning UMD controller: did no work for command 0x103 (3 times)
+warning UMD controller: did no work for command 0x104 (3 times)
+warning UMD controller: did no work for command 0x105 (3 times)
+warning UMD controller: invented the data of command 0x108 (3 times)
+warning UMD controller: did no work for command 0x109 (3 times)
+warning audio: played no sound of output 0x0 (8 times)
+warning VME DMA: copied nothing for command 0x1d (5 times)
+warning VME DMA: copied nothing for command 0x21 (40 times)
+picture 1500 62aef12e59e71a873bcd429506da44da6eb2af03c5be01bcf11038db2e0e5d84 menu, title of the disc

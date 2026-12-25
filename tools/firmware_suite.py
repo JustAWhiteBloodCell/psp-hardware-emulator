@@ -4,14 +4,18 @@
 Exit codes: 0 all cases passed, 1 a case failed, 2 a file is absent or a case did not run.
 """
 import argparse
+import filecmp
 import shutil
 import subprocess
 import sys
 import tempfile
 import time
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import invented_disc
+import region_leaves
 import suite_cases
 import suite_driver
 import suite_files
@@ -22,6 +26,7 @@ from suite_cases import CASES
 REPO = Path(__file__).resolve().parent.parent
 EXPECTED = REPO / "tools/firmware_suite/150.txt"
 PASS, FAIL, NOT_COMPLETE = 0, 1, 2
+MOST_RUNS = 3
 
 
 class SuiteError(Exception):
@@ -46,6 +51,9 @@ def prepare(folder, files, environment):
     run = suite_cases.Run(folder, folder / "psp", files, environment)
     build(run.program)
     run.nand.write_bytes(suite_files.make_nand_image(files, {}))
+    leaves = region_leaves.make_leaves(region_leaves.CODES)
+    run.nand_with_regions.write_bytes(suite_files.make_nand_image(files, leaves))
+    run.disc.write_bytes(invented_disc.make_image("Invented disc", "1.00"))
     return run
 
 
@@ -65,35 +73,49 @@ class Suite:
     """One run of the suite. It collects the results and the files to keep."""
 
     def __init__(self, inputs, expected_inputs, expected, is_update):
-        # A difference is the purpose of an update.
-        self.difference = "NEW " if is_update else "FAIL"
         self.inputs = inputs
         self.expected_inputs = expected_inputs
         self.expected = expected
+        self.is_update = is_update
         self.results = {}
+        self.examined = set()
         self.failed = set()
         self.kept = set()
 
-    def examine(self, case, folder, result):
+    def examine(self, case, run, result):
+        self.examined.add(case.name)
+        folder = run.folder / case.name
         if result is None:
             text = (folder / suite_cases.OUTPUT).read_text().strip().splitlines()
-            self.keep(case, folder, [*sorted(folder.glob("pictures/*"))[-1:]])
+            self.keep(folder, sorted(folder.glob("pictures/*"))[-1:])
             return self.fail(case, ["the program stopped early", *text[-1:]])
         self.results[case.name] = result
         if absent := sorted(case.pictures.keys() - result.pictures.keys()):
             return self.fail(case, [f"picture {frame} is absent" for frame in absent])
-        if case.name not in self.expected:
-            found = ["there are no expected results"]
-            changed = list(case.pictures)
+        different = [(name, paths) for name, *paths in case.pairs(run, folder)
+                     if not filecmp.cmp(*paths, shallow=False)]
+        for name, paths in different:
+            self.keep(folder, paths)
+            self.fail(case, [f"the {name} is different: {' and '.join(map(str, paths))}"])
+        if not different:
+            self.compare(case, folder, result)
+
+    def compare(self, case, folder, result):
+        """Compare with the expected results. A difference is the purpose of an update."""
+        if case.name in self.expected:
+            expected = self.expected[case.name]
+            found = suite_results.differences(expected, result)
+            frames = [frame for frame, _, _ in suite_results.changed_pictures(expected, result)]
         else:
-            found = suite_results.differences(self.expected[case.name], result)
-            changed = [frame for frame, _, _ in
-                       suite_results.changed_pictures(self.expected[case.name], result)]
+            found, frames = ["there are no expected results"], list(case.pictures)
         if not found:
-            return print(f"PASS {case.name}")
-        new = [suite_cases.picture(folder, frame) for frame in changed]
-        self.keep(case, folder, new)
-        return self.show(case, self.difference, found + self.changed_inputs() + [f"look at {path}" for path in new])
+            return print(f"PASS {case.name}", flush=True)
+        new = [suite_cases.picture(folder, frame) for frame in frames]
+        self.keep(folder, new)
+        found += self.changed_inputs() + [f"look at {path}" for path in new]
+        if self.is_update:
+            return show("NEW ", case, found)
+        self.fail(case, found)
 
     def changed_inputs(self):
         """A different driver or boot ROM can be the reason, but the case fails also then."""
@@ -101,23 +123,50 @@ class Suite:
                 for name, value in self.inputs.items()
                 if self.expected_inputs.get(name, value) != value]
 
-    def keep(self, case, folder, paths):
+    def keep(self, folder, paths):
         self.kept |= {folder / suite_cases.OUTPUT, *paths}
 
     def fail(self, case, reasons):
-        self.show(case, "FAIL", reasons)
-
-    def show(self, case, word, reasons):
         self.failed.add(case.name)
-        print(f"{word} {case.name}")
-        for reason in reasons:
-            print(f"     {reason}")
+        show("FAIL", case, reasons)
+
+    def next_cases(self, waiting):
+        """Give the cases that can start, and remove the ones that cannot run from the list."""
+        ready = []
+        for case in list(waiting):
+            if case.needs in self.examined and case.needs not in self.results:
+                print(f"SKIP {case.name}: it needs {case.needs}, which is not complete")
+                self.examined.add(case.name)
+                waiting.remove(case)
+            elif case.needs is None or case.needs in self.results:
+                ready.append(case)
+                waiting.remove(case)
+        return ready
+
+
+def show(word, case, reasons):
+    print(f"{word} {case.name}")
+    for reason in reasons:
+        print(f"     {reason}", flush=True)
 
 
 def run_cases(suite, run, names):
-    for case in CASES:
-        if case.name in names:
-            suite.examine(case, run.folder / case.name, case.start(run))
+    waiting, running = [case for case in CASES if case.name in names], {}
+    with ThreadPoolExecutor(MOST_RUNS) as pool:
+        while waiting or running:
+            for case in suite.next_cases(waiting):
+                running[pool.submit(case.start, run)] = case
+            for future in wait(running, return_when=FIRST_COMPLETED).done:
+                suite.examine(running.pop(future), run, future.result())
+
+
+def with_needs(names):
+    """Add the cases that these cases need. A case is always after the one that it needs."""
+    names = set(names)
+    for case in reversed(CASES):
+        if case.name in names and case.needs:
+            names.add(case.needs)
+    return names
 
 
 def read_expected():
@@ -129,11 +178,10 @@ def read_expected():
 def update(suite, reason):
     """Write the expected results only if each case is complete."""
     labels = {case.name: case.pictures for case in CASES}
-    for case in CASES:
-        result = suite.results.get(case.name)
-        if result is None or result.pictures.keys() != case.pictures.keys():
-            raise SuiteError(f"wrote no expected results, because {case.name} is not complete")
-    text = suite_results.write({**suite.inputs, "reason": reason}, suite.results, labels)
+    if suite.failed or len(suite.results) < len(CASES):
+        raise SuiteError("wrote no expected results, because a case failed or is not complete")
+    results = {case.name: suite.results[case.name] for case in CASES}
+    text = suite_results.write({**suite.inputs, "reason": reason}, results, labels)
     EXPECTED.write_text(text)
     print(f"wrote {EXPECTED}")
     print("Look at each new picture before you commit this file. Give the reason in the commit.")
@@ -148,7 +196,7 @@ def report(suite, names, reason):
         return PASS
     if suite.failed:
         return FAIL
-    if len(names) < len(CASES):
+    if len(suite.results) < len(CASES):
         print("NOT COMPLETE: some cases did not run")
         return NOT_COMPLETE
     return PASS
@@ -188,7 +236,7 @@ def main(argv):
         parser.error("--update needs a reason and all cases")
     start = time.monotonic()
     try:
-        code = run_suite(set(args.cases or names), args.update)
+        code = run_suite(with_needs(args.cases or names), args.update)
     except (suite_files.AbsentFile, suite_driver.DriverError) as error:
         print(f"SKIP all cases: {error}")
         code = NOT_COMPLETE

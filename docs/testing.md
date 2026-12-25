@@ -39,7 +39,7 @@ Keep regression tests permanently. If new evidence shows that a test is wrong, c
 | 3 Firmware | Real firmware gets to known milestones | Your files in `firmware/` | Only when a person starts it |
 | 4 Console | The same guest programs on a real PSP | A PSP-1001 | Manually, to answer a hardware question |
 
-Tiers 0, 1 and 2 must pass on a new clone. The computer must have Rust, the SDL3 development files and the software Vulkan driver of Mesa. The tests of `crates/gpu` and of the renderer use this driver without a display, so each computer uses the same type of GPU. See [README.md](../README.md#build). Only tier 0 and the firmware inventory exist now. The other tiers are the design for the Rust phase.
+Tiers 0, 1 and 2 must pass on a new clone. The computer must have Rust, the SDL3 development files and the software Vulkan driver of Mesa. The tests of `crates/gpu` and of the renderer use this driver without a display, so each computer uses the same type of GPU. See [README.md](../README.md#build). Tier 2 and tier 4 are only a design now.
 
 ## Calculations on the GPU
 
@@ -67,7 +67,7 @@ The default test run does not include this suite. A person starts it with this c
 python3 -I tools/firmware_suite.py
 ```
 
-The suite operates with 1.50 only. [targets.md](targets.md) lists the other versions, which have no cases yet. Give the name of a case to run only that case.
+The suite operates with 1.50 only. [targets.md](targets.md) lists the other versions, which have no cases yet. Give the name of a case to run only that case and the cases that it needs. The exit code is then not `0`, because the suite is not complete.
 
 ### Files that the suite needs
 
@@ -85,6 +85,12 @@ The suite makes the NAND image from the updater each time, so it also tests our 
 | Case | What it does |
 |---|---|
 | `first-start` | Starts with no settings. It presses the buttons for the repair and for the first questions, until the menu shows |
+| `menu` | Continues from the end of `first-start`. It goes to Settings and opens System Settings |
+| `second-start` | Starts again with the kept NAND changes and syscon state. The menu shows with no message |
+| `saved-state` | Continues from a state in the middle of `menu`. The state at the end must be equal to that of `menu`, byte for byte |
+| `disc` | Starts with an invented region table and an [invented disc](formats/invented-disc.md). The menu shows the title |
+
+`first-start` and `disc` run first. The suite makes new states in each run, and it starts a maximum of three programs at the same time. All cases together need 3 to 5 minutes.
 
 A case passes only if all these results are correct:
 

@@ -5,6 +5,7 @@ import io
 import os
 import sys
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -16,10 +17,11 @@ import suite_driver
 import suite_files
 import suite_results
 
-# It obeys the options of the emulator that the cases use. `stops`, `text` and `draws` change it.
+# It obeys the options of the emulator that the cases use. `stops` is a case.
 PROGRAM = """#!{python}
-import sys
+import sys, time
 from pathlib import Path
+time.sleep({delay})
 steps, options = int(sys.argv[5]), sys.argv[6:]
 def value(name, count=1):
     at = options.index(name)
@@ -31,8 +33,13 @@ for frame in range(int(interval), steps // {step} + 1, int(interval)):
 for name in ("--nand-changes", "--syscon-state"):
     if name in options:
         Path(*value(name)).write_text("kept")
+for at, name in enumerate(options):
+    if name == "--save-state":
+        Path(options[at + 1]).write_text(f"{state} {{options[at + 2]}}")
+if "--load-state" in options:
+    Path(*value("--load-state")).read_text()
 print("warning: {text}", file=sys.stderr)
-if {stops}:
+if {stops!r} in options[options.index("--pictures") + 1]:
     print("after 5 steps, unknown instruction", file=sys.stderr)
     sys.exit(1)
 print(f"{{steps}} steps, the CPU is at 0x88000000")
@@ -52,7 +59,8 @@ class SuiteTest(unittest.TestCase):
         (self.dir / "bootrom/build/bootrom.bin").write_bytes(b"invented boot ROM")
         self.expected = self.dir / "150.txt"
         self.driver = "Mesa 1.0"
-        self.program = {"stops": False, "text": "one", "draws": "picture"}
+        self.program = {"stops": "no case", "text": "one", "draws": "picture", "delay": 0,
+                        "state": "state"}
         self.replace(os.environ, "PSP_FIRMWARE_DIR", str(self.firmware))
         for module, name, value in (
                 (tool, "REPO", self.dir), (tool, "EXPECTED", self.expected),
@@ -105,10 +113,12 @@ class ResultTest(SuiteTest):
 
     def test_a_stop_is_a_failure_and_shows_the_reason(self):
         self.accept_results()
-        self.program["stops"] = True
+        self.program["stops"] = "first-start"
         self.assertEqual(self.run_suite(), 1)
         self.assertIn("unknown instruction", self.text)
         self.assertEqual(self.kept_files(), {"output.txt", "frame-00001500.ppm"})
+        self.assertIn("SKIP menu: it needs first-start", self.text)
+        self.assertIn("PASS disc", self.text)
 
     def test_a_changed_warning_is_a_failure(self):
         self.accept_results()
@@ -123,8 +133,7 @@ class ResultTest(SuiteTest):
         self.program["draws"] = "different"
         self.assertEqual(self.run_suite(), 1)
         self.assertRegex(self.text, "picture 420: [0-9a-f]{64} -> [0-9a-f]{64}")
-        frames = suite_cases.CASES[0].pictures
-        names = {f"frame-{frame:08}.ppm" for frame in frames}
+        names = {f"frame-{frame:08}.ppm" for case in suite_cases.CASES for frame in case.pictures}
         self.assertEqual(self.kept_files(), {"output.txt", *names})
 
     def test_an_absent_picture_is_a_failure(self):
@@ -182,8 +191,18 @@ class UpdateTest(SuiteTest):
         self.assertIn("frame-00000420.ppm", self.kept_files())
         self.assertEqual(self.run_suite(), 0, self.text)
 
+    def test_the_sequence_of_the_cases_is_always_the_same(self):
+        self.accept_results()
+        names = [line[1:-1] for line in self.expected.read_text().splitlines() if line[:1] == "["]
+        self.assertEqual(names, [case.name for case in suite_cases.CASES])
+
     def test_writes_nothing_after_a_stop(self):
-        self.program["stops"] = True
+        self.program["stops"] = "first-start"
+        self.assertEqual(self.run_suite("--update", "a reason"), 1)
+        self.assertFalse(self.expected.exists())
+
+    def test_writes_nothing_if_the_two_states_are_different(self):
+        self.program["state"] = "{folder}"
         self.assertEqual(self.run_suite("--update", "a reason"), 1)
         self.assertFalse(self.expected.exists())
 
@@ -197,6 +216,55 @@ class UpdateTest(SuiteTest):
         for arguments in (("--update", " "), ("first-start", "--update", "a reason")):
             with self.subTest(arguments), self.assertRaises(SystemExit):
                 self.run_suite(*arguments)
+
+
+class CasesTest(SuiteTest):
+    def test_finds_a_state_that_does_not_continue_correctly(self):
+        self.accept_results()
+        self.program["state"] = "{folder}"
+        self.assertEqual(self.run_suite(), 1)
+        self.assertIn("FAIL saved-state", self.text)
+        self.assertIn("the end state is different", self.text)
+        self.assertEqual(self.kept_files(), {"output.txt", "end.state"})
+
+    def test_one_case_also_runs_the_cases_that_it_needs(self):
+        self.accept_results()
+        self.assertEqual(self.run_suite("saved-state"), 2)
+        for line in ("PASS first-start", "PASS menu", "PASS saved-state", "SKIP disc: not selected",
+                     "NOT COMPLETE"):
+            self.assertIn(line, self.text)
+
+    def test_a_failure_is_more_important_than_a_case_that_did_not_run(self):
+        self.accept_results()
+        self.program["text"] = "two"
+        self.assertEqual(self.run_suite("disc"), 1)
+
+    def test_a_case_that_needs_a_changed_case_still_runs(self):
+        self.accept_results()
+        self.program["text"] = "two"
+        self.assertEqual(self.run_suite(), 1)
+        self.assertNotIn("SKIP", self.text)
+
+    def test_runs_a_maximum_of_three_programs_at_the_same_time(self):
+        self.program["delay"] = 0.1
+        running, most, lock = [0], [0], threading.Lock()
+        start = suite_cases.Case.start
+
+        def count(case, run):
+            with lock:
+                running[0] += 1
+                most[0] = max(most[0], running[0])
+            try:
+                return start(case, run)
+            finally:
+                with lock:
+                    running[0] -= 1
+
+        cases = [suite_cases.Case(str(number), 60, {60: "a"}, ()) for number in range(6)]
+        with (mock.patch.object(suite_cases.Case, "start", count),
+              mock.patch.object(tool, "CASES", cases)):
+            self.run_suite()
+        self.assertEqual(most[0], 3)
 
 
 class DifferenceTest(unittest.TestCase):
