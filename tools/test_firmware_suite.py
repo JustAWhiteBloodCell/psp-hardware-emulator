@@ -3,9 +3,11 @@
 import contextlib
 import io
 import os
+import signal
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -19,8 +21,9 @@ import suite_results
 
 # It obeys the options of the emulator that the cases use. `stops` is a case.
 PROGRAM = """#!{python}
-import sys, time
+import os, sys, time
 from pathlib import Path
+Path(sys.argv[0]).parent.parent.joinpath(f"child-{{os.getpid()}}").touch()
 time.sleep({delay})
 steps, options = int(sys.argv[5]), sys.argv[6:]
 def value(name, count=1):
@@ -90,8 +93,21 @@ class SuiteTest(unittest.TestCase):
         self.text = self.text.getvalue()
         return code
 
+    def suite_files(self):
+        return [path for path in (self.firmware / "suite").rglob("*")
+                if path.is_file() and not path.name.startswith("child-")]
+
     def kept_files(self):
-        return {path.name for path in (self.firmware / "suite").rglob("*") if path.is_file()}
+        return {path.name for path in self.suite_files()}
+
+    def children(self):
+        paths = (self.firmware / "suite").glob("child-*")
+        return [int(path.name.removeprefix("child-")) for path in paths]
+
+    def files_outside(self):
+        """Give the contents of all files that a run must not change."""
+        return {path: path.read_bytes() for path in self.dir.rglob("*")
+                if path.is_file() and self.firmware / "suite" not in path.parents}
 
     def accept_results(self):
         self.assertEqual(self.run_suite("--update", "first results"), 0, self.text)
@@ -105,7 +121,7 @@ class ResultTest(SuiteTest):
         self.assertEqual(self.run_suite(), 0, self.text)
         self.assertIn("PASS first-start", self.text)
         self.assertIn("total time", self.text)
-        self.assertEqual(list((self.firmware / "suite").iterdir()), [])
+        self.assertEqual(list((self.firmware / "suite").glob("run-*")), [])
 
     def test_no_expected_results_are_a_failure(self):
         self.assertEqual(self.run_suite(), 1)
@@ -265,6 +281,49 @@ class CasesTest(SuiteTest):
               mock.patch.object(tool, "CASES", cases)):
             self.run_suite()
         self.assertEqual(most[0], 3)
+
+
+    def test_writes_only_into_its_folder(self):
+        self.accept_results()
+        self.program["text"] = "two"
+        before = self.files_outside()
+        self.assertEqual(self.run_suite(), 1)
+        self.assertEqual(self.files_outside(), before)
+
+
+class StopTest(SuiteTest):
+    def stop_with(self, number):
+        """Send the signal when two programs run."""
+        self.program["delay"] = 25
+
+        def send():
+            limit = time.monotonic() + 20
+            while len(self.children()) < 2 and time.monotonic() < limit:
+                time.sleep(0.01)
+            os.kill(os.getpid(), number)
+
+        sender = threading.Thread(target=send)
+        sender.start()
+        start = time.monotonic()
+        try:
+            return self.run_suite()
+        finally:
+            self.seconds = time.monotonic() - start
+            sender.join()
+
+    def test_a_signal_stops_all_programs_and_removes_the_files(self):
+        for number in (signal.SIGINT, signal.SIGTERM):
+            with self.subTest(number):
+                self.assertEqual(self.stop_with(number), 2)
+                self.assertLess(self.seconds, 20)
+                self.assertIn("NOT COMPLETE: a person or a program stopped the suite", self.text)
+                self.assertEqual(self.suite_files(), [])
+                children = self.children()
+                self.assertGreaterEqual(len(children), 2)
+                for child in children:
+                    with self.assertRaises(ProcessLookupError):
+                        os.kill(child, 0)
+                    (self.firmware / f"suite/child-{child}").unlink()
 
 
 class DifferenceTest(unittest.TestCase):

@@ -19,6 +19,7 @@ import region_leaves
 import suite_cases
 import suite_driver
 import suite_files
+import suite_programs
 import suite_results
 from fw_inventory import default_root
 from suite_cases import CASES
@@ -153,11 +154,15 @@ def show(word, case, reasons):
 def run_cases(suite, run, names):
     waiting, running = [case for case in CASES if case.name in names], {}
     with ThreadPoolExecutor(MOST_RUNS) as pool:
-        while waiting or running:
-            for case in suite.next_cases(waiting):
-                running[pool.submit(case.start, run)] = case
-            for future in wait(running, return_when=FIRST_COMPLETED).done:
-                suite.examine(running.pop(future), run, future.result())
+        try:
+            while waiting or running:
+                for case in suite.next_cases(waiting):
+                    running[pool.submit(case.start, run)] = case
+                for future in wait(running, return_when=FIRST_COMPLETED).done:
+                    suite.examine(running.pop(future), run, future.result())
+        finally:
+            # After an error or a signal, the pool waits for programs that still run.
+            run.programs.stop()
 
 
 def with_needs(names):
@@ -234,11 +239,15 @@ def main(argv):
         parser.error(f"unknown case: {', '.join(sorted(unknown))}")
     if args.update is not None and (args.cases or not args.update.strip()):
         parser.error("--update needs a reason and all cases")
+    suite_programs.handle_termination()
     start = time.monotonic()
     try:
         code = run_suite(with_needs(args.cases or names), args.update)
     except (suite_files.AbsentFile, suite_driver.DriverError) as error:
         print(f"SKIP all cases: {error}")
+        code = NOT_COMPLETE
+    except KeyboardInterrupt:
+        print("NOT COMPLETE: a person or a program stopped the suite")
         code = NOT_COMPLETE
     except (SuiteError, suite_results.ResultsError, subprocess.CalledProcessError) as error:
         print(f"FAIL {error}")

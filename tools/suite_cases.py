@@ -1,14 +1,14 @@
 """The cases of the firmware suite for 1.50. See docs/testing.md#cases."""
 import shutil
-import subprocess
 import sys
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import suite_files
 import suite_results
+from suite_programs import Programs
 
 # The program uses the same number. If they are different, a picture is absent.
 STEPS_PER_FRAME = 3_703_700
@@ -24,6 +24,7 @@ class Run:
     program: Path
     files: suite_files.Files
     environment: dict
+    programs: Programs = field(default_factory=Programs)
 
     @property
     def nand(self):
@@ -60,11 +61,10 @@ class Case:
         """Run the program. Give the result, or nothing if the program stopped early."""
         folder = run.folder / self.name
         folder.mkdir()
-        done = subprocess.run(self.command(run, folder), env=run.environment, text=True,
-                              errors="replace", stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-        (folder / OUTPUT).write_text(done.stdout)
-        steps, warnings = suite_results.read_text(done.stdout)
-        if done.returncode or steps is None:
+        code, text = run.programs.run(self.command(run, folder), run.environment)
+        (folder / OUTPUT).write_text(text)
+        steps, warnings = suite_results.read_text(text)
+        if code or steps is None:
             return None
         pictures = {frame: suite_files.sha256(path) for frame in self.pictures
                     if (path := picture(folder, frame)).exists()}
