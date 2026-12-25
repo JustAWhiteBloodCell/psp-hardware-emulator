@@ -7,6 +7,9 @@
 #include "numbers.glsl"
 #include "light.glsl"
 
+const uint TEXTURE_MATRIX = 1;
+const uint ENVIRONMENT = 2;
+
 layout(std430, set = 0, binding = 0) readonly buffer Points {
     Point points[];
 };
@@ -20,6 +23,8 @@ layout(set = 2, binding = 0) uniform Transformation {
     vec4 world[4];
     // From model coordinates to clip coordinates.
     vec4 clip[4];
+    // S, T and Q of a texture.
+    vec4 texture_matrix[4];
     // The lights for S and T. The fourth number is 1 for a place and 0 for a direction.
     vec4 lights[2];
     // The direction to the viewer, or 0 for a light without a specular part.
@@ -29,7 +34,9 @@ layout(set = 2, binding = 0) uniform Transformation {
     Lighting lighting;
     vec2 texture_scale;
     vec2 texture_offset;
-    bool has_environment;
+    // The two numbers of command 0xC0.
+    uint texture_mode;
+    uint matrix_input;
     bool has_reversed_normals;
     bool has_fog;
     float fog_end;
@@ -67,11 +74,12 @@ float sum_products(ivec4 first, ivec4 second) {
     return shorten(to_number(sum, exponent - 2 * 127 - 15));
 }
 
-vec4 clip_position(vec3 position) {
-    ivec4 point = floatBitsToInt(vec4(position, 1.0));
+// The matrix with the precision of the GE.
+vec4 move_point(vec4 matrix[4], vec3 vector) {
+    ivec4 point = floatBitsToInt(vec4(vector, 1.0));
     vec4 result;
     for (int row = 0; row < 4; row++) {
-        vec4 factors = vec4(clip[0][row], clip[1][row], clip[2][row], clip[3][row]);
+        vec4 factors = vec4(matrix[0][row], matrix[1][row], matrix[2][row], matrix[3][row]);
         result[row] = sum_products(point, floatBitsToInt(factors));
     }
     return result;
@@ -91,11 +99,13 @@ int fog_level(vec3 position) {
     return exponent_bits(value) >= 127 ? 255 : int(value * 256.0);
 }
 
+vec3 model_normal(Point point) {
+    vec3 normal = to_vector(point.normal);
+    return has_reversed_normals ? -normal : normal;
+}
+
 // The normal in world coordinates, with the length 1.
 vec3 world_normal(vec3 normal) {
-    if (has_reversed_normals) {
-        normal = -normal;
-    }
     precise vec3 turned = world[0].xyz * normal.x;
     turned += world[1].xyz * normal.y;
     turned += world[2].xyz * normal.z;
@@ -116,17 +126,33 @@ float environment_coordinate(uint index, vec3 position, vec3 normal) {
     return coordinate;
 }
 
-// See docs/hardware/graphics-engine.md#texture-coordinates
-vec2 texture_coordinates(Point point, vec3 world_position, vec3 normal) {
+vec3 texture_input(Point point) {
+    switch (matrix_input) {
+        case 0:
+            return to_vector(point.position);
+        case 1:
+            return vec3(point.texture_position[0], point.texture_position[1], 0.0);
+        case 2:
+            return to_direction(model_normal(point));
+        default:
+            return model_normal(point);
+    }
+}
+
+// S, T and Q. See docs/hardware/graphics-engine.md#texture-coordinates
+vec3 texture_coordinates(Point point, vec3 world_position, vec3 normal) {
+    if (texture_mode == TEXTURE_MATRIX) {
+        return move_point(texture_matrix, texture_input(point)).xyz;
+    }
     precise vec2 coordinates;
-    if (has_environment) {
+    if (texture_mode == ENVIRONMENT) {
         coordinates.x = environment_coordinate(0, world_position, normal);
         coordinates.y = environment_coordinate(1, world_position, normal);
     } else {
         coordinates = vec2(point.texture_position[0], point.texture_position[1]) * texture_scale;
         coordinates += texture_offset;
     }
-    return coordinates;
+    return vec3(coordinates, 1.0);
 }
 
 void main() {
@@ -137,15 +163,15 @@ void main() {
     Point point = points[first_point + gl_GlobalInvocationID.x];
     vec3 position = to_vector(point.position);
     vec3 world_position = multiply(world, position).xyz;
-    vec3 normal = world_normal(to_vector(point.normal));
-    vec2 texture_position = texture_coordinates(point, world_position, normal);
+    vec3 normal = world_normal(model_normal(point));
+    vec3 texture_position = texture_coordinates(point, world_position, normal);
     Colors colors = Colors(to_channels(point.color), ivec3(0));
     if (lighting.is_on) {
         colors = lit_colors(lighting, point.color, world_position, normal);
     }
-    results[index].position = clip_position(position);
+    results[index].position = move_point(clip, position);
     results[index].color = vec4(colors.first);
     results[index].second_color = vec3(colors.second);
     results[index].fog = float(fog_level(position));
-    results[index].texture_position = vec4(texture_position, 1.0, 0.0);
+    results[index].texture_position = vec4(texture_position, 0.0);
 }

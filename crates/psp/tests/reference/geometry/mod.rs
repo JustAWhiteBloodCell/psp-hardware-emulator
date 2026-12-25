@@ -24,6 +24,7 @@ pub use fog::{add_fog, fog_level};
 pub use light::add_second_color;
 pub use screen::{ScreenVertex, is_in_depth_range, to_screen};
 pub use surface::surface_triangles;
+pub use texture::divide_by_q;
 
 pub use psp_core::graphics_engine::renderer::Vertex;
 use psp_core::graphics_engine::state::State;

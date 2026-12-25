@@ -18,5 +18,6 @@ mod surfaces;
 mod switches;
 mod target;
 mod texture;
+mod texture_matrix;
 mod textured_shapes;
 mod transformation;

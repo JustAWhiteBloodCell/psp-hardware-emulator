@@ -17,6 +17,12 @@ pub fn view_depth(position: [f32; 3], state: &State) -> f32 {
     move_axis(&world_and_view(state), position, 2)
 }
 
+/// S, T and Q of the input of the texture matrix.
+pub fn to_texture(input: [f32; 3], state: &State) -> [f32; 3] {
+    let matrix = extend(&state.texture_matrix());
+    std::array::from_fn(|row| move_axis(&matrix, input, row))
+}
+
 fn world_and_view(state: &State) -> Matrix4 {
     combine(
         &extend(&state.world_matrix()),

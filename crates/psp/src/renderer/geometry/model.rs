@@ -14,9 +14,6 @@ use psp_core::{
     },
 };
 
-/// The texture mode that uses the normal and two lights.
-const ENVIRONMENT: u32 = 2;
-
 pub struct Model {
     /// The vertices, or the control points of a surface.
     pub points: Vec<Vertex>,
@@ -35,6 +32,7 @@ pub struct Transformation {
     world: Matrix,
     /// From model coordinates to clip coordinates.
     clip: Matrix,
+    texture_matrix: Matrix,
     /// The lights for S and T of an environment texture.
     lights: [[f32; 4]; 2],
     viewers: [[f32; 4]; 2],
@@ -43,7 +41,8 @@ pub struct Transformation {
     lighting: Lighting,
     texture_scale: [f32; 2],
     texture_offset: [f32; 2],
-    has_environment: u32,
+    texture_mode: u32,
+    matrix_input: u32,
     has_reversed_normals: u32,
     has_fog: u32,
     fog_end: f32,
@@ -138,13 +137,15 @@ fn transformation(state: &State) -> Transformation {
     Transformation {
         world,
         clip: combine(&world_view, &projection),
+        texture_matrix: columns(&state.texture_matrix()),
         lights: lights.map(|light| place_or_direction(&light)),
         viewers: lights.map(|light| viewer(&light, state)),
         view_depth: world_view.map(|column| column[2]),
         lighting: Lighting::new(state),
         texture_scale: texture.scale.into(),
         texture_offset: texture.offset.into(),
-        has_environment: (texture.mode == ENVIRONMENT).into(),
+        texture_mode: texture.mode,
+        matrix_input: texture.projection,
         has_reversed_normals: state.has_reversed_normals().into(),
         has_fog: fog.is_some().into(),
         fog_end: fog.map_or(0.0, |fog| fog.end),

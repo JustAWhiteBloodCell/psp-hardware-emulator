@@ -244,7 +244,7 @@ fn the_depth_range_limits_the_pixels() {
 }
 
 /// The red of each texel is its column, and its green is the line.
-fn textured(bench: &mut Bench) -> Vec<u32> {
+pub fn textured(bench: &mut Bench) -> Vec<u32> {
     let texels: Vec<u32> = (0..256).map(|at| (at % 16) | ((at / 16) << 8)).collect();
     bench.store(TEXTURE, &texels);
     vec![
@@ -350,14 +350,8 @@ fn a_part_that_we_do_not_know_is_a_fault() {
     software_gpu::run(
         "transformation::a_part_that_we_do_not_know_is_a_fault",
         |device| {
-            let texture = [0x1E00_0001, 0xA000_0000, 0xA804_0010, 0xC300_0003];
             let cases = [
                 (vec![VERTEX_TYPE | 3 << 9], TRIANGLES, "bones"),
-                (
-                    [&texture[..], &[0xC000_0001]].concat(),
-                    TRIANGLES,
-                    "a texture matrix",
-                ),
                 (vec![], POINTS, "this primitive with a transformation"),
                 (vec![], LINES, "this primitive with a transformation"),
                 (vec![], RECTANGLES, "this primitive with a transformation"),

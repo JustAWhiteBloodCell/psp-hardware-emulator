@@ -40,8 +40,6 @@ fn first_fault(unknown: &[(bool, &'static str)]) -> Result<(), Fault> {
 
 /// The parts that only a draw with a transformation uses.
 pub fn examine_transformation(draw: &Draw<'_>, state: &State) -> Result<(), Fault> {
-    let mapping = state.texture_mapping().mode;
-    let has_texture = state.clear().is_none() && state.texture().is_some();
     let is_surface = matches!(draw.shape, Shape::Surface(_));
     let patch = state.patch();
     let unknown = [
@@ -51,7 +49,6 @@ pub fn examine_transformation(draw: &Draw<'_>, state: &State) -> Result<(), Faul
         ),
         (is_surface && patch.is_culled, "the culling of a surface"),
         (state.vertex_type().weight != 0, "bones"),
-        (has_texture && mapping == 1, "a texture matrix"),
     ];
     first_fault(&unknown)
 }

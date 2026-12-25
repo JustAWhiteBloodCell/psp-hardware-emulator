@@ -3,7 +3,7 @@
 use super::{
     Vertex,
     light::{DIFFUSE_AND_SPECULAR, DIRECTIONAL, Surface, viewer},
-    vector,
+    matrix, vector,
 };
 use psp_core::graphics_engine::state::{Light, State};
 
@@ -15,7 +15,7 @@ pub fn coordinates(vertex: &Vertex, surface: &Surface, state: &State) -> [f32; 3
     let mapping = state.texture_mapping();
     let [u, v] = vertex.texture;
     match mapping.mode {
-        MATRIX => vector::move_point(&state.texture_matrix(), matrix_input(vertex, state)),
+        MATRIX => matrix::to_texture(matrix_input(vertex, state), state),
         ENVIRONMENT => {
             let coordinate = |light: u32| {
                 let direction = light_direction(&state.light(light as u8), surface, state);
@@ -46,6 +46,15 @@ fn light_direction(light: &Light, surface: &Surface, state: &State) -> [f32; 3] 
         return vector::normalize(vector::add_scaled(direction, viewer(state), 1.0)).0;
     }
     direction
+}
+
+/// The coordinates of a pixel. If Q is 0 or less, the GE uses the last texel of a texture with this
+/// width.
+pub fn divide_by_q([s, t, q]: [f32; 3], width: f32) -> [f32; 2] {
+    if q > 0.0 {
+        return [s / q, t / q];
+    }
+    [1.0 - 0.5 / width; 2]
 }
 
 fn matrix_input(vertex: &Vertex, state: &State) -> [f32; 3] {

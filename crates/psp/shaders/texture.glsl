@@ -29,7 +29,12 @@ vec2 to_texels(vec3 coordinates) {
     if (!has_perspective) {
         return coordinates.xy;
     }
-    return coordinates.xy / coordinates.z * vec2(textureSize(texels, 0));
+    vec2 size = vec2(textureSize(texels, 0));
+    // The GE does not divide by a Q of 0 or less. The center of a texel has no part of other texels.
+    if (coordinates.z <= 0.0) {
+        return size - 0.5;
+    }
+    return coordinates.xy / coordinates.z * size;
 }
 
 // The size is a power of 2.

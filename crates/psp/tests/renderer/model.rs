@@ -5,7 +5,7 @@
 
 use crate::{
     bench::{Bench, SIDE, SMOOTH, TARGET, TRIANGLES, scissor_end},
-    geometry::{ClipVertex, Vertex, add_fog, add_second_color, clip, to_screen},
+    geometry::{ClipVertex, Vertex, add_fog, add_second_color, clip, divide_by_q, to_screen},
 };
 use psp_core::{address::PhysAddr, graphics_engine::state::State};
 use sdl3::gpu::Device;
@@ -179,7 +179,8 @@ fn draw_layer(
         Vertex {
             position: [screen.position[0], screen.position[1], screen.depth],
             color: color(vertex).map(|value| value.round() as u8),
-            texture: [vertex.texture[0], vertex.texture[1]].map(|at| at * f32::from(GRADIENT_SIDE)),
+            texture: divide_by_q(vertex.texture, GRADIENT_SIDE.into())
+                .map(|at| at * f32::from(GRADIENT_SIDE)),
             ..Vertex::default()
         }
     };

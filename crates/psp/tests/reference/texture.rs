@@ -52,6 +52,33 @@ fn the_texture_matrix_has_four_inputs() {
 }
 
 #[test]
+fn the_texture_matrix_has_the_precision_of_the_ge() {
+    let mut matrix = [0.0; 12];
+    matrix[0] = 1.0;
+    matrix[9] = 256.0;
+    let commands = Commands::new()
+        .matrix(TEXTURE_MATRIX, &matrix)
+        .number(MAPPING, 1);
+    // The last bit of 256 is 2^-7.
+    for (x, expected) in [(1.0 / 128.0, 256.0 + 1.0 / 128.0), (1.0 / 256.0, 256.0)] {
+        let vertex = Vertex {
+            position: [x, 0.0, 0.0],
+            ..VERTEX
+        };
+        let texture = transform(&vertex, commands.run().state()).texture;
+        assert_eq!(texture[0], expected, "{x}");
+    }
+}
+
+#[test]
+fn a_q_of_0_or_less_gives_the_last_texel() {
+    assert_eq!(divide_by_q([1.0, 2.0, 4.0], 8.0), [0.25, 0.5]);
+    for q in [0.0, -1.0] {
+        assert_eq!(divide_by_q([1.0, 2.0, q], 8.0), [0.9375; 2]);
+    }
+}
+
+#[test]
 fn reversed_normals_change_the_input_of_the_texture_matrix() {
     let mut matrix = [0.0; 12];
     matrix[6] = 1.0;

@@ -435,6 +435,8 @@ Source [4] agrees with the components. It does not give the equations.
 | 2 | S = (N * L + 1) / 2, with the first light of command `0xC1`, and T with the second one. The light can be off |
 
 - Mode 3 operates as mode 0.
+- In mode 1, S, T and Q have the [precision of the matrices](#precision-of-the-matrices). `documented` [26] The GE calculates the length of a normal with fewer bits than we do.
+- If Q of a pixel is 0 or less, the GE does not divide. It uses the last texel of the last line, with and without the clamp. `documented` [27]
 - In mode 2, L has the length 1. For a directional light, it is the direction of the position. For other lights, it goes from the vertex to the light. `documented` [11]
 - If the light has the specular component, mode 2 uses L + E with the length 1, and E is the direction to the viewer. See [Light](#light). `documented` [11]
 - A vector with the length 0 stays 0 in mode 2, so the coordinate is 0.5. `documented` [11]
@@ -780,3 +782,5 @@ That programs do not do this is a `guess`. Firmware 1.50 gives the same pictures
 23. PPSSPP, the change for the [double second color](https://github.com/hrydgard/ppsspp/commit/85d788db065adbee2500ee554a69af7a85a6b5ad) of 2026-10-01
 24. PPSSPP, the changes for the [fog value](https://github.com/hrydgard/ppsspp/commit/bc8a1370e3730f1f92c847c98990986e70184336) of 2026-10-01, and for the [level of a vertex](https://github.com/hrydgard/ppsspp/commit/c35f7527a3413be8c9e1913c73546b6cdcb0850f) of 2026-09-30
 25. PPSSPP, the change for the [colors and the fog of a new vertex](https://github.com/hrydgard/ppsspp/commit/61c74786792c92db57e977e8b828fcf9ab0935c2) of 2026-10-01
+26. PPSSPP, the change for the [texture matrix](https://github.com/hrydgard/ppsspp/commit/abd4c21b9b55f6d19e9a2de1618c7dc48964d2e9) of 2026-09-30
+27. PPSSPP, the change for a [Q of 0 or less](https://github.com/hrydgard/ppsspp/commit/763bcde73e73b3f0b2cb0ee0466ffbd2bcdbcf5a) of 2026-10-09
