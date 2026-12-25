@@ -326,6 +326,15 @@ fn syscon_gives_the_last_battery_parameter() {
     assert_eq!(machine.exchange(&[0x26, 2]), expected);
 }
 
+/// The IPL sends these commands after a sleep. The values are guesses.
+#[test]
+fn the_commands_after_a_sleep_show_no_battery() {
+    let mut machine = Machine::new();
+    assert_eq!(machine.exchange(&[0x0F, 2]), answer(&[0xFF]));
+    assert_eq!(machine.exchange(&[0x61, 2]), answer(&[0; 3]));
+    assert_eq!(machine.exchange(&[0x67, 2]), answer(&[0; 2]));
+}
+
 /// The forms with the parameter number are for a different syscon.
 #[test]
 fn a_parameter_number_is_a_fault() {

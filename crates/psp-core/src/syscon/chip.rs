@@ -17,6 +17,7 @@ const GET_CLOCK: u8 = 0x09;
 const GET_ALARM: u8 = 0x0A;
 const GET_POWER_SUPPLY: u8 = 0x0B;
 const GET_START_REASON: u8 = 0x0E;
+const GET_START_REQUEST: u8 = 0x0F;
 const GET_BUILD_TIME: u8 = 0x11;
 const SET_CLOCK: u8 = 0x20;
 const SET_ALARM: u8 = 0x22;
@@ -34,6 +35,8 @@ const GET_POWER_STATUS: u8 = 0x46;
 const SET_LEDS: u8 = 0x47;
 const SET_UMD_POWER: u8 = 0x4B;
 const SET_MEMORY_STICK_POWER: u8 = 0x4C;
+const GET_BATTERY_CAPACITY: u8 = 0x61;
+const GET_FULL_CAPACITY: u8 = 0x67;
 
 const RESET_UMD: u8 = 1 << 1;
 const RESET_MODE: u8 = 1 << 7;
@@ -56,7 +59,11 @@ const HAS_MEMORY_STICK: u32 = 1 << 21;
 const COLD_START: u16 = 0;
 const NO_POWER_STATUS: u32 = 0;
 const NO_TEMPERATURE: u16 = 0;
+const NO_START_REQUEST: u8 = 0xFF;
 const NO_BATTERY: u8 = 0;
+/// The status and the capacity.
+const NO_CAPACITY: [u8; 3] = [0; 3];
+const NO_FULL_CAPACITY: [u8; 2] = [0; 2];
 
 /// The parts of the console that syscon reads and controls.
 #[derive(Default)]
@@ -136,6 +143,7 @@ impl Syscon {
                 Ok([&connections.buttons()[..], &[x, y]].concat())
             }
             (GET_START_REASON, []) => Ok(COLD_START.to_le_bytes().to_vec()),
+            (GET_START_REQUEST, []) => Ok(vec![NO_START_REQUEST]),
             (GET_BUILD_TIME, []) => Ok(self.build_time.to_vec()),
             (GET_TEMPERATURE, []) => Ok(NO_TEMPERATURE.to_le_bytes().to_vec()),
             (GET_CLOCK, []) => Ok(connections.clock.half_seconds().to_le_bytes().to_vec()),
@@ -151,6 +159,8 @@ impl Syscon {
                 Ok(Vec::new())
             }
             (GET_POWER_SUPPLY, []) => Ok(vec![NO_BATTERY]),
+            (GET_BATTERY_CAPACITY, []) => Ok(NO_CAPACITY.to_vec()),
+            (GET_FULL_CAPACITY, []) => Ok(NO_FULL_CAPACITY.to_vec()),
             (READ_SCRATCHPAD, &[selection]) => Ok(self.scratchpad(selection)?.to_vec()),
             (WRITE_SCRATCHPAD, [selection, bytes @ ..]) => self.write_scratchpad(*selection, bytes),
             (GET_POWER_STATUS, []) => Ok(NO_POWER_STATUS.to_le_bytes().to_vec()),
@@ -185,6 +195,9 @@ impl Syscon {
                 | SET_ALARM
                 | GET_POWER_SUPPLY
                 | GET_START_REASON
+                | GET_START_REQUEST
+                | GET_BATTERY_CAPACITY
+                | GET_FULL_CAPACITY
                 | GET_BUILD_TIME
                 | WRITE_SCRATCHPAD
                 | READ_SCRATCHPAD

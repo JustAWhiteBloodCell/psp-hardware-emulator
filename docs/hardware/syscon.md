@@ -111,6 +111,7 @@ These are the commands that the 1.50 IPL, the 1.50 kernel and the 1.50 VSH send.
 | `0x0A` | Read the alarm | 4 bytes |
 | `0x0B` | Read the status of the power supply | 1 byte in [4]. Bit 1: there is a battery. Bit 7: the battery charges |
 | `0x0E` | Read the start reason | 2 bytes in [4]. Bit 7 shows a resume |
+| `0x0F` | Read the start request | 1 byte in [4], which is always `0xFF` there. A note in [4] tells that the command is probably not in use |
 | `0x11` | Read the build time | 12 digits: the year, month, day, hour and minute |
 | `0x20` | Set the clock | No data. The command has 4 bytes |
 | `0x22` | Set the alarm | No data. The command has 4 bytes |
@@ -129,6 +130,14 @@ These are the commands that the 1.50 IPL, the 1.50 kernel and the 1.50 VSH send.
 | `0x4B` | Set the power of the UMD controller, Lepton | No data |
 | `0x4C` | Set the power of the Memory Stick in interface 0 | No data. `inferred` from `syscon.prx` at `0x248C` and `mscm.prx` at `0x61E0`, both 1.50 |
 | `0x4D` | Set the power for interface 1 of the Memory Stick controller | The same source, at `0x24D8` |
+| `0x61` | Read the status and the capacity of the battery | See [Battery after a sleep](#battery-after-a-sleep) |
+| `0x67` | Read the full capacity of the battery | See [Battery after a sleep](#battery-after-a-sleep) |
+
+### Battery after a sleep
+
+After a sleep, the 1.50 IPL sends `0x0F`, `0x61` and `0x67`, and gives the values to the firmware. From `0x61`, it uses 3 bytes: a status, and then a number with the low byte first. From `0x67`, it uses a number. `inferred` from the 1.50 IPL, part 2, at `0x40006FC`, `0x40059A4` and `0x4005C84` The names are `documented` [3].
+
+The IPL does not examine the result of `0x61` and `0x67`. We do not know what syscon answers without a battery.
 
 ### Battery parameter
 
@@ -232,7 +241,7 @@ The modules are in `crates/psp-core/src/syscon/`.
 - With no [kept state](../formats/syscon-state.md), the clock is 0 at the start, so the console has no date, and the alarm is off. A new clock value starts a full half second. These are a `guess`. The clock uses the constant 222 MHz of the CPU, and not the time of the host.
 - The alarm keeps its value, but it does not ring. Each value that is not `0xFFFFFFFF` gives a warning.
 - With no kept state, the scratchpad contains only zeros at the start. This is a `guess`.
-- The temperature is 0, and there is no battery. This is a `guess`.
+- The temperature is 0, and there is no battery. Commands `0x61` and `0x67` give 3 and 2 bytes that are 0, and command `0x0F` gives `0xFF`. This is a `guess`.
 - The switch of the UMD controller changes GPIO pin 24. See [umd.md](umd.md#emulation). The switch `0x4C` controls the power of the [Memory Stick](memory-stick.md#emulation). Command `0x4D` is a fault. The other switches have no effect, because we do not emulate their devices yet.
 - The battery parameter has no effect, because there is no battery. Syscon keeps it for command `0x26`. Before the first `0x25`, it is 0, which is a `guess`. The two forms with the parameter number are faults.
 - The watchdog has no effect. The device examines the data byte and does not start a timer. Thus a CPU that does not operate gets no reset.
@@ -247,6 +256,7 @@ These conditions are faults, so that we see them: an unknown command, an unknown
 - **How does syscon report the alarm?** Set an alarm on a console, and look at the status byte and at the interrupt pin.
 - **What does syscon answer on our console?** Record the answers to the commands of this page.
 - **Does the firmware use our machine as a development unit?** The sources disagree. [6] gives the type 0 to the retail board TA-079 v1, but [3] uses this type for a development unit. Find the code of the firmware that reads the type, and read the version on a console.
+- **What does syscon answer to `0x61` and `0x67` without a battery?** Remove the battery of a console, use the power adapter, and record the result code and the data.
 - **How long does an answer take?** Measure the time between pin 3 and pin 4.
 - **When does pin 4 become low?** Read the pin after each step of an exchange.
 
