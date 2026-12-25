@@ -85,7 +85,7 @@ A NAND dump is only for its own console. In a different one, it can damage the I
 - The file has 4,096 bytes.
 - The word at offset `0xFFC` is the version. [Boot ROM](boot-rom.md#fixed-locations-in-the-rom) has the value of the oldest known version. Different versions exist, so a different value is not an error.
 - Make the dump two times. The files must be the same.
-- Start a firmware from 2.60 in the emulator with the file. If its IPL decrypts the second stage, the bytes that it uses are correct.
+- Start a firmware from 2.60 in the emulator with the file. If its IPL decrypts the second stage, the bytes that it uses are correct. Use 6.61 for this test, because it [uses all bytes](cfw-start.md#hash-of-the-boot-rom).
 - The ROM is a mask ROM, so it probably has no data of one console. `inferred`
 
 Keep the file in `firmware/`, which Git ignores. Do not commit it, and do not put its bytes in a message.

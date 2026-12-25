@@ -19,6 +19,8 @@ The modules of 1.00 and 1.50 have no symbol tables and no debug sections. The up
 
 Firmware from 2.60 needs the exact bytes of the real boot ROM. Thus a dump is necessary for 2.71 and 6.61, and probably also for 3.52 and 5.50. See [hardware/boot.md](hardware/boot.md#why-the-boot-rom-is-important).
 
+**A real dump of the PSP-1001 boot ROM is an open item.** Firmware from 2.60 is not complete before it passes with the dump. The owner plans no dump for the other models.
+
 ## Custom firmware
 
 Custom firmware (CFW) is Sony firmware that other persons changed. The emulator must also run it. It must operate because the emulated hardware is correct. Do not add special code for a CFW.

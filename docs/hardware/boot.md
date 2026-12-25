@@ -19,13 +19,14 @@ It is a mask ROM in the CPU, so no updater contains it. We recreate its behavior
 **The 2.60 IPL uses 640 bytes of the boot ROM, from `0xBFC00040`, to decrypt its own second stage.** `documented` [3] A recreated boot ROM has different bytes, so this IPL cannot start with it.
 
 - Firmware before 2.60: a recreated boot ROM is probably sufficient. This is `inferred` from [4], which says that Sony started to use the bytes in 2.60. Decrypt the 1.00 and 1.50 IPLs to make sure.
-- Firmware from 2.60: a dump of the real boot ROM is necessary. `documented` [4] We examined two later versions, 2.71 and [6.61](cfw-start.md#first-part-of-the-661-ipl). The first parts of their IPLs use the same 640 bytes. `inferred` from these IPLs
+- Firmware from 2.60: a dump of the real boot ROM is necessary. `documented` [4] We examined two later versions. The IPL of 2.71 uses the same 640 bytes, and the IPL of 6.61 uses all 4096 bytes. `inferred` from these IPLs. In the two versions, the CPU calculates a hash, and the results are different. See [Hash of the boot ROM](cfw-start.md#hash-of-the-boot-rom)
 - Do not patch the IPL to prevent this problem. The firmware must stay unchanged.
 
 A software reset removes the boot ROM from the memory map. The SRAM at `0xBFD00000` then shows at the reset vector. The address `0xBFD00000` is then not valid. `documented` [4] The 1.50 IPL does this reset at its start.
 
 ## Open questions
 
+- **A real dump of the PSP-1001 boot ROM is an open item.** Firmware from 2.60 is not complete before it passes with the dump. The owner plans no dump for the other models.
 - Can the console of the owner dump its boot ROM? [Dump of the boot ROM](boot-rom-dump.md) compares the methods.
 - Is our 1.00 updater the same firmware that consoles had from the factory? Its title is `APP00(balloon)` and its disc ID is `ABCD-00000`, so it does not look like a public release. A NAND dump from a console with 1.00 can answer this.
 - Which KIRK keys and formats does each updater version use?

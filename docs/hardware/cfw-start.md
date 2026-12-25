@@ -16,13 +16,29 @@ We decrypted only the first part of the IPL for the first model, from the offici
 The IPL has 31 blocks of 4 KiB. The load address is `0x040EC000`. The first part does these steps:
 
 1. It switches on the clocks and the I/O of the NAND, and changes GPIO registers.
-2. It reads 640 bytes of the boot ROM, from `0xBFC00040`. It makes a hash of them, and uses the hash to decrypt the second part.
+2. It makes a hash of all 4096 bytes of the boot ROM, and uses the hash to decrypt the second part. See [Hash of the boot ROM](#hash-of-the-boot-rom).
 3. It reads the version word at `0xBFC00FFC`. If bit 31 is 0, it writes a jump to `0xBFD00000` and does a CPU reset with `0x1C10004C`. This removes the boot ROM.
 4. It decompresses the second part to `0x04000000` and jumps to it. If the decompression gives an error, it stays in a loop at `0x040EC17C`.
 
 These are the only two reads of the boot ROM that we found in the first part. The two are before the reset. The first part does not use KIRK. We did not examine the second part.
 
-uOFW describes the same steps for the IPL of 2.60, with the same address and the same 640 bytes. `documented` [1]
+uOFW describes almost the same steps for the IPL of 2.60, but its hash uses only 640 bytes. `documented` [1]
+
+## Hash of the boot ROM
+
+The main CPU calculates the hash with the code of the IPL. KIRK and other devices do no part of it. The IPLs of 2.71 and 6.61 are different:
+
+| | 2.71 | 6.61 |
+|---|---|---|
+| Bytes of the boot ROM | 640 bytes from `0xBFC00040` | All 4096 bytes |
+| Change before the hash | None | The CPU adds a number of a random sequence to each word. The sequence is always the same. Its seed is the number `0xBFC00040`, which is not an address here |
+| Key | 64 bytes in the IPL | 640 bytes in the IPL |
+| Function | HMAC with SHA-256 | Probably the same. This is a `guess` from the size of the result |
+| Result | 32 bytes | 32 bytes. The CPU can change them with a constant. A checksum of the result selects this |
+
+The facts are `inferred` from the first parts of these IPLs. Thus one boot ROM gives a different result for each of the two versions.
+
+We also ran the two IPLs with our own boot ROM, and changed one byte of it. A change at offset `0x200` changed the decrypted data of the two versions. A change at offset `0xE00` changed only the data of 6.61.
 
 ## Kinds of start
 
@@ -47,6 +63,7 @@ The restart code of [2] is from an older firmware. That 6.61 does the same is `i
 
 ## Open questions
 
+- **Why does 6.61 have a constant for some results?** Possibly there are two versions of the boot ROM, and the constant makes their results equal. This is a `guess`. Start the IPL with the dump of a PSP-1001 and look at this step.
 - **Does the 6.61 IPL start with a real boot ROM?** Start the IPL with a dump. If the first part does not go to its loop, the dump has the correct bytes.
 - **Can the new cIPL start with our boot ROM?** It uses an error in the reset, so the exact behavior of the ROM and of KIRK is important. A trial in the emulator can answer this.
 - **Does the second part read the boot ROM or a copy of it?** Examine it after the first question has an answer.
