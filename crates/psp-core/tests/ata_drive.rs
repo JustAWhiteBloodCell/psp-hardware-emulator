@@ -29,13 +29,16 @@ const ERROR: u32 = 0x01;
 const INQUIRY: [u8; 12] = [0x12, 0, 0, 0, 56, 0, 0, 0, 0, 0, 0, 0];
 
 const READ_STRUCTURE: [u8; 12] = [0xAD, 0, 0, 0, 0, 0, 0, 0, 0, 32, 0, 0];
+/// The driver of 2.50 sends this one.
+const READ_LONG_STRUCTURE: [u8; 12] = [0xAD, 0, 0, 0, 0, 0, 0, 0, 0, 36, 0, 0];
 const DISC_TYPE: [u8; 12] = [0xF0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 const DISC_CHECK: [u8; 12] = [0xF1, 1, 0x10, 0, 0, 0, 0, 8, 0, 0, 0, 0];
 const AFTER_CHECK: [u8; 12] = [0xF7, 0, 0x40, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 const MODE_SENSE: [u8; 12] = [0x5A, 8, 0x1A, 0, 0, 0, 0, 0, 28, 0, 0, 0];
 const MODE_SELECT: [u8; 12] = [0x55, 0x11, 0, 0, 0, 0, 0, 0, 28, 0, 0, 0];
-const DISC_PACKETS: [[u8; 12]; 6] = [
+const DISC_PACKETS: [[u8; 12]; 7] = [
     READ_STRUCTURE,
+    READ_LONG_STRUCTURE,
     DISC_TYPE,
     DISC_CHECK,
     AFTER_CHECK,
@@ -350,13 +353,15 @@ fn a_drive_with_a_disc_is_ready() {
 /// See docs/hardware/umd.md#disc
 #[test]
 fn read_structure_gives_the_last_sector() {
-    let mut drive = Drive::with_disc(0x12346);
-    drive.send(READ_STRUCTURE).unwrap();
-    let mut expected = [0; 36];
+    let mut expected = [0; 40];
     expected[4] = 0x80;
     expected[13..16].copy_from_slice(&[0x04, 0x23, 0x45]);
     // The driver reads a header of 4 bytes, and then the length in the packet.
-    assert_eq!(drive.receive(36), expected);
+    for (packet, size) in [(READ_STRUCTURE, 36), (READ_LONG_STRUCTURE, 40)] {
+        let mut drive = Drive::with_disc(0x12346);
+        drive.send(packet).unwrap();
+        assert_eq!(drive.receive(size), expected[..size]);
+    }
 }
 
 #[test]

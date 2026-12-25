@@ -192,7 +192,7 @@ The driver needs the leaf `0x102` of the ID storage. With no ID storage, it send
 |---|---|---|---|
 | `0x00` | TEST UNIT READY | | No error |
 | `0x03` | REQUEST SENSE | Byte 4: length 18 | Byte 2, bits 0 to 3: sense key. Byte 12: sense code |
-| `0xAD` | READ STRUCTURE | Byte 9: length 32 | 36 bytes. See the text below |
+| `0xAD` | READ STRUCTURE | Byte 9: length 32, or 36 for 2.50 | The length and 4 bytes more. See the text below |
 | `0xF0` | Unknown | Byte 1: 1 | One byte, `0x08` or `0x47`. Jpcsp also lists `0x48` and `0x50` [3], so other versions possibly accept them |
 | `0xF1` | Unknown | Byte 1: 1. Byte 2: `0x10`. Byte 7: 8, the number of sectors | Data for command 8 |
 | `0xF7` | Unknown | Byte 2: `0x40` | No error |
@@ -202,7 +202,7 @@ The driver needs the leaf `0x102` of the ID storage. With no ID storage, it send
 
 The names without "Unknown" are from Linux [2] [5]. The numbers in a packet have the high byte first. For `0xF1` and `0x28`, bit 0 of the features register is 1, which selects DMA.
 
-The driver reads 4 bytes of the answer to READ STRUCTURE, and then the 32 bytes of the length. In this answer, bit 7 of byte 4 must be 1. If it is 0, the driver waits and sends the packet again. Bits 5 and 6 of byte 6 give the number of layers less 1. Bytes 13 to 15 give the last sector. The driver subtracts `0x30000` from it.
+The driver reads 4 bytes of the answer to READ STRUCTURE, and then the number of bytes that the packet gives. `inferred` from `umdman` of 1.50, and of 2.50 at `0x880F8A50` in the RAM. We do not know the function of the last 4 bytes of 2.50. The emulator gives 0 for them, which is a `guess`. In this answer, bit 7 of byte 4 must be 1. If it is 0, the driver waits and sends the packet again. Bits 5 and 6 of byte 6 give the number of layers less 1. Bytes 13 to 15 give the last sector. The driver subtracts `0x30000` from it.
 
 ### Authentication
 

@@ -5,8 +5,8 @@ mod saved_state;
 use crate::{
     ata_packet::{
         self, AFTER_CHECK, DISC_CHECK, DISC_TYPE, GET_POWER, INQUIRY, MODE_SELECT, MODE_SENSE,
-        MODE_SIZE, PACKET_SIZE, Packet, READ, READ_STRUCTURE, REQUEST_SENSE, SLEEP, Sense,
-        TEST_UNIT_READY,
+        MODE_SIZE, PACKET_SIZE, Packet, READ, READ_LONG_STRUCTURE, READ_STRUCTURE, REQUEST_SENSE,
+        SLEEP, Sense, TEST_UNIT_READY,
     },
     device::{Device, Narrow},
     disc::{Disc, Region, SECTOR_SIZE, SectorError},
@@ -59,9 +59,10 @@ const IS_COMMAND: u32 = 1 << 0;
 const TO_CPU: u32 = 1 << 1;
 
 /// Without a disc, each of these packets has an error.
-const DISC_PACKETS: [Packet; 7] = [
+const DISC_PACKETS: [Packet; 8] = [
     TEST_UNIT_READY,
     READ_STRUCTURE,
+    READ_LONG_STRUCTURE,
     DISC_TYPE,
     DISC_CHECK,
     AFTER_CHECK,
@@ -320,9 +321,9 @@ impl AtaDrive {
             return Ok(());
         };
         match packet {
-            READ_STRUCTURE => {
+            READ_STRUCTURE | READ_LONG_STRUCTURE => {
                 let count = disc.sector_count();
-                let answer = ata_packet::structure(count)
+                let answer = ata_packet::structure(&packet, count)
                     .ok_or(unsupported("the number of sectors", count))?;
                 self.invent(command, answer);
             }
