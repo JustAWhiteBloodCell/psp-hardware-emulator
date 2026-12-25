@@ -1,6 +1,8 @@
 """The files of the user for the firmware suite. See docs/testing.md#tier-3-firmware-suite."""
 import hashlib
+import struct
 import sys
+import zlib
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -8,12 +10,23 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import nand_image
 import pbp
 import psar
-from decrypt_psp import read_keys
-from updater_ipl import read_ipl
+from decrypt_psp import ModuleError, read_keys
+from fat_image import FatError
+from ipl_image import ImageError
+from updater_ipl import IplError, read_ipl
 
 UPDATER = "8c1510e901c0891cc761c546967540f7fd4a148144583e852fa9da218e505801"
 FLASH0 = "flash0:/"
 MAKE_BOOT_ROM = "make -C bootrom build/bootrom.bin"
+
+
+# None of these errors has a key in its text.
+TOOL_ERRORS = (ModuleError, IplError, ImageError, FatError, pbp.PbpError, psar.PsarError,
+               struct.error, zlib.error)
+
+
+class ToolError(Exception):
+    pass
 
 
 class AbsentFile(Exception):
@@ -51,6 +64,16 @@ def find(firmware, repo):
 
 def make_nand_image(files, leaves):
     """Give an image that has only data of the updater and these leaves of an ID storage."""
+    try:
+        return join_parts(files, leaves)
+    except UnicodeDecodeError:
+        # Its text has a byte of the file.
+        raise ToolError("the tools made no NAND image: keys.txt is not a text") from None
+    except TOOL_ERRORS as error:
+        raise ToolError(f"the tools made no NAND image: {error}") from None
+
+
+def join_parts(files, leaves):
     updater, keys = files.updater.read_bytes(), read_keys(files.keys.read_text())
     ipl = read_ipl(updater, keys)
     _, sections = pbp.parse(updater)

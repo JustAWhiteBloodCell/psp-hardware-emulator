@@ -249,7 +249,8 @@ def main(argv):
     except KeyboardInterrupt:
         print("NOT COMPLETE: a person or a program stopped the suite")
         code = NOT_COMPLETE
-    except (SuiteError, suite_results.ResultsError, subprocess.CalledProcessError) as error:
+    except (SuiteError, suite_files.ToolError, suite_results.ResultsError, OSError,
+            subprocess.CalledProcessError) as error:
         print(f"FAIL {error}")
         code = FAIL
     print(f"total time {time.monotonic() - start:.0f} s")

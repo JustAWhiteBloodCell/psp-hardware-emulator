@@ -326,6 +326,29 @@ class StopTest(SuiteTest):
                     (self.firmware / f"suite/child-{child}").unlink()
 
 
+class ToolErrorTest(SuiteTest):
+    def setUp(self):
+        self.make_nand_image = suite_files.make_nand_image
+        super().setUp()
+
+    def test_a_damaged_updater_gives_one_line(self):
+        with mock.patch.object(suite_files, "make_nand_image", self.make_nand_image):
+            self.assertEqual(self.run_suite(), 1)
+        self.assertRegex(self.text, "(?m)^FAIL the tools made no NAND image: .*PBP")
+        self.assertNotIn("Traceback", self.text)
+
+    def test_a_bad_key_is_not_in_the_text(self):
+        (self.firmware / "keys.txt").write_text("kirk1 = c0ffee")
+        with mock.patch.object(suite_files, "make_nand_image", self.make_nand_image):
+            self.assertEqual(self.run_suite(), 1)
+            self.assertIn("keys.txt line 1", self.text)
+            self.assertNotIn("c0ffee", self.text)
+            (self.firmware / "keys.txt").write_bytes(b"kirk1 = \xc0\xff\xee")
+            self.assertEqual(self.run_suite(), 1)
+            self.assertIn("keys.txt is not a text", self.text)
+            self.assertNotIn("0xc0", self.text)
+
+
 class DifferenceTest(unittest.TestCase):
     def find(self, **changes):
         first = {"steps": 5, "warnings": ["a", "b"], "pictures": {1: "old"}}
