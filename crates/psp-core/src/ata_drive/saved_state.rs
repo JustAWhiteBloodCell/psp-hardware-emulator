@@ -2,7 +2,7 @@
 
 use super::{AtaDrive, Phase};
 use crate::{
-    ata_packet::{DRIVE_DATA_SIZE, MODE_SIZE, PACKET_SIZE},
+    ata_packet::{DRIVE_DATA_SIZE, PACKET_SIZE},
     crypto::sha1::sha1,
     disc::{Disc, SECTOR_SIZE},
     saved_state::{Section, StateError, Value},
@@ -10,6 +10,8 @@ use crate::{
 
 /// See docs/hardware/umd.md#packets
 const LONGEST_ANSWER: usize = DRIVE_DATA_SIZE;
+/// The driver can send this number of bytes after a packet.
+const LONGEST_SETTINGS: usize = DRIVE_DATA_SIZE;
 /// A packet can ask for this number of sectors.
 const MOST_SECTORS: usize = u16::MAX as usize;
 /// The primary volume descriptor of an ISO 9660 file system.
@@ -100,7 +102,9 @@ impl Phase {
             },
             3 => Self::DiscCheck,
             4 => Self::Sectors(Vec::new()),
-            5 => Self::Settings { missing: MODE_SIZE },
+            5 => Self::Settings {
+                missing: LONGEST_SETTINGS,
+            },
             6 => Self::Complete,
             _ => return None,
         })
@@ -130,7 +134,7 @@ impl Value for Phase {
             Self::Settings { missing } => {
                 // The last bytes end the phase, so the number is never 0.
                 let mut after_next = *missing - 2;
-                position(&mut after_next, MODE_SIZE, section)?;
+                position(&mut after_next, LONGEST_SETTINGS, section)?;
                 *missing = after_next + 2;
                 Ok(())
             }

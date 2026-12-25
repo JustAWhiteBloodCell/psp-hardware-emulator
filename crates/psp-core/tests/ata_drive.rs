@@ -461,6 +461,21 @@ fn the_drive_gives_256_unknown_bytes() {
     assert_eq!(drive.0.warnings()[0].value, 0xFC);
 }
 
+/// The driver of 2.50 does this after a sleep. See docs/hardware/umd.md#disc
+#[test]
+fn the_driver_can_send_the_256_bytes_back() {
+    let mut packet = DRIVE_DATA;
+    packet[0] = 0xFD;
+    let mut drive = Drive::with_disc(1);
+    drive.send(packet).unwrap();
+    for _ in 0..128 {
+        assert_eq!(drive.state(), (0, 0x48));
+        drive.write_data(0).unwrap();
+    }
+    assert_eq!(drive.state(), (0b11, 0x40));
+    assert_eq!(drive.0.warnings()[0].what, "did no work for packet");
+}
+
 #[test]
 fn the_controller_gets_the_data_of_the_disc_check() {
     let mut drive = Drive::with_disc(1);

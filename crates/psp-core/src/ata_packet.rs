@@ -34,8 +34,10 @@ pub const GET_POWER: Packet = [0x4A, 1, 0, 0, 4, 0, 0, 0, POWER_SIZE as u8, 0, 0
 /// The packet START STOP UNIT, which the driver uses only for this.
 pub const SLEEP: Packet = [0x1B, 1, 0, 0, 0x50, 0, 0, 0, 0, 0, 0, 0];
 
-/// The driver of 2.50 asks for 256 bytes and only keeps them. The name is ours.
+/// The driver of 2.50 asks for 256 bytes and keeps them. The names are ours.
 pub const DRIVE_DATA: Packet = [0xFC, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0];
+/// After a sleep, the driver sends the same bytes back.
+pub const RETURN_DRIVE_DATA: Packet = [0xFD, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0];
 
 pub const READ: u8 = 0x28;
 

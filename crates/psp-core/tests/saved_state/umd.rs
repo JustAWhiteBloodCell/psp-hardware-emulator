@@ -17,6 +17,7 @@ const INQUIRY: [u8; 12] = [0x12, 0, 0, 0, 56, 0, 0, 0, 0, 0, 0, 0];
 const DISC_CHECK: [u8; 12] = [0xF1, 1, 0x10, 0, 0, 0, 0, 8, 0, 0, 0, 0];
 const CACHE_SELECT: [u8; 12] = [0x55, 0x10, 0, 0, 0, 0, 0, 0, 22, 0, 0, 0];
 const MODE_SELECT: [u8; 12] = [0x55, 0x11, 0, 0, 0, 0, 0, 0, 28, 0, 0, 0];
+const RETURN_DRIVE_DATA: [u8; 12] = [0xFD, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0];
 const READ: [u8; 12] = [0x28, 0, 0, 0, 0, 5, 0, 0, 2, 0, 0, 0];
 const REQUEST_SENSE: [u8; 12] = [0x03, 0, 0, 0, 18, 0, 0, 0, 0, 0, 0, 0];
 
@@ -127,7 +128,11 @@ fn the_drive_keeps_its_last_error() {
 
 #[test]
 fn settings_continue_in_the_middle() {
-    for (packet, size) in [(MODE_SELECT, 28), (CACHE_SELECT, 22)] {
+    for (packet, size) in [
+        (MODE_SELECT, 28),
+        (CACHE_SELECT, 22),
+        (RETURN_DRIVE_DATA, 256),
+    ] {
         let mut drive = drive();
         send(&mut drive, &[], &packet);
         let mut loaded = load(self::drive(), &save(&mut drive)).unwrap();
