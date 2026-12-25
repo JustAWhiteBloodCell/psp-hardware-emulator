@@ -11,9 +11,6 @@ use super::{
 };
 use crate::fault::Fault;
 
-/// The indexes of the inner, the middle and the outer loop.
-type Turn = [u32; 3];
-
 /// Runs all elements at the same time, one turn after the other.
 pub(super) fn run(loops: &Loops, memory: &mut VmeMemory) -> Result<(), Fault> {
     let outputs = Output::all(loops);
@@ -24,7 +21,7 @@ pub(super) fn run(loops: &Loops, memory: &mut VmeMemory) -> Result<(), Fault> {
         }
     }
     let mut written = Written::default();
-    for turn in turns(shape(&lanes, &outputs)?) {
+    for turn in 0..turns(&lanes, &outputs)? {
         let mut results = [0; ELEMENTS];
         for (index, lane) in &mut lanes {
             results[*index] = lane.turn(turn, memory, &written)?;
@@ -38,25 +35,19 @@ pub(super) fn run(loops: &Loops, memory: &mut VmeMemory) -> Result<(), Fault> {
     Ok(())
 }
 
-/// The counts of the loops, which must be the same for all inputs and outputs.
-fn shape(lanes: &[(usize, Lane)], outputs: &[Output]) -> Result<[u32; 3], Fault> {
+/// The number of turns, which must be the same for all inputs and outputs.
+fn turns(lanes: &[(usize, Lane)], outputs: &[Output]) -> Result<u32, Fault> {
     let first = outputs
         .first()
         .ok_or(unsupported("a run with outputs", 0))?;
-    let shape = first.port.generator.shape();
+    let turns = first.port.generator.turns();
     let inputs = lanes.iter().flat_map(|(_, lane)| lane.ports());
     let mut ports = inputs.chain(outputs.iter().map(|output| &output.port));
-    if ports.all(|port| port.generator.shape() == shape) {
-        Ok(shape)
+    if ports.all(|port| port.generator.turns() == turns) {
+        Ok(turns)
     } else {
-        let what = "different loops and an inner count of";
-        Err(unsupported(what, shape[0]))
+        Err(unsupported("a different number of turns than", turns))
     }
-}
-
-fn turns([inner, middle, outer]: [u32; 3]) -> impl Iterator<Item = Turn> {
-    let turns = (0..outer).flat_map(move |outer| (0..middle).map(move |middle| (middle, outer)));
-    turns.flat_map(move |(middle, outer)| (0..inner).map(move |inner| [inner, middle, outer]))
 }
 
 struct Output {
@@ -99,7 +90,7 @@ impl Lane {
         } else {
             None
         };
-        if element.operation.accumulates() && !back.restarts {
+        if element.operation.accumulates() && back.sum.is_none() {
             return Err(absent("an accumulator without a start in the element"));
         }
         Ok(Self {
@@ -114,7 +105,7 @@ impl Lane {
         self.front.iter().chain([&self.back])
     }
 
-    fn turn(&mut self, turn: Turn, memory: &VmeMemory, written: &Written) -> Result<i32, Fault> {
+    fn turn(&mut self, turn: u32, memory: &VmeMemory, written: &Written) -> Result<i32, Fault> {
         let read = |port: &Port| {
             let address = port.address(turn)?;
             written.check(address)?;
@@ -122,7 +113,8 @@ impl Lane {
         };
         let front = self.front.as_ref().map_or(Ok(0), read)?;
         let back = read(&self.back)?;
-        if turn[0] == 0 {
+        let sum = self.back.generator.sum;
+        if sum.is_none_or(|sum| turn.is_multiple_of(sum)) {
             self.accumulator.clear();
         }
         Ok(self.accumulator.turn(&self.element, front, back))
@@ -143,7 +135,7 @@ impl Port {
         }
     }
 
-    fn address(&self, turn: Turn) -> Result<u32, Fault> {
+    fn address(&self, turn: u32) -> Result<u32, Fault> {
         let address = self.generator.address(turn);
         if address < BUFFER {
             Ok(self.base + address)

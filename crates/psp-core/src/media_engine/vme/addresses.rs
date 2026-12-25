@@ -16,24 +16,17 @@ struct Level {
     count: u32,
     /// What each turn adds to the address.
     step: u32,
-}
-
-/// The order of the addresses in the inner loop.
-#[derive(Clone, Copy)]
-enum Order {
-    Forward,
-    Backward,
-    /// The index has its bits in the reversed order.
-    ReversedBits,
+    is_backward: bool,
 }
 
 #[derive(Clone, Copy)]
 pub(super) struct Generator {
     start: u32,
     levels: [Level; LEVELS],
-    /// The accumulator starts again after each innermost loop.
-    pub(super) restarts: bool,
-    order: Order,
+    /// The number of turns in one sum. After them, the accumulator starts again.
+    pub(super) sum: Option<u32>,
+    /// The index of the innermost loop has its bits in the reversed order.
+    has_reversed_bits: bool,
 }
 
 impl Generator {
@@ -46,65 +39,65 @@ impl Generator {
         // Bit 31 is the permission, and bits 24 to 26 permit the steps.
         mode.require(0xF8F0_F800, 0x8000_0000)?;
         mode.check(mode.bits(16, 4) == data, "the data of a generator")?;
-        format.require(0xEBFF_F800, 0x0002_0000)?;
-        let order = Order::new(format, place)?;
+        format.require(0x88FF_F800, 0x0002_0000)?;
+        let has_reversed_bits = place.value == REVERSED && !format.bit(28);
+        let is_known = has_reversed_bits || place.value & 0xFFC7_FFFF == 0x0003_0000;
+        place.check(is_known, "the order of the addresses")?;
         let offset = format.bits(0, 11);
         let levels_with_offset = place.bits(19, 3).count_ones();
         let is_known = levels_with_offset == 1 || levels_with_offset == 0 && offset == 0;
         place.check(is_known, "the level of an offset")?;
+        let levels = [
+            Level::new(inner, 0, mode.bit(26), format.bit(28))?,
+            Level::new(middle, 0x8000, mode.bit(25), format.bit(29))?,
+            Level::new(outer, 0xC000, mode.bit(24), format.bit(30))?,
+        ];
+        let sum = match format.bits(24, 3) {
+            0b000 => None,
+            0b100 => Some(levels[0].count),
+            0b110 => Some(levels[0].count * levels[1].count),
+            _ => return Err(format.fault("the end of a sum")),
+        };
         Ok(Some(Self {
             start: mode.bits(0, 11) + offset,
-            levels: [
-                Level::new(inner, 0, mode.bit(26))?,
-                Level::new(middle, 0x8000, mode.bit(25))?,
-                Level::new(outer, 0xC000, mode.bit(24))?,
-            ],
-            restarts: format.bit(26),
-            order,
+            levels,
+            sum,
+            has_reversed_bits,
         }))
     }
 
-    /// The address in the buffer for the index of each loop.
-    pub(super) fn address(&self, turn: [u32; LEVELS]) -> u32 {
-        let [inner, middle, outer] = turn;
-        let inner = match self.order {
-            Order::Forward => inner,
-            Order::Backward => self.levels[0].count - 1 - inner,
-            Order::ReversedBits => inner.reverse_bits() >> (u32::BITS - REVERSED_BITS),
-        };
-        let steps = self.levels.iter().zip([inner, middle, outer]);
-        let moved: u32 = steps.map(|(level, index)| level.step * index).sum();
-        self.start + moved
-    }
-
-    /// The generators of a run must have the same loops.
-    pub(super) fn shape(&self) -> [u32; LEVELS] {
-        self.levels.map(|level| level.count)
-    }
-}
-
-impl Order {
-    fn new(format: Word, place: Word) -> Result<Self, Fault> {
-        if place.bits(0, 19) != 0x3_0000 || place.bits(22, 10) != 0 {
-            place.check(
-                place.value == REVERSED && !format.bit(28),
-                "the order of the addresses",
-            )?;
-            return Ok(Self::ReversedBits);
+    /// The address in the buffer for this turn of the run.
+    pub(super) fn address(&self, turn: u32) -> u32 {
+        let mut rest = turn;
+        let mut address = self.start;
+        for (number, level) in self.levels.iter().enumerate() {
+            let index = rest % level.count;
+            rest /= level.count;
+            address += level.step
+                * match (level.is_backward, number == 0 && self.has_reversed_bits) {
+                    (true, _) => level.count - 1 - index,
+                    (false, true) => index.reverse_bits() >> (u32::BITS - REVERSED_BITS),
+                    (false, false) => index,
+                };
         }
-        Ok(if format.bit(28) {
-            Self::Backward
-        } else {
-            Self::Forward
-        })
+        address
+    }
+
+    /// The generators of a run can have different loops, but the same number of turns.
+    pub(super) fn turns(&self) -> u32 {
+        self.levels.iter().map(|level| level.count).product()
     }
 }
 
 impl Level {
     /// The word has the step and the last offset. A level with one turn can have no mark.
-    fn new(word: Word, mark: u32, has_step: bool) -> Result<Self, Fault> {
+    fn new(word: Word, mark: u32, has_step: bool, is_backward: bool) -> Result<Self, Fault> {
         if word.value == 0 {
-            return Ok(Self { count: 1, step: 0 });
+            return Ok(Self {
+                count: 1,
+                step: 0,
+                is_backward,
+            });
         }
         word.require(0xC000, mark)?;
         let step = word.bits(16, 16);
@@ -114,6 +107,7 @@ impl Level {
         Ok(Self {
             count: last.checked_div(step).unwrap_or(0) + 1,
             step: if has_step { step } else { 0 },
+            is_backward,
         })
     }
 }

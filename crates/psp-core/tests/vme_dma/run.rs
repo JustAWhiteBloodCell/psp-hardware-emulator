@@ -202,7 +202,7 @@ fn an_unknown_field_is_a_fault() {
         (0x00, 0x0200_9000, "the operation"),
         (0x04, 0x4280_8000, "a bit"),
         (0x08, 0x0000_8000, "a bit"),
-        (0x0C, 0x0380_8800, "the limit of a result"),
+        (0x0C, 0x0380_8400, "the limit of a result"),
         (0x20, 1, "a bit"),
         (0x60, 0x0060_0100, "the sums of the elements"),
         (0x74, 0x4, "a bit"),
@@ -252,7 +252,7 @@ fn a_run_that_is_not_complete_is_a_fault() {
         (vec![(0, 0x0220_0000)], "no front input for the element", 0),
         (
             vec![(BACK + 4, 0x0001_0004)],
-            "different loops and an inner count of",
+            "a different number of turns than",
             4,
         ),
         (

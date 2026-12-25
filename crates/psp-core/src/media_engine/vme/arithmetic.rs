@@ -8,9 +8,8 @@ use super::{
     sums::Terms,
 };
 
-/// The largest value of a word, which has 24 bits.
-const LARGEST: i64 = (1 << 23) - 1;
-const SMALLEST: i64 = -(1 << 23);
+/// The bits of a word.
+const WORD: u32 = 24;
 
 /// The accumulator of one element.
 #[derive(Clone, Copy, Default)]
@@ -45,15 +44,19 @@ pub(super) fn multiply(element: &Element, front: i32, back: i32) -> i32 {
 /// Joins results that already have their shift and their limit.
 pub(super) fn join(terms: Terms, results: [i32; ELEMENTS]) -> i32 {
     let sum = terms.iter().zip(results);
-    limit(sum.map(|(&term, result)| i64::from(term * result)).sum())
+    limit(
+        sum.map(|(&term, result)| i64::from(term * result)).sum(),
+        WORD,
+    )
 }
 
 pub(super) fn add(a: i32, b: i32) -> i32 {
-    limit(i64::from(a) + i64::from(b))
+    limit(i64::from(a) + i64::from(b), WORD)
 }
 
-fn limit(value: i64) -> i32 {
-    value.clamp(SMALLEST, LARGEST) as i32
+fn limit(value: i64, bits: u32) -> i32 {
+    let end = 1 << (bits - 1);
+    value.clamp(-end, end - 1) as i32
 }
 
 fn finish(element: &Element, value: i64) -> i32 {
@@ -62,9 +65,8 @@ fn finish(element: &Element, value: i64) -> i32 {
         _ => 0,
     };
     let value = value.wrapping_add(half) >> element.shift;
-    if element.saturates {
-        limit(value)
-    } else {
-        extend(value as u32).cast_signed()
+    match element.limit {
+        Some(bits) => limit(value, bits),
+        None => extend(value as u32).cast_signed(),
     }
 }

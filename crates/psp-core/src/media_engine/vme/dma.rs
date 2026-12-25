@@ -133,6 +133,7 @@ impl VmeDma {
         let what = "the command without its parameters";
         let transfer = transfer.ok_or(unsupported(what, command))?;
         self.check(&transfer)?;
+        self.check_local_address(command)?;
         Ok(transfer)
     }
 
@@ -154,6 +155,15 @@ impl VmeDma {
                 require(self.buffers == 0, what, self.buffers)
             }
         }
+    }
+
+    /// Only a copy of halves can start between two words.
+    fn check_local_address(&self, command: u32) -> Result<(), Fault> {
+        let has_words = self.local_address.is_none_or(|at| at.is_multiple_of(4));
+        let uses_address = !matches!(command, FILL | CLEAR | RUN) && !UNKNOWN.contains(&command);
+        let is_known = has_words || !uses_address || command == COPY_HALVES_FROM_VME;
+        let what = "the command with a local address of halves";
+        require(is_known, what, command)
     }
 
     fn local(&self) -> Option<PhysAddr> {
@@ -286,7 +296,7 @@ fn check_register(offset: u32, value: u32) -> Result<(), Fault> {
         CONTROL => (value == CONTROL_VALUE, "the control value"),
         SETTING => (value == SETTING_VALUE, "the setting"),
         LOCAL_ADDRESS => {
-            let is_known = value & !PHYSICAL_BITS == WITHOUT_CACHE && value.is_multiple_of(4);
+            let is_known = value & !PHYSICAL_BITS == WITHOUT_CACHE && value.is_multiple_of(2);
             (is_known, "the local address")
         }
         VME_ADDRESS => (is_within(HALF_WORD), "the VME address"),

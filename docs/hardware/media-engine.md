@@ -89,6 +89,7 @@ The commands `0x50`, `0x58` and `0x5A` have lines in the RAM and rows in the VME
 - `0x50` copies to the VME. The program writes the data cache back to the RAM before it. `inferred` from the `cache` operation `0x1B` before each call that we read
 - `0x58` copies from the VME. The program makes the data cache invalid after it. `inferred` from the `cache` operation `0x19` after each call that we read
 - `0x5A` copies from the VME, and each unit in the RAM has 16 bits. `inferred`: the function multiplies the step between the lines by 2, and by 4 for `0x58`
+- The address for `0x5A` can be a multiple of 2 that is not a multiple of 4. The second channel of the sound starts 2 bytes after the first one. `inferred` from the two addresses of a frame in the trial
 - Bit 3 of these commands is 1 for a copy from the VME. `inferred` The commands `0x48`, `0x4C`, `0x52` and `0x5B` also agree, but the trial did not use them
 - Word N of the copy has the address `start + (N % words) * step + (N / words) * step between rows`. N continues in the next line of the RAM. `inferred`: with 4 words, a step of `0x800` and a step of 1 between rows, the data uses the same part of four buffers. No other sequence of these values stays in the buffers
 - With the two steps 0, the copy repeats one word. The program makes the RAM 0 in this manner, with the address `0x9C00`, which has a table that starts with 0. `inferred`

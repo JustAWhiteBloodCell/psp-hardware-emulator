@@ -1,6 +1,7 @@
 //! The memory of the VME and its DMA. See docs/hardware/media-engine.md#dma-of-the-vme
 
 mod configuration;
+mod filter;
 mod lines;
 mod rotation;
 mod run;

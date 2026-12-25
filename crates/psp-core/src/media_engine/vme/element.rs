@@ -37,21 +37,22 @@ pub(super) struct Element {
     /// The buffer of each input.
     pub(super) front: usize,
     pub(super) back: usize,
-    pub(super) saturates: bool,
+    /// The number of bits, with the sign.
+    pub(super) limit: Option<u32>,
     pub(super) rounds: bool,
     pub(super) shift: u32,
 }
 
 impl Element {
     pub(super) fn has_arithmetic_of(&self, other: &Self) -> bool {
-        let arithmetic = |element: &Self| (element.saturates, element.rounds, element.shift);
+        let arithmetic = |element: &Self| (element.limit, element.rounds, element.shift);
         arithmetic(self) == arithmetic(other)
     }
 
     pub(super) fn new(word: Word) -> Result<Self, Fault> {
         word.require(0xCE40_0000, 0x0200_0000)?;
         let limit = word.bits(7, 5);
-        word.check(matches!(limit, 0 | 24), "the limit of a result")?;
+        word.check(matches!(limit, 0 | 16 | 24), "the limit of a result")?;
         let operation = match word.bits(12, 10) {
             0x000 => Operation::Nothing,
             0x008 => Operation::Pass,
@@ -65,7 +66,7 @@ impl Element {
             operation,
             front: word.bits(28, 2) as usize,
             back: word.bits(23, 2) as usize,
-            saturates: limit != 0,
+            limit: (limit != 0).then_some(limit),
             rounds: word.bit(6),
             shift: word.bits(0, 6),
         })

@@ -84,7 +84,7 @@ This is the word of an element:
 |---|---|---|
 | 0 to 5 | Shift to the right | `documented` [2] |
 | 6 | Rounding | `guess` |
-| 7 to 11 | Number of bits of the result: 24, or 0 for no limit | `inferred` |
+| 7 to 11 | Number of bits of the result: 24, 16, or 0 for no limit. The last run before the copy of the samples has 16 | `inferred` |
 | 12 to 21 | [Operation](#operations) | `documented` [2] |
 | 23 to 24 | Buffer of the back input | `inferred` |
 | 25 | Always 1 in the operations that we do now | |
@@ -96,10 +96,12 @@ This is the word of an element:
 |---|---|
 | 0 | Bit 31: the generator operates. Bits 24, 25 and 26: the outer, middle and inner loop change the address. Bits 16 to 19: the data. They are 0 for the front and 1 for the back. For an output they are 6 for an element or a sum of two elements, and 7 for the sum of all. Bits 0 to 10: the first address |
 | 1, 2, 3 | The inner, middle and outer loop. The high half is the step, and bits 0 to 13 are the last offset. Bits 14 and 15 are 0, 2 and 3 |
-| 4 | Bits 0 to 10: an offset for the address. Bit 26: the accumulator starts again after the inner loop. Bit 28: the inner loop goes backward |
+| 4 | Bits 0 to 10: an offset for the address. Bits 25 and 26: the end of a sum. Only bit 26: after the inner loop. The two bits: after the middle loop. Bits 28, 29 and 30: the inner, middle and outer loop go backward |
 | 5 | Bits 19 to 21: one bit that the program sets together with an offset. Its function is unknown. The value `0x20030006` reverses the 6 bits of the index of the inner loop |
 
-The label of this table is `inferred` from the configurations and from the tables that they read. Bit 26 of word 4 is a `guess`: only the configurations with an accumulator have it.
+The inputs and the outputs of a run can have different loops, but the number of turns is the same.
+
+The label of this table is `inferred` from the configurations and from the tables that they read. For the bits 25, 26 and 28 to 30 of word 4, we calculated configurations 31, 32, 34 and 36 with these rules. The result is a filter bank with 16 bands in the correct order, and [4] tells of 16 subbands. It is orthogonal with an error of less than 10^-6, and an incorrect address or sign does not give this.
 
 ### Operations
 
@@ -160,7 +162,7 @@ Command 20 (hexadecimal) decodes one frame. Slot 0 is the configuration at `0x00
 | B | 21 to 30, 6, 5, and one time 3 and 4 | A chain of 10 configurations for each subband. It ran 11 times for each channel. Two pairs of slots alternate | Inverse MDCT with its window and overlap |
 | C | 9 to 12, 14 to 18 | Three times for each channel. One slot runs 30, 22 and 6 times | Not clear: gain control, sine waves or noise |
 | D | 19, 20 | Only in the second frame, with 32 runs for each channel | Not clear, as C |
-| E | 31 to 36 | The last group for each channel | The filter that joins the subbands |
+| E | 31 to 36 | The last group for each channel | The filter that joins the subbands. See [Address generators](#address-generators) |
 
 We compared the sequence with a public description of ATRAC3plus. It has 16 subbands, 2,048 samples in a frame, and an MDCT of 128 points. `documented` [4] Group B is its inverse MDCT: configurations 21 to 24 do the first rotation, 25 does the transform, and 26 and 27 do the second rotation. See [Sums of the elements](#sums-of-the-elements).
 
@@ -180,7 +182,7 @@ For each test, use a PSP-1001 and invented data. Load an invented configuration 
 
 - **What does each operation code do?** Run each code with known inputs. Do the same test on a Slim, if there is one.
 - **What are the delays of the VME?** Let a run read a word that it wrote some turns before. Do this for each distance from 1 to 16.
-- **When does the accumulator start again?** Run a sum of products with two inner loops, with and without bit 26 of word 4 of the back generator.
+- **When does the accumulator start again?** Run a sum of products with three loops, and with each value of the bits 24 to 26 of word 4 of the back generator.
 - **What is the function of bits 19 to 21 of word 5 of a generator?** Use an offset with each of the bits, and with none of them.
 - **What does operation `0x10C` give?** Use inputs of the two signs, and also -2^23.
 - **What are the fields of the words `0x60` to `0x68`?** Use one turn with the results 1, 10, 100 and 1000, and change one bit at a time.

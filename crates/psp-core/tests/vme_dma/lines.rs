@@ -94,6 +94,30 @@ fn the_lines_of_halves_are_for_one_channel() {
     assert_eq!(words, expected);
 }
 
+/// The second channel starts 2 bytes after the first one.
+#[test]
+fn only_halves_can_start_between_two_words() {
+    let mut chip = Chip::new();
+    chip.store(0x0400_1520, 0x1234).unwrap();
+    chip.run(&FOUR_BUFFERS).unwrap();
+    chip.run(&[
+        (LOCAL_ADDRESS, 0x4000_0002 | RAM),
+        (UNITS, 0),
+        (VME_ADDRESS, 0x548),
+        (LINE_STEP, 4),
+        (COMMAND, HALVES_FROM_VME),
+    ])
+    .unwrap();
+    assert_eq!(chip.read(RAM), 0x1234_0000);
+    for command in [TO_VME, FROM_VME, 0x40, 0x05, 0x1D] {
+        let fault = unsupported("the command with a local address of halves", command);
+        assert_eq!(chip.write(COMMAND, command), fault);
+    }
+    let odd = 0x4000_0001 | RAM;
+    let fault = unsupported("the local address", odd);
+    assert_eq!(chip.write(LOCAL_ADDRESS, odd), fault);
+}
+
 #[test]
 fn a_form_that_the_program_does_not_use_is_a_fault() {
     let mut chip = Chip::new();
