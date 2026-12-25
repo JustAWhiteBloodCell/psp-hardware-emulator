@@ -2,17 +2,19 @@
 
 use crate::sector_file::SectorFile;
 use psp_core::disc::{Disc, GAME_CODES, Region, SECTOR_SIZE, SectorError, regions_of};
-use std::error::Error;
+use std::{cell::RefCell, error::Error, rc::Rc};
 
+/// All clones use the same open file.
+#[derive(Clone)]
 pub struct IsoFile {
-    sectors: SectorFile<SECTOR_SIZE>,
+    sectors: Rc<RefCell<SectorFile<SECTOR_SIZE>>>,
     regions: Vec<Region>,
 }
 
 impl IsoFile {
     pub fn open(path: &str) -> Result<Self, Box<dyn Error>> {
         Ok(Self {
-            sectors: SectorFile::open(path, "a disc image")?,
+            sectors: Rc::new(RefCell::new(SectorFile::open(path, "a disc image")?)),
             regions: regions_of(&GAME_CODES),
         })
     }
@@ -29,7 +31,7 @@ impl Disc for IsoFile {
     }
 
     fn sector_count(&self) -> u32 {
-        self.sectors.count()
+        self.sectors.borrow().count()
     }
 
     fn read_sector(
@@ -37,10 +39,11 @@ impl Disc for IsoFile {
         number: u32,
         bytes: &mut [u8; SECTOR_SIZE],
     ) -> Result<(), SectorError> {
-        if number >= self.sectors.count() {
+        let mut sectors = self.sectors.borrow_mut();
+        if number >= sectors.count() {
             return Err(SectorError::Missing);
         }
-        self.sectors
+        sectors
             .read(number, bytes)
             .map_err(|_| SectorError::Unreadable)
     }

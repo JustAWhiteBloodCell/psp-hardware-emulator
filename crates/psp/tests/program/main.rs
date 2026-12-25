@@ -1,3 +1,4 @@
+mod disc;
 mod memory_stick;
 mod power;
 mod saved_states;

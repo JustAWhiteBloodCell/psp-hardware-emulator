@@ -45,7 +45,7 @@ const PIN_CLEAR: u32 = 0x1E24_000C;
 const REQUEST: u32 = 1 << 3;
 const PORT_ON: u32 = 6;
 
-struct Blank;
+pub struct Blank;
 
 impl Disc for Blank {
     fn sector_count(&self) -> u32 {

@@ -166,11 +166,25 @@ The packet is `0x12` with a length of 56 bytes. The driver keeps only the bytes 
 
 GPIO pin 26 shows if there is a disc. The names in the driver call this signal "UMDDetect". If the pin is 0, the driver reports that there is no disc. If it is 1, the driver starts the disc. The start of the kernel is the same for the two values, up to the driver of the Memory Stick.
 
+### Removal
+
+The driver sees an insertion and a removal through the same interrupt:
+
+1. It registers a handler for pin 26 of the GPIO interrupt 4. `inferred` from `umdman.prx` 1.50 at `0x9eec`, and the name `_sceUmdManEnableUMDDetectIntr` in the same code
+2. It selects interrupt mode 4 for the pin (`0xa424`). In `gpio.prx` 1.50 (`0x2f8`), this mode sets the bit of the pin in the registers `0x14` and `0x18`, which are the two edges. See [gpio.md](gpio.md#registers). `inferred`
+3. The handler (`0xa024`) examines if there is a disc. If there is one, it starts task 2. If there is none, it sets GPIO pin 25 to 0 in some conditions, sends an event to the other modules and starts task 1. `inferred`
+
+With `--remove-disc`, the menu of 1.50 showed an insertion after the start, a removal and a second insertion. We also removed the disc in 18 different frames while the driver started it. The firmware did not stop, and it showed the disc again after the insertion. None of these removals came during a transfer, because a transfer needs almost no time in the emulator.
+
+The user can also move the disc during a sleep of the console. After the wake-up, the menu of 1.50 showed the correct state for a removal and for an insertion during the sleep. A disc that stayed inside also showed again.
+
+If the disc is inside at the start, and the console has its settings already, the emulator stops near frame 290 at the register `0x1C` of the VME DMA. The same run without the disc in the first 799 frames does not stop. Thus 1.50 probably starts the disc automatically, and shows the animation that needs the sound decoder. This is `inferred` from these two runs only. Use `--remove-disc 1 799` to show the menu.
+
 ### Disc
 
 We found the sequence with a temporary version of the emulator, which accepted each step and logged it. It used the start of 1.50 with the data of an ID storage. The answers of the drive in this test were ours, or were from Jpcsp [3]. Thus the test shows what the driver needs, and not what a console sends.
 
-The driver starts a disc if pin 26 is 1 at the start. It also starts a disc when pin 26 changes from 0 to 1 later. The driver uses the interrupt of the pin for this.
+The driver starts a disc if pin 26 is 1 at the start. It also starts a disc when pin 26 changes from 0 to 1 later. The driver uses the [interrupt of the pin](#removal) for this.
 
 The driver needs the leaf `0x102` of the ID storage. With no ID storage, it sends no packet, so it cannot start a disc.
 
@@ -306,7 +320,8 @@ The owner has no UMD disc. Thus we cannot measure the facts about a drive with a
 
 The modules are `umd.rs`, `ata.rs` and `ata_drive.rs` in `crates/psp-core/src/`.
 
-- GPIO pin 26 is 1 after the program inserts a disc. The program can do this only before the first step, with the option `--disc`. It cannot remove the disc.
+- GPIO pin 26 is 1 after the program inserts a disc. `--disc` inserts it before the first step. `--remove-disc FIRST LAST` keeps it outside from the frame `FIRST` to the frame `LAST`, and pin 26 is then 0. The program inserts the disc again at the start of the next frame.
+- A removal during a transfer gives a warning. The drive then still sends the sectors that it read before, and each later packet for a disc has the error for "no disc". If the controller did not get the data of packet `0xF1` yet, command 8 is a fault. This is a `guess`.
 - The drive finds the disc only while pin 25 is 1. It is ready immediately. On a console, the disc must first turn, so this is a `guess`.
 - Pin 24 is 1 while syscon gives power to Lepton and the drive does not sleep. On a console, the chip probably needs some time first. This is a `guess`.
 - The commands 1 and 2 end immediately with no error and with bit 0 of `0x20`. Command 11 gives no interrupt. These results are a `guess`.
@@ -345,7 +360,7 @@ The owner decided that the drive accepts each disc image as genuine, and that a 
 - **Which region code is for which region?** See the test in [Region codes](#region-codes).
 - **What does command 8 return for a real disc?** Dump the 16 KiB on a console. Do not commit them.
 - **What does the drive do with a copied disc?** We know no test, because we cannot make a UMD.
-- **What happens when the user removes the disc?** In the emulator, change pin 26 to 0 while a program reads the disc.
+- **What does the drive send when the user removes the disc during a transfer?** On a console, open the cover while a program reads the disc. Log the status and the sense data of the drive.
 - **What ends the sleep of the drive?** Send packet `0x1B` on a console, and then a software reset or TEST UNIT READY. Read pin 24 after each step.
 - **What do packets `0xF0`, `0xF1` and `0xF7` do?** Send them on a console with a disc, and compare the answers.
 - **What do the ATA registers do?** Read them on a console before and after the start of `umdman`.

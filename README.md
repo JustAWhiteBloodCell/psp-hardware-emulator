@@ -72,7 +72,7 @@ Add `--nand-changes firmware/nand/NAME.changes` to keep the changes to the NAND 
 
 Add `--syscon-state firmware/nand/NAME.syscon` to keep the clock of the console for the next run. Without it, the firmware asks for the date again. Add `--add-closed-time` to move the clock forward by the time that passed after the last run. Then two runs are not equal. See [Syscon state](docs/formats/syscon-state.md).
 
-Add `--disc FILE.iso` to insert the image of a UMD before the start. The program opens the file for reads only. The firmware reads the disc only if the NAND image has the [ID storage](docs/formats/nand-image.md#id-storage-input). See [UMD](docs/hardware/umd.md#disc-image).
+Add `--disc FILE.iso` to insert the image of a UMD before the start. The program opens the file for reads only. Add `--remove-disc 1300 1599` to keep the disc outside in these frames. The firmware reads the disc only if the NAND image has the [ID storage](docs/formats/nand-image.md#id-storage-input). See [UMD](docs/hardware/umd.md#disc-image).
 
 Add `--disc-region 0x0F` to give the disc only this region code. You can use the option more than one time. Without it, the disc is a game for all regions. A disc with a video needs this option, for example `--disc-region 0x2F`. The firmware compares the codes with the region table of the console. See [Region codes](docs/hardware/umd.md#region-codes).
 

@@ -498,6 +498,45 @@ fn a_sector_that_the_drive_cannot_read_is_an_error_of_the_packet() {
     }
 }
 
+/// See docs/hardware/umd.md#removal
+#[test]
+fn a_removal_during_a_transfer_gives_a_warning() {
+    let mut drive = Drive::with_disc(20);
+    drive.send_with_dma(read(3, 1)).unwrap();
+    drive.0.remove();
+    let warnings = drive.0.warnings();
+    let what = "removed the disc in a transfer, with the status";
+    let [warning] = &warnings[..] else {
+        panic!("{warnings:?}");
+    };
+    assert_eq!((&*warning.what, warning.value), (what, 0x48));
+    // The drive read the sector before.
+    assert_eq!(drive.0.send_sectors(), Some(vec![3; SECTOR_SIZE]));
+
+    drive.send_with_dma(read(3, 1)).unwrap();
+    assert_eq!(drive.read(ERROR), Ok(0x20));
+}
+
+/// The controller then has no data for its command, and this is a fault.
+#[test]
+fn a_removal_ends_the_disc_check_without_data() {
+    let mut drive = Drive::with_disc(1);
+    drive.send_with_dma(DISC_CHECK).unwrap();
+    drive.0.remove();
+    assert_eq!(drive.0.send_disc_check(), None);
+}
+
+#[test]
+fn a_removal_between_two_packets_gives_no_warning() {
+    let mut drive = Drive::with_disc(1);
+    drive.send(TEST_UNIT_READY).unwrap();
+    assert_eq!(drive.state(), (0b11, 0x40));
+    drive.0.remove();
+    assert_eq!(drive.0.warnings(), []);
+    drive.send(TEST_UNIT_READY).unwrap();
+    assert_eq!(drive.state(), (0b11, 0x41));
+}
+
 #[test]
 fn a_read_without_a_disc_is_an_error() {
     let mut drive = Drive::new();

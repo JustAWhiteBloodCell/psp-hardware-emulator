@@ -82,6 +82,10 @@ impl Gpio {
         self.set_inputs(self.inputs | DISC_PRESENT);
     }
 
+    pub fn remove_disc(&mut self) {
+        self.set_inputs(self.inputs & !DISC_PRESENT);
+    }
+
     pub(crate) fn connect_syscon(&mut self, port: Rc<RefCell<Port>>) {
         self.syscon = Some(port);
     }

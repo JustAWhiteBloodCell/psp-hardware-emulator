@@ -1,6 +1,9 @@
 //! The disc of a run. See docs/hardware/umd.md#disc-image
 
-use crate::iso_file::IsoFile;
+use crate::{
+    iso_file::IsoFile,
+    slot::{Removals, Slot},
+};
 use std::error::Error;
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
@@ -11,6 +14,7 @@ pub struct Options<'a> {
     /// The disc has all codes of a game if this is empty.
     region_codes: Vec<u32>,
     pub refuses: bool,
+    pub removals: Removals,
 }
 
 impl Options<'_> {
@@ -24,10 +28,18 @@ impl Options<'_> {
         if self.file.is_none() && !self.region_codes.is_empty() {
             return Err("--disc-region needs --disc".into());
         }
+        if self.file.is_none() && !self.removals.is_empty() {
+            return Err("--remove-disc needs --disc".into());
+        }
         Ok(())
     }
 
-    pub fn open(&self) -> Result<Option<IsoFile>> {
+    /// The slot is empty until its first frame.
+    pub fn slot(&self) -> Result<Slot<IsoFile>> {
+        Ok(Slot::new(self.open()?, self.removals.clone()))
+    }
+
+    fn open(&self) -> Result<Option<IsoFile>> {
         let Some(file) = self.file else {
             return Ok(None);
         };

@@ -153,6 +153,12 @@ impl Machine {
         self.bus.find_next_event();
     }
 
+    pub fn remove_disc(&mut self) {
+        self.kept.umd_drive.borrow_mut().remove();
+        self.pins.borrow_mut().remove_disc();
+        self.bus.find_next_event();
+    }
+
     /// Without a call of this function, there is no stick.
     pub fn insert_memory_stick(&mut self, stick: memory_stick::Stick) {
         self.kept.memory_stick.borrow_mut().insert(stick);

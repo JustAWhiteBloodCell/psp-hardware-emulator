@@ -12,7 +12,7 @@ const USAGE: &str = "usage: psp [OPTION]
          [--pictures FOLDER FRAMES] [--press BUTTON FIRST LAST]... [--window]
          [--nand-changes FILE] [--syscon-state FILE]
          [--add-closed-time] [--disc FILE] [--refuse-disc]
-         [--disc-region CODE]...
+         [--disc-region CODE]... [--remove-disc FIRST LAST]...
          [--memory-stick FILE] [--memory-stick-changes FILE]
          [--remove-memory-stick FIRST LAST]...
          [--accept-certificates]
@@ -30,6 +30,8 @@ const USAGE: &str = "usage: psp [OPTION]
                   --disc-region gives the disc only this region code, for
                   example 0x0F. Without it, the disc is a game for all
                   regions.
+                  --remove-disc keeps the disc outside from the frame FIRST to
+                  the frame LAST, as --remove-memory-stick does.
                   --refuse-disc makes the drive refuse the disc as not genuine.
                   --memory-stick inserts the image of a Memory Stick. The file
                   does not change, and the changes are lost at the end.

@@ -1,6 +1,6 @@
 //! Inserts and removes a medium of the user during a run. See docs/menu-bar.md#rules
 
-use crate::{menu::Place, presses::frames, stick_image::StickImage};
+use crate::{iso_file::IsoFile, menu::Place, presses::frames, stick_image::StickImage};
 use psp_core::{machine::Machine, memory_stick::Stick};
 use std::ops::RangeInclusive;
 
@@ -37,6 +37,16 @@ impl Medium for StickImage {
 
     fn remove(&self, machine: &mut Machine) {
         machine.remove_memory_stick();
+    }
+}
+
+impl Medium for IsoFile {
+    fn insert(&self, machine: &mut Machine) {
+        machine.insert_disc(Box::new(self.clone()));
+    }
+
+    fn remove(&self, machine: &mut Machine) {
+        machine.remove_disc();
     }
 }
 

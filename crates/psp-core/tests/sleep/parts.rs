@@ -1,7 +1,7 @@
 //! Which parts keep their data.
 
 use super::{
-    board::{Board, origin},
+    board::{Blank, Board, START, origin},
     sections::sections,
 };
 use psp_core::{
@@ -181,6 +181,34 @@ fn a_sleep_ends_a_read_of_the_nand() {
     board.run(NAND_WRITE_STEPS);
     assert_eq!(board.read(NAND + 0x38), 0, "no event");
     assert_eq!(board.read(0x1FF0_0000), 0, "no data");
+}
+
+type Move = fn(&mut Board);
+
+/// The user can move the disc before the sleep and during it.
+#[test]
+fn a_console_that_wakes_up_sees_the_last_place_of_the_disc() {
+    const DISC: u32 = 1 << 26;
+    let remove = |board: &mut Board| board.0.remove_disc();
+    let insert = |board: &mut Board| board.0.insert_disc(Box::new(Blank));
+    let nothing = |_: &mut Board| {};
+    let cases: [(&str, Move, Move, u32); 3] = [
+        ("removed before", remove, nothing, 0),
+        ("removed during the sleep", nothing, remove, 0),
+        ("inserted during the sleep", remove, insert, DISC),
+    ];
+    for (name, before, during, expected) in cases {
+        let mut board = Board::new();
+        before(&mut board);
+        board.fall_asleep();
+        board.run(10);
+        during(&mut board);
+        board.press_power();
+        board.run(START);
+        assert_eq!(board.starts(), 1, "{name}");
+        board.write(0x1E24_0040, DISC);
+        assert_eq!(board.read(0x1E24_0004) & DISC, expected, "{name}");
+    }
 }
 
 #[test]

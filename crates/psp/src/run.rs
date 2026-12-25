@@ -9,6 +9,7 @@ use crate::{
     ppm,
     presses::Presses,
     series::Series,
+    slot::Removals,
     states::{self, States},
 };
 use psp_core::{
@@ -108,13 +109,8 @@ impl<'a> Request<'a> {
                 let file = values.next().ok_or("--memory-stick-changes needs a file")?;
                 self.next_run.memory_stick_changes = Some(file);
             }
-            "--remove-memory-stick" => {
-                let (Some(first), Some(last)) = (values.next(), values.next()) else {
-                    let reason = "needs a first frame and a last frame";
-                    return Err(format!("--remove-memory-stick {reason}").into());
-                };
-                self.next_run.removals.add(first, last)?;
-            }
+            "--remove-memory-stick" => add_removal(&mut self.next_run.removals, option, values)?,
+            "--remove-disc" => add_removal(&mut self.disc.removals, option, values)?,
             "--save-state" => {
                 let (Some(file), Some(step)) = (values.next(), values.next()) else {
                     return Err("--save-state needs a file and a step".into());
@@ -168,14 +164,11 @@ impl<'a> Request<'a> {
         if self.disc.refuses {
             machine.refuse_discs();
         }
-        if let Some(disc) = self.disc.open()? {
-            machine.insert_disc(Box::new(disc));
-        }
-        // The state is from the end of a frame, before the slot started the next one.
-        let last_step = states.first_step()?.saturating_sub(1);
-        next_run
-            .stick_slot
-            .start_frame(&mut machine, frame(last_step));
+        let mut disc_slot = self.disc.slot()?;
+        // The state is from the end of a frame, before the slots started the next one.
+        let last_frame = frame(states.first_step()?.saturating_sub(1));
+        next_run.stick_slot.start_frame(&mut machine, last_frame);
+        disc_slot.start_frame(&mut machine, last_frame);
         let (mut machine, first) = states.load(machine)?;
         let steps = first..self.steps;
         states.examine_steps(&steps)?;
@@ -187,6 +180,7 @@ impl<'a> Request<'a> {
         machine.set_stick(Stick::default());
         machine.set_buttons(self.presses.join(frame(first), Buttons::default()));
         next_run.stick_slot.start_frame(&mut machine, frame(first));
+        disc_slot.start_frame(&mut machine, frame(first));
         let next_pause = |step| {
             let end = frame(step).saturating_mul(STEPS_PER_FRAME);
             states.next_after(step).map_or(end, |save| save.min(end))
@@ -214,6 +208,7 @@ impl<'a> Request<'a> {
                 Some(Item::End) | None => {}
             }
             stick_slot.start_frame(machine, frame(step));
+            disc_slot.start_frame(machine, frame(step));
             Ok(wishes.flow)
         });
         // Do this first, because the report can fail and the window can stay open.
@@ -252,6 +247,13 @@ impl<'a> Request<'a> {
         }
         Ok(code)
     }
+}
+
+fn add_removal(removals: &mut Removals, option: &str, values: &mut Iter<'_, &str>) -> Result<()> {
+    let (Some(first), Some(last)) = (values.next(), values.next()) else {
+        return Err(format!("{option} needs a first frame and a last frame").into());
+    };
+    Ok(removals.add(first, last)?)
 }
 
 /// The number of the frame after this step. The first frame of the machine has the number 1.

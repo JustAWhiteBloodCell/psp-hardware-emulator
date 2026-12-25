@@ -40,7 +40,7 @@ GPIO uses interrupt 4. `documented` [1]
 | 4 | The boot ROM reads it to select the boot source. 0 is the NAND and 1 is the Memory Stick | `documented` [4] |
 | 24 | 1 if the chip of the UMD drive operates. See [umd.md](umd.md#start) | `inferred` in [umd.md](umd.md) |
 | 25 | The CPU sets it to 1 to use a UMD disc. See [umd.md](umd.md#disc-power) | `inferred` in [umd.md](umd.md) |
-| 26 | 1 if there is a UMD disc. See [umd.md](umd.md#no-disc) | `inferred` in [umd.md](umd.md) |
+| 26 | 1 if there is a UMD disc. The two edges give an interrupt. See [umd.md](umd.md#removal) | `inferred` in [umd.md](umd.md) |
 
 ## Emulation
 

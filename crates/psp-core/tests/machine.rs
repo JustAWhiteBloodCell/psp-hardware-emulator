@@ -534,6 +534,7 @@ const PIN_OUTPUT: PhysAddr = PhysAddr(0x1E24_0000);
 const PIN_SET: PhysAddr = PhysAddr(0x1E24_0008);
 const PIN_CLEAR: PhysAddr = PhysAddr(0x1E24_000C);
 const PINS: PhysAddr = PhysAddr(0x1E24_0004);
+const PIN_FALLING: u32 = 0x1E24_0014;
 const PIN_RISING: u32 = 0x1E24_0018;
 const PIN_INTERRUPT: u32 = 0x1E24_001C;
 const PIN_INPUT: u32 = 0x1E24_0040;
@@ -561,6 +562,30 @@ fn a_disc_changes_its_pin_and_makes_the_drive_ready() {
     machine.bus.write32(PIN_SET, DISC_POWER).unwrap();
     assert_eq!(test_unit_ready(&mut machine), 0x40);
     machine.bus.write32(PIN_CLEAR, DISC_POWER).unwrap();
+    assert_eq!(test_unit_ready(&mut machine), 0x41);
+}
+
+/// See docs/hardware/umd.md#removal
+#[test]
+fn a_removal_of_the_disc_gives_an_interrupt_at_the_falling_edge() {
+    let mut machine = machine(&[
+        (PIN_INPUT, DISC_PIN),
+        (PIN_FALLING, DISC_PIN),
+        (PIN_INTERRUPT, DISC_PIN),
+        (0x1C30_0008, 1 << 4),
+        (PIN_OUTPUT.0, DISC_POWER),
+        (PIN_SET.0, DISC_POWER),
+    ]);
+    machine.check_events(false);
+    machine.insert_disc(Box::new(TestDisc));
+    run(&mut machine, 40);
+    assert!(!machine.is_interrupt_active());
+    assert_eq!(test_unit_ready(&mut machine), 0x40);
+
+    machine.remove_disc();
+    run(&mut machine, 1);
+    assert_eq!(machine.bus.read32(PINS).map(|pins| pins & DISC_PIN), Ok(0));
+    assert!(machine.is_interrupt_active());
     assert_eq!(test_unit_ready(&mut machine), 0x41);
 }
 

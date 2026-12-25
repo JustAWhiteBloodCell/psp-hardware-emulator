@@ -138,6 +138,16 @@ impl AtaDrive {
         };
     }
 
+    /// The drive keeps the sectors that it read before. See docs/hardware/umd.md#removal
+    pub fn remove(&mut self) {
+        let status = self.status();
+        if status & HAS_TRANSFER != 0 {
+            let what = "removed the disc in a transfer, with the status";
+            self.warnings.add(what, status);
+        }
+        self.disc = None;
+    }
+
     /// Without power, the drive finds no disc. See docs/hardware/umd.md#disc-power
     pub fn set_disc_power(&mut self, disc_has_power: bool) {
         self.disc_has_power = disc_has_power;
