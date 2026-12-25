@@ -209,7 +209,7 @@ The program writes four addresses for each picture, in the [form of the unit](#i
 ## What we emulate
 
 - The input data and the bit reader for headers. All parts are ready immediately.
-- A reset removes the data. This is a `guess`.
+- A reset removes the input data. This is a `guess`. It does not remove the older pictures. `P` of 2.50 writes 1 and 0 to number 0 after each picture, also in the middle of a video, and the next picture uses the older ones. `inferred` from a run with 3,220 pictures
 - The unit reads each byte of the stream when it needs it. The hardware possibly reads more bytes earlier. This is important only if a program changes the stream at that time.
 - Pictures, with a [decoder of the host](#decoder-of-the-host). Without one, the first picture stops the machine.
 - The [output](#output) into the 8 buffers.
@@ -262,7 +262,7 @@ A decoder of the host has its own state, and a [saved state](../design.md#saved-
 - After a load, or after a failure of the decoder, the decoder forgets all pictures. At the next picture, it decodes the kept ones again, and then the new one. In a trial with a video of a game, this needed 32 ms at most, for 17 pictures and 137 KiB.
 - The unit also keeps the parameters (types 7 and 8) that came before the key picture, because a stream can have them only once.
 - The limit is 4 MiB. After that, the video continues with a warning. A state of this time stops the machine at the next picture that is not a key picture.
-- A reset of the unit does not change these bytes. After a sleep of the console, the unit is new, and it has no pictures.
+- A [reset](#what-we-emulate) of the unit does not change these bytes. After a sleep of the console, the unit is new, and it has no pictures.
 
 ## Open questions
 
