@@ -874,7 +874,8 @@ The operations are keep, zero, replace, invert, increment and decrement, from 0 
 | `0xC8` | Level | Bits 0 and 1: automatic, constant or slope. Bits 16 to 23: bias in 1/16 level, with a sign |
 | `0xC9` | Effect | Bits 0 to 2: effect. Bit 8: use alpha. Bit 16: double the color |
 | `0xCA` | Environment color | A color |
-| `0xCB`, `0xCC` | Flush and synchronize | |
+| `0xCB` | Clear the [texture cache](#texture-cache) | |
+| `0xCC` | Wait for the end of a copy | |
 | `0xD0` | Slope of the level | A floating-point number |
 
 - Formats 0 to 3 are the pixel formats. Formats 4 to 7 are indexes of 4, 8, 16 and 32 bits. Formats 8, 9 and 10 are DXT1, DXT3 and DXT5.
@@ -904,6 +905,49 @@ The operations are keep, zero, replace, invert, increment and decrement, from 0 
 - Numbers 0 and 1 are the two colors. If the first color is larger, numbers 2 and 3 are the mixtures 2:1 and 1:2.
 - If the first color is not larger, number 2 is the mean value. Number 3 is black, and in DXT1 it has alpha 0.
 - In DXT5, numbers 0 and 1 are the two alpha values. If the first value is larger, the other six numbers are steps between them. If not, there are four steps, and then 0 and 255.
+
+### Texture cache
+
+`documented` [57], from measurements on a console. The renderer does not emulate this cache.
+
+- The GE reads textures through a cache of 8 KiB. It has 64 lines of 16 bytes x 8 rows of the texture, so a line is one block of a swizzled texture.
+- There are 16 sets of 4 lines. The GE replaces the line of the set that it did not use for the longest time.
+- The cache finds a line only by its column, its row and the level. It does not compare the address, the stride, the format or the palette. Thus a different texture can get the bytes of the texture before it.
+- The GE reads a line from the memory when a pixel first needs it. The bytes then stay until the clear of the cache, or until the GE replaces the line.
+- DXT textures are in the cache with 32 bits for each texel. The palette is not in this cache.
+
+The number of the set has 4 bits. The column is in units of 16 bytes, and the row is in units of 8 rows.
+
+| Bits of a texel | Low bits | High bits |
+|---|---|---|
+| 32 | 3 bits of the column | 1 bit of the row |
+| 8 or 16 | 2 bits of the column | 2 bits of the row |
+| 4 | 1 bit of the column | 3 bits of the row |
+
+**Clear.** Only command `0xCB` clears the cache. These do not clear it:
+
+- Command `0xCC`. It makes the GE wait for a copy.
+- The start or the end of a list.
+- A write of the CPU, a copy, or a draw into the texture.
+- A change of a texture register.
+
+**When it is visible.** One of these conditions is necessary, without `0xCB` between the two steps:
+
+- A draw changes the texture that it reads, or that a later draw reads. A usual example is a blur in the same buffer.
+- The CPU or a copy changes a texture that the GE read before.
+- A list selects a different texture.
+
+| Program | Can it show the difference? |
+|---|---|
+| Firmware 1.50, the start and the XMB | No. In a run of 1,756 frames, we examined the first 40,000 draws with a texture. All three conditions had a count of 0. The lists sent `0xCB` 74,907 times. `inferred` from these lists |
+| Programs with the library of pspsdk | Usually not. The library sends `0xCB` when it selects a texture or its mode. `documented` [58] But a draw into its own texture can show it |
+| Final Fantasy Type-0 | Yes. It draws a buffer of 16 x 16 pixels onto itself three times. Without the cache, 177 pixels are different. `documented` [57] and [59] |
+| Split Second | Yes, in its blur. `documented` [57] |
+| Job `exp174` 0 in [52] | Yes. It has three draws into their own texture, and `0xCB` only before the first one. Our checksum is different. Job 1 has `0xCB` between the draws, and our checksum is equal |
+
+We did not examine other firmware versions or other games.
+
+**Not known.** In a draw into its own texture, the GE writes the pixels a short time after it reads the texels. Source [57] does not know the full rule for this delay. The sequence of the pixels in a triangle is also necessary for an exact result.
 
 ## Emulation
 
@@ -1000,6 +1044,7 @@ That programs do not do this is a `guess`. Firmware 1.50 gives the same pictures
 - **What does each logic operation do?** Draw all 16 numbers on a buffer with 32 bits and on one with 16 bits. Use colors with all pairs of bits.
 - **How does the GE round when it blends?** Draw all pairs of a color and a factor on a buffer with 32 bits. Then do two draws on the same pixels of a buffer with 16 bits, and compare the result.
 - **How does the GE round the steps of DXT5?** Draw a texture with all eight numbers and different pairs of values, and read alpha.
+- **How long after the read of a texel does the GE write the pixel?** Draw rectangles of different widths into their own texture. Give each pixel a different line of the cache, and read which pixels have the old value.
 - **What does a reset change?** Write the commands and the matrices, reset the GE, and read them.
 - **What is the difference between `0x1D400300` and `0x1D400304`?** Read both with enabled and disabled causes.
 - **Which errors set bit 3 of the causes?** Run a third nested call, a return without a call and an unknown command.
@@ -1071,3 +1116,6 @@ That programs do not do this is a `guess`. Firmware 1.50 gives the same pictures
 54. pspautotests, the program and the picture [`immediate`](https://github.com/hrydgard/pspautotests/blob/master/tests/gpu/primitives/immediate.cpp)
 55. pspautotests, the program and the values [`fog`](https://github.com/hrydgard/pspautotests/blob/master/tests/gpu/commands/fog.cpp)
 56. pspautotests, the programs, pictures and texels of the [texture matrix](https://github.com/hrydgard/pspautotests/tree/master/tests/gpu/texmtx)
+57. PPSSPP documentation, [texture cache](https://www.ppsspp.org/docs/psp-hardware/gpu/texture-cache/). The author measured this on a console
+58. pspsdk, [`sceGuTexImage.c`](https://github.com/pspdev/pspsdk/blob/master/src/gu/sceGuTexImage.c) and [`sceGuTexMode.c`](https://github.com/pspdev/pspsdk/blob/master/src/gu/sceGuTexMode.c)
+59. PPSSPP, the [report about Final Fantasy Type-0](https://github.com/hrydgard/ppsspp/issues/20104)
