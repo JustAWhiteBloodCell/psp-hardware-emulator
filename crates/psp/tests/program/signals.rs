@@ -1,6 +1,6 @@
-use super::{RED_PIXEL, with_files};
+use super::{RED_PIXEL, temporary::Temporary, with_files};
 use std::{
-    env, fs,
+    fs,
     path::Path,
     process::{Command, ExitStatus},
     thread,
@@ -53,18 +53,15 @@ fn a_signal_ends_a_run_with_a_renderer() {
 
 /// See docs/formats/nand-changes.md#use
 fn examine_end(signal: &str, driver: &str) {
-    let folder = env::temp_dir().join(format!("psp-signal-{signal}-{}", std::process::id()));
-    let changes = folder.with_extension("changes");
-    let syscon = folder.with_extension("syscon");
+    let [folder, changes, syscon] =
+        ["pictures", "changes", "syscon"].map(|name| Temporary::new(&format!("{signal}-{name}")));
     let options = [
         "--nand-changes",
-        changes.to_str().unwrap(),
+        changes.text(),
         "--syscon-state",
-        syscon.to_str().unwrap(),
+        syscon.text(),
     ];
-    let status = stop_with(signal, driver, &folder, &options);
-    fs::remove_dir_all(&folder).unwrap();
+    let status = stop_with(signal, driver, folder.path(), &options);
     assert_eq!(status.map(|status| status.code()), Some(Some(0)));
-    fs::remove_file(changes).unwrap();
-    fs::remove_file(syscon).unwrap();
+    assert!(changes.path().exists() && syscon.path().exists());
 }

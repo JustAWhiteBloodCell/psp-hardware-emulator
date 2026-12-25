@@ -1,15 +1,18 @@
 mod saved_states;
 mod signals;
+mod temporary;
 
 use psp::syscon_state::SysconState;
 use psp_core::syscon::KeptState;
 use std::{
-    env, fs,
+    fs,
     io::{BufRead, BufReader},
-    path::{Path, PathBuf},
+    panic::{self, AssertUnwindSafe},
+    path::Path,
     process::{Command, Output, Stdio},
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
+use temporary::Temporary;
 
 fn psp(args: &[&str]) -> Output {
     let mut command = Command::new(env!("CARGO_BIN_EXE_psp"));
@@ -19,17 +22,14 @@ fn psp(args: &[&str]) -> Output {
 }
 
 fn picture(option: &str) -> Vec<u8> {
-    let name = format!("psp{option}-{}.ppm", std::process::id());
-    let path: PathBuf = env::temp_dir().join(name);
-    let output = psp(&[option, path.to_str().unwrap()]);
+    let file = Temporary::new(option);
+    let output = psp(&[option, file.text()]);
     assert!(
         output.status.success(),
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    let file = fs::read(&path).unwrap();
-    fs::remove_file(path).unwrap();
-    file
+    fs::read(file.path()).unwrap()
 }
 
 #[test]
@@ -67,8 +67,8 @@ fn boot_with(name: &str, code: &[u32], steps: &str, options: &[&str]) -> Output 
 
 /// Makes the boot ROM, the NAND and the keys for one test.
 fn with_files<T>(name: &str, code: &[u32], test: impl FnOnce([&str; 3]) -> T) -> T {
-    let folder = env::temp_dir().join(format!("psp-boot-{name}-{}", std::process::id()));
-    fs::create_dir(&folder).unwrap();
+    let folder = Temporary::new(&format!("boot-{name}"));
+    fs::create_dir(folder.path()).unwrap();
     let rom: Vec<u8> = code.iter().flat_map(|word| word.to_le_bytes()).collect();
     let files = [
         ("rom.bin", rom),
@@ -79,13 +79,25 @@ fn with_files<T>(name: &str, code: &[u32], test: impl FnOnce([&str; 3]) -> T) ->
         ),
     ];
     let paths = files.map(|(name, contents)| {
-        let path = folder.join(name);
+        let path = folder.path().join(name);
         fs::write(&path, contents).unwrap();
         path.to_str().unwrap().to_owned()
     });
-    let result = test([&paths[0], &paths[1], &paths[2]]);
-    fs::remove_dir_all(folder).unwrap();
-    result
+    test([&paths[0], &paths[1], &paths[2]])
+}
+
+/// Regression: a test that failed left a NAND of 33 MB in `/tmp`.
+#[test]
+fn a_test_that_fails_removes_its_files() {
+    let mut folder = None;
+    let result = panic::catch_unwind(AssertUnwindSafe(|| {
+        with_files("fails", &[0], |[rom, ..]| {
+            folder = Path::new(rom).parent().map(Path::to_owned);
+            panic::resume_unwind(Box::new("a failure"));
+        })
+    }));
+    assert!(result.is_err());
+    assert!(!folder.unwrap().exists());
 }
 
 #[test]
@@ -167,13 +179,9 @@ const RED_PIXEL: [u32; 14] = [
 ];
 
 fn boot_picture(name: &str, code: &[u32]) -> (Output, Option<Vec<u8>>) {
-    let file = env::temp_dir().join(format!("psp-{name}-{}.ppm", std::process::id()));
-    let output = boot_with(name, code, "20", &["--picture", file.to_str().unwrap()]);
-    let picture = fs::read(&file).ok();
-    if picture.is_some() {
-        fs::remove_file(file).unwrap();
-    }
-    (output, picture)
+    let file = Temporary::new(name);
+    let output = boot_with(name, code, "20", &["--picture", file.text()]);
+    (output, fs::read(file.path()).ok())
 }
 
 #[test]
@@ -211,15 +219,11 @@ fn boot_tells_that_the_scanout_is_off() {
 /// The run is shorter than one frame, and its end is the end of the frame.
 #[test]
 fn boot_writes_a_series_of_pictures() {
-    let name = format!("psp-series-program-{}", std::process::id());
-    let folder = env::temp_dir().join(name);
-    let options = ["--pictures", folder.to_str().unwrap(), "1"];
+    let folder = Temporary::new("pictures");
+    let options = ["--pictures", folder.text(), "1"];
     let first = boot_with("series", &RED_PIXEL, "20", &options);
     let second = boot_with("series-again", &RED_PIXEL, "20", &options);
-    let picture = fs::read(folder.join("frame-00000001.ppm"));
-    if folder.exists() {
-        fs::remove_dir_all(&folder).unwrap();
-    }
+    let picture = fs::read(folder.path().join("frame-00000001.ppm"));
     let text = String::from_utf8(first.stdout).unwrap();
     assert!(first.status.success(), "{text}");
     assert!(text.contains("frames: 1, pictures saved: 1"), "{text}");
@@ -375,12 +379,11 @@ const READ_NAND: [u32; 11] = [
 /// The first run writes to the NAND and stops with an error.
 #[test]
 fn boot_keeps_the_nand_changes_for_the_next_run() {
-    let file = env::temp_dir().join(format!("psp-nand-changes-{}", std::process::id()));
-    let options = ["--nand-changes", file.to_str().unwrap()];
+    let file = Temporary::new("nand-changes");
+    let options = ["--nand-changes", file.text()];
     let first = boot_with("nand-1", &WRITE_NAND, "20", &options);
     let second = boot_with("nand-2", &READ_NAND, "20", &options);
     let alone = boot_with("nand-3", &READ_NAND, "20", &[]);
-    fs::remove_file(file).unwrap();
     let text = String::from_utf8_lossy(&first.stderr);
     assert!(text.contains("0x4fffffff"), "{text}");
     let text = String::from_utf8_lossy(&second.stderr);
@@ -398,30 +401,28 @@ fn kept_cycles(file: &Path) -> u32 {
 /// The second run stops with an error.
 #[test]
 fn boot_continues_the_clock_of_the_last_run() {
-    let file = env::temp_dir().join(format!("psp-syscon-{}", std::process::id()));
-    let options = ["--syscon-state", file.to_str().unwrap()];
+    let file = Temporary::new("syscon");
+    let options = ["--syscon-state", file.text()];
     let first = boot_with("syscon-1", &[0x1000_FFFF, 0], "20", &options);
     assert!(first.status.success(), "{first:?}");
-    assert_eq!(kept_cycles(&file), 20);
+    assert_eq!(kept_cycles(file.path()), 20);
     let second = boot_with("syscon-2", &[0, 0, 0, 0x4FFF_FFFF], "20", &options);
     assert!(!second.status.success());
-    assert_eq!(kept_cycles(&file), 23);
-    fs::remove_file(file).unwrap();
+    assert_eq!(kept_cycles(file.path()), 23);
 }
 
 /// Runs 20 steps after a run that ended with the clock 0 at this time. Gives the half
 /// seconds at the end and the text of the errors.
 fn run_after(name: &str, end: SystemTime, options: &[&str]) -> (u32, String) {
-    let file = env::temp_dir().join(format!("psp-{name}-{}", std::process::id()));
-    let path = file.to_str().unwrap();
+    let file = Temporary::new(name);
+    let path = file.text();
     let state = KeptState::default();
     SysconState::open(path).unwrap().save(&state, end).unwrap();
     let options = [&["--syscon-state", path], options].concat();
     let output = boot_with(name, &[0x1000_FFFF, 0], "20", &options);
     let error = String::from_utf8(output.stderr).unwrap();
     assert!(output.status.success(), "{error}");
-    let bytes = fs::read(&file).unwrap();
-    fs::remove_file(file).unwrap();
+    let bytes = fs::read(file.path()).unwrap();
     (u32::from_le_bytes(bytes[12..16].try_into().unwrap()), error)
 }
 
@@ -472,12 +473,11 @@ const SEND_DISC_PIN: [u32; 13] = [
 
 #[test]
 fn boot_inserts_a_disc() {
-    let disc = env::temp_dir().join(format!("psp-disc-{}", std::process::id()));
-    fs::write(&disc, vec![0; 2048]).unwrap();
-    let options = ["--disc", disc.to_str().unwrap()];
+    let disc = Temporary::new("disc");
+    fs::write(disc.path(), vec![0; 2048]).unwrap();
+    let options = ["--disc", disc.text()];
     let with_disc = boot_with("disc", &SEND_DISC_PIN, "20", &options);
     let without_disc = boot("no-disc", &SEND_DISC_PIN, "20");
-    fs::remove_file(disc).unwrap();
     let error = String::from_utf8(with_disc.stderr).unwrap();
     assert!(with_disc.status.success(), "{error}");
     assert!(with_disc.stdout.starts_with(b"B\n"));
@@ -528,13 +528,12 @@ const CHECK_DISC: [u32; 25] = [
 /// See docs/hardware/umd.md#refusal
 #[test]
 fn boot_can_refuse_a_disc() {
-    let disc = env::temp_dir().join(format!("psp-refused-{}", std::process::id()));
-    fs::write(&disc, vec![0; 2048]).unwrap();
-    let insert = ["--disc", disc.to_str().unwrap()];
+    let disc = Temporary::new("refused");
+    fs::write(disc.path(), vec![0; 2048]).unwrap();
+    let insert = ["--disc", disc.text()];
     let accepted = boot_with("genuine-disc", &CHECK_DISC, "40", &insert);
     let refused = [&insert[..], &["--refuse-disc"]].concat();
     let refused = boot_with("refused-disc", &CHECK_DISC, "40", &refused);
-    fs::remove_file(disc).unwrap();
     let error = String::from_utf8(refused.stderr).unwrap();
     assert!(refused.status.success(), "{error}");
     assert_eq!(accepted.stdout[..2], [0x48, b'\n']);
@@ -543,10 +542,10 @@ fn boot_can_refuse_a_disc() {
 
 #[test]
 fn boot_takes_region_codes_only_as_numbers() {
-    let disc = env::temp_dir().join(format!("psp-region-{}", std::process::id()));
-    fs::write(&disc, vec![0; 2048]).unwrap();
+    let disc = Temporary::new("region");
+    fs::write(disc.path(), vec![0; 2048]).unwrap();
     let run = |name, codes: &[&str]| {
-        let mut options = vec!["--disc", disc.to_str().unwrap()];
+        let mut options = vec!["--disc", disc.text()];
         for code in codes {
             options.extend(["--disc-region", code]);
         }
@@ -556,7 +555,6 @@ fn boot_takes_region_codes_only_as_numbers() {
     };
     let correct = run("regions", &["0x1F", "0x1000002F"]);
     let incorrect = ["Europe", "31", "0x1", "0x100000000"].map(|code| (code, run(code, &[code])));
-    fs::remove_file(disc).unwrap();
     assert!(correct.0, "{}", correct.1);
     for (code, (success, text)) in incorrect {
         assert!(!success);
