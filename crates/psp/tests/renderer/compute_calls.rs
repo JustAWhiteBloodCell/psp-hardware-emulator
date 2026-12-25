@@ -12,6 +12,7 @@ use crate::{
     software_gpu,
     transformation::random_view,
 };
+use psp_core::fault::Fault;
 use sdl3::gpu::Device;
 
 const LIGHT_OFF: u32 = 0x1700_0000;
@@ -203,4 +204,49 @@ fn a_list_needs_two_calls() {
             assert_eq!(calls, 2, "{count} draws");
         }
     });
+}
+
+/// A result triangle has 3 x 76 bytes, and each shape has two of them.
+const SHAPE: usize = 2 * 3 * 76;
+
+/// A buffer of the GPU has a limit, so a list can need more calls.
+#[test]
+fn draws_that_do_not_fit_in_a_buffer_have_the_same_pixels() {
+    software_gpu::run(
+        "compute_calls::draws_that_do_not_fit_in_a_buffer_have_the_same_pixels",
+        |device| {
+            // Each of the 10 draws has 22 shapes.
+            let draws = Draws::plain(10, 66);
+            let expected = draws.in_one_list(device);
+            for (shapes, calls) in [(22, 20), (43, 20), (44, 10), (219, 4), (220, 2)] {
+                let mut bench = draws.bench(device);
+                let largest = shapes * SHAPE;
+                bench.renderer.borrow_mut().set_largest_buffer(largest);
+                bench.run(&draws.commands.concat()).unwrap();
+                assert_same(&format!("{shapes} shapes"), &bench, &expected, 0);
+                let made = bench.renderer.borrow().compute_calls();
+                assert_eq!(made, calls, "{shapes} shapes");
+            }
+        },
+    );
+}
+
+#[test]
+fn a_draw_that_is_larger_than_a_buffer_is_a_fault() {
+    software_gpu::run(
+        "compute_calls::a_draw_that_is_larger_than_a_buffer_is_a_fault",
+        |device| {
+            let draws = Draws::plain(1, 66);
+            let mut bench = draws.bench(device);
+            let largest = 22 * SHAPE - 1;
+            bench.renderer.borrow_mut().set_largest_buffer(largest);
+            let result = bench.run(&draws.commands.concat());
+            let fault = Fault::Unsupported {
+                device: "renderer",
+                what: "a draw that is larger than a buffer of the GPU",
+                value: 22 * SHAPE as u32,
+            };
+            assert_eq!(result, Err(fault));
+        },
+    );
 }

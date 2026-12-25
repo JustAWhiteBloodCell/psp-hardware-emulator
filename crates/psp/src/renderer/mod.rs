@@ -22,6 +22,7 @@ pub mod target;
 mod targets;
 pub mod texture;
 mod tiles;
+mod waiting;
 
 pub use error::Error;
 pub use geometry::Geometry;
@@ -42,13 +43,10 @@ use psp_core::{
 use rules::Rules;
 use sampling::Sampling;
 use sdl3::gpu::{Device, GraphicsPipeline};
-use std::mem;
 use steps::Step;
 use target::Part;
 use targets::Targets;
-
-/// Each waiting draw can keep a texture on the GPU, so a long list must not collect all its draws.
-const MOST_WAITING: usize = 256;
+use waiting::Waiting;
 
 /// In bytes. See docs/design.md#decoded-textures.
 const MOST_DECODED: usize = 64 << 20;
@@ -59,8 +57,7 @@ pub struct GpuRenderer {
     passes: Passes,
     targets: Targets,
     textures: DecodedTextures<sampling::Decoded>,
-    /// The GPU does not have these draws. All of them use the present targets.
-    waiting: Vec<Job>,
+    waiting: Waiting,
 }
 
 impl GpuRenderer {
@@ -77,7 +74,7 @@ impl GpuRenderer {
             passes: Passes::new(&device, geometry)?,
             targets: Targets::default(),
             textures: DecodedTextures::new(MOST_DECODED),
-            waiting: Vec::new(),
+            waiting: Waiting::new(),
             device,
         })
     }
@@ -111,6 +108,11 @@ impl GpuRenderer {
     /// All calls of the compute shaders. Each one has a cost, also for few vertices.
     pub fn compute_calls(&self) -> u64 {
         self.passes.compute_calls()
+    }
+
+    /// The bytes of the largest buffer on the GPU. The number has no effect on the pixels.
+    pub fn set_largest_buffer(&mut self, bytes: usize) {
+        self.waiting.largest_buffer = bytes;
     }
 
     fn draw_shapes(
@@ -148,7 +150,10 @@ impl GpuRenderer {
             return Ok(());
         }
         self.read_targets(state, area, memory)?;
-        self.waiting.push(Job {
+        if !self.waiting.has_space(&shapes)? {
+            self.draw_waiting()?;
+        }
+        self.waiting.add(Job {
             shape_size,
             shapes,
             steps,
@@ -158,9 +163,6 @@ impl GpuRenderer {
             reads_old_colors: switches::reads_old_colors(state),
             has_depth: switches::depth(state).is_some(),
         });
-        if self.waiting.len() == MOST_WAITING {
-            self.draw_waiting()?;
-        }
         Ok(())
     }
 
@@ -196,7 +198,7 @@ impl GpuRenderer {
     }
 
     fn draw_waiting(&mut self) -> Result<(), Error> {
-        let jobs = mem::take(&mut self.waiting);
+        let jobs = self.waiting.take();
         self.passes.draw(&self.device, &jobs, &mut self.targets)
     }
 

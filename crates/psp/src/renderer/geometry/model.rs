@@ -2,6 +2,7 @@
 
 use super::{
     super::{shapes, switches},
+    CLIP_VERTEX_SIZE, POINT_SIZE,
     bones::Bones,
     light::{self, DIFFUSE_AND_SPECULAR, Lighting},
     matrix::{Matrix, combine},
@@ -118,6 +119,17 @@ impl Model {
             1
         };
         halves * super::RESULTS as usize
+    }
+
+    /// The bytes of the points and of the vertices in the buffers of the GPU.
+    pub fn buffer_sizes(&self) -> [usize; 2] {
+        let from_surface = self.grid.as_ref().map_or(0, Grid::len);
+        let points = self.points.len() + from_surface as usize;
+        let vertices = self.vertex_count() as usize;
+        [
+            points * POINT_SIZE as usize,
+            vertices * CLIP_VERTEX_SIZE as usize,
+        ]
     }
 
     /// The number of vertices after the shader for surfaces.
