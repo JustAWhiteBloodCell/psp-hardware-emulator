@@ -60,8 +60,9 @@ const NO_BUTTONS: u32 = 0x020F_7FFF;
 /// The bit is 1 if there is a stick.
 const HAS_MEMORY_STICK: u32 = 1 << 21;
 const RESUME: u16 = 1 << 7;
-/// The only one that the driver sends. We do not know its function.
-const SLEEP_CONDITION: u8 = 0x20;
+/// A game uses the first one, and the menu the second one. We do not know the difference.
+/// See docs/hardware/syscon.md#sleep
+const SLEEP_CONDITIONS: [u8; 2] = [0x08, 0x20];
 const NO_POWER_STATUS: u32 = 0;
 const NO_TEMPERATURE: u16 = 0;
 const NO_START_REQUEST: u8 = 0xFF;
@@ -308,7 +309,7 @@ fn accept_switch(command: u8, value: u8) -> Result<Vec<u8>, Fault> {
         RESET_DEVICE => value & !RESET_MODE == RESET_UMD,
         SET_WATCHDOG => value == WATCHDOG_OFF || value > WATCHDOG_ON,
         SET_LEDS => value & !LED_BITS == 0,
-        SLEEP => value == SLEEP_CONDITION,
+        SLEEP => SLEEP_CONDITIONS.contains(&value),
         _ => value <= 1,
     };
     if is_known {

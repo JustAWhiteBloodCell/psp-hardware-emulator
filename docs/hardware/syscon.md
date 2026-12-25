@@ -152,7 +152,14 @@ A new syscon also permits `0x26` with a byte for the parameter number. `document
 
 ### Sleep
 
-Command `0x36` switches the power of the main chip off, but not that of the main RAM. The name is `documented` [3]. It has one data byte, a condition for the wake-up. The syscon program of [4] uses only bits 3 to 5 of it. `documented` [4] `syscon.prx` 1.50 sent `0x20` in our run. We do not know the function of this bit.
+Command `0x36` switches the power of the main chip off, but not that of the main RAM. The name is `documented` [3]. It has one data byte, a condition for the wake-up. The syscon program of [4] uses only bits 3 to 5 of it. `documented` [4] The source does not show what they do.
+
+| Byte | Who uses it | Evidence |
+|---|---|---|
+| `0x08` | A game. `power.prx` starts with this value | `inferred` from `power.prx` 2.50 at `0x1F28`, and from our run of a game on 2.50 |
+| `0x20` | The menu. `vshbridge.prx` is the only module that we found in 1.50 and 2.50 that imports the function for a new value | `inferred` from the imports, from `power.prx` 2.50 at `0x2494`, and from our runs of the two menus |
+
+In the emulator, the two values have the same effect: the power switch and the alarm end the sleep. This is a `guess` for each value. A different value stops the machine.
 
 After the command, the driver waits in an endless loop. `inferred` from `syscon.prx` 1.50 at `0x31E8`
 
@@ -284,6 +291,7 @@ These conditions are faults, so that we see them: an unknown command, an unknown
 - **What does syscon answer on our console?** Record the answers to the commands of this page.
 - **Does the firmware use our machine as a development unit?** The sources disagree. [6] gives the type 0 to the retail board TA-079 v1, but [3] uses this type for a development unit. Find the code of the firmware that reads the type, and read the version on a console.
 - **What does syscon answer to `0x61` and `0x67` without a battery?** Remove the battery of a console, use the power adapter, and record the result code and the data.
+- **What is the difference between the sleep conditions `0x08` and `0x20`?** Let a console sleep with each value, and try each event that can wake it: the power switch, the alarm, the remote control and a power adapter.
 - **What is the start reason after a sleep?** Let a console sleep. Wake it with the switch and with the alarm, and read command `0x0E`.
 - **Does the main CPU see the press that ends the sleep?** Wake a console, hold the switch for two seconds, and release it. If the console sleeps again or switches off, the main CPU sees the press.
 - **Does a switch that the user holds end the sleep?** Hold the power switch for one second, and look if the console sleeps.
