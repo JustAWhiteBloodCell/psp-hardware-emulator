@@ -82,6 +82,24 @@ def make_type_1(module=None):
     return module[:0x80] + fields[0x7C:] + module[0xD0:0xD4] + fields[:0x7C] + module[0x150:]
 
 
+def make_type_9(program=PROGRAM):
+    """Do the inverse of each step in docs/formats/psp-module.md#type-9."""
+    info = struct.pack("<I12x", 1) + struct.pack("<II8x", len(program), 0x80) + bytes(0x10)
+    body = crypto.aes_cbc(AES, program + bytes(-len(program) % 16), encrypt=True)
+    header = crypto.aes_cbc(MASTER, AES + CMAC, encrypt=True)
+    header += crypto.cmac(CMAC, info) + crypto.cmac(CMAC, info + FRONT + body)
+    hidden = crypto.aes_cbc(SLOT, xor(header, TABLE[0x50:]), encrypt=True)
+    hidden = xor(hidden, TABLE[0x10:0x50])
+    number, tag, sizes = b"N" * 16, struct.pack("<I", TAG), info[0x10:0x20]
+    digest = hashlib.sha1(tag + TABLE[:0x10] + bytes(0x58) + number + hidden + sizes
+                          + FRONT).digest()
+    fields = number + digest + hidden
+    fields = crypto.aes_cbc(SLOT, fields[:0x60], encrypt=True) + fields[0x60:]
+    number, digest, hidden = fields[:0x10], fields[0x10:0x24], fields[0x24:]
+    return (FRONT + hidden[:0x30] + sizes + hidden[0x30:] + tag + bytes(0x30) + b"S" * 0x28
+            + digest + number + body)
+
+
 class CipherTest(unittest.TestCase):
     def test_aes_agrees_with_fips_197(self):
         key = bytes(range(16))
@@ -138,6 +156,17 @@ class KeysTest(unittest.TestCase):
 class DecryptTest(unittest.TestCase):
     def test_type_1_gives_the_program(self):
         self.assertEqual(tool.decrypt_module(make_type_1(), KEYS), PROGRAM)
+
+    def test_type_9_gives_the_program(self):
+        self.assertEqual(tool.decrypt_module(make_type_9(), KEYS), PROGRAM)
+
+    def test_refuses_a_changed_module_of_type_9(self):
+        for at, reason in ((0x10, "SHA-1"), (0x80, "SHA-1"), (0xB0, "SHA-1"), (0xC4, "SHA-1"),
+                           (0x12C, "SHA-1"), (0x14F, "SHA-1"), (0x150, "data CMAC")):
+            changed = bytearray(make_type_9())
+            changed[at] ^= 1
+            with self.subTest(hex(at)):
+                self.refuse(bytes(changed), reason)
 
     def test_refuses_a_changed_header_of_type_1(self):
         module = make_type_1()

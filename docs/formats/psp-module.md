@@ -2,7 +2,7 @@
 
 A `~PSP` file is an encrypted program or module. It has a header of `0x150` bytes and then the encrypted data. The updaters contain one as `DATA.PSP`.
 
-This page describes the formats of type 0 and [type 1](#type-1). The updater programs of our six targets use it, with tag `0x0B000000`. The modules in the archives of 2.00, 2.01 and 2.50 have type 1. The other types put the header fields in different locations.
+This page describes the formats of type 0 and [type 1](#type-1). The updater programs of our six targets use it, with tag `0x0B000000`. The modules in the archives of 2.00, 2.01 and 2.50 have type 1. The 216 modules for the PSP-1000 in the archive of 6.61 have [type 9](#type-9). The other types put the header fields in different locations.
 
 ## Evidence
 
@@ -54,6 +54,28 @@ Type 1 has one more step before the first layer. It uses the same table and the 
 3. Put the result back into the two ranges. The header now has type 0.
 
 The header does not show its type to us. The tool first examines the SHA-1 as type 0, and then as type 1.
+
+### Type 9
+
+The number of this type is from PPSSPP. It uses the same table and key number, but the fields are in different locations.
+
+| Offset | Size | Contents |
+|---|---|---|
+| `0x80` | `0x30` | Bytes 0 to `0x2F` of the hidden keys |
+| `0xB0` | `0x10` | The sizes, which go to `0x70` in the KIRK header |
+| `0xC0` | `0x10` | Bytes `0x30` to `0x3F` of the hidden keys |
+| `0xD0` | 4 | Tag |
+| `0xD4` | `0x30` | 0 |
+| `0x104` | `0x28` | An ECDSA signature. Our tool does not examine it |
+| `0x12C` | `0x14` | SHA-1 of the header |
+| `0x140` | `0x10` | A number that we do not know |
+
+1. Join the number, the SHA-1 and the hidden keys. The result has `0x64` bytes. Decrypt the first `0x60` bytes with KIRK command 7.
+2. Calculate the SHA-1 of this data: the tag, the first `0x10` bytes of the table, `0x58` bytes with the value 0, the number, the hidden keys, the sizes, and the header from `0x00` to `0x80`. Compare it with the decrypted SHA-1.
+3. XOR the hidden keys with the table from `0x10`. Decrypt them with KIRK command 7, and XOR them with the table from `0x50`.
+4. Make a header for KIRK command 1 with these keys, the mode 1 and the sizes. All other bytes are 0, so it uses CMAC.
+
+The tool uses type 9 if the bytes from `0xD4` to `0x104` are 0. In 6.61, the SHA-1 and the two CMAC values agree for all 216 modules.
 
 ## Layer of the console
 

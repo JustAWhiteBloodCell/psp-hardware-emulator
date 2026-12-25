@@ -82,10 +82,25 @@ def change_to_type_0(module, key):
     return module[:0x80] + fields[0x7C:] + module[0xD0:0xD4] + fields[:0x7C]
 
 
+def unwrap_type_9(module, table, key):
+    """See docs/formats/psp-module.md#type-9."""
+    fields = module[0x140:0x150] + module[0x12C:0x140] + module[0x80:0xB0] + module[0xC0:0xD0]
+    fields = aes_cbc(key, fields[:0x60]) + fields[0x60:]
+    number, digest, hidden = fields[:0x10], fields[0x10:0x24], fields[0x24:]
+    sizes = module[0xB0:0xC0]
+    hashed = (module[0xD0:0xD4] + table[:0x10] + bytes(0x58) + number + hidden + sizes
+              + module[:0x80])
+    check("SHA-1 of the header", hashlib.sha1(hashed).digest() == digest)
+    header = xor(aes_cbc(key, xor(hidden, table[0x10:0x50])), table[0x50:])
+    return header.ljust(KIRK_INFO, b"\0") + struct.pack("<I12x", KIRK_MODE_1) + sizes + bytes(0x10)
+
+
 def unwrap_kirk_header(module, keys):
     """See docs/formats/psp-module.md#first-layer."""
     tag, = struct.unpack_from("<I", module, 0xD0)
     table, key = find_table(tag, keys)
+    if not any(module[0xD4:0x104]):
+        return unwrap_type_9(module, table, key)
     if not has_correct_hash(module, table):
         module = change_to_type_0(module, key)
     check("SHA-1 of the header", has_correct_hash(module, table))
