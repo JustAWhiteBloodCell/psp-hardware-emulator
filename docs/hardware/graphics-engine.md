@@ -323,7 +323,7 @@ The VSH of firmware 1.50 uses such a surface for the wave behind its menu. `infe
 
 - The wave is one spline of 22 x 11 points. The bits for the edges are 3 in the two directions.
 - The vertex type has positions in floating point and indices of 16 bits. It has no through mode, no color, no normals and no texture coordinates.
-- Each point has 2 morph vertices in the menu and 5 in the opening.
+- Each point has 2 morph vertices in the menu and 5 in the opening. The lists of a run in our emulator agree with this. The first few waves behind the menu also have 5. The weights are between 0 and 1 and change from one draw to the next. Thus the [morphing](#morphing) has an effect on the wave.
 - For a surface without texture coordinates, `paf` sets the texture scale to 1 / patches. Thus the GE makes texture coordinates with one unit for each patch.
 
 ### Bones
