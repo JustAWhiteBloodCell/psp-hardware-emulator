@@ -1,9 +1,11 @@
-//! The DMA controller for the audio. See docs/hardware/dma-controller.md.
+//! The DMA controller for the audio and the Memory Stick. See docs/hardware/dma-controller.md.
+
+mod route;
 
 use crate::{
-    address::PhysAddr,
     device::Device,
-    dma_descriptor::{BURST_BITS, COUNT_BITS, Descriptor, INTERRUPT_AT_END},
+    dma_controller::route::Route,
+    dma_descriptor::{BURST_BITS, COUNT_BITS, Descriptor, INTERRUPT_AT_END, physical},
     fault::Fault,
     memory::Memory,
     saved_state::{Section, SectionId, StateError, StateFile, Value},
@@ -34,19 +36,23 @@ const INTERRUPTS: u32 = 0b11 << 14;
 const SENDS_END: u32 = 1 << 15;
 const ACTIVE: u32 = 1 << 17;
 const HALT: u32 = 1 << 18;
-/// From memory to audio output 0. The driver also sets bit 24.
-const TO_AUDIO_OUTPUT: u32 = 1 << 24 | 1 << 11 | AUDIO_OUTPUT << 6;
-const AUDIO_OUTPUT: u32 = 5;
+/// The bits for the device and the direction, and the bits that must have one value.
+const ROUTE: u32 = !(ENABLE | INTERRUPTS | ACTIVE | HALT);
 
-/// Words, and only the address of the source increases.
-const WORDS_TO_DEVICE: u32 = 1 << 26 | 2 << 21 | 2 << 18;
 const WORD: u32 = 4;
 
-/// One word that goes to a device.
+/// One word that moves.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Transfer {
-    pub destination: u32,
-    pub value: u32,
+pub enum Transfer {
+    ToDevice {
+        destination: u32,
+        value: u32,
+    },
+    /// The machine reads the register of the device.
+    ToMemory {
+        source: u32,
+        destination: u32,
+    },
 }
 
 #[derive(Default)]
@@ -64,12 +70,15 @@ impl Channel {
         self.configuration & (ENABLE | HALT) == ENABLE
     }
 
+    /// Tells if the channel runs for one of these devices.
+    fn serves(&self, requests: u32) -> bool {
+        let route = Route::parse(self.configuration & ROUTE);
+        self.is_running() && route.is_some_and(|route| route.request() & requests != 0)
+    }
+
     fn configure(&mut self, value: u32) -> Result<(), Fault> {
         if value & ENABLE != 0 {
-            if value & !(ENABLE | INTERRUPTS | ACTIVE | HALT) != TO_AUDIO_OUTPUT {
-                return Err(unsupported("the configuration of a channel", value));
-            }
-            check_control(self.descriptor.control)?;
+            check_control(self.descriptor.control, route(value)?)?;
         }
         // The channel has no buffer, so it is never active.
         self.configuration = value & !ACTIVE;
@@ -78,37 +87,55 @@ impl Channel {
 
     /// Takes one word, and tells if a program wants an interrupt after it.
     fn take(&mut self, memory: &Memory) -> Result<(Transfer, bool), Fault> {
+        let route = route(self.configuration)?;
         // A program can write to the register while the channel runs.
-        check_control(self.descriptor.control)?;
+        check_control(self.descriptor.control, route)?;
         let descriptor = &mut self.descriptor;
-        let value = memory.read(PhysAddr(descriptor.source))?;
-        let transfer = Transfer {
-            destination: descriptor.destination,
-            value: u32::from_le_bytes(value),
+        let transfer = match route {
+            Route::ToAudioOutput | Route::ToMemoryStick => {
+                let value = memory.read(physical(descriptor.source))?;
+                descriptor.source = descriptor.source.wrapping_add(WORD);
+                Transfer::ToDevice {
+                    destination: descriptor.destination,
+                    value: u32::from_le_bytes(value),
+                }
+            }
+            Route::FromMemoryStick => {
+                let destination = physical(descriptor.destination).0;
+                descriptor.destination = descriptor.destination.wrapping_add(WORD);
+                Transfer::ToMemory {
+                    source: descriptor.source,
+                    destination,
+                }
+            }
         };
-        descriptor.source = descriptor.source.wrapping_add(WORD);
         descriptor.control -= 1;
         let is_end = descriptor.control & COUNT_BITS == 0;
         let has_interrupt = is_end && descriptor.control & INTERRUPT_AT_END != 0;
         if is_end {
-            self.continue_list(memory)?;
+            self.continue_list(route, memory)?;
         }
         Ok((transfer, has_interrupt))
     }
 
-    fn continue_list(&mut self, memory: &Memory) -> Result<(), Fault> {
+    fn continue_list(&mut self, route: Route, memory: &Memory) -> Result<(), Fault> {
         if self.descriptor.next == 0 {
             self.configuration &= !ENABLE;
             return Ok(());
         }
         self.descriptor = Descriptor::load(self.descriptor.next, memory)?;
-        check_control(self.descriptor.control)
+        check_control(self.descriptor.control, route)
     }
 }
 
+fn route(configuration: u32) -> Result<Route, Fault> {
+    let unknown = unsupported("the configuration of a channel", configuration);
+    Route::parse(configuration & ROUTE).ok_or(unknown)
+}
+
 /// Refuses a value with a bit that we do not know, or with no words.
-fn check_control(value: u32) -> Result<(), Fault> {
-    let known = value & !(INTERRUPT_AT_END | BURST_BITS | COUNT_BITS) == WORDS_TO_DEVICE;
+fn check_control(value: u32, route: Route) -> Result<(), Fault> {
+    let known = value & !(INTERRUPT_AT_END | BURST_BITS | COUNT_BITS) == route.control();
     if known && value & COUNT_BITS != 0 {
         Ok(())
     } else {
@@ -127,10 +154,11 @@ pub struct DmaController {
 impl DmaController {
     /// The next word, if a channel serves one of the devices that request data.
     pub fn next(&mut self, requests: u32, memory: &Memory) -> Result<Option<Transfer>, Fault> {
-        if !self.is_on || requests & 1 << AUDIO_OUTPUT == 0 {
+        if !self.is_on || requests == 0 {
             return Ok(None);
         }
-        let Some(index) = self.channels.iter().position(Channel::is_running) else {
+        let serves = |channel: &Channel| channel.serves(requests);
+        let Some(index) = self.channels.iter().position(serves) else {
             return Ok(None);
         };
         let (transfer, has_interrupt) = self.channels[index].take(memory)?;
@@ -251,6 +279,11 @@ impl Value for Channel {
         section.check(
             has_words || !self.is_running(),
             "a running channel without words",
+        )?;
+        let has_route = Route::parse(self.configuration & ROUTE).is_some();
+        section.check(
+            has_route || !self.is_running(),
+            "a running channel with an unknown device",
         )
     }
 }

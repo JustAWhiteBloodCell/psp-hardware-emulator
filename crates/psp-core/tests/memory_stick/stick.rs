@@ -5,7 +5,7 @@ use crate::{
     READY, SELECT_REGISTERS, SERIAL, STATUS, WRITE_REGISTERS, read, receive, select_parallel, send,
     unsupported, with_stick, write,
 };
-use psp_core::device::Device;
+use psp_core::{device::Device, memory::Memory};
 
 const COMPLETE: u8 = 1 << 7;
 const HAS_INTERRUPT: u32 = 1 << 13;
@@ -157,4 +157,32 @@ fn a_packet_that_the_stick_does_not_know_is_a_fault() {
     }
     let fault = unsupported("a packet to the stick with the code", 12);
     assert_eq!(send(&mut controller, 12, &[0; 32]), Err(fault));
+}
+
+/// See docs/hardware/memory-stick.md#registers
+#[test]
+fn the_fifo_requests_dma_only_for_the_selected_packet() {
+    let mut memory = Memory::new([0; 0x1000]);
+    for (selected, requests) in [(0, 0), (0x1_0080, 1 << 1), (0x1_0010, 0)] {
+        let mut controller = with_stick();
+        assert_eq!(controller.write(0x40, selected, &mut memory), Ok(()));
+        assert_eq!(controller.dma_requests(), 0);
+        write(&mut controller, PACKET, GET_INTERRUPT << 12 | 1);
+        assert_eq!(controller.dma_requests(), requests, "{selected:#x}");
+        controller.read(FIFO).unwrap();
+        controller.read(FIFO).unwrap();
+        assert_eq!(controller.dma_requests(), 0);
+    }
+}
+
+#[test]
+fn an_unknown_dma_request_is_a_fault() {
+    let mut memory = Memory::new([0; 0x1000]);
+    // No enable bit, no packet, two packets, an unknown packet and an unknown bit.
+    for value in [0x80, 0x1_0000, 0x1_0090, 0x1_0020, 0x3_0080] {
+        let mut controller = with_stick();
+        let fault = unsupported("the DMA request", value);
+        let result = controller.write(0x40, value, &mut memory);
+        assert_eq!(result, Err(fault), "{value:#x}");
+    }
 }

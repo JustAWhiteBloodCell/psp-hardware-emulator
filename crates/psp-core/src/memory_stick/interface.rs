@@ -2,7 +2,7 @@
 
 use super::{
     link::{Answer, Link},
-    packet::Packet,
+    packet::{Code, Packet},
     transfer::Transfer,
     unsupported,
 };
@@ -15,6 +15,8 @@ use crate::{
 const UNKNOWN_READY: u32 = 1 << 5;
 const NO_ANSWER: u32 = 1 << 8;
 const READY: u32 = 1 << 12;
+/// The enable bit of the DMA request register.
+const USES_DMA: u32 = 1 << 16;
 const MOVES_DATA: u32 = 1 << 14;
 
 #[derive(Default)]
@@ -24,6 +26,8 @@ pub(super) struct Interface {
     has_answer_error: bool,
     /// The interrupt, without the bit that enables it.
     has_interrupt: bool,
+    /// The packet that can use DMA for its data.
+    dma_packet: Option<Code>,
 }
 
 impl Interface {
@@ -45,6 +49,26 @@ impl Interface {
     /// Keeps the error of a packet that a program sent.
     pub(super) fn set_answer(&mut self, answer: Answer) {
         self.has_answer_error = answer == Answer::None;
+    }
+
+    /// Bit N selects the packet with the code N.
+    pub(super) fn set_dma_packet(&mut self, value: u32) -> Result<(), Fault> {
+        self.dma_packet = if value == 0 {
+            None
+        } else {
+            let code = Code::from_number(value.trailing_zeros());
+            let known = code.filter(|code| value == USES_DMA | 1 << code.number());
+            Some(known.ok_or(unsupported("the DMA request", value))?)
+        };
+        Ok(())
+    }
+
+    pub(super) fn requests_dma(&self) -> bool {
+        let code = self
+            .transfer
+            .as_ref()
+            .map(|transfer| transfer.packet().code);
+        code.is_some() && code == self.dma_packet
     }
 
     pub(super) fn has_interrupt(&self) -> bool {
@@ -115,9 +139,17 @@ impl Value for Interface {
             transfer,
             has_answer_error,
             has_interrupt,
+            dma_packet,
         } = self;
         section.value(has_answer_error)?;
         section.value(has_interrupt)?;
+        let mut number = dma_packet.map(Code::number);
+        section.value(&mut number)?;
+        *dma_packet = number.and_then(Code::from_number);
+        section.check(
+            dma_packet.is_some() == number.is_some(),
+            "the packet for DMA",
+        )?;
         Transfer::state(transfer, section)
     }
 }

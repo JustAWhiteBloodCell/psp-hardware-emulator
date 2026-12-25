@@ -64,6 +64,7 @@ impl Machine {
             debug_uart: _,
             pins: _,
             umd_drive: _,
+            memory_stick: _,
             // It is false in a new machine, so the next step examines all lines.
             is_settled: _,
         } = self;

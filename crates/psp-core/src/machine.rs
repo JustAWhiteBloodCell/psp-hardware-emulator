@@ -1,12 +1,12 @@
 //! All parts of a PSP-1000. See docs/design.md.
 
+mod dma;
 mod idle;
 mod saved_state;
 
 pub use saved_state::Loaded;
 
 use crate::{
-    access::Access,
     address::PhysAddr,
     ata::Ata,
     ata_drive::AtaDrive,
@@ -20,7 +20,7 @@ use crate::{
     cpu::{Cpu, Stop, StopCause},
     disc::Disc,
     display_timer::DisplayTimer,
-    dma_controller::{DmaController, Transfer},
+    dma_controller::DmaController,
     dma_copy,
     dma_idle::IdleChannel,
     dma_to_media_engine::{self, Piece},
@@ -36,7 +36,7 @@ use crate::{
     memory::{BOOT_ROM_SIZE, Memory},
     memory_controller::MemoryController,
     memory_protection::MemoryProtection,
-    memory_stick::MemoryStick,
+    memory_stick::{self, MemoryStick},
     nand::{self, Nand, NandImage},
     processor::Processor,
     pwm::Pwm,
@@ -79,6 +79,7 @@ pub struct Machine {
     syscon: Rc<RefCell<syscon::Port>>,
     pins: Rc<RefCell<Gpio>>,
     umd_drive: Rc<RefCell<AtaDrive>>,
+    memory_stick: Rc<RefCell<MemoryStick>>,
     scanout: Rc<RefCell<Scanout>>,
     audio: Rc<RefCell<Audio>>,
     dma_controller: Rc<RefCell<DmaController>>,
@@ -115,6 +116,7 @@ impl Machine {
             syscon,
             pins,
             umd_drive,
+            memory_stick: shared(MemoryStick::default()),
             scanout: shared(Scanout::default()),
             audio: shared(Audio::default()),
             dma_controller: shared(DmaController::default()),
@@ -154,7 +156,7 @@ impl Machine {
         bus.attach(
             PhysAddr(0x1D20_0000),
             0x44,
-            Box::new(MemoryStick::default()),
+            Box::new(self.memory_stick.clone()),
         );
         bus.attach(PhysAddr(0x1D60_0000), 0x48, Box::new(Ata::default()));
         bus.attach(
@@ -197,7 +199,7 @@ impl Machine {
         self.bus.advance(CYCLES_PER_STEP);
         let has_change = self.bus.take_change();
         if has_change {
-            self.send_audio()
+            self.move_dma_word()
                 .and_then(|()| self.send_to_media_engine())
                 .map_err(|fault| self.cpu.stop(StopCause::Fault(fault)))?;
         }
@@ -218,23 +220,6 @@ impl Machine {
             self.bus.memory.hide_boot_rom();
             self.cpu.reset();
         }
-    }
-
-    /// Moves one word from the DMA controller to the audio if the audio requests it.
-    fn send_audio(&mut self) -> Result<(), Fault> {
-        let requests = self.audio.borrow().dma_requests();
-        if requests == 0 {
-            return Ok(());
-        }
-        let mut controller = self.dma_controller.borrow_mut();
-        let transfer = controller.next(requests, &self.bus.memory)?;
-        // The destination can be a register of the controller itself.
-        drop(controller);
-        if let Some(Transfer { destination, value }) = transfer {
-            self.bus.write32(PhysAddr(destination), value)?;
-            self.bus.find_next_event();
-        }
-        Ok(())
     }
 
     /// The DMA channel uses the addresses of the Media Engine.
@@ -271,6 +256,12 @@ impl Machine {
     pub fn insert_disc(&mut self, disc: Box<dyn Disc>) {
         self.umd_drive.borrow_mut().insert(disc);
         self.pins.borrow_mut().insert_disc();
+        self.bus.find_next_event();
+    }
+
+    /// Without a call of this function, there is no stick.
+    pub fn insert_memory_stick(&mut self, stick: memory_stick::Stick) {
+        self.memory_stick.borrow_mut().insert(stick);
         self.bus.find_next_event();
     }
 

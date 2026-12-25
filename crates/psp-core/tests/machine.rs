@@ -13,6 +13,7 @@ use psp_core::{
     kirk::keys::Keys,
     machine::Machine,
     memory::Memory,
+    memory_stick::{self, Storage, StorageError},
     nand::{IMAGE_SIZE, NandImage},
     processor::Processor,
     saved_state::Section,
@@ -156,6 +157,65 @@ fn the_dma_controller_sends_words_to_the_audio_output() {
     run(&mut machine, 6 * 5035);
     assert_eq!(read(&mut machine, 0x1C90_0004), 1);
     assert_eq!(read(&mut machine, 0x1C30_0004), 1 << 22);
+}
+
+/// An empty Memory Stick, because these tests use only its registers.
+struct EmptyStorage;
+
+impl Storage for EmptyStorage {
+    fn sector_count(&self) -> u32 {
+        0
+    }
+
+    fn read_sector(&mut self, _: u32, _: &mut memory_stick::Sector) -> Result<(), StorageError> {
+        Err(StorageError)
+    }
+}
+
+/// The machine starts DMA channel 0, and then the controller of the stick starts a packet.
+/// See docs/hardware/memory-stick.md#dma
+fn run_packet(channel: [u32; 4], packet: u32) -> Machine {
+    const CONTROLLER: u32 = 0x1D20_0000;
+    let [source, destination, control, configuration] = channel;
+    let mut machine = machine(&[
+        (0x0800_0000, 0x1111_1111),
+        (0x0800_0004, 0x2222_2222),
+        (0x1C90_0030, 1),
+        (0x1C90_0100, source),
+        (0x1C90_0104, destination),
+        (0x1C90_010C, control),
+        (0x1C90_0110, configuration),
+    ]);
+    machine.insert_memory_stick(memory_stick::Stick::new(Box::new(EmptyStorage)));
+    run(&mut machine, 40);
+    let bus = &mut machine.bus;
+    bus.write16(PhysAddr(CONTROLLER + 0x3C), 0x6017).unwrap();
+    let request = 0x1_0000 | 1 << (packet >> 12);
+    bus.write32(PhysAddr(CONTROLLER + 0x40), request).unwrap();
+    bus.write16(PhysAddr(CONTROLLER + 0x30), packet as u16)
+        .unwrap();
+    run(&mut machine, 5);
+    machine
+}
+
+/// Both interrupts are there: the DMA controller, and the end of the packet.
+const PACKET_AND_DMA_ENDED: u64 = 1 << 22 | 1 << 7;
+
+#[test]
+fn the_dma_controller_takes_words_from_the_memory_stick() {
+    let channel = [0x1D20_0034, 0x0800_0000, 0x8848_9002, 0x0100_D003];
+    let mut machine = run_packet(channel, 0x7001);
+    // The interrupt register of a new stick has bit 7.
+    assert_eq!(machine.bus.read32(PhysAddr(0x0800_0000)), Ok(0x80));
+    assert_eq!(machine.bus.read32(PhysAddr(0x0800_0004)), Ok(0));
+    assert_eq!(machine.bus.interrupts(), PACKET_AND_DMA_ENDED);
+}
+
+#[test]
+fn the_dma_controller_sends_words_to_the_memory_stick() {
+    let channel = [0x0800_0000, 0x1D20_0034, 0x8448_9002, 0x0100_C841];
+    let machine = run_packet(channel, 0x8004);
+    assert_eq!(machine.bus.interrupts(), PACKET_AND_DMA_ENDED);
 }
 
 /// See docs/design.md#events

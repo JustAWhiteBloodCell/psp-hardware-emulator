@@ -133,7 +133,9 @@ The driver uses the [DMA controller](dma-controller.md) for sectors. One transfe
 | Stick to memory | `0x0100D001` and N × 2 | `0x08480000` and the burst size |
 | Memory to stick | `0x0100C801` and N × 64 | `0x04480000` and the burst size |
 
-N is the number of the peripheral. It is 0 for port A and 1 for port B and for the FIFO. Interface 1 adds 3.
+N is the number of the device. It is 0 for port A and 1 for port B and for the FIFO. Interface 1 adds 3.
+
+For a packet through the FIFO, the driver writes the code of the packet to `0x1D200040`. For port B, it does not write to this register. `inferred` from `mscm.prx` 1.50
 
 ### Interrupts
 
@@ -189,10 +191,10 @@ The module is `crates/psp-core/src/memory_stick.rs`. Its parts are in `crates/ps
 - There is never a CRC error.
 - The end of a packet sets the interrupt. Bit 13 of `0x1D20003C` lets it go to line 7. The interrupt also waits while this bit is 0, which is a `guess`.
 - Bit 11 of `0x1D20003C` is always 0 for a read. This is a `guess`.
-- `0x1D200040` accepts only 0.
+- `0x1D200040` accepts 0, or `0x00010000` and the bit of one known packet. While this packet has data, the FIFO requests DMA. A reset of the interface makes the register 0, which is a `guess`.
+- Port B requests DMA while a program waits for it. It does not need `0x1D200040`.
+- Only device 1 exists. Device 0 is for the old stick.
 - These are faults: an unknown register or bit, an unknown packet code, a packet with no data, a packet during a different one, and data that no packet needs. An access that does not have the width of its register is also a fault.
-
-DMA does not exist yet, so the CPU must move each word of a sector.
 
 ### Program unit in the emulator
 

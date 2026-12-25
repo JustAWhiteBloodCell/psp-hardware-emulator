@@ -1,8 +1,8 @@
-# DMA controller for the audio
+# DMA controller for the audio and the Memory Stick
 
 ## Summary
 
-This controller copies words between memory and a device. `audio.prx` uses it for the samples. The registers start at `0x1C900000`. They have the layout of the ARM PL080. A second controller of the same type starts at `0x1CA00000`. We did not verify these facts on our console.
+This controller copies words between memory and a device. `audio.prx` uses it for the samples, and `mscm.prx` uses it for the sectors of the Memory Stick. The registers start at `0x1C900000`. They have the layout of the ARM PL080. A second controller of the same type starts at `0x1CA00000`. We did not verify these facts on our console.
 
 The layout of the registers and bits is `documented` for the PL080 [1]. That the PSP has the same layout is `inferred` from `dmacman.prx` 1.50, which uses the registers of this page in this way. The other DMA parts are in [dma.md](dma.md).
 
@@ -30,12 +30,14 @@ The controller has 8 channels. Channel N starts at `0x1C900100` + `0x20` × N. I
 | 0 | 1 starts the channel. It becomes 0 at the end |
 | 1 to 4 | The number of the source device |
 | 6 to 9 | The number of the destination device |
-| 11 to 13 | The direction. 1 is from memory to a device |
+| 11 to 13 | The direction. 1 is from memory to a device, and 2 is from a device to memory |
 | 14, 15 | 1 lets the channel send the error interrupt and the end interrupt |
 | 16 | Lock |
 | 17 | 1 while the channel has data in its buffer |
 | 18 | 1 makes the channel ignore new requests |
 | 24 | Unknown. The PL080 does not have it. `audio.prx` always sets it |
+
+`dmacman.prx` 1.50 selects the channel for a driver. Channels 0 to 7 are on this controller, and channels 8 to 15 are on the second one. The driver gives a mask of the channels that it permits, and the manager takes the first free one. `mscm.prx` 1.50 permits all 16 channels. Thus it gets a channel of this controller while one is free. `inferred` from the two drivers
 
 The device numbers of `audio.prx` 1.50 are 5 for output 0, 6 for output 1 and 7 for the input. The numbers 6 and 7 come from a calculation in its code, and we did not see them in a run. `inferred`
 
@@ -60,12 +62,14 @@ To stop a channel, the driver sets bit 18 of its configuration and waits until b
 
 The module is `crates/psp-core/src/dma_controller.rs`.
 
-- Only the direction from memory to output 0 exists. All other devices and directions are faults.
-- The controller sends one word in each step while the output requests data. See [design.md](../design.md#events). The time on a console is unknown.
-- If more than one channel is on, the channel with the lowest number sends first. This is a `guess`.
+- Three routes exist: from memory to audio output 0, from memory to the Memory Stick, and from the Memory Stick to memory. All other devices and directions are faults.
+- The control value must agree with the direction. Only the address of the memory increases.
+- The mark of a user program in an address of the memory has no effect. See [dma.md](dma.md#addresses).
+- The controller sends one word in each step while a device requests it. See [design.md](../design.md#events). The time on a console is unknown.
+- If more than one channel can move a word, the channel with the lowest number is first. This is a `guess`.
 - The channels have no buffer. Thus bit 17 is always 0.
 - The burst size has no effect.
-- These are faults: a unit that is not 32 bits, a bus bit, a protection bit, a destination address that increases, and a part with no words.
+- These are faults: a unit that is not 32 bits, a bus bit, a protection bit, the address of a device that increases, and a part with no words.
 - A program can write a control value while the channel runs. The channel examines it before the next word, so a value with no words is a fault there. That a console does not send more words is a `guess`.
 - An address with no memory is a fault. The error bits are thus always 0.
 - The program requests at `0x1C900020`, and the controller at `0x1CA00000`, are faults.
@@ -75,7 +79,7 @@ The module is `crates/psp-core/src/dma_controller.rs`.
 - **What does bit 24 of the configuration do?** Start an output on a console with and without it.
 - **How many words does one request move?** Read the number of units on a console while the output is on.
 - **What does a running channel do if a program writes a control value with no words?** Write 0 to it on a console while the output is on. Then read the configuration and the source address.
-- **Which devices use the controller at `0x1CA00000`?** Trace `mscm` and `wlan`.
+- **Which devices use the controller at `0x1CA00000`?** Trace `wlan`, and `mscm` while the first controller has no free channel.
 
 ## Sources
 

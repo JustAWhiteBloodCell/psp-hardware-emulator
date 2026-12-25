@@ -190,9 +190,11 @@ fn a_write_of_sectors_continues_after_a_load() {
     assert_eq!(serial, Some(Ok(())));
     // Writes one sector to sector 7.
     send_packets(&mut controller, &[(0x9007, 0x0007_0000_0001_0021)]);
+    controller.write(0x40, 0x0001_2000, memory).unwrap();
     let packet = controller.write_narrow(0x30, Narrow::Bits16, 0xD200, memory);
     assert_eq!(packet, Some(Ok(())));
     let mut loaded = load(with_stick(), &save(&mut controller)).unwrap();
+    assert_eq!(loaded.dma_requests(), 1 << 1);
     for _ in 0..128 {
         loaded.write(0x34, 0, memory).unwrap();
     }

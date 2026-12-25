@@ -449,3 +449,25 @@ fn a_program_uses_the_mode_of_the_controller() {
     let result = run(&mut controller, &[RECEIVE_BYTE, packet, 0]);
     assert_eq!(result, Err(fault));
 }
+
+/// Device 1 of the DMA controller. See docs/hardware/memory-stick.md#dma
+const DMA_REQUEST: u32 = 1 << 1;
+
+#[test]
+fn a_program_requests_dma_while_a_packet_uses_port_b() {
+    let mut controller = with_running_program();
+    assert_eq!(controller.dma_requests(), DMA_REQUEST);
+    write_port_b(&mut controller, 0x80).unwrap();
+    assert_eq!(controller.dma_requests(), DMA_REQUEST);
+    write_port_b(&mut controller, 0).unwrap();
+    assert_eq!(controller.dma_requests(), 0);
+}
+
+#[test]
+fn a_program_that_waits_for_port_a_requests_no_dma() {
+    let mut controller = with_stick();
+    let program = [SEND_PORT_A, WRITE_REGISTERS << 12 | THROUGH_PORT | 7, 0];
+    load(&mut controller, 0, &program);
+    start(&mut controller).unwrap();
+    assert_eq!(controller.dma_requests(), 0);
+}

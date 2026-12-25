@@ -26,6 +26,8 @@ use crate::{
 
 const DEVICE: &str = "Memory Stick controller";
 const LINE: u64 = 1 << 7;
+/// See docs/hardware/memory-stick.md#dma
+const DMA_DEVICE: u32 = 1;
 
 const PROGRAM_CONTROL: u32 = 0x00;
 const PROGRAM_ADDRESS: u32 = 0x02;
@@ -85,6 +87,12 @@ impl Default for MemoryStick {
 impl MemoryStick {
     pub fn insert(&mut self, stick: Stick) {
         self.stick = Some(stick);
+    }
+
+    /// Bit N is 1 if device N of the DMA controller can move a word.
+    pub fn dma_requests(&self) -> u32 {
+        let has_word = self.interface.requests_dma() || self.program.requests_dma();
+        u32::from(has_word) << DMA_DEVICE
     }
 
     fn read_register(&mut self, offset: u32) -> Result<u32, Fault> {
@@ -198,11 +206,10 @@ impl Device for MemoryStick {
 
     fn write(&mut self, offset: u32, value: u32, _: &mut Memory) -> Result<(), Fault> {
         let (program, interface, link) = self.connect();
-        match (offset, value) {
-            (PORT_B, _) => program.write_port_b(value, interface, link),
-            (FIFO, _) => interface.receive(value, link),
-            (DMA_REQUEST, 0) => Ok(()),
-            (DMA_REQUEST, _) => Err(unsupported("the request for a transfer", value)),
+        match offset {
+            PORT_B => program.write_port_b(value, interface, link),
+            FIFO => interface.receive(value, link),
+            DMA_REQUEST => interface.set_dma_packet(value),
             _ => Err(unknown_register(offset)),
         }
     }
@@ -241,7 +248,7 @@ impl Device for MemoryStick {
     fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
         let id = SectionId {
             name: DEVICE,
-            version: 5,
+            version: 6,
         };
         let Self {
             setup,

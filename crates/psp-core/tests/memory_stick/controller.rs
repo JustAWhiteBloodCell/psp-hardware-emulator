@@ -56,15 +56,15 @@ fn a_program_can_stop_the_transfers_when_there_are_none() {
 }
 
 #[test]
-fn a_program_cannot_request_dma_or_write_a_result() {
+fn a_program_cannot_request_an_unknown_packet_or_write_a_result() {
     let mut controller = MemoryStick::default();
     let mut memory = Memory::new([0; 0x1000]);
     let fault = Fault::Unsupported {
         device: DEVICE,
-        what: "the request for a transfer",
-        value: 0x0001_0002,
+        what: "the DMA request",
+        value: 0x0001_0001,
     };
-    let result = controller.write(REQUEST, 0x0001_0002, &mut memory);
+    let result = controller.write(REQUEST, 0x0001_0001, &mut memory);
     assert_eq!(result, Err(fault));
     for offset in [RESULT, STATUS] {
         let fault = Fault::Register {

@@ -27,6 +27,14 @@ const START: u32 = 0x0100_C941;
 const HALT: u32 = 1 << 18;
 const AUDIO_OUTPUT: u32 = 1 << 5;
 
+/// The values of mscm.prx 1.50 for port B and the FIFO.
+const MEMORY_STICK: u32 = 1 << 1;
+const FROM_STICK: u32 = 0x0100_D003;
+const TO_STICK: u32 = 0x0100_C841;
+/// Only the address of the destination increases.
+const CONTROL_FROM_STICK: u32 = 0x0848_9000;
+const PORT_B: u32 = 0x1D20_0028;
+
 struct Bench(DmaController, Memory);
 
 impl Bench {
@@ -58,6 +66,20 @@ impl Bench {
         self.write(register(channel, CHANNEL_CONFIGURATION), START)
     }
 
+    /// Moves words between port B and the RAM.
+    fn start_stick(&mut self, channel: u32, start: u32, words: u32) -> Result<(), Fault> {
+        let (source, destination, control) = if start == FROM_STICK {
+            (PORT_B, RAM, CONTROL_FROM_STICK)
+        } else {
+            (RAM, PORT_B, CONTROL_VALUE)
+        };
+        let control = INTERRUPT | control | words;
+        for (index, value) in (0..).zip([source, destination, 0, control, start]) {
+            self.write(register(channel, 4 * index), value)?;
+        }
+        Ok(())
+    }
+
     fn descriptor(&mut self, at: u32, words: [u32; 4]) {
         for (index, word) in (0..).zip(words) {
             let at = PhysAddr(at + 4 * index);
@@ -72,8 +94,16 @@ impl Bench {
     /// All words until the channel has no more.
     fn all(&mut self) -> Vec<u32> {
         std::iter::from_fn(|| self.next().unwrap())
-            .map(|transfer| transfer.value)
+            .map(value)
             .collect()
+    }
+}
+
+/// The value of a word that goes to a device.
+fn value(transfer: Transfer) -> u32 {
+    match transfer {
+        Transfer::ToDevice { value, .. } => value,
+        Transfer::ToMemory { .. } => panic!("the word goes to the memory"),
     }
 }
 
@@ -94,7 +124,7 @@ fn a_channel_sends_words_to_the_device() {
     let mut dma = Bench::new();
     dma.start(0, 0, CONTROL_VALUE | 3).unwrap();
     for value in 0..3 {
-        let transfer = Transfer {
+        let transfer = Transfer::ToDevice {
             destination: QUEUE,
             value,
         };
@@ -124,7 +154,7 @@ fn a_channel_follows_its_list() {
     let list = RAM + 0x1000;
     dma.descriptor(list, [RAM + 40, QUEUE, 0, INTERRUPT | CONTROL_VALUE | 2]);
     dma.start(7, list, CONTROL_VALUE | 1).unwrap();
-    assert_eq!(dma.next().unwrap().unwrap().value, 0);
+    assert_eq!(dma.next().unwrap().map(value), Some(0));
     // The end of the first part has no interrupt.
     assert_eq!(dma.read(ENDED), Ok(0));
     assert_eq!(dma.read(register(7, NEXT)), Ok(0));
@@ -273,4 +303,99 @@ fn an_unknown_register_is_a_fault() {
         assert_eq!(dma.read(offset), Err(fault), "{offset:#x}");
         assert_eq!(dma.write(offset, 0), Err(fault), "{offset:#x}");
     }
+}
+
+/// See docs/hardware/memory-stick.md#dma
+#[test]
+fn a_channel_takes_words_from_the_memory_stick() {
+    let mut dma = Bench::new();
+    dma.start_stick(0, FROM_STICK, 2).unwrap();
+    assert_eq!(dma.0.next(!MEMORY_STICK, &dma.1), Ok(None));
+    for destination in [RAM, RAM + 4] {
+        assert_eq!(dma.0.interrupts(), 0);
+        let transfer = Transfer::ToMemory {
+            source: PORT_B,
+            destination,
+        };
+        assert_eq!(dma.0.next(MEMORY_STICK, &dma.1), Ok(Some(transfer)));
+    }
+    assert_eq!(dma.0.next(MEMORY_STICK, &dma.1), Ok(None));
+    assert_eq!(dma.read(register(0, 0)), Ok(PORT_B));
+    assert_eq!(dma.read(register(0, 4)), Ok(RAM + 8));
+    assert_eq!(dma.0.interrupts(), 1 << 22);
+}
+
+#[test]
+fn a_channel_sends_words_to_the_memory_stick() {
+    let mut dma = Bench::new();
+    dma.start_stick(0, TO_STICK, 2).unwrap();
+    assert_eq!(dma.0.next(!MEMORY_STICK, &dma.1), Ok(None));
+    for value in 0..2 {
+        let transfer = Transfer::ToDevice {
+            destination: PORT_B,
+            value,
+        };
+        assert_eq!(dma.0.next(MEMORY_STICK, &dma.1), Ok(Some(transfer)));
+    }
+    assert_eq!(dma.0.interrupts(), 1 << 22);
+}
+
+#[test]
+fn each_request_gets_the_channel_of_its_device() {
+    let mut dma = Bench::new();
+    dma.start_stick(0, FROM_STICK, 1).unwrap();
+    dma.start(1, 0, CONTROL_VALUE | 1).unwrap();
+    assert_eq!(
+        dma.0.next(AUDIO_OUTPUT, &dma.1).unwrap().map(value),
+        Some(0)
+    );
+    let transfer = dma.0.next(AUDIO_OUTPUT | MEMORY_STICK, &dma.1).unwrap();
+    assert!(matches!(transfer, Some(Transfer::ToMemory { .. })));
+}
+
+#[test]
+fn the_control_value_must_have_the_direction_of_the_channel() {
+    for (start, control) in [(FROM_STICK, CONTROL_VALUE), (TO_STICK, CONTROL_FROM_STICK)] {
+        let mut dma = Bench::new();
+        dma.write(register(0, CONTROL), control | 1).unwrap();
+        let fault = unsupported("the control value", control | 1);
+        let result = dma.write(register(0, CHANNEL_CONFIGURATION), start);
+        assert_eq!(result, Err(fault));
+    }
+}
+
+/// Port A is only for an old stick, and the PSP-1000 uses one interface.
+#[test]
+fn the_other_devices_of_the_memory_stick_are_faults() {
+    for (start, control) in [
+        (0x0100_D001, CONTROL_FROM_STICK),
+        (0x0100_D009, CONTROL_FROM_STICK),
+        (0x0100_C801, CONTROL_VALUE),
+        (0x0100_C901, CONTROL_VALUE),
+    ] {
+        let mut dma = Bench::new();
+        dma.write(register(0, CONTROL), control | 1).unwrap();
+        let fault = unsupported("the configuration of a channel", start);
+        let result = dma.write(register(0, CHANNEL_CONFIGURATION), start);
+        assert_eq!(result, Err(fault), "{start:#x}");
+    }
+}
+
+/// See docs/hardware/dma.md#addresses
+#[test]
+fn the_mark_of_a_user_address_has_no_effect() {
+    const USER: u32 = 1 << 30;
+    let mut dma = Bench::new();
+    dma.start_stick(0, FROM_STICK, 1).unwrap();
+    dma.write(register(0, 4), USER | RAM).unwrap();
+    let transfer = Transfer::ToMemory {
+        source: PORT_B,
+        destination: RAM,
+    };
+    assert_eq!(dma.0.next(MEMORY_STICK, &dma.1), Ok(Some(transfer)));
+
+    dma.start_stick(0, TO_STICK, 1).unwrap();
+    dma.write(register(0, 0), USER | (RAM + 8)).unwrap();
+    let transfer = dma.0.next(MEMORY_STICK, &dma.1).unwrap();
+    assert_eq!(transfer.map(value), Some(2));
 }

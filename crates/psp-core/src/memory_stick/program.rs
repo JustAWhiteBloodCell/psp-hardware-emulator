@@ -105,6 +105,14 @@ impl ProgramUnit {
         }
     }
 
+    /// Port B can move a word.
+    pub(super) fn requests_dma(&self) -> bool {
+        match self.phase {
+            Phase::Idle | Phase::PortA(_) => false,
+            Phase::PortB(_) => true,
+        }
+    }
+
     pub(super) fn has_interrupt(&self) -> bool {
         self.has_interrupt
     }

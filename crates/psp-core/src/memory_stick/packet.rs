@@ -39,6 +39,10 @@ const CODES: [Code; 11] = [
 ];
 
 impl Code {
+    pub(super) fn from_number(number: u32) -> Option<Self> {
+        CODES.into_iter().find(|code| code.number() == number)
+    }
+
     pub(super) fn number(self) -> u32 {
         self as u32
     }
@@ -71,8 +75,7 @@ impl Packet {
     /// The value has the format of the packet register.
     pub(super) fn parse(value: u32) -> Result<Self, Fault> {
         let number = value >> 12;
-        let code = CODES.into_iter().find(|code| code.number() == number);
-        let code = code.ok_or(unsupported("the packet code", number))?;
+        let code = Code::from_number(number).ok_or(unsupported("the packet code", number))?;
         let size = value & SIZE_BITS;
         if size == 0 || value & 0xFFF != size {
             return Err(unsupported("the packet", value));
