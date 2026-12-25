@@ -23,6 +23,7 @@ mod sector_file;
 pub mod series;
 mod session;
 pub mod slot;
+pub mod sound;
 mod states;
 pub mod stick_changes;
 pub mod stick_image;

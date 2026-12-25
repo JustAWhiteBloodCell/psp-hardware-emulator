@@ -2,6 +2,7 @@
 
 use crate::{
     menu::{Item, Status},
+    sound::Speaker,
     window::Window,
 };
 use psp_core::{buttons::Buttons, machine::Machine};
@@ -9,7 +10,7 @@ use sdl3::{EventPump, event::Event};
 use std::{error::Error, ops::ControlFlow};
 
 pub enum Host {
-    Window(Window),
+    Window(Window, Speaker),
     /// SDL catches SIGINT and SIGTERM and changes them into an event, so a run without a
     /// window must also read the events. See docs/design.md#interfaces
     Signals(EventPump),
@@ -25,7 +26,7 @@ pub struct Wishes {
 impl Host {
     pub fn open(has_window: bool) -> Result<Self, Box<dyn Error>> {
         Ok(if has_window {
-            Self::Window(Window::open()?)
+            Self::Window(Window::open()?, Speaker::default())
         } else {
             Self::Signals(sdl3::init()?.event_pump()?)
         })
@@ -38,7 +39,8 @@ impl Host {
         status: Status,
     ) -> Result<Wishes, Box<dyn Error>> {
         match self {
-            Self::Window(window) => {
+            Self::Window(window, speaker) => {
+                speaker.play(&machine.take_sound());
                 window.show_status(status);
                 let flow = window.show(machine.picture()?.as_deref())?;
                 machine.set_stick(window.stick());

@@ -3,6 +3,7 @@ mod memory_stick;
 mod power;
 mod saved_states;
 mod signals;
+mod sound;
 mod temporary;
 
 use psp::syscon_state::SysconState;

@@ -88,7 +88,8 @@ impl Session<'_> {
         if let Some(series) = &self.series {
             println!("{series}");
         }
-        if let Host::Window(window) = &mut self.host {
+        if let Host::Window(window, speaker) = &mut self.host {
+            speaker.show_warning();
             window.hold(machine.picture()?.as_deref())?;
         }
         Ok(())
