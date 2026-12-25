@@ -1,3 +1,9 @@
+//! The controller with no stick. See docs/hardware/memory-stick.md.
+
+use crate::{
+    CONTROL, DEVICE, FIFO, LINE, MOVES_DATA, NO_ANSWER, PACKET, READY, STATUS, read, send_word,
+    unsupported, write,
+};
 use psp_core::{
     device::{Device, Narrow},
     fault::Fault,
@@ -5,36 +11,15 @@ use psp_core::{
     memory_stick::MemoryStick,
 };
 
-const DEVICE: &str = "Memory Stick controller";
-const STATUS: u32 = 0x04;
-const CONTROL: u32 = 0x3C;
+const SETUP: u32 = 0x04;
 const TRANSFER: u32 = 0x00;
-const PACKET: u32 = 0x30;
-const FIFO: u32 = 0x34;
-const RESULT: u32 = 0x38;
 const REQUEST: u32 = 0x40;
-
-/// The controller can start a packet.
-const READY: u32 = 1 << 12 | 1 << 5;
-/// The controller waits for the CPU to move data.
-const MOVES_DATA: u32 = 1 << 14 | 1 << 5;
-const NO_ANSWER: u32 = 1 << 8;
-const LINE: u64 = 1 << 7;
-
-fn read(controller: &mut MemoryStick, offset: u32) -> Option<Result<u32, Fault>> {
-    controller.read_narrow(offset, Narrow::Bits16)
-}
-
-fn write(controller: &mut MemoryStick, offset: u32, value: u32) -> Option<Result<(), Fault>> {
-    let mut memory = Memory::new([0; 0x1000]);
-    controller.write_narrow(offset, Narrow::Bits16, value, &mut memory)
-}
 
 /// See docs/hardware/memory-stick.md#start
 #[test]
 fn each_reset_is_complete_immediately() {
     let mut controller = MemoryStick::default();
-    for (offset, reset) in [(CONTROL, 0x8000), (STATUS, 0x0001)] {
+    for (offset, reset) in [(CONTROL, 0x8000), (SETUP, 0x0001)] {
         assert_eq!(write(&mut controller, offset, reset), Some(Ok(())));
         assert_eq!(read(&mut controller, offset), Some(Ok(0)));
     }
@@ -43,7 +28,7 @@ fn each_reset_is_complete_immediately() {
 #[test]
 fn the_registers_keep_the_values_of_the_start() {
     let mut controller = MemoryStick::default();
-    for (offset, value) in [(CONTROL, 0x2007), (STATUS, 0x025C)] {
+    for (offset, value) in [(CONTROL, 0x2007), (SETUP, 0x025C)] {
         assert_eq!(write(&mut controller, offset, value), Some(Ok(())));
         assert_eq!(read(&mut controller, offset), Some(Ok(value)));
     }
@@ -52,7 +37,7 @@ fn the_registers_keep_the_values_of_the_start() {
 #[test]
 fn a_reset_removes_the_old_value_of_its_register() {
     let mut controller = MemoryStick::default();
-    for (offset, value, reset) in [(CONTROL, 0x2007, 0x8000), (STATUS, 0x025C, 0x0001)] {
+    for (offset, value, reset) in [(CONTROL, 0x2007, 0x8000), (SETUP, 0x025C, 0x0001)] {
         write(&mut controller, offset, value);
         write(&mut controller, offset, value | reset);
         assert_eq!(read(&mut controller, offset), Some(Ok(0)));
@@ -64,7 +49,7 @@ fn a_reset_removes_the_old_value_of_its_register() {
 fn a_program_can_stop_the_transfers_when_there_are_none() {
     let mut controller = MemoryStick::default();
     assert_eq!(read(&mut controller, TRANSFER), Some(Ok(0)));
-    assert_eq!(read(&mut controller, RESULT), Some(Ok(READY)));
+    assert_eq!(read(&mut controller, STATUS), Some(Ok(READY)));
     let mut memory = Memory::new([0; 0x1000]);
     assert_eq!(controller.write(REQUEST, 0, &mut memory), Ok(()));
 }
@@ -80,7 +65,7 @@ fn a_program_cannot_start_a_transfer() {
     };
     let result = controller.write(REQUEST, 0x0001_0002, &mut memory);
     assert_eq!(result, Err(fault));
-    for offset in [TRANSFER, RESULT] {
+    for offset in [TRANSFER, STATUS] {
         let fault = Fault::Register {
             device: DEVICE,
             offset,
@@ -92,7 +77,7 @@ fn a_program_cannot_start_a_transfer() {
 #[test]
 fn an_unknown_bit_is_a_fault() {
     let mut controller = MemoryStick::default();
-    for (offset, value) in [(CONTROL, 0x4000), (STATUS, 0x1000)] {
+    for (offset, value) in [(CONTROL, 0x4000), (SETUP, 0x1000)] {
         let fault = Fault::Unsupported {
             device: DEVICE,
             what: "the register bits",
@@ -129,24 +114,12 @@ fn an_access_with_a_different_width_is_a_fault() {
     assert!(controller.write(CONTROL, 0, &mut memory).is_err());
 }
 
-fn send_word(controller: &mut MemoryStick, value: u32) -> Result<(), Fault> {
-    controller.write(FIFO, value, &mut Memory::new([0; 0x1000]))
-}
-
-fn unsupported(what: &'static str, value: u32) -> Fault {
-    Fault::Unsupported {
-        device: DEVICE,
-        what,
-        value,
-    }
-}
-
 /// See docs/hardware/memory-stick.md#packets
 #[test]
 fn a_read_packet_without_a_stick_gets_no_answer() {
     let mut controller = MemoryStick::default();
     assert_eq!(write(&mut controller, PACKET, 0x4004), Some(Ok(())));
-    assert_eq!(read(&mut controller, RESULT), Some(Ok(READY | NO_ANSWER)));
+    assert_eq!(read(&mut controller, STATUS), Some(Ok(READY | NO_ANSWER)));
 }
 
 #[test]
@@ -155,11 +128,11 @@ fn a_write_packet_without_a_stick_gets_no_answer_after_its_data() {
         let mut controller = MemoryStick::default();
         assert_eq!(write(&mut controller, PACKET, packet), Some(Ok(())));
         for word in 0..words {
-            let status = read(&mut controller, RESULT);
+            let status = read(&mut controller, STATUS);
             assert_eq!(status, Some(Ok(MOVES_DATA)), "{packet:#x}, word {word}");
             assert_eq!(send_word(&mut controller, word), Ok(()));
         }
-        let status = read(&mut controller, RESULT);
+        let status = read(&mut controller, STATUS);
         assert_eq!(status, Some(Ok(READY | NO_ANSWER)), "{packet:#x}");
     }
 }
@@ -169,7 +142,7 @@ fn a_new_packet_removes_the_error_of_the_last_one() {
     let mut controller = MemoryStick::default();
     write(&mut controller, PACKET, 0x4004);
     write(&mut controller, PACKET, 0x8004);
-    assert_eq!(read(&mut controller, RESULT), Some(Ok(MOVES_DATA)));
+    assert_eq!(read(&mut controller, STATUS), Some(Ok(MOVES_DATA)));
 }
 
 #[test]
@@ -204,7 +177,7 @@ fn a_reset_ends_the_packet_and_its_interrupt() {
     write(&mut controller, PACKET, 0x8004);
     write(&mut controller, CONTROL, 0x8000);
     write(&mut controller, CONTROL, 0x2007);
-    assert_eq!(read(&mut controller, RESULT), Some(Ok(READY)));
+    assert_eq!(read(&mut controller, STATUS), Some(Ok(READY)));
     assert_eq!(controller.interrupts(), 0);
 }
 
@@ -219,7 +192,7 @@ fn an_unknown_packet_is_a_fault() {
         let fault = unsupported("the packet", value);
         assert_eq!(write(&mut controller, PACKET, value), Some(Err(fault)));
     }
-    assert_eq!(read(&mut controller, RESULT), Some(Ok(READY)));
+    assert_eq!(read(&mut controller, STATUS), Some(Ok(READY)));
 }
 
 #[test]
