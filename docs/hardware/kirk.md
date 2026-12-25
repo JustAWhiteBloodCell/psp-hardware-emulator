@@ -94,7 +94,7 @@ The handler does not write to `0x1DE00024`. Thus the write to `0x1DE00028` must 
 
 Our `guess` for the two registers is:
 
-- A 1 in `0x1DE00020` permits the interrupt for that status bit. A read gives the mask, because iplsdk combines the value with the status. [8]
+- A 1 in `0x1DE00020` permits the interrupt for that status bit. A read gives the mask, because iplsdk combines the value with the status. [8] The IPL of 6.61 does the same, in part 2 at `0x040051D0`. No source gives the value of a read.
 - A 1 in `0x1DE00024` removes that bit from the mask.
 
 To verify this, write different masks on a console, and read the two registers after each write.

@@ -120,6 +120,7 @@ impl Device for Kirk {
             ERROR => Ok(0),
             // A command ends immediately. See docs/hardware/kirk.md#emulation
             START => Ok(0),
+            INTERRUPT_ENABLE => Ok(self.enabled),
             COMMAND => Ok(self.command),
             RESULT => Ok(self.result),
             STATUS => Ok(self.status),

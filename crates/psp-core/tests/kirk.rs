@@ -463,6 +463,16 @@ fn the_start_register_is_0_before_and_after_a_command() {
     assert_eq!(bench.kirk.read(START), Ok(0));
 }
 
+/// The IPL of 6.61 reads this register. See docs/hardware/kirk.md#emulation
+#[test]
+fn the_driver_can_read_the_enabled_interrupts() {
+    let mut bench = Bench::new(&signed_block());
+    assert_eq!(bench.kirk.read(INTERRUPT_ENABLE), Ok(0));
+    bench.write(INTERRUPT_ENABLE, 3).unwrap();
+    bench.write(INTERRUPT_DISABLE, 1).unwrap();
+    assert_eq!(bench.kirk.read(INTERRUPT_ENABLE), Ok(2));
+}
+
 #[test]
 fn unknown_operations_are_faults() {
     let unsupported = |what, value| {
