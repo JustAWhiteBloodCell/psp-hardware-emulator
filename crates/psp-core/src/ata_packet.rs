@@ -22,7 +22,9 @@ pub const DISC_CHECK: Packet = [0xF1, 1, 0x10, 0, 0, 0, 0, 8, 0, 0, 0, 0];
 /// The driver of 2.50 sends this one.
 pub const NEWER_DISC_CHECK: Packet = [0xF1, 0, 0x10, 0, 0, 0, 0, 8, 0, 0, 0, 0];
 pub const AFTER_CHECK: Packet = [0xF7, 0, 0x40, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-pub const MODE_SENSE: Packet = [0x5A, 8, 0x1A, 0, 0, 0, 0, 0, MODE_SIZE as u8, 0, 0, 0];
+pub const MODE_SENSE: Packet = mode_sense(0x1A, MODE_SIZE);
+/// The page of the cache.
+pub const CACHE_SENSE: Packet = mode_sense(8, 22);
 pub const MODE_SELECT: Packet = [0x55, 0x11, 0, 0, 0, 0, 0, 0, MODE_SIZE as u8, 0, 0, 0];
 /// The length is 8, and the class of the events is the power.
 pub const GET_POWER: Packet = [0x4A, 1, 0, 0, 4, 0, 0, 0, POWER_SIZE as u8, 0, 0, 0];
@@ -150,9 +152,15 @@ pub fn power(is_asleep: bool) -> Vec<u8> {
 }
 
 /// The first two bytes are the number of the bytes after them.
-pub fn mode() -> Vec<u8> {
-    let mut bytes = vec![0; MODE_SIZE];
-    bytes[1] = MODE_SIZE as u8 - 2;
+const fn mode_sense(page: u8, size: usize) -> Packet {
+    [0x5A, 8, page, 0, 0, 0, 0, 0, size as u8, 0, 0, 0]
+}
+
+/// The first two bytes give the number of the bytes after them.
+pub fn mode(packet: &Packet) -> Vec<u8> {
+    let size = packet[8];
+    let mut bytes = vec![0; usize::from(size)];
+    bytes[1] = size - 2;
     bytes
 }
 

@@ -39,8 +39,10 @@ const DISC_CHECK: [u8; 12] = [0xF1, 1, 0x10, 0, 0, 0, 0, 8, 0, 0, 0, 0];
 const NEWER_DISC_CHECK: [u8; 12] = [0xF1, 0, 0x10, 0, 0, 0, 0, 8, 0, 0, 0, 0];
 const AFTER_CHECK: [u8; 12] = [0xF7, 0, 0x40, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 const MODE_SENSE: [u8; 12] = [0x5A, 8, 0x1A, 0, 0, 0, 0, 0, 28, 0, 0, 0];
+/// The driver of 2.50 also reads the settings of the cache.
+const CACHE_SENSE: [u8; 12] = [0x5A, 8, 8, 0, 0, 0, 0, 0, 22, 0, 0, 0];
 const MODE_SELECT: [u8; 12] = [0x55, 0x11, 0, 0, 0, 0, 0, 0, 28, 0, 0, 0];
-const DISC_PACKETS: [[u8; 12]; 9] = [
+const DISC_PACKETS: [[u8; 12]; 10] = [
     READ_STRUCTURE,
     READ_LONG_STRUCTURE,
     DISC_TYPE,
@@ -49,6 +51,7 @@ const DISC_PACKETS: [[u8; 12]; 9] = [
     NEWER_DISC_CHECK,
     AFTER_CHECK,
     MODE_SENSE,
+    CACHE_SENSE,
     MODE_SELECT,
 ];
 
@@ -410,6 +413,15 @@ fn the_driver_can_read_and_write_the_settings() {
     assert_eq!(drive.state(), (0b11, 0x40));
     drive.send(AFTER_CHECK).unwrap();
     assert_eq!(drive.state(), (0b11, 0x40));
+}
+
+#[test]
+fn the_driver_can_read_the_settings_of_the_cache() {
+    let mut drive = Drive::with_disc(1);
+    drive.send(CACHE_SENSE).unwrap();
+    let mut expected = [0; 22];
+    expected[1] = 20;
+    assert_eq!(drive.receive(22), expected);
 }
 
 #[test]

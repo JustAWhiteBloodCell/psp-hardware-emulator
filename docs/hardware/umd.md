@@ -198,10 +198,13 @@ The driver needs the leaf `0x102` of the ID storage. With no ID storage, it send
 | `0xF1` | Unknown | Byte 1: 1, or 0 for 2.50. Byte 2: `0x10`. Byte 7: 8, the number of sectors | Data for command 8 |
 | `0xF7` | Unknown | Byte 2: `0x40` | No error |
 | `0x5A` | MODE SENSE | Byte 1: 8. Byte 2: page `0x1A`. Byte 8: length 28 | 28 bytes |
+| `0x5A` | MODE SENSE, 2.50 | Byte 1: 8. Byte 2: page `0x08`. Byte 8: length 22 | 22 bytes. In byte 10, the driver uses bit 0. In byte 20, it uses bit 5 |
 | `0x55` | MODE SELECT | Byte 1: `0x11`. Byte 8: length 28 | The drive accepts 28 bytes |
 | `0x28` | READ(10) | Bytes 2 to 5: first sector. Bytes 7 and 8: number of sectors. Byte 9: unknown, `0x80` or `0xE0` in the test | Data for command 10 |
 
 The names without "Unknown" are from Linux [2] [5]. The numbers in a packet have the high byte first. For `0xF1` and `0x28`, bit 0 of the features register is 1, which selects DMA.
+
+Page `0x08` has the settings of the cache in Linux. `documented` [5] The use of its bits is `inferred` from `umdman` of 2.50 at `0x880F5128` and `0x880F54B0` in the RAM. Thus the two bits probably switch off the cache and the read of the next sectors, which is a `guess`.
 
 The driver of 2.50 sends the new form of packet `0xF0` after command 8. It uses the sector `0x30000` and the number 1. The first byte of the answer must be `0x08`, `0x47`, `0x48` or `0x50`, or the driver gives the error `0x80211022`. It does not use the second byte. `inferred` from `umdman` of 2.50 at `0x880F8118`, `0x880FC730` and `0x880FD290` in the RAM
 
@@ -343,7 +346,7 @@ The modules are `umd.rs`, `ata.rs` and `ata_drive.rs` in `crates/psp-core/src/`.
 - The drive accepts all packets of the table in [Disc](#disc). The two values of byte 1 in packet `0xF1` have the same result. This is a `guess`: 2.50 always sends 0 (`umdman` at `0x88102070` in the RAM), and then uses command 8 as 1.50 does.
 - With no disc, each packet has the error for "no disc", but INQUIRY and REQUEST SENSE have no error. This is a `guess`. REQUEST SENSE gives the last error, and the next packet or a software reset clears it. This is a `guess`.
 - In the answer to REQUEST SENSE, byte 0 is `0x70`, byte 7 is 10, and all bytes with no function on this page are 0. This is a `guess`.
-- READ STRUCTURE gives one layer, and the last sector from the size of the image. All bytes with no function on this page are 0. Packet `0xF0` gives `0x08`, and the new form gives `0x08` and 0. Only the sector and the number that 2.50 uses are possible. MODE SENSE gives 26 in byte 1, which is the number of the bytes after it, and 0 in all other bytes. These answers are a `guess` and give warnings.
+- READ STRUCTURE gives one layer, and the last sector from the size of the image. All bytes with no function on this page are 0. Packet `0xF0` gives `0x08`, and the new form gives `0x08` and 0. Only the sector and the number that 2.50 uses are possible. MODE SENSE gives the number of the bytes after byte 1 in byte 1, and 0 in all other bytes. Thus the bits of page `0x08` tell that the drive uses its cache. These answers are a `guess` and give warnings.
 - Packet `0x4A` gives event 0 and state 1, and after packet `0x1B` event 1 and state 5. Pin 24 is then 0. A software reset or a sleep of the console ends the sleep of the drive. Each other packet in the sleep is a fault. These results are a `guess`. The change of the pin gives no interrupt, also if the program selected its edges.
 - MODE SELECT and packet `0xF7` have no effect, and give warnings.
 - The answer to INQUIRY is a `guess` and gives a warning: byte 0 is 5, which is the type of an optical drive in Linux [2], and all other bytes are 0. The driver accepts this answer.
