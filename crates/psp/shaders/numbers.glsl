@@ -40,15 +40,20 @@ float with_sign(float size, bool is_negative) {
     return is_negative ? -size : size;
 }
 
-// The product, with 16 bits.
-float multiply(float first, float second) {
+// The product of two numbers with 16 bits. It keeps this number of bits, 24 or less.
+float product(float first, float second, int bits) {
     ivec2 exponents = ivec2(exponent_bits(first), exponent_bits(second));
     if (min(exponents.x, exponents.y) == 0) {
         return 0.0;
     }
-    uint digits = digits_of(first) * digits_of(second) >> 15;
-    float size = shorten(to_number(int(digits), exponents.x + exponents.y - 2 * 127 - 15));
+    uint digits = digits_of(first) * digits_of(second);
+    int lost = findMSB(digits) + 1 - bits;
+    float size = to_number(int(digits >> lost), exponents.x + exponents.y - 2 * (127 + 15) + lost);
     return with_sign(size, (floatBitsToInt(first) ^ floatBitsToInt(second)) < 0);
+}
+
+float multiply(float first, float second) {
+    return product(first, second, 16);
 }
 
 // The smaller number loses the bits below the last bit of the larger one. The sum is exact.

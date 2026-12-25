@@ -22,7 +22,7 @@ layout(set = 3, binding = 0) uniform Settings {
     // In 1/16 of a level.
     int level_bias;
     bool is_textured;
-    // The coordinates are S / W, T / W and Q / W. In through mode, they are texels.
+    // S and T are 1 at the end of the texture. In through mode, they are texels, and Q is 1.
     bool has_perspective;
     bool mixes_levels;
     int last_level;
@@ -38,18 +38,18 @@ const int BLEND = 2;
 const int REPLACE = 3;
 const int MODULATE = 0;
 
-// In 1/16 texel. This conversion goes toward 0.
+// In 1/16 texel. The coordinates are S / Q, T / Q and Q. This conversion goes toward 0.
 ivec2 to_position(vec3 coordinates, int level) {
+    // The sizes are powers of 2, so the calculations are exact.
     vec2 size = vec2(levels[level].size);
     if (!has_perspective) {
-        // The sizes are powers of 2, so the division is exact.
-        return ivec2(coordinates.xy / vec2(levels[0].size) * size * 16.0);
+        size /= vec2(levels[0].size);
     }
     // The GE does not divide by a Q of 0 or less. The center of a texel has no part of other texels.
     if (coordinates.z <= 0.0) {
         return levels[level].size * 16 - 8;
     }
-    return ivec2(coordinates.xy / coordinates.z * size * 16.0);
+    return ivec2(coordinates.xy * size * 16.0);
 }
 
 ivec4 read_texel(ivec2 position, int level) {
@@ -90,18 +90,18 @@ int logarithm(float number) {
     return (floatBitsToInt(abs(number)) >> 19) - 127 * 16;
 }
 
-// The largest change of S / W or T / W from one pixel to the next one, in texels. The small part keeps
-// a power of 2, because the GPU does not calculate the difference exactly.
-float largest_change(vec2 coordinates) {
-    vec2 change = max(abs(dFdx(coordinates)), abs(dFdy(coordinates)));
+// The largest change of S or T from one pixel to the next one, in texels. A pixel has 16 steps.
+float largest_change(Plane plane, ivec3 last_bits) {
+    ivec2 steps = max(abs(plane.along_x), abs(plane.along_y)).xy;
+    vec2 change = ldexp(vec2(steps), last_bits.xy + 4 - FRACTION_BITS);
     change *= has_perspective ? vec2(levels[0].size) : vec2(1.0);
-    return max(change.x, change.y) * (1.0 + 1.0 / 4096.0);
+    return max(change.x, change.y);
 }
 
 // The level in 1/16. It is more than 0 when the texture is larger than its picture.
-int find_level(vec3 coordinates) {
-    int change = logarithm(largest_change(coordinates.xy));
-    int distance = logarithm(coordinates.z);
+int find_level(float largest_change, float q) {
+    int change = logarithm(largest_change);
+    int distance = logarithm(q);
     switch (level_mode) {
         case AUTOMATIC_LEVEL:
             return change - distance + level_bias;
@@ -112,8 +112,9 @@ int find_level(vec3 coordinates) {
     }
 }
 
-ivec4 read_texture(vec3 coordinates) {
-    int level = find_level(coordinates);
+ivec4 read_texture(Plane plane, ivec3 last_bits) {
+    vec3 coordinates = divide_by_q(value_at(plane, pixel_center()).xyz, last_bits);
+    int level = find_level(largest_change(plane, last_bits), coordinates.z);
     bool linear = level > 0 ? is_linear.x : is_linear.y;
     level = clamp(level, 0, last_level * 16);
     if (!mixes_levels) {
@@ -154,11 +155,11 @@ int mix_alpha(int alpha, int texel) {
     return effect == REPLACE ? texel : (alpha + 1) * texel / 256;
 }
 
-ivec4 apply_texture(ivec4 color, vec3 coordinates) {
+ivec4 apply_texture(ivec4 color, Plane coordinates, ivec3 last_bits) {
     if (!is_textured) {
         return color;
     }
-    ivec4 texel = read_texture(coordinates);
+    ivec4 texel = read_texture(coordinates, last_bits);
     ivec4 mixed = ivec4(mix_colors(color.rgb, texel), mix_alpha(color.a, texel.a));
     return clamp(mixed, 0, 255);
 }

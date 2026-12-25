@@ -39,7 +39,7 @@ pub fn to_screen(vertex: &ClipVertex, state: &State) -> Option<ScreenVertex> {
     Some(ScreenVertex {
         position: [to_sixteenths(x) - offset_x, to_sixteenths(y) - offset_y],
         depth: depth.floor(),
-        inverse_w: 1.0 / vertex.position[3],
+        inverse_w: reciprocal(vertex.position[3]),
     })
 }
 

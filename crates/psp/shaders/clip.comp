@@ -5,6 +5,7 @@
 
 #include "geometry.glsl"
 #include "numbers.glsl"
+#include "ends.glsl"
 
 layout(std430, set = 0, binding = 0) readonly buffer Corners {
     uint corners[];
@@ -12,7 +13,7 @@ layout(std430, set = 0, binding = 0) readonly buffer Corners {
 layout(std430, set = 0, binding = 1) readonly buffer Vertices {
     ClipVertex vertices[];
 };
-// The vertex shader reads the position, the colors, the texture coordinates, the fog and the line of each
+// The vertex shader reads the position, the colors, the texture coordinates, the fog and the ends of each
 // corner.
 layout(std430, set = 1, binding = 0) writeonly buffer Results {
     float results[];
@@ -41,7 +42,7 @@ const uint LINE = 2;
 const uint RECTANGLE = 3;
 const uint HALF_RECTANGLE = 4;
 
-const uint RESULT_SIZE = 18;
+const uint RESULT_SIZE = 19;
 // One step of the screen coordinates.
 const float STEP = 1.0 / 16.0;
 // The distance from a line to the sides of its triangles. See renderer/lines.rs
@@ -181,8 +182,9 @@ struct Corner {
     vec4 color;
     vec3 texture_position;
     vec4 effects;
-    // The two ends of the line. They are equal if the shape is not a line.
-    vec4 line;
+    // The two ends of a line or a rectangle, and what they are. See ends.glsl
+    vec4 ends;
+    float ends_kind;
 };
 
 // Without smooth shading, the last vertex of the shape gives the colors.
@@ -190,9 +192,14 @@ Corner corner_of(ClipVertex vertex, ClipVertex last) {
     ClipVertex source = is_smooth ? vertex : last;
     vec3 screen;
     to_screen(vertex.position, screen);
+    float inverse_w = reciprocal(vertex.position.w);
+    vec3 texture_position;
+    for (int i = 0; i < 3; i++) {
+        texture_position[i] = multiply(vertex.texture_position[i], inverse_w);
+    }
     return Corner(
-        screen, source.color / 255.0, vertex.texture_position.xyz / vertex.position.w,
-        vec4(source.second_color, floor(vertex.fog)) / 255.0, vec4(0.0)
+        screen, source.color / 255.0, texture_position,
+        vec4(source.second_color, floor(vertex.fog)) / 255.0, vec4(0.0), NO_ENDS
     );
 }
 
@@ -202,7 +209,7 @@ void write_corner(uint index, Corner corner) {
         corner.color.r, corner.color.g, corner.color.b, corner.color.a,
         corner.texture_position.x, corner.texture_position.y, corner.texture_position.z,
         corner.effects.r, corner.effects.g, corner.effects.b, corner.effects.a,
-        corner.line.x, corner.line.y, corner.line.z, corner.line.w
+        corner.ends.x, corner.ends.y, corner.ends.z, corner.ends.w, corner.ends_kind
     );
     for (uint i = 0; i < RESULT_SIZE; i++) {
         results[index * RESULT_SIZE + i] = values[i];
@@ -217,7 +224,7 @@ void write_triangle(uint result, Corner first_corner, Corner second_corner, Corn
 
 // A triangle that does not exist has no area, so it has no pixels.
 void write_nothing(uint result) {
-    Corner nothing = Corner(vec3(0.0), vec4(0.0), vec3(0.0), vec4(0.0), vec4(0.0));
+    Corner nothing = Corner(vec3(0.0), vec4(0.0), vec3(0.0), vec4(0.0), vec4(0.0), NO_ENDS);
     write_triangle(result, nothing, nothing, nothing);
 }
 
@@ -259,16 +266,13 @@ void write_point(uint result, ClipVertex vertex) {
     ));
 }
 
-// The part is 0 at the start and 1 at the end. The values continue outside the line. The vertex shader
-// needs the colors and the fog of the ends.
+// The part is 0 at the start and 1 at the end. The vertex shader needs all other values of the ends.
 Corner line_corner(Corner start, Corner end, float part, vec2 side) {
-    precise Corner corner;
-    corner.screen = start.screen + (end.screen - start.screen) * part + vec3(side, 0.0);
-    corner.color = part < 0.5 ? start.color : end.color;
-    corner.texture_position =
-        start.texture_position + (end.texture_position - start.texture_position) * part;
-    corner.effects = part < 0.5 ? start.effects : end.effects;
-    corner.line = vec4(start.screen.xy, end.screen.xy);
+    Corner corner = part < 0.5 ? start : end;
+    precise vec3 screen = start.screen + (end.screen - start.screen) * part + vec3(side, 0.0);
+    corner.screen = screen;
+    corner.ends = vec4(start.screen.xy, end.screen.xy);
+    corner.ends_kind = LINE_ENDS;
     return corner;
 }
 
@@ -305,19 +309,19 @@ vec2 with_smaller_side(vec2 range) {
     return range.x <= range.y ? vec2(range.x - STEP, range.y) : vec2(range.x, range.y - STEP);
 }
 
-// The second vertex gives the color and the depth. If the texture is turned, S changes with Y.
-Corner rectangle_corner(Corner start, Corner end, vec2 place, float fog) {
-    vec2 size = end.screen.xy - start.screen.xy;
-    vec2 part = mix(
-        (place - start.screen.xy) / size, vec2(0.0), equal(size, vec2(0.0))
-    );
-    bool is_turned = (size.x > 0.0) != (size.y > 0.0);
-    vec3 parts = is_turned ? part.yxx : part.xyx;
-    vec3 change = end.texture_position - start.texture_position;
-    return Corner(
-        vec3(place, end.screen.z), end.color, start.texture_position + change * parts,
-        vec4(end.effects.rgb, fog), vec4(0.0)
-    );
+// The second vertex gives the color and the depth. The vertex shader needs the texture coordinates of
+// the first vertex at the first corner of each triangle, and those of the second one at the last corner.
+void write_rectangle_corners(uint result, Corner start, Corner end, vec2 columns, vec2 rows, float fog) {
+    Corner corners[4];
+    for (int i = 0; i < 4; i++) {
+        corners[i] = end;
+        corners[i].screen.xy = vec2(columns[i % 2], rows[i / 2]);
+        corners[i].effects.a = fog;
+        corners[i].texture_position = i < 2 ? start.texture_position : end.texture_position;
+        corners[i].ends = vec4(start.screen.xy, end.screen.xy);
+        corners[i].ends_kind = RECTANGLE_ENDS;
+    }
+    write_quad(result, corners);
 }
 
 void write_rectangle(uint result, ClipVertex first_vertex, ClipVertex second_vertex, bool is_second) {
@@ -337,12 +341,7 @@ void write_rectangle(uint result, ClipVertex first_vertex, ClipVertex second_ver
         columns = is_second ? vec2(middle, columns.y) : vec2(columns.x, middle);
         fog = is_second ? start.effects.a : end.effects.a;
     }
-    write_quad(result, Corner[](
-        rectangle_corner(start, end, vec2(columns.x, rows.x), fog),
-        rectangle_corner(start, end, vec2(columns.y, rows.x), fog),
-        rectangle_corner(start, end, vec2(columns.x, rows.y), fog),
-        rectangle_corner(start, end, vec2(columns.y, rows.y), fog)
-    ));
+    write_rectangle_corners(result, start, end, columns, rows, fog);
 }
 
 void main() {

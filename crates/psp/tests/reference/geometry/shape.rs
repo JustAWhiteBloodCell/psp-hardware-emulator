@@ -1,7 +1,8 @@
 //! Shapes in screen coordinates. See docs/hardware/graphics-engine.md#shapes
 
 use super::{
-    ClipVertex, clip, clip_line, is_point_visible, is_rectangle_visible, to_screen, vector::mix,
+    ClipVertex, clip, clip_line, is_point_visible, is_rectangle_visible, number::multiply,
+    to_screen, vector::mix,
 };
 use psp_core::graphics_engine::state::State;
 
@@ -26,7 +27,9 @@ fn flat(vertex: &ClipVertex, state: &State) -> Flat {
     let [x, y] = screen.position;
     Flat {
         position: [x, y, screen.depth],
-        texture: vertex.texture.map(|value| value * screen.inverse_w),
+        texture: vertex
+            .texture
+            .map(|value| multiply(value, screen.inverse_w)),
         color: vertex.color,
         second_color: vertex.second_color,
         fog: vertex.fog,

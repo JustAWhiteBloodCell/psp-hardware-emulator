@@ -49,20 +49,47 @@ Divisor divisor(uint size) {
     return Divisor(reciprocal, exponent + RECIPROCAL_BITS);
 }
 
-// The change for 1/16 pixel. It goes to the next smaller number, also below 0.
-int divide(int change, Divisor divisor) {
-    if (change == 0) {
+// A number with 64 bits and a sign.
+struct Long {
+    int high;
+    uint low;
+};
+
+Long subtract(Long first, Long second) {
+    uint borrow;
+    uint low = usubBorrow(first.low, second.low, borrow);
+    return Long(first.high - second.high - int(borrow), low);
+}
+
+// first.x * second.y - first.y * second.x
+Long cross_product(ivec2 first, ivec2 second) {
+    Long products[2];
+    imulExtended(first.x, second.y, products[0].high, products[0].low);
+    imulExtended(first.y, second.x, products[1].high, products[1].low);
+    return subtract(products[0], products[1]);
+}
+
+// The change for 1/16 pixel. It goes to the next smaller number, also below 0. The change is from a
+// triangle with sides of 16 bits and values of 15 bits and a sign, so its size has 32 bits or less.
+int divide(Long change, Divisor divisor) {
+    if (change.high == 0 && change.low == 0) {
         return 0;
     }
+    bool is_negative = change.high < 0;
+    uint size = is_negative ? 0u - change.low : change.low;
     uint high, low;
-    umulExtended(uint(abs(change)), divisor.reciprocal, high, low);
-    if (change < 0) {
+    umulExtended(size, divisor.reciprocal, high, low);
+    if (is_negative) {
         high -= uint(low == 0);
         low--;
     }
     int shift = divisor.shift - FRACTION_BITS;
     int result = int(shift < 32 ? low >> shift | high << (32 - shift) : high >> (shift - 32));
-    return change < 0 ? ~result : result;
+    return is_negative ? ~result : result;
+}
+
+int divide(int change, Divisor divisor) {
+    return divide(Long(change >> 31, uint(change)), divisor);
 }
 
 ivec4 divide(ivec4 changes, Divisor divisor) {
@@ -73,16 +100,13 @@ ivec4 divide(ivec4 changes, Divisor divisor) {
     return result;
 }
 
-// The product has 33 bits: the sign and the size.
-uint cross_product(ivec2 first, ivec2 second, out bool is_negative) {
-    int high[2];
-    int low[2];
-    imulExtended(first.x, second.y, high[0], low[0]);
-    imulExtended(first.y, second.x, high[1], low[1]);
-    uint borrow;
-    uint difference = usubBorrow(uint(low[0]), uint(low[1]), borrow);
-    is_negative = high[0] - high[1] - int(borrow) < 0;
-    return is_negative ? 0u - difference : difference;
+// Each row is a value, with its changes along two sides and the parts of these sides on one axis.
+ivec4 divide(ivec4 first, ivec4 second, ivec2 sides, Divisor divisor) {
+    ivec4 result;
+    for (int i = 0; i < 4; i++) {
+        result[i] = divide(cross_product(ivec2(first[i], second[i]), sides), divisor);
+    }
+    return result;
 }
 
 bool is_above(ivec2 first, ivec2 second) {
@@ -105,9 +129,8 @@ int start_corner(ivec2 places[3]) {
     }
     int middle = 3 - top - bottom;
     bool has_flat_side = places[top].y == places[middle].y || places[middle].y == places[bottom].y;
-    bool is_negative;
-    cross_product(places[bottom] - places[top], places[middle] - places[top], is_negative);
-    return has_flat_side || is_negative ? left : right;
+    Long side = cross_product(places[bottom] - places[top], places[middle] - places[top]);
+    return has_flat_side || side.high < 0 ? left : right;
 }
 
 // For a triangle that is too large for the integers. This is not the calculation of the GE.
@@ -137,20 +160,20 @@ Plane triangle_plane(ivec2 places[3], ivec4 values[3]) {
     }
     ivec2 first = places[1] - places[0];
     ivec2 second = places[2] - places[0];
-    bool is_negative;
-    uint area = cross_product(first, second, is_negative);
-    if (area == 0) {
+    Long area = cross_product(first, second);
+    if (area.high == 0 && area.low == 0) {
         return plane_through(values[0], places[0], no_change, no_change);
     }
-    int direction = is_negative ? -1 : 1;
+    int direction = area.high < 0 ? -1 : 1;
     ivec4 first_change = (values[1] - values[0]) * direction;
     ivec4 second_change = (values[2] - values[0]) * direction;
-    Divisor divisor = divisor(area);
+    // The size of the area has 32 bits.
+    Divisor divisor = divisor(area.high < 0 ? 0u - area.low : area.low);
     int start = start_corner(places);
     return plane_through(
         values[start], places[start],
-        divide(first_change * second.y - second_change * first.y, divisor),
-        divide(second_change * first.x - first_change * second.x, divisor)
+        divide(first_change, second_change, ivec2(first.y, second.y), divisor),
+        divide(second_change, first_change, ivec2(second.x, first.x), divisor)
     );
 }
 

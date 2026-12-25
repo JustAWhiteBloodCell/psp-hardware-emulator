@@ -6,6 +6,8 @@ ivec4 to_integers(vec4 color) {
     return ivec4(round(color * 255.0));
 }
 
+#include "numbers.glsl"
+#include "coordinates.glsl"
 #include "rules.glsl"
 #include "place.glsl"
 #include "plane.glsl"
@@ -14,11 +16,14 @@ ivec4 to_integers(vec4 color) {
 #include "pixel_tests.glsl"
 #include "blending.glsl"
 
-layout(location = 0) in vec3 in_texture;
+// The exponents of the last bits of S, T and Q.
+layout(location = 0) flat in ivec3 in_last_bits;
 // The three parts of a plane.
 layout(location = 2) flat in ivec4 in_color[3];
 // The second color and the fog.
 layout(location = 5) flat in ivec4 in_effects[3];
+// S, T and Q.
+layout(location = 8) flat in ivec4 in_coordinates[3];
 
 layout(location = 0) out vec4 out_color;
 
@@ -49,10 +54,13 @@ ivec3 add_fog(ivec3 color, int level) {
     return has_fog ? (color * level + fog_color * (255 - level) + 255) / 256 : color;
 }
 
+Plane to_plane(ivec4 parts[3]) {
+    return Plane(parts[0], parts[1], parts[2]);
+}
+
 // A pixel at the end of a line can be outside the limits.
 ivec4 smooth_color(ivec4 parts[3]) {
-    Plane plane = Plane(parts[0], parts[1], parts[2]);
-    return clamp(value_at(plane, pixel_center()), 0, 255);
+    return clamp(value_at(to_plane(parts), pixel_center()), 0, 255);
 }
 
 bool is_in_depth_range() {
@@ -62,16 +70,15 @@ bool is_in_depth_range() {
 }
 
 void main() {
-    ivec4 color = smooth_color(in_color);
     Line line = find_line();
-    if (has_smooth_lines && line.size != 0) {
-        color.a = smooth_alpha(line);
-    }
-    color = apply_texture(color, in_texture);
-    // The texture uses the adjacent pixels, so this must be after it.
     if (!is_in_line(line) || !is_in_depth_range()) {
         discard;
     }
+    ivec4 color = smooth_color(in_color);
+    if (has_smooth_lines && line.size != 0) {
+        color.a = smooth_alpha(line);
+    }
+    color = apply_texture(color, to_plane(in_coordinates), in_last_bits);
     ivec4 effects = smooth_color(in_effects);
     color.rgb = add_fog(add_second_color(color.rgb, effects.rgb), effects.a);
     if (!passes_alpha_test(color.a) || !passes_color_test(color.rgb)) {

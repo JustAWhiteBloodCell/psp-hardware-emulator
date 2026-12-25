@@ -15,18 +15,33 @@ pub struct Corner {
     pub texture: [f32; 2],
     /// The second color and the fog. 255 is no fog.
     pub effects: [f32; 4],
-    /// The two ends of the line. They are equal if the shape is not a line.
-    pub line: [[f32; 2]; 2],
+    pub ends: Ends,
+}
+
+/// The shader `ends.glsl` has the numbers of these kinds. Each end is X and Y of a vertex.
+#[derive(Clone, Copy)]
+pub enum Ends {
+    None,
+    Line([[f32; 2]; 2]),
+    /// Two opposite corners.
+    Rectangle([[f32; 2]; 2]),
+}
+
+impl Ends {
+    /// The two ends and the kind.
+    fn numbers(self) -> ([[f32; 2]; 2], f32) {
+        match self {
+            Self::None => ([[0.0; 2]; 2], 0.0),
+            Self::Line(ends) => (ends, 1.0),
+            Self::Rectangle(ends) => (ends, 2.0),
+        }
+    }
 }
 
 impl Corner {
-    /// The part is 0 at this corner and 1 at the other one.
-    pub fn mix(&self, end: &Self, part: f32) -> Self {
-        Self {
-            position: mix(self.position, end.position, part),
-            texture: mix(self.texture, end.texture, part),
-            ..*self
-        }
+    pub fn place(&self) -> [f32; 2] {
+        let [x, y, _] = self.position;
+        [x, y]
     }
 
     /// For flat shading. The fog still changes from corner to corner.
@@ -48,17 +63,13 @@ impl From<Vertex> for Corner {
             color: vertex.color.map(f32::from),
             texture: vertex.texture,
             effects: [red, green, blue, vertex.effects.fog].map(f32::from),
-            line: [[0.0; 2]; 2],
+            ends: Ends::None,
         }
     }
 }
 
-fn mix<const N: usize>(start: [f32; N], end: [f32; N], part: f32) -> [f32; N] {
-    std::array::from_fn(|at| start[at] + (end[at] - start[at]) * part)
-}
-
 /// In bytes. The shader `clip.comp` writes vertices with the same size, and `shape.vert` reads them.
-pub const VERTEX_SIZE: u32 = 18 * 4;
+pub const VERTEX_SIZE: u32 = 19 * 4;
 
 /// The number of triangles for each shape of the primitive.
 pub fn size(primitive: Primitive) -> usize {
@@ -128,24 +139,25 @@ pub fn fan<T: Copy>(vertices: &[T]) -> Vec<[T; 3]> {
         .collect()
 }
 
-/// The second corner gives the color of all pixels.
-///
-/// If a line from the first to the second corner goes up on the screen, the texture is turned. Then
-/// U changes with Y, and V changes with X.
+/// The second corner gives the color of all pixels. The vertex shader calculates the texture
+/// coordinates from those of the two vertices. The first corner of each triangle has those of the first
+/// vertex, and the last corner has those of the second one.
 fn rectangle(corners: &[Vertex; 2]) -> [Triangle; 2] {
     let [first, second] = corners.map(Corner::from);
-    let is_after = |axis: usize| first.position[axis] < second.position[axis];
-    let is_turned = is_after(0) != is_after(1);
-    let corner = |x: Corner, y: Corner| {
-        let (u, v) = if is_turned { (y, x) } else { (x, y) };
-        Corner {
-            position: [x.position[0], y.position[1], second.position[2]],
-            texture: [u.texture[0], v.texture[1]],
-            ..second
-        }
+    let ends = Ends::Rectangle([first.place(), second.place()]);
+    let corner = |x: Corner, y: Corner| Corner {
+        position: [x.position[0], y.position[1], second.position[2]],
+        // Y selects the two corners with the values of this vertex.
+        texture: y.texture,
+        ends,
+        ..second
     };
-    let (top, bottom) = (corner(second, first), corner(first, second));
-    [[corner(first, first), top, bottom], [bottom, top, second]]
+    lines::quad([
+        corner(first, first),
+        corner(second, first),
+        corner(first, second),
+        corner(second, second),
+    ])
 }
 
 /// The data for the vertex shader.
@@ -157,10 +169,10 @@ pub fn bytes<'a>(triangles: impl Iterator<Item = &'a Triangle>) -> Vec<u8> {
             let [red, green, blue, alpha] = corner.color.map(|part| part / 255.0);
             let [u, v] = corner.texture;
             let [red_2, green_2, blue_2, fog] = corner.effects.map(|part| part / 255.0);
-            let [[x0, y0], [x1, y1]] = corner.line;
+            let ([[x0, y0], [x1, y1]], kind) = corner.ends.numbers();
             [
                 x, y, depth, red, green, blue, alpha, u, v, 1.0, red_2, green_2, blue_2, fog, x0,
-                y0, x1, y1,
+                y0, x1, y1, kind,
             ]
         })
         .flat_map(f32::to_ne_bytes)

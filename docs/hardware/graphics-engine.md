@@ -415,7 +415,7 @@ Between the vertices, the values change in these ways: `documented` [5]
 | Value | Change |
 |---|---|
 | Color, second color, fog, depth | Linear on the screen, without perspective |
-| S, T and Q of the texture | With 1/W, so they have the correct perspective. Then the GE divides S and T by Q. This is also correct for a Q that is not 1 |
+| S, T and Q of the texture | With 1/W, so they have the correct perspective. Then the GE divides S and T by Q. This is also correct for a Q that is not 1. See [Texture coordinates of a pixel](#texture-coordinates-of-a-pixel) |
 
 #### Precision of the matrices
 
@@ -566,7 +566,7 @@ These facts are `documented` [5]. We examined only through mode.
 - A rectangle has the color and the depth of its second corner, also with smooth shading.
 - With fog, the half of a rectangle with the first corner has the fog of the second corner. The other half has the fog of the first corner. Source [5] did not examine the exact middle.
 - In a rectangle with a transformation, S / W changes with X, T / W changes with Y, and 1 / W changes with X. Thus the picture is not a usual perspective if the two corners have a different W. If the texture is turned, S / W changes with Y, and T / W changes with X. `documented` [31]
-- For a rectangle with the texture matrix, we use the same rule, and Q / W changes with X. This is a `guess`. Source [5] does not use W there.
+- For a rectangle with the texture matrix, the rule is the same, and Q / W changes with X. `documented` [56], in the picture `prims`, with a W of 1. Source [5] does not use W there.
 - Culling order 0 does not draw the triangles that are clockwise on the screen. Order 1 does not draw the other ones. [6] agrees with this.
 - All triangles of a strip or a fan have the direction of the first one.
 - Culling has no effect on points, lines, rectangles and in clear mode.
@@ -617,6 +617,31 @@ Step 2 is `inferred` from three pictures of a console, [48] and [51], and from t
 
 For a triangle with a side of 4096 pixels or more, we use the floating-point numbers of the host. We do not know what the GE does.
 
+### Texture coordinates of a pixel
+
+`documented` [5]. The GE calculates S, T and Q of a pixel with integers, as for the [smooth colors](#smooth-colors). This is for triangles, lines, points and rectangles.
+
+1. At each vertex, the GE multiplies S, T and Q with 1 / W from the table of the [division by W](#division-by-w). In through mode, S and T do not change, and Q is 1.
+2. The three numbers of S become integers with the same last bit. The largest one has 15 bits, and the others lose their smaller bits. T and Q have their own last bits.
+3. The value of a pixel comes from steps 1 to 4 of the [smooth colors](#smooth-colors), without the limits 0 and 255.
+4. S and T of the pixel are the results × (1 / Q), and 1 / Q comes from the same table. The product keeps 24 bits.
+
+A rectangle has the integers of three of its corners. They are the corners at the top left, the top right and the bottom left. If the rectangle goes from the bottom left to the top right, they are the ones at the bottom left, the top right and the bottom right. [Shapes](#shapes) tells which vertex gives each number.
+
+We compared these steps with the pictures and the texels of a console, [56]. Each number is the quantity of different pixels, and for `negq` the quantity of different texels.
+
+| Method | `normals` | `source` | `prims` | `negq` |
+|---|---|---|---|---|
+| Numbers of the host | 302 | 28 | 332 | 13 |
+| These steps | 0 | 0 | 0 | 0 |
+| These steps, with 14 bits in step 2 | 354 | 0 | 0 | 12 |
+| These steps, with 16 bits in step 2 | 246 | 0 | 0 | 7 |
+| These steps, with an exact 1 / Q | 58 | 28 | 327 | 0 |
+
+- The areas in these pictures are powers of 2, so 1 / area is exact. For other areas, the numbers are not complete, as for the smooth colors.
+- The pictures do not show the 24 bits of step 4: 20 to 25 bits give the same pixels. They also do not show the start corner of step 3.
+- Four jobs of [52] are equal only with these steps: three with scaled rectangles (`exp96`), and one with a strip of two triangles (`exp167`).
+
 ### Points
 
 `documented` [5]. A point is one pixel. It has the location without the fraction of X and Y.
@@ -637,7 +662,7 @@ The sources give two rules for the pixels of a line. We use the diamond rule, in
 The values of a pixel come from its center:
 
 - The color, the depth and the texture coordinates change along the longer axis. The center can be before the start of the line or after its end. Then the values continue outside those of the vertices, up to their limits. `documented` [41], [42] and [43]
-- The color has the steps of [Smooth colors](#smooth-colors). For the depth and the texture coordinates, we use the numbers of the host. That the texture coordinates of through mode change in this way is a `guess`.
+- The color has the steps of [Smooth colors](#smooth-colors). The [texture coordinates](#texture-coordinates-of-a-pixel) have almost the same steps. For the depth, we use the numbers of the host. That the texture coordinates of through mode change in this way is a `guess`.
 - A line without smooth shading has the color of its last vertex. `documented` [5]
 - A line without a length has no pixels.
 
@@ -694,7 +719,7 @@ A texture can have 8 levels. Usually, each level is a smaller copy of the one be
 | 2, slope | log2(slope) - log2(Q) + 16 + bias. `documented` [34] |
 | 3 | The same as mode 1 |
 
-- The change is for one pixel to the right or one pixel down, in texels of level 0. The GE uses the largest of the four changes of S and T, before the division by Q. In through mode, Q is 1.
+- The change is for one pixel to the right or one pixel down, in texels of level 0. It comes from the integers of the [texture coordinates](#texture-coordinates-of-a-pixel). The GE uses the largest of the four changes of S and T, before the division by Q. In through mode, Q is 1.
 - The logarithm has 4 bits after the point. Between two powers of 2, it is linear.
 - Bit 2 of command `0xC6` lets the GE use the smaller levels. Without it, the GE uses only level 0.
 - With bit 1, the GE mixes two levels. The 4 low bits are the part of the smaller level, and the result has no fraction. Without bit 1, the GE uses the nearest level, and 1.5 becomes 2.
@@ -1018,3 +1043,4 @@ That programs do not do this is a `guess`. Firmware 1.50 gives the same pictures
 53. pspautotests, the program and the picture [`continue`](https://github.com/hrydgard/pspautotests/blob/master/tests/gpu/primitives/continue.cpp)
 54. pspautotests, the program and the picture [`immediate`](https://github.com/hrydgard/pspautotests/blob/master/tests/gpu/primitives/immediate.cpp)
 55. pspautotests, the program and the values [`fog`](https://github.com/hrydgard/pspautotests/blob/master/tests/gpu/commands/fog.cpp)
+56. pspautotests, the programs, pictures and texels of the [texture matrix](https://github.com/hrydgard/pspautotests/tree/master/tests/gpu/texmtx)

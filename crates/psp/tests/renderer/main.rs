@@ -27,6 +27,7 @@ mod surfaces;
 mod switches;
 mod target;
 mod texture;
+mod texture_coordinates;
 mod texture_levels;
 mod texture_matrix;
 mod textured_shapes;

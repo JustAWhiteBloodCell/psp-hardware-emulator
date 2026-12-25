@@ -1,7 +1,7 @@
 //! Changes lines and points into triangles.
 //! See docs/hardware/graphics-engine.md#lines and #points
 
-use super::shapes::{Corner, Triangle};
+use super::shapes::{Corner, Ends, Triangle};
 use psp_core::graphics_engine::renderer::Vertex;
 
 /// The triangles are larger than the line. Then they contain all its pixels, and the shader
@@ -10,7 +10,7 @@ const MARGIN: f32 = 1.0 / 16.0;
 /// The distance from the line to a side of its triangles, and from its ends.
 const REACH: f32 = 0.5 + MARGIN;
 
-/// The values continue after the ends of the line. A line without a length has no pixels.
+/// A line without a length has no pixels.
 pub fn line(ends: &[Vertex; 2], is_smooth: bool) -> Option<[Triangle; 2]> {
     let [mut start, end] = ends.map(Corner::from);
     if !is_smooth {
@@ -26,16 +26,21 @@ pub fn line(ends: &[Vertex; 2], is_smooth: bool) -> Option<[Triangle; 2]> {
         return None;
     }
     let part = REACH / size[long].abs();
-    let line = [start.position, end.position].map(|[x, y, _]| [x, y]);
+    let ends = Ends::Line([start.place(), end.place()]);
     let corner = |part: f32, side: f32| {
-        let mut corner = start.mix(&end, part);
-        // The vertex shader needs the colors of the ends.
-        let nearest = if part < 0.5 { &start } else { &end };
-        corner.color = nearest.color;
-        corner.effects = nearest.effects;
-        corner.position[short] += side;
-        corner.line = line;
-        corner
+        let mix = |axis: usize| {
+            let from = start.position[axis];
+            from + (end.position[axis] - from) * part
+        };
+        let mut position = [0, 1, 2].map(mix);
+        position[short] += side;
+        // The vertex shader needs all other values of the ends.
+        let nearest = if part < 0.5 { start } else { end };
+        Corner {
+            position,
+            ends,
+            ..nearest
+        }
     };
     Some(quad([
         corner(-part, -REACH),
@@ -62,6 +67,6 @@ pub fn point(vertex: &Vertex) -> [Triangle; 2] {
 }
 
 /// The two triangles have the second and the third corner in common.
-fn quad([first, second, third, last]: [Corner; 4]) -> [Triangle; 2] {
+pub fn quad([first, second, third, last]: [Corner; 4]) -> [Triangle; 2] {
     [[first, second, third], [second, third, last]]
 }
