@@ -46,6 +46,7 @@ impl Machine {
         let chip = Syscon {
             version: 0x1234_5678,
             build_time: *b"200102030405",
+            pommel_version: 0x9ABC_DEF0,
             scratchpad: std::array::from_fn(|index| index as u8),
             parameter: [0; 8],
         };
@@ -133,6 +134,12 @@ fn unsupported(what: &'static str, value: u32) -> Fault {
 fn syscon_gives_its_version_with_the_low_byte_first() {
     let expected = answer(&[0x78, 0x56, 0x34, 0x12]);
     assert_eq!(Machine::new().exchange(&[0x01, 2]), expected);
+}
+
+#[test]
+fn syscon_gives_the_version_of_the_power_chip() {
+    let expected = answer(&[0xF0, 0xDE, 0xBC, 0x9A]);
+    assert_eq!(Machine::new().exchange(&[0x40, 2]), expected);
 }
 
 #[test]

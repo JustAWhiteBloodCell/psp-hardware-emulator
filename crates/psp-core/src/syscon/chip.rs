@@ -31,6 +31,7 @@ const SET_STICK_POLLING: u8 = 0x33;
 const SET_REMOTE_POWER: u8 = 0x34;
 const SWITCH_OFF: u8 = 0x35;
 const SLEEP: u8 = 0x36;
+const GET_POMMEL_VERSION: u8 = 0x40;
 const SET_VOLTAGE: u8 = 0x42;
 const SET_POWER: u8 = 0x45;
 const GET_POWER_STATUS: u8 = 0x46;
@@ -150,6 +151,8 @@ pub struct Syscon {
     pub version: u32,
     /// The year, month, day, hour and minute as digits.
     pub build_time: [u8; 12],
+    /// The chip that controls the power supply.
+    pub pommel_version: u32,
     /// Memory that keeps its contents while the console is off.
     pub scratchpad: [u8; 32],
     /// The settings of the battery. The firmware reads them again before a sleep.
@@ -162,6 +165,7 @@ impl Syscon {
         let Self {
             version: _,
             build_time: _,
+            pommel_version: _,
             scratchpad,
             parameter,
         } = self;
@@ -196,6 +200,7 @@ impl Syscon {
             }
             (GET_START_REASON, []) => Ok(connections.start_reason.to_le_bytes().to_vec()),
             (GET_START_REQUEST, []) => Ok(vec![NO_START_REQUEST]),
+            (GET_POMMEL_VERSION, []) => Ok(self.pommel_version.to_le_bytes().to_vec()),
             (GET_BUILD_TIME, []) => Ok(self.build_time.to_vec()),
             (GET_TEMPERATURE, []) => Ok(NO_TEMPERATURE.to_le_bytes().to_vec()),
             (GET_CLOCK, []) => Ok(connections.clock.half_seconds().to_le_bytes().to_vec()),
@@ -253,6 +258,7 @@ impl Syscon {
                 | GET_BATTERY_CAPACITY
                 | GET_FULL_CAPACITY
                 | GET_BUILD_TIME
+                | GET_POMMEL_VERSION
                 | WRITE_SCRATCHPAD
                 | READ_SCRATCHPAD
                 | SET_PARAMETER
@@ -366,9 +372,10 @@ fn unsupported(what: &'static str, value: u32) -> Fault {
 impl Value for Syscon {
     fn transfer(&mut self, section: &mut Section<'_>) -> Result<(), StateError> {
         let Self {
-            // The model of the console gives these two.
+            // The model of the console gives these three.
             version: _,
             build_time: _,
+            pommel_version: _,
             scratchpad,
             parameter,
         } = self;

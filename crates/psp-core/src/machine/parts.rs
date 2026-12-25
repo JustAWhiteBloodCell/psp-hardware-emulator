@@ -51,6 +51,7 @@ const GPIO_INPUTS: u32 = 0;
 const SYSCON: Syscon = Syscon {
     version: 0x0001_0600,
     build_time: *b"200409230625",
+    pommel_version: 0x0000_0103,
     scratchpad: [0; 32],
     parameter: [0; 8],
 };

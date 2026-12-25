@@ -125,6 +125,7 @@ These are the commands that the 1.50 IPL, the 1.50 kernel and the 1.50 VSH send.
 | `0x34` | Set the power of the headphone remote | No data |
 | `0x35` | Switch the console off | See [Power-off](#power-off). The command has no data, and the driver does not read the answer |
 | `0x36` | Start the sleep | See [Sleep](#sleep). The driver does not read the answer |
+| `0x40` | Read the version of Pommel, the chip that controls the power supply | 4 bytes. The IPL of 6.61 needs them |
 | `0x42` | Set a voltage | No data. The command has a selection byte and a value of 16 bits |
 | `0x45` | Set the power of parts of the console | No data. See [Power of the parts](#power-of-the-parts) |
 | `0x46` | Read the power status | 4 bytes. In the PSP-1000, the bits show which parts have power |
@@ -269,7 +270,7 @@ The modules are in `crates/psp-core/src/syscon/`.
 - The battery parameter has no effect, because there is no battery. Syscon keeps it for command `0x26`. Before the first `0x25`, it is 0, which is a `guess`. The two forms with the parameter number are faults.
 - The watchdog has no effect. The device examines the data byte and does not start a timer. Thus a CPU that does not operate gets no reset.
 - The voltage command has no effect, and the device does not examine its value.
-- The version and the build time come from the machine, because they are different between models. It uses `0x00010600` and `200409230625`. iplsdk gives these values for the board TA-079 v1. `documented` [6] We do not know the board of our console.
+- The version, the build time and the Pommel version come from the machine, because they are different between models. It uses `0x00010600`, `200409230625` and `0x00000103`. iplsdk gives these values for the board TA-079 v1. `documented` [6] We do not know the board of our console.
 - The port status never shows a busy port, and the timeout does not occur.
 
 These conditions are faults, so that we see them: an unknown command, an unknown bit in the data of a switch, a reset of the CPU, an access after the end of the scratchpad, an incorrect length or checksum, a request while the port is off, a write to a full queue, and a read of an empty queue. A real syscon gives an error code for some of them.

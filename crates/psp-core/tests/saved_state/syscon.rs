@@ -38,6 +38,7 @@ impl Board {
         let chip = Syscon {
             version: 1,
             build_time: *b"200102030405",
+            pommel_version: 0x9ABC_DEF0,
             scratchpad: [0; 32],
             parameter: [0; 8],
         };
