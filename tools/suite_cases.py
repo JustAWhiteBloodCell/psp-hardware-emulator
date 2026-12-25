@@ -96,6 +96,10 @@ FIRST_FRAMES = 1500
 MENU_PRESSES = (("left", 1510), ("left", 1540), ("left", 1570), ("left", 1600),
                 ("down", 1650), ("down", 1680), ("cross", 1710))
 MENU_FRAMES = 1800
+# The first press starts a sleep, and the second one ends it. The drive sleeps only before the
+# second sleep. See docs/hardware/umd.md#sleep-of-the-drive
+SLEEP_PRESSES = (("power", 1510), ("power", 1590), ("left", 1690),
+                 ("power", 1750), ("power", 1830), ("right", 1920))
 # This is not the end of a frame, because a state must be correct after each step.
 MIDDLE_STEP = 1640 * STEPS_PER_FRAME + 12_345
 END, MIDDLE = "end.state", "middle.state"
@@ -130,6 +134,10 @@ def menu(run, folder):
             "--save-state", folder / MIDDLE, MIDDLE_STEP, *save_end(folder, MENU_FRAMES)]
 
 
+def sleep(run, folder):
+    return ["--load-state", run.file("first-start", END)]
+
+
 def saved_state(run, folder):
     return ["--load-state", run.file("menu", MIDDLE), *save_end(folder, MENU_FRAMES)]
 
@@ -155,6 +163,15 @@ CASES = (
         pictures={1620: "menu, Settings", 1800: "System Settings"},
         presses=MENU_PRESSES,
         options=menu,
+        needs="first-start",
+    ),
+    Case(
+        name="sleep",
+        last_frame=1980,
+        pictures={1680: "menu, Game, after a sleep", 1740: "menu, Video",
+                  1920: "menu, Video, after a second sleep", 1980: "menu, Game"},
+        presses=SLEEP_PRESSES,
+        options=sleep,
         needs="first-start",
     ),
     Case(

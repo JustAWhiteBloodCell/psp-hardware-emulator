@@ -86,6 +86,7 @@ The suite makes the NAND image from the updater each time, so it also tests our 
 |---|---|
 | `first-start` | Starts with no settings. It presses the buttons for the repair and for the first questions, until the menu shows |
 | `menu` | Continues from the end of `first-start`. It goes to Settings and opens System Settings |
+| `sleep` | Continues from the end of `first-start`. The console sleeps and wakes up two times. After each wake-up, the menu shows the same item as before and accepts a button |
 | `second-start` | Starts again with the kept NAND changes and syscon state. The menu shows with no message |
 | `saved-state` | Continues from a state in the middle of `menu`. The state at the end must be equal to that of `menu`, byte for byte |
 | `disc` | Starts with an invented region table and an [invented disc](formats/invented-disc.md). The menu shows the title |
