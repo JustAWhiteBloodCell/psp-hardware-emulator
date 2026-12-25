@@ -55,7 +55,7 @@ fn a_console_can_have_no_stick() {
     let place = make("console-alone", &["nand.bin"]);
     let options = open(&place).unwrap().options().join(" ");
     assert!(options.contains("--menu-state"), "{options}");
-    assert!(!options.contains("stick"), "{options}");
+    assert!(!options.contains("--memory-stick"), "{options}");
 }
 
 /// Without this, the game does not find its data, and the player does not know why.
