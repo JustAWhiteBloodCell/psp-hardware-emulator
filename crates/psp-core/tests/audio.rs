@@ -98,7 +98,7 @@ fn a_change_of_the_converted_rate_is_complete_immediately() {
     assert_eq!(audio.read(RATE_CONVERSION), Ok(4));
 }
 
-/// The driver of 2.50 writes 5 for a sound that has the rate of output 0.
+/// For a sound with the rate of output 0, the driver of 1.50 writes 1, and that of 2.50 writes 5.
 #[test]
 fn the_rate_conversion_has_three_settings() {
     let mut audio = Bench::new();
@@ -437,6 +437,7 @@ fn output_1_uses_words_at_its_own_rate() {
         (4, Some(1), 27_750),
         (4, Some(0x10), 10_069),
         (4, Some(0x100), 4_625),
+        (1, None, 5_035),
         (5, None, 5_035),
     ] {
         let mut audio = Bench::new();
@@ -491,13 +492,15 @@ fn a_full_queue_of_output_1_accepts_no_word() {
     assert_eq!(audio.write(CONVERTED_QUEUE, 0), Err(fault));
 }
 
-/// The setting 1 has no rate for output 1, and the setting 4 needs a code.
+/// The driver writes a setting before each start, and the setting 4 needs a code.
 #[test]
 fn output_1_needs_a_rate() {
-    for conversion in [1, 4] {
+    for conversion in [0, 4] {
         let mut audio = Bench::new();
         audio.write(0x38, 0x80).unwrap();
-        audio.write(RATE_CONVERSION, conversion).unwrap();
+        if conversion != 0 {
+            audio.write(RATE_CONVERSION, conversion).unwrap();
+        }
         let fault = unsupported("a start of output 1 with the rate conversion", conversion);
         assert_eq!(audio.write(RUN, 2), Err(fault));
         assert_eq!(audio.read(ACTIVE), Ok(0));
@@ -505,11 +508,10 @@ fn output_1_needs_a_rate() {
     let mut audio = Bench::new();
     start_converted(&mut audio, 5, None);
     // The setting 4 has no code here.
-    for conversion in [1, 4] {
-        let fault = unsupported("a rate conversion while output 1 is on", conversion);
-        assert_eq!(audio.write(RATE_CONVERSION, conversion), Err(fault));
-        assert_eq!(audio.read(RATE_CONVERSION), Ok(5));
-    }
+    let fault = unsupported("a rate conversion while output 1 is on", 4);
+    assert_eq!(audio.write(RATE_CONVERSION, 4), Err(fault));
+    assert_eq!(audio.read(RATE_CONVERSION), Ok(5));
+    assert_eq!(audio.write(RATE_CONVERSION, 1), Ok(()));
     audio.write(CONVERTED_RATE, 1).unwrap();
     assert_eq!(audio.write(RATE_CONVERSION, 4), Ok(()));
 }

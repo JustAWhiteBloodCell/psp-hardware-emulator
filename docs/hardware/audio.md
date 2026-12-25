@@ -33,7 +33,7 @@ These registers have one bit for each channel:
 | `0x1E000028` | Queue state | R | Bit 4 for output 0, and bit 5 for output 1. 1 shows that the queue has space |
 | `0x1E00002C` | Queue reset | W | A 1 removes all samples of the channel |
 | `0x1E000038`, `0x1E00003C` | Sample rate | W | `0x80` for 44100 Hz, and `0x100` for 48000 Hz |
-| `0x1E000040` | Rate conversion | R/W | 4 turns the conversion on. 5 is for output 1 [without a conversion](#output-1). The driver writes 1 at its start. Bit 1 is 1 during a change |
+| `0x1E000040` | Rate conversion | R/W | 4 turns the conversion on. 1 and 5 are for output 1 [without a conversion](#output-1). The driver writes 1 at its start. Bit 1 is 1 during a change |
 | `0x1E000044` | Converted rate | W | A [code](#codes-of-the-converted-rate) for the sample rate of output 1 |
 | `0x1E000050` | Volume | R/W | The [volume of output 1](#output-1). Bit 16 is 1 during a change |
 | `0x1E000060` | Queue of output 0 | W | |
@@ -95,7 +95,7 @@ If the DMA has no more data, the interrupt becomes active. The driver then turns
 
 This output can play a sound with a different sample rate. The driver of 2.50 plays the WAV files of the menu with it. `inferred` from `audio.prx` 2.50, if a line has no other label.
 
-- **Rate.** If the sound has the rate of output 0, the driver writes 5 to Rate conversion. If not, it writes 4, and then a code to Converted rate. It waits until bit 1 of Rate conversion is 0. Bit 0 thus probably turns the conversion off, and bit 2 probably turns output 1 on. The two bits are a `guess`.
+- **Rate.** If the sound has the rate of output 0, the driver writes 5 to Rate conversion. The driver of 1.50 writes 1 here. `inferred` from `audio.prx` 1.50 at `0x1D40` in the module. If the rate is different, the two drivers write 4, and then a code to Converted rate. They wait until bit 1 of Rate conversion is 0. Bit 0 thus probably turns the conversion off. This is a `guess`, and we do not know the function of bit 2.
 - **Start.** The driver uses the same function as for output 0. It writes the 24 zeros to `0x1E000070`, and the DMA has the device number 6.
 - **Volume.** The driver writes the volume of the program divided by 32. For programs, `0x8000` is the volume that does not change the sound, thus `0x400` in the register. At its start, the driver writes `0x8000` to the register and keeps `0x400` as the last value. It does not write an equal value again. Thus `0x8000` must have the effect of `0x400`. The largest volume of a program gives `0x7FFF`, which makes the sound 32 times larger.
 
@@ -103,7 +103,7 @@ This output can play a sound with a different sample rate. The driver of 2.50 pl
 
 The module is `crates/psp-core/src/audio.rs`. The two outputs use their samples at the correct time, and the program `psp` can [play them](#sound-for-the-host).
 
-- Output 0 removes 44,100 or 48,000 words from its queue each second. Output 1 has the rate of its code with the setting 4, and the rate of output 0 with the setting 5. A start of output 1 with no rate is a fault, and also a setting that gives no rate while it is on. This is `inferred`: the driver writes 4 or 5 when a program reserves output 1.
+- Output 0 removes 44,100 or 48,000 words from its queue each second. Output 1 has the rate of its code with the setting 4, and the rate of output 0 with the settings 1 and 5. A start of output 1 with no rate is a fault, and also a setting that gives no rate while it is on. This is `inferred`: the driver writes 1, 4 or 5 when a program reserves output 1.
 - The rate of output 0 comes from `0x1E000038`. We do not know which output uses `0x1E00003C`, so this is a `guess`. A start with no rate is a fault.
 - The queue of each output holds 24 words. This is the minimum that the driver needs, and the real size is unknown. A word for a full queue is a fault.
 - If an output needs a word and its queue is empty, its bit of Interrupt state becomes 1. The output continues.

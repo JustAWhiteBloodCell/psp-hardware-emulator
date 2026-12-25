@@ -44,9 +44,9 @@ const RATE_48000: u32 = 0x100;
 const CONVERTED_RATES: [u32; 9] = [
     8_000, 11_025, 12_000, 16_000, 22_050, 24_000, 32_000, 44_100, 48_000,
 ];
-const NO_RATE: u32 = 1;
 const CONVERTED: u32 = 4;
-const RATE_OF_OUTPUT_0: u32 = 5;
+/// Output 1 then has the rate of output 0. See docs/hardware/audio.md#output-1
+const WITHOUT_CONVERSION: [u32; 2] = [1, 5];
 
 /// Output 0 has this line at the DMA controller, and output 1 has the next one.
 const FIRST_REQUEST: usize = 5;
@@ -138,8 +138,9 @@ impl Audio {
                 let bit = self.register(CONVERTED_RATE).trailing_zeros();
                 CONVERTED_RATES.get(bit as usize).copied()
             }
-            RATE_OF_OUTPUT_0 => Some(self.output_0_rate()),
-            _ => None,
+            _ => WITHOUT_CONVERSION
+                .contains(&conversion)
+                .then(|| self.output_0_rate()),
         }
     }
 
@@ -344,7 +345,7 @@ fn accepts(offset: u32, value: u32) -> Result<bool, Fault> {
         UNKNOWN_14 => Ok(value == UNKNOWN_14_VALUE),
         UNKNOWN_18 => Ok(value == 0),
         RATE_1 | RATE_2 => Ok(matches!(value, RATE_44100 | RATE_48000)),
-        RATE_CONVERSION => Ok(matches!(value, NO_RATE | CONVERTED | RATE_OF_OUTPUT_0)),
+        RATE_CONVERSION => Ok(value == CONVERTED || WITHOUT_CONVERSION.contains(&value)),
         CONVERTED_RATE => Ok(value.is_power_of_two() && value <= RATE_48000),
         VOLUME => Ok(value <= 0x8000),
         _ => Err(unknown_register(offset)),
