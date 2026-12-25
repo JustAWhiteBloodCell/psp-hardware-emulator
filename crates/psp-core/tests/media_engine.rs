@@ -152,6 +152,19 @@ fn the_engine_runs_only_with_a_clock_and_without_a_reset() {
     assert_eq!(chip.pc_after_a_step(), VirtAddr(0xBFC0_0004));
 }
 
+/// The option is of the run, and the warnings are for its end.
+#[test]
+fn a_reset_does_not_change_the_option_of_the_video_unit() {
+    let mut chip = Chip::new();
+    chip.engine.cpu.video_unit.keep_busy();
+    assert_eq!(chip.engine.cpu.video_unit.read(0x200), Ok(0));
+    chip.bus.write32(CLOCK, CLOCK_ON).unwrap();
+    chip.bus.write32(RESET, IN_RESET).unwrap();
+    chip.step();
+    assert_eq!(chip.engine.warnings().len(), 1);
+    assert_eq!(chip.engine.cpu.video_unit.read(0x200), Ok(0));
+}
+
 #[test]
 fn an_interrupt_of_the_main_cpu_gets_to_the_private_controller() {
     let mut chip = Chip::new();

@@ -71,6 +71,8 @@ pub(super) struct Kept {
     pub syscon: Rc<RefCell<syscon::Port>>,
     pub umd_drive: Rc<RefCell<AtaDrive>>,
     pub memory_stick: Rc<RefCell<MemoryStick>>,
+    /// An option of the user.
+    pub has_busy_video_unit: bool,
 }
 
 impl Kept {
@@ -93,6 +95,7 @@ impl Kept {
             syscon,
             umd_drive: shared(AtaDrive::default()),
             memory_stick,
+            has_busy_video_unit: false,
         }
     }
 
@@ -106,6 +109,7 @@ impl Kept {
             syscon,
             umd_drive,
             memory_stick,
+            has_busy_video_unit: _,
         } = self;
         nand.lose_power()?;
         kirk.borrow_mut().reset();
@@ -147,6 +151,9 @@ impl Machine {
         };
         machine.attach_devices();
         machine.connect_media();
+        if machine.kept.has_busy_video_unit {
+            machine.media_engine.cpu.video_unit.keep_busy();
+        }
         machine
     }
 

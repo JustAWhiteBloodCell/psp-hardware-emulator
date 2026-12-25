@@ -364,6 +364,39 @@ fn boot_accepts_each_certificate_only_with_the_option() {
     }
 }
 
+/// The Media Engine writes to video register 0x112.
+const DECODE_PICTURE: [u32; 11] = [
+    0x4008_B000, // mfc0 t0, the number of the CPU
+    0x1500_0006, // bnez t0, the code of the Media Engine
+    0,
+    0x3C08_BC10, // lui t0, 0xBC10
+    0x2409_0001, // li t1, 1
+    0xAD09_0050, // sw t1, 0x50(t0), the clock of the Media Engine
+    0x1000_FFFF, // b .
+    0,
+    0xB0E2_0112, // mtvme v0, 0x112
+    0x1000_FFFF, // b .
+    0,
+];
+
+#[test]
+fn boot_continues_with_a_video_unit_that_is_never_ready() {
+    for (name, options, succeeds, text) in [
+        ("no-video", &[][..], false, "unknown video unit register"),
+        (
+            "busy-video",
+            &["--video-never-ready"],
+            true,
+            "warning: video unit: is never ready, so it ignored register 0x112",
+        ),
+    ] {
+        let output = boot_with(name, &DECODE_PICTURE, "30", options);
+        let errors = String::from_utf8(output.stderr).unwrap();
+        assert_eq!(output.status.success(), succeeds, "{errors}");
+        assert!(errors.contains(text), "{errors}");
+    }
+}
+
 /// Writes the empty page buffer to page 0, but the first word is 0x59.
 const WRITE_NAND: [u32; 9] = [
     0x3C08_BD10, // lui t0, 0xBD10

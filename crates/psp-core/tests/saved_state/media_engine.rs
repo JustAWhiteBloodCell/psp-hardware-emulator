@@ -110,6 +110,15 @@ fn the_dma_of_the_vme_continues_after_each_step() {
 }
 
 #[test]
+fn the_warnings_of_the_video_unit_stay() {
+    let mut chip = Chip::new();
+    chip.engine.cpu.video_unit.keep_busy();
+    chip.engine.cpu.video_unit.write(0x112, 5).unwrap();
+    assert_eq!(chip.engine.warnings().len(), 1);
+    assert_eq!(chip.reload().engine.warnings(), chip.engine.warnings());
+}
+
+#[test]
 fn the_cpu_continues() {
     let mut chip = Chip::new();
     for _ in 0..5 {

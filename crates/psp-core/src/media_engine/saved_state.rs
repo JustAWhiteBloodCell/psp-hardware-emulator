@@ -11,6 +11,10 @@ const RESET: SectionId = SectionId {
     name: "reset",
     version: 1,
 };
+const VIDEO_UNIT: SectionId = SectionId {
+    name: "video unit",
+    version: 1,
+};
 
 impl MediaEngine {
     /// The machine gives a scope to the file, because the names are the same as for the main CPU.
@@ -29,6 +33,7 @@ impl MediaEngine {
         } = self;
         file.section(RESET, |section| section.value(is_in_reset))?;
         file.section(CPU, |section| cpu.state(section))?;
+        file.section(VIDEO_UNIT, |section| cpu.video_unit.state(section))?;
         private.state(file)
     }
 }

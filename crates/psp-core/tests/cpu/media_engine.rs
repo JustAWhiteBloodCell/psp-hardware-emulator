@@ -78,11 +78,59 @@ fn an_unknown_video_register_stops_the_media_engine() {
     for (word, fault) in [
         (TO_VIDEO, value),
         (TO_VIDEO | 0x400, register(0x400)),
+        (TO_VIDEO | 0x112, register(0x112)),
+        (FROM_VIDEO | 0x200, register(0x200)),
         (FROM_VIDEO, register(0)),
         (FROM_VIDEO | 2, register(2)),
     ] {
         let mut machine = machine(&[word]);
         machine.cpu.set_register(2, 2);
+        let stop = machine.cpu.step(&mut machine.bus).unwrap_err();
+        assert_eq!(stop.cause, StopCause::Fault(fault), "{word:#x}");
+    }
+}
+
+/// The firmware 1.50 writes only these registers if the unit is never ready.
+const PICTURE_REGISTERS: [u32; 6] = [0x111, 0x112, 0x200, 0x201, 0x202, 0x203];
+
+#[test]
+fn a_video_unit_that_is_never_ready_accepts_a_picture_and_warns() {
+    let mut words = PICTURE_REGISTERS.map(|number| TO_VIDEO | number).to_vec();
+    words.extend([FROM_VIDEO | 0x200; 2]);
+    let mut machine = machine(&words);
+    machine.cpu.video_unit.keep_busy();
+    machine.cpu.set_register(2, 0xFFFF_FFFF);
+    for _ in &words {
+        machine.cpu.step(&mut machine.bus).unwrap();
+    }
+    assert_eq!(machine.cpu.register(2), 0, "bit 0 shows if it is ready");
+    let warnings: Vec<_> = machine
+        .cpu
+        .video_unit
+        .warnings()
+        .iter()
+        .map(|warning| (warning.value, warning.count))
+        .collect();
+    let mut expected = PICTURE_REGISTERS.map(|number| (number, 1)).to_vec();
+    expected.push((0x200, 2));
+    assert_eq!(warnings, expected);
+}
+
+#[test]
+fn a_video_unit_that_is_never_ready_has_no_other_registers() {
+    let register = |offset| Fault::Register {
+        device: "video unit",
+        offset,
+    };
+    for (word, fault) in [
+        (TO_VIDEO | 0x110, register(0x110)),
+        (TO_VIDEO | 0x204, register(0x204)),
+        (FROM_VIDEO, register(0)),
+        (FROM_VIDEO | 0x112, register(0x112)),
+        (FROM_VIDEO | 0x201, register(0x201)),
+    ] {
+        let mut machine = machine(&[word]);
+        machine.cpu.video_unit.keep_busy();
         let stop = machine.cpu.step(&mut machine.bus).unwrap_err();
         assert_eq!(stop.cause, StopCause::Fault(fault), "{word:#x}");
     }

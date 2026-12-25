@@ -135,9 +135,11 @@ impl MediaEngine {
         self.system_registers.borrow().media_engine_state()
     }
 
-    /// The warnings of the private devices.
+    /// The warnings of the devices that the main CPU cannot see.
     pub fn warnings(&self) -> Vec<Warning> {
-        self.private.warnings()
+        let mut warnings = self.private.warnings();
+        warnings.extend_from_slice(self.cpu.video_unit.warnings());
+        warnings
     }
 
     /// The memory that has this address for the Media Engine.
@@ -165,7 +167,10 @@ impl MediaEngine {
     /// The CPU is then as after power-on. See docs/hardware/media-engine.md#emulation
     fn reset(&mut self) {
         if !self.is_in_reset {
-            self.cpu = Cpu::new(Processor::MediaEngine);
+            let mut new = Cpu::new(Processor::MediaEngine);
+            // It has the option and the warnings of the run.
+            std::mem::swap(&mut new.video_unit, &mut self.cpu.video_unit);
+            self.cpu = new;
             self.is_in_reset = true;
         }
     }

@@ -19,6 +19,8 @@ impl Cpu {
             cop0,
             fpu,
             vfpu,
+            // The Media Engine saves it.
+            video_unit: _,
         } = self;
         section.value(registers)?;
         section.value(pc)?;

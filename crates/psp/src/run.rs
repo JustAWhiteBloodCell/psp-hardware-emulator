@@ -46,6 +46,7 @@ pub struct Request<'a> {
     disc: disc_options::Options<'a>,
     has_window: bool,
     accepts_each_certificate: bool,
+    has_busy_video_unit: bool,
     stalls: Stalls,
 }
 
@@ -66,6 +67,7 @@ impl<'a> Request<'a> {
             disc: disc_options::Options::default(),
             has_window: false,
             accepts_each_certificate: false,
+            has_busy_video_unit: false,
             stalls: Stalls::default(),
         };
         let mut options = options.iter();
@@ -139,6 +141,7 @@ impl<'a> Request<'a> {
                 self.disc.add_region_code(code)?;
             }
             "--refuse-disc" => self.disc.refuses = true,
+            "--video-never-ready" => self.has_busy_video_unit = true,
             "--accept-certificates" => self.accepts_each_certificate = true,
             "--window" => self.has_window = true,
             "--fast-stalls" => self.stalls = Stalls::Fast,
@@ -163,6 +166,9 @@ impl<'a> Request<'a> {
             .continue_last_run(self.files[1], &mut machine)?;
         if self.disc.refuses {
             machine.refuse_discs();
+        }
+        if self.has_busy_video_unit {
+            machine.keep_video_unit_busy();
         }
         let mut disc_slot = self.disc.slot()?;
         // The state is from the end of a frame, before the slots started the next one.

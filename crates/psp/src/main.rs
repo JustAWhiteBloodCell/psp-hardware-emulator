@@ -15,7 +15,7 @@ const USAGE: &str = "usage: psp [OPTION]
          [--disc-region CODE]... [--remove-disc FIRST LAST]...
          [--memory-stick FILE] [--memory-stick-changes FILE]
          [--remove-memory-stick FIRST LAST]...
-         [--accept-certificates]
+         [--accept-certificates] [--video-never-ready]
          [--fast-stalls] [--save-state FILE STEP]... [--load-state FILE]
                   start the machine and stop it after STEPS. --picture writes
                   the last picture of the firmware to a PPM file. --pictures writes one PPM file
@@ -41,6 +41,8 @@ const USAGE: &str = "usage: psp [OPTION]
                   FIRST to the frame LAST. With FIRST 1, the run starts
                   without it.
                   --accept-certificates accepts each certificate of the console.
+                  --video-never-ready lets the firmware continue without its
+                  videos. No console does this.
                   --fast-stalls can be faster, but a program that reads the
                   pixels of a list too early sees old pixels.
                   --save-state writes the state after STEP to FILE, and the

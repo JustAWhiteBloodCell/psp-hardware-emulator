@@ -49,6 +49,16 @@ const OTHERS: [&str; 5] = [
     "Media Engine local RAM",
 ];
 
+/// The user gives this option one time for the run.
+#[test]
+fn the_option_of_the_video_unit_stays() {
+    let mut board = Board::new();
+    board.0.keep_video_unit_busy();
+    board.fall_asleep();
+    let video_unit = &mut board.0.media_engine.cpu.video_unit;
+    assert_eq!(video_unit.read(0x200), Ok(0));
+}
+
 pub fn change_each_part(board: &mut Board) {
     // This starts the Media Engine.
     board.write(0x1C10_0050, 1);

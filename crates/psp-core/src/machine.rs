@@ -177,6 +177,12 @@ impl Machine {
         self.kept.umd_drive.borrow_mut().refuse_discs();
     }
 
+    /// See docs/hardware/media-engine.md#option-for-the-video-unit
+    pub fn keep_video_unit_busy(&mut self) {
+        self.kept.has_busy_video_unit = true;
+        self.media_engine.cpu.video_unit.keep_busy();
+    }
+
     /// The firmware gets the position when it asks syscon for it.
     pub fn set_stick(&mut self, stick: Stick) {
         self.kept.syscon.borrow_mut().set_stick(stick);

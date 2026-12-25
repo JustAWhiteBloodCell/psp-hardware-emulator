@@ -18,6 +18,7 @@ mod stop;
 mod system;
 mod vector;
 mod video;
+mod video_unit;
 
 pub use instruction::Instruction;
 pub use stop::{Exception, Stop, StopCause};
@@ -28,6 +29,7 @@ use cop0::Cop0;
 use names::opcode;
 use registers::Registers;
 use stop::Trap;
+use video_unit::VideoUnit;
 
 const RESET_VECTOR: VirtAddr = VirtAddr(0xBFC0_0000);
 
@@ -44,6 +46,8 @@ pub struct Cpu {
     cop0: Cop0,
     fpu: Fpu,
     vfpu: Vfpu,
+    /// Only the Media Engine uses it.
+    pub video_unit: VideoUnit,
 }
 
 impl Cpu {
@@ -58,6 +62,7 @@ impl Cpu {
             cop0: Cop0::new(processor.id()),
             fpu: Fpu::new(),
             vfpu: Vfpu::new(),
+            video_unit: VideoUnit::new(),
         }
     }
 
