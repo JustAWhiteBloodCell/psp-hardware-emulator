@@ -247,6 +247,8 @@ We tried it with 1.50 and the preview of a disc in the menu. Without the option,
 
 With the sound decoder and this option, the animation at the start of a disc continues to its end. Some of its pictures have lines with colored noise. The firmware shows its picture buffers in turn, and one of them contains old data of its heap, because no decoder filled it. `inferred` from a run with the firmware 1.50
 
+The logo before a program start of 2.50 has the same colored pixels, in rows 0 to 4. They are equal to the bytes that this RAM had 270 frames before, so the renderer does not make them. `inferred` from a run with the firmware 2.50
+
 This option is not sufficient for each game. A game on 2.50 played a video before its first level, and then waited with no end. It first fills its buffers for the video and the sound. It tests the buttons that skip the video only after that. The packet buffer was full, the picture queue was full, and the library had no more sound data. Thus the phase did not end, and no button had an effect. `inferred` from the program of the game in a saved state, and from a trace of its calls. We do not know which calls filled the picture queue.
 
 ## Invented answers in the run
