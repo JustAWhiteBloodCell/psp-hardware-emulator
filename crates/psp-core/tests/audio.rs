@@ -79,8 +79,8 @@ fn settings_keep_their_values() {
         (INTERRUPT_ENABLE, ALL_CHANNELS),
         (0x38, 0x100),
         (0x3C, 0x80),
-        (CONVERTED_RATE, 0xFFFF),
-        (VOLUME, 0xFFFF),
+        (CONVERTED_RATE, 0x40),
+        (VOLUME, 0x7FFF),
     ] {
         assert_eq!(audio.write(offset, value), Ok(()), "{offset:#x}");
         assert_eq!(audio.read(offset), Ok(value), "{offset:#x}");
@@ -94,6 +94,26 @@ fn a_change_of_the_converted_rate_is_complete_immediately() {
     audio.write(RATE_CONVERSION, 4).unwrap();
     audio.write(CONVERTED_RATE, 0x100).unwrap();
     assert_eq!(audio.read(RATE_CONVERSION), Ok(4));
+}
+
+/// The driver of 2.50 writes 5 for a sound that has the rate of output 0.
+#[test]
+fn the_rate_conversion_has_three_settings() {
+    let mut audio = Bench::new();
+    for value in [1, 4, 5] {
+        assert_eq!(audio.write(RATE_CONVERSION, value), Ok(()));
+        assert_eq!(audio.read(RATE_CONVERSION), Ok(value));
+    }
+}
+
+/// From 8000 Hz to 48,000 Hz. See docs/hardware/audio.md#codes-of-the-converted-rate
+#[test]
+fn the_converted_rate_has_nine_codes() {
+    let mut audio = Bench::new();
+    for bit in 0..9 {
+        assert_eq!(audio.write(CONVERTED_RATE, 1 << bit), Ok(()));
+        assert_eq!(audio.read(CONVERTED_RATE), Ok(1 << bit));
+    }
 }
 
 #[test]
@@ -291,8 +311,12 @@ fn unknown_values_are_faults() {
         (QUEUE_RESET, 8),
         (0x38, 0x81),
         (RATE_CONVERSION, 2),
-        (CONVERTED_RATE, 0x1_0000),
-        (VOLUME, 0x1_0000),
+        (RATE_CONVERSION, 0),
+        (RATE_CONVERSION, 6),
+        (CONVERTED_RATE, 0),
+        (CONVERTED_RATE, 3),
+        (CONVERTED_RATE, 0x200),
+        (VOLUME, 0x8001),
     ] {
         let fault = unsupported("the value of a register", value);
         assert_eq!(audio.write(offset, value), Err(fault), "{offset:#x}");

@@ -266,8 +266,9 @@ fn accepts(offset: u32, value: u32) -> Result<bool, Fault> {
         UNKNOWN_14 => Ok(value == UNKNOWN_14_VALUE),
         UNKNOWN_18 => Ok(value == 0),
         RATE_1 | RATE_2 => Ok(matches!(value, RATE_44100 | RATE_48000)),
-        RATE_CONVERSION => Ok(matches!(value, 1 | 4)),
-        CONVERTED_RATE | VOLUME => Ok(value <= 0xFFFF),
+        RATE_CONVERSION => Ok(matches!(value, 1 | 4 | 5)),
+        CONVERTED_RATE => Ok(value.is_power_of_two() && value <= RATE_48000),
+        VOLUME => Ok(value <= 0x8000),
         _ => Err(unknown_register(offset)),
     }
 }

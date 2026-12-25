@@ -33,14 +33,26 @@ These registers have one bit for each channel:
 | `0x1E000028` | Queue state | R | Bit 4 for output 0, and bit 5 for output 1. 1 shows that the queue has space |
 | `0x1E00002C` | Queue reset | W | A 1 removes all samples of the channel |
 | `0x1E000038`, `0x1E00003C` | Sample rate | W | `0x80` for 44100 Hz, and `0x100` for 48000 Hz |
-| `0x1E000040` | Rate conversion | R/W | 1 turns the conversion off, and 4 turns it on. Bit 1 is 1 during a change |
-| `0x1E000044` | Converted rate | W | A value for the sample rate of output 1 |
-| `0x1E000050` | Volume | R/W | The volume of output 1 in bits 0 to 15. Bit 16 is 1 during a change |
+| `0x1E000040` | Rate conversion | R/W | 4 turns the conversion on. 5 is for output 1 [without a conversion](#output-1). The driver writes 1 at its start. Bit 1 is 1 during a change |
+| `0x1E000044` | Converted rate | W | A [code](#codes-of-the-converted-rate) for the sample rate of output 1 |
+| `0x1E000050` | Volume | R/W | The [volume of output 1](#output-1). Bit 16 is 1 during a change |
 | `0x1E000060` | Queue of output 0 | W | |
 | `0x1E000070` | Queue of output 1 | W | |
 | `0x1E000080` | Queue of the input | R | `documented` [2] |
 
 The audio device uses interrupt 10. See [interrupts.md](interrupts.md).
+
+### Codes of the converted rate
+
+`inferred` from the function at `0x880ACD64` of `audio.prx` 2.50 in the RAM. uOFW has the same codes. [2]
+
+| Code | Rate | Code | Rate | Code | Rate |
+|---|---|---|---|---|---|
+| `0x01` | 8,000 Hz | `0x08` | 16,000 Hz | `0x40` | 32,000 Hz |
+| `0x02` | 11,025 Hz | `0x10` | 22,050 Hz | `0x80` | 44,100 Hz |
+| `0x04` | 12,000 Hz | `0x20` | 24,000 Hz | `0x100` | 48,000 Hz |
+
+The driver does not use `0x80` here. This code is a `guess`, because the two registers for the sample rate use `0x80` and `0x100` for the same rates.
 
 ## Behavior
 
@@ -79,6 +91,14 @@ To start an output, the driver does these steps. `inferred` from [1]
 
 If the DMA has no more data, the interrupt becomes active. The driver then turns the channel off.
 
+### Output 1
+
+This output can play a sound with a different sample rate. The driver of 2.50 plays the WAV files of the menu with it. `inferred` from `audio.prx` 2.50, if a line has no other label.
+
+- **Rate.** If the sound has the rate of output 0, the driver writes 5 to Rate conversion. If not, it writes 4, and then a code to Converted rate. It waits until bit 1 of Rate conversion is 0. Bit 0 thus probably turns the conversion off, and bit 2 probably turns output 1 on. The two bits are a `guess`.
+- **Start.** The driver uses the same function as for output 0. It writes the 24 zeros to `0x1E000070`, and the DMA has the device number 6.
+- **Volume.** The driver writes the volume of the program divided by 32. For programs, `0x8000` is the volume that does not change the sound, thus `0x400` in the register. At its start, the driver writes `0x8000` to the register and keeps `0x400` as the last value. It does not write an equal value again. Thus `0x8000` must have the effect of `0x400`. The largest volume of a program gives `0x7FFF`, which makes the sound 32 times larger.
+
 ## Emulation
 
 The module is `crates/psp-core/src/audio.rs`. Output 0 uses its samples at the correct time, and the program `psp` can [play them](#sound-for-the-host).
@@ -91,6 +111,7 @@ The module is `crates/psp-core/src/audio.rs`. Output 0 uses its samples at the c
 - After a stop, the channel is off immediately.
 - The start of output 1 or of the input is a fault. A write to the queue of output 1 is also a fault.
 - A change of the volume or of the converted rate ends immediately. The real time is unknown.
+- Volume accepts 0 to `0x8000`, because the driver gives no other value. A code of the converted rate that is not in the table is a fault.
 - A value that is not on this page is a fault.
 - A read of a setting gives the last value that a program wrote. This is a `guess`, because the driver does not read them.
 - All registers are 0 at the start. This is a `guess`.
