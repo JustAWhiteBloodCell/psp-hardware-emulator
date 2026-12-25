@@ -1,6 +1,7 @@
 //! The program around the emulator. See docs/design.md.
 
 pub mod boot;
+pub mod console_folder;
 pub mod controls;
 mod disc_options;
 pub mod draw_pictures;

@@ -1,3 +1,4 @@
+mod console;
 mod disc;
 mod memory_stick;
 mod menu_state;

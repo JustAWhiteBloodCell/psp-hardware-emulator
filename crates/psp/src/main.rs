@@ -1,6 +1,6 @@
-use psp::{ppm, run::Request, test_picture, window::Window};
+use psp::{console_folder::ConsoleFolder, ppm, run::Request, test_picture, window::Window};
 use psp_core::screen::{HEIGHT, PixelFormat, WIDTH, to_rgb};
-use std::{env, error::Error, fs, process::ExitCode};
+use std::{env, error::Error, fs, path::Path, process::ExitCode};
 
 const USAGE: &str = "usage: psp [OPTION]
   no option       show the test picture in a window
@@ -8,6 +8,9 @@ const USAGE: &str = "usage: psp [OPTION]
   --capture FILE  open the window, write its picture to a PPM file and close it
   --capture-window FILE
                   the same, with the menu bar
+  --console FOLDER [OPTION OF --boot]...
+                  start the console that has its files in FOLDER, in a window.
+                  See docs/playing.md.
   --boot BOOT_ROM NAND KEYS STEPS [--picture FILE]
          [--pictures FOLDER FRAMES] [--press BUTTON FIRST LAST]... [--window]
          [--nand-changes FILE] [--syscon-state FILE]
@@ -85,7 +88,17 @@ fn run() -> Result<ExitCode, Box<dyn Error>> {
         ["--boot", boot_rom, nand, keys, steps, ref options @ ..] => {
             return Request::new([boot_rom, nand, keys], steps, options)?.run();
         }
+        ["--console", folder, ref options @ ..] => return run_console(folder, options),
         _ => return Err(USAGE.into()),
     }
     Ok(ExitCode::SUCCESS)
+}
+
+/// The run has no last step, and the options of the user come last.
+fn run_console(folder: &str, options: &[&str]) -> Result<ExitCode, Box<dyn Error>> {
+    let console = ConsoleFolder::open(Path::new(""), folder)?;
+    let all_options: Vec<_> = console.options().iter().map(String::as_str).collect();
+    let all_options = [&all_options, options].concat();
+    let files = console.files().each_ref().map(String::as_str);
+    Request::new(files, &u64::MAX.to_string(), &all_options)?.run()
 }

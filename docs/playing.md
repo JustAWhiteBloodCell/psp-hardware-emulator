@@ -15,7 +15,7 @@ Install Rust, SDL 3.2.0 or newer, and the PSP compiler of pspdev. See [Build](..
 This repo has no file of Sony. Make the folders for your files:
 
 ```bash
-mkdir -p firmware/updaters firmware/unpacked firmware/nand firmware/sticks/my-stick firmware/states firmware/games
+mkdir -p firmware/updaters firmware/unpacked firmware/consoles/my-psp firmware/sticks/my-stick firmware/games
 ```
 
 | Your file | Put it here |
@@ -47,7 +47,7 @@ python3 -I tools/psar.py extract firmware/unpacked/my-updater/DATA.PSAR firmware
 ```
 
 ```bash
-python3 -I tools/nand_image.py firmware/unpacked/my-firmware/ipl/psp_ipl.bin firmware/unpacked/my-firmware/flash0 firmware/nand/my-psp.bin --invented-regions
+python3 -I tools/nand_image.py firmware/unpacked/my-firmware/ipl/psp_ipl.bin firmware/unpacked/my-firmware/flash0 firmware/consoles/my-psp/nand.bin --invented-regions
 ```
 
 The firmware reads a disc only with the last option.
@@ -57,13 +57,13 @@ The firmware reads a disc only with the last option.
 This command makes a stick of 1 GB with the files of the folder `firmware/sticks/my-stick`. The folder can be empty.
 
 ```bash
-python3 -I tools/stick_image.py firmware/sticks/my-stick firmware/sticks/my-stick.img --megabytes 1024
+python3 -I tools/stick_image.py firmware/sticks/my-stick firmware/consoles/my-psp/stick.img --megabytes 1024
 ```
 
 ### 6. Do the first setup
 
 ```bash
-target/fast/psp --boot bootrom/build/bootrom.bin firmware/nand/my-psp.bin firmware/keys.txt 10000000000000 --window --nand-changes firmware/nand/my-psp.changes --syscon-state firmware/nand/my-psp.syscon
+target/fast/psp --console firmware/consoles/my-psp
 ```
 
 1. A blue page tells that the setting information is corrupted. This is correct, because the image has no settings. Press circle, which is the key C.
@@ -79,19 +79,29 @@ target/fast/psp --boot bootrom/build/bootrom.bin firmware/nand/my-psp.bin firmwa
 Use this command each time, also on the next day:
 
 ```bash
-target/fast/psp --boot bootrom/build/bootrom.bin firmware/nand/my-psp.bin firmware/keys.txt 10000000000000 --window --nand-changes firmware/nand/my-psp.changes --syscon-state firmware/nand/my-psp.syscon --add-closed-time --memory-stick firmware/sticks/my-stick.img --memory-stick-changes firmware/sticks/my-stick.changes --disc firmware/games/my-game.iso --video-never-ready --menu-state firmware/states/my-game.state
+target/fast/psp --console firmware/consoles/my-psp --disc firmware/games/my-game.iso --video-never-ready
 ```
 
 The game starts without a button. The window has sound. Click `End` when you want to stop.
 
-These files keep your data between two runs. Copy them together to make a backup:
+### Files of a console
 
-| File | Contents |
-|---|---|
-| `firmware/nand/my-psp.changes` | The settings |
-| `firmware/nand/my-psp.syscon` | The clock |
-| `firmware/sticks/my-stick.changes` | The data that the game saved on the Memory Stick |
-| `firmware/states/my-game.state` | The state of `Save` on the menu bar |
+The folder of a console has these files. Copy the complete folder to make a backup.
+
+| File | Contents | Who makes it |
+|---|---|---|
+| `nand.bin` | The image of the firmware | You |
+| `stick.img` | The Memory Stick at its start. It can be absent | You |
+| `nand.changes` | The settings | The program |
+| `syscon` | The clock | The program |
+| `stick.changes` | The data that the game saved on the Memory Stick | The program |
+| `menu.state` | The state of `Save` on the menu bar | The program |
+
+- The program never changes `nand.bin` and `stick.img`.
+- A different folder is a different console, for example with a different firmware.
+- The keys and the boot ROM are the same for all consoles. The program reads them from `firmware/keys.txt` and `bootrom/build/bootrom.bin`.
+- `--console` opens the window and also moves the clock by the time that passed after the last run. You can add each option of [`--boot`](../README.md#start-a-firmware).
+- If you have files from the older commands with `--boot`, copy them into a folder with these names. The program does not do this.
 
 ## Buttons
 
@@ -137,14 +147,15 @@ We tried only one game, up to its main menu.
 
 | Message | Reason and correction |
 |---|---|
-| "Setting information is corrupted." | Usual in the first setup. If it comes later, the file `my-psp.changes` is absent |
-| "Set the time and date." after the first setup | The file `my-psp.syscon` is absent. Set the date again |
+| "Setting information is corrupted." | Usual in the first setup. If it comes later, the file `nand.changes` is absent |
+| "Set the time and date." after the first setup | The file `syscon` is absent. Set the date again |
 | "To start, you must update to version ..." | The game needs a newer firmware |
 | "The game could not be started. (80020148)" | The program is not from Sony, or the package on the stick is not correct |
 | "Corrupted Data" in the list of the Memory Stick | The folder contains no correct package |
+| "... does not exist. See docs/playing.md" | You did not do a step of the [preparation](#preparation), or the name of the file is wrong |
 | "File exists" | The file is from an earlier trial. Use it, or give a new name in all commands |
 | "a disc image must have sectors of 2048 bytes" | The disc is not an ISO file. A CSO file is compressed, so decompress it first |
-| "these changes are for a different NAND image" | You made a new image. Use the `.changes` file of this image, or do the first setup again with a new name |
+| "these changes are for a different NAND image" | You made a new image. Use the old image again, or make a new folder and do the first setup again |
 | "the key file does not contain ..." | `firmware/keys.txt` is not complete. See [Keys](../firmware/README.md#keys) |
 | "no load: ... No such file or directory" | There is no state. Click `Save` first |
 | "no load: the stick has different data ..." | The game saved after the `Save` of the menu bar. Load the data in the game |

@@ -8,6 +8,7 @@ Git ignores all files in this folder, but not this one. You do not need them for
 | `keys.txt` | KIRK keys. See [Keys](#keys) | Decrypts updaters and IPLs |
 | `bootrom.bin` | A 4096-byte dump of the boot ROM | Optional. The 2.60 IPL needs it |
 | `vfpu/*.bin` | Files of the [VFPU recorder](../tools/vfpu_record/README.md) | Optional. See [Recording of the VFPU](../docs/testing.md#recording-of-the-vfpu) |
+| `consoles/NAME/` | All files of one console. See [Files of a console](../docs/playing.md#files-of-a-console) | Optional |
 | `nand/*.bin` | A NAND dump with spare data. For a PSP-1000 this is 34,603,008 bytes | Optional |
 | `suite/` | Files of the [firmware suite](../docs/testing.md#tier-3-firmware-suite). The suite keeps them only after a failure or an update | You can remove them |
 | `states/*.state` | [Saved states](../docs/formats/saved-state.md) of the machine. The emulator writes these files | Optional |

@@ -39,6 +39,8 @@ This shows a test picture, and it needs no firmware.
 
 To play a game, follow the steps of [How to play](docs/playing.md).
 
+The option `--console FOLDER` of that page finds all files of one console in its folder. The commands below give each file separately, for example for a test.
+
 Make these files first:
 
 1. `firmware/keys.txt`, with your [keys](firmware/README.md#keys)

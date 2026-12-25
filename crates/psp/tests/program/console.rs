@@ -1,0 +1,80 @@
+//! The option `--console` with the complete program.
+
+use super::{RED_PIXEL, temporary::Temporary, with_files};
+use std::{
+    fs,
+    path::Path,
+    process::{Command, Output, Stdio},
+    thread,
+    time::Duration,
+};
+
+fn command(place: &Path, options: &[&str]) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_psp"));
+    let drivers = [("SDL_VIDEODRIVER", "dummy"), ("SDL_AUDIODRIVER", "dummy")];
+    command.envs(drivers).current_dir(place);
+    command.args(["--console", "my-psp"]).args(options);
+    command
+}
+
+/// Copies the files of a test to the places that the option uses.
+fn make_place(name: &str, [rom, nand, keys]: [&str; 3]) -> Temporary {
+    let place = Temporary::new(name);
+    for (file, folder, new_name) in [
+        (rom, "bootrom/build", "bootrom.bin"),
+        (keys, "firmware", "keys.txt"),
+        (nand, "my-psp", "nand.bin"),
+    ] {
+        let folder = place.path().join(folder);
+        fs::create_dir_all(&folder).unwrap();
+        fs::copy(file, folder.join(new_name)).unwrap();
+    }
+    fs::write(place.path().join("my-psp/stick.img"), vec![1; 32 * 512]).unwrap();
+    place
+}
+
+/// Sends SIGTERM after the first picture, as the end of a session of the computer does.
+fn run_one_frame(place: &Temporary) -> Output {
+    let options = ["--pictures", "pictures", "1"];
+    let mut child = command(place.path(), &options)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let picture = place.path().join("pictures/frame-00000001.ppm");
+    // The time only limits a test that fails.
+    for _ in 0..30_000 {
+        if picture.exists() || child.try_wait().unwrap().is_some() {
+            break;
+        }
+        thread::sleep(Duration::from_millis(10));
+    }
+    if child.try_wait().unwrap().is_some() {
+        return child.wait_with_output().unwrap();
+    }
+    let id = child.id().to_string();
+    let sent = Command::new("kill").args(["-s", "TERM", &id]).status();
+    assert!(sent.unwrap().success());
+    child.wait_with_output().unwrap()
+}
+
+#[test]
+fn a_console_keeps_all_its_data_in_its_folder() {
+    let place = with_files("console", &RED_PIXEL, |files| make_place("place", files));
+    let output = run_one_frame(&place);
+    let text = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{text}");
+    for name in ["nand.changes", "syscon", "stick.changes"] {
+        assert!(place.path().join("my-psp").join(name).exists(), "{name}");
+    }
+}
+
+#[test]
+fn an_absent_console_is_an_error() {
+    let place = Temporary::new("no-console");
+    fs::create_dir(place.path()).unwrap();
+    let output = command(place.path(), &[]).output().unwrap();
+    let text = String::from_utf8(output.stderr).unwrap();
+    assert!(!output.status.success());
+    assert!(text.contains("my-psp does not exist"), "{text}");
+}
