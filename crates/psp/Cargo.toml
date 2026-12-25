@@ -10,5 +10,9 @@ gpu = { path = "../gpu" }
 psp-core = { path = "../psp-core" }
 sdl3 = { version = "0.24", features = ["use-pkg-config"] }
 
+[[example]]
+name = "triangle_speed"
+test = true
+
 [lints]
 workspace = true

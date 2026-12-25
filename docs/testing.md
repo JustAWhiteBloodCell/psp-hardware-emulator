@@ -92,6 +92,21 @@ VFPU_RECORDING=$PWD/firmware/vfpu/vfpu.bin cargo test --release -p psp-core --te
 - The table has one line for each section, with the number of equal, different and stopped calculations. A calculation is stopped if our machine does not emulate the instruction. It is not a pass.
 - Each line with a difference has one example.
 
+## Speed of blended triangles
+
+This program measures the two methods for [old colors](design.md#positions-from-the-gpu) with the GPU of the computer:
+
+```bash
+cargo run --release -p psp --example triangle_speed
+```
+
+It needs Rust, the SDL3 development files and a Vulkan driver, but no file of the user and no firmware. It draws invented triangles, and it writes no files. The result is text with the names of the GPU and of the driver, and one line for each scene.
+
+- "a pass for each" is the time of a draw without the positions, and "read back" is the time with them. If "read back" is faster from a different number of triangles, change `FEWEST_TO_READ`.
+- "same pixels" must always be "yes". If not, there is an error in the renderer or in the driver.
+
+`tools/check.sh` runs only a small test of this program, with the software driver.
+
 ## Commands
 
 | Command | Function |
