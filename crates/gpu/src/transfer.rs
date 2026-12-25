@@ -49,11 +49,28 @@ pub fn upload_buffer(device: &Device, bytes: &[u8]) -> Result<TransferBuffer, Er
     Ok(buffer)
 }
 
+/// Waits for the GPU and returns the bytes that `record` copies into the buffer.
+pub fn download(
+    device: &Device,
+    size: u32,
+    record: impl FnOnce(&CopyPass, &TransferBuffer),
+) -> Result<Vec<u8>, Error> {
+    let buffer = device
+        .create_transfer_buffer()
+        .with_usage(TransferBufferUsage::DOWNLOAD)
+        .with_size(size)
+        .build()?;
+    let command = copy(device, |pass| record(pass, &buffer))?;
+    let fence = command.submit_and_acquire_fence(device)?;
+    device.wait_fences(true, &[fence])?;
+    read(device, &buffer)
+}
+
 /// The GPU must not use the buffer now.
-pub fn read(device: &Device, buffer: &TransferBuffer) -> Result<Vec<u8>, Error> {
+fn read(device: &Device, buffer: &TransferBuffer) -> Result<Vec<u8>, Error> {
     let pointer = map(device, buffer)?;
     // SAFETY: The pointer is not null, and SDL maps all `len` bytes of the buffer. A byte needs no
-    // alignment, and each value is correct. `Image::download` is the only caller, and it waits for
+    // alignment, and each value is correct. `download` is the only caller, and it waits for
     // the GPU, so nothing writes to the bytes. The slice ends before the call that unmaps them.
     let bytes = unsafe { slice::from_raw_parts(pointer.as_ptr(), buffer.len() as usize) }.to_vec();
     unmap(device, buffer);

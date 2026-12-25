@@ -5,6 +5,6 @@ mod error;
 mod image;
 mod transfer;
 
-pub use buffer::new_buffer;
+pub use buffer::{new_buffer, read_buffer};
 pub use error::Error;
 pub use image::{Image, Kind, LARGEST_SIDE};

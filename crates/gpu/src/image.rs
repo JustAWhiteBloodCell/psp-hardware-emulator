@@ -4,7 +4,7 @@ use crate::{Error, transfer};
 use sdl3::{
     gpu::{
         CopyPass, Device, SampleCount, Texture, TextureCreateInfo, TextureFormat, TextureRegion,
-        TextureTransferInfo, TextureType, TextureUsage, TransferBuffer, TransferBufferUsage,
+        TextureTransferInfo, TextureType, TextureUsage, TransferBuffer,
     },
     sys::gpu::{SDL_DownloadFromGPUTexture, SDL_GPUTextureRegion, SDL_GPUTextureTransferInfo},
 };
@@ -104,16 +104,9 @@ impl Image {
 
     /// Waits for the GPU and returns the pixels, line by line from the top.
     pub fn download(&self) -> Result<Vec<u8>, Error> {
-        let buffer = self
-            .device
-            .create_transfer_buffer()
-            .with_usage(TransferBufferUsage::DOWNLOAD)
-            .with_size(self.size())
-            .build()?;
-        let command = transfer::copy(&self.device, |pass| self.copy_to(&buffer, pass))?;
-        let fence = command.submit_and_acquire_fence(&self.device)?;
-        self.device.wait_fences(true, &[fence])?;
-        transfer::read(&self.device, &buffer)
+        transfer::download(&self.device, self.size(), |pass, buffer| {
+            self.copy_to(buffer, pass);
+        })
     }
 
     /// The number of bytes.
