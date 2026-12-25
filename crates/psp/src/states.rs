@@ -46,7 +46,7 @@ pub struct States<'a> {
     loaded: Option<LoadedFile<'a>>,
 }
 
-struct LoadedFile<'a> {
+pub(crate) struct LoadedFile<'a> {
     file: &'a str,
     bytes: Vec<u8>,
 }
@@ -59,7 +59,7 @@ impl<'a> States<'a> {
         let origin = if options.saves.is_empty() && options.load.is_none() {
             None
         } else {
-            Some(Origin::new(&fs::read(boot_rom)?, &fs::read(nand)?))
+            Some(read_origin(boot_rom, nand)?)
         };
         let loaded = options.load.map(LoadedFile::read).transpose()?;
         Ok(Self {
@@ -79,16 +79,10 @@ impl<'a> States<'a> {
 
     /// Gives the machine and the steps that it did before.
     pub fn load(&self, machine: Machine) -> Result<(Machine, u64)> {
-        let (Some(LoadedFile { file, bytes }), Some(origin)) = (&self.loaded, &self.origin) else {
-            return Ok((machine, 0));
-        };
-        let loaded = machine
-            .load_state(origin, bytes)
-            .map_err(|error| format!("{file}: {error}"))?;
-        if loaded.has_different_boot_rom {
-            eprintln!("warning: {file}: the state is from a run with a different boot ROM");
+        match (&self.loaded, &self.origin) {
+            (Some(file), Some(origin)) => file.load(machine, origin),
+            _ => Ok((machine, 0)),
         }
-        Ok((loaded.machine, loaded.step))
     }
 
     /// Each save must be in the steps of the run.
@@ -118,24 +112,50 @@ impl<'a> States<'a> {
             return Ok(());
         };
         for save in self.options.saves.iter().filter(|save| save.step == step) {
-            let bytes = machine
-                .save_state(origin, step)
-                .map_err(|error| format!("{}: {error}", save.file))?;
-            output::replace(Path::new(save.file), &bytes)?;
+            replace_state(machine, origin, step, save.file)?;
         }
         Ok(())
     }
 }
 
 impl<'a> LoadedFile<'a> {
-    fn read(file: &'a str) -> Result<Self> {
+    pub(crate) fn read(file: &'a str) -> Result<Self> {
         let bytes = fs::read(file).map_err(|error| format!("{file}: {error}"))?;
         Ok(Self { file, bytes })
     }
+
+    /// Gives the machine and the steps that it did before.
+    pub(crate) fn load(&self, machine: Machine, origin: &Origin) -> Result<(Machine, u64)> {
+        let Self { file, bytes } = self;
+        let loaded = machine
+            .load_state(origin, bytes)
+            .map_err(|error| format!("{file}: {error}"))?;
+        if loaded.has_different_boot_rom {
+            eprintln!("warning: {file}: the state is from a run with a different boot ROM");
+        }
+        Ok((loaded.machine, loaded.step))
+    }
+}
+
+pub(crate) fn read_origin(boot_rom: &str, nand: &str) -> Result<Origin> {
+    Ok(Origin::new(&fs::read(boot_rom)?, &fs::read(nand)?))
+}
+
+/// An error keeps the old file. The caller examines the file before.
+pub(crate) fn replace_state(
+    machine: &mut Machine,
+    origin: &Origin,
+    step: u64,
+    file: &str,
+) -> Result<()> {
+    let bytes = machine
+        .save_state(origin, step)
+        .map_err(|error| format!("{file}: {error}"))?;
+    output::replace(Path::new(file), &bytes)
 }
 
 /// A save can replace a saved state, but no other file.
-fn examine(file: &str) -> Result<()> {
+pub(crate) fn examine(file: &str) -> Result<()> {
     match fs::read(file) {
         Ok(bytes) if bytes.starts_with(&MAGIC) => Ok(()),
         Ok(_) => Err("this file is not a saved state, so the save does not replace it".into()),

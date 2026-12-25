@@ -69,6 +69,10 @@ impl<M: Medium> Slot<M> {
         }
     }
 
+    pub fn image(&self) -> Option<&M> {
+        self.image.as_ref()
+    }
+
     /// The place of the medium, or `None` without an image.
     pub fn place(&self) -> Option<Place> {
         self.image.is_some().then_some(self.place)

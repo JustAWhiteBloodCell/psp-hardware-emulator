@@ -23,6 +23,15 @@ A short press of `Power` starts the sleep of 1.50, and a new press ends it. The 
 
 If the window loses the focus, the mouse no longer holds the switch.
 
+## Save and load
+
+The run has one state in one file. A state does not have [the changes of the Memory Stick](design.md#saved-states), so the program keeps a copy of them in its memory at a save. It also keeps the places of the stick and the disc.
+
+- **Load in the same run.** The stick gets the changes that it had at the save. The stick and the disc go back to their places of that time.
+- **Load in a later run.** The program has no copy then. The stick must have the same changes as at the save, and the stick and the disc must be in the same places. If they are not, the load fails with the reason.
+- **An error changes nothing.** The machine, the stick and the disc continue as before.
+- **Only a saved state.** A save replaces a saved state, but no other file. It first writes a new file, so an error keeps the old state.
+
 ## Rules
 
 - **The picture stays exact.** The bar has 12 lines of 480 pixels. The picture is below it and has its usual 480 x 272 pixels.
@@ -37,3 +46,4 @@ If the window loses the focus, the mouse no longer holds the switch.
 - `crates/psp/src/menu.rs` has the items and the selection. It does not use SDL.
 - `crates/psp/src/controls.rs` gives each event to the menu or to the PSP.
 - `crates/psp/src/menu_bar.rs` draws the bar.
+- `crates/psp/src/menu_state.rs` has the state of `Save` and `Load`.
