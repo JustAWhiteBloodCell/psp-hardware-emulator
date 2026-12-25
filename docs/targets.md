@@ -33,7 +33,20 @@ These versions are not targets, and the firmware suite does not start them. No v
 - 2.00 to 2.50 use KIRK command 8 with the [key of the emulated console](hardware/kirk.md#key-of-the-console), which gives a warning.
 - The ID storage had only an invented region table.
 - 2.50 also starts a real game from an image, with the options `--disc` and `--video-never-ready`. The game shows its loading picture, its question about the Memory Stick, its title and its page for a player name, and it accepts the buttons. Without a stick, it continues. We did not listen to the sound, and we did not play a level.
-- We did not test a disc with the other versions, or a Memory Stick, a saved state or the sleep with 1.51 to 2.50. We looked at the pictures, but we have no hashes for them.
+- We did not test a disc, a Memory Stick, a saved state or the sleep with 1.51, 1.52, 2.00 and 2.01. For 2.50, see [the next section](#tests-with-250). We looked at the pictures, but we have no hashes for them.
+
+### Tests with 2.50
+
+| Test | Result |
+|---|---|
+| Memory Stick | The menu shows the stick after an insertion, the free space and the titles. After a format, the next run shows an empty stick. This needs a [write without a count](hardware/memory-stick-media.md#write-without-a-count) |
+| Saved state | A run from a state in the menu gave the same 26 pictures and the same changes to the NAND as a run without a load |
+| Settings | We changed the language to German. The next run had the language and asked no questions |
+| Sleep and power-off | A short press starts the sleep, and the next press wakes the console. A press of 2.5 seconds switches it off, and the next press starts it again |
+| Our own program | The firmware [refuses it](guest-programs.md#firmware-250-refuses-the-programs) |
+
+- The stick had FAT16 and 128 MB. We did not try FAT32, "Delete", a sleep with a stick, or music, pictures and videos on the stick.
+- The build was `2c7b3a3` with the change for the write without a count.
 
 ## Boot ROM
 
