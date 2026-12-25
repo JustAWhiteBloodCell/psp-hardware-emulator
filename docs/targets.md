@@ -35,6 +35,33 @@ These versions are not targets, and the firmware suite does not start them. No v
 - 2.50 also starts a real game from an image, with the option `--disc`. The game shows its loading picture, its question about the Memory Stick, its title and its page for a player name, and it accepts the buttons. Without a stick, it continues. Its video plays, and we played a part of its first level.
 - We did not test a disc, a Memory Stick, a saved state or the sleep with 1.51, 1.52, 2.00 and 2.01. For 2.50, see [the next section](#tests-with-250). We looked at the pictures, but we have no hashes for them.
 
+### Firmware 6.61 with ARK-4
+
+6.61 gets to its menu with build `7b75538`, from power-on. The firmware suite does not do this start.
+
+**The user must supply a file of ARK-4 for this start: the new cIPL for the PSP-1000.** The official IPL of 6.61 needs the bytes of a real [boot ROM](hardware/cfw-start.md#hash-of-the-boot-rom), and we have no dump. The cIPL of ARK-4 does not need them. We did not change it, and the emulator has no code for ARK-4 or for 6.61.
+
+| Input | Contents |
+|---|---|
+| Boot ROM | Our own one |
+| NAND image | The cIPL, the files of `flash0` from the updater of 6.61, six files of ARK-4, and [four partitions](formats/nand-image.md). See the [trial](hardware/cfw-start.md#trial-with-the-files-of-661) |
+| Key file | It also needs the keys for the modules of 6.61, and the line `kirk17-curve` |
+| Memory Stick | Optional. The folder of ARK-4 in `PSP/SAVEDATA`, with no changes |
+
+| Start | Buttons | Result |
+|---|---|---|
+| First | Right at the frames 1002, 1062, 1122, 1182, 1242 and 1302, and cross at the frame 1440 | The questions of the firmware, and then the menu. The run had 1918 frames |
+| Second, with the changes of the NAND, the state of syscon and the Memory Stick | None | The menu, with an entry for the Memory Stick. The run had 1486 frames |
+
+**ARK-4 is active.** If the user pushes SELECT in the menu, the menu of ARK-4 opens and shows its version, `ARK 4.20.69 r206`. This program first reads data of the battery with syscon command `0x74`. We do not know the answer of a console without a battery, so our answer is a `guess`. Build `7b75538` does not have this command and stops there. A later build has the command. We saw the menu with it, in a run that started from a saved state.
+
+Two warnings of these runs can be important for a program:
+
+- The [address translation](hardware/graphics-memory.md#address-translation) of the graphics memory has no effect.
+- The CPU stays at 222 MHz and the bus at 111 MHz, although 6.61 selects other ratios.
+
+We did not test the entries of the ARK-4 menu, the sound, the settings after the first questions, the sleep, the power-off, or the start of a program from the Memory Stick. We did not compare the pictures with a console.
+
 ### Updater 6.61 on 1.50
 
 The updater of 6.61 ran on 1.50 from an emulated Memory Stick, with the option `--video-never-ready`. The menu showed its title. The updater then showed its own screen with the text "The update cannot be started" and the code `80000025`, because the console has [no certificate](hardware/kirk.md#effects-of-command-18-in-150).

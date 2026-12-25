@@ -13,14 +13,15 @@ This repo contains no firmware, no games and no keys. You supply your own files.
 | 1.50 | The start, the menu with its sound, the settings, the Memory Stick, the title of a disc, the sleep and the power-off. The [firmware suite](docs/testing.md) tests this version |
 | 1.51, 1.52, 2.00, 2.01 | The start and the menu |
 | 2.50 | The same functions as 1.50. A real game also starts, shows its menus, and saves and loads its data on the Memory Stick |
-| 2.71 and later | No start. The IPL of 2.71 and that of 6.61 need the bytes of a real [boot ROM](docs/targets.md#boot-rom), and we do not have a dump |
+| 6.61 | The start and the menu, but only with a [file of ARK-4](docs/targets.md#firmware-661-with-ark-4) from the user |
+| 2.71 and later, without this file | No start. The IPL of 2.71 and that of 6.61 need the bytes of a real [boot ROM](docs/targets.md#boot-rom), and we do not have a dump |
 
 [Firmware targets](docs/targets.md) has all results and their limits.
 
 What does not operate now:
 
 - **Some videos.** A [library](docs/design.md#video-library) decodes the videos. We tried only the videos of one game. The emulator stops at an interlaced video, and at a picture with more than one slice.
-- **Custom firmware.** The new cIPL of ARK-4 starts, but it [stops in the IPL of 6.61](docs/hardware/cfw-start.md).
+- **Custom firmware.** [ARK-4](docs/targets.md#firmware-661-with-ark-4) starts with 6.61 and shows its own menu. We did not try its other functions, and we did not try PRO.
 - **The network.** The emulator has no Wi-Fi.
 - **The speed.** Some pages of a game are slower than on a console. We did not test a computer with a real GPU.
 - **A comparison with a console.** Only some parts, such as the VFPU and a part of the graphics, have results of a real console. The pages in `docs/hardware/` give the evidence for each fact.

@@ -5,7 +5,7 @@
 This page tells which kinds of start of a custom firmware (CFW) need the exact bytes of the [boot ROM](boot-rom.md). It is about the PSP-1000 with firmware 6.61. We did not test it on a console.
 
 - PRO on 6.61 needs the real boot ROM, because the official IPL needs it.
-- The new cIPL of ARK-4 replaces this step. Our own boot ROM starts it, and it starts the official IPL of 6.61. The IPL gets to the program that loads the kernel, but it needs the curve of KIRK command 17 in the key file. See [Trial of the new cIPL](#trial-of-the-new-cipl).
+- The new cIPL of ARK-4 replaces this step. Our own boot ROM starts it, and it starts the official IPL of 6.61. With it, 6.61 gets to its menu. See [the results](../targets.md#firmware-661-with-ark-4) and the [trial](#trial-of-the-new-cipl).
 
 [Dump of the boot ROM](boot-rom-dump.md) compares the methods to get the real bytes. [Targets](../targets.md#custom-firmware) has the plan for CFW.
 
@@ -91,6 +91,7 @@ We made a [full image](../formats/nand-image.md#full-image) with the same cIPL, 
 - With plain pages in `flash0`, `boot2` could not open `/kd/pspbtcnf.bin`. With the scramble, it reads this file.
 - Without the layer of the console, it refuses the file: `sceKernelCheckPspConfig failed`. Thus 6.61 needs the layer, also with ARK-4. With the layer, it accepts the file.
 - It then examines a module of [type 9](../formats/psp-module.md#type-9), and starts [KIRK command 17](kirk.md#data-layout-of-command-17). The emulator has the command, but it needs the line `kirk17-curve` in the key file. Without it, the emulator stops there after 121,575,302 steps.
+- With this line and an image with [four partitions](../formats/nand-image.md), the kernel starts, and then the [menu](../targets.md#firmware-661-with-ark-4). With an image that has no `flash2`, the start stops with an access to the address 0.
 
 ## In the emulator
 
@@ -104,7 +105,6 @@ We made a [full image](../formats/nand-image.md#full-image) with the same cIPL, 
 
 - **Why does 6.61 have a constant for some results?** Possibly there are two versions of the boot ROM, and the constant makes their results equal. This is a `guess`. Start the IPL with the dump of a PSP-1001 and look at this step.
 - **Does the 6.61 IPL start with a real boot ROM?** Start the IPL with a dump. If the first part does not go to its loop, the dump has the correct bytes.
-- **Can the new cIPL start 6.61 with our boot ROM?** Put the curve of [KIRK command 17](kirk.md#data-layout-of-command-17) into the key file, and do the [trial](#trial-with-the-files-of-661) again.
 - **Which registers does the reset keep?** We have evidence only for `$sp` and the scratchpad. Write known values to `$1` to `$31`, HI, LO and COP0 on a console, do the reset, and compare.
 - **Does the second part read the boot ROM or a copy of it?** Record its reads in the trial.
 - **What does the IPL do at a return from sleep?** Record the reads of the boot ROM in the emulator at this start.
