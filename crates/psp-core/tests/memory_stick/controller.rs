@@ -77,7 +77,7 @@ fn a_program_cannot_start_a_transfer() {
 #[test]
 fn an_unknown_bit_is_a_fault() {
     let mut controller = MemoryStick::default();
-    for (offset, value) in [(CONTROL, 0x4000), (SETUP, 0x1000)] {
+    for (offset, value) in [(CONTROL, 0x1000), (SETUP, 0x1000)] {
         let fault = Fault::Unsupported {
             device: DEVICE,
             what: "the register bits",

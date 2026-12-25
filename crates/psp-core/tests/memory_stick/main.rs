@@ -1,12 +1,13 @@
 //! The Memory Stick controller and the stick.
 
 mod controller;
+mod stick;
 
 use psp_core::{
     device::{Device, Narrow},
     fault::Fault,
     memory::Memory,
-    memory_stick::MemoryStick,
+    memory_stick::{MemoryStick, Stick},
 };
 
 const DEVICE: &str = "Memory Stick controller";
@@ -41,4 +42,47 @@ fn unsupported(what: &'static str, value: u32) -> Fault {
         what,
         value,
     }
+}
+
+const SERIAL: u32 = 0x6017;
+const PARALLEL: u32 = 0x2007;
+
+const READ_REGISTERS: u32 = 4;
+const GET_INTERRUPT: u32 = 7;
+const SELECT_REGISTERS: u32 = 8;
+const WRITE_REGISTERS: u32 = 11;
+
+/// The controller after the start, with a new stick.
+fn with_stick() -> MemoryStick {
+    let mut controller = MemoryStick::default();
+    controller.insert(Stick::default());
+    assert_eq!(write(&mut controller, CONTROL, SERIAL), Some(Ok(())));
+    controller
+}
+
+fn select_parallel(controller: &mut MemoryStick) {
+    send(controller, SELECT_REGISTERS, &[1, 1, 0x10, 1]).unwrap();
+    send(controller, WRITE_REGISTERS, &[0]).unwrap();
+    assert_eq!(write(controller, CONTROL, PARALLEL), Some(Ok(())));
+}
+
+/// Sends a packet through the FIFO, as the driver does it.
+fn send(controller: &mut MemoryStick, code: u32, data: &[u8]) -> Result<(), Fault> {
+    write(controller, PACKET, code << 12 | data.len() as u32).unwrap()?;
+    let mut padded = data.to_vec();
+    padded.resize(data.len().next_multiple_of(8), 0);
+    let (words, _) = padded.as_chunks();
+    words
+        .iter()
+        .try_for_each(|word| send_word(controller, u32::from_le_bytes(*word)))
+}
+
+/// The result has all bytes that go through the FIFO.
+fn receive(controller: &mut MemoryStick, code: u32, size: u32) -> Result<Vec<u8>, Fault> {
+    write(controller, PACKET, code << 12 | size).unwrap()?;
+    let mut bytes = Vec::new();
+    for _ in 0..size.next_multiple_of(8) / 4 {
+        bytes.extend(controller.read(FIFO)?.to_le_bytes());
+    }
+    Ok(bytes)
 }

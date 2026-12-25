@@ -137,7 +137,22 @@ Normal files do not use MagicGate. `mscm`, `msstor` and `fatmsmod` import no fun
 
 The system information of a real stick has a serial number and an identifier for MagicGate. They identify one stick, so do not commit them. `msstor` does not examine them. We did not examine which other programs read them.
 
+## Emulation
+
+The module is `crates/psp-core/src/memory_stick/stick.rs`.
+
+- The stick is a Memory Stick PRO for storage: type 1, category 0 and class 0. It has no write protection, it does not sleep, and it has no error.
+- The interface mode is 1, which is a `guess`. Linux [1] gives no value for it. `mscm` reads it at `0x1F88`, but it does not examine it.
+- After the start of its power, the stick has serial mode, and its INT register has only CED. It is ready immediately. A real stick needs some time.
+- A read does not change the INT register. This is a `guess`.
+- SET_RW_REG_ADRS must have 4 bytes, and GET_INT must have 1 byte. READ_REG and WRITE_REG must have the size that SET_RW_REG_ADRS selected. All other sizes are faults.
+- The host can write only the registers `0x10` to `0x17`. The other writes, and a read of a register that is not in the table, are faults.
+- The stick has no commands yet. All other packets are faults.
+
 ## Open questions
+
+- **What is the interface mode of a real stick?** Read register `0x05` on a console, with some sticks.
+- **Does a read of the INT register clear it?** Send GET_INT two times on a console after a command.
 
 - **Which programs read the serial number?** Give the emulator a stick with 0 in these bytes, and look for a read of the attributes by a different program.
 - **How long is each operation?** Measure the time from the command to the INT on a console, for a read and a write.

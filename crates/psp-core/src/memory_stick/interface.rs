@@ -1,6 +1,6 @@
 //! Sends one packet at a time. See docs/hardware/memory-stick.md#packets.
 
-use super::{packet::Packet, unsupported};
+use super::{packet::Packet, stick::Stick, unsupported};
 use crate::{
     fault::Fault,
     saved_state::{Section, StateError, Value},
@@ -11,13 +11,16 @@ const UNKNOWN_READY: u32 = 1 << 5;
 const NO_ANSWER: u32 = 1 << 8;
 const READY: u32 = 1 << 12;
 const MOVES_DATA: u32 = 1 << 14;
+const WORD: usize = 4;
 
-/// A packet to the stick that does not have all its data yet.
+/// The packet that is not complete, and its data in the FIFO.
 struct Transfer {
     /// The value of the packet register.
     register: u32,
     packet: Packet,
-    bytes: Vec<u8>,
+    /// The data that the CPU wrote, or the data that it did not read yet. The last bytes are
+    /// the first ones of a read.
+    words: Vec<u32>,
 }
 
 #[derive(Default)]
@@ -29,6 +32,7 @@ pub(super) struct Interface {
 }
 
 impl Interface {
+    /// The bits that do not come from the stick.
     pub(super) fn status(&self) -> u32 {
         let phase = if self.transfer.is_some() {
             MOVES_DATA
@@ -47,39 +51,69 @@ impl Interface {
         self.has_interrupt = false;
     }
 
-    /// A packet from the stick ends immediately, because there is no stick.
-    pub(super) fn start(&mut self, register: u32) -> Result<(), Fault> {
+    /// Starts a packet. Without a stick, a packet from the stick ends immediately.
+    pub(super) fn start(&mut self, register: u32, stick: Option<&Stick>) -> Result<(), Fault> {
         if self.transfer.is_some() {
             return Err(unsupported("a packet during the packet", register));
         }
-        let transfer = Transfer::new(register)?;
-        self.has_answer_error = false;
+        let mut transfer = Transfer::new(register)?;
         if transfer.packet.code.is_from_stick() {
-            self.end_without_answer();
-        } else {
-            self.transfer = Some(transfer);
+            let Some(stick) = stick else {
+                self.end(Answer::None);
+                return Ok(());
+            };
+            transfer.fill(stick.answer(transfer.packet)?);
         }
+        self.has_answer_error = false;
+        self.transfer = Some(transfer);
         Ok(())
     }
 
-    /// The first byte of the packet is in bits 0 to 7.
-    pub(super) fn receive(&mut self, word: u32) -> Result<(), Fault> {
+    /// Takes a word from the CPU. The first byte of the packet is in bits 0 to 7.
+    pub(super) fn receive(&mut self, word: u32, stick: Option<&mut Stick>) -> Result<(), Fault> {
         let transfer = self
             .transfer
             .as_mut()
+            .filter(|transfer| !transfer.packet.code.is_from_stick())
             .ok_or(unsupported("data without a packet", word))?;
-        transfer.bytes.extend(word.to_le_bytes());
-        if transfer.bytes.len() >= transfer.packet.padded_size() {
-            self.transfer = None;
-            self.end_without_answer();
+        transfer.words.push(word);
+        if transfer.words.len() < transfer.packet.fifo_words() {
+            return Ok(());
         }
-        Ok(())
+        let (packet, bytes) = (transfer.packet, transfer.bytes());
+        self.transfer = None;
+        let Some(stick) = stick else {
+            self.end(Answer::None);
+            return Ok(());
+        };
+        self.end(Answer::Correct);
+        stick.receive(packet, &bytes)
     }
 
-    fn end_without_answer(&mut self) {
-        self.has_answer_error = true;
+    /// The next word for the CPU, if a packet from the stick has one.
+    pub(super) fn send(&mut self) -> Option<u32> {
+        let transfer = self
+            .transfer
+            .as_mut()
+            .filter(|transfer| transfer.packet.code.is_from_stick())?;
+        let word = transfer.words.pop();
+        if transfer.words.is_empty() {
+            self.end(Answer::Correct);
+        }
+        word
+    }
+
+    fn end(&mut self, answer: Answer) {
+        self.transfer = None;
+        self.has_answer_error = answer == Answer::None;
         self.has_interrupt = true;
     }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Answer {
+    Correct,
+    None,
 }
 
 impl Transfer {
@@ -87,8 +121,33 @@ impl Transfer {
         Ok(Self {
             register,
             packet: Packet::parse(register)?,
-            bytes: Vec::new(),
+            words: Vec::new(),
         })
+    }
+
+    /// Puts the data of the stick into the FIFO. The bytes after its end are 0.
+    fn fill(&mut self, mut bytes: Vec<u8>) {
+        bytes.resize(self.packet.fifo_words() * WORD, 0);
+        let (words, _) = bytes.as_chunks();
+        let words = words.iter().map(|word| u32::from_le_bytes(*word));
+        self.words = words.rev().collect();
+    }
+
+    /// The data of the CPU, without the bytes after its end.
+    fn bytes(&self) -> Vec<u8> {
+        let bytes = self.words.iter().flat_map(|word| word.to_le_bytes());
+        bytes.take(self.packet.size).collect()
+    }
+
+    fn check(&self, section: &Section<'_>) -> Result<(), StateError> {
+        let count = self.words.len();
+        let limit = self.packet.fifo_words();
+        let is_correct = if self.packet.code.is_from_stick() {
+            (1..=limit).contains(&count)
+        } else {
+            count < limit
+        };
+        section.check(is_correct, "the data of a packet")
     }
 }
 
@@ -103,24 +162,19 @@ impl Value for Interface {
         section.value(has_interrupt)?;
         let mut register = transfer.as_ref().map(|transfer| transfer.register);
         section.value(&mut register)?;
-        let loaded = register.map(Transfer::new).transpose();
+        let Some(register) = register else {
+            *transfer = None;
+            return Ok(());
+        };
+        let mut words = transfer.take().map_or(Vec::new(), |old| old.words);
+        let loaded = Transfer::new(register);
         section.check(loaded.is_ok(), "the packet")?;
-        let bytes = transfer.take().map(|transfer| transfer.bytes);
-        *transfer = loaded.unwrap_or_default();
-        if let Some(transfer) = transfer {
-            transfer.bytes = bytes.unwrap_or_default();
-            transfer.transfer_bytes(section)?;
+        if let Ok(mut loaded) = loaded {
+            section.list(&mut words, loaded.packet.fifo_words())?;
+            loaded.words = words;
+            loaded.check(section)?;
+            *transfer = Some(loaded);
         }
         Ok(())
-    }
-}
-
-impl Transfer {
-    fn transfer_bytes(&mut self, section: &mut Section<'_>) -> Result<(), StateError> {
-        let size = self.packet.padded_size();
-        section.list(&mut self.bytes, size)?;
-        let has_space = self.bytes.len() < size && self.bytes.len().is_multiple_of(4);
-        let is_correct = has_space && !self.packet.code.is_from_stick();
-        section.check(is_correct, "the data of the packet")
     }
 }

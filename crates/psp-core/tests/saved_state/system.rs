@@ -6,7 +6,7 @@ use psp_core::{
     device::{Device, Narrow},
     kirk::{Kirk, keys::Keys},
     memory::Memory,
-    memory_stick::MemoryStick,
+    memory_stick::{MemoryStick, Stick},
     processor::Processor,
     system_registers::SystemRegisters,
 };
@@ -88,6 +88,50 @@ fn a_memory_stick_packet_continues_after_a_load() {
     let status = loaded.read_narrow(0x38, Narrow::Bits16);
     assert_eq!(status, Some(Ok(0x1120)));
     check(0x44, MemoryStick::default, stick);
+}
+
+fn with_stick() -> MemoryStick {
+    let mut controller = MemoryStick::default();
+    controller.insert(Stick::default());
+    controller
+}
+
+/// Sends packets of not more than eight bytes.
+fn send_packets(controller: &mut MemoryStick, packets: &[(u32, u64)]) {
+    let memory = &mut Memory::local_ram();
+    for &(packet, data) in packets {
+        let result = controller.write_narrow(0x30, Narrow::Bits16, packet, memory);
+        assert_eq!(result, Some(Ok(())));
+        controller.write(0x34, data as u32, memory).unwrap();
+        controller.write(0x34, (data >> 32) as u32, memory).unwrap();
+    }
+}
+
+#[test]
+fn a_memory_stick_keeps_its_registers_and_the_data_of_a_packet() {
+    let mut controller = with_stick();
+    let memory = &mut Memory::local_ram();
+    let serial = controller.write_narrow(0x3C, Narrow::Bits16, 0x6017, memory);
+    assert_eq!(serial, Some(Ok(())));
+    // The stick then has parallel mode, a data count and an address.
+    let packets = [(0x8004, 0x0810_0810), (0xB008, 0x0706_0504_0302_0100)];
+    send_packets(&mut controller, &packets);
+    let parallel = controller.write_narrow(0x3C, Narrow::Bits16, 0x2007, memory);
+    assert_eq!(parallel, Some(Ok(())));
+    let packet = controller.write_narrow(0x30, Narrow::Bits16, 0x4008, memory);
+    assert_eq!(packet, Some(Ok(())));
+    assert_eq!(controller.read(0x34), Ok(0x0302_0100));
+    let mut loaded = load(with_stick(), &save(&mut controller)).unwrap();
+    assert_eq!(loaded.read(0x34), Ok(0x0706_0504));
+    check(0x44, with_stick, controller);
+}
+
+#[test]
+fn a_load_needs_the_same_memory_stick() {
+    let with = save(&mut with_stick());
+    assert!(load(MemoryStick::default(), &with).is_err());
+    let without = save(&mut MemoryStick::default());
+    assert!(load(with_stick(), &without).is_err());
 }
 
 /// An invented key.

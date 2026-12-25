@@ -6,39 +6,41 @@ use crate::fault::Fault;
 const SIZE_BITS: u32 = 0x3FF;
 /// The FIFO moves this number of bytes at a time.
 const UNIT: usize = 8;
+const WORDS_IN_UNIT: usize = 2;
 
 /// See docs/hardware/memory-stick-media.md#packets
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Code {
-    ReadMagicGateStatus,
-    ReadLongData,
-    ReadShortData,
-    ReadRegisters,
-    GetInterrupt,
-    SelectRegisters,
-    SetLongCommand,
-    WriteRegisters,
-    WriteShortData,
-    WriteLongData,
-    SetCommand,
+    ReadMagicGateStatus = 1,
+    ReadLongData = 2,
+    ReadShortData = 3,
+    ReadRegisters = 4,
+    GetInterrupt = 7,
+    SelectRegisters = 8,
+    SetLongCommand = 9,
+    WriteRegisters = 11,
+    WriteShortData = 12,
+    WriteLongData = 13,
+    SetCommand = 14,
 }
 
+const CODES: [Code; 11] = [
+    Code::ReadMagicGateStatus,
+    Code::ReadLongData,
+    Code::ReadShortData,
+    Code::ReadRegisters,
+    Code::GetInterrupt,
+    Code::SelectRegisters,
+    Code::SetLongCommand,
+    Code::WriteRegisters,
+    Code::WriteShortData,
+    Code::WriteLongData,
+    Code::SetCommand,
+];
+
 impl Code {
-    fn find(number: u32) -> Option<Self> {
-        Some(match number {
-            1 => Self::ReadMagicGateStatus,
-            2 => Self::ReadLongData,
-            3 => Self::ReadShortData,
-            4 => Self::ReadRegisters,
-            7 => Self::GetInterrupt,
-            8 => Self::SelectRegisters,
-            9 => Self::SetLongCommand,
-            11 => Self::WriteRegisters,
-            12 => Self::WriteShortData,
-            13 => Self::WriteLongData,
-            14 => Self::SetCommand,
-            _ => return None,
-        })
+    pub(super) fn number(self) -> u32 {
+        self as u32
     }
 
     pub(super) fn is_from_stick(self) -> bool {
@@ -69,7 +71,8 @@ impl Packet {
     /// The value has the format of the packet register.
     pub(super) fn parse(value: u32) -> Result<Self, Fault> {
         let number = value >> 12;
-        let code = Code::find(number).ok_or(unsupported("the packet code", number))?;
+        let code = CODES.into_iter().find(|code| code.number() == number);
+        let code = code.ok_or(unsupported("the packet code", number))?;
         let size = value & SIZE_BITS;
         if size == 0 || value & 0xFFF != size {
             return Err(unsupported("the packet", value));
@@ -80,8 +83,8 @@ impl Packet {
         })
     }
 
-    /// The bytes that go through the FIFO.
-    pub(super) fn padded_size(self) -> usize {
-        self.size.next_multiple_of(UNIT)
+    /// The words that go through the FIFO.
+    pub(super) fn fifo_words(self) -> usize {
+        self.size.div_ceil(UNIT) * WORDS_IN_UNIT
     }
 }

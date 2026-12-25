@@ -176,18 +176,23 @@ The VSH can start the system again. For example, it does this after it repairs t
 
 The module is `crates/psp-core/src/memory_stick.rs`. Its parts are in `crates/psp-core/src/memory_stick/`.
 
-- There is no stick, so the state in the system registers is always 0.
+- The program does not insert a stick yet, so the state in the system registers is always 0. The tests insert one. For the stick, see [memory-stick-media.md](memory-stick-media.md#emulation).
 - A reset is complete immediately, and makes its register 0. A reset of the interface also ends the packet and its interrupt. This is a `guess`.
-- The other bits of `0x1D200004` and bits 0 to 2 of `0x1D20003C` only keep their values.
+- The other bits of `0x1D200004` and bits 0 to 2 and 4 of `0x1D20003C` only keep their values.
 - Each register is 0 at the start of the machine, but bits 5 and 12 of the status are 1. This is a `guess`.
 - Bit 5 of the status is always 1, because we do not know its function.
 - A packet needs no time. Without a stick, a packet ends with bit 8 of the status. A packet to the stick first waits for all its data. This is a `guess`.
+- If bit 14 of `0x1D20003C` does not agree with the mode of the stick, a packet is a fault. A console possibly gives an error bit.
+- While a packet has data, bit 14 of the status is 1 and bit 12 is 0. A packet from the stick is complete after the CPU reads all its data. That bit 12 waits for the CPU is a `guess`.
+- The bytes in the FIFO after the end of a packet from the stick are 0. This is a `guess`.
+- Bit 13 of the status is 1 while the INT register of the stick is not 0. Bits 0 to 3 are always 0 in serial mode. This is a `guess`.
+- There is never a CRC error.
 - The end of a packet sets the interrupt. Bit 13 of `0x1D20003C` lets it go to line 7. The interrupt also waits while this bit is 0, which is a `guess`.
 - Bit 11 of `0x1D20003C` is always 0 for a read. This is a `guess`.
 - No program can start, so `0x1D200000` is always 0. `0x1D200040` accepts only 0.
 - These are faults: an unknown register or bit, an unknown packet code, a packet with no data, a packet during a different one, and data that no packet needs. An access that does not have the width of its register is also a fault.
 
-A stick needs the program unit, DMA and a source of data. These parts do not exist yet.
+The program unit, DMA and the source of data do not exist yet.
 
 ## Open questions
 
