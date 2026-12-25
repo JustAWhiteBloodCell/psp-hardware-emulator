@@ -5,7 +5,7 @@
 This page tells which kinds of start of a custom firmware (CFW) need the exact bytes of the [boot ROM](boot-rom.md). It is about the PSP-1000 with firmware 6.61. We did not test it on a console.
 
 - PRO on 6.61 needs the real boot ROM, because the official IPL needs it.
-- The new cIPL of ARK-4 replaces this step. We do not know if it can start with our own boot ROM.
+- The new cIPL of ARK-4 replaces this step. Our own boot ROM starts it, but it stops soon, because our CPU loses its registers in a reset. See [Trial of the new cIPL](#trial-of-the-new-cipl).
 
 [Dump of the boot ROM](boot-rom-dump.md) compares the methods to get the real bytes. [Targets](../targets.md#custom-firmware) has the plan for CFW.
 
@@ -53,6 +53,27 @@ We also ran the two IPLs with our own boot ROM, and changed one byte of it. A ch
 
 The restart code of [2] is from an older firmware. That 6.61 does the same is `inferred`.
 
+## New cIPL of ARK-4
+
+The file for the PSP-1000 has 45 IPL blocks that are ready for the NAND. These facts are `inferred` from its blocks and its code:
+
+1. Blocks 0 to 43 go to the graphics memory, from `0x040E0000`. They have ECDSA signatures. None of them has an entry point.
+2. Block 44 has a CMAC and no ECDSA signature. Its load address is `0xBC10004C`, the reset register, and its size is one word. Thus the copy in the boot ROM starts a reset of the CPU. The word is `0x2F6`, so KIRK gets no reset.
+3. The reset removes the boot ROM, and the shared RAM shows at the reset vector. The shared RAM still contains block 44, because the boot ROM decrypts each block there.
+4. The CPU runs the header of block 44 as instructions. The load address is a `cache` instruction, the size is a shift with no effect, and the entry point is a branch to `0xBFC00020`. The code there jumps to `0x040E0000`.
+5. The code at `0x040E0000` writes to the stack immediately. It does not set `$sp`.
+6. It then starts GPIO and syscon, writes a version word to `0xBFC00FFC` in the shared RAM, and reads the buttons and the start reason. It can start a program from the Memory Stick. If not, it changes the official IPL at `0x040EC000` and jumps to it.
+
+Step 5 shows that `$sp` keeps its value in this reset. If it did not, the new cIPL could not operate on a console, and [7] tells that it operates on all models. `inferred` The stack of the boot ROM is in the scratchpad, so this memory must keep its contents also.
+
+## Trial of the new cIPL
+
+We put the unchanged blocks into a NAND image that has only an IPL, and started it with our own boot ROM. The emulator had no changes.
+
+- Our boot ROM accepted all 45 blocks. The last block started the reset in the emulator, and the code of ARK-4 then ran.
+- After 2,003,318 steps, the CPU stopped at `0x040E0298`, with a write to `0xFFFFFFFC`. This is the first write to the stack. `$sp` was 0, because our reset sets all [CPU registers](cpu.md#registers) to 0.
+- The code did not get to the official IPL. We do not know if there are more stops.
+
 ## In the emulator
 
 - The blocks of this IPL use the ECDSA mode of [KIRK command 1](kirk.md#data-layout-of-command-1). The emulator examines these signatures, and they are correct.
@@ -65,7 +86,8 @@ The restart code of [2] is from an older firmware. That 6.61 does the same is `i
 
 - **Why does 6.61 have a constant for some results?** Possibly there are two versions of the boot ROM, and the constant makes their results equal. This is a `guess`. Start the IPL with the dump of a PSP-1001 and look at this step.
 - **Does the 6.61 IPL start with a real boot ROM?** Start the IPL with a dump. If the first part does not go to its loop, the dump has the correct bytes.
-- **Can the new cIPL start with our boot ROM?** It uses an error in the reset, so the exact behavior of the ROM and of KIRK is important. A trial in the emulator can answer this.
+- **Can the new cIPL start 6.61 with our boot ROM?** Keep the CPU registers in a reset through `0x1C10004C`, and do the [trial](#trial-of-the-new-cipl) again.
+- **Which registers does the reset keep?** We have evidence only for `$sp`. Write known values to `$1` to `$31`, HI, LO and COP0 on a console, do the reset, and compare.
 - **Does the second part read the boot ROM or a copy of it?** Examine it after the first question has an answer.
 - **What does the IPL do at a return from sleep?** Record the reads of the boot ROM in the emulator at this start.
 
