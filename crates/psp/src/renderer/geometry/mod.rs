@@ -25,6 +25,8 @@ const GROUP_SIZE: u32 = 64;
 const POINT_SIZE: u32 = 36;
 const CLIP_VERTEX_SIZE: u32 = 64;
 
+/// The programs that calculate the triangles. They keep no data of a draw.
+#[derive(Clone)]
 pub struct Geometry {
     bones: ComputePipeline,
     surface: ComputePipeline,

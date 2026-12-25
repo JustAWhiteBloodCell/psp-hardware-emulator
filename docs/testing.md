@@ -43,11 +43,12 @@ Tiers 0, 1 and 2 must pass on a new clone. The computer must have Rust, the SDL3
 
 ## Calculations on the GPU
 
-This rule is for the transformation and the light, which only the shaders calculate. See [design.md](design.md#decisions). This part of the renderer does not exist yet.
+This rule is for the transformation and the light, which only the shaders calculate. See [design.md](design.md#decisions).
 
 - The tests have a small reference in Rust. It calculates the same result on the CPU. It is only test code, and not a second renderer.
 - Write the reference from the formulas in [graphics-engine.md](hardware/graphics-engine.md), and not from the shader. Then one error does not get into both.
 - A test draws with the software Vulkan driver, downloads the pixels and compares them with the reference.
+- The driver compiles the compute shaders for approximately 0.3 seconds. Thus all scenes of one test share these programs. The other parts of the renderer are new in each scene.
 - Each comparison has a tolerance. The page gives the reason for it.
 - Include unusual values: W of 0 or less, vertices behind the camera, very large coordinates and a scale of 0. Examine all types of light.
 

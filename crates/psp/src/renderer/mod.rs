@@ -17,6 +17,7 @@ mod targets;
 pub mod texture;
 
 pub use error::Error;
+pub use geometry::Geometry;
 
 use error::report;
 use geometry::Model;
@@ -52,9 +53,16 @@ pub struct GpuRenderer {
 
 impl GpuRenderer {
     pub fn new(device: Device) -> Result<Self, Error> {
+        let geometry = Geometry::new(&device)?;
+        Self::with_geometry(device, geometry)
+    }
+
+    /// The GPU driver needs a long time to compile the geometry programs, so renderers can share
+    /// them.
+    pub fn with_geometry(device: Device, geometry: Geometry) -> Result<Self, Error> {
         Ok(Self {
             pipelines: Pipelines::new(&device)?,
-            passes: Passes::new(&device)?,
+            passes: Passes::new(&device, geometry)?,
             targets: Targets::default(),
             waiting: Vec::new(),
             device,

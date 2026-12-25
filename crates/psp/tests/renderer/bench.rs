@@ -1,6 +1,6 @@
 //! Runs display lists with the renderer and reads the pixels from the memory.
 
-use psp::renderer::GpuRenderer;
+use psp::renderer::{Geometry, GpuRenderer};
 use psp_core::{
     address::PhysAddr,
     device::Device as _,
@@ -13,7 +13,10 @@ use psp_core::{
     memory::Memory,
 };
 use sdl3::gpu::Device;
-use std::{cell::RefCell, rc::Rc};
+use std::{
+    cell::{OnceCell, RefCell},
+    rc::Rc,
+};
 
 const LIST_REGISTER: u32 = 0x108;
 const RUN_REGISTER: u32 = 0x100;
@@ -47,6 +50,12 @@ pub type TexturedCorner = (u16, u16, Corner);
 /// X, Y and the color. The highest byte of the color is alpha.
 pub type Corner = (i16, i16, u32);
 
+thread_local! {
+    /// The driver compiles these programs one time for each test. All other parts of a renderer are
+    /// new in each bench.
+    static GEOMETRY: OnceCell<Geometry> = const { OnceCell::new() };
+}
+
 /// The tests read the counter, and the engine draws.
 struct Shared(Rc<RefCell<GpuRenderer>>);
 
@@ -69,7 +78,11 @@ pub struct Bench {
 impl Bench {
     /// The color buffer has `SIDE` x `SIDE` pixels in RGBA8888.
     pub fn new(device: &Device) -> Self {
-        let renderer = GpuRenderer::new(device.clone()).unwrap();
+        let geometry = GEOMETRY.with(|geometry| {
+            let new = || Geometry::new(device).unwrap();
+            geometry.get_or_init(new).clone()
+        });
+        let renderer = GpuRenderer::with_geometry(device.clone(), geometry).unwrap();
         let renderer = Rc::new(RefCell::new(renderer));
         let mut bench = Self {
             engine: GraphicsEngine::with_renderer(Box::new(Shared(renderer.clone()))),

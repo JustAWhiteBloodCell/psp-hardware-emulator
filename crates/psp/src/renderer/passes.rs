@@ -74,11 +74,11 @@ impl Shapes {
 }
 
 impl Passes {
-    pub fn new(device: &Device) -> Result<Self, Error> {
+    pub fn new(device: &Device, geometry: Geometry) -> Result<Self, Error> {
         let blank = Image::new(device, Kind::Color, 1, 1)?;
         blank.upload(&[0; 4])?;
         Ok(Self {
-            geometry: Geometry::new(device)?,
+            geometry,
             sampler: device.create_sampler(SamplerCreateInfo::new())?,
             blank,
             count: 0,
