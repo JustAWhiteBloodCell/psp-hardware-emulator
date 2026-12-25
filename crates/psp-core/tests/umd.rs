@@ -369,6 +369,19 @@ fn command_10_writes_the_sectors_to_the_buffers() {
     assert_eq!(check.umd.warnings(), []);
 }
 
+/// The file system of 2.50 needs this. See docs/hardware/umd.md#sectors
+#[test]
+fn the_controller_ignores_two_bits_of_an_address() {
+    for extra in 1..4 {
+        let mut check = Check::with_read();
+        let buffers = [(PhysAddr(FIRST.0 + 8 + extra), 3 * SECTOR_SIZE)];
+        check.run_command(0x10A, 3 * 2064, &buffers).unwrap();
+        assert_eq!(check.bytes(FIRST, 9), [[0xEE; 8].as_slice(), &[5]].concat());
+        let end = PhysAddr(FIRST.0 + 7 + 3 * SECTOR_SIZE as u32);
+        assert_eq!(check.bytes(end, 2), [7, 0xEE]);
+    }
+}
+
 #[test]
 fn command_10_needs_the_data_and_the_size_of_a_read() {
     let buffers = [(FIRST, 3 * SECTOR_SIZE)];

@@ -305,6 +305,8 @@ Sense key 2 with code `0x3A` means that there is no disc. `documented` [3] Byte 
 3. It sends command 10, and waits for bit 0 of `0x20`.
 4. It waits until the drive shows the end of the packet.
 
+The controller ignores bits 0 and 1 of the address of an output buffer. If a program reads a file to an address that is not a multiple of 4, the file system of 2.50 gives this address to the controller with no change. After the command, it moves the data from the address with 0 in the two bits to the correct address. `inferred` from `umd9660.prx` of 2.50, at `0x8810D3A0` in the RAM. Before we knew this, a game got one byte too many and stopped with an exception.
+
 The drive must not end the packet before command 10. In the test, the end of the packet came with the end of command 10. The other 16 bytes of each sector do not go to memory. Possibly the controller uses them for the authentication of the sector, which is a `guess`.
 
 With a disc image, the kernel read the sectors 16, 18, 22, 23 and 64. This is the usual sequence of an ISO 9660 file system. Then the start continued as with no disc. We did not start a game.

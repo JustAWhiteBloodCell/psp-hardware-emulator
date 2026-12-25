@@ -51,6 +51,8 @@ const READ_SECTORS: u32 = 0x10A;
 
 /// The memory gets only 2048 bytes of each sector.
 const SECTOR_TRANSFER_SIZE: usize = 2064;
+/// See docs/hardware/umd.md#sectors
+const NOT_IN_ADDRESS: u32 = 0b11;
 const CHECK_SIZE: usize = 8 * SECTOR_SIZE;
 
 const COMMAND_END: u32 = 1;
@@ -140,7 +142,7 @@ impl Umd {
         for &[at, length] in buffers.iter().filter(|[_, length]| *length != 0) {
             let (part, rest) = data.split_at(length as usize);
             memory
-                .slice_mut(PhysAddr(at), part.len())?
+                .slice_mut(PhysAddr(at & !NOT_IN_ADDRESS), part.len())?
                 .copy_from_slice(part);
             data = rest;
         }
