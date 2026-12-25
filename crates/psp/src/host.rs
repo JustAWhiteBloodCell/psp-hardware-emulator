@@ -40,6 +40,13 @@ impl Host {
         }
     }
 
+    /// Tells on the menu bar that a save succeeded.
+    pub fn show_saved(&mut self) {
+        if let Self::Window(window, _) = self {
+            window.show_saved();
+        }
+    }
+
     /// Shows the frame and gives the wishes of the user for the next one.
     pub fn end_frame(
         &mut self,

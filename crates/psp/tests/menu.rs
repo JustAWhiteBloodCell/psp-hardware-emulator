@@ -188,3 +188,58 @@ fn a_message_has_one_line_of_characters_that_the_bar_can_show() {
     assert_eq!(menu.message(), Some(expected.as_str()));
     assert_eq!(expected.len(), 58);
 }
+
+/// The menu gets the status one time for each frame.
+fn show_frames(menu: &mut Menu, count: u32) {
+    for _ in 0..count {
+        menu.show(Status::default());
+    }
+}
+
+#[test]
+fn the_bar_tells_for_two_seconds_that_the_state_is_saved() {
+    let mut menu = Menu::default();
+    assert_eq!(menu.note(), None);
+    menu.show_saved();
+    show_frames(&mut menu, 119);
+    assert_eq!(menu.note().map(|note| note.label), Some("Saved"));
+    show_frames(&mut menu, 1);
+    assert_eq!(menu.note(), None);
+    show_frames(&mut menu, 1);
+    assert_eq!(menu.note(), None);
+}
+
+#[test]
+fn a_second_save_shows_the_note_for_the_full_time_again() {
+    let mut menu = Menu::default();
+    menu.show_saved();
+    show_frames(&mut menu, 100);
+    menu.show_saved();
+    show_frames(&mut menu, 100);
+    assert!(menu.note().is_some());
+}
+
+#[test]
+fn the_items_operate_while_the_bar_shows_the_note() {
+    let mut menu = menu_with(Place::Inside, Place::Inside);
+    menu.show_saved();
+    let note = menu.note().expect("the note");
+    let last = *menu.texts().last().expect("the last item");
+    assert!(note.column > last.column + last.label.len());
+    assert!(note.column + note.label.len() < 60);
+    assert_eq!(menu.click(note.column), None);
+    assert_eq!(menu.click(42), Some(Item::Load));
+    menu.press(Key::Menu);
+    assert!(menu.is_open());
+}
+
+/// The note is about a different save.
+#[test]
+fn an_error_removes_the_note() {
+    let mut menu = Menu::default();
+    menu.show_saved();
+    menu.show_message("no save");
+    assert_eq!(menu.click(0), None);
+    assert_eq!(menu.message(), None);
+    assert_eq!(menu.note(), None);
+}

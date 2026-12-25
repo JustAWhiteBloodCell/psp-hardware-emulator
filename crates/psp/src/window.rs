@@ -68,8 +68,12 @@ impl Window {
     /// Shows one picture until the user closes the window. No picture is a black screen. There is
     /// no run now, so the menu can only end the program.
     pub fn hold(&mut self, rgb: Option<&[u8]>) -> Result<(), Box<dyn Error>> {
-        self.show_status(Status::default());
-        while !self.is_closed && self.show(rgb)?.is_continue() {}
+        while !self.is_closed {
+            self.show_status(Status::default());
+            if self.show(rgb)?.is_break() {
+                break;
+            }
+        }
         Ok(())
     }
 
@@ -89,7 +93,7 @@ impl Window {
         })
     }
 
-    /// Changes the menu bar to agree with the console.
+    /// Changes the menu bar to agree with the console. Call it one time for each frame.
     pub fn show_status(&mut self, status: Status) {
         self.controls.menu.show(status);
     }
@@ -97,6 +101,10 @@ impl Window {
     /// Shows a text on the menu bar until the next click or key of the menu.
     pub fn show_message(&mut self, text: &str) {
         self.controls.menu.show_message(text);
+    }
+
+    pub fn show_saved(&mut self) {
+        self.controls.menu.show_saved();
     }
 
     /// The item that the user started since the last call. The window does "End" itself.

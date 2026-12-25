@@ -127,8 +127,9 @@ impl Session<'_> {
         let Some(state) = &mut self.menu_state else {
             return;
         };
-        if let Err(error) = state.save(machine, step, &self.slots) {
-            show_error(&mut self.host, state, "no save", &error.to_string());
+        match state.save(machine, step, &self.slots) {
+            Ok(()) => self.host.show_saved(),
+            Err(error) => show_error(&mut self.host, state, "no save", &error.to_string()),
         }
     }
 

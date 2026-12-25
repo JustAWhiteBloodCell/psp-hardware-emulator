@@ -5,6 +5,10 @@ const GAP: usize = 2;
 /// The bar has space for 60 characters. One of them is free at each end.
 const MESSAGE_LENGTH: usize = 58;
 const CUT: &str = "...";
+/// It is after the last item, also when all items have their longest labels.
+const NOTE_COLUMN: usize = 52;
+/// Approximately 2 seconds.
+const NOTE_FRAMES: u32 = 120;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Item {
@@ -72,11 +76,14 @@ pub struct Menu {
     /// The selection is closed without an item.
     selected: Option<Item>,
     message: Option<String>,
+    /// The frames that continue to show the note.
+    note_frames: u32,
 }
 
 impl Menu {
-    /// Changes the items to agree with the console.
+    /// Changes the items to agree with the console. Call it one time for each frame.
     pub fn show(&mut self, status: Status) {
+        self.note_frames = self.note_frames.saturating_sub(1);
         self.status = status;
         self.selected = self.selected.filter(|&item| self.can_operate(item));
     }
@@ -84,7 +91,21 @@ impl Menu {
     /// Shows a text in place of the items until the next click or key of the menu.
     pub fn show_message(&mut self, text: &str) {
         self.selected = None;
+        self.note_frames = 0;
         self.message = Some(one_line(text));
+    }
+
+    /// Tells next to the items that the state is in its file.
+    pub fn show_saved(&mut self) {
+        self.note_frames = NOTE_FRAMES;
+    }
+
+    pub fn note(&self) -> Option<Text> {
+        (self.note_frames > 0).then_some(Text {
+            column: NOTE_COLUMN,
+            label: "Saved",
+            look: Look::Usual,
+        })
     }
 
     pub fn message(&self) -> Option<&str> {

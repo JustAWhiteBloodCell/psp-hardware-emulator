@@ -27,7 +27,8 @@ pub fn draw(canvas: &mut WindowCanvas, menu: &Menu) -> Result<(), Error> {
         canvas.draw_debug_text(message, (CHARACTER as i32, TOP))?;
         return Ok(());
     }
-    draw_items(canvas, &menu.texts())
+    draw_items(canvas, &menu.texts())?;
+    draw_items(canvas, menu.note().as_slice())
 }
 
 fn draw_items(canvas: &mut WindowCanvas, texts: &[Text]) -> Result<(), Error> {
