@@ -63,6 +63,8 @@ impl Machine {
             debug_uart: _,
             pins: _,
             umd_drive: _,
+            // It is false in a new machine, so the next step examines all lines.
+            is_settled: _,
         } = self;
         file.section(RUN, |section| section.value(step))?;
         file.section(CPU, |section| cpu.state(section))?;

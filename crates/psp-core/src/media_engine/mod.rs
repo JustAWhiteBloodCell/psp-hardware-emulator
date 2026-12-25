@@ -29,6 +29,10 @@ pub struct MediaEngine {
     interrupt_controller: Rc<RefCell<InterruptController>>,
     system_registers: Rc<RefCell<SystemRegisters>>,
     is_in_reset: bool,
+    /// The steps that only count, if the main CPU uses no device.
+    quiet_steps: u32,
+    /// The state at the start of the quiet steps.
+    is_running: bool,
 }
 
 impl MediaEngine {
@@ -42,19 +46,35 @@ impl MediaEngine {
             interrupt_controller,
             system_registers,
             is_in_reset: false,
+            quiet_steps: 0,
+            is_running: false,
         }
     }
 
     /// Runs one instruction, if the main CPU permits it.
     pub fn step(&mut self, shared: &mut Bus) -> Result<(), Stop> {
-        match self.state() {
-            MediaEngineState::Running => self.run(shared),
-            MediaEngineState::NoClock => Ok(()),
-            MediaEngineState::Reset => {
-                self.reset();
-                Ok(())
+        if self.quiet_steps != 0 && !shared.has_change() {
+            self.quiet_steps -= 1;
+            if self.is_running {
+                self.cpu.skip_idle(1);
             }
+            return Ok(());
         }
+        match self.state() {
+            MediaEngineState::Running => self.run(shared)?,
+            MediaEngineState::NoClock => {}
+            MediaEngineState::Reset => self.reset(),
+        }
+        self.is_running = self.state() == MediaEngineState::Running;
+        // The machine must see each request first.
+        let has_request = self.system_registers.borrow().has_request();
+        self.quiet_steps = if has_request { 0 } else { self.idle_steps() };
+        Ok(())
+    }
+
+    /// The last step was not an instruction, and the next one is also not an instruction.
+    pub(crate) fn is_quiet(&self) -> bool {
+        self.quiet_steps != 0
     }
 
     /// How many steps only count, if the main CPU does nothing.
@@ -68,6 +88,9 @@ impl MediaEngine {
     }
 
     fn running_idle_steps(&self) -> u32 {
+        if !self.cpu.is_halted() {
+            return 0;
+        }
         let controller = self.interrupt_controller.borrow();
         let is_called = self
             .system_registers
@@ -84,6 +107,7 @@ impl MediaEngine {
 
     /// The same as this number of idle steps.
     pub(crate) fn skip_idle(&mut self, steps: u32) {
+        self.quiet_steps = self.quiet_steps.saturating_sub(steps);
         match self.state() {
             MediaEngineState::Running => self.cpu.skip_idle(steps),
             MediaEngineState::NoClock | MediaEngineState::Reset => {}
@@ -105,6 +129,7 @@ impl MediaEngine {
 
     /// The memory and the devices as this CPU sees them.
     pub fn view<'a>(&'a mut self, shared: &'a mut Bus) -> View<'a> {
+        self.quiet_steps = 0;
         View::new(&mut self.private, shared)
     }
 

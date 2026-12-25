@@ -88,6 +88,10 @@ impl Bus {
         self.checks_events = is_on;
     }
 
+    pub(crate) fn checks_events(&self) -> bool {
+        self.checks_events
+    }
+
     /// The active interrupt lines of all devices.
     pub fn interrupts(&self) -> u64 {
         if self.checks_events {

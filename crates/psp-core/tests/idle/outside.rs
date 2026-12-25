@@ -4,7 +4,15 @@ use crate::{
     ACTIVE, CLOCK_ON, OTHER_CPU, RESETS, SEND_INTERRUPT, START_TIMER, machine,
     program::{CONTROLLER, SWITCH, Task},
 };
-use psp_core::{access::Access, address::PhysAddr, machine::Machine};
+use psp_core::{
+    access::Access,
+    address::PhysAddr,
+    device::Device,
+    fault::Fault,
+    machine::Machine,
+    memory::Memory,
+    saved_state::{StateError, StateFile},
+};
 
 /// Both CPUs are halted. They accept interrupts, but no device gives one.
 fn waiting_machine() -> Machine {
@@ -82,5 +90,57 @@ fn the_media_engine_gets_two_calls_in_sequence() {
         let mut view = machine.media_engine.view(&mut machine.bus);
         assert_eq!(view.read32(FLAGS), Ok(OTHER_CPU), "call {call}");
         view.write32(PhysAddr(ACTIVE), OTHER_CPU).unwrap();
+    }
+}
+
+/// The Media Engine waits, so the machine must not examine its requests in each step.
+#[test]
+fn a_call_from_outside_is_not_lost() {
+    let mut machine = waiting_machine();
+    machine.step().unwrap();
+    let mut view = machine.media_engine.view(&mut machine.bus);
+    view.write32(PhysAddr(SEND_INTERRUPT), 1).unwrap();
+    for _ in 0..3 {
+        machine.step().unwrap();
+    }
+    assert_eq!(machine.skip_idle(5), 5, "the main CPU took the call");
+}
+
+/// Its interrupt line becomes active after an access, but it does not tell the bus.
+struct ForgetsItsEvent(u32);
+
+impl Device for ForgetsItsEvent {
+    fn read(&mut self, _: u32) -> Result<u32, Fault> {
+        Ok(0)
+    }
+
+    fn write(&mut self, _: u32, _: u32, _: &mut Memory) -> Result<(), Fault> {
+        Ok(())
+    }
+
+    fn advance(&mut self, cycles: u32) {
+        self.0 += cycles;
+    }
+
+    fn interrupts(&self) -> u64 {
+        u64::from(self.0 > 50) << 20
+    }
+
+    fn state(&mut self, _: &mut StateFile<'_>) -> Result<(), StateError> {
+        Ok(())
+    }
+}
+
+/// The reference must examine the lines after each step, also if nothing changed.
+#[test]
+#[should_panic(expected = "ForgetsItsEvent changed its interrupt lines")]
+fn the_reference_finds_a_device_that_forgets_an_event() {
+    let mut machine = waiting_machine();
+    let device = Box::new(ForgetsItsEvent(0));
+    machine.bus.attach(PhysAddr(0x1F00_0000), 4, device);
+    machine.check_events(true);
+    // `skip_idle` also examines the lines, so this test does not use it.
+    for _ in 0..100 {
+        machine.step().unwrap();
     }
 }

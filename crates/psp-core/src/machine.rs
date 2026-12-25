@@ -82,6 +82,9 @@ pub struct Machine {
     audio: Rc<RefCell<Audio>>,
     dma_controller: Rc<RefCell<DmaController>>,
     debug_uart: Rc<RefCell<Uart>>,
+    /// The last step had no change, so the interrupt controller and its signal are correct.
+    /// See docs/design.md#events
+    is_settled: bool,
 }
 
 impl Machine {
@@ -113,6 +116,7 @@ impl Machine {
             audio: shared(Audio::default()),
             dma_controller: shared(DmaController::default()),
             debug_uart: shared(Uart::new("debug UART")),
+            is_settled: false,
         };
         machine.attach_devices(keys, graphics_engine);
         machine
@@ -188,21 +192,34 @@ impl Machine {
 
     /// Runs one instruction of each CPU, and then moves the time of all devices forward.
     pub fn step(&mut self) -> Result<(), Stop> {
-        self.cpu.set_interrupt(self.is_interrupt_active());
+        if !self.is_settled {
+            self.cpu.set_interrupt(self.is_interrupt_active());
+        }
         self.cpu.step(&mut self.bus)?;
         self.media_engine.step(&mut self.bus)?;
         self.bus.advance(CYCLES_PER_STEP);
-        if self.bus.take_change() {
+        let has_change = self.bus.take_change();
+        if has_change {
             self.send_audio()
                 .map_err(|fault| self.cpu.stop(StopCause::Fault(fault)))?;
         }
+        // The Media Engine can send a request with no access to the shared bus.
+        let is_new = has_change || !self.media_engine.is_quiet() && self.has_request();
+        if is_new || !self.is_settled {
+            self.settle();
+            self.is_settled = !is_new && !self.bus.checks_events();
+        }
+        Ok(())
+    }
+
+    /// Gives the lines to the interrupt controller, and does a reset of the CPU.
+    fn settle(&mut self) {
         let lines = self.interrupt_lines();
         self.interrupt_controller.borrow_mut().set_lines(lines);
         if self.system_registers.borrow_mut().take_cpu_reset() {
             self.bus.memory.hide_boot_rom();
             self.cpu.reset();
         }
-        Ok(())
     }
 
     /// Moves one word from the DMA controller to the audio if the audio requests it.

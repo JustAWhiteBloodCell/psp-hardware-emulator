@@ -34,7 +34,7 @@ impl Machine {
     }
 
     /// A step must take the requests of the system registers.
-    fn has_request(&self) -> bool {
+    pub(super) fn has_request(&self) -> bool {
         self.system_registers.borrow().has_request()
     }
 }
