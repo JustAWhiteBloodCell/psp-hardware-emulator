@@ -560,6 +560,7 @@ A copy moves the lines from top to bottom. `documented` [5] In source [5], a str
 These facts are `documented` [5]. We examined only through mode.
 
 - The GE draws a pixel if its center is in the shape. Thus the right and bottom sides of a rectangle are not in it. For a triangle, a center on the left or top side is in the shape. A rectangle with a transformation also contains a center that is 1/16 pixel to the left of its left side. If it goes from the bottom left to the top right, this rule is also for its top side. `documented` [16] and [31]
+- **A known difference.** The GPU of the host finds the pixels of our triangles. It can be wrong for a center that is exactly on a side. See [Pixels on a side](#pixels-on-a-side).
 - The drawing area starts at the scissor start. It ends at the smaller value of the scissor end and the region end, for X and for Y. The end is the last pixel in the area.
 - Without smooth shading, a triangle has the color of its last vertex.
 - In a triangle, a pixel has the color and the depth of its center. The GE drops the fractions. `documented` [17] See [Smooth colors](#smooth-colors) and [Depth of a pixel](#depth-of-a-pixel).
@@ -571,6 +572,15 @@ These facts are `documented` [5]. We examined only through mode.
 - All triangles of a strip or a fan have the direction of the first one.
 - Culling has no effect on points, lines, rectangles and in clear mode.
 - A draw changes alpha in the color buffer only with the stencil test or in clear mode.
+
+#### Pixels on a side
+
+Job `exp132` 1 in [52] shows a wrong pixel of our software GPU.
+
+- The corners of its triangle are (4101, -12813), (1621, 17187) and (36720, 23587) in 1/16 pixel.
+- The center of pixel (188, 19) is exactly on the left side, so the GE draws it.
+- Our software GPU gives a wrong value only for this pixel. An exact calculation with integers gives the checksum of the console.
+- A different GPU can have other wrong pixels. We did not examine one.
 
 ### Next part of a shape
 

@@ -238,7 +238,7 @@ The passes have the largest cost, not the copied pixels. Before, a drawing area 
 There are two other solutions. Both are large changes, so the owner decides about them:
 
 - **Layers on the GPU.** In each pass, the shader draws the next triangle of each pixel. A second depth buffer keeps its number. The CPU does not wait. But the renderer must know the number of layers, and the shader must do the depth test.
-- **A rasterizer in a compute shader.** It does all triangles of a pixel in sequence and needs no copies. It can also have the exact numbers of the GE. But there are then two renderers that must give the same pixels.
+- **A rasterizer in a compute shader.** It does all triangles of a pixel in sequence and needs no copies. It can also have the exact numbers of the GE. The GPU of the host does not always find the [same pixels](hardware/graphics-engine.md#pixels-on-a-side) as the GE. But there are then two renderers that must give the same pixels.
 
 The blending of the host GPU is not a solution for alpha blending, because it rounds in a different way.
 
