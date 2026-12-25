@@ -304,7 +304,7 @@ This command examines an ECDSA signature. It has no output. The input has `0x64`
 - If the signature is correct, the result is 0. If not, it is 5. `documented` [2]
 - The curve has the same `p` and `a` as the curve of command 1. The number `b`, the order and the base point are different. `documented` [2] These numbers are in the hardware, and the input does not contain them.
 
-The emulator does not have this command. `boot2` of 6.61 uses it for the signature at `0x104` of a module of [type 9](../formats/psp-module.md#type-9). `inferred` from its code at `0x8860055C`
+`boot2` of 6.61 uses it for the signature at `0x104` of a module of [type 9](../formats/psp-module.md#type-9). `inferred` from its code at `0x8860055C`
 
 1. It copies the signature, and writes 0 to its place in the header.
 2. It calculates a SHA-1 with command 11. The data starts at offset 4 of the module and goes to its end.
@@ -383,7 +383,7 @@ No source gives the time of a command. As a `guess`, a command that ends immedia
 
 ## Emulation
 
-The module is `crates/psp-core/src/kirk`. It has the commands 1, 4, 5, 7, 8, 11, 14, 15 and 18.
+The module is `crates/psp-core/src/kirk`. It has the commands 1, 4, 5, 7, 8, 11, 14, 15, 17 and 18.
 
 - A write of 1 to the [error register](#error-register) clears all registers and the random numbers immediately, and the register always gives 0. This is a `guess`. Each other value is a fault.
 - A command ends immediately. This is a `guess`. See [Timing](#timing). Thus the start register always gives 0. The IPL of 6.61 waits until bit 0 of it is 0. `inferred` from that IPL, part 2, at `0x040051A0`
@@ -391,6 +391,7 @@ The module is `crates/psp-core/src/kirk`. It has the commands 1, 4, 5, 7, 8, 11,
 - A write to the command end register does not change the status. The next start clears it. This is a `guess`. The write also stops the interrupt line. See [Interrupt](#interrupt).
 - Command 1 has the two signature modes. ECDSA uses the key `kirk1-ecdsa` from `firmware/keys.txt`. When the emulator reads that file, it examines if the seven numbers agree with each other. The code can only examine a signature and cannot make one.
 - Command 18 compares the CMAC with the optional key `kirk18` from `firmware/keys.txt`. Without this key, the result is 5, with a warning. The emulated console then has no value in its hardware, so no certificate is for it. With the option `--accept-certificates`, the result is always 0, with a warning, and the key has no effect. No console does this. In a test run of 1.50, the results 0 and 5 gave the same picture. See [Effects of command 18 in 1.50](#effects-of-command-18-in-150) for the other effects.
+- Command 17 uses the curve `kirk17-curve` from `firmware/keys.txt`. Without this line, the command is a fault. A public point that is not on the curve gives the result 5. This is a `guess`. No option accepts an incorrect signature.
 - Command 4 stops with a fault if the size is not a multiple of 16, because we do not know the random numbers of a console.
 - Commands 5 and 8 stop with a fault for each mode, key number and size that is not correct, so that we see it. Hardware gives the result 2 for an incorrect mode.
 - A fixed seed replaces the random hardware, so that each run gives the same result.

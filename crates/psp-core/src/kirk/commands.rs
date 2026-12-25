@@ -22,7 +22,7 @@ pub enum Outcome {
     IncorrectMode = 0x2,
     IncorrectHeader = 0x3,
     IncorrectData = 0x4,
-    IncorrectCertificate = 0x5,
+    IncorrectSignature = 0x5,
     NoSeed = 0xC,
     IncorrectEncryptionSlot = 0xE,
     IncorrectSlot = 0xF,
@@ -64,6 +64,13 @@ pub(super) mod slot {
     pub const KEY_TYPE: u8 = 3;
 }
 
+/// The input of command 17. See docs/hardware/kirk.md#data-layout-of-command-17
+mod check {
+    pub const PUBLIC_POINT: u32 = 0x00;
+    pub const HASH: u32 = 0x28;
+    pub const SIGNATURE: u32 = 0x3C;
+}
+
 /// The CMAC is after this number of bytes. See docs/hardware/kirk.md#data-layout-of-command-18
 const CERTIFICATE_SIZE: u32 = 0xA8;
 
@@ -81,6 +88,7 @@ impl Job<'_> {
             11 => self.hash(),
             14 => self.random_number(),
             15 => self.seed(),
+            17 => self.examine_signature(),
             18 => self.examine_certificate(),
             _ => Err(unsupported("command", command)),
         }
@@ -189,6 +197,20 @@ impl Job<'_> {
         Ok(Outcome::Success)
     }
 
+    /// See docs/hardware/kirk.md#data-layout-of-command-17
+    fn examine_signature(&mut self) -> Result<Outcome, Fault> {
+        let missing = "no key kirk17-curve for the command";
+        let curve = self.keys.curve().ok_or_else(|| unsupported(missing, 17))?;
+        let hash = self.array(check::HASH)?;
+        let signature = self.array(check::SIGNATURE)?;
+        let key = curve.public_key(&self.array(check::PUBLIC_POINT)?);
+        Ok(if key.is_some_and(|key| key.accepts(&hash, &signature)) {
+            Outcome::Success
+        } else {
+            Outcome::IncorrectSignature
+        })
+    }
+
     fn examine_certificate(&mut self) -> Result<Outcome, Fault> {
         let data = self.input(0, CERTIFICATE_SIZE)?;
         let expected = self.block(CERTIFICATE_SIZE)?;
@@ -209,7 +231,7 @@ impl Job<'_> {
         Ok(if is_correct {
             Outcome::Success
         } else {
-            Outcome::IncorrectCertificate
+            Outcome::IncorrectSignature
         })
     }
 
