@@ -7,7 +7,8 @@ use crate::{
     light::lights,
     model::{
         DEPTH_CLAMP, Random, THROUGH_TYPE, TYPE_WITH_NORMAL, VERTEX_TYPE, VERTICES, assert_same,
-        deep_bench, draw, draw_flat, draw_reference, environment, float, gradient, identity, words,
+        deep_bench, draw, draw_flat, draw_reference, environment, float, gradient, identity,
+        on_a_step, words,
     },
     smooth_lines::{SHOW_ALPHA, SMOOTH_LINES},
     software_gpu,
@@ -175,16 +176,6 @@ fn the_points_of_a_surface_have_the_pixels_of_the_reference() {
             }
         },
     );
-}
-
-/// The vertices of a surface have fractions. The GE keeps 1/16 pixel, and it goes toward 0.
-fn on_a_step(vertex: &Vertex) -> Vertex {
-    let [x, y, depth] = vertex.position;
-    let step = |value: f32| (value * 16.0).trunc() / 16.0;
-    Vertex {
-        position: [step(x), step(y), depth.floor()],
-        ..*vertex
-    }
 }
 
 /// Without a transformation, the vertices of a surface are screen coordinates. The view, the light and

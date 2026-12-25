@@ -1,8 +1,10 @@
 use crate::{
     bench::{
-        Bench, Corner, OLD, RECTANGLES, SMOOTH, TARGET, TRIANGLE_FAN, TRIANGLE_STRIP, TRIANGLES,
-        drawn, scissor_end,
+        Bench, Corner, LINE_STRIP, LINES, OLD, POINTS, RECTANGLES, SMOOTH, TARGET, TRIANGLE_FAN,
+        TRIANGLE_STRIP, TRIANGLES, drawn, scissor_end,
     },
+    geometry::Vertex,
+    model::{Random, THROUGH_TYPE, assert_same, deep_bench, draw, on_a_step},
     software_gpu,
 };
 use psp_core::address::PhysAddr;
@@ -237,4 +239,55 @@ fn each_list_reads_the_buffer_again() {
         assert_eq!(bench.pixel(0, 1), drawn(RED));
         assert_eq!(bench.pixel(1, 1), drawn(BLUE));
     });
+}
+
+/// The GE keeps 1/16 pixel of a position. It drops the other bits, so a small negative number is 0.
+#[test]
+fn a_position_in_through_mode_goes_to_a_step() {
+    software_gpu::run(
+        "shapes::a_position_in_through_mode_goes_to_a_step",
+        |device| {
+            let primitives = [
+                POINTS,
+                LINES,
+                LINE_STRIP,
+                TRIANGLES,
+                TRIANGLE_STRIP,
+                TRIANGLE_FAN,
+                RECTANGLES,
+            ];
+            for (seed, primitive) in (1..=210).zip(primitives.into_iter().cycle()) {
+                let mut random = Random(seed);
+                // Half of the positions are near the first pixel.
+                let limit = [0.5, 16.0][seed as usize / 7 % 2];
+                let vertices: Vec<Vertex> = (0..12).map(|_| random.vertex(limit)).collect();
+                let vertices: Vec<Vertex> = vertices.iter().map(in_front).collect();
+                let steps: Vec<Vertex> = vertices.iter().map(on_a_step).collect();
+                let [exact, expected] = [vertices, steps].map(|vertices| {
+                    let mut bench = deep_bench(device);
+                    draw(
+                        &mut bench,
+                        &[THROUGH_TYPE, SMOOTH],
+                        &vertices,
+                        primitive | 12,
+                    );
+                    bench
+                });
+                assert_same(
+                    &format!("{primitive:#x}, seed {seed}"),
+                    &exact,
+                    &expected,
+                    0,
+                );
+            }
+        },
+    );
+}
+
+fn in_front(vertex: &Vertex) -> Vertex {
+    let [x, y, _] = vertex.position;
+    Vertex {
+        position: [x, y, 0.0],
+        ..*vertex
+    }
 }

@@ -12,7 +12,7 @@ const REACH: f32 = 0.5 + MARGIN;
 
 /// The values continue after the ends of the line. A line without a length has no pixels.
 pub fn line(ends: &[Vertex; 2], is_smooth: bool) -> Option<[Triangle; 2]> {
-    let [mut start, end] = ends.map(|vertex| on_a_step(Corner::from(vertex)));
+    let [mut start, end] = ends.map(Corner::from);
     if !is_smooth {
         start.color = end.color;
     }
@@ -43,19 +43,13 @@ pub fn line(ends: &[Vertex; 2], is_smooth: bool) -> Option<[Triangle; 2]> {
     ]))
 }
 
-/// The GE uses 1/16 pixel.
-fn on_a_step(mut corner: Corner) -> Corner {
-    let [x, y, depth] = corner.position;
-    corner.position = [(x * 16.0).floor() / 16.0, (y * 16.0).floor() / 16.0, depth];
-    corner
-}
-
 /// All corners have the same color, depth and texture coordinates.
 pub fn point(vertex: &Vertex) -> [Triangle; 2] {
-    let [x, y, depth] = vertex.position;
+    let point = Corner::from(*vertex);
+    let [x, y, depth] = point.position;
     let corner = |right: f32, down: f32| Corner {
         position: [x.floor() + right, y.floor() + down, depth],
-        ..Corner::from(*vertex)
+        ..point
     };
     quad([
         corner(0.0, 0.0),

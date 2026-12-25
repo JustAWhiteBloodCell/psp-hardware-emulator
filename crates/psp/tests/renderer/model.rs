@@ -136,6 +136,16 @@ pub fn draw(bench: &mut Bench, commands: &[u32], vertices: &[Vertex], command: u
     bench.run(&draw).unwrap();
 }
 
+/// The position that the GE uses in through mode. It keeps 1/16 pixel, and it goes toward 0.
+pub fn on_a_step(vertex: &Vertex) -> Vertex {
+    let [x, y, depth] = vertex.position;
+    let step = |value: f32| (value * 16.0).trunc() / 16.0;
+    Vertex {
+        position: [step(x), step(y), depth.floor()],
+        ..*vertex
+    }
+}
+
 /// Draws the triangles of the reference with the same state.
 pub fn draw_reference(
     device: &Device,

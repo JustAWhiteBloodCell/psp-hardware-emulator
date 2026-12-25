@@ -28,10 +28,14 @@ impl Corner {
     }
 }
 
+/// The GE keeps 1/16 pixel, and it goes toward 0.
+/// See docs/hardware/graphics-engine.md#vertex-type
 impl From<Vertex> for Corner {
     fn from(vertex: Vertex) -> Self {
+        let [x, y, depth] = vertex.position;
+        let step = |value: f32| (value * 16.0).trunc() / 16.0;
         Self {
-            position: vertex.position,
+            position: [step(x), step(y), depth],
             color: vertex.color.map(f32::from),
             texture: vertex.texture,
             line: [[0.0; 2]; 2],
@@ -110,20 +114,20 @@ pub fn fan<T: Copy>(vertices: &[T]) -> Vec<[T; 3]> {
 ///
 /// If a line from the first to the second corner goes up on the screen, the texture is turned. Then
 /// U changes with Y, and V changes with X.
-fn rectangle([first, second]: &[Vertex; 2]) -> [Triangle; 2] {
+fn rectangle(corners: &[Vertex; 2]) -> [Triangle; 2] {
+    let [first, second] = corners.map(Corner::from);
     let is_after = |axis: usize| first.position[axis] < second.position[axis];
     let is_turned = is_after(0) != is_after(1);
-    let corner = |x: &Vertex, y: &Vertex| {
+    let corner = |x: Corner, y: Corner| {
         let (u, v) = if is_turned { (y, x) } else { (x, y) };
         Corner {
             position: [x.position[0], y.position[1], second.position[2]],
             texture: [u.texture[0], v.texture[1]],
-            ..Corner::from(*second)
+            ..second
         }
     };
     let (top, bottom) = (corner(second, first), corner(first, second));
-    let last = Corner::from(*second);
-    [[corner(first, first), top, bottom], [bottom, top, last]]
+    [[corner(first, first), top, bottom], [bottom, top, second]]
 }
 
 /// The data for the vertex shader. Through mode has no second color and no fog.

@@ -243,6 +243,7 @@ These facts are for through mode. `documented` [5]
 - Texture coordinates are in pixels. Coordinates of 16 bits have no sign.
 - A position of 16 bits has X and Y with a sign, and a depth without a sign.
 - A depth in floating point stays between 0 and 65535.
+- The GE keeps 1/16 pixel of X and Y and drops the other bits toward 0. Thus -0.05 is 0. This is for all primitives and for the vertices of a surface. Source [5] has no test for it, and the pictures of [48] have only positive locations.
 - All positions of 8 bits are 0.
 
 These facts are for a vertex without through mode. `documented` [5]
@@ -325,7 +326,7 @@ The GE changes the surface into triangles, lines or points. `documented` [5]
 
 In through mode, the control points are screen coordinates, and their texture coordinates are texels. The GE calculates the points of the surface as in the other mode. `documented` [48]
 
-- The GE keeps 1/16 pixel of a position and drops the other bits toward 0. `documented` [5]
+- The vertices of the surface have fractions, and they lose the bits below 1/16 pixel. See [Vertex type](#vertex-type).
 - There is no light and no fog, and the clamp of the depth has no effect. This is a `guess`, from the rules for primitives.
 - We do not know the texture coordinates if the vertices have none. Thus such a surface with a texture is a fault.
 
