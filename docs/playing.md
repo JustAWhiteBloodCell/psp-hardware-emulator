@@ -115,6 +115,9 @@ Use a controller if you can, because the keyboard has no keys for the analog sti
 | START, SELECT | Enter, Backspace |
 | HOME | Home |
 | Volume up, volume down | Page Up, Page Down |
+| Power switch | P |
+
+A short press of the power switch starts the sleep of the console, also in a game. The next press ends it, and the game continues. If you click `End` during the sleep, the next start is a new start of the console. The game then has only the data that it saved.
 
 ## Save your progress
 
@@ -138,11 +141,10 @@ See [Menu bar](menu-bar.md#save-and-load).
 - **The first level.** It starts, but it is slow and needs much memory. With a software renderer, a computer drew approximately one frame in a second.
 - **Network.** There is no WLAN and no USB. Do not start a game with more than one player.
 - **Speed.** The emulator can be slower than a console, and the sound then has gaps. With a software renderer and a busy computer, the first 2450 frames of a game took 116 seconds, and a console needs 41. We did not test a real GPU.
-- **Sleep.** Do not press the power switch in a game. Use `Save` and `End`.
 - **Newer firmware.** This page is for 2.50. A game that needs a newer version does not start. See [Firmware versions](targets.md).
 - **Programs that Sony did not sign.** Firmware 2.50 refuses them.
 
-We tried only one game, up to the start of its first level.
+We tried only one game: its title, its player name, the pages of its menus and the start of its first level.
 
 ## Errors
 
@@ -168,6 +170,12 @@ The menu bar has space for 58 characters. The terminal shows the complete text.
 
 ## Tests
 
-We did all commands of this page in a new copy of the repo, with new files. The build was `074a383`, and we repeated the start of the game with `18aa238`. The window had no display and no sound device, and the presses came from `--press`. We used `Save`, `Load` and `End` with clicks from a changed copy of the program. The game saved its data on the first day. On the next start, it found the data, and `Load` also gave the saved moment.
+We did the commands of this page in a new copy of the repo, with new files. We did not repeat the build, and we used the finished program. The window had no display and no sound device, and the presses came from `--press`. In place of a click on `End`, we sent SIGTERM.
+
+- **First day.** The setup of the console, the start of the game, the name of the player and the save.
+- **Second day.** The game found its data. We changed two settings, saved them and loaded them again. Then the console went to sleep and woke up in the game.
+- **Third day.** The game had the changed settings.
+- **`Save`, `Load` and `End`.** We used them with clicks in an older build, `074a383`, with the options of `--boot`. We did not repeat this with `--console`.
+- **A stop with no end.** We stopped a run with SIGKILL after the game saved. The files of the NAND and the stick were equal to those of a run with a correct end.
 
 We did not listen to the sound, and we did not use a real display, a keyboard or a controller for these tests.
