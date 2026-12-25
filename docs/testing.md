@@ -140,6 +140,25 @@ The suite does not write the file if a case is not complete. To stop the suite, 
 - **Identify files by SHA-256.** Do not trust the version in the file. Our 3.80 updater says `9.99`, and our 1.00 updater gives no version.
 - **Repeatable.** Each run uses a fixed number of steps, a fixed clock and a fixed random seed. The output gives the emulator commit and the SHA-256 of the updater. It also tells if the boot ROM is real or recreated.
 
+## Trial of the feature suite
+
+The automatic tests of the [feature suite](feature-suite.md) use invented results and do not start a program. Thus they cannot find a program that writes its result to a file with a wrong name. This fault occurred. This trial finds it:
+
+```bash
+guest/test.sh
+python3 -I tools/feature_suite.py --console FOLDER --only threads --ways disc
+```
+
+`FOLDER` is a console folder with 1.50 and completed settings. The line of `threads` must show `PASS`. The exit code is `2`, because one program is not the complete suite.
+
+A person must do this trial after a change to one of these parts:
+
+- `guest/suite/common/` or `guest/program.mk`
+- `tools/feature_suite.py`, `tools/feature_runs.py`, `tools/feature_results.py` or `tools/stick_changes.py`
+- An option of the emulator that the suite uses
+
+Write the result in the report of the change. The trial needs the firmware of the user, so `tools/check.sh` does not do it.
+
 ## Console checksums
 
 The [exact](https://github.com/hrydgard/pspautotests/tree/46f66ae/tests/gpu/exact) tests of pspautotests have 136 jobs for the graphics engine. A job is a display list with its data. For each job, the author gives the CRC-32 of the pixels or the depths that a console calculated.

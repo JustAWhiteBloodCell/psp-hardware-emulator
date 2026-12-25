@@ -301,7 +301,7 @@ A program compares each result with a value in its source. **No expected value c
 - The source gives a link to the page with the fact and its label, next to the value.
 - A later run on the console of the owner gives the `measure` values. They then become `verified`, and the lines become `ok` or `fail`. The owner must permit each run on the console.
 - A result that is different between two firmware versions is a fact about the firmware. Write it on the page, and do not add an exception to the program without evidence.
-- Each program can show that it can fail. `make DELIBERATE_ERROR=1` changes the expected value of its first check, and the result must then be `FAIL`. A person can repeat this at any time.
+- Each program can show that it can fail. `make DELIBERATE_ERROR=1` changes the expected value of its first check, and the result must then be `FAIL`. A person can repeat this at any time. `threads`, `files-stick` and `files-disc` gave `FAIL` in this trial on 1.50.
 
 We do not copy programs, data or expected results of pspautotests, because it has no license.
 
