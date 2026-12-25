@@ -84,6 +84,20 @@ The program of 1.50 uses 244 numbers, from 0 to `0x585`. `inferred` No source gi
 - Number 0 is a reset. The program writes 1, waits, and writes 0. Between the two writes, it switches bit 7 of `0x1C100050` on and off, and sets and clears bit 1 of `0x1C100054`. `inferred`
 - Command 9 uses only number 0. Command 2 uses all 244 numbers. No other command uses the unit through direct calls. We did not follow calls through a register. `inferred`
 - The unit probably decodes video. `documented` [5], but that source also only thinks so.
+- Bit 0 of number `0x200` is 1 if the unit can accept the next address of its data. The program reads it 4,096 times at most. If the bit stays 0, the program records error 13, and command 2 gives -8. `inferred` from the program and from a run of a temporary copy
+- After that, the program writes four values to `0x200` to `0x203`. The last one is 0. The others are probably the address and the size of the data, which is a `guess`.
+
+### Unit for variable lengths
+
+The sound decoder uses a unit at `0x04100000`, through `0x44100000`. All facts are `inferred` from the program of 1.50.
+
+| Offset | Access | Function |
+|---|---|---|
+| `0x00` | R/W | A write starts the unit. Bit 0 is 1 while it works. Bit 1 is 1 after an error |
+| `0x04` to `0x3C` | W | The number of values, the format of the codes, and the addresses of the data, the tables and the result |
+| `0x20` | R | A new position in the data, after the end without an error. The program reads it from there |
+
+The program has no time limit for bit 0. After an error it gives -1, but the decoder of a sound frame continues with the next part. It then uses the memory of the VME at `0x04000000` and `0x04020000`.
 
 ## Behavior
 
@@ -142,6 +156,7 @@ When the user starts a disc in the menu of 1.50, the firmware plays an animation
 
 - The sound is first. The emulator stops at command 27, at the unknown register `0x1C` of the DMA of the VME.
 - The copy gave an error for each command 20 and 2, without any work. The firmware then showed a still logo and continued. It returned to the menu, because the disc had no program. Thus the decoders are not necessary to continue, but we did not see the start of a program.
+- If the video unit is never ready, command 2 gives an error with no invented value: 34 pictures of the animation gave -8. The sound has no such simple error. With an error of the unit for variable lengths and a VME that does no work, 3 of 26 frames were "correct", 23 gave `0x80004005`, and then the Media Engine jumped to data.
 - We do not know the registers for one complete picture. With invented answers, command 2 stopped with an error after a small number of registers. It first writes `0x112`, and reads `0x200` in a loop.
 
 ## Emulation
