@@ -1,6 +1,6 @@
 //! The data of a video in the memory. See docs/hardware/video-decoder.md#input-data
 
-use super::unsupported;
+use super::{address, unsupported};
 use crate::{
     access::Access,
     address::PhysAddr,
@@ -10,12 +10,9 @@ use crate::{
 
 /// The unit counts the memory in blocks of 16 bytes.
 const BLOCK_SHIFT: u32 = 4;
-const IN_WINDOW: u32 = 1 << 18;
-const ADDRESS_BITS: u32 = (IN_WINDOW << 1) - 1;
 /// The window has 4 MiB.
 const MAXIMUM_BLOCKS: u32 = 1 << 18;
 const WINDOW_BITS: u32 = 0x007F_0000;
-const WINDOW_SHIFT: u32 = 6;
 /// A picture of 480 x 272 pixels without compression has 191 KiB. This is our limit for one.
 const MAXIMUM_USED: usize = 1 << 20;
 
@@ -57,7 +54,7 @@ impl Input {
 
     pub fn set_address(&mut self, value: u32) -> Result<(), Fault> {
         self.address = value;
-        known(value <= ADDRESS_BITS, "the address of the data", value)
+        address::check(value, "the address of the data")
     }
 
     pub fn set_blocks(&mut self, value: u32) -> Result<(), Fault> {
@@ -66,7 +63,7 @@ impl Input {
     }
 
     pub fn start(&mut self) {
-        self.base = self.first_address();
+        self.base = address::physical(self.address, self.window);
         self.next = 0;
         self.end = self.blocks << BLOCK_SHIFT;
     }
@@ -104,18 +101,6 @@ impl Input {
     pub fn last_part(&self) -> &[u8] {
         self.used.get(self.part as usize..).unwrap_or(&[])
     }
-
-    fn first_address(&self) -> u32 {
-        // The bits of the register are not in the sequence of the address.
-        let blocks =
-            self.address & 0x3_001F | self.address >> 1 & 0x7FE0 | (self.address & 1 << 5) << 10;
-        let offset = blocks << BLOCK_SHIFT;
-        if self.address & IN_WINDOW == 0 {
-            offset
-        } else {
-            self.window << WINDOW_SHIFT | offset
-        }
-    }
 }
 
 fn known(is_known: bool, what: &'static str, value: u32) -> Result<(), Fault> {
@@ -151,7 +136,7 @@ impl Value for Input {
         section.check(*part as usize <= used.len(), "a part of the video data")?;
         section.check(*memory_mode <= 1, "a memory mode of the video unit")?;
         section.check(*window & !WINDOW_BITS == 0, "a window of the video unit")?;
-        section.check(*address <= ADDRESS_BITS, "an address of the video unit")?;
+        section.check(address::is_known(*address), "an address of the video unit")?;
         let has_size = *blocks < MAXIMUM_BLOCKS && *end < MAXIMUM_BLOCKS << BLOCK_SHIFT;
         section.check(has_size && *next <= *end, "a size of the video data")
     }
