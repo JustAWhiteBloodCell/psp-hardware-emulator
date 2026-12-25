@@ -19,26 +19,37 @@ const WORDS: usize = 2 * GROUP_WORDS as usize;
 
 /// The address of a word is its offset for the CPU, divided by 4.
 pub(super) struct VmeMemory {
-    words: Vec<u32>,
+    /// A word is nothing if a run that we did not do possibly changed it.
+    words: Vec<Option<u32>>,
 }
 
 impl Default for VmeMemory {
     fn default() -> Self {
         Self {
-            words: vec![0; WORDS],
+            words: vec![Some(0); WORDS],
         }
     }
 }
 
 impl VmeMemory {
-    /// Returns nothing if no buffer has this address.
-    pub(super) fn word(&self, address: u32) -> Option<u32> {
-        index(address).map(|index| self.words[index])
+    /// Returns nothing if no buffer has this address, and a fault if we do not know the word.
+    pub(super) fn word(&self, address: u32) -> Option<Result<u32, Fault>> {
+        let word = self.words[index(address)?];
+        Some(word.ok_or(Fault::Unsupported {
+            device: DEVICE,
+            what: "a word that an unknown run possibly changed",
+            value: address,
+        }))
+    }
+
+    /// Call it for a run that we do not do.
+    pub(super) fn forget(&mut self) {
+        self.words.fill(None);
     }
 
     /// Returns nothing if no buffer has this address.
     pub(super) fn set_word(&mut self, address: u32, value: u32) -> Option<()> {
-        self.words[index(address)?] = extend(value);
+        self.words[index(address)?] = Some(extend(value));
         Some(())
     }
 }
@@ -57,7 +68,7 @@ fn extend(value: u32) -> u32 {
 
 impl Device for VmeMemory {
     fn read(&mut self, offset: u32) -> Result<u32, Fault> {
-        self.word(offset / 4).ok_or(absent(offset))
+        self.word(offset / 4).ok_or(absent(offset))?
     }
 
     fn write(&mut self, offset: u32, value: u32, _: &mut Memory) -> Result<(), Fault> {
@@ -67,12 +78,12 @@ impl Device for VmeMemory {
     fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
         let id = SectionId {
             name: DEVICE,
-            version: 1,
+            version: 2,
         };
         let Self { words } = self;
         file.section(id, |section| {
             words.iter_mut().try_for_each(|word| section.value(word))?;
-            let has_signs = words.iter().all(|&word| word == extend(word));
+            let has_signs = words.iter().flatten().all(|&word| word == extend(word));
             section.check(has_signs, "a word of the VME")
         })
     }

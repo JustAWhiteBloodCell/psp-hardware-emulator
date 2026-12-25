@@ -313,3 +313,40 @@ fn a_command_without_its_parameters_is_a_fault() {
         assert!(!chip.is_line_active());
     }
 }
+
+/// We did not do this run, so no word can go into a result before the program writes it.
+#[test]
+fn a_word_after_the_first_configuration_is_unknown() {
+    let mut chip = Chip::new();
+    chip.store(0x0400_0004, 5).unwrap();
+    let start = [(LOCAL_ADDRESS, 0x4017_7430), (COMMAND, 0x1D)];
+    chip.run(&start).unwrap();
+    let unknown = |address| {
+        Err(Fault::Unsupported {
+            device: "VME memory",
+            what: "a word that an unknown run possibly changed",
+            value: address,
+        })
+    };
+    let at = PhysAddr(0x0402_0004);
+    let read = chip.engine.view(&mut chip.bus).read32(at).map(|_| ());
+    assert_eq!(read, unknown(0x8001));
+    chip.run(&[(UNITS, 0), (VME_ADDRESS, 0x8001), (COMMAND, CLEAR)])
+        .unwrap();
+    assert_eq!([0x8001].map(|at| chip.word(at)), [0]);
+
+    let bytes = chip.save();
+    let mut chip = Chip::new();
+    let mut file = StateFile::load(&bytes).unwrap();
+    chip.bus.state(&mut file).unwrap();
+    file.scope("Media Engine", |file| chip.engine.saved_state(file))
+        .unwrap();
+    let copy = [
+        (VME_ADDRESS, 1),
+        (0x20, 0),
+        (0x24, 0),
+        (0x28, 0),
+        (COMMAND, 0x58),
+    ];
+    assert_eq!(chip.run(&copy), unknown(1));
+}

@@ -99,7 +99,7 @@ impl MediaEngine {
                 .set_word(word, u32::from_le_bytes(bytes))
                 .ok_or(absent(word));
         }
-        let value = self.vme.memory.borrow().word(word).ok_or(absent(word))?;
+        let value = self.vme.memory.borrow().word(word).ok_or(absent(word))??;
         let memory = self.memory(local, shared)?;
         if direction == Direction::HalvesOut {
             memory.write(local, (value as u16).to_le_bytes())

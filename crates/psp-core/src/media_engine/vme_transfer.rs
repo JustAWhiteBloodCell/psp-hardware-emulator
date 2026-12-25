@@ -30,7 +30,7 @@ impl MediaEngine {
             return Ok(());
         };
         match transfer {
-            Transfer::Configuration => {}
+            Transfer::Configuration => self.vme.memory.borrow_mut().forget(),
             Transfer::Fill {
                 start,
                 count,

@@ -138,10 +138,10 @@ A source has names for most of these registers, but many have a question mark. `
 
 **The codes**
 
-1. A group with more than one symbol starts with one bit. If it is 0, all values of the group are 0, and the group has no symbols. A group with one symbol does not have this bit. `documented` [8]
+1. A group with more than one symbol starts with one bit. If it is 0, all values of the group are 0, and the group has no symbols. A group with one symbol does not have this bit. `inferred` from the data format in [8]
 2. A code starts at the highest bit of a byte. The unit uses the next bits, as many as the longest code has, as the index of the symbol. Then the length of this symbol tells how many bits the code has. `inferred` [7]
-3. The first value is in the low bits of the symbol. `documented` [8]
-4. With `0x000105C1`, the highest bit of each value is its sign. With `0x000106C1`, a value has no sign, and one more bit follows the symbol for each value that is not 0. If it is 1, the value is negative. The bits have the sequence of the values. `documented` [8]. The tables agree: only the ones for `0x000105C1` have symbols that need a sign
+3. The first value is in the low bits of the symbol. `inferred` from the data format in [8]
+4. With `0x000105C1`, the highest bit of each value is its sign. With `0x000106C1`, a value has no sign, and one more bit follows the symbol for each value that is not 0. If it is 1, the value is negative. The bits have the sequence of the values. `inferred` from the data format in [8]. The tables agree: only the ones for `0x000105C1` have symbols that need a sign
 
 **The result.** Value N is in buffer `N % 4` of the first group, at the word `N / 4`. `inferred`: if a part of the sound has no codes, the program fills the same part of the four buffers with 0, and uses one quarter of the number of values.
 
@@ -222,7 +222,7 @@ The module is `crates/psp-core/src/media_engine/`.
 - The reset of the VME is complete immediately. This is a `guess`.
 - `0x1CC00030`, `0x1CC00040` and `0x1CC00070` accept only the value of the start code. A read of them is a fault.
 - The [DMA of the VME](#dma-of-the-vme) does the fills and the copies `0x40`, `0x50`, `0x58` and `0x5A`. All other commands are a fault, and also each word outside the buffers and lines that overlap.
-- Command `0x1D` does nothing, because we do not have the configurations. It gives a warning, and the program `psp` shows it at the end of the run.
+- Command `0x1D` changes all words of the buffers to unknown, because we do not have the configurations. It gives a warning, and the program `psp` shows it at the end of the run. A read, a copy or a run that uses an unknown word is a fault. Thus the start of the program continues, because it then clears all buffers, but no false data can go into a sound frame.
 - The [unit for variable lengths](#unit-for-variable-lengths) accepts only the values that the tables of the program use. All other values are a fault.
 - A symbol without a length, or with one that is longer than the longest code, gives the error bit and a warning. The position does not change. This is a `guess`, because no table of the program has such a symbol.
 - The unit for variable lengths is ready immediately. This is a `guess`.
