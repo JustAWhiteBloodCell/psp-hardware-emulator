@@ -145,6 +145,7 @@ The [exact](https://github.com/hrydgard/pspautotests/tree/46f66ae/tests/gpu/exac
 - One wrong bit changes the checksum, so an equal checksum is strong evidence. A different checksum does not show which pixel is wrong.
 - We run the display lists with our renderer, outside git. pspautotests has no license, so its data is not in this repository.
 - The checksums do not tell the model of the console.
+- The state stays from one job to the next one. Each job starts with the clear of the library, which sends the address and the width of the color buffer, but not its pixel format. Without this rule, six jobs are different.
 
 ## Recording of the VFPU
 

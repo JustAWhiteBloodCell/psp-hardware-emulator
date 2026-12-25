@@ -28,14 +28,14 @@ pub fn line(ends: &[Vertex; 2], is_smooth: bool) -> Option<[Triangle; 2]> {
     let part = REACH / size[long].abs();
     let ends = Ends::Line([start.place(), end.place()]);
     let corner = |part: f32, side: f32| {
-        let mix = |axis: usize| {
-            let from = start.position[axis];
-            from + (end.position[axis] - from) * part
-        };
-        let mut position = [0, 1, 2].map(mix);
-        position[short] += side;
         // The vertex shader needs all other values of the ends.
         let nearest = if part < 0.5 { start } else { end };
+        let mut position = nearest.position;
+        for axis in [0, 1] {
+            let from = start.position[axis];
+            position[axis] = from + (end.position[axis] - from) * part;
+        }
+        position[short] += side;
         Corner {
             position,
             ends,

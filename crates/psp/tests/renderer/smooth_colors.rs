@@ -9,7 +9,7 @@ use crate::{
 };
 use sdl3::gpu::Device;
 
-fn vertex((place, colors): (Place, [u8; 4])) -> Vertex {
+pub fn vertex((place, colors): (Place, [u8; 4])) -> Vertex {
     let number = |at: i64| f32::from(i16::try_from(at).unwrap());
     let [x, y] = place.map(|at| number(at / 16) + number(at % 16) / 16.0);
     Vertex {
@@ -20,12 +20,12 @@ fn vertex((place, colors): (Place, [u8; 4])) -> Vertex {
 }
 
 /// Large shapes have less precision, and small ones have large changes.
-fn random_place(random: &mut Random, seed: u32) -> Place {
+pub fn random_place(random: &mut Random, seed: u32) -> Place {
     let size = [32, 128, 256, 2000, 30000][seed as usize % 5];
     [(); 2].map(|()| 128 - i64::from(size) / 2 + i64::from(random.below(size)))
 }
 
-fn center(x: u32, y: u32) -> Place {
+pub fn center(x: u32, y: u32) -> Place {
     [x, y].map(|at| i64::from(at) * 16 + 8)
 }
 

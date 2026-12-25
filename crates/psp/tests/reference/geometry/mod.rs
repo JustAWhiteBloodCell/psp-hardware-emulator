@@ -27,7 +27,7 @@ pub use coordinates::{line_texel, rectangle_texel, triangle_texel};
 pub use fog::{add_fog, fog_level};
 pub use light::add_second_color;
 pub use number::{add, multiply, reciprocal, shorten};
-pub use plane::{Place, line_color, triangle_color};
+pub use plane::{Place, line_color, line_value, triangle_color, triangle_value};
 pub use screen::{ScreenVertex, is_in_depth_range, to_screen};
 pub use shape::{Flat, line, point, rectangle, triangle};
 pub use surface::{surface_lines, surface_points, surface_triangles};

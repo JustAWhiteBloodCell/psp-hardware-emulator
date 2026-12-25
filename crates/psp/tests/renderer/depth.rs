@@ -1,5 +1,11 @@
 use crate::{
-    bench::{Bench, DeepCorner, OLD, RECTANGLES, SIDE, SMOOTH, TRIANGLES, drawn, scissor_end},
+    bench::{
+        Bench, DeepCorner, LINES, OLD, RECTANGLES, SIDE, SMOOTH, TARGET, TRIANGLES, drawn,
+        scissor_end,
+    },
+    geometry::{Place, Vertex, line_value, triangle_value},
+    model::{Random, THROUGH_TYPE, draw},
+    smooth_colors::{center, random_place, vertex},
     software_gpu,
 };
 use psp_core::{address::PhysAddr, fault::Fault};
@@ -144,6 +150,60 @@ fn a_triangle_has_the_depth_between_its_corners() {
             assert_eq!(depth(&bench, 15 * SIDE + 15), OLD_DEPTH);
         },
     );
+}
+
+/// Draws one random shape for each seed, and compares the depth of its pixels.
+fn compare_depths<const N: usize>(
+    device: &Device,
+    primitive: u32,
+    expected: impl Fn(&[(Place, i64); N], Place) -> i64,
+) -> u32 {
+    let mut bench = bench(device);
+    let mut count = 0;
+    for seed in 1..=400 {
+        let mut random = Random(seed);
+        let corners = [(); N].map(|()| (random_place(&mut random, seed), random.next() as u16));
+        let vertices = corners.map(|(place, depth)| {
+            let vertex = vertex((place, [255; 4]));
+            let [x, y, _] = vertex.position;
+            Vertex {
+                position: [x, y, f32::from(depth)],
+                ..vertex
+            }
+        });
+        bench.store(TARGET, &[OLD; (SIDE * SIDE) as usize]);
+        let commands = [THROUGH_TYPE, TEST_ON, COMPARISON | ALWAYS];
+        draw(&mut bench, &commands, &vertices, primitive | N as u32);
+        let corners = corners.map(|(place, depth)| (place, i64::from(depth)));
+        for (x, y) in (0..SIDE * SIDE).map(|at| (at % SIDE, at / SIDE)) {
+            if bench.pixel(x, y) != OLD {
+                let expected = expected(&corners, center(x, y)).clamp(0, 0xFFFF);
+                let found = i64::from(depth(&bench, y * SIDE + x));
+                assert_eq!(found, expected, "seed {seed}: ({x}, {y}) of {corners:?}");
+                count += 1;
+            }
+        }
+    }
+    count
+}
+
+#[test]
+fn a_triangle_has_the_depths_of_the_reference() {
+    software_gpu::run(
+        "depth::a_triangle_has_the_depths_of_the_reference",
+        |device| {
+            let count = compare_depths(device, TRIANGLES, triangle_value);
+            assert!(count > 10_000, "{count} pixels");
+        },
+    );
+}
+
+#[test]
+fn a_line_has_the_depths_of_the_reference() {
+    software_gpu::run("depth::a_line_has_the_depths_of_the_reference", |device| {
+        let count = compare_depths(device, LINES, |ends, pixel| line_value(*ends, pixel));
+        assert!(count > 1000, "{count} pixels");
+    });
 }
 
 #[test]

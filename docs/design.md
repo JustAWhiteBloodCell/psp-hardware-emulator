@@ -158,7 +158,7 @@ It draws all primitives and curved surfaces, in through mode and with the transf
 - `shapes.rs` changes each primitive into triangles. It also gives them the color for flat shading, because GPUs use different vertices for it.
 - `lines.rs` changes a point into a square, and a line into two triangles that are a little larger than it. The shader `lines.glsl` then finds the exact pixels with integers. The lines of the host are not the same on all GPUs.
 - `bands.rs` operates when the drawing area is wider than the [stride](hardware/graphics-engine.md#buffers). It divides the area into bands that are as wide as the stride. The renderer draws each shape one time for each band, and the last band comes first. The viewport moves the band to its place in the image, and `place.glsl` gives the place on the screen.
-- `shape.vert` reads the three corners of its triangle from the buffer. `plane.glsl` calculates the start and the changes of the [colors](hardware/graphics-engine.md#smooth-colors) and of the [texture coordinates](hardware/graphics-engine.md#texture-coordinates-of-a-pixel) with integers. `pixel.frag` adds the changes. Thus each GPU gives the same pixels. All three vertices do the same calculation, because a vertex shader cannot give its result to a different vertex.
+- `shape.vert` reads the three corners of its triangle from the buffer. `plane.glsl` calculates the start and the changes of the [colors](hardware/graphics-engine.md#smooth-colors), of the [texture coordinates](hardware/graphics-engine.md#texture-coordinates-of-a-pixel) and of the [depth](hardware/graphics-engine.md#depth-of-a-pixel) with integers. `pixel.frag` adds the changes, and it writes the depth. Thus each GPU gives the same pixels. All three vertices do the same calculation, because a vertex shader cannot give its result to a different vertex.
 - `pipeline.rs` keeps one GPU pipeline for each set of write masks, culling and depth rules.
 - The viewport always has 1024 x 1024 pixels. Thus the positions of the PSP have no rounding errors, and the scissor area limits the pixels.
 
@@ -173,7 +173,7 @@ Compute shaders on the GPU calculate the positions. The GE removes a full triang
 3. `transform.comp` calculates the clip coordinates, the colors, the fog and the texture coordinates of each vertex. `light.glsl` has the light, and `light.rs` gives it the lights that are on. An environment texture uses the normal and the directions to two lights.
 4. `clip.comp` clips each shape and calculates the screen coordinates. It writes two triangles for each one, also for a point, a line or a rectangle. With fog, a rectangle is two shapes. A triangle that does not exist has no area.
 
-The CPU makes only the list of the corners of each triangle. The vertex shader `shape.vert` and `pixel.frag` then draw the result. W is 1 there, so the depth and the texture coordinates change in a linear way on the screen. The shaders divide the texture coordinates by W, and `pixel.frag` divides S and T by Q.
+The CPU makes only the list of the corners of each triangle. The vertex shader `shape.vert` and `pixel.frag` then draw the result. W is 1 there, so all values change in a linear way on the screen. The shaders divide the texture coordinates by W, and `pixel.frag` divides S and T by Q.
 
 Curved surfaces in through mode also use steps 2 to 4. Then `transform.comp` changes no values, and `clip.comp` only rounds the positions. The CPU makes the triangles of all other draws in through mode.
 

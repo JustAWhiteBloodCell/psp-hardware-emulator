@@ -22,10 +22,12 @@ layout(location = 0) flat in ivec3 in_last_bits;
 layout(location = 2) flat in ivec4 in_color[3];
 // The second color and the fog.
 layout(location = 5) flat in ivec4 in_effects[3];
-// S, T and Q.
+// S, T, Q and the depth.
 layout(location = 8) flat in ivec4 in_coordinates[3];
 
 layout(location = 0) out vec4 out_color;
+
+const int LAST_DEPTH = 65535;
 
 // A copy of the color buffer from before this group of shapes.
 layout(set = 2, binding = 1) uniform sampler2D old_colors;
@@ -63,22 +65,24 @@ ivec4 smooth_color(ivec4 parts[3]) {
     return clamp(value_at(to_plane(parts), pixel_center()), 0, 255);
 }
 
-bool is_in_depth_range() {
-    // A pixel at the end of a line can be outside the limits.
-    int depth = clamp(int(round(gl_FragCoord.z * 65535.0)), 0, 65535);
+bool is_in_depth_range(int depth) {
     return lowest_depth <= depth && depth <= highest_depth;
 }
 
 void main() {
     Line line = find_line();
-    if (!is_in_line(line) || !is_in_depth_range()) {
+    Plane coordinates = to_plane(in_coordinates);
+    // A pixel at the end of a line can be outside the limits.
+    int depth = clamp(value_at(coordinates, pixel_center()).w, 0, LAST_DEPTH);
+    if (!is_in_line(line) || !is_in_depth_range(depth)) {
         discard;
     }
+    gl_FragDepth = float(depth) / float(LAST_DEPTH);
     ivec4 color = smooth_color(in_color);
     if (has_smooth_lines && line.size != 0) {
         color.a = smooth_alpha(line);
     }
-    color = apply_texture(color, to_plane(in_coordinates), in_last_bits);
+    color = apply_texture(color, coordinates, in_last_bits);
     ivec4 effects = smooth_color(in_effects);
     color.rgb = add_fog(add_second_color(color.rgb, effects.rgb), effects.a);
     if (!passes_alpha_test(color.a) || !passes_color_test(color.rgb)) {

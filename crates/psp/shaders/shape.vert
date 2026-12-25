@@ -10,13 +10,10 @@
 
 // The viewport has 1024 x 1024 pixels, which is the range of the screen coordinates.
 const float HALF_VIEWPORT = 512.0;
-// The depth buffer rounds to the nearest of its 65536 numbers, and the GE drops the fraction. The
-// small part keeps a number without a fraction.
-const float DEPTH_SHIFT = 0.5 - 1.0 / 64.0;
-const float LAST_DEPTH = 65535.0;
 // The number of values of a vertex. renderer/shapes.rs and clip.comp write them.
 const uint VERTEX_SIZE = 19;
-// The first of these values.
+// The first of these values. The depth is a whole number.
+const uint DEPTH = 2;
 const uint COLOR = 3;
 const uint TEXTURE = 7;
 // The second color and the fog.
@@ -39,7 +36,7 @@ layout(location = 1) flat out vec4 out_line;
 // The planes of the color and of the effects.
 layout(location = 2) flat out ivec4 out_color[3];
 layout(location = 5) flat out ivec4 out_effects[3];
-// The plane of S, T and Q.
+// The plane of S, T, Q and the depth.
 layout(location = 8) flat out ivec4 out_coordinates[3];
 
 vec2 read_pair(uint vertex, uint part) {
@@ -90,7 +87,8 @@ Plane color_plane(uint first, uint part, Shape shape) {
 }
 
 // The three corners that give the texture coordinates of a rectangle. S and Q change with X, and T
-// changes with Y. If the texture is turned, S changes with Y, and T changes with X.
+// changes with Y. If the texture is turned, S changes with Y, and T changes with X. The depth is that of
+// the second vertex.
 void find_rectangle(inout Shape shape, inout ivec4 values[3]) {
     ivec2 start = shape.ends[0];
     ivec2 end = shape.ends[1];
@@ -106,7 +104,7 @@ void find_rectangle(inout Shape shape, inout ivec4 values[3]) {
         int row = shape.places[i].y == start.y ? 0 : 1;
         values[i] = ivec4(
             of_ends[is_turned ? row : column].x, of_ends[is_turned ? column : row].y,
-            of_ends[column].z, 0
+            of_ends[column].z, of_ends[1].w
         );
     }
 }
@@ -118,6 +116,9 @@ Plane coordinate_plane(uint first, Shape shape, out ivec3 bits) {
     }
     bits = last_bits(corners);
     ivec4 values[3] = to_fixed(corners, bits);
+    for (uint i = 0; i < 3; i++) {
+        values[i].w = int(read_pair(first + i, DEPTH).x);
+    }
     if (shape.ends_kind == RECTANGLE_ENDS) {
         find_rectangle(shape, values);
     }
@@ -136,11 +137,9 @@ vec2 to_clip_space(vec2 pixels) {
 void main() {
     uint vertex = uint(gl_VertexIndex);
     uint first = vertex - vertex % 3;
-    // The depth is 0 to 65535.
-    vec3 position = read_four(vertex, 0).xyz;
     Shape shape = read_shape(first);
-    float depth = (position.z - DEPTH_SHIFT) / LAST_DEPTH;
-    gl_Position = vec4(to_clip_space(position.xy), depth, 1.0);
+    // The pixel shader gives the depth.
+    gl_Position = vec4(to_clip_space(read_pair(vertex, 0)), 0.0, 1.0);
     out_line = shape.ends_kind == LINE_ENDS ? read_four(vertex, ENDS) : vec4(0.0);
     out_color = to_output(color_plane(first, COLOR, shape));
     out_effects = to_output(color_plane(first, EFFECTS, shape));

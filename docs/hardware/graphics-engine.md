@@ -562,7 +562,7 @@ These facts are `documented` [5]. We examined only through mode.
 - The GE draws a pixel if its center is in the shape. Thus the right and bottom sides of a rectangle are not in it. For a triangle, a center on the left or top side is in the shape. A rectangle with a transformation also contains a center that is 1/16 pixel to the left of its left side. If it goes from the bottom left to the top right, this rule is also for its top side. `documented` [16] and [31]
 - The drawing area starts at the scissor start. It ends at the smaller value of the scissor end and the region end, for X and for Y. The end is the last pixel in the area.
 - Without smooth shading, a triangle has the color of its last vertex.
-- In a triangle, a pixel has the color and the depth of its center. The GE drops the fractions. `documented` [17] See [Smooth colors](#smooth-colors). For the depth, we use the numbers of the host.
+- In a triangle, a pixel has the color and the depth of its center. The GE drops the fractions. `documented` [17] See [Smooth colors](#smooth-colors) and [Depth of a pixel](#depth-of-a-pixel).
 - A rectangle has the color and the depth of its second corner, also with smooth shading.
 - With fog, the half of a rectangle with the first corner has the fog of the second corner. The other half has the fog of the first corner. Source [5] did not examine the exact middle.
 - In a rectangle with a transformation, S / W changes with X, T / W changes with Y, and 1 / W changes with X. Thus the picture is not a usual perspective if the two corners have a different W. If the texture is turned, S / W changes with Y, and T / W changes with X. `documented` [31]
@@ -617,6 +617,25 @@ Step 2 is `inferred` from three pictures of a console, [48] and [51], and from t
 
 For a triangle with a side of 4096 pixels or more, we use the floating-point numbers of the host. We do not know what the GE does.
 
+### Depth of a pixel
+
+`documented` [17], and [42] for a line. The depth has the steps 1 to 4 of the [smooth colors](#smooth-colors). It is a whole number of 16 bits at each corner, and the result stays between 0 and 65535.
+
+The checksums of [52] give the evidence. These jobs read the depth buffer. Each one has 1 to 17 triangles, with a transformation or in through mode:
+
+| Method | Jobs that became equal |
+|---|---|
+| Numbers of the host | 0 |
+| These steps | 9: `exp36`, `exp37`, `exp27`, and all of `exp43`, `exp44` and `exp45` |
+| These steps, with 17 bits in step 2 | 3 |
+| These steps, always from the corner on the left | 3 |
+
+- No job became different with these steps. With 14, 15, 18 or 20 bits in step 2, some of these jobs or other jobs are different.
+- Five jobs with a depth are still different: `exp38`, `exp39`, `exp40`, `exp46` and `exp47`. The reason is probably 1 / area, as for the smooth colors. A checksum does not show this.
+- If the area is a power of 2, the number of bits in step 2 has no effect. Thus some of the nine jobs have other areas, and their depth is also correct.
+- For all other areas, the depth can be different from the GE.
+- No job shows the depth of a line. We did not measure it.
+
 ### Texture coordinates of a pixel
 
 `documented` [5]. The GE calculates S, T and Q of a pixel with integers, as for the [smooth colors](#smooth-colors). This is for triangles, lines, points and rectangles.
@@ -662,7 +681,7 @@ The sources give two rules for the pixels of a line. We use the diamond rule, in
 The values of a pixel come from its center:
 
 - The color, the depth and the texture coordinates change along the longer axis. The center can be before the start of the line or after its end. Then the values continue outside those of the vertices, up to their limits. `documented` [41], [42] and [43]
-- The color has the steps of [Smooth colors](#smooth-colors). The [texture coordinates](#texture-coordinates-of-a-pixel) have almost the same steps. For the depth, we use the numbers of the host. That the texture coordinates of through mode change in this way is a `guess`.
+- The color has the steps of [Smooth colors](#smooth-colors). The [texture coordinates](#texture-coordinates-of-a-pixel) have almost the same steps. The [depth](#depth-of-a-pixel) also has them. That the texture coordinates of through mode change in this way is a `guess`.
 - A line without smooth shading has the color of its last vertex. `documented` [5]
 - A line without a length has no pixels.
 
