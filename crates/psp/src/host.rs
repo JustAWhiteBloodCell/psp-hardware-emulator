@@ -3,6 +3,7 @@
 use crate::{
     menu::{Item, Status},
     sound::Speaker,
+    volume::Volume,
     window::Window,
 };
 use psp_core::{buttons::Buttons, machine::Machine};
@@ -40,7 +41,8 @@ impl Host {
     ) -> Result<Wishes, Box<dyn Error>> {
         match self {
             Self::Window(window, speaker) => {
-                speaker.play(&machine.take_sound());
+                let volume = Volume::new(machine.sound_levels());
+                speaker.play(&machine.take_sound(), volume);
                 window.show_status(status);
                 let flow = window.show(machine.picture()?.as_deref())?;
                 machine.set_stick(window.stick());

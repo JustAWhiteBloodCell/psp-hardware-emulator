@@ -29,4 +29,5 @@ pub mod stick_changes;
 pub mod stick_image;
 pub mod syscon_state;
 pub mod test_picture;
+pub mod volume;
 pub mod window;

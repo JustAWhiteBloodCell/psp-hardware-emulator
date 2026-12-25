@@ -102,7 +102,8 @@ The module is `crates/psp-core/src/audio.rs`. Output 0 uses its samples at the c
 - Bits 0 to 15 of a word are the left channel, and bits 16 to 31 are the right one. `inferred` from the function `audioMixerThread` in [2]: it uses the left volume for the low half of a word, and sends the words with no more change. Our [program with two tones](../guest-programs.md#invented-tones) gives the same result on 1.50.
 - The list is not hardware. It is not in a saved state, and it does not change the run.
 - The list holds 8,192 words. If nobody takes them, the machine loses the subsequent words.
-- The volume and the mute of the [audio codec](i2c.md#audio-codec) have no effect.
+- `Machine::sound_levels` gives the levels of the speakers from the [audio codec](i2c.md#registers-for-the-sound). The host changes each level to a factor and multiplies the samples of its side. 0 dB is the factor 1, and each step is 1 dB.
+- The host reads the levels at the end of a frame and uses them for all words of this frame. On a console, a change can come in the middle of a frame.
 
 ## Open questions
 

@@ -32,6 +32,7 @@ This page gives the parts of the emulator and the interfaces between them.
 - **Screen.** `screen::to_rgb` changes a framebuffer into RGB pixels. The image file and the window use the same function.
 - **Frames.** `boot::run` calls a function after each 3,703,700 steps, which is one picture of the LCD at 222 MHz. The window shows the scanout there, and waits if the host is faster than 59.94 pictures each second. The machine does not know the window, so the result is the same without it. The buttons change only between two frames. The same buttons in the same frames thus give the same result, with or without a window. The frame does not start at the vertical blank.
 - **Sound.** With `--window`, `Host` gives the [sound](hardware/audio.md#sound-for-the-host) of each frame to `Speaker`, which puts it into an audio stream of SDL. SDL plays it in its own thread. The program never waits for it, so the sound does not change the run.
+  - `Volume` uses the volume and the mute of the console. After the start of 1.50, the speakers are at -11 dB, thus 0.28 of the full level.
   - The device opens at the first sound, and again if the rate changes. If this is not possible, there is one warning, and the run continues without sound.
   - An empty buffer first gets 50 ms of silence, so a slow frame does not make a gap. If the buffer has more than 1/7 second, the new sound of this frame is lost, so the sound does not become late. The program tells the number of lost samples at the end of the run.
   - If the host is slower than the console, the sound has gaps.

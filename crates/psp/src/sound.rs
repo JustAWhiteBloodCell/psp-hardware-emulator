@@ -1,5 +1,6 @@
 //! Plays the sound of the console. See docs/design.md#interfaces
 
+use crate::volume::Volume;
 use psp_core::audio::Sound;
 use sdl3::{
     Error,
@@ -29,17 +30,17 @@ pub enum Speaker {
 
 impl Speaker {
     /// Never waits. An error gives one warning, and the run continues without sound.
-    pub fn play(&mut self, sound: &Sound) {
+    pub fn play(&mut self, sound: &Sound, volume: Volume) {
         if sound.words.is_empty() {
             return;
         }
-        if let Err(error) = self.try_to_play(sound) {
+        if let Err(error) = self.try_to_play(sound, volume) {
             eprintln!("warning: cannot play the sound: {error}");
             *self = Self::Absent;
         }
     }
 
-    fn try_to_play(&mut self, sound: &Sound) -> Result<(), Error> {
+    fn try_to_play(&mut self, sound: &Sound, volume: Volume) -> Result<(), Error> {
         let buffer = match self {
             Self::Absent => return Ok(()),
             Self::Open { rate, .. } if *rate == sound.rate => None,
@@ -61,7 +62,8 @@ impl Speaker {
             return Ok(());
         };
         let mut bytes = vec![0; silence * WORD];
-        bytes.extend(sound.words.iter().flat_map(|word| word.to_le_bytes()));
+        let words = sound.words.iter().map(|word| volume.apply(*word));
+        bytes.extend(words.flat_map(u32::to_le_bytes));
         stream.put_data(&bytes)
     }
 
