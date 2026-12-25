@@ -68,6 +68,7 @@ const SECOND: [[f32; 3]; 2] = [[6.0, 7.0, 8.0], [9.0, 10.0, 11.0]];
 fn the_renderer_gets_the_vertices_and_the_state() {
     let (mut bench, recorder) = bench();
     bench.run(&list(&[DRAW | RECTANGLES | 2, END])).unwrap();
+    assert_eq!(bench.memory.read(TARGET), Ok(Recorder::PIXEL));
     assert_eq!(recorder.take(), [rectangle(FIRST), Call::WriteBack]);
 }
 
@@ -76,6 +77,7 @@ fn a_draw_continues_after_the_vertices_of_the_last_one() {
     let (mut bench, recorder) = bench();
     let draw = DRAW | RECTANGLES | 2;
     bench.run(&list(&[draw, draw, END])).unwrap();
+    assert_eq!(bench.memory.read(TARGET), Ok(Recorder::PIXEL));
     let calls = [rectangle(FIRST), rectangle(SECOND), Call::WriteBack];
     assert_eq!(recorder.take(), calls);
     assert_eq!(bench.read(VERTICES), VERTEX_DATA + 24);
@@ -96,6 +98,7 @@ fn the_memory_has_the_pixels_at_the_stall_address() {
     bench.write(LIST, START).unwrap();
     bench.write(STALL, START + 20).unwrap();
     bench.write(RUN, 1).unwrap();
+    assert_eq!(bench.memory.read(TARGET), Ok(Recorder::PIXEL));
     assert_eq!(recorder.take(), [rectangle(FIRST), Call::WriteBack]);
 
     bench.write(STALL, 0).unwrap();
@@ -130,7 +133,18 @@ fn with_fast_stalls_the_pixels_of_a_full_list_go_to_the_memory_one_time() {
     bench.write(STALL, START + 24).unwrap();
     assert_eq!(recorder.take(), [rectangle(FIRST), rectangle(SECOND)]);
     bench.write(STALL, 0).unwrap();
+    assert_eq!(bench.memory.read(TARGET), Ok(Recorder::PIXEL));
     assert_eq!(recorder.take(), [Call::WriteBack]);
+}
+
+/// Nothing reads the memory between the two lists.
+#[test]
+fn with_fast_stalls_a_waiting_list_keeps_the_pixels_of_the_list_before_it() {
+    let (mut bench, _) = wait_after_a_draw(Stalls::Fast, &[END]);
+    bench.write(STALL, 0).unwrap();
+    bench.write(LIST, START).unwrap();
+    bench.write(STALL, START + 20).unwrap();
+    bench.write(RUN, 1).unwrap();
     assert_eq!(bench.memory.read(TARGET), Ok(Recorder::PIXEL));
 }
 

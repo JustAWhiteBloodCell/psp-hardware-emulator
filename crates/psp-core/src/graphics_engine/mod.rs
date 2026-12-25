@@ -8,6 +8,7 @@ mod list;
 mod morph;
 mod number;
 mod open_shape;
+mod pixels;
 pub mod renderer;
 mod single_vertex;
 pub mod state;
@@ -116,17 +117,31 @@ impl GraphicsEngine {
         self.list.stop();
         self.causes = 0;
         self.enabled = 0;
-        self.drawing.write_back(memory)
+        memory.uncover()?;
+        self.release(memory)
     }
 
     /// A list takes no time. See docs/hardware/graphics-engine.md#emulation
     fn run(&mut self, memory: &mut Memory) -> Result<(), Fault> {
-        let causes = self.list.run(&mut self.state, &mut self.drawing, memory)?;
-        self.causes |= causes;
-        if self.stalls == Stalls::Fast && self.list.is_running() && causes == 0 {
+        memory.uncover()?;
+        let result = self.list.run(&mut self.state, &mut self.drawing, memory);
+        if self.stalls == Stalls::Fast && self.list.is_running() && result == Ok(0) {
             return Ok(());
         }
-        self.drawing.write_back(memory)
+        // After a fault, a user can look at the pixels from before it.
+        let released = self.release(memory);
+        self.causes |= result?;
+        released
+    }
+
+    /// With fast stalls, a list that waits can leave the memory open. Thus the memory must have the
+    /// pixels of the lists before it.
+    fn release(&mut self, memory: &mut Memory) -> Result<(), Fault> {
+        match self.stalls {
+            Stalls::Exact => self.drawing.pixels.release(memory),
+            Stalls::Fast => self.drawing.pixels.write_back(memory)?,
+        }
+        Ok(())
     }
 
     /// The list registers that a program can read and write.
@@ -217,7 +232,8 @@ impl Device for GraphicsEngine {
     }
 
     fn write_back(&mut self, memory: &mut Memory) -> Result<(), Fault> {
-        self.drawing.write_back(memory)
+        memory.uncover()?;
+        self.drawing.pixels.write_back(memory)
     }
 
     fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {

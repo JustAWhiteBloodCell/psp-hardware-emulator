@@ -2,9 +2,9 @@
 
 use super::{
     DEVICE,
-    changes::Changes,
     command::{self, Command},
     open_shape::OpenShape,
+    pixels::Pixels,
     renderer::{Draw, Primitive, Renderer, Shape, Surface, SurfaceKind},
     single_vertex::{SingleDraw, SingleShape},
     state::{State, palette_load_size},
@@ -35,9 +35,7 @@ struct Work {
 }
 
 pub struct Drawing {
-    renderer: Option<Box<dyn Renderer>>,
-    /// The renderer has pixels that the memory does not have.
-    changes: Changes,
+    pub pixels: Pixels,
     open_shape: OpenShape,
     single_shape: SingleShape,
     warnings: Warnings,
@@ -46,8 +44,7 @@ pub struct Drawing {
 impl Default for Drawing {
     fn default() -> Self {
         Self {
-            renderer: None,
-            changes: Changes::default(),
+            pixels: Pixels::default(),
             open_shape: OpenShape::default(),
             single_shape: SingleShape::default(),
             warnings: Warnings::new(DEVICE),
@@ -58,14 +55,14 @@ impl Default for Drawing {
 impl Drawing {
     pub fn new(renderer: Box<dyn Renderer>) -> Self {
         Self {
-            renderer: Some(renderer),
+            pixels: Pixels::new(renderer),
             ..Self::default()
         }
     }
 
     pub fn lose_power(&mut self) {
         *self = Self {
-            renderer: self.renderer.take(),
+            pixels: std::mem::take(&mut self.pixels),
             ..Self::default()
         };
     }
@@ -125,12 +122,15 @@ impl Drawing {
         state: &State,
         memory: &mut Memory,
     ) -> Result<(), Fault> {
-        self.renderer(work.command)?;
+        self.pixels.check_renderer(work.command)?;
         self.single_shape.set_new_state();
         let shape = work.shape;
         if matches!(shape, Shape::Primitive(_)) && lacks_coordinates(state) {
             let bits = state.bits(command::VERTEX_TYPE, 0, 24);
             return Err(unsupported("a texture without coordinates in type", bits));
+        }
+        for area in addresses.areas(work.count, state)? {
+            self.pixels.show(&area, memory)?;
         }
         let mut vertices = addresses.read(work.count, state, memory)?;
         if let Shape::Primitive(primitive) = shape {
@@ -140,26 +140,7 @@ impl Drawing {
             shape,
             vertices: &vertices,
         };
-        self.render(work.command, &draw, state, memory)
-    }
-
-    fn renderer(&mut self, command: Command) -> Result<&mut Box<dyn Renderer>, Fault> {
-        let renderer = self.renderer.as_mut();
-        renderer.ok_or_else(|| unsupported("the draw command", command.0))
-    }
-
-    fn render(
-        &mut self,
-        command: Command,
-        draw: &Draw<'_>,
-        state: &State,
-        memory: &mut Memory,
-    ) -> Result<(), Fault> {
-        if self.changes.are_in_texture(state) {
-            self.write_back(memory)?;
-        }
-        self.changes.add_draw(state);
-        self.renderer(command)?.draw(draw, state, memory)
+        self.pixels.draw(work.command, &draw, state, memory)
     }
 
     /// The next command cannot continue the shape.
@@ -189,7 +170,7 @@ impl Drawing {
                 .add("did not draw the single vertex", command.0);
             return Ok(());
         }
-        self.renderer(command)?;
+        self.pixels.check_renderer(command)?;
         let SingleDraw {
             primitive,
             vertices,
@@ -199,7 +180,7 @@ impl Drawing {
             shape: Shape::Screen(primitive),
             vertices: &vertices,
         };
-        self.render(command, &draw, &state, memory)
+        self.pixels.draw(command, &draw, &state, memory)
     }
 
     /// The palette can be in a buffer that the renderer changed.
@@ -210,18 +191,9 @@ impl Drawing {
         memory: &mut Memory,
     ) -> Result<(), Fault> {
         let size = palette_load_size(blocks);
-        if self.changes.are_in_palette(state, size) {
-            self.write_back(memory)?;
-        }
+        let start = u64::from(state.palette().address.0);
+        self.pixels.show(&(start..start + size as u64), memory)?;
         state.load_palette(size, memory)
-    }
-
-    /// After this, the memory has all pixels.
-    pub fn write_back(&mut self, memory: &mut Memory) -> Result<(), Fault> {
-        match &mut self.renderer {
-            Some(renderer) if self.changes.take() => renderer.write_back(memory),
-            _ => Ok(()),
-        }
     }
 }
 
@@ -257,14 +229,12 @@ fn lacks_coordinates(state: &State) -> bool {
 impl Value for Drawing {
     fn transfer(&mut self, section: &mut Section<'_>) -> Result<(), StateError> {
         let Self {
-            // It has nothing that the memory does not have.
-            renderer: _,
-            changes,
+            pixels,
             open_shape,
             single_shape,
             warnings,
         } = self;
-        section.check(changes.is_empty(), "pixels that are not in the memory")?;
+        section.check(pixels.is_in_memory(), "pixels that are not in the memory")?;
         section.value(open_shape)?;
         section.value(single_shape)?;
         section.value(warnings)

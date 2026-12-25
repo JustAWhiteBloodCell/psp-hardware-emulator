@@ -306,7 +306,7 @@ A render pass and a small upload have a high cost, so the renderer collects the 
 
 The waiting draws go to the GPU in these conditions:
 
-- The list ends, or a different part needs the pixels in the memory.
+- A different part needs the pixels in the memory. See [Closed graphics memory](#closed-graphics-memory).
 - A draw needs a buffer that the GPU does not have.
 - 256 draws wait. Each one can keep a texture on the GPU, so more draws can fill its memory.
 - With one more draw, a buffer for the points, the vertices or the results has more than 128 MiB. Each Vulkan driver permits a storage buffer of [this size](https://docs.vulkan.org/spec/latest/chapters/limits.html) (`documented`). A draw that is larger is a fault.
@@ -314,8 +314,6 @@ The waiting draws go to the GPU in these conditions:
 These limits also keep a call below the maximum of 65,535 groups (`documented`, same page). A vertex has 64 bytes, so 128 MiB have 32,768 full groups. The 256 draws add a maximum of one group each.
 
 Draws after each other share a render pass. `GpuRenderer::render_passes` counts the passes, and the next section tells when a new one starts.
-
-A possible later step makes [fast stalls](hardware/graphics-engine.md#fast-stalls) exact. The bus writes the pixels back before the CPU or a device reads or writes the graphics memory. A color buffer in the main memory keeps the write-back at each stall, so an access to the main memory has no new cost.
 
 ### Closed graphics memory
 
@@ -325,7 +323,22 @@ A write-back needs a wait for the GPU, but often nothing reads the pixels. Thus 
 - The usual path of the CPU does not find the region, so it has no new test. Only the slow path examines the closed memory.
 - The mirrors of the graphics memory do not exist in the emulator, and an access there stays a fault.
 - "Closed" is not state of the console. A save opens the memory first.
-- The part has newer data only for the graphics memory. It must write data for the main RAM back immediately, because the main RAM is never closed.
+- The part has newer data only for the graphics memory, because the GE [draws only there](hardware/graphics-engine.md#buffers).
+
+The graphics engine closes the memory after each run of its list, also at a stall. It opens the memory for itself before the next run, without a write-back. Thus the renderer continues with its images if nothing read the pixels. With [fast stalls](hardware/graphics-engine.md#fast-stalls), the engine does not close the memory. `pixels.rs` has the renderer and the areas that it changed.
+
+These are the times of complete runs with the software driver and no window (`inferred`). Each number is the mean of three runs, with a load of 1.4 to 6.4.
+
+| Run | Part | Write-back at each stall | Closed memory |
+|---|---|---|---|
+| Setup and menu of 1.50, 700 frames | Time of the run | 44.9 s | 12.9 s |
+| Setup and menu of 1.50, 700 frames | Time of the CPU | 69.7 s | 28.5 s |
+| Start of a mission of a game | Time of the run | 30.6 s | 25.4 s |
+| Start of a mission of a game | Time of the CPU | 52.0 s | 54.6 s |
+
+The time of the CPU includes the threads of the driver. We did not examine why it is longer in the mission.
+
+**A possible later step: show the image of the GPU directly.** The picture is now a reader of the memory, so each picture needs a write-back. In a game, 64 % of the write-backs of the colors had only the screen as a reader, and the CPU also read the other 36 % (`inferred`, from a count in one scene). The window could show the image from the renderer without the memory. The gain is then possible only for the 64 %.
 
 ### Shared passes
 

@@ -1004,19 +1004,16 @@ These commands stop the machine: `0x07`, and `0xF7` if one of the commands `0xF0
 `renderer.rs` has the trait `Renderer`. A renderer draws with the state, and it does not read commands. `crates/psp` has a renderer that uses the GPU. See [design.md](../design.md#renderer). The tests of `psp-core` use one that only keeps a record of its calls.
 
 - `draw` receives a primitive, its decoded vertices, the state and the memory. The renderer reads the buffers and textures from the memory.
-- `write_back` writes the changed buffers to the memory. The engine calls it when a list ends or stalls, and before a copy, if there was a draw. [Fast stalls](#fast-stalls) change this. It also calls it before a draw with a texture, or a palette load, that reads a changed buffer.
+- `write_back` writes the changed buffers to the memory. The engine calls it before a copy. It also calls it before a draw, a palette load or a command that reads a changed buffer. A read or write by a different part also starts it. See [Closed graphics memory](../design.md#closed-graphics-memory).
 - The CPU can change the memory after `write_back`. Thus the renderer must read the buffers again at the next draw.
 
-The CPU does not run during a list. Thus, without fast stalls, the CPU and the scanout always see complete pixels in the memory.
+The CPU does not run during a list. Thus, without [fast stalls](#fast-stalls), the CPU and the scanout always see complete pixels in the memory.
 
-`changes.rs` finds the textures that read a changed buffer. It compares the full memory areas, so it sometimes calls `write_back` when this is not necessary. It does not find these conditions:
-
-- The vertices, the indices or the commands are in a buffer that the same list changed.
-- Two draws use the same memory with a different format or stride. The renderer must find this. It can write the first buffer back during `draw`.
+`changes.rs` finds the textures that read a changed buffer. It compares the full memory areas, so it sometimes calls `write_back` when this is not necessary. It does not find two draws that use the same memory with a different format or stride. The renderer must find this. It can write the first buffer back during `draw`.
 
 ### Fast stalls
 
-A program can move the stall address after each draw. A `write_back` at each stall then takes time. With the option `--fast-stalls`, a list that waits at the stall address keeps its pixels on the GPU. `Stalls` selects the behavior, and the exact one is the default.
+A program can move the stall address after each draw. If it also reads the graphics memory each time, the many calls of `write_back` take time. With the option `--fast-stalls`, a list that waits at the stall address keeps its pixels on the GPU. `Stalls` selects the behavior, and the exact one is the default.
 
 - The pixels go to the memory when the list ends, stops or gives a signal or finish cause. This is also true for a reset.
 - They also go to the memory before a copy, a texture or a palette load that reads them.

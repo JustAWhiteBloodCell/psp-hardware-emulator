@@ -43,15 +43,10 @@ impl Changes {
             })
     }
 
-    /// Tells if a palette load of this size reads from the changed areas.
-    pub fn are_in_palette(&self, state: &State, size: usize) -> bool {
-        let start = u64::from(state.palette().address.0);
-        size > 0 && self.overlap(&(start..start + size as u64))
-    }
-
-    fn overlap(&self, read: &Range<u64>) -> bool {
+    /// An area without bytes has no overlap.
+    pub fn overlap(&self, read: &Range<u64>) -> bool {
         let overlaps = |area: &Range<u64>| read.start < area.end && area.start < read.end;
-        self.0.iter().any(overlaps)
+        !read.is_empty() && self.0.iter().any(overlaps)
     }
 
     pub fn is_empty(&self) -> bool {
@@ -60,7 +55,7 @@ impl Changes {
 
     /// Returns true if there were changes.
     pub fn take(&mut self) -> bool {
-        !std::mem::take(&mut self.0).is_empty()
+        !std::mem::take(self).is_empty()
     }
 }
 

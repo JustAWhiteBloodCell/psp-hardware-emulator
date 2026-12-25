@@ -45,13 +45,8 @@ fn writes_back(before: &[u32], between: &[u32]) -> bool {
     bench.run(&list).unwrap();
     let calls = recorder.take();
     match calls[..] {
-        [Call::Draw { .. }, Call::Draw { .. }, Call::WriteBack] => false,
-        [
-            Call::Draw { .. },
-            Call::WriteBack,
-            Call::Draw { .. },
-            Call::WriteBack,
-        ] => true,
+        [Call::Draw { .. }, Call::Draw { .. }] => false,
+        [Call::Draw { .. }, Call::WriteBack, Call::Draw { .. }] => true,
         _ => panic!("{calls:?}"),
     }
 }

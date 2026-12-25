@@ -110,7 +110,13 @@ impl Bench {
         }
     }
 
+    /// Reads the memory after the list, so the renderer draws all pixels.
     pub fn run(&mut self, commands: &[u32]) -> Result<(), Fault> {
+        self.run_without_a_reader(commands)?;
+        self.memory.read::<1>(PhysAddr(TARGET)).map(|_| ())
+    }
+
+    pub fn run_without_a_reader(&mut self, commands: &[u32]) -> Result<(), Fault> {
         self.store(LIST, &[commands, &[END]].concat());
         self.engine.write(LIST_REGISTER, LIST, &mut self.memory)?;
         self.engine.write(RUN_REGISTER, 1, &mut self.memory)

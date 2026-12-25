@@ -88,6 +88,8 @@ impl List {
             if !self.is_running || self.address == self.stall {
                 return Ok(causes);
             }
+            let at = u64::from(self.address);
+            drawing.pixels.show(&(at..at + 4), memory)?;
             let word = memory.read(PhysAddr(self.address))?;
             causes |= self.execute(Command(u32::from_le_bytes(word)), state, drawing, memory)?;
         }
@@ -163,7 +165,7 @@ impl List {
             }
             command::START_COPY => {
                 drawing.set_new_state();
-                drawing.write_back(memory)?;
+                drawing.pixels.write_back(memory)?;
                 copy::run(command, &state.copy(), memory)?;
             }
             command::LOAD_PALETTE => {

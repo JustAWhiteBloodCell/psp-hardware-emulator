@@ -197,12 +197,15 @@ fn finish_after_a_load(list: &[u32], is_correct: bool) {
     for (offset, value) in [(LIST, 0x0800_1000), (STALL, end - 4), (RUN, 1)] {
         write(&mut engine, offset, value, &mut memory);
     }
+    // A save of the machine also opens the graphics memory first.
+    memory.read::<1>(PIXEL).unwrap();
     let bytes = save(&mut engine);
     let mut loaded = load(new(&loaded_draws), &bytes).unwrap();
     assert_eq!(save(&mut loaded), bytes);
     draws.take();
     for engine in [&mut engine, &mut loaded] {
         let result = engine.write(STALL, end, &mut memory);
+        memory.read::<1>(PIXEL).unwrap();
         assert_eq!(result.is_ok(), is_correct, "{result:?}");
     }
     assert_eq!(save(&mut loaded), save(&mut engine));

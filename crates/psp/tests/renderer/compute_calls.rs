@@ -206,6 +206,24 @@ fn a_list_needs_two_calls() {
     });
 }
 
+/// Nothing reads the pixels between the lists, so the draws of all lists wait for the same calls.
+#[test]
+fn lists_without_a_reader_share_their_calls() {
+    software_gpu::run(
+        "compute_calls::lists_without_a_reader_share_their_calls",
+        |device| {
+            let draws = Draws::random(&mut Random(5), 6);
+            let mut bench = draws.bench(device);
+            for commands in &draws.commands {
+                bench.run_without_a_reader(commands).unwrap();
+            }
+            assert_eq!(bench.renderer.borrow().compute_calls(), 0);
+            assert_same("lists", &bench, &draws.in_many_lists(device), 0);
+            assert_eq!(bench.renderer.borrow().compute_calls(), 2);
+        },
+    );
+}
+
 /// A result triangle has 3 x 76 bytes, and each shape has two of them.
 const SHAPE: usize = 2 * 3 * 76;
 

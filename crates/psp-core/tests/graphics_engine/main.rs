@@ -1,5 +1,6 @@
 //! All lists in these tests are invented.
 
+mod closed_memory;
 mod copy;
 mod drawing;
 mod feedback;

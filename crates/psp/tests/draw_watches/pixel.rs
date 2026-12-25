@@ -39,9 +39,9 @@ fn only_the_frame_of_the_user_has_more_writes() {
         bench.draw(frame, &[LEFT, MIDDLE, RIGHT]);
         bench.writes.get() - before
     };
-    assert_eq!(writes(1), 1, "the end of the list");
+    assert_eq!(writes(1), 0, "nothing reads the pixels");
     assert!(writes(2) >= 4);
-    assert_eq!(writes(3), 1);
+    assert_eq!(writes(3), 0);
     // The pixel had its color before.
     let expected = "pixel (15, 7) in frame 2: 0 of 3 draws changed it";
     assert_eq!(bench.report(), [expected]);
