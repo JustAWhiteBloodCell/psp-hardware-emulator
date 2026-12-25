@@ -2,7 +2,8 @@
 
 use crate::saved_state::{Section, StateError, Value};
 
-const CPU_MHZ: u128 = 222;
+/// Also the CPU cycles in one microsecond. See docs/hardware/timers.md#emulation
+pub const CPU_MHZ: u32 = 222;
 const TIMER_MHZ: u128 = 48;
 
 /// A part of the timer clock. It keeps the remainder, so no time is lost.
@@ -28,7 +29,7 @@ impl Rate {
         if self.divisor == 0 || speed == 0 {
             return None;
         }
-        let needed = u128::from(cycles) * CPU_MHZ * u128::from(self.divisor);
+        let needed = u128::from(cycles) * u128::from(CPU_MHZ) * u128::from(self.divisor);
         let cpu_cycles = needed.saturating_sub(self.remainder).div_ceil(speed);
         Some(u64::try_from(cpu_cycles).unwrap_or(u64::MAX))
     }
@@ -40,7 +41,7 @@ impl Rate {
         }
         let total =
             self.remainder + u128::from(cpu_cycles) * TIMER_MHZ * u128::from(self.multiplier);
-        let divisor = CPU_MHZ * u128::from(self.divisor);
+        let divisor = u128::from(CPU_MHZ) * u128::from(self.divisor);
         self.remainder = total % divisor;
         (total / divisor) as u64
     }
@@ -56,7 +57,7 @@ impl Value for Rate {
         section.value(multiplier)?;
         section.value(divisor)?;
         section.value(remainder)?;
-        let limit = CPU_MHZ * u128::from(*divisor);
+        let limit = u128::from(CPU_MHZ) * u128::from(*divisor);
         section.check(
             *remainder == 0 || *remainder < limit,
             "the remainder of a clock",

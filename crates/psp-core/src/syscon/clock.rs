@@ -2,11 +2,11 @@
 //! See docs/hardware/syscon.md#clock-and-alarm.
 
 use super::KeptState;
+use crate::rate::CPU_MHZ;
 use crate::saved_state::{Section, StateError, Value};
 use crate::warning::{Warning, Warnings};
 
-/// 222 MHz. See docs/hardware/timers.md#emulation
-pub(super) const CYCLES_PER_HALF_SECOND: u32 = 111_000_000;
+pub(super) const CYCLES_PER_HALF_SECOND: u32 = CPU_MHZ * 500_000;
 pub(super) const NO_ALARM: u32 = u32::MAX;
 
 pub(super) struct Clock {
