@@ -2,7 +2,7 @@
 
 The feature suite tells a person which features operate on a firmware image. The person can be the developer of a custom firmware (CFW) who wants to know if games will load.
 
-**A part of this page is a design.** The [command](#command) and the programs `module`, `threads`, `files-stick` and `files-disc` exist now. The other programs do not. The label `guess` shows which parts need a trial first.
+**A part of this page is a design.** The [command](#command) and the programs `module`, `threads`, `files-stick`, `files-disc` and `graphics` exist now. The other programs do not. The label `guess` shows which parts need a trial first.
 
 The suite has small programs of our own. Each program examines one feature and writes its result. The same programs run in the emulator and on a console.
 
@@ -196,7 +196,7 @@ The sequence is the sequence of the work. The first group has what the first gam
 | `memory` | Size and start of the user partition, blocks from the two ends, alignment, fixed and variable pools | To write | |
 | `files-stick` | Create, read, write, seek, rename, delete and folders, also asynchronous | `guest/suite/files-stick` | See [Files on the stick](#files-on-the-stick) |
 | `files-disc` | Read by path and by sector number, seek, folders, also asynchronous | `guest/suite/files-disc` | See [Files on the disc](#files-on-the-disc) |
-| `graphics` | One program for each area of the [page](hardware/graphics-engine.md): lists, shapes, transformation, light, textures, blending, pixel tests, surfaces | To write | It reads the pixels from the graphics memory. See [Graphics](#graphics) |
+| `graphics` | Areas of the [page](hardware/graphics-engine.md): lists, shapes, transformation, textures, blending, pixel tests and copies | `guest/suite/graphics` | It reads the pixels from the graphics memory. See [Graphics](#graphics) |
 | `display` | Vertical blank, pixel formats, change of the buffer, and the frame time | To write | `colors` shows a picture, but it examines nothing |
 | `buttons` | Each button and the analog stick | To write | `colors` shows the buttons. The suite presses all buttons again and again, and the program waits for each one. `--move-stick` moves the analog stick |
 | `sound` | Output 0 with its channels and volumes, and output 1 with other sample rates | `tones` plays, but examines nothing | The program examines the time of each output and the number of samples. Emulator: write the words of the output to a file |
@@ -289,6 +289,21 @@ The field `st_private[0]` of the status had the first sector of the file. The pr
 - It examines values that the page gives with evidence: a filled rectangle, a corner, the winner of a depth test. A calculation with an open question of the page is only a `measure`.
 - The renderer of the host must write the pixels back to the memory of the guest. This examines that way too.
 
+The program has 63 checks:
+
+| Area | Checks |
+|---|---|
+| Lists | The queue, the callback at the end, the stall address, a jump and two calls |
+| Shapes | Clear mode, rectangles, triangles, strips, fans, indices, points, culling and the scissor area |
+| Transformation | A rectangle with matrices and a viewport, also with a moved world matrix |
+| Pixels | Six operations of the blending, the tests of alpha, color, stencil and depth, the logic operation, the mask and RGB565 |
+| Textures | RGBA8888, RGB565, indices of 8 and 4 bits, a swizzled texture, the effect modulate, repeat and clamp |
+| Copy | 8 x 8 pixels from the memory to the graphics memory |
+
+On 1.50, all 63 checks passed from the disc and from the stick. With the deliberate error, the result was `FAIL`. `inferred` from three runs in the emulator, with the software driver for the GPU of the host. The expected values are `documented` on the page of the graphics engine, and no console verified them with this program.
+
+It only measures the number of pixels of a line and of a triangle with centers on its side. It does not examine light, fog, curved surfaces, bones, morphing, levels, linear filters, compressed textures, dithering and smooth colors. Each of them is a later program or a later check.
+
 ## Expected results
 
 A program compares each result with a value in its source. **No expected value comes from the output of our emulator.**
@@ -352,4 +367,4 @@ The first complete way has three programs on 1.50, as `EBOOT.PBP` and as ISO: `m
 2. The common code writes the result file and the cells. This is complete.
 3. The table and the option `--results`, with tests that use invented result files. A developer without our emulator can use this part. This is complete.
 4. `tools/feature_suite.py` starts the programs in the emulator. This is complete.
-5. The three programs, one in each change. Only `graphics` is not complete.
+5. The programs. This is complete.

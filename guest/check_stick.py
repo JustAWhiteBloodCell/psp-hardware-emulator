@@ -11,7 +11,8 @@ import pbp
 GUEST = Path(__file__).resolve().parent
 TITLES = {"colors": b"Invented colors\0", "tones": b"Invented tones\0",
           "suite/threads": b"Suite: threads\0", "suite/module": b"Suite: module\0",
-          "suite/files-stick": b"Suite: files-stick\0", "suite/files-disc": b"Suite: files-disc\0"}
+          "suite/files-stick": b"Suite: files-stick\0", "suite/files-disc": b"Suite: files-disc\0",
+          "suite/graphics": b"Suite: graphics\0"}
 ELF_HEADER, SECTION, IMPORT_SIZE = "<16sHHIIIIIHHHHHH", "<10I", 20
 EXECUTABLE, MIPS = 2, 8
 MODULE_INFO = ".rodata.sceModuleInfo"

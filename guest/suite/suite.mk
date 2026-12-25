@@ -2,7 +2,7 @@
 # `make DELIBERATE_ERROR=1` gives a program that must fail. Do `make clean` before and after it.
 GUEST := ../..
 COMMON_CODE := ../common
-SOURCES := $(COMMON_CODE)/report.c $(COMMON_CODE)/cells.c $(COMMON_CODE)/memory.c
+SOURCES += $(COMMON_CODE)/report.c $(COMMON_CODE)/cells.c $(COMMON_CODE)/memory.c
 HEADERS += $(COMMON_CODE)/report.h $(COMMON_CODE)/cells.h ../suite.mk
 LIBS += -lpspdisplay -lpspuser
 FLAGS := $(if $(DELIBERATE_ERROR),-DDELIBERATE_ERROR)
