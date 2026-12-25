@@ -2,43 +2,28 @@
 
 This project emulates the hardware of the Sony PSP. Its goal is to start existing firmware with no changes. The first target is a PSP-1001 with firmware 1.50.
 
-The project is new. It has a CPU and the first devices. It runs the first part of the 1.50 IPL, and then stops at a register that we do not emulate.
+The emulator copies the hardware and not the functions of the firmware. It does not change the firmware and has no special code for one version.
 
-- [AGENTS.md](AGENTS.md): the goal, the decisions and the work rules
-- [docs/targets.md](docs/targets.md): the firmware versions that we test
-- [docs/worktrees.md](docs/worktrees.md): how we divide and merge work
-- [docs/testing.md](docs/testing.md): test-driven development and the firmware suite
-- [docs/code.md](docs/code.md): how we write code
-- [docs/documents.md](docs/documents.md): how we write pages for the wiki
-- [docs/review.md](docs/review.md): how we review changes
-- [docs/language.md](docs/language.md): how we write
-- [docs/hardware/boot.md](docs/hardware/boot.md): the boot sequence and its limits
-- [docs/hardware/nand.md](docs/hardware/nand.md): the NAND and its controller
-- [docs/hardware/kirk.md](docs/hardware/kirk.md): the cryptographic device
-- [docs/hardware/sysreg.md](docs/hardware/sysreg.md): reset, clocks and I/O enable
-- [docs/hardware/kernel-start-1.50.md](docs/hardware/kernel-start-1.50.md): the hardware that the 1.50 kernel uses at its start
-- [docs/hardware/gpio.md](docs/hardware/gpio.md): the general pins
-- [docs/hardware/syscon.md](docs/hardware/syscon.md): the system controller and its serial port
-- [docs/hardware/memory-controller.md](docs/hardware/memory-controller.md): how the main memory starts
-- [docs/hardware/usb.md](docs/hardware/usb.md): the USB connection
-- [docs/hardware/memory-protection.md](docs/hardware/memory-protection.md): the access permissions for memory and devices
-- [docs/hardware/memory-stick.md](docs/hardware/memory-stick.md): the controller of the Memory Stick, with no stick
-- [docs/hardware/umd.md](docs/hardware/umd.md): the controller of the UMD drive
-- [docs/hardware/pwm.md](docs/hardware/pwm.md): three signals with a variable pulse width
-- [docs/hardware/media-engine.md](docs/hardware/media-engine.md): the second CPU
-- [docs/hardware/audio.md](docs/hardware/audio.md): the audio outputs and the audio input
-- [docs/hardware/uart.md](docs/hardware/uart.md): the serial ports for debug text and the remote control
-- [docs/hardware/i2c.md](docs/hardware/i2c.md): the I2C port and the clock generator
-- [docs/hardware/graphics-memory.md](docs/hardware/graphics-memory.md): how the graphics memory starts
-- [docs/hardware/graphics-engine.md](docs/hardware/graphics-engine.md): the graphics engine, its lists and its commands
-- [docs/hardware/interrupts.md](docs/hardware/interrupts.md): the interrupt controller
-- [docs/hardware/clock-ratio.md](docs/hardware/clock-ratio.md): the CPU clock and the bus clock
-- [docs/hardware/timers.md](docs/hardware/timers.md): the kernel clock and the system timers
-- [docs/hardware/display.md](docs/hardware/display.md): the framebuffer and the LCD timing
-- [docs/hardware/dma.md](docs/hardware/dma.md): the DMA channel that copies memory
-- [docs/hardware/cpu.md](docs/hardware/cpu.md): the CPU, its instructions and exceptions
+This repo contains no firmware, no games and no keys. You supply your own files. See [firmware/README.md](firmware/README.md).
 
-This repo contains no firmware and no keys. You supply your own files. See [firmware/README.md](firmware/README.md).
+## What operates now
+
+| Firmware | Result |
+|---|---|
+| 1.50 | The start, the menu with its sound, the settings, the Memory Stick, the title of a disc, the sleep and the power-off. The [firmware suite](docs/testing.md) tests this version |
+| 1.51, 1.52, 2.00, 2.01 | The start and the menu |
+| 2.50 | The same functions as 1.50. A real game also starts, shows its menus, and saves and loads its data on the Memory Stick |
+| 2.71 and later | No start. The IPL of 2.71 and that of 6.61 need the bytes of a real [boot ROM](docs/targets.md#boot-rom), and we do not have a dump |
+
+[Firmware targets](docs/targets.md) has all results and their limits.
+
+What does not operate now:
+
+- **Videos.** The [video decoder](docs/hardware/video-decoder.md) is the next large part. A game can wait with no end for a video before its first level.
+- **Custom firmware.** The new cIPL of ARK-4 starts, but it [stops in the IPL of 6.61](docs/hardware/cfw-start.md).
+- **The network.** The emulator has no Wi-Fi.
+- **The speed.** Some pages of a game are slower than on a console. We did not test a computer with a real GPU.
+- **A comparison with a console.** Only some parts, such as the VFPU and a part of the graphics, have results of a real console. The pages in `docs/hardware/` give the evidence for each fact.
 
 ## Build
 
@@ -48,13 +33,21 @@ You need Rust and the development files of SDL 3.2.0 or newer. On Debian 13, the
 cargo run -p psp
 ```
 
-This shows a test picture. No firmware shows a picture yet.
+This shows a test picture, and it needs no firmware.
 
-To start an IPL, make our boot ROM and a [NAND image](docs/formats/nand-image.md) first. The boot ROM needs the PSP compiler from pspdev.
+## Start a firmware
+
+Make these files first:
+
+1. `firmware/keys.txt`, with your [keys](firmware/README.md#keys)
+2. A [NAND image](docs/formats/nand-image.md#full-image) from your updater, or a dump of your console
+3. Our boot ROM, which needs the PSP compiler from pspdev:
 
 ```bash
 make -C bootrom build/bootrom.bin
 ```
+
+Then start the firmware:
 
 ```bash
 cargo run --profile fast -p psp -- --boot bootrom/build/bootrom.bin firmware/nand/NAME.bin firmware/keys.txt 300000000
@@ -62,11 +55,13 @@ cargo run --profile fast -p psp -- --boot bootrom/build/bootrom.bin firmware/nan
 
 The last number is the maximum number of steps. The program shows the debug text of the firmware. Then it tells where the CPU stopped, and why. Add `--window` to see each picture and hear the sound while the machine runs. The window stays open after the last step. It has a [menu bar](docs/menu-bar.md) above the picture. See [Buttons](#buttons) for the keys. Add `--picture FILE.ppm` to write the last picture of the firmware to a file. If the scanout is off, there is no picture, and the program tells this.
 
-Add `--fast-stalls` to copy less pixels from the GPU. This can be faster. The risk is that a program that reads the pixels of a list too early sees old pixels. See [Fast stalls](docs/hardware/graphics-engine.md#fast-stalls).
+### Pictures and buttons
 
 Add `--pictures FOLDER 60` to write one picture for each 60 frames, for example `FOLDER/frame-00000060.ppm`. The number of the first frame is 1. The program makes the folder if it does not exist. It stops with an error if a file exists, so use a new folder for each run. The pictures stay after a fault of the machine. They can show graphics of Sony, so do not commit them.
 
 Add `--press circle 440 449` to press a button in these frames, with or without a window. You can use the option more than one time. The names are `up`, `right`, `down`, `left`, `triangle`, `circle`, `cross`, `square`, `select`, `start`, `l`, `r`, `home`, `volume-up`, `volume-down`, `display`, `sound` and `power`, which is the power switch. The same options give the same run, if you press nothing in the window.
+
+### Settings, clock, disc and Memory Stick
 
 Add `--nand-changes firmware/nand/NAME.changes` to keep the changes to the NAND for the next run, for example the settings. The image does not change. See [NAND changes](docs/formats/nand-changes.md).
 
@@ -80,6 +75,8 @@ Add `--memory-stick firmware/sticks/NAME.img` to insert the image of a Memory St
 
 Add `--refuse-disc` to let the drive refuse the disc as not genuine. Usually, the drive accepts each image. See [Refusal](docs/hardware/umd.md#refusal).
 
+### Saved states
+
 Add `--save-state firmware/states/NAME.state STEP` to write the complete state of the machine after this step to a file. The run then continues. You can use the option more than one time. Add `--load-state firmware/states/NAME.state` to continue from that state in a new run, also after a change of the code. This is useful before a stop, because the new run does not do the steps before it.
 
 - The last number of the command, `STEP` and the numbers of the frames always count from the start of the machine, and not from the load.
@@ -89,11 +86,17 @@ Add `--save-state firmware/states/NAME.state STEP` to write the complete state o
 
 See [Saved states](docs/design.md#saved-states).
 
+Add `--menu-state firmware/states/NAME.state` to give a file to `Save` and `Load` on the [menu bar](docs/menu-bar.md#save-and-load). It needs `--window`.
+
+### Tools for a developer
+
 Add `--watch-pixel X Y FRAME` to show each draw that changes this pixel in this frame. This helps to find a wrong pixel. See [Draws of a pixel](docs/design.md#draws-of-a-pixel).
 
 Add `--draw-pictures FOLDER FRAME` to write a picture after each draw of this frame. See [Pictures of draws](docs/design.md#pictures-of-draws).
 
-Add `--menu-state firmware/states/NAME.state` to give a file to `Save` and `Load` on the [menu bar](docs/menu-bar.md#save-and-load). It needs `--window`.
+### Options that no console has
+
+Add `--fast-stalls` to copy less pixels from the GPU. This can be faster. The risk is that a program that reads the pixels of a list too early sees old pixels. See [Fast stalls](docs/hardware/graphics-engine.md#fast-stalls).
 
 Add `--accept-certificates` to let KIRK accept each certificate of the console and not examine it. No console does this. See [KIRK](docs/hardware/kirk.md#emulation).
 
@@ -116,3 +119,31 @@ Add `--video-never-ready` to let the firmware continue without its videos, becau
 A short press of the power switch starts the sleep, and a press of more than two seconds switches the console off. In the two states, a new press starts the console again.
 
 A letter is a position on a US keyboard. The keyboard has no keys for the analog stick. The table of the keys is in [`crates/psp/src/input.rs`](crates/psp/src/input.rs).
+
+## Documents
+
+- [AGENTS.md](AGENTS.md): the goal, the decisions and the work rules
+- [docs/targets.md](docs/targets.md): the firmware versions and the custom firmware
+- [docs/design.md](docs/design.md): the parts of the emulator and their interfaces
+- [docs/menu-bar.md](docs/menu-bar.md): the menu bar in the window
+- [docs/guest-programs.md](docs/guest-programs.md): our own programs for the PSP
+- [docs/testing.md](docs/testing.md): test-driven development and the firmware suite
+- [docs/worktrees.md](docs/worktrees.md): how we divide and merge work
+- [docs/code.md](docs/code.md) and [docs/rust.md](docs/rust.md): how we write code
+- [docs/review.md](docs/review.md): how we review changes
+- [docs/documents.md](docs/documents.md) and [docs/language.md](docs/language.md): how we write
+
+**File formats** are in `docs/formats/`: [NAND image](docs/formats/nand-image.md), [NAND changes](docs/formats/nand-changes.md), [syscon state](docs/formats/syscon-state.md), [saved state](docs/formats/saved-state.md), [Memory Stick image](docs/formats/stick-image.md), [invented disc](docs/formats/invented-disc.md), [PBP package](docs/formats/pbp.md), [PSAR archive](docs/formats/psar.md) and [~PSP module](docs/formats/psp-module.md).
+
+**Hardware** is in `docs/hardware/`:
+
+| Part | Pages |
+|---|---|
+| Start | [Boot sequence](docs/hardware/boot.md), [Boot ROM](docs/hardware/boot-rom.md), [Dump of the boot ROM](docs/hardware/boot-rom-dump.md), [Hardware that the 1.50 IPL uses](docs/hardware/ipl-1.50.md), [Hardware that the 1.50 kernel uses at its start](docs/hardware/kernel-start-1.50.md), [Start of custom firmware](docs/hardware/cfw-start.md) |
+| CPU | [CPU](docs/hardware/cpu.md), [FPU](docs/hardware/fpu.md), [VFPU](docs/hardware/vfpu.md), [Interrupt controller](docs/hardware/interrupts.md), [Timers](docs/hardware/timers.md), [Clock ratio](docs/hardware/clock-ratio.md) |
+| Memory | [Memory map](docs/hardware/memory.md), [Main memory controller](docs/hardware/memory-controller.md), [Memory protection](docs/hardware/memory-protection.md), [DMA copy channel](docs/hardware/dma.md), [DMA controller for the audio and the Memory Stick](docs/hardware/dma-controller.md) |
+| Graphics | [Graphics engine](docs/hardware/graphics-engine.md), [Graphics memory control](docs/hardware/graphics-memory.md), [Display](docs/hardware/display.md) |
+| Sound and video | [Media Engine](docs/hardware/media-engine.md), [VME](docs/hardware/vme.md), [Audio](docs/hardware/audio.md), [Video decoder](docs/hardware/video-decoder.md) |
+| Storage | [NAND](docs/hardware/nand.md), [Measurement of the NAND time](docs/hardware/nand-time.md), [Memory Stick](docs/hardware/memory-stick.md), [Memory Stick media](docs/hardware/memory-stick-media.md), [UMD drive](docs/hardware/umd.md) |
+| System | [System registers](docs/hardware/sysreg.md), [Syscon](docs/hardware/syscon.md), [KIRK](docs/hardware/kirk.md), [GPIO](docs/hardware/gpio.md), [I2C port, clock generator and audio codec](docs/hardware/i2c.md), [PWM](docs/hardware/pwm.md), [UART](docs/hardware/uart.md), [USB](docs/hardware/usb.md) |
+| Evidence | [Hardware sources](docs/hardware/sources.md) |
