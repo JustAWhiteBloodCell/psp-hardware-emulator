@@ -39,15 +39,15 @@ The restart code of [2] is from an older firmware. That 6.61 does the same is `i
 
 ## In the emulator
 
-- The emulator cannot start this IPL yet. Its blocks use the ECDSA mode of [KIRK command 1](kirk.md), and our KIRK does not have this mode. It stops with a fault at the first block.
-- A temporary copy did not examine the signature. It is not in this repo. With our own boot ROM, the first part then ran to its loop at `0x040EC17C`. The second part was incorrect, as we expected.
-- In this copy, the first part used no other register or instruction that the emulator does not have.
+- The blocks of this IPL use the ECDSA mode of [KIRK command 1](kirk.md#data-layout-of-command-1). The emulator examines these signatures, and they are correct.
+- With our own boot ROM, the first part runs to its loop at `0x040EC17C`. This is the expected result, because the bytes of our ROM are different.
+- The first part uses no register or instruction that the emulator does not have.
 
 **Do not put the fixed result of ARK-4 into the emulator or into our boot ROM.** It comes from Sony code, and it would be a patch of the firmware.
 
 ## Open questions
 
-- **Does the 6.61 IPL start with a real boot ROM?** Add the ECDSA mode to KIRK. Then start the IPL with a dump. If the first part does not go to its loop, the dump has the correct bytes.
+- **Does the 6.61 IPL start with a real boot ROM?** Start the IPL with a dump. If the first part does not go to its loop, the dump has the correct bytes.
 - **Can the new cIPL start with our boot ROM?** It uses an error in the reset, so the exact behavior of the ROM and of KIRK is important. A trial in the emulator can answer this.
 - **Does the second part read the boot ROM or a copy of it?** Examine it after the first question has an answer.
 - **What does the IPL do at a return from sleep?** Record the reads of the boot ROM in the emulator at this start.

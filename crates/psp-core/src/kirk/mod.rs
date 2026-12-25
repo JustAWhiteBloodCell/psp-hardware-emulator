@@ -2,6 +2,7 @@
 
 mod commands;
 pub mod keys;
+mod signature;
 
 use crate::{
     address::PhysAddr,

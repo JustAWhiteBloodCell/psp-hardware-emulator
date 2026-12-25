@@ -400,11 +400,6 @@ fn unknown_operations_are_faults() {
     assert_eq!(bench.start(7, TARGET), unsupported("missing key", 0x22));
     assert_eq!(bench.write(START, 2), unsupported("start value", 2));
 
-    let mut ecdsa = signed_block();
-    put(&mut ecdsa, 0x64, 1);
-    let mut bench = Bench::new(&ecdsa);
-    assert_eq!(bench.start(1, TARGET), unsupported("signature mode", 1));
-
     let register = Err(Fault::Register {
         device: "KIRK",
         offset: 0x08,
@@ -443,6 +438,6 @@ fn key_errors_give_the_line_and_not_the_text() {
 
 #[test]
 fn keys_for_other_tools_are_permitted() {
-    let text = format!("{KEYS}kirk1-ecdsa = 00\nmodule-0b000000-4e = 00\n");
+    let text = format!("{KEYS}module-0b000000-4e = 00\n");
     assert!(Keys::parse(&text).is_ok());
 }

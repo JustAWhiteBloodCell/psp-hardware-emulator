@@ -215,7 +215,7 @@ The two signatures use these ranges of the input:
 
 Decrypt in blocks of 16 bytes, from the start to the end. If the addresses are the same, each write goes to data that KIRK read before. `inferred` from [4]
 
-The user must supply the fixed AES key and the ECDSA public key in `firmware/keys.txt`. Without the ECDSA key, the emulator cannot examine an ECDSA signature. It must then log this and stop.
+The user must supply the fixed AES key and the ECDSA public key in `firmware/keys.txt`. Without the ECDSA key, the emulator cannot examine an ECDSA signature. It then stops with a fault, and it never accepts the signature.
 
 ### Data layout of command 7
 
@@ -342,6 +342,7 @@ The module is `crates/psp-core/src/kirk`. It has the commands 1, 7, 11, 14, 15 a
 - A command ends immediately. This is a `guess`. See [Timing](#timing).
 - The status is 1 after each command, also after an error result. This is a `guess`. The KIRK ROM sets internal state 1 in the two cases, and [Phase 2](#phase-2) gives the limits of this.
 - A write to the command end register does not change the status. The next start clears it. This is a `guess`. The write also stops the interrupt line. See [Interrupt](#interrupt).
+- Command 1 has the two signature modes. ECDSA uses the key `kirk1-ecdsa` from `firmware/keys.txt`. When the emulator reads that file, it examines if the seven numbers agree with each other. The code can only examine a signature and cannot make one.
 - Command 18 compares the CMAC with the optional key `kirk18` from `firmware/keys.txt`. Without this key, the result is 5, with a warning. The emulated console then has no value in its hardware, so no certificate is for it. With the option `--accept-certificates`, the result is always 0, with a warning, and the key has no effect. No console does this. In a test run of 1.50, the results 0 and 5 gave the same picture. See [Effects of command 18 in 1.50](#effects-of-command-18-in-150) for the other effects.
 - A fixed seed replaces the random hardware, so that each run gives the same result.
 - **Random numbers.** Command 14 uses our own algorithm, because no source gives the real one. The first number is the SHA-1 hash of the output seed of command 15, and each next number is the hash of the last one. Thus equal runs get equal numbers. Do not use them for a real secret.

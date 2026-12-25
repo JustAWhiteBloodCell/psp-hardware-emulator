@@ -1,5 +1,6 @@
 use super::{
     keys::{Certificates, Keys},
+    signature::{DATA, HEADER, Place, Signer},
     unsupported,
 };
 use crate::{
@@ -40,15 +41,13 @@ pub struct Job<'a> {
 
 /// The header of command 1. See docs/hardware/kirk.md#data-layout-of-command-1
 mod signed {
-    pub const HEADER_CMAC: u32 = 0x20;
-    pub const DATA_CMAC: u32 = 0x30;
     pub const MODE: u32 = 0x60;
     pub const SIGNATURE_MODE: u32 = 0x64;
     pub const ERASE: u32 = 0x68;
     pub const DATA_SIZE: u32 = 0x70;
     pub const DATA_OFFSET: u32 = 0x74;
     pub const HEADER_SIZE: u32 = 0x90;
-    /// The part of the header that the CMAC values include.
+    /// The part of the header that the signatures include.
     pub const INFO_SIZE: u32 = HEADER_SIZE - MODE;
 }
 
@@ -89,23 +88,24 @@ impl Job<'_> {
         if size == 0 {
             return Ok(Outcome::NoData);
         }
-        let signature_mode = self.word(signed::SIGNATURE_MODE)?;
-        if signature_mode & ECDSA != 0 {
-            return Err(unsupported("signature mode", signature_mode));
-        }
 
         let mut master = Cbc::new(self.keys.command_1());
         let data_key = master.decrypt(self.block(0)?);
-        let cmac_key = master.decrypt(self.block(BLOCK_SIZE as u32)?);
-        let info = self.input(signed::MODE, signed::INFO_SIZE)?;
-        if cmac(&cmac_key, info) != self.block(signed::HEADER_CMAC)? {
+        let signature_mode = self.word(signed::SIGNATURE_MODE)?;
+        let signer = if signature_mode & ECDSA == 0 {
+            Signer::Cmac(master.decrypt(self.block(BLOCK_SIZE as u32)?))
+        } else {
+            let key = self.keys.signature();
+            let missing = "no key kirk1-ecdsa for the signature mode";
+            Signer::Ecdsa(key.ok_or_else(|| unsupported(missing, signature_mode))?)
+        };
+        if !self.has_signature(&signer, HEADER, signed::INFO_SIZE)? {
             return Ok(Outcome::IncorrectHeader);
         }
         // The ROM of KIRK also ignores an overflow of these sizes.
         let after_header = align(offset.wrapping_add(size));
         let signed_size = after_header.wrapping_add(signed::INFO_SIZE);
-        let all = self.input(signed::MODE, signed_size)?;
-        if cmac(&cmac_key, all) != self.block(signed::DATA_CMAC)? {
+        if !self.has_signature(&signer, DATA, signed_size)? {
             if self.word(signed::ERASE)? & ERASE_INPUT != 0 {
                 let full_size = after_header.wrapping_add(signed::HEADER_SIZE);
                 self.memory
@@ -115,6 +115,15 @@ impl Job<'_> {
             return Ok(Outcome::IncorrectData);
         }
         self.decrypt(&data_key, signed::HEADER_SIZE.wrapping_add(offset), size)
+    }
+
+    /// The two signatures start at the mode word.
+    fn has_signature(&self, signer: &Signer<'_>, place: Place, size: u32) -> Result<bool, Fault> {
+        let data = self.input(signed::MODE, size)?;
+        Ok(match signer {
+            Signer::Cmac(key) => cmac(key, data) == self.block(place.cmac)?,
+            Signer::Ecdsa(key) => key.accepts(&sha1(data), &self.array(place.ecdsa)?),
+        })
     }
 
     fn decrypt_with_slot(&mut self) -> Result<Outcome, Fault> {

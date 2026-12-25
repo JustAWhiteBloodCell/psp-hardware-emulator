@@ -1,4 +1,4 @@
-use crate::crypto::aes::Block;
+use crate::crypto::{aes::Block, ecdsa::PublicKey};
 use std::{collections::BTreeMap, fmt};
 
 const SLOTS: u8 = 0x80;
@@ -6,6 +6,7 @@ const SLOTS: u8 = 0x80;
 /// The keys from the file of the user. See firmware/README.md.
 pub struct Keys {
     command_1: Block,
+    signature: Option<PublicKey>,
     slots: BTreeMap<u8, Block>,
     certificates: Certificates,
 }
@@ -29,6 +30,7 @@ pub enum KeysError {
 impl Keys {
     pub fn parse(text: &str) -> Result<Self, KeysError> {
         let mut command_1 = None;
+        let mut signature = None;
         let mut slots = BTreeMap::new();
         let mut certificate = None;
         for (index, line) in text.lines().enumerate() {
@@ -44,7 +46,16 @@ impl Keys {
             if is_for_other_tools(name) {
                 continue;
             }
-            let Some(key) = parse_block(value.trim()) else {
+            let value = value.trim();
+            if name == "kirk1-ecdsa" {
+                let key = parse_bytes(value).and_then(|bytes| PublicKey::parse(&bytes));
+                if key.is_none() || signature.is_some() {
+                    return Err(error);
+                }
+                signature = key;
+                continue;
+            }
+            let Some(key) = parse_bytes(value) else {
                 return Err(error);
             };
             let old = match (name, parse_slot(name)) {
@@ -60,6 +71,7 @@ impl Keys {
         let command_1 = command_1.ok_or(KeysError::Missing("kirk1"))?;
         Ok(Self {
             command_1,
+            signature,
             slots,
             certificates: certificate.map_or(Certificates::NoKey, Certificates::Key),
         })
@@ -67,6 +79,11 @@ impl Keys {
 
     pub fn command_1(&self) -> &Block {
         &self.command_1
+    }
+
+    /// It examines the signatures of command 1.
+    pub fn signature(&self) -> Option<&PublicKey> {
+        self.signature.as_ref()
     }
 
     pub fn certificates(&self) -> &Certificates {
@@ -83,7 +100,7 @@ impl Keys {
 }
 
 fn is_for_other_tools(name: &str) -> bool {
-    name == "kirk1-ecdsa" || name.starts_with("module-")
+    name.starts_with("module-")
 }
 
 fn parse_slot(name: &str) -> Option<u8> {
@@ -91,10 +108,20 @@ fn parse_slot(name: &str) -> Option<u8> {
     (slot < SLOTS).then_some(slot)
 }
 
-fn parse_block(text: &str) -> Option<Block> {
-    let is_hex = text.len() == 32 && text.bytes().all(|c| c.is_ascii_hexdigit());
-    let value = is_hex.then(|| u128::from_str_radix(text, 16).ok())??;
-    Some(value.to_be_bytes())
+fn parse_bytes<const N: usize>(text: &str) -> Option<[u8; N]> {
+    let digits = text.as_bytes();
+    if digits.len() != 2 * N {
+        return None;
+    }
+    let mut bytes = [0; N];
+    for (byte, [high, low]) in bytes.iter_mut().zip(digits.as_chunks().0) {
+        *byte = digit(*high)? << 4 | digit(*low)?;
+    }
+    Some(bytes)
+}
+
+fn digit(character: u8) -> Option<u8> {
+    char::from(character).to_digit(16).map(|digit| digit as u8)
 }
 
 impl fmt::Display for KeysError {
