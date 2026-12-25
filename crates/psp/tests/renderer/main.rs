@@ -21,6 +21,7 @@ mod smooth_colors;
 mod smooth_lines;
 #[path = "../../../gpu/tests/images/software_gpu.rs"]
 mod software_gpu;
+mod stride;
 mod surfaces;
 mod switches;
 mod target;

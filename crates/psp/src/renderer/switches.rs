@@ -196,11 +196,14 @@ pub fn drawing_area(state: &State) -> Result<Option<Area>, Fault> {
         return Ok(None);
     }
     let stride = state.color_buffer().stride;
-    if area.end.0 >= stride {
-        return Err(unsupported(
-            "a drawing area that is wider than the stride",
-            stride,
-        ));
+    if stride == 0 {
+        return Err(unsupported("the stride of the color buffer", stride));
+    }
+    // In the image, a color and its depth have the same place.
+    let depth_stride = state.depth_buffer().stride;
+    if area.end.0 >= stride && depth(state).is_some() && depth_stride != stride {
+        let what = "a drawing area that is wider than the stride, with a different depth stride";
+        return Err(unsupported(what, depth_stride));
     }
     Ok(Some(area))
 }

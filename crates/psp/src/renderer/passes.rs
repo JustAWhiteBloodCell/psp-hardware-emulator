@@ -31,6 +31,10 @@ pub struct Job {
     pub steps: Vec<(GraphicsPipeline, Rules)>,
     pub sampling: Sampling,
     pub area: Area,
+    /// The stride of the color buffer.
+    pub stride: u32,
+    /// The number of triangles in each shape.
+    pub shape_size: usize,
     pub reads_old_colors: bool,
     pub has_depth: bool,
 }
@@ -51,6 +55,18 @@ pub struct Passes {
     /// See `read_back::FEWEST_TO_READ`.
     pub fewest_to_read: usize,
     waits: u64,
+}
+
+impl Job {
+    /// The drawing area continues after the stride of the color buffer.
+    pub fn is_wide(&self) -> bool {
+        self.area.end.0 >= self.stride
+    }
+
+    /// A shape must see the pixels of the shapes before it, also in a different band.
+    pub fn draws_in_groups(&self) -> bool {
+        self.reads_old_colors || self.is_wide()
+    }
 }
 
 impl Shapes {
@@ -170,31 +186,36 @@ impl Passes {
         }
         self.count += 1;
         targets.render(device, command, pieces[0].job.has_depth, |pass| {
-            device.set_viewport(pass, Viewport::new(0.0, 0.0, VIEWPORT, VIEWPORT, 0.0, 1.0));
             pass.bind_vertex_storage_buffers(0, std::slice::from_ref(vertices));
             for piece in pieces {
                 let old_colors = targets.old_colors().filter(|_| piece.copy.is_some());
-                self.draw_piece(command, pass, piece, old_colors);
+                self.draw_piece(device, command, pass, piece, old_colors);
             }
         })
     }
 
     fn draw_piece(
         &self,
+        device: &Device,
         command: &CommandBuffer,
         pass: &RenderPass,
         piece: &Piece<'_>,
         old_colors: Option<&Image>,
     ) {
         let job = piece.job;
+        let distance = piece.band.distance();
+        let [x, y] = distance.map(|pixels| f32::from(pixels as u16));
+        device.set_viewport(pass, Viewport::new(-x, y, VIEWPORT, VIEWPORT, 0.0, 1.0));
+        let to_screen = [distance[0].cast_signed(), -distance[1].cast_signed()];
         let images = [job.sampling.image.as_ref(), old_colors].map(|image| {
             TextureSamplerBinding::new()
                 .with_texture(image.unwrap_or(&self.blank).texture())
                 .with_sampler(&self.sampler)
         });
-        pass.set_scissor(scissor(job.area));
+        pass.set_scissor(scissor(piece.area));
         // A copy uses the same place for its settings, so this must be after it.
         command.push_fragment_uniform_data(0, &job.sampling.settings);
+        command.push_fragment_uniform_data(2, &to_screen);
         for (pipeline, rules) in &job.steps {
             pass.bind_graphics_pipeline(pipeline);
             pass.bind_fragment_samplers(0, &images);

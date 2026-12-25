@@ -521,6 +521,13 @@ The pixel formats are RGB565, RGBA5551, RGBA4444 and RGBA8888, from 0 to 3. `doc
 
 The color buffer and the depth buffer are always in the graphics memory. The GE uses bits 4 to 20 of their address and bits 2 to 10 of their stride. `documented` [5] For a copy, it uses bits 3 to 10 of the stride. `documented` [5]
 
+The drawing area can be wider than the stride. A pixel after the stride is then in the next line of the buffer. `documented` [5] and [52]
+
+- Games use this. An example is a picture with 128 pixels in each line, with the scissor area of the full screen.
+- A shape can thus draw two times on the same pixel. The GE draws a shape from top to bottom, so the pixel of the lower line comes last. `inferred` from source [5]. The jobs of [52] have rectangles that do this, but only with 2 pixels after the stride.
+- The dither value is from the place on the screen, and not from the place in the buffer. `documented` [5]
+- The depth buffer has its own stride. If a wide area uses the depth buffer and the two strides are different, the draw is a fault. A stride of 0 for the color buffer is also a fault.
+
 ### Copy
 
 A copy moves the lines from top to bottom. `documented` [5] In source [5], a stride of more than 1024 operates as 0. After the end of the graphics memory, the copy continues at its start.

@@ -25,7 +25,7 @@ pub fn unknown_shapes(jobs: &[Job]) -> usize {
 }
 
 pub fn needs_positions(job: &Job) -> bool {
-    job.reads_old_colors && matches!(job.shapes, Shapes::Model(_))
+    job.draws_in_groups() && matches!(job.shapes, Shapes::Model(_))
 }
 
 /// Waits for the GPU. The result has the triangles of the jobs that need them, in the sequence of the

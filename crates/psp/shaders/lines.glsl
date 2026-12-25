@@ -8,7 +8,7 @@ const int PIXEL = 16;
 const int HALF_PIXEL = 8;
 
 ivec2 pixel_center() {
-    return ivec2(gl_FragCoord.xy) * PIXEL + HALF_PIXEL;
+    return screen_pixel() * PIXEL + HALF_PIXEL;
 }
 
 // The offset is from the center of the pixel. X is along the longer axis of the line.

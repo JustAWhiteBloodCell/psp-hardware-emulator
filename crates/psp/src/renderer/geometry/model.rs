@@ -117,6 +117,16 @@ impl Model {
         })
     }
 
+    /// The number of result triangles for each shape.
+    pub fn shape_size(&self) -> usize {
+        let halves = if matches!(self.clipping.kind, Kind::HalfRectangle) {
+            2
+        } else {
+            1
+        };
+        halves * super::RESULTS as usize
+    }
+
     /// The number of vertices after the shader for surfaces.
     pub fn vertex_count(&self) -> u32 {
         match &self.grid {

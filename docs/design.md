@@ -118,6 +118,7 @@ It draws all primitives and curved surfaces, in through mode and with the transf
 - `switches.rs` reads the state and finds the parts that the renderer does not know.
 - `shapes.rs` changes each primitive into triangles. It also gives them the color for flat shading, because GPUs use different vertices for it.
 - `lines.rs` changes a point into a square, and a line into two triangles that are a little larger than it. The shader `lines.glsl` then finds the exact pixels with integers. The lines of the host are not the same on all GPUs.
+- `bands.rs` operates when the drawing area is wider than the [stride](hardware/graphics-engine.md#buffers). It divides the area into bands that are as wide as the stride. The renderer draws each shape one time for each band, and the last band comes first. The viewport moves the band to its place in the image, and `place.glsl` gives the place on the screen.
 - `shape.vert` reads the three corners of its triangle from the buffer. `plane.glsl` calculates the start and the changes of the [colors](hardware/graphics-engine.md#smooth-colors) with integers, and `pixel.frag` adds the changes. Thus each GPU gives the same colors. All three vertices do the same calculation, because a vertex shader cannot give its result to a different vertex.
 - `pipeline.rs` keeps one GPU pipeline for each set of write masks, culling and depth rules.
 - The viewport always has 1024 x 1024 pixels. Thus the positions of the PSP have no rounding errors, and the scissor area limits the pixels.

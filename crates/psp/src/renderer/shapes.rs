@@ -50,6 +50,14 @@ fn mix<const N: usize>(start: [f32; N], end: [f32; N], part: f32) -> [f32; N] {
 /// In bytes. The shader `clip.comp` writes vertices with the same size, and `shape.vert` reads them.
 pub const VERTEX_SIZE: u32 = 18 * 4;
 
+/// The number of triangles for each shape of the primitive.
+pub fn size(primitive: Primitive) -> usize {
+    match primitive {
+        Primitive::Triangles | Primitive::TriangleStrip | Primitive::TriangleFan => 1,
+        Primitive::Points | Primitive::Lines | Primitive::LineStrip | Primitive::Rectangles => 2,
+    }
+}
+
 /// All triangles of a strip or a fan have the direction of the first one.
 pub fn triangles(primitive: Primitive, vertices: &[Vertex], is_smooth: bool) -> Vec<Triangle> {
     let line = |ends| lines::line(ends, is_smooth);

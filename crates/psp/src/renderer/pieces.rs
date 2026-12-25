@@ -2,7 +2,7 @@
 //! See docs/design.md#old-colors
 
 use super::{
-    geometry::RESULTS,
+    bands::Band,
     groups::{self, Corners},
     passes::{Job, Shapes},
     read_back::needs_positions,
@@ -15,6 +15,9 @@ pub struct Piece<'a> {
     pub job: &'a Job,
     /// The position in the triangles of all jobs.
     pub triangles: Range<usize>,
+    pub band: Band,
+    /// The piece changes only this area of the image.
+    pub area: Area,
     /// The shader reads the colors of this area from before the piece.
     pub copy: Option<Area>,
 }
@@ -49,42 +52,85 @@ pub fn pieces<'a>(jobs: &'a [Job], positions: Option<&[Corners]>) -> Vec<Piece<'
                 (&mut next_model, groups)
             }
         };
-        pieces.extend(groups.into_iter().map(|(group, area)| Piece {
+        pieces.extend(groups.into_iter().map(|group| Piece {
             job,
-            triangles: *start + group.start..*start + group.end,
-            copy: job.reads_old_colors.then_some(area),
+            triangles: *start + group.triangles.start..*start + group.triangles.end,
+            band: group.band,
+            area: group.area,
+            copy: job.reads_old_colors.then_some(group.area),
         }));
         *start += job.shapes.count();
     }
     pieces
 }
 
-/// The groups with pixels, and the area of each one.
-fn known_groups(job: &Job, triangles: &[Corners]) -> Vec<(Range<usize>, Area)> {
-    let groups = if job.reads_old_colors {
-        groups::groups(triangles)
-    } else {
-        iter::once(0..triangles.len()).collect()
-    };
-    let groups = groups.into_iter();
-    groups
-        .filter_map(|group| {
-            let area = groups::covered_area(&triangles[group.clone()], job.area)?;
-            Some((group, area))
-        })
-        .collect()
+struct Group {
+    triangles: Range<usize>,
+    band: Band,
+    /// In the image.
+    area: Area,
 }
 
-/// The CPU does not know the positions, so each triangle of the model is a group with the full
-/// area. See docs/design.md#old-colors
-fn unknown_groups(job: &Job) -> Vec<(Range<usize>, Area)> {
-    let size = if job.reads_old_colors {
-        RESULTS as usize
-    } else {
-        job.shapes.count().max(1)
+/// The groups with pixels.
+fn known_groups(job: &Job, triangles: &[Corners]) -> Vec<Group> {
+    let add = |triangles: &[Corners], range: Range<usize>, band: Band| {
+        let part = band.part(job.area)?;
+        let area = groups::covered_area(&triangles[range.clone()], part)?;
+        Some(Group {
+            triangles: range,
+            band,
+            area: band.in_image(area),
+        })
     };
-    let starts = (0..job.shapes.count()).step_by(size);
+    let mut result = Vec::new();
+    let is_wide = |shape: &[Corners]| {
+        let positions = shape.iter().flatten();
+        job.is_wide() && positions.fold(0.0, |x: f64, corner| x.max(corner[0])) > job.stride.into()
+    };
+    let mut start = 0;
+    for shapes in triangles
+        .chunks(job.shape_size)
+        .collect::<Vec<_>>()
+        .chunk_by(|first, second| !is_wide(first) && !is_wide(second))
+    {
+        let end = start + shapes.iter().map(|shape| shape.len()).sum::<usize>();
+        for band in Band::all(job.area, job.stride) {
+            let ranges = if job.reads_old_colors && band.number == 0 {
+                groups::groups(&triangles[start..end])
+            } else {
+                iter::once(0..end - start).collect()
+            };
+            let ranges = ranges
+                .into_iter()
+                .map(|range| start + range.start..start + range.end);
+            result.extend(ranges.filter_map(|range| add(triangles, range, band)));
+        }
+        start = end;
+    }
+    result
+}
+
+/// The CPU does not know the positions, so each shape of the model is a group with the full area. See
+/// docs/design.md#old-colors
+fn unknown_groups(job: &Job) -> Vec<Group> {
+    let count = job.shapes.count();
+    let size = if job.draws_in_groups() {
+        job.shape_size
+    } else {
+        count.max(1)
+    };
+    let starts = (0..count).step_by(size);
     starts
-        .map(|start| (start..start + size, job.area))
+        .flat_map(|start| {
+            let bands = Band::all(job.area, job.stride);
+            bands.filter_map(move |band| {
+                let area = band.in_image(band.part(job.area)?);
+                Some(Group {
+                    triangles: start..(start + size).min(count),
+                    band,
+                    area,
+                })
+            })
+        })
         .collect()
 }

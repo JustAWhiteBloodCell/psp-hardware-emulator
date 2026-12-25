@@ -61,7 +61,7 @@ ivec3 apply_logic(ivec3 new, ivec3 old) {
 
 // The result has 8 bits for each color.
 ivec3 mix_with_old_color(ivec4 new, ivec4 old) {
-    ivec2 pixel = ivec2(gl_FragCoord.xy) & 3;
+    ivec2 pixel = screen_pixel() & 3;
     ivec3 mixed = blend(new, old) + dither[pixel.y][pixel.x];
     return apply_logic(clamp(mixed, 0, 255), old.rgb) & 255;
 }

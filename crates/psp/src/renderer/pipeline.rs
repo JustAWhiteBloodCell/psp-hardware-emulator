@@ -86,20 +86,20 @@ impl Pipelines {
     }
 }
 
-/// The vertex shader reads the vertices from a buffer. The pixel shader has two images and two blocks of
-/// settings.
+/// The vertex shader reads the vertices from a buffer. The pixel shader has two images and three blocks
+/// of settings.
 fn shader(device: &Device, code: &[u8], stage: ShaderStage) -> Result<Shader, Error> {
-    let (buffers, inputs) = match stage {
-        ShaderStage::Vertex => (1, 0),
-        ShaderStage::Fragment => (0, 2),
+    let (buffers, images, settings) = match stage {
+        ShaderStage::Vertex => (1, 0, 0),
+        ShaderStage::Fragment => (0, 2, 3),
     };
     let shader = device
         .create_shader()
         .with_code(ShaderFormat::SPIRV, code, stage)
         .with_entrypoint(c"main")
         .with_storage_buffers(buffers)
-        .with_samplers(inputs)
-        .with_uniform_buffers(inputs)
+        .with_samplers(images)
+        .with_uniform_buffers(settings)
         .build()?;
     Ok(shader)
 }

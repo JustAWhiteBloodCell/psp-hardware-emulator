@@ -131,11 +131,11 @@ fn a_state_that_we_do_not_know_is_a_fault() {
         "switches::a_state_that_we_do_not_know_is_a_fault",
         |device| {
             let mut bench = Bench::new(device);
-            let result = bench.draw(&[scissor_end(SIDE, 0)], RECTANGLES, &SQUARE);
+            let result = bench.draw(&[0x9D00_0000], RECTANGLES, &SQUARE);
             let Err(Fault::Unsupported { device, what, .. }) = result else {
                 panic!("{result:?}");
             };
-            let expected = "a drawing area that is wider than the stride";
+            let expected = "the stride of the color buffer";
             assert_eq!((device, what), ("renderer", expected));
         },
     );

@@ -1,5 +1,6 @@
 //! Draws the graphics of the PSP with the GPU of the host. See docs/design.md#renderer.
 
+mod bands;
 mod depth_target;
 mod error;
 mod geometry;
@@ -101,13 +102,16 @@ impl GpuRenderer {
     ) -> Result<(), Error> {
         switches::examine(draw, state)?;
         switches::examine_surface(draw, state)?;
-        let shapes = match draw.shape {
+        let (shapes, shape_size) = match draw.shape {
             Shape::Primitive(primitive) if state.vertex_type().is_through => {
                 let is_smooth = state.has_smooth_shading();
-                Shapes::Flat(shapes::triangles(primitive, draw.vertices, is_smooth))
+                let triangles = shapes::triangles(primitive, draw.vertices, is_smooth);
+                (Shapes::Flat(triangles), shapes::size(primitive))
             }
             Shape::Primitive(_) | Shape::Surface(_) => {
-                Shapes::Model(Box::new(Model::new(draw, state)?))
+                let model = Model::new(draw, state)?;
+                let size = model.shape_size();
+                (Shapes::Model(Box::new(model)), size)
             }
         };
         let sampling = Sampling::read(&self.device, state, memory)?;
@@ -120,10 +124,12 @@ impl GpuRenderer {
         }
         self.read_targets(state, area, memory)?;
         self.waiting.push(Job {
+            shape_size,
             shapes,
             steps,
             sampling,
             area,
+            stride: state.color_buffer().stride,
             reads_old_colors: switches::reads_old_colors(state),
             has_depth: switches::depth(state).is_some(),
         });
@@ -146,11 +152,16 @@ impl GpuRenderer {
         area: Area,
         memory: &mut Memory,
     ) -> Result<(), Error> {
-        let part = Part {
-            lines: area.end.1 + 1,
-            last_line: area.end.0 + 1,
-        };
         let color = state.color_buffer();
+        let lines_after = area.end.0 / color.stride;
+        let part = Part {
+            lines: area.end.1 + 1 + lines_after,
+            last_line: if lines_after == 0 {
+                area.end.0 + 1
+            } else {
+                color.stride
+            },
+        };
         let depth = switches::depth(state).map(|_| state.depth_buffer());
         if self.targets.contain(color, depth, part) {
             return Ok(());
