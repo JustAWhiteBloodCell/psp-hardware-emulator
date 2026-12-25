@@ -55,11 +55,11 @@ With an [invented certificate](formats/nand-image.md#invented-certificate) and t
 | Sleep with a stick | After the wake-up, the menu shows the free space and the titles again |
 | Data of a game | A real game saves its data on the stick. The next run finds the data and loads it. For this, the firmware uses KIRK command 5 with the [key of the emulated console](hardware/kirk.md#key-of-the-console) |
 | Pictures on the stick | The menu shows a BMP with 24 bits, a PNG, a GIF and a TIFF with no compression on the full screen. The colors were correct at the points that we examined |
-| Music on the stick | The menu shows two WAV files with their length. When one starts, the emulator stops, because it has no [audio output 1](hardware/audio.md#registers) |
+| Music on the stick | The menu shows two WAV files with their length and plays them with [audio output 1](hardware/audio.md#output-1). We recorded 4 seconds of each one for the host. The frequencies were correct: 440 Hz from a file with 44,100 Hz, and 660 Hz from a file with 22,050 Hz. No value was missing, but we did not listen to them |
 | Sound of a game | The sound of the title and of the menu has no gap and no value at the limit. We measured 39 seconds, but did not listen to them |
 | `Save` and `Load` in a game | With 11 pairs in two runs, all pictures and the changes to the stick are equal to those of the runs without them. Four saves were during a command of the disc drive, and one during a write to the stick |
 
-- The first five tests used `2c7b3a3` with the change for the write without a count. The tests of pictures, music and sound used `3b25485`. The other tests used `54b4b67`.
+- The first five tests used `2c7b3a3` with the change for the write without a count. The tests of pictures and of the sound of a game used `3b25485`, and the test of music used `6a09a55`. The other tests used `54b4b67`.
 - The runs with the game had the option `--video-never-ready`. The usual stick had FAT16 and 128 MB.
 - The pictures and the WAV files came from our own script. The pictures had 480 x 272 pixels.
 - We did not try JPEG, MP3 and videos on the stick, saved data from a real console, a sleep in the game, or a load of a game state in a later run.
