@@ -24,7 +24,8 @@ const USAGE: &str = "usage: psp [OPTION]
                   adds the time that passed after the last run.
                   --disc inserts a disc image, which is an ISO file.
                   --disc-region gives the disc only this region code, for
-                  example 0x1F. Without it, the disc has all codes.
+                  example 0x0F. Without it, the disc is a game for all
+                  regions.
                   --refuse-disc makes the drive refuse the disc as not genuine.
                   --accept-certificates accepts each certificate of the console.
                   --fast-stalls can be faster, but a program that reads the

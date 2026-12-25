@@ -49,7 +49,7 @@ pub struct Request<'a> {
     states: states::Options<'a>,
     presses: Presses,
     disc: Option<&'a str>,
-    /// The disc has all codes if this is empty.
+    /// The disc has all codes of a game if this is empty.
     region_codes: Vec<u32>,
     refuses_disc: bool,
     has_window: bool,

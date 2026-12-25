@@ -1,6 +1,6 @@
 //! A disc image that stays in the file of the user. See docs/hardware/umd.md#disc-image.
 
-use psp_core::disc::{ALL_CODES, Disc, Region, SECTOR_SIZE, SectorError, regions_of};
+use psp_core::disc::{Disc, GAME_CODES, Region, SECTOR_SIZE, SectorError, regions_of};
 use std::{
     error::Error,
     fs::File,
@@ -26,7 +26,7 @@ impl IsoFile {
         Ok(Self {
             file,
             sector_count,
-            regions: regions_of(&ALL_CODES),
+            regions: regions_of(&GAME_CODES),
         })
     }
 

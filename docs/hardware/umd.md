@@ -206,7 +206,7 @@ The disc must agree with the console two times. One pair must have 1 in bit 31 o
 
 ### Region codes
 
-All codes of this table are `documented` [4], from the ID storage of a console. We do not know which code is for which region.
+All codes of this table are `documented` [4], from the ID storage of a console.
 
 | Codes | Flags |
 |---|---|
@@ -217,9 +217,31 @@ All codes of this table are `documented` [4], from the ID storage of a console. 
 
 The list also has the code `0xFFFFFFFF` with the flags `0x80000001`. The emulator does not use it.
 
-A disc image does not contain its region codes. By default, the disc has all codes of the table. The option `--disc-region CODE` gives the disc only this code and the last pair. The firmware then does its own comparison. The emulator does not compare the codes.
+A disc image does not contain its region codes. By default, the disc has the codes `0x02` to `0x0A`, `0x0F` and `0x1000000F`, so it is a game for all regions. The option `--disc-region CODE` gives the disc only this code and the last pair. The firmware then does its own comparison. The emulator does not compare the codes.
 
-The option does not accept a name such as "Europe", because we have no source for the relation of the codes and the regions. The product code in an image has a letter for the region, but it does not give the number of the code. A test can find the relation: start discs with a known region on a console, and read the codes in the output of command 8. Do not publish the other data of the output.
+#### Type of the disc
+
+A region code also gives the type of the disc. The driver compares the codes of the disc with the codes of the console, and converts each code that agrees to bits. It gives the bits of all these codes to the VSH with the device control `0x01F20001`. In this table, N is the low digit, which is `0` to `0xA` or `0xF`. `inferred` from `umdman.prx` 1.50 at `0x6f70`
+
+| Code | Bits | Type |
+|---|---|---|
+| `0x0N` | `0x10` + N | Game |
+| `0x1N` | `0x40` + N | Audio |
+| `0x2N` | `0x20` + N | Video |
+| `0x3N` | `0x100` + N | Unknown |
+| `0x4N` | `0x200` + N | Unknown |
+| `0x1000000F` | `0x100F` | Game |
+| `0x1000001F` | `0x200F` | Audio |
+| `0x1000002F` | `0x400F` | Video |
+| `0x1000003F` | `0x1000F` | Unknown |
+| `0x1000004F` | `0x2000F` | Unknown |
+| `0x20000000` | `0x8F` | Unknown |
+
+The VSH compares the type with the letters `G`, `A` and `V` in the file `UMD_DATA.BIN` of the disc. If they are different, it shows "The disc could not be read." and does not read other files. `inferred` from the VSH of 1.50. We also saw this in the emulator when a game had the codes of all types. The driver of 1.50 does not know the code `0x2000000F` of the other table.
+
+#### Names of the regions
+
+The low digit is thus probably the region, and `0xF` probably means all regions. This is a `guess`. The option does not accept a name such as "Europe", because we have no source for the relation of the digits and the regions. The product code in an image has a letter for the region, but it does not give the number of the code. A test can find the relation: start discs with a known region on a console, and read the codes in the output of command 8. Do not publish the other data of the output.
 
 ### Refusal
 

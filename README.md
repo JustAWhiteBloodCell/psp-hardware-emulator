@@ -74,7 +74,7 @@ Add `--syscon-state firmware/nand/NAME.syscon` to keep the clock of the console 
 
 Add `--disc FILE.iso` to insert the image of a UMD before the start. The program opens the file for reads only. The firmware reads the disc only if the NAND image has the [ID storage](docs/formats/nand-image.md#id-storage-input). See [UMD](docs/hardware/umd.md#disc-image).
 
-Add `--disc-region 0x1F` to give the disc only this region code. You can use the option more than one time. Without it, the disc has all codes that we know, so each console accepts it. The firmware compares the codes with the region table of the console. See [Region codes](docs/hardware/umd.md#region-codes).
+Add `--disc-region 0x0F` to give the disc only this region code. You can use the option more than one time. Without it, the disc is a game for all regions. A disc with a video needs this option, for example `--disc-region 0x2F`. The firmware compares the codes with the region table of the console. See [Region codes](docs/hardware/umd.md#region-codes).
 
 Add `--refuse-disc` to let the drive refuse the disc as not genuine. Usually, the drive accepts each image. See [Refusal](docs/hardware/umd.md#refusal).
 

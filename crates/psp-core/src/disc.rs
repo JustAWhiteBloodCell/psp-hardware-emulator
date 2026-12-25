@@ -13,9 +13,9 @@ pub trait Disc {
         bytes: &mut [u8; SECTOR_SIZE],
     ) -> Result<(), SectorError>;
 
-    /// An image has no region codes, so by default it has all of them.
+    /// An image has no region codes, so by default it is a game for all regions.
     fn regions(&self) -> Vec<Region> {
-        regions_of(&ALL_CODES)
+        regions_of(&GAME_CODES)
     }
 }
 
@@ -27,24 +27,8 @@ pub struct Region {
 }
 
 /// See docs/hardware/umd.md#region-codes
-pub const ALL_CODES: [u32; 16] = [
-    0x02,
-    0x0F,
-    0x12,
-    0x1F,
-    0x22,
-    0x2F,
-    0x32,
-    0x3F,
-    0x42,
-    0x4F,
-    0x1000_000F,
-    0x1000_001F,
-    0x1000_002F,
-    0x1000_003F,
-    0x1000_004F,
-    0x2000_000F,
-];
+/// The other codes are for a disc with a video or audio.
+pub const GAME_CODES: [u32; 11] = [2, 3, 4, 5, 6, 7, 8, 9, 0xA, 0xF, 0x1000_000F];
 const IS_AREA: u32 = 1 << 31;
 /// Each disc needs this pair and one pair of an area.
 const LAST: Region = Region { code: 1, flags: 0 };

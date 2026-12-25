@@ -85,16 +85,12 @@ fn it_opens_a_file_that_the_user_cannot_write() {
 
 /// See docs/hardware/umd.md#region-codes
 #[test]
-fn an_image_has_all_region_codes() {
+fn a_disc_has_all_region_codes_of_a_game() {
     let image = Image::new("regions", SECTOR_SIZE);
     let regions = image.open().unwrap().regions();
-    assert_eq!(regions.len(), 17);
-    let (last, areas) = regions.split_last().unwrap();
-    assert_eq!(*last, Region { code: 1, flags: 0 });
-    assert!(areas.iter().all(|region| region.flags == 1 << 31));
-    for code in [0x02, 0x4F, 0x1000_000F, 0x2000_000F] {
-        assert!(areas.iter().any(|region| region.code == code), "{code:#x}");
-    }
+    let codes: Vec<u32> = regions.iter().map(|region| region.code).collect();
+    let expected = [2, 3, 4, 5, 6, 7, 8, 9, 0xA, 0xF, 0x1000_000F, 1];
+    assert_eq!(codes, expected);
 }
 
 /// See docs/hardware/umd.md#region-codes
