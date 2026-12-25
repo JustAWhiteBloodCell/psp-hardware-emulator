@@ -65,9 +65,7 @@ impl Stick {
             commands: Commands::new(storage),
         }
     }
-}
 
-impl Stick {
     /// The stick lost its power.
     pub(super) fn reset(&mut self) {
         let Self {

@@ -226,7 +226,8 @@ impl Syscon {
     }
 }
 
-/// The two switches for the UMD and the Memory Stick change a part that we emulate. Only the known bits are correct.
+/// The two switches for the UMD and the Memory Stick change a part that we emulate. Only the
+/// known bits are correct.
 fn accept_switch(command: u8, value: u8) -> Result<Vec<u8>, Fault> {
     let is_known = match command {
         RESET_DEVICE => value & !RESET_MODE == RESET_UMD,
