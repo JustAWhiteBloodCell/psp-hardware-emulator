@@ -183,7 +183,7 @@ impl Device for Port {
     fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
         let id = SectionId {
             name: DEVICE,
-            version: 1,
+            version: 2,
         };
         let Self {
             chip,

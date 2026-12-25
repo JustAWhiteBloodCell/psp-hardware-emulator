@@ -47,6 +47,7 @@ impl Machine {
             version: 0x1234_5678,
             build_time: *b"200102030405",
             scratchpad: std::array::from_fn(|index| index as u8),
+            parameter: [0; 8],
         };
         let port = syscon::attach(chip, Rc::new(RefCell::new(Gpio::new(0))), &mut bus);
         let mut machine = Self(bus, port);
@@ -293,6 +294,26 @@ fn syscon_accepts_a_battery_parameter_and_sends_no_data() {
     let mut machine = Machine::new();
     let received = machine.exchange(&[0x25, 10, 1, 2, 3, 4, 5, 6, 7, 8]);
     assert_eq!(received, answer(&[]));
+}
+
+#[test]
+fn syscon_gives_the_last_battery_parameter() {
+    let mut machine = Machine::new();
+    assert_eq!(machine.exchange(&[0x26, 2]), answer(&[0; 8]));
+    machine.exchange(&[0x25, 10, 1, 2, 3, 4, 5, 6, 7, 8]);
+    machine.exchange(&[0x25, 10, 8, 7, 6, 5, 4, 3, 2, 1]);
+    let expected = answer(&[8, 7, 6, 5, 4, 3, 2, 1]);
+    assert_eq!(machine.exchange(&[0x26, 2]), expected);
+}
+
+/// The forms with the parameter number are for a different syscon.
+#[test]
+fn a_parameter_number_is_a_fault() {
+    for command in [&[0x26, 3, 0][..], &[0x25, 11, 0, 1, 2, 3, 4, 5, 6, 7, 8]] {
+        let fault = Machine::new().request_fault(&with_checksum(command));
+        let expected = unsupported("this data length for command", command[0].into());
+        assert_eq!(fault, expected);
+    }
 }
 
 #[test]

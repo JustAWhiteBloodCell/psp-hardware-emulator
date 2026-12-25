@@ -23,6 +23,7 @@ const SET_ALARM: u8 = 0x22;
 const WRITE_SCRATCHPAD: u8 = 0x23;
 const READ_SCRATCHPAD: u8 = 0x24;
 const SET_PARAMETER: u8 = 0x25;
+const GET_PARAMETER: u8 = 0x26;
 const SET_WATCHDOG: u8 = 0x31;
 const RESET_DEVICE: u8 = 0x32;
 const SET_STICK_POLLING: u8 = 0x33;
@@ -93,6 +94,8 @@ pub struct Syscon {
     pub build_time: [u8; 12],
     /// Memory that keeps its contents while the console is off.
     pub scratchpad: [u8; 32],
+    /// The settings of the battery. The firmware reads them again before a sleep.
+    pub parameter: [u8; 8],
 }
 
 impl Syscon {
@@ -141,7 +144,11 @@ impl Syscon {
             (WRITE_SCRATCHPAD, [selection, bytes @ ..]) => self.write_scratchpad(*selection, bytes),
             (GET_POWER_STATUS, []) => Ok(NO_POWER_STATUS.to_le_bytes().to_vec()),
             // We have no battery, so its limits have no effect.
-            (SET_PARAMETER, [_, _, _, _, _, _, _, _]) => Ok(Vec::new()),
+            (SET_PARAMETER, bytes) if bytes.len() == self.parameter.len() => {
+                self.parameter.copy_from_slice(bytes);
+                Ok(Vec::new())
+            }
+            (GET_PARAMETER, []) => Ok(self.parameter.to_vec()),
             // The voltage has no effect on the emulator.
             (SET_VOLTAGE, [_, _, _]) => Ok(Vec::new()),
             // The parts always have power. See docs/hardware/syscon.md#power-of-the-parts
@@ -171,6 +178,7 @@ impl Syscon {
                 | WRITE_SCRATCHPAD
                 | READ_SCRATCHPAD
                 | SET_PARAMETER
+                | GET_PARAMETER
                 | SET_WATCHDOG
                 | RESET_DEVICE
                 | SET_STICK_POLLING
@@ -280,8 +288,10 @@ impl Value for Syscon {
             version: _,
             build_time: _,
             scratchpad,
+            parameter,
         } = self;
-        section.value(scratchpad)
+        section.value(scratchpad)?;
+        section.value(parameter)
     }
 }
 

@@ -23,6 +23,8 @@ const SET_CLOCK: u8 = 0x20;
 const SET_ALARM: u8 = 0x22;
 const WRITE_SCRATCHPAD: u8 = 0x23;
 const READ_SCRATCHPAD: u8 = 0x24;
+const SET_PARAMETER: u8 = 0x25;
+const GET_PARAMETER: u8 = 0x26;
 const SET_UMD_POWER: u8 = 0x4B;
 
 struct Board {
@@ -37,6 +39,7 @@ impl Board {
             version: 1,
             build_time: *b"200102030405",
             scratchpad: [0; 32],
+            parameter: [0; 8],
         };
         let port = syscon::attach(chip, Rc::new(RefCell::new(Gpio::new(0))), &mut bus);
         Self { bus, port }
@@ -139,6 +142,7 @@ fn syscon_keeps_what_it_knows() {
     board.ask(SET_CLOCK, &[1, 2, 3, 4]);
     board.ask(SET_ALARM, &[5, 6, 7, 8]);
     board.ask(WRITE_SCRATCHPAD, &[0, 9]);
+    board.ask(SET_PARAMETER, &[1, 2, 3, 4, 5, 6, 7, 8]);
     board.ask(SET_UMD_POWER, &[1]);
     let buttons = Buttons::default().with(Button::Circle);
     board.port.borrow_mut().set_buttons(buttons);
@@ -157,6 +161,7 @@ fn syscon_keeps_what_it_knows() {
         (GET_ALARM, &[]),
         (GET_BUTTONS_AND_STICK, &[]),
         (READ_SCRATCHPAD, &[0]),
+        (GET_PARAMETER, &[]),
     ] {
         let answer = board.ask(command, data);
         assert_eq!(loaded.ask(command, data), answer, "{command:#x}");

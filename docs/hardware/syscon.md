@@ -106,6 +106,7 @@ These are the commands that the 1.50 IPL, the 1.50 kernel and the 1.50 VSH send.
 | `0x23` | Write the scratchpad | No data. The command has a selection byte, and then 1, 2, 4 or 8 bytes. `inferred` from `syscon.prx` 1.50 at `0x1b6c` |
 | `0x24` | Read the scratchpad | 1, 2, 4 or 8 bytes. See [Scratchpad](#scratchpad) |
 | `0x25` | Set a parameter | No data. The command has 8 bytes. A new syscon also permits a byte with the parameter number. Parameter 0 is for the battery. `documented` [3] The 1.50 IPL sends it with the 8-byte form |
+| `0x26` | Read a parameter | The 8 bytes of `0x25`. `documented` [3] See [Battery parameter](#battery-parameter) |
 | `0x31` | Set the watchdog timer | No data. See [Watchdog](#watchdog) |
 | `0x32` | Reset a device | No data. See [Switches](#switches) |
 | `0x33` | Set the polling of the analog stick | No data |
@@ -117,6 +118,14 @@ These are the commands that the 1.50 IPL, the 1.50 kernel and the 1.50 VSH send.
 | `0x4B` | Set the power of the UMD controller, Lepton | No data |
 | `0x4C` | Set the power of the Memory Stick in interface 0 | No data. `inferred` from `syscon.prx` at `0x248C` and `mscm.prx` at `0x61E0`, both 1.50 |
 | `0x4D` | Set the power for interface 1 of the Memory Stick controller | The same source, at `0x24D8` |
+
+### Battery parameter
+
+Bytes 0 and 1 of parameter 0 are a capacity of the battery, with the low byte first. The names in [9] tell that the console goes to sleep at this capacity. `documented` [9]
+
+Before a sleep, `power.prx` 1.50 reads the parameter with `0x26`. It changes only bytes 0 and 1, and sends the 8 bytes again with `0x25`. After the wake-up, it does the same with a different capacity. `inferred` from `power.prx` at `0x2164` and from our run
+
+A new syscon also permits `0x26` with a byte for the parameter number. `documented` [3]
 
 ### Buttons
 
@@ -214,7 +223,7 @@ The modules are in `crates/psp-core/src/syscon/`.
 - With no kept state, the scratchpad contains only zeros at the start. This is a `guess`.
 - The temperature is 0, and there is no battery. This is a `guess`.
 - The switch of the UMD controller changes GPIO pin 24. See [umd.md](umd.md#emulation). The switch `0x4C` controls the power of the [Memory Stick](memory-stick.md#emulation). Command `0x4D` is a fault. The other switches have no effect, because we do not emulate their devices yet.
-- The battery parameter has no effect, because there is no battery. The form with the parameter number is a fault.
+- The battery parameter has no effect, because there is no battery. Syscon keeps it for command `0x26`. Before the first `0x25`, it is 0, which is a `guess`. The two forms with the parameter number are faults.
 - The watchdog has no effect. The device examines the data byte and does not start a timer. Thus a CPU that does not operate gets no reset.
 - The voltage command has no effect, and the device does not examine its value.
 - The version and the build time come from the machine, because they are different between models. It uses `0x00010600` and `200409230625`. iplsdk gives these values for the board TA-079 v1. `documented` [6] We do not know the board of our console.
@@ -240,3 +249,4 @@ These conditions are faults, so that we see them: an unknown command, an unknown
 6. iplsdk, [`src/model`](https://github.com/DaveeFTW/iplsdk/tree/ca02f07c4e068fff84d3336d63d2db7b220e4bd5/src/model). It has a table of boards and versions
 7. PSPSDK, [`pspctrl.h`](https://github.com/pspdev/pspsdk/blob/master/src/ctrl/pspctrl.h)
 8. uOFW, [`include/ctrl.h`](https://github.com/uofw/uofw/blob/f7b0623168842f02cddbdbf9437ac0c2380c51c8/include/ctrl.h)
+9. uOFW, [`src/kd/power/power.c`](https://github.com/uofw/uofw/blob/f7b0623168842f02cddbdbf9437ac0c2380c51c8/src/kd/power/power.c), `_scePowerChangeSuspendCap`
