@@ -120,6 +120,21 @@ fn a_damaged_picture_in_the_history_is_not_a_new_error() {
     assert_eq!(calls(&player).len(), 4, "a reset and three pictures");
 }
 
+/// A decoder can give a picture with invented pixels here. This is also the case of an old state
+/// without the pictures.
+#[test]
+fn a_picture_before_the_first_key_picture_is_an_error() {
+    let mut player = Player::new();
+    for _ in 0..2 {
+        player.play(&usual_picture()).unwrap();
+        assert_eq!(player.unit.read(0x337), 1);
+        reload(&mut player);
+    }
+    assert_eq!(calls(&player), []);
+    player.play(&key_picture()).unwrap();
+    assert_eq!(player.unit.read(0x337), 0);
+}
+
 /// Its older pictures are absent, so it gets them again.
 #[test]
 fn a_decoder_that_lost_its_pictures_gets_them_again() {

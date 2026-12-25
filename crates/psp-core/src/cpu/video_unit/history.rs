@@ -21,6 +21,7 @@ pub struct History {
     bytes: Vec<u8>,
     ends: Vec<u32>,
     is_too_long: bool,
+    has_key_picture: bool,
 }
 
 impl History {
@@ -28,16 +29,22 @@ impl History {
         if parts(stream).any(|part| kind(part) == Some(KEY_SLICE)) {
             self.older_parameters = without(&self.parameters, stream);
             self.is_too_long = false;
+            self.has_key_picture = true;
             self.remove_pictures();
         }
         self.add_parameters(stream);
         self.is_too_long |= self.bytes.len() + stream.len() > MAXIMUM_BYTES;
         if self.is_too_long {
             self.remove_pictures();
-        } else {
+        } else if self.has_key_picture {
             self.bytes.extend_from_slice(stream);
             self.ends.push(self.bytes.len() as u32);
         }
+    }
+
+    /// Without one, a picture can refer to older pictures that nobody has.
+    pub fn has_key_picture(&self) -> bool {
+        self.has_key_picture
     }
 
     /// The next key picture ends this.
@@ -112,12 +119,14 @@ impl Value for History {
             bytes,
             ends,
             is_too_long,
+            has_key_picture,
         } = self;
         section.list(parameters, MAXIMUM_BYTES)?;
         section.list(older_parameters, MAXIMUM_BYTES)?;
         section.list(bytes, MAXIMUM_BYTES)?;
         section.list(ends, MAXIMUM_BYTES)?;
         section.value(is_too_long)?;
+        section.value(has_key_picture)?;
         let last = ends.last().map_or(0, |&end| end as usize);
         section.check(
             ends.is_sorted() && last == bytes.len(),

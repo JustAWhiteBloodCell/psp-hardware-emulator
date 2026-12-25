@@ -36,6 +36,9 @@ impl Host {
             return Err(DecodeError::Unsupported("a picture without a decoder"));
         };
         self.history.add(stream);
+        if !self.history.has_key_picture() {
+            return Err(DecodeError::Data);
+        }
         if self.is_current {
             let result = decoder.borrow_mut().decode(stream, &mut self.picture);
             self.is_current = result != Err(DecodeError::Lost);
