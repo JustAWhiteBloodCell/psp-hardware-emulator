@@ -1,6 +1,9 @@
 //! The registers of the DMA of the VME. See docs/hardware/media-engine.md#dma-of-the-vme
 
-use super::vme_transfer::Transfer;
+use super::{
+    vme_copy::{Copy, Direction, Rows},
+    vme_transfer::Transfer,
+};
 use crate::{
     address::PhysAddr,
     device::Device,
@@ -18,6 +21,9 @@ const LOCAL_ADDRESS: u32 = 0x10;
 const UNITS: u32 = 0x14;
 const VME_ADDRESS: u32 = 0x18;
 const BUFFERS: u32 = 0x1C;
+const LINE_STEP: u32 = 0x20;
+const ROW: u32 = 0x24;
+const STEPS: u32 = 0x28;
 const VALUE: u32 = 0x2C;
 
 const CONTROL_VALUE: u32 = 0x9B;
@@ -35,6 +41,9 @@ const LOAD_AND_RUN: u32 = 0x1D;
 const FILL: u32 = 0x20;
 const CLEAR: u32 = 0x21;
 const COPY_TO_VME: u32 = 0x40;
+const COPY_ROWS_TO_VME: u32 = 0x50;
+const COPY_ROWS_FROM_VME: u32 = 0x58;
+const COPY_HALVES_FROM_VME: u32 = 0x5A;
 
 /// It accepts only the values that the program uses. The Media Engine does the transfer after
 /// the instruction, because a device cannot see the main RAM.
@@ -44,6 +53,9 @@ pub(super) struct VmeDma {
     units: Option<u32>,
     vme_address: Option<u32>,
     buffers: u32,
+    line_step: Option<u32>,
+    row: Option<u32>,
+    steps: Option<u32>,
     value: Option<u32>,
     /// The command that did not start yet.
     command: Option<u32>,
@@ -59,6 +71,9 @@ impl Default for VmeDma {
             units: None,
             vme_address: None,
             buffers: 0,
+            line_step: None,
+            row: None,
+            steps: None,
             value: None,
             command: None,
             is_complete: false,
@@ -97,32 +112,70 @@ impl VmeDma {
             LOAD_AND_RUN => self.local_address.map(|_| Transfer::Configuration),
             FILL => self.value.and_then(|value| self.fill(value)),
             CLEAR => self.fill(0),
-            COPY_TO_VME => self.copy_to_vme(),
+            COPY_TO_VME => self.copy_block(),
+            COPY_ROWS_TO_VME => self.copy_rows(Direction::WordsIn),
+            COPY_ROWS_FROM_VME => self.copy_rows(Direction::WordsOut),
+            COPY_HALVES_FROM_VME => self.copy_rows(Direction::HalvesOut),
             _ => return Err(unsupported("the command", command)),
         };
         let what = "the command without its parameters";
         let transfer = transfer.ok_or(unsupported(what, command))?;
-        let can_use_buffers = matches!(transfer, Transfer::Fill { .. });
-        let is_known = can_use_buffers || self.buffers == 0;
-        require(is_known, "a copy with the buffers", self.buffers)?;
+        self.check(&transfer)?;
         Ok(transfer)
+    }
+
+    fn check(&self, transfer: &Transfer) -> Result<(), Fault> {
+        match transfer {
+            Transfer::Fill { count, .. } => {
+                let is_known = *count <= HALF_WORD + 1;
+                require(is_known, "the number of units", count - 1)
+            }
+            Transfer::Copy(copy) => {
+                require(self.buffers == 0, "a copy with the buffers", self.buffers)?;
+                copy.check()
+            }
+            Transfer::Configuration => {
+                let what = "a configuration with the buffers";
+                require(self.buffers == 0, what, self.buffers)
+            }
+        }
     }
 
     fn fill(&self, value: u32) -> Option<Transfer> {
         Some(Transfer::Fill {
             start: self.vme_address?,
-            count: self.units? + 1,
+            count: self.units?.saturating_add(1),
             buffers: self.buffers,
             value,
         })
     }
 
-    fn copy_to_vme(&self) -> Option<Transfer> {
-        Some(Transfer::CopyToVme {
-            from: PhysAddr(self.local_address? & PHYSICAL_BITS),
+    fn copy_block(&self) -> Option<Transfer> {
+        let rows = Rows::one_block(self.vme_address?);
+        self.copy(Direction::WordsIn, 0, rows)
+    }
+
+    fn copy_rows(&self, direction: Direction) -> Option<Transfer> {
+        let steps = self.steps?;
+        let rows = Rows {
             start: self.vme_address?,
-            count: self.units? + 1,
-        })
+            words: self.row? + 1,
+            step: steps & HALF_WORD,
+            row_step: steps >> 16,
+        };
+        self.copy(direction, self.line_step?, rows)
+    }
+
+    fn copy(&self, direction: Direction, line_step: u32, rows: Rows) -> Option<Transfer> {
+        let units = self.units?;
+        Some(Transfer::Copy(Copy {
+            direction,
+            local: PhysAddr(self.local_address? & PHYSICAL_BITS),
+            units: (units & HALF_WORD) + 1,
+            lines: (units >> 16) + 1,
+            line_step,
+            rows,
+        }))
     }
 }
 
@@ -147,9 +200,14 @@ impl Device for VmeDma {
                 require(is_known, "the local address", value)?;
                 self.local_address = Some(value);
             }
-            UNITS => self.units = Some(within(HALF_WORD, "the number of units", value)?),
+            UNITS => self.units = Some(value),
             VME_ADDRESS => self.vme_address = Some(within(HALF_WORD, "the VME address", value)?),
             BUFFERS => self.buffers = within(BUFFER_BITS, "the buffers", value)?,
+            LINE_STEP => {
+                self.line_step = Some(within(HALF_WORD, "the step between two lines", value)?);
+            }
+            ROW => self.row = Some(within(HALF_WORD, "the number of words in a row", value)?),
+            STEPS => self.steps = Some(value),
             VALUE => self.value = Some(within(VALUE_BITS, "the fill value", value)?),
             _ => return Err(unknown_register(offset)),
         }
@@ -176,6 +234,9 @@ impl Device for VmeDma {
             units,
             vme_address,
             buffers,
+            line_step,
+            row,
+            steps,
             value,
             command,
             is_complete,
@@ -183,7 +244,16 @@ impl Device for VmeDma {
         } = self;
         file.section(id, |section| {
             section.value(control)?;
-            for register in [local_address, units, vme_address, value, command] {
+            for register in [
+                local_address,
+                units,
+                vme_address,
+                value,
+                command,
+                line_step,
+                row,
+                steps,
+            ] {
                 section.value(register)?;
             }
             section.value(buffers)?;

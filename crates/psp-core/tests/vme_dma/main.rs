@@ -1,5 +1,7 @@
 //! The memory of the VME and its DMA. See docs/hardware/media-engine.md#dma-of-the-vme
 
+mod lines;
+
 use psp_core::{
     access::Access, address::PhysAddr, bus::Bus, cpu::StopCause, fault::Fault,
     media_engine::MediaEngine, memory::Memory, saved_state::StateFile,
@@ -257,7 +259,6 @@ fn a_value_that_we_do_not_know_is_a_fault() {
         (COMMAND, "the command", 0x48),
         (LOCAL_ADDRESS, "the local address", 0x0017_7430),
         (LOCAL_ADDRESS, "the local address", 0x4017_7431),
-        (UNITS, "the number of units", 0x1_0000),
         (VME_ADDRESS, "the VME address", 0x1_0000),
         (BUFFERS, "the buffers", 0x01),
         (BUFFERS, "the buffers", 0x100),

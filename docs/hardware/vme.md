@@ -37,7 +37,9 @@ A write to offset `0x08` of the DMA starts one of these operations. One sound fr
 | `0x20` | `0x14`, `0x18`, `0x2C` | Fill the VME memory with the value from `0x2C` | `inferred` |
 | `0x21` | `0x14`, `0x18` | Fill the VME memory with 0 | `inferred` |
 | `0x40` | `0x10`, `0x14`, `0x18` | Copy from the local RAM to the VME | `inferred` |
-| `0x50`, `0x58`, `0x5A` | `0x10` to `0x18`, and `0x20` to `0x28` | Copy with lines and strides. One of them probably copies from the VME | `guess` |
+| `0x50` | `0x10` to `0x18`, and `0x20` to `0x28` | Copy to the VME, [with lines and rows](media-engine.md#copies-with-lines) | `inferred` |
+| `0x58` | The same | Copy from the VME, with lines and rows | `inferred` |
+| `0x5A` | The same | The same as `0x58`, but each unit in the RAM has 16 bits | `inferred` |
 | `0x03`, `0x08` | None | Unknown | |
 
 The program writes `0x0E` or `0xE0` to offset `0x1C` before a fill, and 0 after it. See [Media Engine](media-engine.md#dma-of-the-vme).

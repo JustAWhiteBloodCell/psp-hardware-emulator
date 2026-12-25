@@ -2,10 +2,11 @@
 
 use super::{
     MediaEngine,
-    vme_dma::{require, unsupported},
+    vme_copy::{Copy, absent},
+    vme_dma::require,
     vme_memory::{BUFFER, GROUP, VmeMemory},
 };
-use crate::{address::PhysAddr, fault::Fault, memory::Memory};
+use crate::{fault::Fault, memory::Memory};
 
 #[derive(Clone, Copy)]
 pub(super) enum Transfer {
@@ -18,11 +19,7 @@ pub(super) enum Transfer {
         buffers: u32,
         value: u32,
     },
-    CopyToVme {
-        from: PhysAddr,
-        start: u32,
-        count: u32,
-    },
+    Copy(Copy),
 }
 
 impl MediaEngine {
@@ -45,27 +42,11 @@ impl MediaEngine {
                 buffers,
                 value,
             )?,
-            Transfer::CopyToVme { from, start, count } => {
-                self.copy_to_vme(shared, from, (start, count))?;
-            }
+            Transfer::Copy(copy) => self.copy_vme(&copy, shared)?,
         }
         self.vme_dma.borrow_mut().complete(&transfer);
         // The interrupt line changed without an access.
         self.private.find_next_event();
-        Ok(())
-    }
-
-    fn copy_to_vme(
-        &mut self,
-        shared: &mut Memory,
-        from: PhysAddr,
-        (start, count): (u32, u32),
-    ) -> Result<(), Fault> {
-        for unit in 0..count {
-            let at = PhysAddr(from.0 + 4 * unit);
-            let value = u32::from_le_bytes(self.memory(at, shared)?.read(at)?);
-            set_word(&mut self.vme_memory.borrow_mut(), start + unit, value)?;
-        }
         Ok(())
     }
 }
@@ -87,14 +68,9 @@ fn fill_buffers(
     let selected = buffers >> (4 * group) | 1;
     for buffer in (0..4).filter(|buffer| selected >> buffer & 1 != 0) {
         for unit in 0..count {
-            set_word(memory, start + buffer * BUFFER + unit, value)?;
+            let address = start + buffer * BUFFER + unit;
+            memory.set_word(address, value).ok_or(absent(address))?;
         }
     }
     Ok(())
-}
-
-fn set_word(memory: &mut VmeMemory, address: u32, value: u32) -> Result<(), Fault> {
-    memory
-        .set_word(address, value)
-        .ok_or(unsupported("a word at the VME address", address))
 }

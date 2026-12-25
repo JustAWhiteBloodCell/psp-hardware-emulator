@@ -70,15 +70,30 @@ The base address is `0x040FF000`. The program uses it through `0x440FF000`, with
 | `0x04` | W | `0x0001031B` | Unknown |
 | `0x08` | W | `0x1D`, `0x21`. [VME](vme.md#dma-commands) has the other ones | Command. A write starts a transfer |
 | `0x10` | W | `0x40177430` | An address in the local RAM or in the main RAM. The program sets bits 29 to 31 to 2, so the access has no cache |
-| `0x14` | W | `0x7FF` | The number of words, minus 1 |
+| `0x14` | W | `0x7FF` | The number of units in a line, minus 1. The high 16 bits are the number of lines, minus 1 |
 | `0x18` | W | 0 to `0x1800`, and `0x8000` to `0x9800`, in steps of `0x800` | The address of a [word](#memory-of-the-vme) in the VME |
 | `0x1C` | W | 0, `0x0E`, `0xE0` | More buffers for a fill |
-| `0x20` to `0x28` | W | See [VME](vme.md#dma-commands) | Lines and strides of a copy |
+| `0x20` | W | 0, 4 | The bytes from the start of a line in the RAM to the start of the next line |
+| `0x24` | W | 3, `0xFFFE` | The number of words in a row of the VME, minus 1 |
+| `0x28` | W | 0, `0x00010800` | Bits 0 to 15: the step between two words of a row. Bits 16 to 31: the step between two rows |
 | `0x2C` | W | `0x4000` | The value of a fill |
 
 Offset `0x1C` has a value other than 0 only during a fill. Bits 1 to 3 are for the buffers 1 to 3 of the first group, and bits 5 to 7 for the ones of the second group. A fill then writes the same block in each selected buffer. `guess` In all 188 fills of the trial, the block was in buffer 0 of the group that the bits select. Do such a fill on a console, and read all buffers.
 
 The end of a transfer sets bit 5 of `0x1C300004`. The program reads this bit in a loop.
+
+#### Copies with lines
+
+The commands `0x50`, `0x58` and `0x5A` have lines in the RAM and rows in the VME. The other registers have the same function as for command `0x40`.
+
+- `0x50` copies to the VME. The program writes the data cache back to the RAM before it. `inferred` from the `cache` operation `0x1B` before each call that we read
+- `0x58` copies from the VME. The program makes the data cache invalid after it. `inferred` from the `cache` operation `0x19` after each call that we read
+- `0x5A` copies from the VME, and each unit in the RAM has 16 bits. `inferred`: the function multiplies the step between the lines by 2, and by 4 for `0x58`
+- Bit 3 of these commands is 1 for a copy from the VME. `inferred` The commands `0x48`, `0x4C`, `0x52` and `0x5B` also agree, but the trial did not use them
+- Word N of the copy has the address `start + (N % words) * step + (N / words) * step between rows`. N continues in the next line of the RAM. `inferred`: with 4 words, a step of `0x800` and a step of 1 between rows, the data uses the same part of four buffers. No other sequence of these values stays in the buffers
+- With the two steps 0, the copy repeats one word. The program makes the RAM 0 in this manner, with the address `0x9C00`, which has a table that starts with 0. `inferred`
+- The step between lines is from start to start. `inferred`: the output of the sound has lines of one sample with a step of 4 bytes, for two channels of 16 bits
+- `0x5A` gives the low 16 bits of a word, with no saturation. `guess` Copy `0x7F8001` with `0x5A` on a console
 
 ### Video registers
 
@@ -187,7 +202,7 @@ The module is `crates/psp-core/src/media_engine/`.
 - `0x1C200000` is also private, and it is 0 at the start. This is a `guess`. It has two fields, bits 0 to 8 and 16 to 24, because the program compares these fields. The clocks have no effect on the speed.
 - The reset of the VME is complete immediately. This is a `guess`.
 - `0x1CC00030`, `0x1CC00040` and `0x1CC00070` accept only the value of the start code. A read of them is a fault.
-- The [DMA of the VME](#dma-of-the-vme) does the fills and the copy `0x40`. All other commands are a fault, and also each word outside the buffers.
+- The [DMA of the VME](#dma-of-the-vme) does the fills and the copies `0x40`, `0x50`, `0x58` and `0x5A`. All other commands are a fault, and also each word outside the buffers and lines that overlap.
 - Command `0x1D` does nothing, because we do not have the configurations. It gives a warning, and the program `psp` shows it at the end of the run.
 - The Media Engine does a transfer at the end of the instruction that starts it, because a device cannot see the main RAM. The bits 9, 11 and 12 of the control register stay 0, and interrupt 5 stays active. This is a `guess`.
 - The buffers of the VME have the first addresses of the graphics memory. The other addresses of the graphics memory are a fault, because we do not know if the Media Engine can use them.
