@@ -33,14 +33,17 @@ const READ_STRUCTURE: [u8; 12] = [0xAD, 0, 0, 0, 0, 0, 0, 0, 0, 32, 0, 0];
 const READ_LONG_STRUCTURE: [u8; 12] = [0xAD, 0, 0, 0, 0, 0, 0, 0, 0, 36, 0, 0];
 const DISC_TYPE: [u8; 12] = [0xF0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 const DISC_CHECK: [u8; 12] = [0xF1, 1, 0x10, 0, 0, 0, 0, 8, 0, 0, 0, 0];
+/// The driver of 2.50 sends this one.
+const NEWER_DISC_CHECK: [u8; 12] = [0xF1, 0, 0x10, 0, 0, 0, 0, 8, 0, 0, 0, 0];
 const AFTER_CHECK: [u8; 12] = [0xF7, 0, 0x40, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 const MODE_SENSE: [u8; 12] = [0x5A, 8, 0x1A, 0, 0, 0, 0, 0, 28, 0, 0, 0];
 const MODE_SELECT: [u8; 12] = [0x55, 0x11, 0, 0, 0, 0, 0, 0, 28, 0, 0, 0];
-const DISC_PACKETS: [[u8; 12]; 7] = [
+const DISC_PACKETS: [[u8; 12]; 8] = [
     READ_STRUCTURE,
     READ_LONG_STRUCTURE,
     DISC_TYPE,
     DISC_CHECK,
+    NEWER_DISC_CHECK,
     AFTER_CHECK,
     MODE_SENSE,
     MODE_SELECT,
@@ -426,7 +429,7 @@ fn only_the_disc_check_and_reads_use_dma() {
 fn a_packet_for_a_disc_is_an_error_without_a_disc() {
     for packet in DISC_PACKETS {
         let mut drive = Drive::new();
-        let result = if packet == DISC_CHECK {
+        let result = if packet[0] == DISC_CHECK[0] {
             drive.send_with_dma(packet)
         } else {
             drive.send(packet)
@@ -523,6 +526,17 @@ fn a_removal_during_a_transfer_gives_a_warning() {
 }
 
 /// The controller then has no data for its command, and this is a fault.
+#[test]
+fn the_two_packets_for_the_disc_check_give_the_same_data() {
+    for packet in [DISC_CHECK, NEWER_DISC_CHECK] {
+        let mut drive = Drive::with_disc(1);
+        drive.send_with_dma(packet).unwrap();
+        assert_eq!(drive.0.send_disc_check(), Some(vec![REGION]), "{packet:x?}");
+        let fault = unsupported("the packet without DMA", 0xF1);
+        assert_eq!(drive.send(packet), Err(fault));
+    }
+}
+
 #[test]
 fn a_removal_ends_the_disc_check_without_data() {
     let mut drive = Drive::with_disc(1);

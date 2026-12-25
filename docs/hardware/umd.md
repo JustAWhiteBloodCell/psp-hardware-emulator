@@ -194,7 +194,7 @@ The driver needs the leaf `0x102` of the ID storage. With no ID storage, it send
 | `0x03` | REQUEST SENSE | Byte 4: length 18 | Byte 2, bits 0 to 3: sense key. Byte 12: sense code |
 | `0xAD` | READ STRUCTURE | Byte 9: length 32, or 36 for 2.50 | The length and 4 bytes more. See the text below |
 | `0xF0` | Unknown | Byte 1: 1 | One byte, `0x08` or `0x47`. Jpcsp also lists `0x48` and `0x50` [3], so other versions possibly accept them |
-| `0xF1` | Unknown | Byte 1: 1. Byte 2: `0x10`. Byte 7: 8, the number of sectors | Data for command 8 |
+| `0xF1` | Unknown | Byte 1: 1, or 0 for 2.50. Byte 2: `0x10`. Byte 7: 8, the number of sectors | Data for command 8 |
 | `0xF7` | Unknown | Byte 2: `0x40` | No error |
 | `0x5A` | MODE SENSE | Byte 1: 8. Byte 2: page `0x1A`. Byte 8: length 28 | 28 bytes |
 | `0x55` | MODE SELECT | Byte 1: `0x11`. Byte 8: length 28 | The drive accepts 28 bytes |
@@ -337,7 +337,7 @@ The modules are `umd.rs`, `ata.rs` and `ata_drive.rs` in `crates/psp-core/src/`.
 - The drive has its signature and is never busy. Before the first packet, all its status bits are 0. This is a `guess`, because a usual drive also shows that it is ready.
 - A software reset ends a packet, and the drive then has the state after power-on. It is complete immediately. This is a `guess`, because a usual drive is busy for some time.
 - The drive sends no interrupt, also after the driver writes 0 to `0x0E`.
-- The drive accepts all packets of the table in [Disc](#disc).
+- The drive accepts all packets of the table in [Disc](#disc). The two values of byte 1 in packet `0xF1` have the same result. This is a `guess`: 2.50 always sends 0 (`umdman` at `0x88102070` in the RAM), and then uses command 8 as 1.50 does.
 - With no disc, each packet has the error for "no disc", but INQUIRY and REQUEST SENSE have no error. This is a `guess`. REQUEST SENSE gives the last error, and the next packet or a software reset clears it. This is a `guess`.
 - In the answer to REQUEST SENSE, byte 0 is `0x70`, byte 7 is 10, and all bytes with no function on this page are 0. This is a `guess`.
 - READ STRUCTURE gives one layer, and the last sector from the size of the image. All bytes with no function on this page are 0. Packet `0xF0` gives `0x08`. MODE SENSE gives 26 in byte 1, which is the number of the bytes after it, and 0 in all other bytes. These answers are a `guess` and give warnings.

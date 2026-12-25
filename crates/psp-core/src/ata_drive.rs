@@ -5,8 +5,8 @@ mod saved_state;
 use crate::{
     ata_packet::{
         self, AFTER_CHECK, DISC_CHECK, DISC_TYPE, GET_POWER, INQUIRY, MODE_SELECT, MODE_SENSE,
-        MODE_SIZE, PACKET_SIZE, Packet, READ, READ_LONG_STRUCTURE, READ_STRUCTURE, REQUEST_SENSE,
-        SLEEP, Sense, TEST_UNIT_READY,
+        MODE_SIZE, NEWER_DISC_CHECK, PACKET_SIZE, Packet, READ, READ_LONG_STRUCTURE,
+        READ_STRUCTURE, REQUEST_SENSE, SLEEP, Sense, TEST_UNIT_READY,
     },
     device::{Device, Narrow},
     disc::{Disc, Region, SECTOR_SIZE, SectorError},
@@ -59,12 +59,13 @@ const IS_COMMAND: u32 = 1 << 0;
 const TO_CPU: u32 = 1 << 1;
 
 /// Without a disc, each of these packets has an error.
-const DISC_PACKETS: [Packet; 8] = [
+const DISC_PACKETS: [Packet; 9] = [
     TEST_UNIT_READY,
     READ_STRUCTURE,
     READ_LONG_STRUCTURE,
     DISC_TYPE,
     DISC_CHECK,
+    NEWER_DISC_CHECK,
     AFTER_CHECK,
     MODE_SENSE,
     MODE_SELECT,
@@ -292,7 +293,8 @@ impl AtaDrive {
         if self.is_asleep && packet != GET_POWER {
             return Err(unsupported("a packet during the sleep", command));
         }
-        match (packet == DISC_CHECK || packet[0] == READ, self.uses_dma) {
+        let needs_dma = matches!(packet, DISC_CHECK | NEWER_DISC_CHECK) || packet[0] == READ;
+        match (needs_dma, self.uses_dma) {
             (true, false) => return Err(unsupported("the packet without DMA", command)),
             (false, true) => return Err(unsupported("the packet with DMA", command)),
             _ => {}
@@ -329,8 +331,8 @@ impl AtaDrive {
             }
             DISC_TYPE => self.invent(command, ata_packet::disc_type()),
             MODE_SENSE => self.invent(command, ata_packet::mode()),
-            DISC_CHECK if self.refuses_discs => self.fail(Sense::NOT_GENUINE),
-            DISC_CHECK => self.phase = Phase::DiscCheck,
+            DISC_CHECK | NEWER_DISC_CHECK if self.refuses_discs => self.fail(Sense::NOT_GENUINE),
+            DISC_CHECK | NEWER_DISC_CHECK => self.phase = Phase::DiscCheck,
             MODE_SELECT => self.ignore(command, Phase::Settings { received: 0 }),
             AFTER_CHECK => self.ignore(command, Phase::Complete),
             _ => self.phase = Phase::Complete,

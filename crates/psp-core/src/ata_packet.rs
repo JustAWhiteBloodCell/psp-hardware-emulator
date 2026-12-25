@@ -17,6 +17,8 @@ pub const READ_LONG_STRUCTURE: Packet = read_structure(36);
 /// The names of the packets 0xF0, 0xF1 and 0xF7 are ours.
 pub const DISC_TYPE: Packet = [0xF0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 pub const DISC_CHECK: Packet = [0xF1, 1, 0x10, 0, 0, 0, 0, 8, 0, 0, 0, 0];
+/// The driver of 2.50 sends this one.
+pub const NEWER_DISC_CHECK: Packet = [0xF1, 0, 0x10, 0, 0, 0, 0, 8, 0, 0, 0, 0];
 pub const AFTER_CHECK: Packet = [0xF7, 0, 0x40, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 pub const MODE_SENSE: Packet = [0x5A, 8, 0x1A, 0, 0, 0, 0, 0, MODE_SIZE as u8, 0, 0, 0];
 pub const MODE_SELECT: Packet = [0x55, 0x11, 0, 0, 0, 0, 0, 0, MODE_SIZE as u8, 0, 0, 0];
