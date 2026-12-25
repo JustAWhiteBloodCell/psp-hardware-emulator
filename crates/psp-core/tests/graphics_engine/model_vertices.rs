@@ -106,6 +106,37 @@ fn morph_vertices_are_mixed_with_their_weights() {
     assert_eq!(points.bench.read(VERTICES), VERTEX_DATA + 48);
 }
 
+/// Each product and each sum keeps 16 bits, so a small part beside a large number is lost.
+#[test]
+fn morphing_has_the_precision_of_the_ge() {
+    let kind = FLOAT << POSITION | 2 << MORPH_COUNT;
+    let weights = [1.0, -1.0, 1.0].into_iter().zip(0..);
+    let weights: Vec<u32> = weights
+        .map(|(weight, index)| MORPH_WEIGHT | index << 24 | float(weight))
+        .collect();
+    // 256 has 7 bits after the point, and this number is less than the last one.
+    let small = 1.0 / 256.0;
+    // The first number after 1 that has 24 bits, and the largest one with 16 bits.
+    let (long, short) = (1.0 + f32::EPSILON, 2.0 - 1.0 / 32768.0);
+    let numbers = [
+        [256.0, small, long],
+        [small, 256.0, 0.0],
+        [-256.0, 256.0, 0.0],
+    ];
+    let data = numbers.concat().into_iter().map(f32::to_bits);
+    let vertex = draw(&data.collect::<Vec<u32>>(), kind, &weights);
+    assert_eq!(vertex.position, [0.0, 0.0, 1.0]);
+
+    let kind = FLOAT << POSITION | 1 << MORPH_COUNT;
+    let vertex = draw(
+        &[short, 0.0, 0.0, 0.0, 0.0, 0.0].map(f32::to_bits),
+        kind,
+        &[MORPH_WEIGHT | float(short)],
+    );
+    // The exact product is 4 - 2^-13 + 2^-30.
+    assert_eq!(vertex.position[0], 4.0 - 1.0 / 8192.0);
+}
+
 #[test]
 fn one_morph_vertex_ignores_the_weight() {
     let data = [1.0_f32, 2.0, 3.0].map(f32::to_bits);
@@ -114,7 +145,7 @@ fn one_morph_vertex_ignores_the_weight() {
 }
 
 #[test]
-fn morphing_changes_all_parts_but_not_the_weights_of_the_bones() {
+fn morphing_changes_all_parts_and_the_weights_of_the_bones() {
     let kind = BITS_8 << TEXTURE | BITS_8 << NORMAL | BITS_8 << POSITION | BITS_8 << WEIGHT;
     let kind = kind | RGBA8888 << COLOR | 1 << MORPH_COUNT;
     let data = [
@@ -122,7 +153,7 @@ fn morphing_changes_all_parts_but_not_the_weights_of_the_bones() {
         0x4030_2010,
         0x4040_4040, // The normal, and X of the position
         0x0000_4040,
-        0x0080_8000,
+        0x0080_8040,
         0xFFFF_FF01,
         0x0000_0000,
         0x0000_0000,
@@ -137,7 +168,8 @@ fn morphing_changes_all_parts_but_not_the_weights_of_the_bones() {
         texture: [1.25; 2],
         // 16 + 0.75 = 16.75, and 32 + 191.25 = 223.25.
         color: [16, 223, 239, 255],
-        weights: [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+        // 1 + 0.5 * 0.75
+        weights: [1.375, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
     };
     assert_eq!(draw(&data, kind, &weights), expected);
 }

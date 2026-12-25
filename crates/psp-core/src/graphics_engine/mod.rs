@@ -6,6 +6,7 @@ mod copy;
 mod drawing;
 mod list;
 mod morph;
+mod number;
 pub mod renderer;
 pub mod state;
 mod vertex_layout;

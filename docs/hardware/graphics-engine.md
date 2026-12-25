@@ -255,15 +255,24 @@ After a draw command without indices, the vertex address is the address after th
 
 ### Morphing
 
-`documented` [5]
+`documented` [5], and [28] for the precision
 
 - A vertex can have 2 to 8 morph vertices. They follow each other in the memory, and each one has all parts of the vertex type. An index selects a full group.
 - The commands `0x2C` to `0x33` give one weight for each morph vertex. The position, the normal, the texture coordinates and the color are the sum of the parts, each multiplied by its weight.
 - The GE ignores the fraction of a color, and the color stays between 0 and 255. In RGB565, alpha is always 255.
 - With only one morph vertex, its weight has no effect.
-- The weights of the bones come from the first morph vertex.
+- Each product keeps 16 bits. The GE adds the products in the sequence of the morph vertices, and each sum keeps 16 bits. See [Precision of the matrices](#precision-of-the-matrices).
+- A color of 16 bits changes to 8 bits before the GE multiplies it. `documented` [30]
+- The GE does the morphing before the [bones](#bones).
 
-A color of 16 bits changes to 8 bits before we multiply it. This is a `guess`. The result can be different by 1.
+Two sources give different rules for the weights of the bones:
+
+| Rule | Source |
+|---|---|
+| The GE mixes the weights of all morph vertices, as the other parts | `documented` [30], from a measurement on a console |
+| The weights come from the first morph vertex | `documented` [5] |
+
+We use the first rule, because its source is a measurement and it is newer. We did not measure it.
 
 ### Curved surfaces
 
@@ -747,6 +756,7 @@ That programs do not do this is a `guess`. Firmware 1.50 gives the same pictures
 - **What does a texture do without texture coordinates?** Draw a rectangle with a texture and a vertex type without coordinates.
 - **Which pixels does a line have?** Draw lines from one point to all pixels of a square around it, and read the pixels. Do it again with locations between two pixels.
 - **Which color does each pixel of a line have?** Draw a line of 16 pixels with two colors, with and without smooth shading. Do the same with a depth and with a texture.
+- **Which weights do the bones use with morph vertices?** Draw a point with two bones and two morph vertices. Give the morph vertices different weights for the bones.
 - **Which color does a clipped line have without smooth shading?** Draw a line with two colors through the plane Z = -W, with the last vertex in front of the plane and behind it.
 - **Which location in the memory has a depth?** Clear the depth of one pixel, and read the graphics memory through all its address ranges. Do it again with the same address for the color and the depth.
 - **Which value is on the left side of each pixel test?** Draw with the comparison "less" and a reference that is one more and one less than the value. Do this for the alpha test and the stencil test. For the depth test, do the same with the old depth.
@@ -800,3 +810,4 @@ That programs do not do this is a `guess`. Firmware 1.50 gives the same pictures
 27. PPSSPP, the change for a [Q of 0 or less](https://github.com/hrydgard/ppsspp/commit/763bcde73e73b3f0b2cb0ee0466ffbd2bcdbcf5a) of 2026-10-09
 28. PPSSPP, the change for the [bones and the morphing](https://github.com/hrydgard/ppsspp/commit/0f0e31e373d4069e4566cc6df513ef3d24821a91) of 2026-10-01
 29. PPSSPP, the change for the [clipping at the near plane](https://github.com/hrydgard/ppsspp/commit/524fac1c32c9c66a94232ded7a0b7e8d11f52ef7) of 2026-09-30
+30. PPSSPP, the change for the [morphing of colors and of weights](https://github.com/hrydgard/ppsspp/commit/23acecbe307b1e33603875b2c833791a4ad8eb2d) of 2026-10-01
