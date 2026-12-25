@@ -13,10 +13,8 @@ pub(super) enum Transfer {
     /// The run after this load does nothing yet.
     LoadAndRun(PhysAddr),
     Run,
-    /// We do not know the function of this command.
-    Nothing {
-        command: u32,
-    },
+    SelectConfiguration,
+    CopyConfiguration,
     Fill {
         start: u32,
         count: u32,
@@ -42,12 +40,16 @@ impl MediaEngine {
             Transfer::LoadAndRun(from) => {
                 self.load_configuration(from, shared)?;
                 self.vme.memory.borrow_mut().forget();
+                self.vme.configurations.borrow_mut().select_other();
             }
             Transfer::Run => {
-                let program = self.vme.configuration.borrow().program()?;
+                let mut configurations = self.vme.configurations.borrow_mut();
+                let program = configurations.program()?;
                 program.run(&mut self.vme.memory.borrow_mut())?;
+                configurations.select_other();
             }
-            Transfer::Nothing { .. } => {}
+            Transfer::SelectConfiguration => self.vme.configurations.borrow_mut().select_other(),
+            Transfer::CopyConfiguration => self.vme.configurations.borrow_mut().copy_other(),
             Transfer::Fill {
                 start,
                 count,

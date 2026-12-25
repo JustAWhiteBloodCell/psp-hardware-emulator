@@ -40,7 +40,8 @@ A write to offset `0x08` of the DMA starts one of these operations. One sound fr
 | `0x50` | `0x10` to `0x18`, and `0x20` to `0x28` | Copy to the VME, [with lines and rows](media-engine.md#copies-with-lines) | `inferred` |
 | `0x58` | The same | Copy from the VME, with lines and rows | `inferred` |
 | `0x5A` | The same | The same as `0x58`, but each unit in the RAM has 16 bits | `inferred` |
-| `0x03`, `0x08` | None | Unknown. The program often writes `0x08` before it changes words of the configuration | |
+| `0x03` | None | [Copy the other configuration](#two-configurations) to the selected one | `inferred` |
+| `0x08` | None | [Select the other configuration](#two-configurations) | `inferred` |
 
 The program writes `0x0E` or `0xE0` to offset `0x1C` before a fill, and 0 after it. See [Media Engine](media-engine.md#dma-of-the-vme).
 
@@ -62,6 +63,16 @@ We compared the 11 codes with the tables of [2]:
 | 4 | Nothing. One of them is code 0 |
 
 We did not compare the two codes that only the other three configurations use.
+
+### Two configurations
+
+The VME has two configurations, and one of them is selected. A load, the CPU and a run use the selected one. After a run, the other one is selected. Thus the program can prepare the next run while the VME works. The label is `inferred`:
+
+- The program loads configurations 37 and 38 with `0x08` between them. Then it changes words before each run, and these changes belong to 37 and 38 alternately.
+- We decoded the 932 runs of the trial with this rule. In each run, all inputs have a generator, and all generators have the same number of turns. With only one configuration, 82 of these runs do not agree.
+- After `0x03`, the program changes only some words of a configuration that it loaded before `0x08`.
+
+It is a `guess` that `0x1D` also selects the other configuration.
 
 ## Fields
 
@@ -193,7 +204,7 @@ For each test, use a PSP-1001 and invented data. Load an invented configuration 
 - **How many bits does the accumulator have?** Add the largest product again and again, until the result is incorrect.
 - **What does the unit for variable lengths do at the end of its data?** Give it less data than it needs. Read all registers and the output.
 - **What does this unit do after an error?** Use a code that is not in the table. Read the registers, and then start it again with correct data.
-- **What do the DMA commands `0x03` and `0x08` do?** Do a run that uses an accumulator, then one of these commands, and then the same run again. Compare the results with the ones that have no command between the runs. Also read the configuration and the buffers before and after each command.
+- **Does the VME have two configurations?** Load two different ones with `0x08` between the loads. Read a word at `0x040F8000` after each of the commands `0x03`, `0x08`, `0x18` and `0x1D`.
 
 ## Sources
 

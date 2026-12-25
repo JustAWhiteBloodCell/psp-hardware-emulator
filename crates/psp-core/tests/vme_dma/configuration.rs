@@ -1,7 +1,10 @@
 //! The memory of the configuration. See docs/hardware/vme.md#configurations
 
-use super::{COMMAND, Chip, LOCAL_ADDRESS};
-use psp_core::{fault::Fault, saved_state::StateFile, warning::Warning};
+use super::{
+    COMMAND, Chip, LOCAL_ADDRESS,
+    run::{BACK, OUTPUT, elements, field},
+};
+use psp_core::{fault::Fault, saved_state::StateFile};
 
 const LOAD: u32 = 0x05;
 const CONFIGURATION: u32 = 0x040F_8000;
@@ -42,29 +45,62 @@ fn the_program_can_change_a_word() {
 
 #[test]
 fn a_saved_state_has_the_configuration() {
-    let bytes = Chip::with_loaded_configuration().save();
+    let mut chip = Chip::with_loaded_configuration();
+    chip.select_other();
+    let bytes = chip.save();
     let mut chip = Chip::new();
     let mut file = StateFile::load(&bytes).unwrap();
     chip.bus.state(&mut file).unwrap();
     file.scope("Media Engine", |file| chip.engine.saved_state(file))
         .unwrap();
+    assert_eq!(chip.read(CONFIGURATION + LAST), 0);
+    chip.select_other();
     assert_eq!(chip.read(CONFIGURATION + LAST), 0x100 + LAST);
 }
 
-/// We do not know their function, so each one gives a warning.
+const COPY: u32 = 0x03;
+
 #[test]
-fn two_commands_do_nothing() {
+fn a_command_selects_the_other_configuration() {
     let mut chip = Chip::with_loaded_configuration();
-    for command in [0x03, 0x08, 0x08] {
-        chip.run(&[(COMMAND, command)]).unwrap();
-        assert!(chip.is_line_active());
-    }
-    let warning = |value, count| Warning {
-        device: super::DEVICE,
-        what: "did nothing for command".into(),
-        value,
-        count,
-    };
-    assert_eq!(chip.engine.warnings(), [warning(3, 1), warning(8, 2)]);
+    chip.select_other();
+    assert!(chip.is_line_active());
+    assert_eq!(chip.read(CONFIGURATION), 0);
+    chip.store(CONFIGURATION, 5).unwrap();
+    chip.select_other();
     assert_eq!(chip.read(CONFIGURATION), 0x100);
+    chip.select_other();
+    assert_eq!(chip.read(CONFIGURATION), 5);
+    assert_eq!(chip.engine.warnings(), []);
+}
+
+#[test]
+fn a_command_copies_the_other_configuration() {
+    let mut chip = Chip::with_loaded_configuration();
+    chip.select_other();
+    chip.run(&[(COMMAND, COPY)]).unwrap();
+    chip.store(CONFIGURATION, 5).unwrap();
+    let words = [0, 4, LAST].map(|offset| chip.read(CONFIGURATION + offset));
+    assert_eq!(words, [5, 0x104, 0x100 + LAST]);
+    chip.select_other();
+    assert_eq!(chip.read(CONFIGURATION), 0x100);
+}
+
+/// The program prepares the next run while the VME works.
+#[test]
+fn a_run_selects_the_other_configuration() {
+    let mut chip = Chip::new();
+    chip.configure(&elements(0x8000));
+    chip.set(BACK, 0x8000_0000);
+    chip.set(OUTPUT, 0x8006_0040);
+    chip.run_configuration().unwrap();
+    assert_eq!(chip.read(CONFIGURATION), 0);
+    chip.select_other();
+    assert_eq!(chip.read(CONFIGURATION), 0x0200_8000);
+}
+
+#[test]
+fn a_run_without_a_configuration_is_a_fault() {
+    let mut chip = Chip::new();
+    assert_eq!(chip.run_configuration(), field("a bit", 0x80, 0));
 }

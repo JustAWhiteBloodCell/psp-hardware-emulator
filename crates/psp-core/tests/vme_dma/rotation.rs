@@ -100,6 +100,7 @@ fn an_element_can_do_nothing() {
     chip.set(0, 0x0200_0000);
     chip.run_configuration().unwrap();
     assert_eq!(chip.words(0x840), [10]);
+    chip.select_other();
     chip.set(OUTPUT, 0x8006_0040);
     let what = "an output of an element without an operation";
     assert_eq!(chip.run_configuration(), unsupported(what, 0));

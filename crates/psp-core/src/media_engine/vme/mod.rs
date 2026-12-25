@@ -19,7 +19,7 @@ mod transform;
 
 use crate::{address::PhysAddr, bus::Bus};
 use codes::VmeCodes;
-use configuration::Configuration;
+use configuration::Configurations;
 use control::VmeControl;
 use dma::VmeDma;
 use memory::VmeMemory;
@@ -31,7 +31,7 @@ pub(super) struct Vme {
     memory: Rc<RefCell<VmeMemory>>,
     dma: Rc<RefCell<VmeDma>>,
     codes: Rc<RefCell<VmeCodes>>,
-    configuration: Rc<RefCell<Configuration>>,
+    configurations: Rc<RefCell<Configurations>>,
 }
 
 impl Vme {
@@ -40,14 +40,14 @@ impl Vme {
             memory,
             dma,
             codes,
-            configuration,
+            configurations,
         } = self;
         bus.attach(
             PhysAddr(0x0400_0000),
             memory::SIZE,
             Box::new(memory.clone()),
         );
-        let words = Box::new(configuration.clone());
+        let words = Box::new(configurations.clone());
         bus.attach(PhysAddr(0x040F_8000), configuration::SIZE, words);
         bus.attach(PhysAddr(0x040F_F000), 0x1000, Box::new(dma.clone()));
         bus.attach(PhysAddr(0x0410_0000), codes::SIZE, Box::new(codes.clone()));

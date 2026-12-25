@@ -57,6 +57,10 @@ impl Chip {
         std::array::from_fn(|index| self.word(address + index as u32).cast_signed())
     }
 
+    pub(super) fn select_other(&mut self) {
+        self.run(&[(COMMAND, 0x08)]).unwrap();
+    }
+
     pub(super) fn run_configuration(&mut self) -> Result<(), Fault> {
         self.run(&[(COMMAND, RUN)])
     }
@@ -146,6 +150,7 @@ fn a_sum_starts_again_after_the_inner_loop() {
     chip.run_configuration().unwrap();
     assert_eq!(chip.words(0x200), [410, 520, 630, 0]);
 
+    chip.select_other();
     chip.set(BACK + 16, 0x0002_0000);
     let what = "an accumulator without a start in the element";
     assert_eq!(chip.run_configuration(), unsupported(what, 0));

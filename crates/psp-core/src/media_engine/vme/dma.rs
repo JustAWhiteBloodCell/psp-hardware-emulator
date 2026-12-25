@@ -39,7 +39,8 @@ const LINE: u64 = 1 << 5;
 
 const LOAD: u32 = 0x05;
 const RUN: u32 = 0x18;
-const UNKNOWN: [u32; 2] = [0x03, 0x08];
+const COPY_CONFIGURATION: u32 = 0x03;
+const SELECT_CONFIGURATION: u32 = 0x08;
 const LOAD_AND_RUN: u32 = 0x1D;
 const FILL: u32 = 0x20;
 const CLEAR: u32 = 0x21;
@@ -96,15 +97,9 @@ impl VmeDma {
 
     /// The Media Engine calls it after the transfer.
     pub(super) fn complete(&mut self, transfer: &Transfer) {
-        match transfer {
-            Transfer::LoadAndRun(_) => {
-                let what = "did not run the configuration of command";
-                self.warnings.add(what, LOAD_AND_RUN);
-            }
-            Transfer::Nothing { command } => {
-                self.warnings.add("did nothing for command", *command);
-            }
-            Transfer::Load(_) | Transfer::Run | Transfer::Fill { .. } | Transfer::Copy(_) => {}
+        if matches!(transfer, Transfer::LoadAndRun(_)) {
+            let what = "did not run the configuration of command";
+            self.warnings.add(what, LOAD_AND_RUN);
         }
         self.is_complete = true;
     }
@@ -121,7 +116,8 @@ impl VmeDma {
             RUN => Some(Transfer::Run),
             LOAD => self.local().map(Transfer::Load),
             LOAD_AND_RUN => self.local().map(Transfer::LoadAndRun),
-            _ if UNKNOWN.contains(&command) => Some(Transfer::Nothing { command }),
+            COPY_CONFIGURATION => Some(Transfer::CopyConfiguration),
+            SELECT_CONFIGURATION => Some(Transfer::SelectConfiguration),
             FILL => self.value.and_then(|value| self.fill(value)),
             CLEAR => self.fill(0),
             COPY_TO_VME => self.copy_block(),
@@ -150,7 +146,8 @@ impl VmeDma {
             Transfer::Load(_)
             | Transfer::LoadAndRun(_)
             | Transfer::Run
-            | Transfer::Nothing { .. } => {
+            | Transfer::SelectConfiguration
+            | Transfer::CopyConfiguration => {
                 let what = "a configuration with the buffers";
                 require(self.buffers == 0, what, self.buffers)
             }
@@ -160,7 +157,10 @@ impl VmeDma {
     /// Only a copy of halves can start between two words.
     fn check_local_address(&self, command: u32) -> Result<(), Fault> {
         let has_words = self.local_address.is_none_or(|at| at.is_multiple_of(4));
-        let uses_address = !matches!(command, FILL | CLEAR | RUN) && !UNKNOWN.contains(&command);
+        let uses_address = !matches!(
+            command,
+            FILL | CLEAR | RUN | COPY_CONFIGURATION | SELECT_CONFIGURATION
+        );
         let is_known = has_words || !uses_address || command == COPY_HALVES_FROM_VME;
         let what = "the command with a local address of halves";
         require(is_known, what, command)
