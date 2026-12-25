@@ -56,7 +56,7 @@ Games also need the first four steps.
 2. Add the buttons and the analog stick. This is complete, but we did not test it with firmware.
 3. Add the Memory Stick, with an image file of the user.
 4. Keep the changes of the NAND between runs. The owner must decide how: in the image file, or in a different file.
-5. Get a dump of the boot ROM from a console, and start 6.61 with it. Games for new firmware versions need this step too.
+5. Get a [dump of the boot ROM](hardware/boot-rom-dump.md) from a console, and start 6.61 with it. Games for new firmware versions need this step too.
 6. Start PRO on 6.61 as a live CFW. It does not need a cIPL or a service battery.
 7. Start a CFW from the NAND with a cIPL.
 8. Add the service battery and the start from the Memory Stick.

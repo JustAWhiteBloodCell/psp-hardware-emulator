@@ -26,7 +26,7 @@ A software reset removes the boot ROM from the memory map. The SRAM at `0xBFD000
 
 ## Open questions
 
-- Can the console of the owner dump its boot ROM? Which tool can do this?
+- Can the console of the owner dump its boot ROM? [Dump of the boot ROM](boot-rom-dump.md) compares the methods.
 - Is our 1.00 updater the same firmware that consoles had from the factory? Its title is `APP00(balloon)` and its disc ID is `ABCD-00000`, so it does not look like a public release. A NAND dump from a console with 1.00 can answer this.
 - Which KIRK keys and formats does each updater version use?
 
