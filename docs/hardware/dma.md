@@ -99,6 +99,13 @@ The module is `crates/psp-core/src/dma_idle.rs`. When the system stops, the driv
 - The configuration accepts only 0, and it reads as 0. A start is a fault.
 - The other registers of these channels are faults.
 
+When a game starts, 1.50 uses channel 2 for the first time. We saw these facts in a run, and in the code of `dmacplus.prx` 1.50. They are `inferred`:
+
+- The destination is `0x0004A000`, and bit 25 of the control value is 1. Thus this bit probably selects the bus of the Media Engine, and the destination is its local RAM.
+- One function puts a size of less than 4,096 directly into the bits 0 to 11, but the units are 16 bytes. Thus the channel probably counts bytes and not units.
+- The source was not aligned to 16 bytes.
+- The transfer is a list, and only bit 27 or no bit of 26 and 27 is 1. We do not know what this means here.
+
 ## Open questions
 
 - **How long is a copy?** Copy 64 KiB on a console and measure the time to the interrupt.
