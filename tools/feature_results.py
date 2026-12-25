@@ -23,8 +23,8 @@ class Outcome:
 FAILURES = {Kind.FAIL, Kind.NO_RESULT, Kind.NOT_STARTED}
 START = re.compile(r"start (\S+) (\S+) ([0-9a-f]{8})")
 CHECKS = re.compile(r"checks ([1-9][0-9]*)")
-LINE = re.compile(r"(ok|fail|measure) (\S.*)")
-ENDS = ("PASS", "FAIL")
+LINE = re.compile(r"(ok|fail|measure|refused) (\S.*)")
+ENDS = ("PASS", "FAIL", "REFUSED")
 
 
 def read(text, feature, way):
@@ -51,6 +51,11 @@ def judge(lines, last):
     failures = [check[2] for check in checks if check[1] == "fail"]
     if failures:
         return Kind.FAIL, failures[0]
+    refusals = [check[2] for check in checks if check[1] == "refused"]
+    if len(refusals) != (last == "REFUSED"):
+        return Kind.NO_RESULT, "the refusal is not complete"
+    if refusals:
+        return Kind.REFUSED, refusals[0]
     done = sum(check[1] == "ok" for check in checks)
     if done != int(number[1]):
         return Kind.NO_RESULT, f"the file has {done} of {number[1]} checks"

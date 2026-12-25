@@ -5,7 +5,7 @@
 #include <pspkernel.h>
 #include "cells.h"
 
-enum { LINE_SIZE = 128, PATH_SIZE = 64, STACK = 0x4000, PRIORITY = 0x20, MODE = 0777 };
+enum { LINE_SIZE = 128, PATH_SIZE = REPORT_PATH_SIZE, STACK = 0x4000, PRIORITY = 0x20, MODE = 0777 };
 
 #ifdef DELIBERATE_ERROR
 enum { WRONG_BITS = 1 };
@@ -23,7 +23,7 @@ static struct {
 	void (*examine)(void);
 	const char *way;
 	char file[PATH_SIZE];
-	int checks, done, failures;
+	int checks, done, failures, is_refused, is_on_stick;
 } report;
 
 static void add(struct line *line, const char *text)
@@ -106,6 +106,12 @@ void measure(const char *name, u32 value)
 	write_result("measure ", name, value);
 }
 
+void refused(const char *name, u32 error)
+{
+	report.is_refused = 1;
+	write_result("refused ", name, error);
+}
+
 static int exists(const char *path)
 {
 	int file = sceIoOpen(path, PSP_O_RDONLY, 0);
@@ -116,27 +122,35 @@ static int exists(const char *path)
 	return 1;
 }
 
-static void make_path(char *path, const char *folder, const char *middle, const char *end)
+static void join(char *path, const char *const *parts)
 {
 	struct line line = {0};
 
-	add(&line, folder);
-	add(&line, report.name);
-	add(&line, middle);
-	add(&line, end);
+	while (*parts)
+		add(&line, *parts++);
 	for (int i = 0; i <= line.size && i < PATH_SIZE; i++)
 		path[i] = line.text[i];
 	path[PATH_SIZE - 1] = 0;
 }
 
+void report_data_path(char *path, const char *file)
+{
+	const char *const disc[] = {"disc0:/PSP_GAME/USRDIR/", file, 0};
+	const char *const stick[] = {"ms0:/PSP/GAME/", report.name, "/", file, 0};
+
+	join(path, report.is_on_stick ? stick : disc);
+}
+
 /* A program from an ISO on the stick also has a path of the disc drive. */
 static const char *find_way(SceSize size, const char *path)
 {
+	const char *const parts[] = {"ms0:/ISO/", report.name, ".ISO", 0};
 	char iso[PATH_SIZE];
 
-	if (size < 4 || path[0] != 'd')
+	report.is_on_stick = size < 4 || path[0] != 'd';
+	if (report.is_on_stick)
 		return "stick";
-	make_path(iso, "ms0:/ISO/", ".ISO", "");
+	join(iso, parts);
 	return exists(iso) ? "iso" : "disc";
 }
 
@@ -161,9 +175,14 @@ static void write_end(void)
 	struct line line = {0};
 	int is_pass = report.failures == 0 && report.done == report.checks;
 
-	add(&line, is_pass ? "PASS" : "FAIL");
+	if (report.is_refused && report.failures == 0) {
+		add(&line, "REFUSED");
+		draw_border(CELL_REFUSED);
+	} else {
+		add(&line, is_pass ? "PASS" : "FAIL");
+		draw_border(is_pass ? CELL_CORRECT : CELL_WRONG);
+	}
 	write_line(&line, PSP_O_APPEND);
-	draw_border(is_pass ? CELL_CORRECT : CELL_WRONG);
 }
 
 static int leave(int first, int second, void *common)
@@ -176,7 +195,7 @@ static int leave(int first, int second, void *common)
 static int run(SceSize size, void *path)
 {
 	report.way = find_way(size, path);
-	make_path(report.file, "ms0:/SUITE/", "-", report.way);
+	join(report.file, (const char *const[]){"ms0:/SUITE/", report.name, "-", report.way, ".TXT", 0});
 	sceIoMkdir("ms0:/SUITE", MODE);
 	write_start();
 	show_cells(report.checks);

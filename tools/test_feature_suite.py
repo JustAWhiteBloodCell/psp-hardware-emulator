@@ -35,6 +35,14 @@ class ReadTest(unittest.TestCase):
     def test_a_last_line_fail_is_a_failure_also_with_no_wrong_check(self):
         self.assertEqual(read(GOOD.replace("PASS", "FAIL")).kind, Kind.FAIL)
 
+    def test_a_refusal_of_the_firmware_has_its_own_result(self):
+        text = "start threads disc 01050001\nchecks 2\nmeasure a 1\nrefused load 80020148\nREFUSED\n"
+        self.assertEqual(read(text), Outcome(Kind.REFUSED, "load 80020148", "01050001"))
+        for wrong in [text.replace("refused load 80020148\n", ""), text.replace("REFUSED", "PASS"),
+                      text.replace("measure a 1", "refused load 1")]:
+            self.assertEqual(read(wrong).kind, Kind.NO_RESULT, wrong)
+        self.assertEqual(read(text.replace("measure a 1", "fail a")).kind, Kind.FAIL)
+
     def test_a_program_that_stopped_gives_its_last_line(self):
         outcome = read(GOOD.removesuffix("ok two\nPASS\n"))
         self.assertEqual(outcome.kind, Kind.NO_RESULT)

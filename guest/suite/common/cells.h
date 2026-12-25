@@ -6,6 +6,7 @@
 
 #define CELL_CORRECT 0xFF00C000u
 #define CELL_WRONG 0xFF0000E0u
+#define CELL_REFUSED 0xFF00C0E0u
 
 void show_cells(int count);
 void draw_cell(int number, u32 color);

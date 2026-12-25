@@ -2,7 +2,7 @@
 
 The feature suite tells a person which features operate on a firmware image. The person can be the developer of a custom firmware (CFW) who wants to know if games will load.
 
-**This page is a design.** Only the option [`--results`](#file-on-the-stick) and the program `threads` exist now. The label `guess` shows which parts need a trial first.
+**This page is a design.** Only the options [`--results` and `--stick`](#file-on-the-stick) and the programs `module` and `threads` exist now. The label `guess` shows which parts need a trial first.
 
 The suite has small programs of our own. Each program examines one feature and writes its result. The same programs run in the emulator and on a console.
 
@@ -81,10 +81,17 @@ FAIL
 - Each check has one line with its name. The last line is `PASS` or `FAIL`.
 - `measure` shows a value that has no evidence yet. It has no effect on the result. See [Expected results](#expected-results).
 - `iso` is a start from an ISO on the stick. The program sees the same disc in the two ways, so it looks for `ms0:/ISO/NAME.ISO`. The ISO must thus have the name of the program.
+- `refused` has the name of a function and the error with which the firmware refuses our program. The last line is then `REFUSED`, if no check failed before.
 - The program opens, writes and closes the file for each line. Thus the lines before a stop stay on the stick.
 - The program replaces an old file at its start. An old result can thus not look like a new one.
 
-The script reads the file from the stick image and its [changes](formats/stick-image.md). A person with a console copies the folder `SUITE` to the computer. This command then shows the same table. It needs no emulator:
+The suite reads the files from the stick image and its [changes](formats/stick-image.md#changes). This command does the same after a run that a person started:
+
+```bash
+python3 -I tools/feature_suite.py --stick stick.img stick.changes
+```
+
+A person with a console copies the folder `SUITE` to the computer. This command then shows the same table. It needs no emulator:
 
 ```bash
 python3 -I tools/feature_suite.py --results FOLDER
@@ -94,7 +101,7 @@ The tool refuses a folder with files of two firmware versions, or with a file th
 
 ### Picture
 
-The second way is the screen, for a firmware that cannot write to the stick. At its end, the program draws one cell for each check: green for `ok`, red for `fail` and gray for a check that did not run. The border is green for `PASS` and red for `FAIL`.
+The second way is the screen, for a firmware that cannot write to the stick. At its end, the program draws one cell for each check: green for `ok`, red for `fail` and gray for a check that did not run. The border is green for `PASS`, red for `FAIL` and yellow for `REFUSED`.
 
 The script reads the cells from a picture of the emulator. A person can see them on a console. The picture has no values, so the file stays the primary result.
 
@@ -152,7 +159,7 @@ The table has this column from the start. It shows `NOT RUN` until a CFW gets to
 
 ### Refusal
 
-We do not go around the check of a firmware. The suite tells `REFUSED` only if these three facts are true:
+We do not go around the check of a firmware. A program that started can tell a refusal itself, with the error of the function. If the firmware refuses the program, the suite tells `REFUSED` only if these three facts are true:
 
 1. The firmware read the complete program from the disc or the stick.
 2. The program wrote no start line and drew no picture.
@@ -176,7 +183,7 @@ The sequence is the sequence of the work. The first group has what the first gam
 
 | Name | What it examines | Program | Notes |
 |---|---|---|---|
-| `module` | Load, relocation, start with arguments, exports, stop and unload of a second module | To write | The second module is our own file. That 1.50 accepts it from the disc and the stick is a `guess` |
+| `module` | Load, relocation, start with arguments, stop and unload of a second module | `guest/suite/module` | See [Modules](#modules) |
 | `threads` | Priorities, sleep and wake-up, semaphores, event flags, message pipes, callbacks and alarms | `guest/suite/threads` | See [Threads](#threads). Lightweight mutexes are not in 1.50, so they need a firmware check first |
 | `memory` | Size and start of the user partition, blocks from the two ends, alignment, fixed and variable pools | To write | |
 | `files-stick` | Create, read, write, seek, rename, delete, folders and free space, also asynchronous | To write | |
@@ -208,6 +215,28 @@ The sequence is the sequence of the work. The first group has what the first gam
 | Network and USB | The emulator does not have them |
 | The instructions of the CPU and the FPU | Tier 1 examines them. A program of the suite cannot run if they are wrong |
 | MP3, JPEG and other later libraries | 1.50 does not have all of them. We add them when a game needs them |
+
+### Modules
+
+`PART.PRX` is a second module of our own, in the folder of the program or in `PSP_GAME/USRDIR` of the disc. The loader selects its address, so the loader must correct its code and data. The program has 16 checks:
+
+- The start gets its argument, and the stop function runs.
+- A direct call, a table of functions and a pointer to data are correct after the relocation.
+- The data without a value is zero, also after a second load.
+- The load of an absent file gives an error.
+
+The meaning of the results is `documented` in [PSPSDK](https://github.com/pspdev/pspsdk/blob/c3da4314d783ac26323e5cdaf8163ac369c2089d/src/user/pspmodulemgr.h). The exact error codes and the address are only a `measure`.
+
+These are the results on 1.50. They are `inferred` from the runs in the emulator:
+
+| Way | Result |
+|---|---|
+| Disc | `PASS`, all 16 checks |
+| Stick | `REFUSED`, with the error 80020148 |
+
+`sceKernelLoadModule` gives 80020146 for a file on the stick. The name of this error in PSPSDK is `PROHIBIT_LOADMODULE_DEVICE`. The program then uses `sceKernelLoadModuleMs`, the function for the stick, which refuses our module without a signature. Thus official 1.50 starts our program from the stick, but the program cannot load a second module from there.
+
+It does not examine a module that imports the functions of a different one.
 
 ### Threads
 
