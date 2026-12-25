@@ -160,23 +160,11 @@ We do not go around the check of a firmware. The suite tells `REFUSED` only if t
 
 If only one of them is not true, the result is `NOT STARTED`. The emulator must tell the first fact, so it needs a new output: the ranges of sectors that the guest read from the disc and from the stick. This output is general, and the suite is only one of its users. The suite keeps the last picture, because the code of the error is only on the screen.
 
-### Question for the owner: signed programs
+### Signed programs
 
-Official firmware from 2.00 refuses our programs. Thus the suite can examine only 1.50 and custom firmware. **Do we want signed programs for the official versions?**
+The suite runs on 1.50 and on custom firmware. The owner decided this. For official firmware from 2.00, the result stays `REFUSED`, and this is correct. For these versions we have the firmware suite, and a real game of the user.
 
-These are the facts that we have:
-
-- 2.50 gives 80020148 for our ELF file, which has no header and no signature. See [Firmware 2.50](guest-programs.md#firmware-250-refuses-the-programs).
-- A module of Sony has a [header with signatures and encrypted keys](formats/psp-module.md). To make a valid one, a person needs secrets that this repo does not have and must not contain.
-- The folder of the toolchain contains a program with the name `PrxEncrypter`. We did not run it and did not read its source.
-- We did not look for keys or methods.
-
-| Answer | Effect |
-|---|---|
-| No (our recommendation) | Official versions from 2.00 show `REFUSED`. For them we have the firmware suite, and a real game of the user |
-| Yes | A new task starts with its own rules: where the keys come from, and that they never go into git |
-
-The design is the same for the two answers. The work on the programs can start before the owner decides.
+Signed programs are a possible later step, and we do not know if they are possible. A module of Sony has a [header with signatures and encrypted keys](formats/psp-module.md). A valid one needs secrets that this repo does not have and must not contain. Do not look for keys or methods, and do not run the programs of the toolchain that make such files, without a new decision of the owner.
 
 ## Features
 
