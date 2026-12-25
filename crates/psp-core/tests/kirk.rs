@@ -553,6 +553,8 @@ fn key_errors_give_the_line_and_not_the_text() {
 
 #[test]
 fn keys_for_other_tools_are_permitted() {
-    let text = format!("{KEYS}module-0b000000-4e = 00\n");
-    assert!(Keys::parse(&text).is_ok());
+    for name in ["module-0b000000-4e", "psar-names-661"] {
+        let text = format!("{KEYS}{name} = 00\n");
+        assert!(Keys::parse(&text).is_ok(), "{name}");
+    }
 }

@@ -111,6 +111,13 @@ class KeysTest(unittest.TestCase):
     def test_accepts_the_key_of_a_console(self):
         self.assertEqual(tool.read_keys("kirk18 = " + "5a" * 16), {"kirk18": b"Z" * 16})
 
+    def test_accepts_the_key_of_the_name_lists(self):
+        self.assertEqual(tool.read_keys("psar-names-661 = " + "5a" * 16),
+                         {"psar-names-661": b"Z" * 16})
+        for line in ("psar-names-661 = " + "5a" * 8, "psar-names = " + "5a" * 16):
+            with self.subTest(line), self.assertRaises(tool.ModuleError):
+                tool.read_keys(line)
+
     def test_error_gives_the_line_but_not_the_key(self):
         for line in ("kirk1 = c0ffeeXY", "kirk1 = c0ffee", "c0ffee", "other = c0ffee"):
             with self.subTest(line), self.assertRaisesRegex(tool.ModuleError, "line 2") as caught:

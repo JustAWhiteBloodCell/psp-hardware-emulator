@@ -103,7 +103,7 @@ impl Keys {
 }
 
 fn is_for_other_tools(name: &str) -> bool {
-    name.starts_with("module-")
+    name.starts_with("module-") || name.starts_with("psar-names-")
 }
 
 fn parse_slot(name: &str) -> Option<u8> {
