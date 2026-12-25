@@ -585,7 +585,6 @@ fn a_removal_during_a_transfer_gives_a_warning() {
     assert_eq!(drive.read(ERROR), Ok(0x20));
 }
 
-/// The controller then has no data for its command, and this is a fault.
 #[test]
 fn the_two_packets_for_the_disc_check_give_the_same_data() {
     for packet in [DISC_CHECK, NEWER_DISC_CHECK] {
@@ -597,6 +596,7 @@ fn the_two_packets_for_the_disc_check_give_the_same_data() {
     }
 }
 
+/// The controller then has no data for its command, and this is a fault.
 #[test]
 fn a_removal_ends_the_disc_check_without_data() {
     let mut drive = Drive::with_disc(1);

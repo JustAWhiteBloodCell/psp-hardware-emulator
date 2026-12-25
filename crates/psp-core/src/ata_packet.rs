@@ -163,7 +163,6 @@ pub fn power(is_asleep: bool) -> Vec<u8> {
     vec![0, after_length, POWER_CLASS, classes, event, state, 0, 0]
 }
 
-/// The first two bytes are the number of the bytes after them.
 const fn mode_sense(page: u8, size: usize) -> Packet {
     [0x5A, 8, page, 0, 0, 0, 0, 0, size as u8, 0, 0, 0]
 }
