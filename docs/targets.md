@@ -44,9 +44,15 @@ These versions are not targets, and the firmware suite does not start them. No v
 | Settings | We changed the language to German. The next run had the language and asked no questions |
 | Sleep and power-off | A short press starts the sleep, and the next press wakes the console. A press of 2.5 seconds switches it off, and the next press starts it again |
 | Our own program | The firmware [refuses it](guest-programs.md#firmware-250-refuses-the-programs) |
+| Stick with FAT32 | After a format of a stick with 4 GB, the next run shows 4093 MB of free space and no titles |
+| "Delete" | The menu deletes a title of the stick. The next run does not show it |
+| Sleep with a stick | After the wake-up, the menu shows the free space and the titles again |
+| Data of a game | A real game saves its data on the stick. The next run finds the data and loads it. For this, the firmware uses KIRK command 5 with the [key of the emulated console](hardware/kirk.md#key-of-the-console) |
+| `Save` and `Load` in a game | With 11 pairs in two runs, all pictures and the changes to the stick are equal to those of the runs without them. Four saves were during a command of the disc drive, and one during a write to the stick |
 
-- The stick had FAT16 and 128 MB. We did not try FAT32, "Delete", a sleep with a stick, or music, pictures and videos on the stick.
-- The build was `2c7b3a3` with the change for the write without a count.
+- The first five tests used `2c7b3a3` with the change for the write without a count. The other tests used `54b4b67`.
+- The runs with the game had the option `--video-never-ready`. The usual stick had FAT16 and 128 MB.
+- We did not try music, pictures and videos on the stick, saved data from a real console, a sleep in the game, or a load of a game state in a later run.
 
 ## Boot ROM
 
