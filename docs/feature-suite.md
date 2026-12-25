@@ -2,7 +2,7 @@
 
 The feature suite tells a person which features operate on a firmware image. The person can be the developer of a custom firmware (CFW) who wants to know if games will load.
 
-**A part of this page is a design.** The [command](#command) and the programs `module`, `threads`, `sound`, `memory`, `files-stick`, `files-disc` and `graphics` exist now. The other programs do not. The label `guess` shows which parts need a trial first.
+**A part of this page is a design.** The [command](#command) and the programs `module`, `threads`, `save-data`, `sound`, `memory`, `files-stick`, `files-disc` and `graphics` exist now. The other programs do not. The label `guess` shows which parts need a trial first.
 
 The suite has small programs of our own. Each program examines one feature and writes its result. The same programs run in the emulator and on a console.
 
@@ -200,7 +200,7 @@ The sequence is the sequence of the work. The first group has what the first gam
 | `display` | Vertical blank, pixel formats, change of the buffer, and the frame time | To write | `colors` shows a picture, but it examines nothing |
 | `buttons` | Each button and the analog stick | To write | `colors` shows the buttons. The suite presses all buttons again and again, and the program waits for each one. `--move-stick` moves the analog stick |
 | `sound` | Output 0 with its channels and volumes, and output 1 with other sample rates | `guest/suite/sound` | See [Sound](#sound). `tones` plays, but examines nothing. Emulator: write the words of the output to a file |
-| `save-data` | Save, load, list and delete with the functions of the firmware, with and without encryption | To write | It uses the modes with no dialog. Only the emulated console has invented keys |
+| `save-data` | Save and load with the functions of the firmware, two saves, damaged data and the necessary space | `guest/suite/save-data` | See [Save data](#save-data) |
 | `video` | A video with sound from the disc | To write, later | It needs a video of our own, and thus an encoder. An installation needs the permission of the owner |
 | `atrac` | ATRAC3plus from memory and as a stream | None | We know no free encoder that makes such a file. A file of a game or of Sony is not permitted. The animation of the firmware and a game of the user use this decoder |
 
@@ -295,6 +295,36 @@ On 1.50, all 31 checks passed from the disc and from the stick. The error of eac
 The program found two errors of the emulator for output 1. See the [rate](hardware/audio.md#output-1) and the [end of the data](hardware/audio.md#end-of-the-data).
 
 It does not examine the sound itself: a person must listen, or the emulator must write the words to a file. It also does not examine the input, `sceAudioOutput2` and a rate of 48,000 Hz for output 0. 1.50 does not have the functions of `sceAudioOutput2`.
+
+### Save data
+
+The program has 26 checks. It uses the modes of the save-data function that have no dialog, with invented data and the invented game number `SUIT00001`. The modes are `documented` in [psputility_savedata.h](https://github.com/pspdev/pspsdk/blob/c3da4314d783ac26323e5cdaf8163ac369c2089d/src/utility/psputility_savedata.h) of PSPSDK. The errors are `documented` in [utility_savedata.h](https://github.com/uofw/uofw/blob/f7b0623168842f02cddbdbf9437ac0c2380c51c8/include/utility/utility_savedata.h) and [utility_common.h](https://github.com/uofw/uofw/blob/f7b0623168842f02cddbdbf9437ac0c2380c51c8/include/utility/utility_common.h) of uOFW.
+
+1.50 accepts these modes from our unsigned program:
+
+| Mode | Function | Result on 1.50 |
+|---|---|---|
+| 0 | Load | Operates |
+| 1 | Save | Operates. The file does not show the data, so the firmware encrypts it |
+| 8 | Give the free space and the size of a save | Operates |
+| 9 | Delete | It starts, but it does not end in 3 seconds |
+| 11 | Give a list of the saves | It starts, but it does not end in 1.5 seconds |
+
+This table is `inferred` from our runs in the emulator. PSPSDK shows the data for mode 11 only for 2.00 and later. The modes 9 and 11 possibly show a dialog on 1.50, which is a `guess`. To examine it, start mode 9 and look at the picture. The program does not use them, and it removes its files with the functions for files. **A list, a delete and a save without encryption thus have no check.** The header has a key for the encryption only for 2.00 and later.
+
+A new mode can start only when the status is 0 again. Before this, the start gives the error `80110001`.
+
+On 1.50, all 26 checks passed from the disc and from the stick. With the deliberate error, the first check failed and the last line was `FAIL`. `inferred` from three runs in the emulator. We did not run the program on a console or with a different firmware. These are the values that the program only measures:
+
+| Value | Result on 1.50 |
+|---|---|
+| Size of the file for 1,000 bytes of data | 1,016 bytes |
+| Size of a cluster | `4000` bytes |
+| Clusters that a save uses and needs | 3 |
+
+It does not examine the modes with a dialog, the pictures and the sound of a save, a full stick and a stick that a person removes.
+
+The firmware encrypts a save with [KIRK command 5](hardware/kirk.md), which uses a key of the console. `inferred` from the KIRK commands of these runs. The emulated console has an invented key. Thus it probably cannot read a save of a real console, and a real console cannot read its saves. This is a `guess`.
 
 ### Files on the stick
 
