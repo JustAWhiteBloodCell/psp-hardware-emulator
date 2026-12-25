@@ -10,9 +10,33 @@ START ends the program. HOME also ends it, through the menu of the firmware.
 
 The program draws with the CPU. It does not use the graphics engine or sound.
 
+## Invented tones
+
+`guest/tones` plays two square waves. The first sample of each pair has 689 Hz, and the second one has 1378 Hz. Each part is approximately one second:
+
+| Part | Left volume | Right volume |
+|---|---|---|
+| 1 | `0x8000` | 0 |
+| 2 | 0 | `0x8000` |
+| 3 | `0x8000` | `0x4000` |
+
+Each half of the screen shows the volume of its side in green. Then the program starts again with part 1. To end it, hold START until the part is complete.
+
+We started it on 1.50 and recorded the words at [output 0](hardware/audio.md#sound-for-the-host) with a temporary copy of the emulator. No automatic test does this comparison, because the emulator cannot write the words to a file. All samples of the two waves are 8,000 or -8,000. `inferred` from the run
+
+| Part | Bits 0 to 15 of the words | Bits 16 to 31 |
+|---|---|---|
+| 1 | 689 Hz, level 8,000 | 0 |
+| 2 | 0 | 1378 Hz, level 8,000 |
+| 3 | 689 Hz, level 8,000 | 1378 Hz, level 4,000 |
+
+Thus the left channel is in the low half, and the volume `0x8000` does not change a sample.
+
 ## Build
 
 The build needs the [toolchain of pspdev](https://github.com/pspdev/pspdev) in `~/pspdev`. Set `PSPDEV` if it is in a different folder.
+
+This makes one of the programs. Use `tones` for the other one.
 
 ```bash
 make -C guest/colors stick
@@ -22,11 +46,11 @@ make -C guest/colors stick
 python3 -I tools/stick_image.py guest/colors/build/stick firmware/sticks/colors.img
 ```
 
-`guest/test.sh` builds the program and examines its form. `tools/check.sh` runs this script. The script tells "SKIPPED" if the toolchain is absent.
+`guest/test.sh` builds all programs and examines their form. `tools/check.sh` runs this script. The script tells "SKIPPED" if the toolchain is absent.
 
 ## Form for 1.50
 
-A program with no signature needs two folders in `PSP/GAME`:
+A program with no signature needs two folders in `PSP/GAME`. This is the example of `colors`, and `guest/program.mk` makes the same form for each program:
 
 | File | Contents |
 |---|---|

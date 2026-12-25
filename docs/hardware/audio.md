@@ -99,7 +99,7 @@ The module is `crates/psp-core/src/audio.rs`. Output 0 uses its samples at the c
 
 `Machine::take_sound` gives the words that a program or the DMA wrote to the queue of output 0 since the last call. This is maximally 24 words before the output uses them, thus less than 1 ms.
 
-- Bits 0 to 15 of a word are the left channel, and bits 16 to 31 are the right one. `inferred` from the function `audioMixerThread` in [2]: it uses the left volume for the low half of a word, and sends the words with no more change.
+- Bits 0 to 15 of a word are the left channel, and bits 16 to 31 are the right one. `inferred` from the function `audioMixerThread` in [2]: it uses the left volume for the low half of a word, and sends the words with no more change. Our [program with two tones](../guest-programs.md#invented-tones) gives the same result on 1.50.
 - The list is not hardware. It is not in a saved state, and it does not change the run.
 - The list holds 8,192 words. If nobody takes them, the machine loses the subsequent words.
 - The volume and the mute of the [audio codec](i2c.md#audio-codec) have no effect.
