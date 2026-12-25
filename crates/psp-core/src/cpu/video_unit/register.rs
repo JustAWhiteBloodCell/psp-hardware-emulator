@@ -1,4 +1,4 @@
-//! The numbers of the registers. See docs/hardware/video-decoder.md#register-groups
+//! The numbers of the registers. See docs/hardware/video-decoder.md#groups
 
 pub const RESET: u32 = 0;
 /// The last macroblock that is complete.

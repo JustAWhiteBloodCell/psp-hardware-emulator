@@ -134,7 +134,7 @@ See [Menu bar](menu-bar.md#save-and-load).
 
 ## What does not operate now
 
-- **Videos.** A video plays, also before the first level of a game. We tried the videos of one game only. A video that the emulator does not support stops it with a message.
+- **Videos.** A video plays, also before the first level of a game. We tried the videos of one game only, and nobody compared them with a console. A video that the emulator does not support stops it with a message.
 - **The first level.** It starts, but it is slow and needs much memory. With a software renderer, a computer drew approximately one frame in a second.
 - **Network.** There is no WLAN and no USB. Do not start a game with more than one player.
 - **Speed.** The emulator can be slower than a console, and the sound then has gaps. With a software renderer and a busy computer, the first 2450 frames of a game took 116 seconds, and a console needs 41. We did not test a real GPU.
