@@ -3,6 +3,7 @@
 use crate::ppm;
 use psp_core::screen::{HEIGHT, WIDTH};
 use std::{
+    collections::BTreeSet,
     error::Error,
     fmt,
     fs::{self, File},
@@ -18,6 +19,8 @@ pub struct Series {
     folder: PathBuf,
     interval: NonZeroU64,
     frames: u64,
+    /// The files that this run wrote.
+    files: BTreeSet<PathBuf>,
     saved: u64,
     /// How many times there was no picture to save.
     missing: u64,
@@ -29,6 +32,7 @@ impl Series {
             folder,
             interval,
             frames: 0,
+            files: BTreeSet::new(),
             saved: 0,
             missing: 0,
         }
@@ -39,6 +43,11 @@ impl Series {
     pub fn after(mut self, frames: u64) -> Self {
         self.frames = frames;
         self
+    }
+
+    /// Continues after this number of frames. New pictures replace the ones of this run.
+    pub fn go_to(&mut self, frames: u64) {
+        self.frames = frames;
     }
 
     /// Gets the picture only if this frame is the last one of an interval.
@@ -54,14 +63,20 @@ impl Series {
         let file = self.folder.join(format!("frame-{:08}.ppm", self.frames));
         self.save(&file, &rgb)
             .map_err(|error| format!("{}: {error}", file.display()))?;
+        self.files.insert(file);
         self.saved += 1;
         Ok(())
     }
 
-    /// A file that exists is an error, because it can be from a different run.
+    /// A file that a different run wrote is an error.
     fn save(&self, file: &Path, rgb: &[u8]) -> std::io::Result<()> {
         fs::create_dir_all(&self.folder)?;
-        File::create_new(file)?.write_all(&ppm::encode(rgb, WIDTH, HEIGHT))
+        let mut output = if self.files.contains(file) {
+            File::create(file)?
+        } else {
+            File::create_new(file)?
+        };
+        output.write_all(&ppm::encode(rgb, WIDTH, HEIGHT))
     }
 }
 

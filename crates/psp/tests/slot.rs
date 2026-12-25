@@ -89,3 +89,29 @@ fn a_slot_without_an_image_stays_empty() {
     assert_eq!(slot.place(), None);
     assert!(!has_stick(&mut machine));
 }
+
+/// The new machine has no stick. The option keeps the stick outside in the frames 3 to 5.
+#[test]
+fn a_load_puts_the_stick_in_its_place_at_the_save() {
+    for (frame, place, expected) in [
+        (1, Place::Inside, "II---II"),
+        (1, Place::Outside, "-----II"),
+        (3, Place::Inside, "---II"),
+        (4, Place::Inside, "III"),
+        (4, Place::Outside, "--I"),
+    ] {
+        let mut slot = slot("slot-load");
+        slot.start_frame(&mut machine(), 1);
+        let mut machine = machine();
+        slot.fill(&mut machine, place);
+        slot.go_to(place, frame - 1);
+        assert_eq!(slot.place(), Some(place));
+        let places: String = (frame..frame + expected.len() as u64)
+            .map(|frame| {
+                slot.start_frame(&mut machine, frame);
+                if has_stick(&mut machine) { 'I' } else { '-' }
+            })
+            .collect();
+        assert_eq!(places, expected, "{frame} {place:?}");
+    }
+}

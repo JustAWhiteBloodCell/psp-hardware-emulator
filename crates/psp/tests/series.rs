@@ -97,6 +97,30 @@ fn it_does_not_overwrite_a_file() {
     assert!(file == ppm::encode(&gray(1), WIDTH, HEIGHT));
 }
 
+/// A load of a state can go back to an earlier frame.
+#[test]
+fn it_replaces_only_its_own_files_after_a_load() {
+    let folder = Folder::new("load");
+    let mut series = folder.series(1);
+    for value in 1..=3 {
+        series.end_frame(|| Ok(Some(gray(value)))).unwrap();
+    }
+    series.go_to(1);
+    series.end_frame(|| Ok(Some(gray(9)))).unwrap();
+    let file = |frame| fs::read(folder.0.join(format!("frame-{frame:08}.ppm"))).unwrap();
+    assert!(file(2) == ppm::encode(&gray(9), WIDTH, HEIGHT));
+    assert!(file(3) == ppm::encode(&gray(3), WIDTH, HEIGHT));
+    assert_eq!(
+        series.to_string(),
+        "frames: 2, pictures saved: 4, pictures missing because the scanout was off: 0"
+    );
+
+    fs::write(folder.0.join("frame-00000008.ppm"), "a different run").unwrap();
+    series.go_to(7);
+    let error = series.end_frame(|| Ok(Some(gray(1)))).unwrap_err();
+    assert!(error.to_string().contains("frame-00000008.ppm"), "{error}");
+}
+
 /// The boot ROM has an instruction that is not correct at step 25.
 #[test]
 fn a_fault_of_the_machine_keeps_the_pictures() {

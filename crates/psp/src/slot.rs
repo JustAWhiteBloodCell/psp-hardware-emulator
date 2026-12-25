@@ -86,14 +86,31 @@ impl<M: Medium> Slot<M> {
     /// The option moves the medium only if the frame before had a different place in the option.
     /// Thus the last change wins.
     pub fn start_frame(&mut self, machine: &mut Machine, frame: u64) {
-        let place = if self.removals.contain(frame) {
-            Place::Outside
-        } else {
-            Place::Inside
-        };
+        let place = self.place_of_option_in(frame);
         if place != self.place_of_option {
             self.place_of_option = place;
             self.put(machine, place);
+        }
+    }
+
+    /// Prepares a new machine for the load of a state. The slot continues with the old one.
+    pub fn fill(&self, machine: &mut Machine, place: Place) {
+        if let (Some(image), Place::Inside) = (&self.image, place) {
+            image.insert(machine);
+        }
+    }
+
+    /// Continues with a machine from `fill`, which did this frame before the save.
+    pub fn go_to(&mut self, place: Place, last_frame: u64) {
+        self.place = place;
+        self.place_of_option = self.place_of_option_in(last_frame);
+    }
+
+    fn place_of_option_in(&self, frame: u64) -> Place {
+        if self.removals.contain(frame) {
+            Place::Outside
+        } else {
+            Place::Inside
         }
     }
 
