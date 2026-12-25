@@ -22,6 +22,7 @@ Only the owner merges.
 | Documents and comments | Omit step 3 |
 | CPU or device behavior | The reviewer opens the source and compares it with the change |
 | Boot ROM, KIRK, CPU exceptions or memory map | The same, and the owner also reads the change |
+| A change that completes a feature | The author runs its program of the [feature suite](feature-suite.md#when-a-feature-is-complete) and gives the result |
 | Code that the firmware suite uses | The author runs the suite and gives the result, or writes that it did not run |
 
 ## What to examine, in this sequence

@@ -322,7 +322,7 @@ We do not copy programs, data or expected results of pspautotests, because it ha
 
 ## When a feature is complete
 
-This is the text for [testing.md](testing.md) and [review.md](review.md). We add it when the first three programs operate.
+[testing.md](testing.md#complete-features) and [review.md](review.md) refer to this rule.
 
 - A feature is complete only if a program of the suite examines it, in each way that its line permits.
 - If no program is possible, the table of features gives the reason.

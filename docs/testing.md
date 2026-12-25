@@ -41,6 +41,10 @@ Keep regression tests permanently. If new evidence shows that a test is wrong, c
 
 Tiers 0, 1 and 2 must pass on a new clone. The computer must have Rust, the SDL3 development files and the software Vulkan driver of Mesa. The tests of `crates/gpu` and of the renderer use this driver without a display, so each computer uses the same type of GPU. See [README.md](../README.md#build). Tier 2 and tier 4 are only a design now.
 
+## Complete features
+
+A feature is complete only if a program of the [feature suite](feature-suite.md#when-a-feature-is-complete) examines it and passes on 1.50. If no program is possible, the table of features on that page gives the reason. The suite does not run on each change.
+
 ## Calculations on the GPU
 
 This rule is for the transformation and the light, which only the shaders calculate. See [design.md](design.md#decisions).
