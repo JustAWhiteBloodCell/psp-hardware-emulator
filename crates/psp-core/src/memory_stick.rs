@@ -1,8 +1,10 @@
 //! The Memory Stick controller. See docs/hardware/memory-stick.md.
 
 mod interface;
+mod link;
 mod packet;
 mod stick;
+mod transfer;
 
 pub use stick::Stick;
 
@@ -10,7 +12,10 @@ use crate::{
     device::{Device, Narrow},
     fault::Fault,
     memory::Memory,
-    memory_stick::interface::Interface,
+    memory_stick::{
+        interface::Interface,
+        link::{Link, Mode},
+    },
     saved_state::{Section, SectionId, StateError, StateFile, Value},
 };
 
@@ -26,9 +31,6 @@ const FIFO: u32 = 0x34;
 const STATUS: u32 = 0x38;
 const CONTROL: u32 = 0x3C;
 const DMA_REQUEST: u32 = 0x40;
-
-/// A bit of the status. The INT register of the stick is not 0.
-const HAS_INT: u32 = 1 << 13;
 
 const SETUP_RESET: u32 = 1 << 0;
 const CONTROL_RESET: u32 = 1 << 15;
@@ -69,12 +71,12 @@ impl MemoryStick {
         self.stick = Some(stick);
     }
 
-    fn read_register(&self, offset: u32) -> Result<u32, Fault> {
+    fn read_register(&mut self, offset: u32) -> Result<u32, Fault> {
         match offset {
             // No program can start.
             PROGRAM_CONTROL => Ok(0),
             SETUP => Ok(self.setup.value),
-            STATUS => Ok(self.interface.status() | self.stick_status()),
+            STATUS => Ok(self.status()),
             CONTROL => Ok(self.control.value),
             _ => Err(unknown_register(offset)),
         }
@@ -89,32 +91,33 @@ impl MemoryStick {
         }
     }
 
-    /// The bits of the status that come from the stick.
-    fn stick_status(&self) -> u32 {
-        let Some(stick) = &self.stick else {
-            return 0;
-        };
-        let interrupt = stick.interrupt();
-        let line = if interrupt == 0 { 0 } else { HAS_INT };
-        if stick.is_parallel() && self.is_parallel() {
-            line | parallel_bits(interrupt)
-        } else {
-            line
-        }
+    fn status(&mut self) -> u32 {
+        let interface = self.interface.status();
+        self.connect().1.status() | interface
     }
 
-    fn is_parallel(&self) -> bool {
-        self.control.value & SERIAL == 0
+    /// The interface, and its connection to the stick.
+    fn connect(&mut self) -> (&mut Interface, Link<'_>) {
+        let mode = if self.control.value & SERIAL == 0 {
+            Mode::Parallel
+        } else {
+            Mode::Serial
+        };
+        let link = Link {
+            mode,
+            stick: self.stick.as_mut(),
+        };
+        (&mut self.interface, link)
     }
 
     fn start_packet(&mut self, value: u32) -> Result<(), Fault> {
-        let is_parallel = self.is_parallel();
-        let stick = self.stick.as_ref();
-        if stick.is_some_and(|stick| stick.is_parallel() != is_parallel) {
-            let what = "a packet in a different mode than the stick";
-            return Err(unsupported(what, value));
-        }
-        self.interface.start(value, stick)
+        let (interface, link) = self.connect();
+        interface.start(value, link)
+    }
+
+    fn receive_data(&mut self, word: u32) -> Result<(), Fault> {
+        let (interface, link) = self.connect();
+        interface.receive(word, link)
     }
 
     fn write_control(&mut self, value: u32) -> Result<(), Fault> {
@@ -126,11 +129,6 @@ impl MemoryStick {
         }
         Ok(())
     }
-}
-
-/// Bits 0 and 5 to 7 of the INT register are bits 0 to 3 of the status.
-fn parallel_bits(interrupt: u8) -> u32 {
-    u32::from(interrupt & 1 | interrupt >> 4 & 0b1110)
 }
 
 impl Register {
@@ -160,7 +158,7 @@ impl Device for MemoryStick {
 
     fn write(&mut self, offset: u32, value: u32, _: &mut Memory) -> Result<(), Fault> {
         match (offset, value) {
-            (FIFO, _) => self.interface.receive(value, self.stick.as_mut()),
+            (FIFO, _) => self.receive_data(value),
             (DMA_REQUEST, 0) => Ok(()),
             (DMA_REQUEST, _) => Err(unsupported("the request for a transfer", value)),
             _ => Err(unknown_register(offset)),

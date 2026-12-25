@@ -1,6 +1,7 @@
 //! A Memory Stick PRO. See docs/hardware/memory-stick-media.md.
 
 use super::{
+    link::Mode,
     packet::{Code, Packet},
     unsupported,
 };
@@ -58,8 +59,12 @@ impl Default for Stick {
 }
 
 impl Stick {
-    pub(super) fn is_parallel(&self) -> bool {
-        self.parameters[0] == PARALLEL
+    pub(super) fn mode(&self) -> Mode {
+        if self.parameters[0] == PARALLEL {
+            Mode::Parallel
+        } else {
+            Mode::Serial
+        }
     }
 
     /// The INT register.

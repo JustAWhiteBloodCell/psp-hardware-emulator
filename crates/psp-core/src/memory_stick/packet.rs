@@ -83,6 +83,11 @@ impl Packet {
         })
     }
 
+    /// The value of the packet register.
+    pub(super) fn register(self) -> u32 {
+        self.code.number() << 12 | self.size as u32
+    }
+
     /// The words that go through the FIFO.
     pub(super) fn fifo_words(self) -> usize {
         self.size.div_ceil(UNIT) * WORDS_IN_UNIT
