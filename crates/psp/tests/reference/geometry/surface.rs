@@ -22,6 +22,46 @@ struct Points<'a> {
 /// Changes the control points of a surface into triangles. The bones are already applied, so
 /// use `transform_after_bones` for the result.
 pub fn surface_triangles(surface: &Surface, points: &[Vertex], state: &State) -> Vec<[Vertex; 3]> {
+    let parts = parts(surface, points, state);
+    let divisions = parts.iter().flat_map(|rows| divisions(rows));
+    divisions
+        .flat_map(|(_, [[start, right], [below, end]])| {
+            [[start, below, right], [right, below, end]]
+        })
+        .collect()
+}
+
+/// Each division has the left side and the diagonal. The last one of a patch also has the right side.
+pub fn surface_lines(surface: &Surface, points: &[Vertex], state: &State) -> Vec<[Vertex; 2]> {
+    let patch = state.patch().divisions.0.max(1) as usize;
+    let mut lines = Vec::new();
+    for rows in parts(surface, points, state) {
+        for (u, [[start, right], [below, end]]) in divisions(&rows) {
+            lines.extend([[start, below], [below, right]]);
+            if (u + 1) % patch == 0 {
+                lines.push([right, end]);
+            }
+        }
+    }
+    lines
+}
+
+pub fn surface_points(surface: &Surface, points: &[Vertex], state: &State) -> Vec<Vertex> {
+    parts(surface, points, state).concat().concat()
+}
+
+/// The number along U and the corners of each division: two on the first line, and two below.
+fn divisions(rows: &[Vec<Vertex>]) -> Vec<(usize, [[Vertex; 2]; 2])> {
+    let lines = rows.array_windows();
+    let divisions = lines.flat_map(|[top, below]| {
+        let sides = top.array_windows().zip(below.array_windows());
+        sides.map(|(&top, &below)| [top, below]).enumerate()
+    });
+    divisions.collect()
+}
+
+/// The rows of vertices of each part.
+fn parts(surface: &Surface, points: &[Vertex], state: &State) -> Vec<Vec<Vec<Vertex>>> {
     let (u_count, v_count) = surface.points;
     let (u_edges, v_edges) = match surface.kind {
         SurfaceKind::Bezier => (0, 0),
@@ -34,29 +74,17 @@ pub fn surface_triangles(surface: &Surface, points: &[Vertex], state: &State) ->
         state,
     };
     let v_parts = curve(surface.kind, v_count, v_edges, v_divisions);
-    let mut triangles = Vec::new();
+    let mut parts = Vec::new();
     for u_part in curve(surface.kind, u_count, u_edges, u_divisions) {
         for v_part in &v_parts {
-            triangles.extend(points.triangles(&u_part, v_part));
+            let row = |v| u_part.iter().map(|u| points.vertex(u, v)).collect();
+            parts.push(v_part.iter().map(row).collect());
         }
     }
-    triangles
+    parts
 }
 
 impl Points<'_> {
-    fn triangles(&self, u_line: &[Sample], v_line: &[Sample]) -> Vec<[Vertex; 3]> {
-        let row = |v| u_line.iter().map(|u| self.vertex(u, v)).collect();
-        let rows: Vec<Vec<Vertex>> = v_line.iter().map(row).collect();
-        let mut triangles = Vec::new();
-        for rows in rows.windows(2) {
-            for (top, below) in rows[0].windows(2).zip(rows[1].windows(2)) {
-                triangles.push([top[0], below[0], top[1]]);
-                triangles.push([top[1], below[0], below[1]]);
-            }
-        }
-        triangles
-    }
-
     fn vertex(&self, u: &Sample, v: &Sample) -> Vertex {
         let kind = self.state.vertex_type();
         let has_normal = kind.normal != 0

@@ -95,7 +95,7 @@ impl GpuRenderer {
             Shapes::Model(Box::new(Model::new(draw, state)?))
         };
         let sampling = Sampling::read(&self.device, state, memory)?;
-        let steps = self.steps(steps::steps(switches::host_primitive(draw), state))?;
+        let steps = self.steps(steps::steps(switches::primitive(draw, state), state))?;
         let Some(area) = switches::drawing_area(state)? else {
             return Ok(());
         };

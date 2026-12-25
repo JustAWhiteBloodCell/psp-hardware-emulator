@@ -283,9 +283,9 @@ Command `0x05` draws a Bezier surface, and command `0x06` draws a spline. `docum
 - In the bits for the edges of a spline, bit 0 is the first edge and bit 1 is the last one. Bits 16 and 17 are for U, and bits 18 and 19 are for V. `documented` [5] and [6]
 - With less than 4 points in one direction, the GE draws nothing, and the addresses do not move. `documented` [5], but source [5] is not sure.
 - If not, the address moves after all control points, as for a primitive. `documented` [5]
-- Command `0x37` selects triangles, lines or points, from 0 to 2. Source [5] uses points for 3, and source [4] gives no name for it.
+- Bits 0 and 1 of command `0x37` select triangles, lines or points. See [Lines and points of a surface](#lines-and-points-of-a-surface).
 
-The GE changes the surface into triangles. `documented` [5]
+The GE changes the surface into triangles, lines or points. `documented` [5]
 
 - Command `0x36` gives the number of divisions of each patch along U and V. 0 operates as 1.
 - A patch uses 4 x 4 control points. A Bezier patch starts 3 points after the last one, and a spline patch starts 1 point after it.
@@ -298,6 +298,26 @@ The GE changes the surface into triangles. `documented` [5]
 - Command `0x26` starts a different type of culling for surfaces. We do not know what it does. Sources [4] and [6] give only its name. Source [5] and JPCSP keep its value but do not use it. Thus a surface with this culling is a fault. See [Open questions](#open-questions).
 - Each division has two triangles. With the corners (u, v), they are (0, 0), (0, 1), (1, 0) and (1, 0), (0, 1), (1, 1). The vertices have this sequence. Thus without smooth shading, the corner (1, 0) gives the color of the first triangle, and (1, 1) gives that of the second one.
 - The triangles of a spline are in rows along U. For a Bezier surface, all triangles of one patch come first. The next patch is the next one along V.
+
+#### Lines and points of a surface
+
+| Value of `0x37` | Shape |
+|---|---|
+| 0 | Triangles |
+| 1 | Lines |
+| 2, 3 | Points |
+
+`documented` [48]. The author has pictures of a console for the values 0 to 4. The pictures for 2 and 3 have the same pixels. The picture for 4 is a full surface, so bit 2 has no effect.
+
+- With the corners (u, v), a division has the line from (0, 0) to (0, 1), and then the one from (0, 1) to (1, 0). `documented` [46]
+- The last division of a patch along U also has the line from (1, 0) to (1, 1). `documented` [47]
+- Thus the GE draws the line between two patches two times. This is also true for a spline. `documented` [47]
+- There are no lines along U. `inferred` from these rules.
+- The divisions have the same sequence as those with triangles.
+- With points, each corner of a division is a point. `documented` [48]
+- We do not know how many times the GE draws each point. Source [5] draws up to six points for one corner, but gives no test for this. The number has an effect only if a pixel uses the old color. Thus such a draw is a fault.
+- We draw each corner one time, in rows along U. If two corners are at the same pixel, the last one stays. This sequence is a `guess`.
+- The switch for [smooth lines](#smooth-lines) also operates on the lines of a surface. This is from source [5], which has no test for it.
 
 #### Points of a surface
 
@@ -808,7 +828,7 @@ That programs do not do this is a `guess`. Firmware 1.50 gives the same pictures
 
 - **Does command `0xFF` do nothing?** Run it with the arguments 0 and 0xFFFFFF. Compare all registers, the causes and the color buffer before and after it.
 - **What do command `0x26` and the front face of a surface change?** Draw a flat surface and its mirror image. Use all values of the commands `0x26`, `0x38`, `0x1D` and `0x9B`, with and without light. Compare the pixels.
-- **What does surface primitive 3 draw?** Draw the same surface with the values 0 to 3.
+- **How many times, and in which sequence, does the GE draw the points of a surface?** Draw a surface of points with an addition to the old color, and read the colors. Then draw one with points of different colors at the same position.
 - **Does a single vertex with only zeros draw a point?** Fill the color buffer with a known color. Set the commands `0xF0` to `0xF9` to 0, with and without through mode and with different offsets, and look for a changed pixel. Then set `0xF6` to a color and do it again.
 - **How does a copy move a line onto itself?** Copy a line with known pixels one pixel to the right, and read it.
 - **Which normal does a vertex without a normal have?** Source [5] uses the last normal of an earlier vertex, and we use 0, 0, 0. Draw a vertex with a normal and then one without it, with a light.
@@ -887,3 +907,6 @@ That programs do not do this is a `guess`. Firmware 1.50 gives the same pictures
 43. PPSSPP, the change for the [texture coordinates of a line](https://github.com/hrydgard/ppsspp/commit/3fcce3895e91b1bf646c6a182e16ce60c207ca73) of 2026-10-02
 44. PPSSPP, the change for [smooth lines](https://github.com/hrydgard/ppsspp/commit/e21af05123a0e51bd7df240174097364094a6e5a) of 2026-10-01
 45. PPSSPP, the change for the [alpha of smooth lines](https://github.com/hrydgard/ppsspp/commit/2fc53315a61e54ee0c0c6ae7a39e12c955967d45) of 2026-10-01
+46. PPSSPP, the change for the [lines of a surface](https://github.com/hrydgard/ppsspp/commit/159851b83631eb6304fd513c424563d82201617c) of 2026-10-02
+47. PPSSPP, the change for the [last line of a patch](https://github.com/hrydgard/ppsspp/commit/7adf0c15ee98686c41db0715020fc589f5458da2) of 2026-10-20
+48. pspautotests, the programs and the pictures [`bezier`](https://github.com/hrydgard/pspautotests/blob/master/tests/gpu/primitives/bezier.cpp) and [`spline`](https://github.com/hrydgard/pspautotests/blob/master/tests/gpu/primitives/spline.cpp)

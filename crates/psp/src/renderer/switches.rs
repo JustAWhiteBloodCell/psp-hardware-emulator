@@ -24,8 +24,8 @@ pub fn unsupported(what: &'static str, value: u32) -> Fault {
 /// Clear mode ignores most of the switches. See docs/hardware/graphics-engine.md#clear-mode.
 pub fn examine(draw: &Draw<'_>, state: &State) -> Result<(), Fault> {
     let is_line = matches!(
-        draw.shape,
-        Shape::Primitive(Primitive::Lines | Primitive::LineStrip)
+        primitive(draw, state),
+        Primitive::Lines | Primitive::LineStrip
     );
     let is_smooth = has_smooth_lines(state);
     let unknown = [
@@ -56,10 +56,11 @@ fn first_fault(unknown: &[(bool, &'static str)]) -> Result<(), Fault> {
 pub fn examine_transformation(draw: &Draw<'_>, state: &State) -> Result<(), Fault> {
     let is_surface = matches!(draw.shape, Shape::Surface(_));
     let patch = state.patch();
+    let uses_old_colors = reads_old_colors(state) || adds_to_old_color(state);
     let unknown = [
         (
-            is_surface && patch.primitive != 0,
-            "the lines or points of a surface",
+            is_surface && primitive(draw, state) == Primitive::Points && uses_old_colors,
+            "the points of a surface with the old colors",
         ),
         (is_surface && patch.is_culled, "the culling of a surface"),
     ];
@@ -73,11 +74,15 @@ pub fn flat_primitive(draw: &Draw<'_>) -> Result<Primitive, Fault> {
     }
 }
 
-/// A surface has triangles.
-pub fn host_primitive(draw: &Draw<'_>) -> Primitive {
+/// See docs/hardware/graphics-engine.md#lines-and-points-of-a-surface
+pub fn primitive(draw: &Draw<'_>, state: &State) -> Primitive {
     match draw.shape {
         Shape::Primitive(primitive) => primitive,
-        Shape::Surface(_) => Primitive::Triangles,
+        Shape::Surface(_) => match state.patch().primitive {
+            0 => Primitive::Triangles,
+            1 => Primitive::Lines,
+            _ => Primitive::Points,
+        },
     }
 }
 

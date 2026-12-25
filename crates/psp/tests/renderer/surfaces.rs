@@ -1,11 +1,15 @@
 use crate::{
-    bench::{Bench, OLD, drawn},
-    geometry::{Vertex, surface_triangles, transform_after_bones},
+    bench::{Bench, LINES, OLD, POINTS, drawn},
+    geometry::{
+        Vertex, line, point, surface_lines, surface_points, surface_triangles,
+        transform_after_bones,
+    },
     light::lights,
     model::{
         DEPTH_CLAMP, Random, TYPE_WITH_NORMAL, VERTEX_TYPE, VERTICES, assert_same, deep_bench,
-        draw, draw_reference, environment, float, gradient, identity, words,
+        draw, draw_flat, draw_reference, environment, float, gradient, identity, words,
     },
+    smooth_lines::{SHOW_ALPHA, SMOOTH_LINES},
     software_gpu,
 };
 use psp_core::{
@@ -38,6 +42,15 @@ pub fn compare(device: &Device, name: &str, commands: &[u32], surface: Surface, 
     assert_same(name, &bench, &expected, 0);
 }
 
+fn command(surface: Surface) -> u32 {
+    let (columns, rows) = surface.points;
+    let kind = match surface.kind {
+        SurfaceKind::Bezier => BEZIER,
+        SurfaceKind::Spline { edges: (u, v) } => SPLINE | u << 16 | v << 18,
+    };
+    kind | rows << 8 | columns
+}
+
 /// Draws the surface in the bench, and gives the bench of the reference.
 fn draw_both(
     bench: &mut Bench,
@@ -46,12 +59,7 @@ fn draw_both(
     surface: Surface,
     points: &[Vertex],
 ) -> Bench {
-    let (columns, rows) = surface.points;
-    let command = match surface.kind {
-        SurfaceKind::Bezier => BEZIER,
-        SurfaceKind::Spline { edges: (u, v) } => SPLINE | u << 16 | v << 18,
-    };
-    draw(bench, commands, points, command | rows << 8 | columns);
+    draw(bench, commands, points, command(surface));
     draw_reference(device, commands, |state| {
         let triangles = surface_triangles(&surface, points, state);
         let triangles = triangles.iter();
@@ -88,6 +96,103 @@ fn a_surface_has_the_pixels_of_the_reference() {
                 let net = net(&mut random, points);
                 let name = format!("seed {seed}: {kind:?} {points:?}");
                 compare(device, &name, &commands, Surface { kind, points }, &net);
+            }
+        },
+    );
+}
+
+const SHAPES: u32 = 0x3700_0000;
+/// The result is the new color + the old color.
+const ADDITION: [u32; 4] = [0x2100_0001, 0xDF00_00AA, 0xE0FF_FFFF, 0xE1FF_FFFF];
+
+/// The surface with the number, and its net.
+fn random_surface(random: &mut Random, number: u32) -> (Surface, Vec<Vertex>) {
+    let (kind, points) = match number % 3 {
+        0 => (SurfaceKind::Bezier, (7, 7)),
+        1 => (SurfaceKind::Spline { edges: (3, 3) }, (6, 5)),
+        _ => (SurfaceKind::Spline { edges: (0, 1) }, (5, 7)),
+    };
+    (Surface { kind, points }, net(random, points))
+}
+
+/// The addition shows how many times the GE draws each line.
+#[test]
+fn the_lines_of_a_surface_have_the_pixels_of_the_reference() {
+    software_gpu::run(
+        "surfaces::the_lines_of_a_surface_have_the_pixels_of_the_reference",
+        |device| {
+            for seed in 1..=36 {
+                let mut random = Random(seed);
+                let (surface, mut net) = random_surface(&mut random, seed);
+                for point in &mut net {
+                    point.color = point.color.map(|value| value / 16);
+                }
+                let changes =
+                    [&[][..], &ADDITION, &[SMOOTH_LINES], &SHOW_ALPHA][seed as usize / 3 % 4];
+                let divisions = random.below(4) << 8 | random.below(5);
+                let settings = [SHAPES | 1, DIVISIONS | divisions, DEPTH_CLAMP];
+                let commands = [&identity()[..], &settings, changes].concat();
+                let mut bench = deep_bench(device);
+                draw(&mut bench, &commands, &net, command(surface));
+                let expected = draw_flat(device, &commands, LINES, |state| {
+                    let lines = surface_lines(&surface, &net, state);
+                    let ends = |ends: &[Vertex; 2]| {
+                        line(&ends.map(|v| transform_after_bones(&v, state)), state)
+                    };
+                    lines.iter().flat_map(ends).collect()
+                });
+                assert_same(&format!("seed {seed}"), &bench, &expected, 0);
+            }
+        },
+    );
+}
+
+/// The numbers 2 and 3 are points.
+#[test]
+fn the_points_of_a_surface_have_the_pixels_of_the_reference() {
+    software_gpu::run(
+        "surfaces::the_points_of_a_surface_have_the_pixels_of_the_reference",
+        |device| {
+            for seed in 1..=24 {
+                let mut random = Random(seed);
+                let (surface, net) = random_surface(&mut random, seed);
+                let divisions = random.below(4) << 8 | random.below(5);
+                let settings = [
+                    SHAPES | (2 + seed / 3 % 2),
+                    DIVISIONS | divisions,
+                    DEPTH_CLAMP,
+                ];
+                let commands = [&identity()[..], &settings].concat();
+                let mut bench = deep_bench(device);
+                draw(&mut bench, &commands, &net, command(surface));
+                let expected = draw_flat(device, &commands, POINTS, |state| {
+                    let points = surface_points(&surface, &net, state);
+                    let point = |v: &Vertex| point(&transform_after_bones(v, state), state);
+                    points.iter().flat_map(point).collect()
+                });
+                assert_same(&format!("seed {seed}"), &bench, &expected, 0);
+            }
+        },
+    );
+}
+
+/// We do not know how many times the GE draws each point.
+#[test]
+fn blended_points_of_a_surface_are_a_fault() {
+    software_gpu::run(
+        "surfaces::blended_points_of_a_surface_are_a_fault",
+        |device| {
+            for factors in [0xDF00_00AA, 0xDF00_0032] {
+                let mut bench = Bench::new(device);
+                let blending = [ADDITION[0], factors, ADDITION[2], ADDITION[3]];
+                let draw = [SHAPES | 2, 0x0120_0000, SPLINE | 0x0404];
+                let result = bench.run(&[&identity()[..], &blending, &draw].concat());
+                let what = "the points of a surface with the old colors";
+                let is_correct = matches!(
+                    result,
+                    Err(Fault::Unsupported { what: found, .. }) if found == what
+                );
+                assert!(is_correct, "{factors:#x}: {result:?}");
             }
         },
     );
@@ -277,8 +382,6 @@ fn a_part_of_a_surface_that_we_do_not_know_is_a_fault() {
         "surfaces::a_part_of_a_surface_that_we_do_not_know_is_a_fault",
         |device| {
             let cases = [
-                (0x3700_0001, "the lines or points of a surface"),
-                (0x3700_0002, "the lines or points of a surface"),
                 (0x2600_0001, "the culling of a surface"),
                 (DIVISIONS | 0x7F7F, "a surface with too many triangles"),
                 (0x1280_019F, "a curved surface in through mode"),

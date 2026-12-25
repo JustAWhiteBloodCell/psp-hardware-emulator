@@ -1,7 +1,7 @@
 //! A draw in model coordinates, for the shaders `transform.comp` and `clip.comp`.
 
 use super::{
-    super::shapes,
+    super::{shapes, switches},
     bones::Bones,
     light::{self, DIFFUSE_AND_SPECULAR, Lighting},
     matrix::{Matrix, combine},
@@ -94,8 +94,15 @@ impl Model {
             }
             Shape::Surface(surface) => {
                 let grid = Grid::new(&surface, state)?;
-                let corners = grid.corners();
-                (Some(grid), (Kind::Triangle, corners))
+                let primitive = switches::primitive(draw, state);
+                let shapes = if primitive == Primitive::Lines {
+                    (Kind::Line, grid.lines())
+                } else if primitive == Primitive::Points {
+                    (Kind::Point, grid.points())
+                } else {
+                    (Kind::Triangle, grid.triangles())
+                };
+                (Some(grid), shapes)
             }
         };
         Ok(Self {

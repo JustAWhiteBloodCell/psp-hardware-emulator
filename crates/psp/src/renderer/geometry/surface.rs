@@ -21,6 +21,8 @@ pub struct Grid {
     pub samples: Vec<Sample>,
     pub settings: Settings,
     parts: (u32, u32),
+    /// The number of divisions along U.
+    divisions_in_patch: u32,
 }
 
 /// The block in the shader has the same sequence. A switch is 1 or 0. The last three numbers are 0
@@ -66,6 +68,7 @@ impl Grid {
                 first_result: 0,
             },
             parts: (u.samples_in_part, v.samples_in_part),
+            divisions_in_patch: divisions.0.max(1),
             samples: [u.samples, v.samples].concat(),
         })
     }
@@ -77,22 +80,47 @@ impl Grid {
     }
 
     /// The vertices of each triangle, in the sequence of the GE.
-    pub fn corners(&self) -> Vec<[u32; 3]> {
+    pub fn triangles(&self) -> Vec<[u32; 3]> {
+        let divisions = self.divisions().into_iter();
+        let triangles = divisions.flat_map(|(_, [start, right, below, end])| {
+            [[start, below, right], [right, below, end]]
+        });
+        triangles.collect()
+    }
+
+    /// The two ends of each line, in the sequence of the GE. The third vertex has no effect.
+    /// See docs/hardware/graphics-engine.md#lines-and-points-of-a-surface
+    pub fn lines(&self) -> Vec<[u32; 3]> {
+        let mut lines = Vec::new();
+        for (u, [start, right, below, end]) in self.divisions() {
+            lines.extend([[start, below, below], [below, right, right]]);
+            if (u + 1).is_multiple_of(self.divisions_in_patch) {
+                lines.push([right, end, end]);
+            }
+        }
+        lines
+    }
+
+    pub fn points(&self) -> Vec<[u32; 3]> {
+        (0..self.len()).map(|at| [at; 3]).collect()
+    }
+
+    /// The number along U in its part, and the four vertices of each division.
+    fn divisions(&self) -> Vec<(u32, [u32; 4])> {
         let ([u_size, v_size], (u_part, v_part)) = (self.settings.size, self.parts);
-        let part = |start: u32, size: u32| start..start + size - 1;
-        let mut corners = Vec::new();
+        let mut divisions = Vec::new();
         for u_start in (0..u_size).step_by(u_part as usize) {
             for v_start in (0..v_size).step_by(v_part as usize) {
-                for v in part(v_start, v_part) {
-                    for u in part(u_start, u_part) {
-                        let (top, below) = (v * u_size + u, (v + 1) * u_size + u);
-                        corners.push([top, below, top + 1]);
-                        corners.push([top + 1, below, below + 1]);
+                for v in v_start..v_start + v_part - 1 {
+                    for u in 0..u_part - 1 {
+                        let start = v * u_size + u_start + u;
+                        let below = start + u_size;
+                        divisions.push((u, [start, start + 1, below, below + 1]));
                     }
                 }
             }
         }
-        corners
+        divisions
     }
 }
 

@@ -320,3 +320,51 @@ fn the_order_of_the_triangles_depends_on_the_type() {
     assert_eq!(starts(spline((5, 5), CLOSED)), [start, right, below, last]);
     assert_eq!(starts(bezier((7, 7))), [start, below, right, last]);
 }
+
+fn lines(surface: &Surface, commands: &Commands) -> Vec<[[f32; 2]; 2]> {
+    let engine = commands.run();
+    let lines = surface_lines(surface, &points(surface, flat), engine.state());
+    lines.iter().map(|ends| ends.map(|v| v.texture)).collect()
+}
+
+#[test]
+fn only_the_last_division_of_a_patch_has_a_line_on_its_right_side() {
+    let [start, middle, right] = [[0.0, 0.0], [0.5, 0.0], [1.0, 0.0]];
+    let [below, middle_below, end] = [[0.0, 1.0], [0.5, 1.0], [1.0, 1.0]];
+    assert_eq!(
+        lines(&bezier((4, 4)), &divided(2, 1)),
+        [
+            [start, below],
+            [below, middle],
+            [middle, middle_below],
+            [middle_below, right],
+            [right, end],
+        ]
+    );
+}
+
+/// The side between two patches is a line of each one, also for a spline.
+#[test]
+fn two_patches_have_the_same_line_between_them() {
+    let side = [[1.0, 0.0], [1.0, 1.0]];
+    for surface in [bezier((7, 4)), spline((5, 4), OPEN)] {
+        let lines = lines(&surface, &divided(3, 1));
+        assert_eq!(lines.len(), 2 * 7, "{surface:?}");
+        let sides = lines.iter().filter(|line| **line == side);
+        assert_eq!(sides.count(), 2, "{surface:?}");
+    }
+}
+
+#[test]
+fn a_surface_has_a_point_for_each_vertex() {
+    for (surface, expected) in [
+        (bezier((4, 4)), 5 * 4),
+        // Each patch of a Bezier surface has its own vertices.
+        (bezier((7, 4)), 2 * 5 * 4),
+        (spline((5, 4), OPEN), 9 * 4),
+    ] {
+        let engine = divided(4, 3).run();
+        let points = surface_points(&surface, &points(&surface, flat), engine.state());
+        assert_eq!(points.len(), expected, "{surface:?}");
+    }
+}
