@@ -24,8 +24,11 @@ pub const NEWER_DISC_CHECK: Packet = [0xF1, 0, 0x10, 0, 0, 0, 0, 8, 0, 0, 0, 0];
 pub const AFTER_CHECK: Packet = [0xF7, 0, 0x40, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 pub const MODE_SENSE: Packet = mode_sense(0x1A, MODE_SIZE);
 /// The page of the cache.
-pub const CACHE_SENSE: Packet = mode_sense(8, 22);
-pub const MODE_SELECT: Packet = [0x55, 0x11, 0, 0, 0, 0, 0, 0, MODE_SIZE as u8, 0, 0, 0];
+pub const CACHE_SENSE: Packet = mode_sense(8, CACHE_MODE_SIZE);
+pub const MODE_SELECT: Packet = mode_select(0x11, MODE_SIZE);
+/// The driver of 2.50 sends this one.
+pub const NEWER_MODE_SELECT: Packet = mode_select(0x10, MODE_SIZE);
+pub const CACHE_SELECT: Packet = mode_select(0x10, CACHE_MODE_SIZE);
 /// The length is 8, and the class of the events is the power.
 pub const GET_POWER: Packet = [0x4A, 1, 0, 0, 4, 0, 0, 0, POWER_SIZE as u8, 0, 0, 0];
 /// The packet START STOP UNIT, which the driver uses only for this.
@@ -34,6 +37,7 @@ pub const SLEEP: Packet = [0x1B, 1, 0, 0, 0x50, 0, 0, 0, 0, 0, 0, 0];
 pub const READ: u8 = 0x28;
 
 pub const MODE_SIZE: usize = 28;
+const CACHE_MODE_SIZE: usize = 22;
 const STRUCTURE_HEADER_SIZE: usize = 4;
 const POWER_SIZE: usize = 8;
 const SENSE_SIZE: usize = 18;
@@ -154,6 +158,10 @@ pub fn power(is_asleep: bool) -> Vec<u8> {
 /// The first two bytes are the number of the bytes after them.
 const fn mode_sense(page: u8, size: usize) -> Packet {
     [0x5A, 8, page, 0, 0, 0, 0, 0, size as u8, 0, 0, 0]
+}
+
+const fn mode_select(flags: u8, size: usize) -> Packet {
+    [0x55, flags, 0, 0, 0, 0, 0, 0, size as u8, 0, 0, 0]
 }
 
 /// The first two bytes give the number of the bytes after them.

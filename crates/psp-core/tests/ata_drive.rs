@@ -42,7 +42,10 @@ const MODE_SENSE: [u8; 12] = [0x5A, 8, 0x1A, 0, 0, 0, 0, 0, 28, 0, 0, 0];
 /// The driver of 2.50 also reads the settings of the cache.
 const CACHE_SENSE: [u8; 12] = [0x5A, 8, 8, 0, 0, 0, 0, 0, 22, 0, 0, 0];
 const MODE_SELECT: [u8; 12] = [0x55, 0x11, 0, 0, 0, 0, 0, 0, 28, 0, 0, 0];
-const DISC_PACKETS: [[u8; 12]; 10] = [
+/// The driver of 2.50 also writes the settings of the cache.
+const CACHE_SELECT: [u8; 12] = [0x55, 0x10, 0, 0, 0, 0, 0, 0, 22, 0, 0, 0];
+const NEWER_MODE_SELECT: [u8; 12] = [0x55, 0x10, 0, 0, 0, 0, 0, 0, 28, 0, 0, 0];
+const DISC_PACKETS: [[u8; 12]; 12] = [
     READ_STRUCTURE,
     READ_LONG_STRUCTURE,
     DISC_TYPE,
@@ -53,6 +56,8 @@ const DISC_PACKETS: [[u8; 12]; 10] = [
     MODE_SENSE,
     CACHE_SENSE,
     MODE_SELECT,
+    NEWER_MODE_SELECT,
+    CACHE_SELECT,
 ];
 
 const REGION: Region = Region {
@@ -405,12 +410,18 @@ fn the_driver_can_read_and_write_the_settings() {
     expected[1] = 26;
     assert_eq!(drive.receive(28), expected);
 
-    drive.send(MODE_SELECT).unwrap();
-    for _ in 0..14 {
-        assert_eq!(drive.state(), (0, 0x48));
-        drive.write_data(0xFFFF).unwrap();
+    for (packet, size) in [
+        (MODE_SELECT, 28),
+        (NEWER_MODE_SELECT, 28),
+        (CACHE_SELECT, 22),
+    ] {
+        drive.send(packet).unwrap();
+        for _ in 0..size / 2 {
+            assert_eq!(drive.state(), (0, 0x48));
+            drive.write_data(0xFFFF).unwrap();
+        }
+        assert_eq!(drive.state(), (0b11, 0x40));
     }
-    assert_eq!(drive.state(), (0b11, 0x40));
     drive.send(AFTER_CHECK).unwrap();
     assert_eq!(drive.state(), (0b11, 0x40));
 }

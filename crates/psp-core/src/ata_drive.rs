@@ -4,9 +4,10 @@ mod saved_state;
 
 use crate::{
     ata_packet::{
-        self, AFTER_CHECK, CACHE_SENSE, DISC_CHECK, DISC_TYPE, GET_POWER, INQUIRY, MODE_SELECT,
-        MODE_SENSE, MODE_SIZE, NEWER_DISC_CHECK, PACKET_SIZE, Packet, READ, READ_LONG_STRUCTURE,
-        READ_STRUCTURE, REQUEST_SENSE, SLEEP, Sense, TEST_UNIT_READY, TYPE_OF_FIRST_SECTOR,
+        self, AFTER_CHECK, CACHE_SELECT, CACHE_SENSE, DISC_CHECK, DISC_TYPE, GET_POWER, INQUIRY,
+        MODE_SELECT, MODE_SENSE, NEWER_DISC_CHECK, NEWER_MODE_SELECT, PACKET_SIZE, Packet, READ,
+        READ_LONG_STRUCTURE, READ_STRUCTURE, REQUEST_SENSE, SLEEP, Sense, TEST_UNIT_READY,
+        TYPE_OF_FIRST_SECTOR,
     },
     device::{Device, Narrow},
     disc::{Disc, Region, SECTOR_SIZE, SectorError},
@@ -59,7 +60,7 @@ const IS_COMMAND: u32 = 1 << 0;
 const TO_CPU: u32 = 1 << 1;
 
 /// Without a disc, each of these packets has an error.
-const DISC_PACKETS: [Packet; 11] = [
+const DISC_PACKETS: [Packet; 13] = [
     TEST_UNIT_READY,
     READ_STRUCTURE,
     READ_LONG_STRUCTURE,
@@ -71,6 +72,8 @@ const DISC_PACKETS: [Packet; 11] = [
     MODE_SENSE,
     CACHE_SENSE,
     MODE_SELECT,
+    NEWER_MODE_SELECT,
+    CACHE_SELECT,
 ];
 
 enum Phase {
@@ -88,7 +91,7 @@ enum Phase {
     /// The controller must get these sectors.
     Sectors(Vec<u8>),
     Settings {
-        received: usize,
+        missing: usize,
     },
     Complete,
 }
@@ -273,9 +276,9 @@ impl AtaDrive {
                     return self.run(packet);
                 }
             }
-            Phase::Settings { received } => {
-                *received += 2;
-                if *received == MODE_SIZE {
+            Phase::Settings { missing } => {
+                *missing -= 2;
+                if *missing == 0 {
                     self.phase = Phase::Complete;
                 }
             }
@@ -336,7 +339,10 @@ impl AtaDrive {
             MODE_SENSE | CACHE_SENSE => self.invent(command, ata_packet::mode(&packet)),
             DISC_CHECK | NEWER_DISC_CHECK if self.refuses_discs => self.fail(Sense::NOT_GENUINE),
             DISC_CHECK | NEWER_DISC_CHECK => self.phase = Phase::DiscCheck,
-            MODE_SELECT => self.ignore(command, Phase::Settings { received: 0 }),
+            MODE_SELECT | NEWER_MODE_SELECT | CACHE_SELECT => {
+                let missing = usize::from(packet[8]);
+                self.ignore(command, Phase::Settings { missing });
+            }
             AFTER_CHECK => self.ignore(command, Phase::Complete),
             _ => self.phase = Phase::Complete,
         }
@@ -430,7 +436,7 @@ impl Device for AtaDrive {
     fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
         let id = SectionId {
             name: DEVICE,
-            version: 3,
+            version: 4,
         };
         file.section(id, |section| section.value(self))
     }

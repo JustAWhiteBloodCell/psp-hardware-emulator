@@ -100,7 +100,7 @@ impl Phase {
             },
             3 => Self::DiscCheck,
             4 => Self::Sectors(Vec::new()),
-            5 => Self::Settings { received: 0 },
+            5 => Self::Settings { missing: MODE_SIZE },
             6 => Self::Complete,
             _ => return None,
         })
@@ -127,7 +127,13 @@ impl Value for Phase {
                 position(sent, bytes.len(), section)
             }
             Self::Sectors(bytes) => section.list(bytes, MOST_SECTORS * SECTOR_SIZE),
-            Self::Settings { received } => position(received, MODE_SIZE, section),
+            Self::Settings { missing } => {
+                // The last bytes end the phase, so the number is never 0.
+                let mut after_next = *missing - 2;
+                position(&mut after_next, MODE_SIZE, section)?;
+                *missing = after_next + 2;
+                Ok(())
+            }
         }
     }
 }
