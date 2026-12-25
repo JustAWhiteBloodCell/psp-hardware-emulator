@@ -7,6 +7,7 @@ pub mod input;
 pub mod iso_file;
 mod kept_file;
 pub mod nand_changes;
+mod next_run;
 mod output;
 pub mod pace;
 pub mod ppm;

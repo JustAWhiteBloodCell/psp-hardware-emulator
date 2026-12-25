@@ -4,19 +4,16 @@ use crate::{
     boot, graphics,
     host::Host,
     iso_file::IsoFile,
-    nand_changes::NandChanges,
-    ppm,
+    next_run, ppm,
     presses::Presses,
     series::Series,
     states::{self, States},
-    syscon_state::{LastRun, SysconState},
 };
 use psp_core::{
     buttons::{Buttons, Stick},
     graphics_engine::Stalls,
     machine::Machine,
     screen::{HEIGHT, WIDTH},
-    syscon::KeptState,
 };
 use std::{
     error::Error,
@@ -26,7 +23,6 @@ use std::{
     ops::ControlFlow,
     process::ExitCode,
     slice::Iter,
-    time::SystemTime,
 };
 
 /// 525 x 286 pixels at 9 MHz, with a CPU of 222 MHz. See docs/hardware/display.md.
@@ -41,11 +37,7 @@ pub struct Request<'a> {
     picture: Option<&'a str>,
     /// The folder and the number of frames for each picture.
     pictures: Option<(&'a str, NonZeroU64)>,
-    /// The file that keeps the changes to the NAND.
-    nand_changes: Option<&'a str>,
-    /// The file that keeps the clock and the memory of syscon.
-    syscon_state: Option<&'a str>,
-    adds_closed_time: bool,
+    next_run: next_run::Options<'a>,
     states: states::Options<'a>,
     presses: Presses,
     disc: Option<&'a str>,
@@ -68,9 +60,7 @@ impl<'a> Request<'a> {
             steps,
             picture: None,
             pictures: None,
-            nand_changes: None,
-            syscon_state: None,
-            adds_closed_time: false,
+            next_run: next_run::Options::default(),
             states: states::Options::default(),
             presses: Presses::default(),
             disc: None,
@@ -84,9 +74,7 @@ impl<'a> Request<'a> {
         while let Some(&option) = options.next() {
             request.add_option(option, &mut options)?;
         }
-        if request.adds_closed_time && request.syscon_state.is_none() {
-            return Err("--add-closed-time needs --syscon-state".into());
-        }
+        request.next_run.examine()?;
         if request.disc.is_none() && !request.region_codes.is_empty() {
             return Err("--disc-region needs --disc".into());
         }
@@ -111,11 +99,11 @@ impl<'a> Request<'a> {
             }
             "--nand-changes" => {
                 let file = values.next().ok_or("--nand-changes needs a file")?;
-                self.nand_changes = Some(file);
+                self.next_run.nand_changes = Some(file);
             }
             "--syscon-state" => {
                 let file = values.next().ok_or("--syscon-state needs a file")?;
-                self.syscon_state = Some(file);
+                self.next_run.syscon_state = Some(file);
             }
             "--save-state" => {
                 let (Some(file), Some(step)) = (values.next(), values.next()) else {
@@ -139,7 +127,7 @@ impl<'a> Request<'a> {
                 let file = values.next().ok_or("--disc needs a file")?;
                 self.disc = Some(file);
             }
-            "--add-closed-time" => self.adds_closed_time = true,
+            "--add-closed-time" => self.next_run.adds_closed_time = true,
             "--disc-region" => {
                 let code = values.next().ok_or("--disc-region needs a code")?;
                 self.region_codes.push(parse_region_code(code)?);
@@ -164,13 +152,17 @@ impl<'a> Request<'a> {
     /// Shows each error of the run itself, because the window can stay open after it.
     pub fn run(&self) -> Result<ExitCode> {
         let states = States::new(&self.states, self.files[0], self.files[1])?;
-        self.examine_kept_files()?;
+        if self.states.has_load() {
+            self.next_run.examine_with_state()?;
+        }
         let mut machine = boot::load(
             self.files,
             self.accepts_each_certificate,
             graphics::engine(self.stalls),
         )?;
-        let (nand_changes, syscon_state) = self.continue_last_run(&mut machine)?;
+        let next_run = self
+            .next_run
+            .continue_last_run(self.files[1], &mut machine)?;
         if self.refuses_disc {
             machine.refuse_discs();
         }
@@ -204,12 +196,7 @@ impl<'a> Request<'a> {
             Ok(flow)
         });
         // Do this first, because the report can fail and the window can stay open.
-        let kept = [
-            nand_changes.map_or(Ok(()), |file| file.save(&machine.nand.changes())),
-            syscon_state.map_or(Ok(()), |file| {
-                file.save(&machine.syscon_state(), SystemTime::now())
-            }),
-        ];
+        let kept = next_run.save(&mut machine);
         let code = self.report(&mut machine, result, kept)?;
         if let Some(series) = &series {
             println!("{series}");
@@ -220,62 +207,11 @@ impl<'a> Request<'a> {
         Ok(code)
     }
 
-    /// A saved state already has the data of these files, so the two together are an error.
-    fn examine_kept_files(&self) -> Result<()> {
-        let files = [
-            ("--nand-changes", self.nand_changes),
-            ("--syscon-state", self.syscon_state),
-        ];
-        for (option, file) in files {
-            if let Some(file) = file
-                && self.states.has_load()
-                && fs::exists(file)?
-            {
-                let reason = "because the state already has this data";
-                return Err(format!("{file}: {option} needs a new file, {reason}").into());
-            }
-        }
-        Ok(())
-    }
-
-    /// Gives the kept data to the machine. The run writes the files again at its end.
-    fn continue_last_run(
-        &self,
-        machine: &mut Machine,
-    ) -> Result<(Option<NandChanges>, Option<SysconState>)> {
-        let open = |file| NandChanges::open(file, self.files[1]);
-        let nand_changes = self.nand_changes.map(open).transpose()?;
-        if let Some(changes) = &nand_changes {
-            machine.nand.apply(changes.pages());
-        }
-        let syscon_state = self.syscon_state.map(SysconState::open).transpose()?;
-        if let Some(last_run) = syscon_state.as_ref().and_then(SysconState::last_run) {
-            machine.set_syscon_state(&self.state_at_start(last_run));
-        }
-        Ok((nand_changes, syscon_state))
-    }
-
-    /// The time of the host changes the run only with the option of the user.
-    fn state_at_start(&self, last_run: &LastRun) -> KeptState {
-        let mut state = last_run.state.clone();
-        if self.adds_closed_time {
-            match last_run.closed_time(SystemTime::now()) {
-                Ok(time) => state.add_time(time),
-                Err(difference) => eprintln!(
-                    "warning: the time of the host went back by {} seconds, so the clock of \
-                     the console continues from the last run",
-                    difference.as_secs()
-                ),
-            }
-        }
-        state
-    }
-
     fn report(
         &self,
         machine: &mut Machine,
         result: Result<String>,
-        kept: [Result<()>; 2],
+        kept: Vec<Result<()>>,
     ) -> Result<ExitCode> {
         show_debug_text(&machine.take_debug_text())?;
         for warning in machine.warnings() {
