@@ -1,5 +1,5 @@
 use crate::{
-    bench::Bench,
+    bench::{Bench, OLD, drawn},
     geometry::{Vertex, surface_triangles, transform_after_bones},
     light::lights,
     model::{
@@ -231,6 +231,42 @@ fn a_surface_makes_its_texture_coordinates_and_its_color() {
             .concat();
             bench.run(&commands).unwrap();
             bench.assert_pixels("the patches", |x, y| 0x4000_0000 | (x / 4) | (y / 4 * 4));
+        },
+    );
+}
+
+/// The front face of a surface has no effect on the usual culling.
+#[test]
+fn the_usual_culling_operates_on_a_surface() {
+    software_gpu::run(
+        "surfaces::the_usual_culling_operates_on_a_surface",
+        |device| {
+            for (order, is_mirrored, front_face) in [0, 1]
+                .into_iter()
+                .flat_map(|order| [(order, false, 0), (order, true, 0), (order, false, 1)])
+            {
+                let side = if is_mirrored { -1.0 } else { 1.0 };
+                let point = |at: u16| Vertex {
+                    position: [
+                        side * (f32::from(at % 4) / 1.5 - 1.0),
+                        f32::from(at / 4) / 1.5 - 1.0,
+                        0.0,
+                    ],
+                    color: [0; 4],
+                    ..Vertex::default()
+                };
+                let points: Vec<Vertex> = (0..16).map(point).collect();
+                let culling = [0x1D00_0001, 0x9B00_0000 | order, 0x3800_0000 | front_face];
+                let commands = [&identity()[..], &culling].concat();
+                let mut bench = Bench::new(device);
+                draw(&mut bench, &commands, &points, BEZIER | 0x0404);
+                // The first triangle of a division goes along V first, so it is not clockwise.
+                let is_drawn = (order == 1) == is_mirrored;
+                let expected = if is_drawn { drawn(0) } else { OLD };
+                let name =
+                    format!("order {order}, mirrored {is_mirrored}, front face {front_face}");
+                bench.assert_pixels(&name, |_, _| expected);
+            }
         },
     );
 }

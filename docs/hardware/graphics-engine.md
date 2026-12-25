@@ -294,6 +294,8 @@ The GE changes the surface into triangles. `documented` [5]
 - If the vertices have no texture coordinates, U is the number of the patch + the part of the patch, and V is the same. The scale and the offset operate on it. If they have no color, the surface has the color of its first control point.
 - The normals of the control points have no effect. The normal is the cross product of the direction along U and the direction along V. For this, the vertices must have normals, the light must be on, or the [texture mode](#texture-coordinates) must be 2. Bit 0 of command `0x38` changes its sign. Source [4] tells that this bit selects the front, with 0 for clockwise. If not, the normal is (0, 0, 1).
 - Version 1.18.1 of source [5] does not calculate the normal for texture mode 2 without light. A later [change](https://github.com/hrydgard/ppsspp/commit/410a17443a87234dc93d65d65d80ad91041dd8bf) does, and its author gives a test on a console as the reason. We use the later one. We did not measure it.
+- The usual [culling](#shapes) operates on the triangles of a surface, and command `0x38` has no effect on it.
+- Command `0x26` starts a different type of culling for surfaces. We do not know what it does. Sources [4] and [6] give only its name. Source [5] and JPCSP keep its value but do not use it. Thus a surface with this culling is a fault. See [Open questions](#open-questions).
 - Each division has two triangles. With the corners (u, v), they are (0, 0), (0, 1), (1, 0) and (1, 0), (0, 1), (1, 1). The vertices have this sequence. Thus without smooth shading, the corner (1, 0) gives the color of the first triangle, and (1, 1) gives that of the second one.
 - The triangles of a spline are in rows along U. For a Bezier surface, all triangles of one patch come first. The next patch is the next one along V.
 
@@ -780,7 +782,7 @@ That programs do not do this is a `guess`. Firmware 1.50 gives the same pictures
 ## Open questions
 
 - **Does command `0xFF` do nothing?** Run it with the arguments 0 and 0xFFFFFF. Compare all registers, the causes and the color buffer before and after it.
-- **What does the front face of a surface change?** Draw a flat surface with and without culling and light, with the two values of command `0x38`.
+- **What do command `0x26` and the front face of a surface change?** Draw a flat surface and its mirror image. Use all values of the commands `0x26`, `0x38`, `0x1D` and `0x9B`, with and without light. Compare the pixels.
 - **What does surface primitive 3 draw?** Draw the same surface with the values 0 to 3.
 - **Does a single vertex with only zeros draw a point?** Fill the color buffer with a known color. Set the commands `0xF0` to `0xF9` to 0, with and without through mode and with different offsets, and look for a changed pixel. Then set `0xF6` to a color and do it again.
 - **How does a copy move a line onto itself?** Copy a line with known pixels one pixel to the right, and read it.
