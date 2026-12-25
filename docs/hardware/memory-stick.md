@@ -178,10 +178,10 @@ The VSH can start the system again. For example, it does this after it repairs t
 
 The module is `crates/psp-core/src/memory_stick.rs`. Its parts are in `crates/psp-core/src/memory_stick/`.
 
-- The program does not insert a stick yet. The functions `insert_memory_stick` and `remove_memory_stick` of the machine do this, and only the tests call them. For the stick, see [memory-stick-media.md](memory-stick-media.md#emulation).
-- A reset is complete immediately, and makes its register 0. A reset of the interface also ends the packet and its interrupt. This is a `guess`.
+- The program inserts an [image of a stick](../formats/stick-image.md) before the first step. The function `remove_memory_stick` of the machine removes it, and only the tests call this function. For the stick, see [memory-stick-media.md](memory-stick-media.md#emulation).
+- A reset is complete immediately. It makes `0x1D200004` 0 and `0x1D20003C` `0x4000`, which is serial mode. A reset of the interface also ends the packet and its interrupt. The driver sets only bits 0 to 2 and 13 after the reset, and then talks to a new stick, which has serial mode. Thus the value of bit 14 is `inferred` from `mscm.prx` 1.50 at `0x42B0`. All other facts here are a `guess`.
 - The other bits of `0x1D200004` and bits 0 to 2 and 4 of `0x1D20003C` only keep their values.
-- Each register is 0 at the start of the machine, but bits 5 and 12 of the status are 1. This is a `guess`.
+- At the start of the machine, each register has its value after a reset, and bits 5 and 12 of the status are 1. This is a `guess`.
 - Bit 5 of the status is always 1, because we do not know its function.
 - The stick answers only while it has power. At the start of the machine it has none, which is a `guess`. When syscon stops the power, the stick loses its registers and its command. Then it has serial mode again. The 1.50 driver needs this after a restart, because it starts with serial mode.
 - A packet needs no time. Without a stick, a packet ends with bit 8 of the status. A packet to the stick first waits for all its data. This is a `guess`.

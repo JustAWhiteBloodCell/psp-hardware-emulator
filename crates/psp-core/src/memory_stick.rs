@@ -57,9 +57,10 @@ const SERIAL: u32 = 1 << 14;
 /// We do not know the function of these bits.
 const UNKNOWN_CONTROL: u32 = 1 << 4 | 0b111;
 
-/// A register of 16 bits. A write of its reset bit makes it 0.
+/// A register of 16 bits. A write of its reset bit gives it its first value.
 struct Register {
     reset: u32,
+    first: u32,
     /// The other bits that the driver sets.
     known: u32,
     value: u32,
@@ -78,8 +79,12 @@ pub struct MemoryStick {
 impl Default for MemoryStick {
     fn default() -> Self {
         Self {
-            setup: Register::new(SETUP_RESET, 0x025C),
-            control: Register::new(CONTROL_RESET, SERIAL | ENABLE_INTERRUPT | UNKNOWN_CONTROL),
+            setup: Register::new(SETUP_RESET, 0, 0x025C),
+            control: Register::new(
+                CONTROL_RESET,
+                SERIAL,
+                SERIAL | ENABLE_INTERRUPT | UNKNOWN_CONTROL,
+            ),
             interface: Interface::default(),
             program: ProgramUnit::default(),
             stick: None,
@@ -200,11 +205,12 @@ impl MemoryStick {
 }
 
 impl Register {
-    const fn new(reset: u32, known: u32) -> Self {
+    const fn new(reset: u32, first: u32, known: u32) -> Self {
         Self {
             reset,
+            first,
             known,
-            value: 0,
+            value: first,
         }
     }
 
@@ -213,7 +219,11 @@ impl Register {
         if unknown != 0 {
             return Err(unsupported("the register bits", unknown));
         }
-        self.value = if value & self.reset == 0 { value } else { 0 };
+        self.value = if value & self.reset == 0 {
+            value
+        } else {
+            self.first
+        };
         Ok(())
     }
 }
@@ -321,6 +331,7 @@ impl Value for Register {
         let Self {
             // The construction gives them.
             reset: _,
+            first: _,
             known: _,
             value,
         } = self;

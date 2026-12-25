@@ -1,8 +1,8 @@
 //! The controller with no stick. See docs/hardware/memory-stick.md.
 
 use crate::{
-    CONTROL, DEVICE, FIFO, LINE, MOVES_DATA, NO_ANSWER, PACKET, READY, STATUS, read, send_word,
-    unsupported, write,
+    CONTROL, DEVICE, FIFO, LINE, MOVES_DATA, NO_ANSWER, PACKET, READY, SELECT_REGISTERS, STATUS,
+    read, send, send_word, storage::Sectors, unsupported, with_storage, write,
 };
 use psp_core::{
     device::{Device, Narrow},
@@ -12,6 +12,7 @@ use psp_core::{
 };
 
 const SETUP: u32 = 0x04;
+const SERIAL_BIT: u32 = 1 << 14;
 const TRANSFER: u32 = 0x00;
 const RESULT: u32 = 0x08;
 const REQUEST: u32 = 0x40;
@@ -20,9 +21,9 @@ const REQUEST: u32 = 0x40;
 #[test]
 fn each_reset_is_complete_immediately() {
     let mut controller = MemoryStick::default();
-    for (offset, reset) in [(CONTROL, 0x8000), (SETUP, 0x0001)] {
+    for (offset, reset, first) in [(CONTROL, 0x8000, SERIAL_BIT), (SETUP, 0x0001, 0)] {
         assert_eq!(write(&mut controller, offset, reset), Some(Ok(())));
-        assert_eq!(read(&mut controller, offset), Some(Ok(0)));
+        assert_eq!(read(&mut controller, offset), Some(Ok(first)));
     }
 }
 
@@ -38,11 +39,26 @@ fn the_registers_keep_the_values_of_the_start() {
 #[test]
 fn a_reset_removes_the_old_value_of_its_register() {
     let mut controller = MemoryStick::default();
-    for (offset, value, reset) in [(CONTROL, 0x2007, 0x8000), (SETUP, 0x025C, 0x0001)] {
+    let registers = [
+        (CONTROL, 0x2007, 0x8000, SERIAL_BIT),
+        (SETUP, 0x025C, 0x0001, 0),
+    ];
+    for (offset, value, reset, first) in registers {
         write(&mut controller, offset, value);
         write(&mut controller, offset, value | reset);
-        assert_eq!(read(&mut controller, offset), Some(Ok(0)));
+        assert_eq!(read(&mut controller, offset), Some(Ok(first)));
     }
+}
+
+/// The driver of 1.50 does not select a mode after the reset. A new stick has serial mode.
+#[test]
+fn the_controller_can_talk_to_a_new_stick_after_a_reset() {
+    let mut controller = with_storage(Sectors::new(8));
+    write(&mut controller, CONTROL, 0x8000);
+    let control = read(&mut controller, CONTROL).unwrap().unwrap();
+    write(&mut controller, CONTROL, control | 0x2007);
+    let result = send(&mut controller, SELECT_REGISTERS, &[4, 4, 0x10, 1]);
+    assert_eq!(result, Ok(()));
 }
 
 /// See docs/hardware/memory-stick.md#restart
@@ -78,14 +94,14 @@ fn a_program_cannot_request_an_unknown_packet_or_write_a_result() {
 #[test]
 fn an_unknown_bit_is_a_fault() {
     let mut controller = MemoryStick::default();
-    for (offset, value) in [(CONTROL, 0x1000), (SETUP, 0x1000)] {
+    for (offset, value, first) in [(CONTROL, 0x1000, SERIAL_BIT), (SETUP, 0x1000, 0)] {
         let fault = Fault::Unsupported {
             device: DEVICE,
             what: "the register bits",
             value,
         };
         assert_eq!(write(&mut controller, offset, value), Some(Err(fault)));
-        assert_eq!(read(&mut controller, offset), Some(Ok(0)));
+        assert_eq!(read(&mut controller, offset), Some(Ok(first)));
     }
 }
 

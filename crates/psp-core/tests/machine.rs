@@ -118,7 +118,8 @@ fn each_device_has_its_address() {
 fn the_memory_stick_controller_has_its_address() {
     let mut machine = machine(&[]);
     let at = PhysAddr(0x1D20_003C);
-    assert_eq!(machine.bus.read16(at), Ok(0));
+    // Bit 14 is serial mode.
+    assert_eq!(machine.bus.read16(at), Ok(0x4000));
     assert_eq!(machine.bus.write32(PhysAddr(0x1D20_0040), 0), Ok(()));
 }
 
