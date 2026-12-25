@@ -6,7 +6,6 @@ use crate::{
     memory::Memory,
     rate::Rate,
     saved_state::{SectionId, StateError, StateFile},
-    warning::{Warning, Warnings},
 };
 
 const DEVICE: &str = "audio";
@@ -47,13 +46,25 @@ const CONVERTED_OUTPUT_HAS_SPACE: u32 = 1 << 5;
 /// The driver writes this number of words before the start.
 const QUEUE_SIZE: u32 = 24;
 
-/// Output 0 uses its words at the correct time, but nobody hears them.
+/// More than the words of 10 frames. The machine loses the subsequent words.
+pub const LARGEST_SOUND: usize = 8192;
+
+/// What a program sent to output 0. See docs/hardware/audio.md#sound-for-the-host
+pub struct Sound {
+    /// The words in one second.
+    pub rate: u32,
+    /// Each word has one sample of 16 bits for each of the two channels.
+    pub words: Vec<u32>,
+}
+
+/// Output 0 uses its words at the correct time.
 pub struct Audio {
     registers: [u32; REGISTERS],
     queued_words: u32,
     rate: Rate,
     interrupt_state: u32,
-    warnings: Warnings,
+    /// The words for the host. The hardware does not have this list.
+    sound: Vec<u32>,
 }
 
 impl Default for Audio {
@@ -63,12 +74,25 @@ impl Default for Audio {
             queued_words: 0,
             rate: Rate::default(),
             interrupt_state: 0,
-            warnings: Warnings::new(DEVICE),
+            sound: Vec::new(),
         }
     }
 }
 
 impl Audio {
+    /// The words since the last call.
+    pub fn take_sound(&mut self) -> Sound {
+        let rate = if self.register(RATE_1) == RATE_48000 {
+            48_000
+        } else {
+            44_100
+        };
+        Sound {
+            rate,
+            words: std::mem::take(&mut self.sound),
+        }
+    }
+
     /// The devices that request data from the DMA controller. Bit N is request line N.
     pub fn dma_requests(&self) -> u32 {
         let is_on = self.register(RUN) & self.register(DMA_REQUEST) & OUTPUT != 0;
@@ -95,7 +119,7 @@ impl Audio {
         }
     }
 
-    fn add_word(&mut self) -> Result<(), Fault> {
+    fn add_word(&mut self, word: u32) -> Result<(), Fault> {
         if !self.has_space() {
             return Err(unsupported(
                 "a sample in a full queue at offset",
@@ -103,6 +127,9 @@ impl Audio {
             ));
         }
         self.queued_words += 1;
+        if self.sound.len() < LARGEST_SOUND {
+            self.sound.push(word);
+        }
         Ok(())
     }
 
@@ -128,7 +155,6 @@ impl Audio {
         if self.register(RATE_1) == 0 {
             return Err(unsupported("a start with the sample rate", 0));
         }
-        self.warnings.add("played no sound of output", 0);
         Ok(())
     }
 }
@@ -159,7 +185,7 @@ impl Device for Audio {
 
     fn write(&mut self, offset: u32, value: u32, _: &mut Memory) -> Result<(), Fault> {
         match offset {
-            OUTPUT_QUEUE => return self.add_word(),
+            OUTPUT_QUEUE => return self.add_word(value),
             CONVERTED_QUEUE => {
                 return Err(unsupported("a sample in the queue at offset", offset));
             }
@@ -179,10 +205,6 @@ impl Device for Audio {
         } else {
             LINE
         }
-    }
-
-    fn warnings(&self) -> Vec<Warning> {
-        self.warnings.list().to_vec()
     }
 
     /// The output needs a word that is not there, or its full queue can request data again.
@@ -215,22 +237,21 @@ impl Device for Audio {
     fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
         let id = SectionId {
             name: DEVICE,
-            version: 1,
+            version: 2,
         };
         let Self {
             registers,
             queued_words,
             rate,
             interrupt_state,
-            warnings,
+            sound: _,
         } = self;
         file.section(id, |section| {
             section.value(registers)?;
             section.value(queued_words)?;
             section.check(*queued_words <= QUEUE_SIZE, "the words in the queue")?;
             section.value(rate)?;
-            section.value(interrupt_state)?;
-            section.value(warnings)
+            section.value(interrupt_state)
         })
     }
 }

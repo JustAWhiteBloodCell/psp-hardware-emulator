@@ -1,4 +1,10 @@
-use psp_core::{audio::Audio, device::Device, fault::Fault, memory::Memory};
+use psp_core::{
+    audio::{Audio, LARGEST_SOUND},
+    device::Device,
+    fault::Fault,
+    memory::Memory,
+    saved_state::StateFile,
+};
 
 const POWER: u32 = 0x00;
 const RUN: u32 = 0x04;
@@ -197,17 +203,58 @@ fn an_output_requests_data_while_it_has_space() {
     assert_eq!(audio.0.dma_requests(), 0);
 }
 
-/// We do not play sound yet, so the machine must show that a program needs it.
+/// The host can play the sound, so a start loses nothing.
 #[test]
-fn each_start_of_the_output_gives_a_warning() {
+fn the_host_gets_each_word_one_time() {
     let mut audio = Bench::new();
-    assert_eq!(audio.0.warnings().len(), 0);
     fill_and_start(&mut audio);
-    audio.write(RUN, 1).unwrap();
-    let warnings = audio.0.warnings();
-    assert_eq!(warnings.len(), 1);
-    assert_eq!(warnings[0].what, "played no sound of output");
-    assert_eq!((warnings[0].value, warnings[0].count), (0, 1));
+    audio.0.advance(5035);
+    audio.write(OUTPUT_QUEUE, 0x8765_4321).unwrap();
+    let sound = audio.0.take_sound();
+    assert_eq!(sound.words[..24], [0x1234_5678; 24]);
+    assert_eq!(sound.words[24..], [0x8765_4321]);
+    assert_eq!(audio.0.take_sound().words, []);
+    assert_eq!(audio.0.warnings().len(), 0);
+}
+
+#[test]
+fn the_sound_has_the_rate_of_the_output() {
+    let mut audio = Bench::new();
+    for (value, rate) in [(0x80, 44_100), (0x100, 48_000)] {
+        audio.write(0x38, value).unwrap();
+        assert_eq!(audio.0.take_sound().rate, rate);
+    }
+}
+
+/// A run without a listener must not use more and more memory.
+#[test]
+fn the_sound_has_a_limit() {
+    let mut audio = Bench::new();
+    for _ in 0..=LARGEST_SOUND {
+        audio.write(QUEUE_RESET, 1).unwrap();
+        audio.write(OUTPUT_QUEUE, 1).unwrap();
+    }
+    assert_eq!(audio.0.take_sound().words.len(), LARGEST_SOUND);
+    audio.write(QUEUE_RESET, 1).unwrap();
+    audio.write(OUTPUT_QUEUE, 2).unwrap();
+    assert_eq!(audio.0.take_sound().words, [2]);
+}
+
+/// Equal runs must stay equal with and without sound.
+#[test]
+fn a_listener_does_not_change_the_state() {
+    let states = [false, true].map(|has_listener| {
+        let mut audio = Bench::new();
+        fill_and_start(&mut audio);
+        if has_listener {
+            audio.0.take_sound();
+        }
+        audio.0.advance(5035);
+        let mut file = StateFile::save();
+        audio.0.state(&mut file).unwrap();
+        file.into_bytes().unwrap()
+    });
+    assert!(states[0] == states[1]);
 }
 
 #[test]

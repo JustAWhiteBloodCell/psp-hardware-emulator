@@ -10,7 +10,7 @@ use parts::Kept;
 pub use saved_state::Loaded;
 
 use crate::{
-    audio::Audio,
+    audio::{Audio, Sound},
     bus::Bus,
     buttons::{Buttons, Stick},
     cpu::{Cpu, Stop, StopCause},
@@ -214,6 +214,11 @@ impl Machine {
     /// The bytes that the firmware sent to the debug UART after the last call.
     pub fn take_debug_text(&mut self) -> Vec<u8> {
         self.debug_uart.borrow_mut().take_output()
+    }
+
+    /// The sound after the last call. It is not a part of the saved state.
+    pub fn take_sound(&mut self) -> Sound {
+        self.audio.borrow_mut().take_sound()
     }
 
     /// The work that the emulator did not do since the start.
