@@ -4,10 +4,11 @@ mod saved_state;
 
 use crate::{
     ata_packet::{
-        self, AFTER_CHECK, CACHE_SELECT, CACHE_SENSE, DISC_CHECK, DISC_TYPE, DRIVE_DATA, GET_POWER,
-        INQUIRY, MODE_SELECT, MODE_SENSE, NEWER_DISC_CHECK, NEWER_MODE_SELECT, PACKET_SIZE, Packet,
-        READ, READ_LONG_STRUCTURE, READ_STRUCTURE, REQUEST_SENSE, RETURN_DRIVE_DATA, SLEEP, Sense,
-        TEST_UNIT_READY, TYPE_OF_FIRST_SECTOR,
+        self, AFTER_CHECK, CACHE_MODE_SIZE, CACHE_SELECT, CACHE_SENSE, DISC_CHECK, DISC_TYPE,
+        DRIVE_DATA, GET_POWER, INQUIRY, MODE_SELECT, MODE_SENSE, MODE_SIZE, NEWER_DISC_CHECK,
+        NEWER_MODE_SELECT, PACKET_SIZE, Packet, READ, READ_LONG_STRUCTURE, READ_STRUCTURE,
+        REQUEST_SENSE, RETURN_DRIVE_DATA, SHORT_MODE_SENSE, SLEEP, Sense, TEST_UNIT_READY,
+        TYPE_OF_FIRST_SECTOR,
     },
     device::{Device, Narrow},
     disc::{Disc, Region, SECTOR_SIZE, SectorError},
@@ -61,7 +62,7 @@ const IS_COMMAND: u32 = 1 << 0;
 const TO_CPU: u32 = 1 << 1;
 
 /// Without a disc, each of these packets has an error.
-const DISC_PACKETS: [Packet; 13] = [
+const DISC_PACKETS: [Packet; 14] = [
     TEST_UNIT_READY,
     READ_STRUCTURE,
     READ_LONG_STRUCTURE,
@@ -71,6 +72,7 @@ const DISC_PACKETS: [Packet; 13] = [
     NEWER_DISC_CHECK,
     AFTER_CHECK,
     MODE_SENSE,
+    SHORT_MODE_SENSE,
     CACHE_SENSE,
     MODE_SELECT,
     NEWER_MODE_SELECT,
@@ -341,7 +343,10 @@ impl AtaDrive {
             }
             DISC_TYPE => self.invent(command, ata_packet::disc_type()),
             TYPE_OF_FIRST_SECTOR => self.invent(command, ata_packet::type_of_sector()),
-            MODE_SENSE | CACHE_SENSE => self.invent(command, ata_packet::mode(&packet)),
+            MODE_SENSE | SHORT_MODE_SENSE => {
+                self.invent(command, ata_packet::mode(&packet, MODE_SIZE));
+            }
+            CACHE_SENSE => self.invent(command, ata_packet::mode(&packet, CACHE_MODE_SIZE)),
             DISC_CHECK | NEWER_DISC_CHECK if self.refuses_discs => self.fail(Sense::NOT_GENUINE),
             DISC_CHECK | NEWER_DISC_CHECK => self.phase = Phase::DiscCheck,
             MODE_SELECT | NEWER_MODE_SELECT | CACHE_SELECT => {

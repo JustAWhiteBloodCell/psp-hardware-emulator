@@ -22,9 +22,11 @@ pub const DISC_CHECK: Packet = [0xF1, 1, 0x10, 0, 0, 0, 0, 8, 0, 0, 0, 0];
 /// The driver of 2.50 sends this one.
 pub const NEWER_DISC_CHECK: Packet = [0xF1, 0, 0x10, 0, 0, 0, 0, 8, 0, 0, 0, 0];
 pub const AFTER_CHECK: Packet = [0xF7, 0, 0x40, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-pub const MODE_SENSE: Packet = mode_sense(0x1A, MODE_SIZE);
+pub const MODE_SENSE: Packet = mode_sense(POWER_PAGE, MODE_SIZE);
+/// The driver of 6.61 sends this one before `MODE_SENSE`, to get the length.
+pub const SHORT_MODE_SENSE: Packet = mode_sense(POWER_PAGE, 8);
 /// The page of the cache.
-pub const CACHE_SENSE: Packet = mode_sense(8, CACHE_MODE_SIZE);
+pub const CACHE_SENSE: Packet = mode_sense(CACHE_PAGE, CACHE_MODE_SIZE);
 pub const MODE_SELECT: Packet = mode_select(0x11, MODE_SIZE);
 /// The driver of 2.50 sends this one.
 pub const NEWER_MODE_SELECT: Packet = mode_select(0x10, MODE_SIZE);
@@ -41,8 +43,10 @@ pub const RETURN_DRIVE_DATA: Packet = [0xFD, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0];
 
 pub const READ: u8 = 0x28;
 
+const POWER_PAGE: u8 = 0x1A;
+const CACHE_PAGE: u8 = 8;
 pub const MODE_SIZE: usize = 28;
-const CACHE_MODE_SIZE: usize = 22;
+pub const CACHE_MODE_SIZE: usize = 22;
 const STRUCTURE_HEADER_SIZE: usize = 4;
 pub const DRIVE_DATA_SIZE: usize = 256;
 const POWER_SIZE: usize = 8;
@@ -173,11 +177,11 @@ const fn mode_select(flags: u8, size: usize) -> Packet {
     [0x55, flags, 0, 0, 0, 0, 0, 0, size as u8, 0, 0, 0]
 }
 
-/// The first two bytes give the number of the bytes after them.
-pub fn mode(packet: &Packet) -> Vec<u8> {
-    let size = packet[8];
-    let mut bytes = vec![0; usize::from(size)];
-    bytes[1] = size - 2;
+/// The first two bytes give the number of the bytes after them, also if the answer is shorter.
+pub fn mode(packet: &Packet, size: usize) -> Vec<u8> {
+    let mut bytes = vec![0; size];
+    bytes[1] = size as u8 - 2;
+    bytes.truncate(packet[8].into());
     bytes
 }
 

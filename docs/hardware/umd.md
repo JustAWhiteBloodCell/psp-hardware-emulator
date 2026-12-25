@@ -199,6 +199,7 @@ The driver needs the leaf `0x102` of the ID storage. With no ID storage, it send
 | `0xF1` | Unknown | Byte 1: 1, or 0 for 2.50. Byte 2: `0x10`. Byte 7: 8, the number of sectors | Data for command 8 |
 | `0xF7` | Unknown | Byte 2: `0x40` | No error |
 | `0x5A` | MODE SENSE | Byte 1: 8. Byte 2: page `0x1A`. Byte 8: length 28 | 28 bytes |
+| `0x5A` | MODE SENSE, 6.61 | Byte 1: 8. Byte 2: page `0x1A`. Byte 8: length 8, and then the complete length | Bytes 0 and 1: the number of all bytes after them |
 | `0x5A` | MODE SENSE, 2.50 | Byte 1: 8. Byte 2: page `0x08`. Byte 8: length 22 | 22 bytes. In byte 10, the driver uses bit 0. In byte 20, it uses bit 5 |
 | `0x55` | MODE SELECT | Byte 1: `0x11`, or `0x10` for 2.50. Byte 8: length 28 | The drive accepts 28 bytes |
 | `0x55` | MODE SELECT, 2.50 | Byte 1: `0x10`. Byte 8: length 22 | The drive accepts 22 bytes |
@@ -209,6 +210,8 @@ The driver needs the leaf `0x102` of the ID storage. With no ID storage, it send
 The names without "Unknown" are from Linux [2] [5]. The numbers in a packet have the high byte first. For `0xF1` and `0x28`, bit 0 of the features register is 1, which selects DMA.
 
 The driver of 2.50 sends packet `0xFC` one time after the settings, but not if the bytes 36 to 40 of INQUIRY are the text `1.020`. It keeps the 256 bytes. After a sleep of the console with a disc, it sends them back with packet `0xFD`. Thus the drive possibly loses this data when it has no power, which is a `guess`. It sends the packet again after an error, until there is no disc. `inferred` from `umdman` of 2.50 at `0x880F5BE0`, `0x880F94E0` and `0x880FDC38` in the RAM
+
+The driver of 6.61 asks for 8 bytes of page `0x1A` first. It adds 2 to the number in the bytes 0 and 1, and asks for this length. Then it writes 6 to byte 15, and 4 to the bytes 23 and 27, and sends the bytes back with MODE SELECT. Thus the number is the complete length and not the length of the short answer, and the page has a minimum of 28 bytes. `inferred` from `umdman` of 6.61 at `0x880D4F58` in the RAM
 
 Page `0x08` has the settings of the cache in Linux. `documented` [5] The use of its bits is `inferred` from `umdman` of 2.50 at `0x880F5128` and `0x880F54B0` in the RAM. Thus the two bits probably switch off the cache and the read of the next sectors, which is a `guess`.
 
@@ -354,7 +357,7 @@ The modules are `umd.rs`, `ata.rs` and `ata_drive.rs` in `crates/psp-core/src/`.
 - The drive accepts all packets of the table in [Disc](#disc). The two values of byte 1 in packet `0xF1` have the same result. This is a `guess`: 2.50 always sends 0 (`umdman` at `0x88102070` in the RAM), and then uses command 8 as 1.50 does.
 - With no disc, each packet has the error for "no disc", but INQUIRY and REQUEST SENSE have no error. This is a `guess`. REQUEST SENSE gives the last error, and the next packet or a software reset clears it. This is a `guess`.
 - In the answer to REQUEST SENSE, byte 0 is `0x70`, byte 7 is 10, and all bytes with no function on this page are 0. This is a `guess`.
-- READ STRUCTURE gives one layer, and the last sector from the size of the image. All bytes with no function on this page are 0. Packet `0xF0` gives `0x08`, and the new form gives `0x08` and 0. Only the sector and the number that 2.50 uses are possible. MODE SENSE gives the number of the bytes after byte 1 in byte 1, and 0 in all other bytes. Thus the bits of page `0x08` tell that the drive uses its cache. These answers are a `guess` and give warnings.
+- READ STRUCTURE gives one layer, and the last sector from the size of the image. All bytes with no function on this page are 0. Packet `0xF0` gives `0x08`, and the new form gives `0x08` and 0. Only the sector and the number that 2.50 uses are possible. MODE SENSE gives the number of the bytes after byte 1 in byte 1, and 0 in all other bytes. For page `0x1A`, this is 26, also in a short answer. Thus the bits of page `0x08` tell that the drive uses its cache. These answers are a `guess` and give warnings.
 - Packet `0x4A` gives event 0 and state 1, and after packet `0x1B` event 1 and state 5. Pin 24 is then 0. A software reset or a sleep of the console ends the sleep of the drive. Each other packet in the sleep is a fault. These results are a `guess`. The change of the pin gives no interrupt, also if the program selected its edges.
 - Packet `0xFC` gives 256 bytes of 0, also with no disc. This is a `guess` and gives a warning.
 - Packet `0xFD` accepts 256 bytes, also with no disc, and has no effect. This is a `guess` and gives a warning.
