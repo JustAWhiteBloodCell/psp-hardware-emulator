@@ -27,7 +27,8 @@ const STEPS: u32 = 0x28;
 const VALUE: u32 = 0x2C;
 
 const CONTROL_VALUE: u32 = 0x9B;
-const SETTING_VALUE: u32 = 0x0001_031B;
+/// The program selects one of them from the clocks. See docs/hardware/media-engine.md
+const SETTING_VALUES: [u32; 2] = [0x0000_031B, 0x0001_031B];
 const HALF_WORD: u32 = 0xFFFF;
 /// Three more buffers in each group.
 const BUFFER_BITS: u32 = 0xEE;
@@ -230,7 +231,7 @@ impl Device for VmeDma {
             ROW => self.row = Some(value),
             STEPS => self.steps = Some(value),
             VALUE => self.value = Some(value),
-            // The setting has only one known value.
+            // The setting changes no transfer.
             _ => {}
         }
         Ok(())
@@ -294,7 +295,7 @@ fn check_register(offset: u32, value: u32) -> Result<(), Fault> {
     let is_within = |bits: u32| value & !bits == 0;
     let (is_known, what) = match offset {
         CONTROL => (value == CONTROL_VALUE, "the control value"),
-        SETTING => (value == SETTING_VALUE, "the setting"),
+        SETTING => (SETTING_VALUES.contains(&value), "the setting"),
         LOCAL_ADDRESS => {
             let is_known = value & !PHYSICAL_BITS == WITHOUT_CACHE && value.is_multiple_of(2);
             (is_known, "the local address")

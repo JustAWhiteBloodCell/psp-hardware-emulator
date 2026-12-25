@@ -67,7 +67,7 @@ The base address is `0x040FF000`. The program uses it through `0x440FF000`, with
 | Offset | Access | Values in the run | Function |
 |---|---|---|---|
 | `0x00` | R/W | `0x9B` | Control. The program waits until bit 9, 11 or 12 is 0 |
-| `0x04` | W | `0x0001031B` | Unknown |
+| `0x04` | W | `0x0001031B`, `0x0000031B` | Bit 16 is probably a time setting for the clocks. After a change of a clock, the program compares the clock of the bus with the one of the CPU, and selects one of the two values. `inferred` from `meimg.img` of 2.50 at `0x88300504` The setting changes no transfer in the emulator |
 | `0x08` | W | `0x1D`, `0x21`. [VME](vme.md#dma-commands) has the other ones | Command. A write starts a transfer |
 | `0x10` | W | `0x40177430` | An address in the local RAM or in the main RAM. The program sets bits 29 to 31 to 2, so the access has no cache |
 | `0x14` | W | `0x7FF` | The number of units in a line, minus 1. The high 16 bits are the number of lines, minus 1 |

@@ -238,6 +238,16 @@ fn a_saved_state_has_the_words_and_the_command() {
     assert!(chip.save() == loaded.save());
 }
 
+/// The program selects one of them from the clocks.
+#[test]
+fn the_setting_has_two_known_values() {
+    let mut chip = Chip::new();
+    chip.write(SETTING, 0x0001_031B).unwrap();
+    chip.write(SETTING, 0x0000_031B).unwrap();
+    assert!(chip.write(SETTING, 0x0000_031A).is_err());
+    assert!(chip.write(SETTING, 0x0002_031B).is_err());
+}
+
 /// The program loads and runs a configuration at its start, before it uses the result.
 #[test]
 fn the_first_configuration_gives_a_warning() {
