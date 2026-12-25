@@ -3,6 +3,7 @@ use psp_core::{
     color_conversion::ColorConversion,
     device::Device,
     display_timer::DisplayTimer,
+    dma_copy,
     fault::Fault,
     lcd_controller::LcdController,
     memory::Memory,
@@ -117,7 +118,12 @@ fn the_scanout_keeps_its_picture() {
 
 #[test]
 fn the_color_conversion_keeps_its_matrix() {
-    let mut conversion = ColorConversion::default();
-    write(&mut conversion, &[(0, 1), (4, 2), (8, 3), (0xC, 4)]);
-    check(0x14, ColorConversion::default, conversion);
+    let new = || ColorConversion::new(&mut dma_copy::new().1);
+    let mut conversion = new();
+    write(&mut conversion, &[(0, 1), (0x20, 2), (0x24, 3), (0x2C, 4)]);
+    write(
+        &mut conversion,
+        &[(0x30, 1), (0x34, 2), (0x38, 3), (0x3C, 4)],
+    );
+    check(0x44, new, conversion);
 }

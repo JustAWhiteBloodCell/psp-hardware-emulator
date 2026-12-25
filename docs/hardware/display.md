@@ -24,17 +24,61 @@ The block starts at `0x1C800100`. We have only one source for it.
 
 ### Color conversion
 
-The block starts at `0x1C800150`. It is a different part of DMACplus, and it changes the pictures of the video decoder to RGB. The driver calls it AVC. All facts are `inferred` from `dmacplus.prx` 1.50. The use for the video colors is a `guess` from the name and the matrix.
+The block starts at `0x1C800120`. It is [channel 1](dma.md#channels-of-dmacplus) of DMACplus, and it changes the pictures of the [video decoder](video-decoder.md) to RGB. The driver calls it AVC. The facts are `inferred` from `dmacplus.prx` of 2.50, at `0x8807CE40`, `0x8807D0C8` and `0x8807D618` in the RAM, if there is no other label.
 
 | Address | Name | Access | Function |
 |---|---|---|---|
-| `0x1C800150` to `0x1C800158` | Matrix | R/W | Each register has three numbers of 10 bits, at bits 0, 10 and 20 |
-| `0x1C80015C` | Unknown | R/W | A number in bits 0 to 7, and one switch in bit 8 |
-| `0x1C800160` | Control | R/W | Bit 0 is probably the start. The driver writes 0 to stop |
+| `0x1C800120` to `0x1C80013C` | Buffers | R/W | The addresses of the 8 [picture buffers](#picture-buffers) |
+| `0x1C800140` | Size and mode | R/W | Bits 16 to 21: height. Bits 8 to 13: width. Both are in blocks of 16 pixels. Bit 0 is 1 for a picture in 6 buffers. Bits 1 and 2 are unknown settings of the driver |
+| `0x1C800144` | Output | R/W | Address of the RGB picture |
+| `0x1C800148` | Second output | R/W | An address, or 0. We do not know which part of the picture goes there |
+| `0x1C80014C` | Format | R/W | Bits 8 to 31: pixels from one line to the next. Bits 1 and 2: format. Bit 0 is 1 if there is a second output |
+| `0x1C800150` to `0x1C800158` | Matrix | R/W | One register for each of red, green and blue. Bits 0 to 9 are the factor of the brightness, bits 10 to 19 that of Cb, and bits 20 to 29 that of Cr |
+| `0x1C80015C` | Levels | R/W | Bits 0 to 7: the value of black. Bit 8 is 1. It probably selects colors that have 128 as the middle, which is a `guess` |
+| `0x1C800160` | Control | R/W | `0xD` starts a conversion, and 0 stops it |
 
-The driver reads the first four registers at its start, and writes them again after a suspend.
+- JPCSP has the same registers, and gives the same meaning for the size, the format and the start. `documented` [6]
+- The formats have the numbers of the [scanout](#pixel-formats). `documented` [6]
+- The end gives interrupt 21, with bit 1 in the [interrupt registers](dma.md#interrupts) of DMACplus.
+- A video picture uses the control value `0xD`. Bits 2 and 3 probably permit the two interrupts, which is a `guess` from the other channels.
 
-The module is `crates/psp-core/src/color_conversion.rs`. The registers keep their values, and they are 0 at the start, which is a `guess`. A conversion is not emulated, so a control value that is not 0 is a fault.
+The driver of 2.50 writes these numbers. With 7 bits after the point, they are the usual factors for video. Thus the numbers have a sign and 7 bits after the point. `inferred` from the values
+
+| Register | Value | Brightness | Cb | Cr |
+|---|---|---|---|---|
+| `0x1C800150`, red | `0x0CC00095` | 1.164 | 0 | 1.594 |
+| `0x1C800154`, green | `0x398F3895` | 1.164 | -0.391 | -0.813 |
+| `0x1C800158`, blue | `0x00040895` | 1.164 | 2.016 | 0 |
+| `0x1C80015C` | `0x110` | Black is 16 | | |
+
+#### Picture buffers
+
+The first 4 buffers have the brightness, with one byte for each pixel. The last 4 have the color, with two bytes for 2 x 2 pixels.
+
+- Two buffers have the left 16 pixels of each 32 pixels, and two have the right 16 pixels. The other division is by lines: each buffer has each second line.
+- A buffer contains columns of 16 bytes. A column goes from the top to the bottom of the picture, and then the next column starts.
+
+The columns and the two halves are `inferred` from `mpegbase.prx` of 2.50, from `0x88217878` to `0x88217DB8` in the RAM. The driver there calculates the addresses for a part of a picture. The sequence of the lines and of Cb and Cr is `documented` [6].
+
+| Buffer | Contents |
+|---|---|
+| 0 and 1 | Brightness of the even lines, left and right half |
+| 2 and 3 | Brightness of the odd lines, left and right half |
+| 4 and 5 | Cb and then Cr for the even color lines, left and right half |
+| 6 and 7 | The same for the odd color lines |
+
+**The sources disagree.** For JPCSP, the buffers 4 and 5 have the same half and different lines, and 6 and 7 have the other half. [6] The driver of 2.50 exchanges 4 with 5, and 6 with 7, if the part starts at a right half. It does the same with 0 and 1, and with 2 and 3. Thus we use the driver.
+
+#### Emulation of the color conversion
+
+The module is `crates/psp-core/src/color_conversion.rs`.
+
+- A start converts the complete picture immediately, and then gives the interrupt. This is a `guess`.
+- The result is rounded to the nearest number, and limited to 0 to 255. This is a `guess`.
+- A format with less than 8 bits for each color uses the upper bits. This is a `guess`. The transparency is 0. `documented` [6]
+- The registers are 0 after power-on, which is a `guess`.
+- A start is a fault for a picture in 6 buffers, a second output, the unknown bits of the mode, a size of 0, or bit 8 of the levels equal to 0.
+- No decoder writes the buffers now. Only tests with invented pictures used the conversion.
 
 ### LCD controller
 
@@ -167,6 +211,9 @@ The modules are `scanout.rs`, `lcd_controller.rs`, `raster.rs` and `display_time
 - **Which Y porches are correct?** Read `0x1E140020` and `0x1E140028` on each firmware version.
 - **What do the bits of `0x1E740000` and the register `0x1E740024` do?** Clear one bit at a time, and read the count.
 - **What does configuration bit 1 do?** Clear it on a console.
+- **Which halves and lines are in the color buffers 4 to 7?** Convert a picture on a console that has a different color in each block.
+- **How does the color conversion round a number?** Convert all values of the brightness on a console with the matrix of the driver.
+- **What are bits 1 and 2 of `0x1C800140`, and what goes to the second output?** Change one of them on a console, and compare the results.
 
 ## Sources
 
@@ -175,3 +222,4 @@ The modules are `scanout.rs`, `lcd_controller.rs`, `raster.rs` and `display_time
 3. uOFW, [`src/kd/lowio/lcdc.c`](https://github.com/uofw/uofw/blob/f7b0623168842f02cddbdbf9437ac0c2380c51c8/src/kd/lowio/lcdc.c)
 4. The module `display.prx` of firmware 1.50
 5. The module `lcdc.prx` of firmware 1.50
+6. JPCSP, [`MMIOHandlerDmacplus.java`](https://github.com/jpcsp/jpcsp/blob/master/src/jpcsp/memory/mmio/MMIOHandlerDmacplus.java) and [`sceMpegbase.java`](https://github.com/jpcsp/jpcsp/blob/master/src/jpcsp/HLE/modules/sceMpegbase.java)

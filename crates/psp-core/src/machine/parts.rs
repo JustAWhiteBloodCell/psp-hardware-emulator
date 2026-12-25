@@ -184,8 +184,6 @@ impl Machine {
         bus.attach(PhysAddr(0x1C60_0000), 0x14, Box::new(Clock::default()));
         let scanout = Box::new(self.scanout.clone());
         bus.attach(PhysAddr(0x1C80_0100), 0x14, scanout);
-        let conversion = Box::new(ColorConversion::default());
-        bus.attach(PhysAddr(0x1C80_0150), 0x14, conversion);
         let idle = Box::new(IdleChannel("DMA channel 3"));
         bus.attach(PhysAddr(0x1C80_01A0), 0x14, idle);
         let graphics_engine = Box::new(self.kept.graphics_engine.clone());
@@ -233,10 +231,12 @@ impl Machine {
     }
 }
 
-/// The two channels have the same interrupt registers.
+/// The three channels have the same interrupt registers.
 fn attach_memory_dma(bus: &mut Bus) -> Rc<RefCell<dma_to_media_engine::Channel>> {
     let (copy, mut interrupts) = dma_copy::new();
     let to_media_engine = shared(dma_to_media_engine::Channel::new(&mut interrupts));
+    let conversion = Box::new(ColorConversion::new(&mut interrupts));
+    bus.attach(PhysAddr(0x1C80_0120), 0x44, conversion);
     bus.attach(PhysAddr(0x1C80_0000), 0x1C, Box::new(interrupts));
     bus.attach(
         PhysAddr(0x1C80_0180),
