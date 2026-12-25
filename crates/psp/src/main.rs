@@ -5,7 +5,9 @@ use std::{env, error::Error, fs, process::ExitCode};
 const USAGE: &str = "usage: psp [OPTION]
   no option       show the test picture in a window
   --image FILE    write the picture to a PPM file, with no window
-  --capture FILE  open the window, write its contents to a PPM file and close it
+  --capture FILE  open the window, write its picture to a PPM file and close it
+  --capture-window FILE
+                  the same, with the menu bar
   --boot BOOT_ROM NAND KEYS STEPS [--picture FILE]
          [--pictures FOLDER FRAMES] [--press BUTTON FIRST LAST]... [--window]
          [--nand-changes FILE] [--syscon-state FILE]
@@ -62,7 +64,8 @@ fn run() -> Result<ExitCode, Box<dyn Error>> {
     match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
         [] => Window::open()?.hold(Some(&rgb))?,
         ["--image", file] => fs::write(file, ppm::encode(&rgb, WIDTH, HEIGHT))?,
-        ["--capture", file] => fs::write(file, Window::open()?.capture(&rgb)?)?,
+        ["--capture", file] => fs::write(file, Window::open()?.capture_picture(&rgb)?)?,
+        ["--capture-window", file] => fs::write(file, Window::open()?.capture(&rgb)?)?,
         ["--boot", boot_rom, nand, keys, steps, ref options @ ..] => {
             return Request::new([boot_rom, nand, keys], steps, options)?.run();
         }

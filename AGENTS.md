@@ -78,6 +78,7 @@ Give each register, timing or unusual behavior one of these labels. Put the fact
 | `docs/hardware/` | Hardware facts with evidence labels |
 | `docs/formats/` | File formats |
 | `docs/design.md` | The parts of the emulator and their interfaces |
+| `docs/menu-bar.md` | The menu bar in the window |
 | `crates/` | The emulator |
 | `guest/` | Our own programs for the PSP. See `docs/guest-programs.md` |
 | `firmware/` | Your firmware files. Git ignores them |

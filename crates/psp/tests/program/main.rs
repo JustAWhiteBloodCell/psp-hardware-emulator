@@ -292,6 +292,19 @@ fn boot_names_a_button_that_it_does_not_know() {
     assert!(text.contains("circel"), "{text}");
 }
 
+/// The bar has 12 lines of the picture, and the window shows each pixel two times as large.
+#[test]
+fn the_bar_is_above_the_picture_and_does_not_change_it() {
+    let picture_only = picture("--capture");
+    let window = picture("--capture-window");
+    let picture_only = picture_only.strip_prefix(b"P6\n960 544\n255\n").unwrap();
+    let window = window.strip_prefix(b"P6\n960 568\n255\n").unwrap();
+    let (bar, below) = window.split_at(24 * 960 * 3);
+    assert!(below == picture_only, "the picture is different");
+    let background = &bar[..3];
+    assert!(bar.chunks(3).any(|pixel| pixel != background), "no text");
+}
+
 #[test]
 fn boot_names_an_option_that_it_does_not_know() {
     let output = boot_with("option", &[0x1000_FFFF, 0], "1", &["--film"]);

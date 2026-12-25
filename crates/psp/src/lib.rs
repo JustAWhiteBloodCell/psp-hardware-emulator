@@ -1,11 +1,14 @@
 //! The program around the emulator. See docs/design.md.
 
 pub mod boot;
+pub mod controls;
 mod graphics;
 mod host;
 pub mod input;
 pub mod iso_file;
 mod kept_file;
+pub mod menu;
+mod menu_bar;
 pub mod nand_changes;
 mod next_run;
 mod output;

@@ -223,7 +223,7 @@ The shader blends with integers and then does the logic operation. The blending 
 - `crates/gpu` is a small separate crate with the few necessary `unsafe` calls. The owner selected this on 2026-12-24. The safe interface of `sdl3` 0.24 cannot read pixels back from the GPU. We keep SDL3 and add no dependency.
 - The shaders on the GPU calculate the transformation and the light. The owner decided on 2026-12-24 that GPU acceleration has priority. We accept that only tests with a GPU can examine these calculations, so they have a [stricter rule](testing.md#calculations-on-the-gpu). `psp-core` decodes the vertices and gives them to the renderer in model coordinates, together with the matrices, the lights and the material.
 - `glslc` compiles the shaders. The owner permitted this developer tool on 2026-12-24. We commit the GLSL source and the SPIR-V result, so a user does not need `glslc`. `tools/shaders.sh` compiles them and finds old results.
-- The controller and the menu bar are not started.
+- The [menu bar](menu-bar.md) uses the debug font of SDL, so it needs no font file and no dependency.
 - The CPU is a simple interpreter. We measure before we make it faster.
 - All devices run in one thread and in a fixed sequence, so each run gives the same result. The pixels that the GPU draws, and a program that reads them, are the exceptions.
 - `psp-core` has no dependencies. Ask the owner before you add one.

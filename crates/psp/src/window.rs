@@ -1,4 +1,4 @@
-use crate::{input::Input, pace::Pace, ppm};
+use crate::{controls::Controls, menu::Item, menu_bar, pace::Pace, ppm};
 use psp_core::{
     buttons::{Buttons, Stick},
     screen::{HEIGHT, WIDTH},
@@ -21,7 +21,7 @@ pub struct Window {
     gamepads: GamepadSubsystem,
     /// SDL sends the buttons of a controller only while it is open.
     open_gamepads: Vec<Gamepad>,
-    input: Input,
+    controls: Controls,
     start: Instant,
     pace: Pace,
     is_closed: bool,
@@ -30,7 +30,7 @@ pub struct Window {
 impl Window {
     pub fn open() -> Result<Self, Box<dyn Error>> {
         let sdl = sdl3::init()?;
-        let (width, height) = (WIDTH as u32, HEIGHT as u32);
+        let (width, height) = (WIDTH as u32, (menu_bar::HEIGHT + HEIGHT) as u32);
         let window = sdl
             .video()?
             .window("PSP", width * SCALE, height * SCALE)
@@ -44,7 +44,7 @@ impl Window {
             events: sdl.event_pump()?,
             gamepads: sdl.gamepad()?,
             open_gamepads: Vec::new(),
-            input: Input::default(),
+            controls: Controls::default(),
             start: Instant::now(),
             pace: Pace::default(),
             is_closed: false,
@@ -61,7 +61,7 @@ impl Window {
     pub fn show(&mut self, rgb: Option<&[u8]>) -> Result<ControlFlow<()>, Box<dyn Error>> {
         match rgb {
             Some(rgb) => self.draw(rgb)?,
-            None => self.clear(),
+            None => self.clear()?,
         }
         self.canvas.present();
         std::thread::sleep(self.pace.delay(self.start.elapsed()));
@@ -75,15 +75,29 @@ impl Window {
 
     /// The buttons that the user pressed since the last call.
     pub fn take_buttons(&mut self) -> Buttons {
-        self.input.take()
+        self.controls.input.take()
     }
 
     pub fn stick(&self) -> Stick {
-        self.input.stick()
+        self.controls.input.stick()
     }
 
-    /// Draw one picture and return the window contents as a PPM file.
+    /// Draws one picture and returns the contents of the window as a PPM file.
     pub fn capture(&mut self, rgb: &[u8]) -> Result<Vec<u8>, Box<dyn Error>> {
+        let (pixels, width, height) = self.read_window(rgb)?;
+        Ok(ppm::encode(&pixels, width, height))
+    }
+
+    /// The same, without the menu bar.
+    pub fn capture_picture(&mut self, rgb: &[u8]) -> Result<Vec<u8>, Box<dyn Error>> {
+        let (pixels, width, height) = self.read_window(rgb)?;
+        let bar = height * menu_bar::HEIGHT / (menu_bar::HEIGHT + HEIGHT);
+        let picture = &pixels[bar * width * 3..];
+        Ok(ppm::encode(picture, width, height - bar))
+    }
+
+    /// The pixels, the width and the height.
+    fn read_window(&mut self, rgb: &[u8]) -> Result<(Vec<u8>, usize, usize), Box<dyn Error>> {
         self.draw(rgb)?;
         let surface = self
             .canvas
@@ -96,14 +110,20 @@ impl Window {
                 .chunks(pitch)
                 .flat_map(|line| &line[..width * 3])
                 .copied()
-                .collect::<Vec<u8>>()
+                .collect()
         });
-        Ok(ppm::encode(&pixels, width, height))
+        Ok((pixels, width, height))
     }
 
     fn handle_events(&mut self) {
-        for event in self.events.poll_iter() {
-            self.input.handle(&event);
+        for mut event in self.events.poll_iter() {
+            if let Event::MouseButtonDown { .. } = event {
+                event.convert_coords(&self.canvas);
+            }
+            match self.controls.handle(&event) {
+                Some(Item::End) => self.is_closed = true,
+                None => {}
+            }
             if let Event::Quit { .. } = event {
                 self.is_closed = true;
             } else if let Event::GamepadAdded { which, .. } = event {
@@ -117,9 +137,11 @@ impl Window {
         }
     }
 
-    fn clear(&mut self) {
+    /// Makes the picture black and draws the bar.
+    fn clear(&mut self) -> Result<(), sdl3::Error> {
         self.canvas.set_draw_color(Color::BLACK);
         self.canvas.clear();
+        menu_bar::draw(&mut self.canvas, &self.controls.menu.texts())
     }
 
     fn draw(&mut self, rgb: &[u8]) -> Result<(), Box<dyn Error>> {
@@ -128,8 +150,9 @@ impl Window {
             textures.create_texture_streaming(PixelFormat::RGB24, WIDTH as u32, HEIGHT as u32)?;
         texture.set_scale_mode(ScaleMode::Nearest);
         texture.update(None, rgb, WIDTH * 3)?;
-        self.clear();
-        self.canvas.copy(&texture, None, None)?;
+        self.clear()?;
+        self.canvas
+            .copy(&texture, None, menu_bar::picture_place())?;
         Ok(())
     }
 }

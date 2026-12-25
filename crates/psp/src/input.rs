@@ -77,6 +77,13 @@ impl Input {
         }
     }
 
+    /// Releases all keys, also the new presses. The controller does not change.
+    pub fn release_keys(&mut self) {
+        self.held
+            .retain(|(source, _)| !matches!(source, Source::Key(_)));
+        self.pressed = self.held.iter().map(|&(_, button)| button).collect();
+    }
+
     /// The left stick of the controller has the same directions as the stick of the PSP.
     fn move_stick(&mut self, axis: Axis, value: i16) {
         let position = ((i32::from(value) + 0x8000) >> 8) as u8;
@@ -101,9 +108,12 @@ impl Input {
     }
 }
 
-/// The key or the button of an event, and if the user presses it.
+/// The key or the button of an event, and if the user presses it. A key that stays down sends
+/// more events, and they are not a press.
 fn change(event: &Event) -> Option<(Source, bool)> {
-    if let Event::KeyDown { scancode, .. } = event {
+    if let Event::KeyDown { repeat: true, .. } = event {
+        None
+    } else if let Event::KeyDown { scancode, .. } = event {
         scancode.map(|key| (Source::Key(key), true))
     } else if let Event::KeyUp { scancode, .. } = event {
         scancode.map(|key| (Source::Key(key), false))

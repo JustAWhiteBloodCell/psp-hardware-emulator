@@ -1,0 +1,27 @@
+# Menu bar
+
+The window of the emulator has one line of text above the picture. Use it to change the console during a run. The bar is not part of the PSP.
+
+## Use
+
+- **Mouse.** Click an item to start it.
+- **Keys.** F10 opens and closes the selection. The left and right arrow keys select an item. Return starts it, and Escape closes the selection.
+
+The machine continues to run while the selection is open. The PSP then does not get the keys, but it gets the buttons of the controller. A key that you hold when the selection opens or closes does nothing until you press it again.
+
+| Item | Function |
+|---|---|
+| `End` | Ends the run and closes the window. The program writes the same files as after the last step |
+
+## Rules
+
+- **The picture stays exact.** The bar has 12 lines of 480 pixels. The picture is below it and has its usual 480 x 272 pixels.
+- **Files do not contain the bar.** `--picture` and `--pictures` read the picture from the machine. `--capture` removes the bar, and `--capture-window` keeps it.
+- **Between two frames.** An item operates at the end of a frame, as the buttons do. If you use the menu, two runs can be different.
+- **Text.** SDL draws it with its debug font, which has 8 x 8 pixels for each character. Thus the bar has space for 60 characters, and we have no font file. SDL has this function from version 3.2.0.
+
+## Code
+
+- `crates/psp/src/menu.rs` has the items and the selection. It does not use SDL.
+- `crates/psp/src/controls.rs` gives each event to the menu or to the PSP.
+- `crates/psp/src/menu_bar.rs` draws the bar.
