@@ -1,7 +1,7 @@
 #version 450
 #extension GL_GOOGLE_include_directive : require
-// Clips triangles and calculates their screen coordinates.
-// See docs/hardware/graphics-engine.md#clipping
+// Clips shapes, and changes them into triangles in screen coordinates.
+// See docs/hardware/graphics-engine.md#clipping and #shapes
 
 #include "geometry.glsl"
 #include "numbers.glsl"
@@ -24,13 +24,25 @@ layout(set = 2, binding = 0) uniform Clipping {
     vec3 viewport_center;
     bool is_smooth;
     vec2 screen_offset;
-    // The first triangle, and the place of its first result in the triangles of the results.
+    uint kind;
+    // The first shape, and the place of its first result in the triangles of the results.
     uint first;
     uint first_result;
     uint count;
 };
 
+// The structure Kind in geometry/model.rs has the same numbers.
+const uint TRIANGLE = 0;
+const uint POINT = 1;
+const uint LINE = 2;
+const uint RECTANGLE = 3;
+const uint HALF_RECTANGLE = 4;
+
 const uint RESULT_SIZE = 14;
+// One step of the screen coordinates.
+const float STEP = 1.0 / 16.0;
+// The smallest step of the coordinates in the GPU. See renderer/lines.rs
+const float NUDGE = 1.0 / 256.0;
 // The first position after the screen coordinates.
 const float SCREEN_END = 4095.0 + 15.5 / 16.0;
 const float DEPTH_END = 65536.0;
@@ -67,6 +79,12 @@ float near_distance(ClipVertex vertex) {
     return distance;
 }
 
+// The GE does not clip the other shapes.
+bool can_be_clipped() {
+    return is_depth_clamped && (kind == TRIANGLE || kind == LINE);
+}
+
+// A line has the last vertex two times, and a point has one vertex three times.
 bool is_visible(ClipVertex triangle[3]) {
     int before_camera = 0;
     // The vertices outside the limits W and -W of X, Y and Z.
@@ -74,7 +92,7 @@ bool is_visible(ClipVertex triangle[3]) {
     ivec3 below = ivec3(0);
     for (int i = 0; i < 3; i++) {
         vec4 position = triangle[i].position;
-        bool will_be_clipped = is_depth_clamped && near_distance(triangle[i]) < 0.0;
+        bool will_be_clipped = can_be_clipped() && near_distance(triangle[i]) < 0.0;
         if (!will_be_clipped && !is_on_screen(position)) {
             return false;
         }
@@ -82,8 +100,9 @@ bool is_visible(ClipVertex triangle[3]) {
         above += ivec3(greaterThan(position.xyz, position.www));
         below += ivec3(greaterThan(-position.xyz, position.www));
     }
-    // Without the clamp, the GE does not clip, so it needs all vertices. A W of 0 is not on the screen.
-    bool is_before_camera = before_camera >= (is_depth_clamped ? 1 : 3);
+    // If the GE does not clip the shape, it needs all vertices. A W of 0 is not on the screen.
+    int necessary = !can_be_clipped() ? 3 : kind == LINE ? 0 : 1;
+    bool is_before_camera = before_camera >= necessary;
     return is_before_camera && all(lessThan(max(above, below), ivec3(3)));
 }
 
@@ -146,30 +165,162 @@ int cut(ClipVertex triangle[3], out ClipVertex shape[4]) {
     return size;
 }
 
-// The last vertex of the triangle gives the colors for flat shading.
-void write_corner(uint index, ClipVertex vertex, ClipVertex last) {
+// A corner for the vertex shader. The second color and the fog are the effects.
+struct Corner {
+    vec3 screen;
+    vec4 color;
+    vec3 texture_position;
+    vec4 effects;
+};
+
+// Without smooth shading, the last vertex of the shape gives the colors.
+Corner corner_of(ClipVertex vertex, ClipVertex last) {
+    ClipVertex source = is_smooth ? vertex : last;
     vec3 screen;
     to_screen(vertex.position, screen);
-    vec4 color = (is_smooth ? vertex.color : last.color) / 255.0;
-    vec3 second_color = (is_smooth ? vertex.second_color : last.second_color) / 255.0;
-    vec3 texture_position = vertex.texture_position.xyz / vertex.position.w;
+    return Corner(
+        screen, source.color / 255.0, vertex.texture_position.xyz / vertex.position.w,
+        vec4(source.second_color, vertex.fog) / 255.0
+    );
+}
+
+void write_corner(uint index, Corner corner) {
     float values[RESULT_SIZE] = float[](
-        screen.x, screen.y, screen.z,
-        color.r, color.g, color.b, color.a,
-        texture_position.x, texture_position.y, texture_position.z,
-        second_color.r, second_color.g, second_color.b,
-        vertex.fog / 255.0
+        corner.screen.x, corner.screen.y, corner.screen.z,
+        corner.color.r, corner.color.g, corner.color.b, corner.color.a,
+        corner.texture_position.x, corner.texture_position.y, corner.texture_position.z,
+        corner.effects.r, corner.effects.g, corner.effects.b, corner.effects.a
     );
     for (uint i = 0; i < RESULT_SIZE; i++) {
         results[index * RESULT_SIZE + i] = values[i];
     }
 }
 
+void write_triangle(uint result, Corner first_corner, Corner second_corner, Corner third_corner) {
+    write_corner(result * 3, first_corner);
+    write_corner(result * 3 + 1, second_corner);
+    write_corner(result * 3 + 2, third_corner);
+}
+
 // A triangle that does not exist has no area, so it has no pixels.
-void write_nothing(uint first_corner) {
-    for (uint i = 0; i < 3 * RESULT_SIZE; i++) {
-        results[first_corner * RESULT_SIZE + i] = 0.0;
+void write_nothing(uint result) {
+    Corner nothing = Corner(vec3(0.0), vec4(0.0), vec3(0.0), vec4(0.0));
+    write_triangle(result, nothing, nothing, nothing);
+}
+
+// The two triangles have the second and the third corner in common.
+void write_quad(uint result, Corner corners[4]) {
+    write_triangle(result, corners[0], corners[1], corners[2]);
+    write_triangle(result + 1, corners[1], corners[2], corners[3]);
+}
+
+Corner at_place(Corner corner, vec2 place) {
+    corner.screen.xy = place;
+    return corner;
+}
+
+void write_triangles(uint result, ClipVertex triangle[3]) {
+    ClipVertex shape[4];
+    int size = cut(triangle, shape);
+    // The two triangles of the shape contain its first corner.
+    for (int i = 0; i < 2; i++) {
+        if (i + 2 < size && is_on_screen(shape[0].position)
+            && is_on_screen(shape[i + 1].position) && is_on_screen(shape[i + 2].position)) {
+            write_triangle(
+                result + i, corner_of(shape[0], triangle[2]), corner_of(shape[i + 1], triangle[2]),
+                corner_of(shape[i + 2], triangle[2])
+            );
+        } else {
+            write_nothing(result + i);
+        }
     }
+}
+
+// All corners have the same values.
+void write_point(uint result, ClipVertex vertex) {
+    Corner corner = corner_of(vertex, vertex);
+    vec2 place = floor(corner.screen.xy);
+    write_quad(result, Corner[](
+        at_place(corner, place), at_place(corner, place + vec2(1.0, 0.0)),
+        at_place(corner, place + vec2(0.0, 1.0)), at_place(corner, place + 1.0)
+    ));
+}
+
+// The function `line` in renderer/lines.rs has the same steps.
+void write_line(uint result, ClipVertex first_vertex, ClipVertex last) {
+    ClipVertex ends[2] = ClipVertex[](first_vertex, last);
+    if (can_be_clipped() && near_distance(first_vertex) < 0.0) {
+        ends[0] = new_vertex(last, first_vertex);
+    } else if (can_be_clipped() && near_distance(last) < 0.0) {
+        ends[1] = new_vertex(first_vertex, last);
+    }
+    Corner start = corner_of(ends[0], last);
+    Corner end = corner_of(ends[1], last);
+    vec2 size = end.screen.xy - start.screen.xy;
+    int long_axis = abs(size.x) < abs(size.y) ? 1 : 0;
+    int short_axis = 1 - long_axis;
+    float steps = abs(size[long_axis]);
+    if (steps == 0.0 || !is_on_screen(ends[0].position) || !is_on_screen(ends[1].position)) {
+        write_nothing(result);
+        write_nothing(result + 1);
+        return;
+    }
+    precise float shift = NUDGE - size[short_axis] / steps / 2.0
+        - (size[short_axis] < 0.0 ? STEP : 0.0);
+    vec2 before = vec2(0.0);
+    vec2 after = vec2(0.0);
+    before[short_axis] = shift - 0.5;
+    after[short_axis] = shift + 0.5;
+    write_quad(result, Corner[](
+        at_place(start, start.screen.xy + before), at_place(start, start.screen.xy + after),
+        at_place(end, end.screen.xy + before), at_place(end, end.screen.xy + after)
+    ));
+}
+
+// The range goes from the side with the first vertex to the side with the second one. A center that is
+// one step before the smaller side is also in the shape.
+vec2 with_smaller_side(vec2 range) {
+    return range.x <= range.y ? vec2(range.x - STEP, range.y) : vec2(range.x, range.y - STEP);
+}
+
+// The second vertex gives the color and the depth. If the texture is turned, S changes with Y.
+Corner rectangle_corner(Corner start, Corner end, vec2 place, float fog) {
+    vec2 size = end.screen.xy - start.screen.xy;
+    vec2 part = mix(
+        (place - start.screen.xy) / size, vec2(0.0), equal(size, vec2(0.0))
+    );
+    bool is_turned = (size.x > 0.0) != (size.y > 0.0);
+    vec3 parts = is_turned ? part.yxx : part.xyx;
+    vec3 change = end.texture_position - start.texture_position;
+    return Corner(
+        vec3(place, end.screen.z), end.color, start.texture_position + change * parts,
+        vec4(end.effects.rgb, fog)
+    );
+}
+
+void write_rectangle(uint result, ClipVertex first_vertex, ClipVertex second_vertex, bool is_second) {
+    Corner start = corner_of(first_vertex, second_vertex);
+    Corner end = corner_of(second_vertex, second_vertex);
+    vec2 rows = vec2(start.screen.y, end.screen.y);
+    vec2 columns = vec2(start.screen.x, end.screen.x);
+    float middle = columns.x + trunc((columns.y - columns.x) / 2.0 / STEP) * STEP;
+    // Only this turned rectangle has the rule of the columns also for the rows.
+    if (columns.x < columns.y && rows.x > rows.y) {
+        rows = with_smaller_side(rows);
+    }
+    columns = with_smaller_side(columns);
+    float fog = end.effects.a;
+    if (kind == HALF_RECTANGLE) {
+        // Each half has the fog of the vertex on the other side.
+        columns = is_second ? vec2(middle, columns.y) : vec2(columns.x, middle);
+        fog = is_second ? start.effects.a : end.effects.a;
+    }
+    write_quad(result, Corner[](
+        rectangle_corner(start, end, vec2(columns.x, rows.x), fog),
+        rectangle_corner(start, end, vec2(columns.y, rows.x), fog),
+        rectangle_corner(start, end, vec2(columns.x, rows.y), fog),
+        rectangle_corner(start, end, vec2(columns.y, rows.y), fog)
+    ));
 }
 
 void main() {
@@ -177,23 +328,22 @@ void main() {
         return;
     }
     uint first_corner = (first + gl_GlobalInvocationID.x) * 3;
-    ClipVertex triangle[3];
+    ClipVertex shape[3];
     for (uint i = 0; i < 3; i++) {
-        triangle[i] = vertices[corners[first_corner + i]];
+        shape[i] = vertices[corners[first_corner + i]];
     }
-    ClipVertex shape[4];
-    int size = is_visible(triangle) ? cut(triangle, shape) : 0;
-    // The two triangles of the shape contain its first corner.
-    for (int half_index = 0; half_index < 2; half_index++) {
-        uint result = (first_result + gl_GlobalInvocationID.x * 2 + half_index) * 3;
-        if (half_index + 2 < size && is_on_screen(shape[0].position)
-            && is_on_screen(shape[half_index + 1].position)
-            && is_on_screen(shape[half_index + 2].position)) {
-            write_corner(result, shape[0], triangle[2]);
-            write_corner(result + 1, shape[half_index + 1], triangle[2]);
-            write_corner(result + 2, shape[half_index + 2], triangle[2]);
-        } else {
-            write_nothing(result);
-        }
+    uint result = first_result + gl_GlobalInvocationID.x * 2;
+    if (!is_visible(shape)) {
+        write_nothing(result);
+        write_nothing(result + 1);
+    } else if (kind == TRIANGLE) {
+        write_triangles(result, shape);
+    } else if (kind == POINT) {
+        write_point(result, shape[0]);
+    } else if (kind == LINE) {
+        write_line(result, shape[0], shape[1]);
+    } else {
+        bool is_second = corners[first_corner + 2] == corners[first_corner + 1];
+        write_rectangle(result, shape[0], shape[1], is_second);
     }
 }

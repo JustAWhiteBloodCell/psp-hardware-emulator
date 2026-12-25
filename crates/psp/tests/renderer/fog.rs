@@ -17,7 +17,7 @@ fn range(end: f32, slope: f32) -> [u32; 2] {
     [float(0xCD, end), float(0xCE, slope)]
 }
 
-fn random_fog(random: &mut Random) -> Vec<u32> {
+pub fn random_fog(random: &mut Random) -> Vec<u32> {
     let slopes = [0.25, 0.5, -0.75, 4.0, -8.0, 0.0];
     let slope = slopes[random.below(6) as usize];
     let range = range(random.float(1.5), slope);

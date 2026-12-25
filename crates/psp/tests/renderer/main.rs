@@ -10,6 +10,7 @@ mod geometry;
 mod light;
 mod lines;
 mod model;
+mod model_shapes;
 mod pixel_tests;
 mod render_passes;
 mod shapes;

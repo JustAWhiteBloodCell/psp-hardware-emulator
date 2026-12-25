@@ -1,7 +1,7 @@
 //! A draw in model coordinates, for the shaders `transform.comp` and `clip.comp`.
 
 use super::{
-    super::{shapes, switches::unsupported},
+    super::shapes,
     bones::Bones,
     light::{self, DIFFUSE_AND_SPECULAR, Lighting},
     matrix::{Matrix, combine},
@@ -10,7 +10,7 @@ use super::{
 use psp_core::{
     fault::Fault,
     graphics_engine::{
-        renderer::{Draw, Shape, Vertex},
+        renderer::{Draw, Primitive, Shape, Vertex},
         state::{Light, State},
     },
 };
@@ -20,7 +20,7 @@ pub struct Model {
     pub points: Vec<Vertex>,
     pub bones: Option<Bones>,
     pub grid: Option<Grid>,
-    /// The vertices of each triangle.
+    /// Three vertices for each shape. See `Kind`.
     pub corners: Vec<[u32; 3]>,
     pub transformation: Transformation,
     pub clipping: Clipping,
@@ -64,26 +64,38 @@ pub struct Clipping {
     viewport_center: [f32; 3],
     is_smooth: u32,
     screen_offset: [f32; 2],
+    kind: Kind,
     first: u32,
     first_result: u32,
     count: u32,
 }
 
+/// The shape of three vertices. The shader has the same numbers.
+#[repr(u32)]
+#[derive(Clone, Copy)]
+enum Kind {
+    Triangle,
+    /// The first vertex.
+    Point,
+    /// The first and the second vertex.
+    Line,
+    /// The first and the second vertex.
+    Rectangle,
+    /// The third vertex selects the half of the rectangle that contains it.
+    HalfRectangle,
+}
+
 impl Model {
     pub fn new(draw: &Draw<'_>, state: &State) -> Result<Self, Fault> {
-        let (grid, corners) = match draw.shape {
+        let (grid, (kind, corners)) = match draw.shape {
             Shape::Primitive(primitive) => {
-                let corners = shapes::corners(primitive, draw.vertices.len() as u32);
-                let what = "this primitive with a transformation";
-                (
-                    None,
-                    corners.ok_or_else(|| unsupported(what, primitive as u32))?,
-                )
+                let vertices: Vec<u32> = (0..draw.vertices.len() as u32).collect();
+                (None, corners(primitive, &vertices, state))
             }
             Shape::Surface(surface) => {
                 let grid = Grid::new(&surface, state)?;
                 let corners = grid.corners();
-                (Some(grid), corners)
+                (Some(grid), (Kind::Triangle, corners))
             }
         };
         Ok(Self {
@@ -92,7 +104,7 @@ impl Model {
             grid,
             corners,
             transformation: transformation(state),
-            clipping: clipping(state),
+            clipping: clipping(kind, state),
         })
     }
 
@@ -102,6 +114,25 @@ impl Model {
             Some(grid) => grid.len(),
             None => self.points.len() as u32,
         }
+    }
+}
+
+fn corners(primitive: Primitive, vertices: &[u32], state: &State) -> (Kind, Vec<[u32; 3]>) {
+    let pairs = vertices.as_chunks().0.iter();
+    let line = |&[first, last]: &[u32; 2]| [first, last, last];
+    match primitive {
+        Primitive::Triangles => (Kind::Triangle, vertices.as_chunks().0.to_vec()),
+        Primitive::TriangleStrip => (Kind::Triangle, shapes::strip(vertices)),
+        Primitive::TriangleFan => (Kind::Triangle, shapes::fan(vertices)),
+        Primitive::Points => (Kind::Point, vertices.iter().map(|&at| [at; 3]).collect()),
+        Primitive::Lines => (Kind::Line, pairs.map(line).collect()),
+        Primitive::LineStrip => (Kind::Line, vertices.array_windows().map(line).collect()),
+        Primitive::Rectangles if state.fog().is_some() => {
+            let halves =
+                |&[first, second]: &[u32; 2]| [[first, second, first], [first, second, second]];
+            (Kind::HalfRectangle, pairs.flat_map(halves).collect())
+        }
+        Primitive::Rectangles => (Kind::Rectangle, pairs.map(line).collect()),
     }
 }
 
@@ -192,7 +223,7 @@ pub fn columns(matrix: &[f32; 12]) -> Matrix {
     })
 }
 
-fn clipping(state: &State) -> Clipping {
+fn clipping(kind: Kind, state: &State) -> Clipping {
     let viewport = state.viewport();
     Clipping {
         viewport_scale: viewport.scale,
@@ -200,6 +231,7 @@ fn clipping(state: &State) -> Clipping {
         viewport_center: viewport.center,
         is_smooth: state.has_smooth_shading().into(),
         screen_offset: state.screen_offset().into(),
+        kind,
         first: 0,
         first_result: 0,
         count: 0,

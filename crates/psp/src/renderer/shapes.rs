@@ -41,19 +41,8 @@ pub fn triangles(primitive: Primitive, vertices: &[Vertex], is_smooth: bool) -> 
     triangles
 }
 
-/// The vertices of each triangle. Returns nothing for a primitive that has no triangles.
-pub fn corners(primitive: Primitive, count: u32) -> Option<Vec<[u32; 3]>> {
-    let vertices: Vec<u32> = (0..count).collect();
-    match primitive {
-        Primitive::Triangles => Some(vertices.as_chunks().0.to_vec()),
-        Primitive::TriangleStrip => Some(strip(&vertices)),
-        Primitive::TriangleFan => Some(fan(&vertices)),
-        Primitive::Points | Primitive::Lines | Primitive::LineStrip | Primitive::Rectangles => None,
-    }
-}
-
 /// The last vertex must stay the last one, because it gives the color.
-fn strip<T: Copy>(vertices: &[T]) -> Vec<[T; 3]> {
+pub fn strip<T: Copy>(vertices: &[T]) -> Vec<[T; 3]> {
     let corners = vertices.array_windows().enumerate();
     corners
         .map(|(index, &[first, second, third])| {
@@ -66,7 +55,7 @@ fn strip<T: Copy>(vertices: &[T]) -> Vec<[T; 3]> {
         .collect()
 }
 
-fn fan<T: Copy>(vertices: &[T]) -> Vec<[T; 3]> {
+pub fn fan<T: Copy>(vertices: &[T]) -> Vec<[T; 3]> {
     let Some((&center, rest)) = vertices.split_first() else {
         return Vec::new();
     };

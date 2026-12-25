@@ -1,8 +1,5 @@
 use crate::{
-    bench::{
-        Bench, FORMAT_8888, LINES, OLD, POINTS, RECTANGLES, SMOOTH, TARGET, TRIANGLE_FAN,
-        TRIANGLE_STRIP, TRIANGLES,
-    },
+    bench::{Bench, FORMAT_8888, OLD, SMOOTH, TRIANGLE_FAN, TRIANGLE_STRIP, TRIANGLES},
     geometry::{Vertex, transform},
     model::{
         DEPTH_CLAMP, PROJECTION, Random, TYPE_WITH_NORMAL, VIEW, VIEWPORT, WORLD, assert_same,
@@ -10,7 +7,6 @@ use crate::{
     },
     software_gpu,
 };
-use psp_core::fault::Fault;
 use sdl3::gpu::Device;
 
 const TEXTURE: u32 = 0x0803_0000;
@@ -381,32 +377,6 @@ fn an_environment_texture_has_the_pixels_of_the_reference() {
                 });
                 // The two draws round in different ways at the edge of a texel.
                 assert_same(&format!("seed {seed}"), &bench, &expected, 1);
-            }
-        },
-    );
-}
-
-#[test]
-fn a_part_that_we_do_not_know_is_a_fault() {
-    software_gpu::run(
-        "transformation::a_part_that_we_do_not_know_is_a_fault",
-        |device| {
-            let cases = [
-                (vec![], POINTS, "this primitive with a transformation"),
-                (vec![], LINES, "this primitive with a transformation"),
-                (vec![], RECTANGLES, "this primitive with a transformation"),
-            ];
-            for (commands, primitive, what) in cases {
-                let mut bench = Bench::new(device);
-                let setup = [&[FORMAT_8888][..], &identity(), &commands].concat();
-                let draw = [0x0120_0000, primitive | 6];
-                let result = bench.run(&[&setup[..], &draw].concat());
-                let is_correct = matches!(
-                    result,
-                    Err(Fault::Unsupported { device: "renderer", what: found, .. }) if found == what
-                );
-                assert!(is_correct, "{what}: {result:?}");
-                assert_eq!(bench.pixel(0, 0), OLD, "{what} at {TARGET:#x}");
             }
         },
     );

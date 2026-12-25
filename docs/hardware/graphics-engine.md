@@ -406,11 +406,11 @@ For a curved surface, the direction of the triangles is a `guess`. A test on a c
 
 #### Other shapes
 
-A rectangle follows steps 1 and 3, with its two vertices. The GE does not clip it. With and without the clamp, the GE does not draw it if a vertex has a W of 0 or less. `documented` [13]
+A rectangle follows steps 1 and 3, with its two vertices. The GE does not clip it, so the two vertices must always be on the screen. With and without the clamp, the GE does not draw it if a vertex has a W of 0 or less. `documented` [13]
 
 A line follows steps 1 and 3 with its two vertices, and then steps 4 and 5. Without the clamp, it also follows step 2. `documented` [13] If the GE clips a line without smooth shading, we keep the color of its last vertex. This is a `guess`: source [5] mixes the color for a new last vertex.
 
-A point follows steps 1 and 3. The depth range also operates on its pixel.
+A point follows steps 1 and 3, and it must always be on the screen. The depth range also operates on its pixel.
 
 ### Light
 
@@ -491,11 +491,14 @@ A copy moves the lines from top to bottom. `documented` [5] In source [5], a str
 
 These facts are `documented` [5]. We examined only through mode.
 
-- The GE draws a pixel if its center is in the shape. Thus the right and bottom sides of a rectangle are not in it. For a triangle, a center on the left or top side is in the shape. A rectangle with a transformation also contains a center that is 1/16 pixel to the left of its left side. `documented` [16]
+- The GE draws a pixel if its center is in the shape. Thus the right and bottom sides of a rectangle are not in it. For a triangle, a center on the left or top side is in the shape. A rectangle with a transformation also contains a center that is 1/16 pixel to the left of its left side. If it goes from the bottom left to the top right, this rule is also for its top side. `documented` [16] and [31]
 - The drawing area starts at the scissor start. It ends at the smaller value of the scissor end and the region end, for X and for Y. The end is the last pixel in the area.
 - Without smooth shading, a triangle has the color of its last vertex.
 - In a triangle, a pixel has the color and the depth of its center. The GE drops the fractions. It calculates the change for each 1/16 pixel with 14 bits after the point, and we use the numbers of the host. `documented` [17]
 - A rectangle has the color and the depth of its second corner, also with smooth shading.
+- With fog, the half of a rectangle with the first corner has the fog of the second corner. The other half has the fog of the first corner. Source [5] did not examine the exact middle.
+- In a rectangle with a transformation, S / W changes with X, T / W changes with Y, and 1 / W changes with X. Thus the picture is not a usual perspective if the two corners have a different W. If the texture is turned, S / W changes with Y, and T / W changes with X. `documented` [31]
+- For a rectangle with the texture matrix, we use the same rule, and Q / W changes with X. This is a `guess`. Source [5] does not use W there.
 - Culling order 0 does not draw the triangles that are clockwise on the screen. Order 1 does not draw the other ones. [6] agrees with this.
 - All triangles of a strip or a fan have the direction of the first one.
 - Culling has no effect on points, lines, rectangles and in clear mode.
@@ -811,3 +814,4 @@ That programs do not do this is a `guess`. Firmware 1.50 gives the same pictures
 28. PPSSPP, the change for the [bones and the morphing](https://github.com/hrydgard/ppsspp/commit/0f0e31e373d4069e4566cc6df513ef3d24821a91) of 2026-10-01
 29. PPSSPP, the change for the [clipping at the near plane](https://github.com/hrydgard/ppsspp/commit/524fac1c32c9c66a94232ded7a0b7e8d11f52ef7) of 2026-09-30
 30. PPSSPP, the change for the [morphing of colors and of weights](https://github.com/hrydgard/ppsspp/commit/23acecbe307b1e33603875b2c833791a4ad8eb2d) of 2026-10-01
+31. PPSSPP, the changes for [turned rectangles](https://github.com/hrydgard/ppsspp/commit/f5bfa778415c3ddd15835051225edcff507796fa) and for [rectangles with a different W at each corner](https://github.com/hrydgard/ppsspp/commit/9bca02467419410469f35f070b2645b526ed0b50) of 2026-10-01
