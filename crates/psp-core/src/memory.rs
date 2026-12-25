@@ -139,7 +139,8 @@ impl Memory {
             }
             *place = data;
             if number == FIRST {
-                self.decoded.forget_word(offset);
+                let words = (offset..offset + N).step_by(4);
+                words.for_each(|word| self.decoded.forget_word(word));
             }
             Some(Ok(()))
         })

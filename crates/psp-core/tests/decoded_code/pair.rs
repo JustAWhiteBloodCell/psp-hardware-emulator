@@ -5,6 +5,7 @@ use psp_core::{
     kirk::keys::Keys,
     machine::Machine,
     nand::{IMAGE_SIZE, NandImage},
+    saved_state::Origin,
 };
 
 /// The programs start here, near the end of a page of 4 KiB.
@@ -70,6 +71,16 @@ impl Pair {
         }
         assert_eq!(state(fast), state(slow));
         fast.cpu.register(2)
+    }
+
+    /// A saved state has all registers, also those of the FPU and the VFPU.
+    pub fn compare_saved_states(&mut self) {
+        let origin = Origin::new(b"the ROM", b"the image");
+        let [fast, slow] = self
+            .machines
+            .each_mut()
+            .map(|machine| machine.save_state(&origin, 0).unwrap());
+        assert!(fast == slow, "the states are different");
     }
 }
 

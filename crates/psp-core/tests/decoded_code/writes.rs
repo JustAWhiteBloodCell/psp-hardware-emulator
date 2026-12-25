@@ -89,6 +89,21 @@ fn a_write_over_the_limit_of_two_pages_changes_both() {
     assert_eq!(pair.run_from(place, 4), 0x112);
 }
 
+/// `Memory::write` permits each size, so one write can contain some instructions.
+#[test]
+fn a_write_of_four_words_changes_each_of_them() {
+    let place = 0x8800_2010;
+    let mut pair = Pair::new(&[]);
+    pair.put(place, &[add(1); 4]);
+    assert_eq!(pair.run_from(place, 4), 4);
+    let code = [add(0x10), add(0x20), add(0x40), add(0x80)];
+    let code = code.map(u128::from).into_iter().rev();
+    let code = code.fold(0, |all, word| all << 32 | word).to_le_bytes();
+    pair.each(|machine| machine.bus.memory.write(physical(place), code).unwrap());
+    pair.set(&[(2, 0)]);
+    assert_eq!(pair.run_from(place, 4), 0xF0);
+}
+
 /// The CPU starts the DMA channel that copies memory.
 #[test]
 fn a_dma_copy_changes_the_code() {
@@ -134,13 +149,8 @@ fn a_loaded_state_changes_the_code() {
 /// A save does not change the code, and the run continues.
 #[test]
 fn a_save_changes_nothing() {
-    let origin = Origin::new(b"the ROM", b"the image");
     let mut pair = Pair::new(&[add(1), special(0x21, 2, 2, 2, 0), jump(2, CODE), NOP]);
     pair.run(7);
-    let states = pair
-        .machines
-        .each_mut()
-        .map(|machine| machine.save_state(&origin, 7).unwrap());
-    assert!(states[0] == states[1], "the states are different");
+    pair.compare_saved_states();
     pair.run(9);
 }
