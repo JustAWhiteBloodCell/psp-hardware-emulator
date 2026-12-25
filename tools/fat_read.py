@@ -1,10 +1,10 @@
 """Read the files of a FAT12 volume. It uses only the values in the volume."""
 import struct
 
-from fat_image import (ENTRY, FIRST_END_MARK, FOLDER, LAST_PART, LONG, LONG_NAME, FatError,
-                       checksum)
+from fat_names import ENTRY, FOLDER, LAST_PART, LONG, LONG_NAME, FatError, checksum
 
 FIELDS = struct.Struct("<HBHBHHBH")
+FIRST_END_MARK = 0xFF8
 VOLUME_LABEL = 0x08
 DELETED = 0xE5
 
@@ -54,7 +54,7 @@ def list_folder(entries):
         elif entry[11] == LONG_NAME:
             parts.append(LONG.unpack(entry))
         else:
-            short, attributes, _, cluster, size = ENTRY.unpack(entry)
+            short, attributes, _, _, cluster, size = ENTRY.unpack(entry)
             if not attributes & VOLUME_LABEL and entry[0] != ord("."):
                 yield full_name(short, parts), attributes, cluster, size
             parts = []
