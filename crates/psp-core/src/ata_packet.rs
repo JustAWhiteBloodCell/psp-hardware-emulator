@@ -34,11 +34,15 @@ pub const GET_POWER: Packet = [0x4A, 1, 0, 0, 4, 0, 0, 0, POWER_SIZE as u8, 0, 0
 /// The packet START STOP UNIT, which the driver uses only for this.
 pub const SLEEP: Packet = [0x1B, 1, 0, 0, 0x50, 0, 0, 0, 0, 0, 0, 0];
 
+/// The driver of 2.50 asks for 256 bytes and only keeps them. The name is ours.
+pub const DRIVE_DATA: Packet = [0xFC, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0];
+
 pub const READ: u8 = 0x28;
 
 pub const MODE_SIZE: usize = 28;
 const CACHE_MODE_SIZE: usize = 22;
 const STRUCTURE_HEADER_SIZE: usize = 4;
+pub const DRIVE_DATA_SIZE: usize = 256;
 const POWER_SIZE: usize = 8;
 const SENSE_SIZE: usize = 18;
 const INQUIRY_SIZE: usize = 56;
@@ -140,6 +144,10 @@ pub fn structure(packet: &Packet, sector_count: u32) -> Option<Vec<u8>> {
 
 pub fn disc_type() -> Vec<u8> {
     vec![0x08]
+}
+
+pub fn drive_data() -> Vec<u8> {
+    vec![0; DRIVE_DATA_SIZE]
 }
 
 pub fn type_of_sector() -> Vec<u8> {

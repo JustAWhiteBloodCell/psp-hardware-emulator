@@ -4,9 +4,9 @@ mod saved_state;
 
 use crate::{
     ata_packet::{
-        self, AFTER_CHECK, CACHE_SELECT, CACHE_SENSE, DISC_CHECK, DISC_TYPE, GET_POWER, INQUIRY,
-        MODE_SELECT, MODE_SENSE, NEWER_DISC_CHECK, NEWER_MODE_SELECT, PACKET_SIZE, Packet, READ,
-        READ_LONG_STRUCTURE, READ_STRUCTURE, REQUEST_SENSE, SLEEP, Sense, TEST_UNIT_READY,
+        self, AFTER_CHECK, CACHE_SELECT, CACHE_SENSE, DISC_CHECK, DISC_TYPE, DRIVE_DATA, GET_POWER,
+        INQUIRY, MODE_SELECT, MODE_SENSE, NEWER_DISC_CHECK, NEWER_MODE_SELECT, PACKET_SIZE, Packet,
+        READ, READ_LONG_STRUCTURE, READ_STRUCTURE, REQUEST_SENSE, SLEEP, Sense, TEST_UNIT_READY,
         TYPE_OF_FIRST_SECTOR,
     },
     device::{Device, Narrow},
@@ -314,6 +314,7 @@ impl AtaDrive {
                 self.phase = Phase::Complete;
             }
             INQUIRY => self.invent(command, ata_packet::identity()),
+            DRIVE_DATA => self.invent(command, ata_packet::drive_data()),
             _ if packet[0] == READ => return self.read_sectors(&packet),
             _ if DISC_PACKETS.contains(&packet) => return self.run_with_disc(packet),
             _ => return Err(unsupported("the packet", command)),

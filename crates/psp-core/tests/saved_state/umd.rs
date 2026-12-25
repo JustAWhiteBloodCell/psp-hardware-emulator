@@ -105,6 +105,14 @@ fn an_answer_continues_in_the_middle() {
     check(SIZE, self::drive, drive);
 }
 
+#[test]
+fn the_longest_answer_continues() {
+    let mut drive = drive();
+    send(&mut drive, &[], &[0xFC, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0]);
+    let mut loaded = load(self::drive(), &save(&mut drive)).unwrap();
+    assert_eq!(read_data(&mut loaded), 0);
+}
+
 /// The firmware asks for the reason of the last error with a new packet.
 #[test]
 fn the_drive_keeps_its_last_error() {

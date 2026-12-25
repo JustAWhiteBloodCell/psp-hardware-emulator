@@ -202,9 +202,12 @@ The driver needs the leaf `0x102` of the ID storage. With no ID storage, it send
 | `0x5A` | MODE SENSE, 2.50 | Byte 1: 8. Byte 2: page `0x08`. Byte 8: length 22 | 22 bytes. In byte 10, the driver uses bit 0. In byte 20, it uses bit 5 |
 | `0x55` | MODE SELECT | Byte 1: `0x11`, or `0x10` for 2.50. Byte 8: length 28 | The drive accepts 28 bytes |
 | `0x55` | MODE SELECT, 2.50 | Byte 1: `0x10`. Byte 8: length 22 | The drive accepts 22 bytes |
+| `0xFC` | Unknown | Bytes 7 and 8: length 256 | 256 bytes. See the text below |
 | `0x28` | READ(10) | Bytes 2 to 5: first sector. Bytes 7 and 8: number of sectors. Byte 9: unknown, `0x80` or `0xE0` in the test | Data for command 10 |
 
 The names without "Unknown" are from Linux [2] [5]. The numbers in a packet have the high byte first. For `0xF1` and `0x28`, bit 0 of the features register is 1, which selects DMA.
+
+The driver of 2.50 sends packet `0xFC` one time after the settings, but not if the bytes 36 to 40 of INQUIRY are the text `1.020`. It keeps the 256 bytes. In the RAM after the start, we found no code of the driver that reads them. It sends the packet again after an error, until there is no disc. `inferred` from `umdman` of 2.50 at `0x880F5BE0` and `0x880F94E0` in the RAM
 
 Page `0x08` has the settings of the cache in Linux. `documented` [5] The use of its bits is `inferred` from `umdman` of 2.50 at `0x880F5128` and `0x880F54B0` in the RAM. Thus the two bits probably switch off the cache and the read of the next sectors, which is a `guess`.
 
@@ -350,6 +353,7 @@ The modules are `umd.rs`, `ata.rs` and `ata_drive.rs` in `crates/psp-core/src/`.
 - In the answer to REQUEST SENSE, byte 0 is `0x70`, byte 7 is 10, and all bytes with no function on this page are 0. This is a `guess`.
 - READ STRUCTURE gives one layer, and the last sector from the size of the image. All bytes with no function on this page are 0. Packet `0xF0` gives `0x08`, and the new form gives `0x08` and 0. Only the sector and the number that 2.50 uses are possible. MODE SENSE gives the number of the bytes after byte 1 in byte 1, and 0 in all other bytes. Thus the bits of page `0x08` tell that the drive uses its cache. These answers are a `guess` and give warnings.
 - Packet `0x4A` gives event 0 and state 1, and after packet `0x1B` event 1 and state 5. Pin 24 is then 0. A software reset or a sleep of the console ends the sleep of the drive. Each other packet in the sleep is a fault. These results are a `guess`. The change of the pin gives no interrupt, also if the program selected its edges.
+- Packet `0xFC` gives 256 bytes of 0, also with no disc. This is a `guess` and gives a warning.
 - MODE SELECT and packet `0xF7` have no effect, and give warnings. A later MODE SENSE thus gives the same bytes as before.
 - The answer to INQUIRY is a `guess` and gives a warning: byte 0 is 5, which is the type of an optical drive in Linux [2], and all other bytes are 0. The driver accepts this answer.
 - Each other packet, and each other value in a register, is a fault.

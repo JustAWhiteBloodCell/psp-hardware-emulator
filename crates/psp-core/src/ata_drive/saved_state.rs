@@ -2,14 +2,14 @@
 
 use super::{AtaDrive, Phase};
 use crate::{
-    ata_packet::{MODE_SIZE, PACKET_SIZE},
+    ata_packet::{DRIVE_DATA_SIZE, MODE_SIZE, PACKET_SIZE},
     crypto::sha1::sha1,
     disc::{Disc, SECTOR_SIZE},
     saved_state::{Section, StateError, Value},
 };
 
-/// The answers have less bytes. See docs/hardware/umd.md#packets
-const LONGEST_ANSWER: usize = 64;
+/// See docs/hardware/umd.md#packets
+const LONGEST_ANSWER: usize = DRIVE_DATA_SIZE;
 /// A packet can ask for this number of sectors.
 const MOST_SECTORS: usize = u16::MAX as usize;
 /// The primary volume descriptor of an ISO 9660 file system.

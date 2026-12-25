@@ -45,6 +45,8 @@ const MODE_SELECT: [u8; 12] = [0x55, 0x11, 0, 0, 0, 0, 0, 0, 28, 0, 0, 0];
 /// The driver of 2.50 also writes the settings of the cache.
 const CACHE_SELECT: [u8; 12] = [0x55, 0x10, 0, 0, 0, 0, 0, 0, 22, 0, 0, 0];
 const NEWER_MODE_SELECT: [u8; 12] = [0x55, 0x10, 0, 0, 0, 0, 0, 0, 28, 0, 0, 0];
+/// The name is ours. The driver of 2.50 sends this packet and keeps the answer.
+const DRIVE_DATA: [u8; 12] = [0xFC, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0];
 const DISC_PACKETS: [[u8; 12]; 12] = [
     READ_STRUCTURE,
     READ_LONG_STRUCTURE,
@@ -449,6 +451,14 @@ fn the_driver_can_read_the_settings_of_the_cache() {
     let mut expected = [0; 22];
     expected[1] = 20;
     assert_eq!(drive.receive(22), expected);
+}
+
+#[test]
+fn the_drive_gives_256_unknown_bytes() {
+    let mut drive = Drive::with_disc(1);
+    drive.send(DRIVE_DATA).unwrap();
+    assert_eq!(drive.receive(256), [0; 256]);
+    assert_eq!(drive.0.warnings()[0].value, 0xFC);
 }
 
 #[test]
