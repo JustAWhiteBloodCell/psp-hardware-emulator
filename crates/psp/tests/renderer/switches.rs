@@ -130,25 +130,13 @@ fn a_state_that_we_do_not_know_is_a_fault() {
     software_gpu::run(
         "switches::a_state_that_we_do_not_know_is_a_fault",
         |device| {
-            for (what, commands) in [
-                ("smooth edges", vec![0x2500_0001]),
-                (
-                    "a drawing area that is wider than the stride",
-                    vec![scissor_end(SIDE, 0)],
-                ),
-            ] {
-                let mut bench = Bench::new(device);
-                let result = bench.draw(&commands, RECTANGLES, &SQUARE);
-                let Err(Fault::Unsupported {
-                    device,
-                    what: found,
-                    ..
-                }) = result
-                else {
-                    panic!("{what} gives {result:?}");
-                };
-                assert_eq!((device, found), ("renderer", what));
-            }
+            let mut bench = Bench::new(device);
+            let result = bench.draw(&[scissor_end(SIDE, 0)], RECTANGLES, &SQUARE);
+            let Err(Fault::Unsupported { device, what, .. }) = result else {
+                panic!("{result:?}");
+            };
+            let expected = "a drawing area that is wider than the stride";
+            assert_eq!((device, what), ("renderer", expected));
         },
     );
 }

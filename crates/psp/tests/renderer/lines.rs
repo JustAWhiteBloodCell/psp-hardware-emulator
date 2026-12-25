@@ -45,7 +45,7 @@ fn a_line_has_the_pixels_of_its_diamonds() {
     });
 }
 
-fn vertex(point: Point, depth: f32, red: u8) -> Vertex {
+pub fn vertex(point: Point, depth: f32, red: u8) -> Vertex {
     let [x, y] = point.map(|at| f32::from(i16::try_from(at).unwrap()) / 16.0);
     Vertex {
         position: [x, y, depth],

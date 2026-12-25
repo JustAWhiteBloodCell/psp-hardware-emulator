@@ -104,7 +104,7 @@ The VME, sound and video do not exist. The nine DMA transfers at the start of th
 
 The renderer is in `crates/psp/src/renderer`. It implements the trait [`Renderer`](hardware/graphics-engine.md#renderer). It is not complete. The program gives it to the machine at the start. If the host has no GPU that SDL can use, the program shows a warning, and the first draw stops the machine.
 
-It draws all primitives in through mode, with colors and textures. With the transformation, it draws all primitives and curved surfaces, with light, fog and bones. Culling, the scissor area, the write mask, the pixel tests, blending, dithering, the logic operations and clear mode operate. All other states are a fault. Examples are smooth edges and the culling of a curved surface.
+It draws all primitives in through mode, with colors and textures. With the transformation, it draws all primitives and curved surfaces, with light, fog and bones. Smooth lines, culling, the scissor area, the write mask, the pixel tests, blending, dithering, the logic operations and clear mode operate. All other states are a fault. Examples are the culling of a curved surface and a smooth line with a texture.
 
 - `target.rs` reads a color buffer from the memory into an image, and writes it back. The image has 8 bits for each color. A pixel that no draw changed gets its exact bits back. A drawn pixel loses the low bits that its format does not have.
 - The image has the width of the stride, because a line of the buffer has this length in the memory. Its height comes from the drawing area. The renderer reads and writes the last line only to the end of this area, because the buffer can end there.

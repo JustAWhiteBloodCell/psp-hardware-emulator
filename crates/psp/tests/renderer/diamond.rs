@@ -43,3 +43,19 @@ fn touches(start: Point, end: Point) -> bool {
     });
     is_inside(start, 1) || crossings.any(|(at, divisor)| is_inside(at, divisor))
 }
+
+/// The alpha of a smooth line: 128 on the line, and less for each 1/256 pixel along the shorter axis.
+pub fn alpha([start, end]: [Point; 2], x: u32, y: u32) -> u32 {
+    let center = [x, y].map(|at| i64::from(at) * 16 + HALF);
+    let size = minus(end, start);
+    let (long, short) = if size[0].abs() > size[1].abs() {
+        (0, 1)
+    } else {
+        (1, 0)
+    };
+    let to_center = minus(center, start);
+    // The distance is this product divided by the length.
+    let product = to_center[short] * size[long] - to_center[long] * size[short];
+    let distance = (16 * product * size[long].signum()).div_euclid(size[long].abs());
+    128 - distance.unsigned_abs() as u32
+}

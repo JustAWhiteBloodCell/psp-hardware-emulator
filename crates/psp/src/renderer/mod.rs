@@ -85,7 +85,7 @@ impl GpuRenderer {
         state: &State,
         memory: &mut Memory,
     ) -> Result<(), Error> {
-        switches::examine(state)?;
+        switches::examine(draw, state)?;
         let shapes = if state.vertex_type().is_through {
             let primitive = switches::flat_primitive(draw)?;
             let is_smooth = state.has_smooth_shading();

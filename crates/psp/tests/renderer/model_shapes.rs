@@ -9,6 +9,7 @@ use crate::{
         DEPTH_CLAMP, PROJECTION, Random, TYPE_WITH_NORMAL, assert_same, deep_bench, draw,
         draw_flat, gradient, identity, matrix,
     },
+    smooth_lines::{SHOW_ALPHA, SMOOTH_LINES},
     software_gpu,
     transformation::{random_view, textured},
 };
@@ -78,6 +79,10 @@ fn shapes_have_the_pixels_of_the_reference() {
                     0x1D00_0001, // culling
                     0x9B00_0000 | (seed / 8 % 2),
                 ]);
+                if seed > 32 {
+                    commands.push(SMOOTH_LINES);
+                    commands.extend(SHOW_ALPHA);
+                }
                 let vertices: Vec<Vertex> = (0..40).map(|_| random.vertex(1.5)).collect();
                 let name = format!("seed {seed}, primitive {primitive:#x}");
                 compare(device, &name, &commands, primitive, &vertices, 0);

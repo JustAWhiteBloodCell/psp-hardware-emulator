@@ -13,32 +13,54 @@ bool is_in_diamond(ivec2 offset) {
     return distance < HALF_PIXEL || distance == HALF_PIXEL && offset.y < 0;
 }
 
-// The triangles of the line contain only pixels near it. Thus the results of the two products are
-// small, and the lost high bits of the products have no effect.
-bool is_in_line() {
-    ivec4 line = ivec4(floor(in_line * PIXEL));
-    ivec2 start = line.xy;
-    ivec2 end = line.zw;
+// The coordinates are for the center of the pixel. X is along the longer axis of the line.
+struct Line {
+    ivec2 start;
+    ivec2 end;
+    // From the start to the center of the pixel, along the longer axis.
+    int steps;
+    int size;
+};
+
+// The size is 0 if the shape is not a line.
+Line find_line() {
     ivec2 center = ivec2(gl_FragCoord.xy) * PIXEL + HALF_PIXEL;
-    ivec2 size = end - start;
-    if (size == ivec2(0)) {
-        return true;
-    }
+    ivec4 ends = ivec4(floor(in_line * PIXEL)) - center.xyxy;
+    ivec2 size = ends.zw - ends.xy;
     if (abs(size.x) <= abs(size.y)) {
-        start = start.yx;
-        end = end.yx;
-        center = center.yx;
+        ends = ends.yxwz;
         size = size.yx;
     }
-    if (is_in_diamond(end - center)) {
+    return Line(ends.xy, ends.zw, -ends.x * sign(size.x), abs(size.x));
+}
+
+// The location of the line in this column of pixels, from the center of the pixel. The result is
+// multiplied with the size. The triangles of the line contain only pixels near it. Thus the result
+// is small, and the lost high bits of the products have no effect.
+int find_location(Line line) {
+    return line.start.y * line.size + (line.end.y - line.start.y) * line.steps;
+}
+
+bool is_in_line(Line line) {
+    if (line.size == 0) {
+        return true;
+    }
+    if (is_in_diamond(line.end)) {
         return false;
     }
-    int steps = (center.x - start.x) * sign(size.x);
-    int length = abs(size.x);
-    if (steps < 0) {
-        return is_in_diamond(start - center);
+    if (line.steps < 0) {
+        return is_in_diamond(line.start);
     }
-    // The location of the line in this column of pixels, multiplied with the length.
-    int location = (start.y - center.y + HALF_PIXEL) * length + size.y * steps;
-    return steps < length && 0 <= location && location < PIXEL * length;
+    int location = find_location(line);
+    int half_pixel = HALF_PIXEL * line.size;
+    return line.steps < line.size && -half_pixel <= location && location < half_pixel;
+}
+
+// The alpha is 128 for a distance of 0. The distance is a multiple of 1/256 pixel, and it goes to the
+// next smaller number, also below 0.
+int smooth_alpha(Line line) {
+    int product = -find_location(line) * PIXEL;
+    int distance = product / line.size;
+    distance -= int(distance * line.size > product);
+    return 128 - abs(distance);
 }

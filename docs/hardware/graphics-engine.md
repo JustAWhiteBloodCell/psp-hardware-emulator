@@ -171,7 +171,7 @@ Thus `0xF7` with the argument 0 starts a new shape, and this shape is a point wi
 | `0x1D`, `0x1E`, `0x1F` | Culling, texture, fog | Bit 0 is the switch |
 | `0x20`, `0x21` | Dither, blending | Bit 0 is the switch |
 | `0x22`, `0x23`, `0x24` | Alpha test, depth test, stencil test | Bit 0 is the switch |
-| `0x25`, `0x26` | Smooth edges, culling of surfaces | Bit 0 is the switch |
+| `0x25`, `0x26` | [Smooth lines](#smooth-lines), culling of surfaces | Bit 0 is the switch |
 | `0x27`, `0x28` | Color test, logic operation | Bit 0 is the switch |
 | `0x2C` to `0x33` | Morph weights | A floating-point number |
 | `0x36` | Divisions of a surface | Bits 0 to 6 and 8 to 14 |
@@ -531,6 +531,17 @@ The values of a pixel come from its center:
 - A line without smooth shading has the color of its last vertex. `documented` [5]
 - A line without a length has no pixels.
 
+### Smooth lines
+
+Bit 0 of command `0x25` starts smooth lines. `documented` [6], which gives it the name `GU_LINE_SMOOTH`. We use it only for lines, in the same way as source [5].
+
+- A smooth line has the same pixels as a usual [line](#lines). `documented` [44]
+- Its alpha replaces the alpha of the vertices. It is 128 - the distance from the line to the center of the pixel, along the shorter axis. The distance is in 1/256 pixel. It goes to the next smaller number, also below 0. `documented` [44]
+- Thus the blending of the program makes the line smooth.
+- The GE finds the distance with a table for the division. `documented` [45]. We use an exact division, so the alpha of some pixels is different. In the pictures of the author, 101 pixels were different before the table and 23 with it. The table was not the only change.
+- Smooth lines have no effect in clear mode. This is a `guess`.
+- We do not know what a texture does with a smooth line. Source [5] has a method for it and tells that it is wrong. Thus such a line is a fault.
+
 ### Clear mode
 
 Bits 8, 9 and 10 of command `0xD3` select color, alpha and depth. Clear mode ignores the texture, the tests, blending, fog and the logic operation. Dithering and the write masks stay active. `documented` [5]
@@ -826,6 +837,7 @@ That programs do not do this is a `guess`. Firmware 1.50 gives the same pictures
 - **What does the GE do if W is 0?** Draw a triangle with one such vertex.
 - **Which light of command `0xC1` gives S?** Draw a texture in mode 2 with two different lights.
 - **What does command `0x15` do?** Draw the same triangle with different values.
+- **What does a texture do with a smooth line?** Draw a smooth line with a texture that has a different color and alpha in each texel. Do this with each texture effect, and read the colors.
 
 ## Sources
 
@@ -872,3 +884,5 @@ That programs do not do this is a `guess`. Firmware 1.50 gives the same pictures
 41. PPSSPP, the change for the [colors of a line](https://github.com/hrydgard/ppsspp/commit/6fe7d5d35c123234d03b37f63845a032ac288cf0) of 2026-10-01
 42. PPSSPP, the change for the [depth of a line](https://github.com/hrydgard/ppsspp/commit/0357baf1b7671ed2bd67a0d97caf6035ad20c0a8) of 2026-10-02
 43. PPSSPP, the change for the [texture coordinates of a line](https://github.com/hrydgard/ppsspp/commit/3fcce3895e91b1bf646c6a182e16ce60c207ca73) of 2026-10-02
+44. PPSSPP, the change for [smooth lines](https://github.com/hrydgard/ppsspp/commit/e21af05123a0e51bd7df240174097364094a6e5a) of 2026-10-01
+45. PPSSPP, the change for the [alpha of smooth lines](https://github.com/hrydgard/ppsspp/commit/2fc53315a61e54ee0c0c6ae7a39e12c955967d45) of 2026-10-01

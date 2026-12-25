@@ -36,7 +36,8 @@ pub struct Rules {
     lowest_depth: i32,
     highest_depth: i32,
     second_color_scale: i32,
-    unused: [i32; 2],
+    has_smooth_lines: i32,
+    unused: i32,
     dither: [[i32; 4]; 4],
 }
 
@@ -82,7 +83,8 @@ impl Rules {
             lowest_depth: lowest_depth as i32,
             highest_depth: highest_depth as i32,
             second_color_scale: second_color_scale(state),
-            unused: [0; 2],
+            has_smooth_lines: switches::has_smooth_lines(state).into(),
+            unused: 0,
             // Clear mode also uses it.
             dither: state
                 .dither()

@@ -59,9 +59,14 @@ bool is_in_depth_range() {
 }
 
 void main() {
-    ivec4 color = apply_texture(drop_fractions(in_color), in_texture);
+    ivec4 color = drop_fractions(in_color);
+    Line line = find_line();
+    if (has_smooth_lines && line.size != 0) {
+        color.a = smooth_alpha(line);
+    }
+    color = apply_texture(color, in_texture);
     // The texture uses the adjacent pixels, so this must be after it.
-    if (!is_in_line() || !is_in_depth_range()) {
+    if (!is_in_line(line) || !is_in_depth_range()) {
         discard;
     }
     ivec4 effects = drop_fractions(in_effects);

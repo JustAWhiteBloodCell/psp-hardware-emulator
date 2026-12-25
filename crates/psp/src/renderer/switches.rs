@@ -22,10 +22,18 @@ pub fn unsupported(what: &'static str, value: u32) -> Fault {
 }
 
 /// Clear mode ignores most of the switches. See docs/hardware/graphics-engine.md#clear-mode.
-pub fn examine(state: &State) -> Result<(), Fault> {
-    let is_drawing = state.clear().is_none();
-    let unknown = [(is_drawing && state.has_smooth_edges(), "smooth edges")];
-    first_fault(&unknown)
+pub fn examine(draw: &Draw<'_>, state: &State) -> Result<(), Fault> {
+    let is_line = matches!(
+        draw.shape,
+        Shape::Primitive(Primitive::Lines | Primitive::LineStrip)
+    );
+    let is_unknown = is_line && has_smooth_lines(state) && state.texture().is_some();
+    first_fault(&[(is_unknown, "a smooth line with a texture")])
+}
+
+/// The switch has an effect only on lines.
+pub fn has_smooth_lines(state: &State) -> bool {
+    state.clear().is_none() && state.has_smooth_edges()
 }
 
 fn first_fault(unknown: &[(bool, &'static str)]) -> Result<(), Fault> {
