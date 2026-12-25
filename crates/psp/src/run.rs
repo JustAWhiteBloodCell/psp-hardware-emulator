@@ -44,6 +44,7 @@ pub struct Request<'a> {
     presses: Presses,
     stick_moves: StickMoves,
     disc: disc_options::Options<'a>,
+    shows_reads: bool,
     has_window: bool,
     accepts_each_certificate: bool,
     has_busy_video_unit: bool,
@@ -67,6 +68,7 @@ impl<'a> Request<'a> {
             presses: Presses::default(),
             stick_moves: StickMoves::default(),
             disc: disc_options::Options::default(),
+            shows_reads: false,
             has_window: false,
             accepts_each_certificate: false,
             has_busy_video_unit: false,
@@ -80,6 +82,12 @@ impl<'a> Request<'a> {
         request.disc.examine()?;
         if request.menu_state.is_some() && !request.has_window {
             return Err("--menu-state needs --window".into());
+        }
+        if request.shows_reads
+            && request.disc.file.is_none()
+            && request.next_run.memory_stick.is_none()
+        {
+            return Err("--show-reads needs --disc or --memory-stick".into());
         }
         Ok(request)
     }
@@ -160,6 +168,7 @@ impl<'a> Request<'a> {
             "--refuse-disc" => self.disc.refuses = true,
             "--video-never-ready" => self.has_busy_video_unit = true,
             "--accept-certificates" => self.accepts_each_certificate = true,
+            "--show-reads" => self.shows_reads = true,
             "--window" => self.has_window = true,
             "--fast-stalls" => self.graphics.stalls = Stalls::Fast,
             "--draw-pictures" => {
@@ -225,6 +234,9 @@ impl<'a> Request<'a> {
         // Do this first, because the report can fail and the window can stay open.
         let kept = session.next_run.save(&mut machine);
         let code = self.report(&mut machine, result, kept)?;
+        if self.shows_reads {
+            session.slots.show_reads();
+        }
         session.end(&machine)?;
         Ok(code)
     }

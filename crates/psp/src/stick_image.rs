@@ -1,6 +1,6 @@
 //! The image of a Memory Stick. See docs/formats/stick-image.md
 
-use crate::sector_file::SectorFile;
+use crate::{read_map::ReadMap, sector_file::SectorFile};
 use psp_core::{
     crypto::sha1::sha1,
     memory_stick::{SECTOR_SIZE, Sector, Storage, StorageError},
@@ -19,12 +19,15 @@ struct Image {
     sectors: SectorFile<SECTOR_SIZE>,
     changes: Changes,
     write_count: u64,
+    reads: ReadMap,
 }
 
 impl StickImage {
     pub fn open(path: &str) -> Result<Self, Box<dyn Error>> {
+        let sectors = SectorFile::open(path, "a Memory Stick image")?;
         Ok(Self(Rc::new(RefCell::new(Image {
-            sectors: SectorFile::open(path, "a Memory Stick image")?,
+            reads: ReadMap::new(sectors.count()),
+            sectors,
             changes: Changes::new(),
             write_count: 0,
         }))))
@@ -32,6 +35,11 @@ impl StickImage {
 
     pub fn changes(&self) -> Changes {
         self.0.borrow().changes.clone()
+    }
+
+    /// The sectors that the guest read from all clones.
+    pub fn reads(&self) -> ReadMap {
+        self.0.borrow().reads.clone()
     }
 
     /// Counts each write to a sector and each replacement of all changes.
@@ -82,7 +90,9 @@ impl Storage for StickImage {
     }
 
     fn read_sector(&mut self, number: u32, bytes: &mut Sector) -> Result<(), StorageError> {
-        *bytes = self.0.borrow_mut().read(number)?;
+        let mut image = self.0.borrow_mut();
+        *bytes = image.read(number)?;
+        image.reads.mark(number);
         Ok(())
     }
 

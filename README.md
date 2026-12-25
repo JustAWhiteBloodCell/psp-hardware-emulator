@@ -79,6 +79,8 @@ Add `--disc-region 0x0F` to give the disc only this region code. You can use the
 
 Add `--memory-stick firmware/sticks/NAME.img` to insert the image of a Memory Stick before the start. The image does not change. Add `--memory-stick-changes firmware/sticks/NAME.changes` to keep the changes for the next run. Without it, they are lost at the end. Add `--remove-memory-stick 1300 1599` to keep the stick outside in these frames. The command `python3 -I tools/stick_image.py FOLDER firmware/sticks/NAME.img` makes an image from a folder. See [Memory Stick image](docs/formats/stick-image.md).
 
+Add `--show-reads` to see at the end which sectors of the disc and of the stick the guest read. See [Sectors that the guest read](docs/design.md#sectors-that-the-guest-read).
+
 Add `--refuse-disc` to let the drive refuse the disc as not genuine. Usually, the drive accepts each image. See [Refusal](docs/hardware/umd.md#refusal).
 
 ### Saved states

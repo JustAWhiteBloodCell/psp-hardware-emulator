@@ -23,6 +23,7 @@ pub mod pixel_watch;
 mod power_notice;
 pub mod ppm;
 pub mod presses;
+pub mod read_map;
 pub mod renderer;
 pub mod run;
 mod sector_file;

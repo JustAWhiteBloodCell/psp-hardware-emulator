@@ -18,7 +18,7 @@ const USAGE: &str = "usage: psp [OPTION]
          [--add-closed-time] [--disc FILE] [--refuse-disc]
          [--disc-region CODE]... [--remove-disc FIRST LAST]...
          [--memory-stick FILE] [--memory-stick-changes FILE]
-         [--remove-memory-stick FIRST LAST]...
+         [--remove-memory-stick FIRST LAST]... [--show-reads]
          [--accept-certificates] [--video-never-ready]
          [--fast-stalls] [--save-state FILE STEP]... [--load-state FILE]
          [--menu-state FILE] [--watch-pixel X Y FRAME]
@@ -48,6 +48,9 @@ const USAGE: &str = "usage: psp [OPTION]
                   --remove-memory-stick keeps the stick outside from the frame
                   FIRST to the frame LAST. With FIRST 1, the run starts
                   without it.
+                  --show-reads shows at the end which sectors of the disc and
+                  of the stick the guest read. After --load-state, it shows
+                  only the reads after the load.
                   --accept-certificates accepts each certificate of the console.
                   --video-never-ready lets the firmware continue without its
                   videos. No console does this.

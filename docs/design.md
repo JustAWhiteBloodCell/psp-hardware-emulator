@@ -152,6 +152,15 @@ A run with `--window` can be the game of a user, and the computer can stop at ea
 
 **Other possibility.** A second thread can write the files. The run then waits only for the copy. The machine does not see this thread, and the end of the program waits for it. This is a new type of part in the program, and a stick with 100 MB of changes is rare. It is the possible next step if a user has such a stick.
 
+## Sectors that the guest read
+
+The option `--show-reads` shows at the end which sectors of the disc and of the Memory Stick the guest read. For example, the [feature suite](feature-suite.md#refusal) uses it to see if a firmware read a complete program.
+
+- The image of each medium has one bit for each sector. The text shows the ranges in their sequence, and not in the sequence of the reads.
+- A read that failed does not count. The reads of the emulator itself do not count, for example for the hash of the changes.
+- A saved state does not have the bits. After a load, the text shows only the reads after the load.
+- `Load` on the menu bar keeps the bits of the same run.
+
 ## Sleep
 
 This section is about the sleep. The [power-off](#power-off) uses the same code.

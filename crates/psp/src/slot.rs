@@ -144,4 +144,13 @@ impl Slots {
         self.stick.start_frame(machine, frame);
         self.disc.start_frame(machine, frame);
     }
+
+    pub fn show_reads(&self) {
+        if let Some(disc) = self.disc.image() {
+            println!("disc: the guest read {}", disc.reads());
+        }
+        if let Some(stick) = self.stick.image() {
+            println!("Memory Stick: the guest read {}", stick.reads());
+        }
+    }
 }

@@ -1,6 +1,6 @@
 //! A disc image that stays in the file of the user. See docs/hardware/umd.md#disc-image.
 
-use crate::sector_file::SectorFile;
+use crate::{read_map::ReadMap, sector_file::SectorFile};
 use psp_core::disc::{Disc, GAME_CODES, Region, SECTOR_SIZE, SectorError, regions_of};
 use std::{cell::RefCell, error::Error, rc::Rc};
 
@@ -8,15 +8,23 @@ use std::{cell::RefCell, error::Error, rc::Rc};
 #[derive(Clone)]
 pub struct IsoFile {
     sectors: Rc<RefCell<SectorFile<SECTOR_SIZE>>>,
+    reads: Rc<RefCell<ReadMap>>,
     regions: Vec<Region>,
 }
 
 impl IsoFile {
     pub fn open(path: &str) -> Result<Self, Box<dyn Error>> {
+        let sectors = SectorFile::open(path, "a disc image")?;
         Ok(Self {
-            sectors: Rc::new(RefCell::new(SectorFile::open(path, "a disc image")?)),
+            reads: Rc::new(RefCell::new(ReadMap::new(sectors.count()))),
+            sectors: Rc::new(RefCell::new(sectors)),
             regions: regions_of(&GAME_CODES),
         })
+    }
+
+    /// The sectors that the guest read from all clones.
+    pub fn reads(&self) -> ReadMap {
+        self.reads.borrow().clone()
     }
 
     /// The file does not contain the regions. See docs/hardware/umd.md#region-codes
@@ -43,6 +51,7 @@ impl Disc for IsoFile {
         if number >= sectors.count() {
             return Err(SectorError::Missing);
         }
+        self.reads.borrow_mut().mark(number);
         sectors
             .read(number, bytes)
             .map_err(|_| SectorError::Unreadable)

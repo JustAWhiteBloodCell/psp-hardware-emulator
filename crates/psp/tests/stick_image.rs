@@ -224,3 +224,16 @@ fn the_image_counts_each_write_but_no_read() {
     image.read_sector(1, &mut [0; 512]).unwrap();
     assert_eq!(image.write_count(), 2);
 }
+
+/// The program itself reads the sectors below the changes, and this is not a read of the guest.
+#[test]
+fn it_shows_only_the_reads_of_the_guest() {
+    let folder = Folder::new("reads");
+    folder.save_two_changes();
+    let mut image = folder.open();
+    let _changes = folder.open_changes(&image).unwrap();
+    image.write_sector(2, &[1; 512]).unwrap();
+    assert_eq!(image.reads().to_string(), "no sector");
+    image.read_sector(3, &mut [0; 512]).unwrap();
+    assert_eq!(image.reads().to_string(), "the sectors 3");
+}

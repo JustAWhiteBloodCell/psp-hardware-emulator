@@ -78,3 +78,21 @@ fn a_removal_needs_a_disc_and_correct_frames() {
         }
     });
 }
+
+#[test]
+fn the_reads_of_the_guest_show_only_with_the_option() {
+    with_files("disc-reads", &SEND_EACH_CHANGE, |files| {
+        let image = make_image(files);
+        let disc = ["--disc", &image];
+        let text = run(files, "1", &[&disc[..], &["--show-reads"]].concat());
+        assert!(text.contains("disc: the guest read no sector\n"), "{text}");
+        assert!(!text.contains("Memory Stick:"), "{text}");
+        let text = run(files, "1", &disc);
+        assert!(!text.contains("the guest read"), "{text}");
+        let error = refuse(files, "1", &["--show-reads"]);
+        assert!(
+            error.contains("--show-reads needs --disc or --memory-stick"),
+            "{error}"
+        );
+    });
+}

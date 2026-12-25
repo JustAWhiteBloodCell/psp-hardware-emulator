@@ -103,3 +103,18 @@ fn the_user_can_select_the_region_codes_of_a_disc() {
     let expected = expected.map(|(code, flags)| Region { code, flags });
     assert_eq!(disc.regions(), expected);
 }
+
+#[test]
+fn it_shows_the_ranges_that_the_guest_read() {
+    let image = Image::new("reads", 200 * SECTOR_SIZE);
+    let mut disc = image.open().unwrap();
+    assert_eq!(disc.reads().to_string(), "no sector");
+    let mut machine_disc = disc.clone();
+    for number in [199, 66, 0, 63, 64, 65, 5, 64] {
+        machine_disc
+            .read_sector(number, &mut [0; SECTOR_SIZE])
+            .unwrap();
+    }
+    disc.read_sector(200, &mut [0; SECTOR_SIZE]).unwrap_err();
+    assert_eq!(disc.reads().to_string(), "the sectors 0, 5, 63-66, 199");
+}

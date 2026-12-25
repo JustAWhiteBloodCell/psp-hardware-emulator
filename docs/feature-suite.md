@@ -19,7 +19,7 @@ The result is a table with one line for each program, and one column for each wa
 ```
 firmware: devkit version 01050001, NAND image SHA-256 8d0c...
 
-feature        stick        disc         iso-on-stick
+feature        stick        disc         iso
 module         PASS         PASS         NOT RUN
 threads        PASS         FAIL         NOT RUN
 files-stick    PASS         NO RESULT    NOT RUN
@@ -29,7 +29,7 @@ video          NOT RUN      NOT RUN      NOT RUN
 threads, disc: sema-timeout expected 800201a8 got 00000000
 files-stick, disc: the last line is "ok rename"
 video: no program exists
-iso-on-stick: this needs a custom firmware and --presses
+iso: this needs a custom firmware and --presses
 ```
 
 | Result | Meaning |
@@ -165,7 +165,7 @@ We do not go around the check of a firmware. A program that started can tell a r
 2. The program wrote no start line and drew no picture.
 3. The machine did not stop, and the firmware still draws new pictures.
 
-If only one of them is not true, the result is `NOT STARTED`. The emulator must tell the first fact, so it needs a new output: the ranges of sectors that the guest read from the disc and from the stick. This output is general, and the suite is only one of its users. The suite keeps the last picture, because the code of the error is only on the screen.
+If only one of them is not true, the result is `NOT STARTED`. The option [`--show-reads`](design.md#sectors-that-the-guest-read) of the emulator tells the first fact. The suite keeps the last picture, because the code of the error is only on the screen.
 
 ### Signed programs
 
@@ -190,7 +190,7 @@ The sequence is the sequence of the work. The first group has what the first gam
 | `files-disc` | Read by path and by sector number, seek, folders, also asynchronous | To write | The disc has a file with a known pattern. The way `stick` puts the disc into the drive too |
 | `graphics` | One program for each area of the [page](hardware/graphics-engine.md): lists, shapes, transformation, light, textures, blending, pixel tests, surfaces | To write | It reads the pixels from the graphics memory. See [Graphics](#graphics) |
 | `display` | Vertical blank, pixel formats, change of the buffer, and the frame time | To write | `colors` shows a picture, but it examines nothing |
-| `buttons` | Each button and the analog stick | To write | `colors` shows the buttons. The suite presses all buttons again and again, and the program waits for each one. A new option of the emulator moves the analog stick |
+| `buttons` | Each button and the analog stick | To write | `colors` shows the buttons. The suite presses all buttons again and again, and the program waits for each one. `--move-stick` moves the analog stick |
 | `sound` | Output 0 with its channels and volumes, and output 1 with other sample rates | `tones` plays, but examines nothing | The program examines the time of each output and the number of samples. Emulator: write the words of the output to a file |
 | `save-data` | Save, load, list and delete with the functions of the firmware, with and without encryption | To write | It uses the modes with no dialog. Only the emulated console has invented keys |
 | `video` | A video with sound from the disc | To write, later | It needs a video of our own, and thus an encoder. An installation needs the permission of the owner |
