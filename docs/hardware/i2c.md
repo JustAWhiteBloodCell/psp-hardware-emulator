@@ -43,7 +43,7 @@ The chip is a CY27040. Its write address is `0xD2`, and its read address is `0xD
 | 1 | The clock control. Bit 0 selects the audio frequency, bit 3 is the clock of the UMD reader, and bit 4 is the audio clock |
 | 2 | The spread spectrum |
 
-The command byte 0 selects all registers. The answer starts with the number of registers. A command byte of `0x80` or more selects one register. `documented` [4] To write to register N, the program sends the write address, the command byte `0x80` + N and the value. `inferred` from [1]
+The command byte 0 selects all registers. The answer starts with the number of registers. A command byte of `0x80` or more selects one register. `documented` [4] The IPL of 2.50 reads each of the three registers in this way. It receives 1 byte, and uses it as the value of the register. `inferred` from [5] To write to register N, the program sends the write address, the command byte `0x80` + N and the value. `inferred` from [1]
 
 The low 4 bits of the revision select the values for the spread spectrum. The 1.50 IPL and `clockgen.prx` of 1.00 and 1.50 accept only 8 and 4. For all other revisions, they return an error. `inferred` The uOFW driver also accepts 3, 7, 9, 10 and 15. `documented` [4]
 
@@ -69,6 +69,7 @@ The modules are `crates/psp-core/src/i2c.rs`, `crates/psp-core/src/clock_generat
 - Each transfer ends immediately, and the port is never busy.
 - The answer of the clock generator has zeros after its three registers. This is a `guess`.
 - The values of the clock registers come from the machine. It uses 8 for the revision, and 0 for the two others. This is a `guess`. We found no source for the revision of a board.
+- After a command byte of `0x80` + N, a read gives only register N. A read of more than 1 byte is then a fault. A write to a register does not change the selection. This is a `guess`.
 - A write changes the clock control or the spread spectrum. The new values have no effect on other devices.
 - A write to the revision, or to a register that is not in the table, is a fault.
 - A write to the audio codec has no effect, because we make no sound yet. Thus the volume has no effect. A register after 42 is a fault.
@@ -87,3 +88,4 @@ The modules are `crates/psp-core/src/i2c.rs`, `crates/psp-core/src/clock_generat
 2. The 1.00 module `i2c.prx`
 3. [PSPTEK](https://uofw.github.io/upspd/docs/hardware/PSPTEK.htm), "PSP Interrupt Management Controller"
 4. uOFW, [`src/kd/clockgen/clockgen.c`](https://github.com/uofw/uofw/blob/f7b0623168842f02cddbdbf9437ac0c2380c51c8/src/kd/clockgen/clockgen.c)
+5. The 2.50 IPL, part 2, function at `0x04008500`

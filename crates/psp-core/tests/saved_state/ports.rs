@@ -85,6 +85,17 @@ fn the_i2c_port_keeps_the_chip_address() {
 }
 
 #[test]
+fn the_clock_generator_keeps_the_selected_register() {
+    let mut port = i2c();
+    let select = [(DATA, 0xD2), (DATA, 0x82), (0x08, 1), (0x04, 0x85)];
+    write(&mut port, &select);
+    let mut loaded = load(i2c(), &save(&mut port)).unwrap();
+    let read = [(DATA, 0xD3), (0x08, 0), (0x04, 0x85), (0x04, 0x8A)];
+    write(&mut loaded, &read);
+    assert_eq!(loaded.read(DATA), Ok(3));
+}
+
+#[test]
 fn a_uart_keeps_the_text_that_nobody_took() {
     let new = || Uart::new("test UART");
     let mut uart = new();

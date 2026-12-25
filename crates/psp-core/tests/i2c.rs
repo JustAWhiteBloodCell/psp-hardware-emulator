@@ -81,6 +81,34 @@ fn a_read_gives_the_number_of_clock_registers_and_their_values() {
     assert_eq!(bytes[4..], [0; 12]);
 }
 
+/// The 2.50 IPL reads each register with this sequence. See docs/hardware/i2c.md#clock-generator
+#[test]
+fn a_command_of_0x80_or_more_selects_one_clock_register() {
+    let mut board = Board::new();
+    for (command, value) in [(0x80, 0x11), (0x81, 0x22), (0x82, 0x33)] {
+        board.send(&[CLOCK_WRITE, command]);
+        board.send(&[CLOCK_READ]);
+        board.write(LENGTH, 0);
+        board.write(COMMAND, READ);
+        assert_eq!(board.0.read(DATA), Ok(value), "{command:#x}");
+    }
+    assert_eq!(board.clock_registers(), [0x11, 0x22, 0x33]);
+}
+
+#[test]
+fn a_read_of_one_clock_register_has_one_byte() {
+    let mut board = Board::new();
+    board.send(&[CLOCK_WRITE, 0x81]);
+    board.send(&[CLOCK_READ]);
+    board.write(LENGTH, 1);
+    let fault = unsupported(
+        "clock generator",
+        "a read of one register with this number of bytes:",
+        2,
+    );
+    assert_eq!(board.write_fault(COMMAND, READ), fault);
+}
+
 /// The 1.50 IPL writes to one register with this sequence. See docs/hardware/i2c.md
 #[test]
 fn a_write_changes_one_clock_register() {
@@ -148,8 +176,8 @@ fn a_chip_that_we_do_not_emulate_is_a_fault() {
 #[test]
 fn an_unknown_clock_command_is_a_fault() {
     let mut board = Board::new();
-    board.queue(&[CLOCK_WRITE, 0x81]);
-    let fault = unsupported("clock generator", "the command", 0x81);
+    board.queue(&[CLOCK_WRITE, 0x83]);
+    let fault = unsupported("clock generator", "the command", 0x83);
     assert_eq!(board.write_fault(COMMAND, WRITE), fault);
 }
 

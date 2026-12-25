@@ -68,7 +68,7 @@ impl I2c {
         match command {
             WRITE | WRITE_AND_STOP => self.send()?,
             READ if self.is_reading_clock => {
-                self.receive = self.clock.read(self.byte_count()).into();
+                self.receive = self.clock.read(self.byte_count())?.into();
             }
             READ => return Err(unsupported("a read with no chip address, command", command)),
             _ => return Err(unsupported("the command", command)),
@@ -146,7 +146,7 @@ impl Device for I2c {
     fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
         let id = SectionId {
             name: DEVICE,
-            version: 1,
+            version: 2,
         };
         let Self {
             clock,

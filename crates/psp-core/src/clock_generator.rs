@@ -6,22 +6,31 @@ use crate::{
 };
 
 const ALL_REGISTERS: u8 = 0;
+const ONE_REGISTER: u8 = 0x80;
 const CLOCK_CONTROL: u8 = 0x81;
 const SPREAD_SPECTRUM: u8 = 0x82;
 
 pub struct ClockGenerator {
     registers: [u8; 3],
+    /// The last command that selected registers for a read.
+    selection: u8,
 }
 
 impl ClockGenerator {
     /// The registers are the revision, the clock control and the spread spectrum.
     pub fn new(registers: [u8; 3]) -> Self {
-        Self { registers }
+        Self {
+            registers,
+            selection: ALL_REGISTERS,
+        }
     }
 
     pub(crate) fn write(&mut self, data: &[u8]) -> Result<(), Fault> {
         match data {
-            [ALL_REGISTERS] => Ok(()),
+            &[command @ (ALL_REGISTERS | ONE_REGISTER..=SPREAD_SPECTRUM)] => {
+                self.selection = command;
+                Ok(())
+            }
             [CLOCK_CONTROL, value] => {
                 self.registers[1] = *value;
                 Ok(())
@@ -36,8 +45,20 @@ impl ClockGenerator {
         }
     }
 
+    pub(crate) fn read(&self, length: usize) -> Result<Vec<u8>, Fault> {
+        if self.selection == ALL_REGISTERS {
+            return Ok(self.read_all(length));
+        }
+        if length != 1 {
+            let what = "a read of one register with this number of bytes:";
+            return Err(unsupported(what, length as u32));
+        }
+        let number = usize::from(self.selection - ONE_REGISTER);
+        Ok(vec![self.registers[number]])
+    }
+
     /// The number of registers comes first, and zeros follow the registers.
-    pub(crate) fn read(&self, length: usize) -> Vec<u8> {
+    fn read_all(&self, length: usize) -> Vec<u8> {
         let mut data = vec![self.registers.len() as u8];
         data.extend(self.registers);
         data.resize(length, 0);
@@ -55,7 +76,13 @@ fn unsupported(what: &'static str, value: u32) -> Fault {
 
 impl Value for ClockGenerator {
     fn transfer(&mut self, section: &mut Section<'_>) -> Result<(), StateError> {
-        let Self { registers } = self;
-        section.value(registers)
+        let Self {
+            registers,
+            selection,
+        } = self;
+        section.value(registers)?;
+        section.value(selection)?;
+        let is_known = matches!(*selection, ALL_REGISTERS | ONE_REGISTER..=SPREAD_SPECTRUM);
+        section.check(is_known, "the selected clock register")
     }
 }
