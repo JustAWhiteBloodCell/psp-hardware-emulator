@@ -112,6 +112,7 @@ If the ID storage has the leaf `0x102`, the driver reads it and sends the packet
 A start with no disc uses only the packet INQUIRY. This is the sequence of a packet with data. The driver polls the status registers, and switches the interrupt of the drive off.
 
 1. The driver writes `0x0A` to `0x0E`, 0 to `0x01` to `0x04` and to `0x06`, `0x40` to `0x05`, and the packet command `0xA0` to `0x07`.
+   The two registers `0x04` and `0x05` are the number of bytes in a transfer for a packet. `documented` [1] 1.50 gives `0x4000`. For its reads of sectors, 2.50 gives `0x8000`. `inferred` from `umdman` of 2.50 at `0x880F2434` in the RAM. The emulator ignores this number, because each answer to the CPU is much smaller.
 2. It waits until the drive asks for the packet. Then it writes 12 bytes to the data register, with 16 bits for each access, and 0 to `0x08`.
 3. It waits until the drive has data, and reads it with 16 bits for each access.
 4. It waits for the end.

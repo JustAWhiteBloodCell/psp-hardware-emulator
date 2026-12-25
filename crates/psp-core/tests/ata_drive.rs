@@ -303,6 +303,22 @@ fn a_different_packet_is_a_fault() {
     assert_eq!(Drive::new().send(short), Err(fault));
 }
 
+/// The driver of 2.50 sets this limit. See docs/hardware/umd.md#packets
+#[test]
+fn a_larger_limit_for_the_transfer_has_no_effect() {
+    let mut drive = Drive::with_disc(20);
+    let mut task = TASK;
+    task[6].1 = 0x80;
+    for (offset, value) in task {
+        assert_eq!(drive.write(offset, value), Ok(()), "{offset:#x}");
+    }
+    for bytes in INQUIRY.chunks(2) {
+        let value = u32::from(bytes[0]) | u32::from(bytes[1]) << 8;
+        drive.write_data(value).unwrap();
+    }
+    assert_eq!(drive.receive(56).len(), 56);
+}
+
 #[test]
 fn an_unknown_value_is_a_fault() {
     for (offset, known) in TASK {

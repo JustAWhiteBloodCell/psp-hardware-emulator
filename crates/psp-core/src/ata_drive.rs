@@ -31,12 +31,13 @@ const DEVICE_CONTROL: u32 = ALTERNATE_STATUS;
 
 /// The registers 2 to 6 of an ATAPI drive after a reset. The last one selects drive 0.
 const SIGNATURE: [u32; 5] = [0x01, 0x01, 0x14, 0xEB, 0x00];
-/// The only value that the driver writes to each register.
-const KNOWN: [(u32, u32); 7] = [
+/// The only values that the driver writes to each register.
+const KNOWN: [(u32, u32); 8] = [
     (0x02, 0x00),
     (0x03, 0x00),
     (0x04, 0x00),
     (0x05, 0x40),
+    (0x05, 0x80),
     (DRIVE, 0x00),
     (COMMAND, 0xA0),
     (0x08, 0x00),
@@ -246,11 +247,10 @@ impl AtaDrive {
         if offset == FEATURES {
             return self.select_dma(value);
         }
-        let (_, known) = KNOWN
-            .iter()
-            .find(|(register, _)| *register == offset)
-            .ok_or(unknown_register(offset))?;
-        if value != *known {
+        if !KNOWN.iter().any(|(register, _)| *register == offset) {
+            return Err(unknown_register(offset));
+        }
+        if !KNOWN.contains(&(offset, value)) {
             return Err(unsupported("the register value", value));
         }
         if offset == COMMAND {
