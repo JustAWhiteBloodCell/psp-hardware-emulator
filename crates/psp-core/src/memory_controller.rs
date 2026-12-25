@@ -71,7 +71,7 @@ impl Device for MemoryController {
             (FLUSH, _) => return Ok(()),
             (COMMAND, BEFORE_SLEEP | SET_MODE | REFRESH_NOW | PRECHARGE) => {}
             (COMMAND, _) => return Err(unsupported("the command", value)),
-            (CALIBRATION, 0x18 | 0x1A | 0x20) => {}
+            (CALIBRATION, 0x18 | 0x1A | 0x20 | 0x2A | 0x2B) => {}
             (CALIBRATION, _) => return Err(unsupported("the calibration value", value)),
             _ => {}
         }

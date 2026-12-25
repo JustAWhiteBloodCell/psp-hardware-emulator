@@ -61,12 +61,12 @@ fn an_unknown_command_is_a_fault() {
 #[test]
 fn the_calibration_has_only_the_values_that_we_know() {
     let mut chip = Chip::new();
-    for value in [0x1A, 0x18, 0x20] {
+    for value in [0x1A, 0x18, 0x20, 0x2A, 0x2B] {
         assert_eq!(chip.write(CALIBRATION, value), Ok(()));
         assert_eq!(chip.0.read(CALIBRATION), Ok(value));
     }
-    let fault = Err(unsupported("the calibration value", 0x2B));
-    assert_eq!(chip.write(CALIBRATION, 0x2B), fault);
+    let fault = Err(unsupported("the calibration value", 0x2C));
+    assert_eq!(chip.write(CALIBRATION, 0x2C), fault);
 }
 
 /// The driver writes a CPU register that it does not set, so each value is possible.
