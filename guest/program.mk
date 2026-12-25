@@ -1,24 +1,32 @@
 # Makes a program in the form that firmware 1.50 accepts. See docs/guest-programs.md.
-# The Makefile of the program sets NAME, TITLE and LIBS.
+# The Makefile of the program sets NAME, TITLE and LIBS. It can add files to SOURCES and FLAGS.
+GUEST ?= ..
+TOOLS := $(GUEST)/../tools
 PSPDEV ?= $(HOME)/pspdev
 BIN := $(PSPDEV)/bin
 SDK := $(PSPDEV)/psp/sdk
 BUILD := build
 GAME := $(BUILD)/stick/PSP/GAME
 ELF := $(BUILD)/$(NAME).elf
-COMMON := ../tables.S ../program.mk Makefile
-CFLAGS := -std=c11 -Wall -Wextra -Werror -Os -G0 -ffreestanding -I$(SDK)/include
+SOURCES := main.c $(GUEST)/tables.S $(SOURCES)
+COMMON := $(SOURCES) $(HEADERS) $(GUEST)/program.mk Makefile
+CFLAGS := -std=c11 -Wall -Wextra -Werror -Os -G0 -ffreestanding -I$(SDK)/include $(FLAGS)
 LDFLAGS := -nostdlib -L$(SDK)/lib -Wl,-zmax-page-size=128 -Wl,--build-id=none
 
-.PHONY: stick clean
+.PHONY: stick iso clean
 stick: $(ELF) $(BUILD)/PARAM.SFO
 	mkdir -p "$(GAME)/$(NAME)" "$(GAME)/$(NAME)%"
 	$(BIN)/psp-strip -o "$(GAME)/$(NAME)/EBOOT.PBP" $(ELF)
 	$(BIN)/pack-pbp "$(GAME)/$(NAME)%/EBOOT.PBP" $(BUILD)/PARAM.SFO \
 		NULL NULL NULL NULL NULL NULL NULL
 
-$(ELF): main.c $(COMMON) | $(BUILD)
-	$(BIN)/psp-gcc $(CFLAGS) $(LDFLAGS) -o $@ main.c ../tables.S $(LIBS)
+iso: $(ELF)
+	$(BIN)/psp-strip -o $(BUILD)/EBOOT.BIN $(ELF)
+	rm -f $(BUILD)/$(NAME).ISO
+	python3 -I $(TOOLS)/invented_disc.py $(BUILD)/$(NAME).ISO --program $(BUILD)/EBOOT.BIN --title '$(TITLE)'
+
+$(ELF): $(COMMON) | $(BUILD)
+	$(BIN)/psp-gcc $(CFLAGS) $(LDFLAGS) -o $@ $(SOURCES) $(LIBS)
 	$(BIN)/psp-fixup-imports $@
 
 $(BUILD)/PARAM.SFO: $(COMMON) | $(BUILD)

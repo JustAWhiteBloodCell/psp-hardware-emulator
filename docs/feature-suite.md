@@ -2,7 +2,7 @@
 
 The feature suite tells a person which features operate on a firmware image. The person can be the developer of a custom firmware (CFW) who wants to know if games will load.
 
-**This page is a design.** Only the option [`--results`](#file-on-the-stick) exists now. The label `guess` shows which parts need a trial first.
+**This page is a design.** Only the option [`--results`](#file-on-the-stick) and the program `threads` exist now. The label `guess` shows which parts need a trial first.
 
 The suite has small programs of our own. Each program examines one feature and writes its result. The same programs run in the emulator and on a console.
 
@@ -80,6 +80,7 @@ FAIL
 - The second line has the number of `ok` and `fail` lines. If the number is different, the result is `NO RESULT`.
 - Each check has one line with its name. The last line is `PASS` or `FAIL`.
 - `measure` shows a value that has no evidence yet. It has no effect on the result. See [Expected results](#expected-results).
+- `iso` is a start from an ISO on the stick. The program sees the same disc in the two ways, so it looks for `ms0:/ISO/NAME.ISO`. The ISO must thus have the name of the program.
 - The program opens, writes and closes the file for each line. Thus the lines before a stop stay on the stick.
 - The program replaces an old file at its start. An old result can thus not look like a new one.
 
@@ -188,7 +189,7 @@ The sequence is the sequence of the work. The first group has what the first gam
 | Name | What it examines | Program | Notes |
 |---|---|---|---|
 | `module` | Load, relocation, start with arguments, exports, stop and unload of a second module | To write | The second module is our own file. That 1.50 accepts it from the disc and the stick is a `guess` |
-| `threads` | Priorities, sleep and wake-up, semaphores, event flags, message pipes, callbacks and timers | To write | Lightweight mutexes are not in 1.50, so they need a firmware check first |
+| `threads` | Priorities, sleep and wake-up, semaphores, event flags, message pipes, callbacks and alarms | `guest/suite/threads` | See [Threads](#threads). Lightweight mutexes are not in 1.50, so they need a firmware check first |
 | `memory` | Size and start of the user partition, blocks from the two ends, alignment, fixed and variable pools | To write | |
 | `files-stick` | Create, read, write, seek, rename, delete, folders and free space, also asynchronous | To write | |
 | `files-disc` | Read by path and by sector number, seek, folders, also asynchronous | To write | The disc has a file with a known pattern. The way `stick` puts the disc into the drive too |
@@ -220,6 +221,14 @@ The sequence is the sequence of the work. The first group has what the first gam
 | The instructions of the CPU and the FPU | Tier 1 examines them. A program of the suite cannot run if they are wrong |
 | MP3, JPEG and other later libraries | 1.50 does not have all of them. We add them when a game needs them |
 
+### Threads
+
+The program has 20 checks. The expected values are `documented` in the headers of [PSPSDK](https://github.com/pspdev/pspsdk/blob/c3da4314d783ac26323e5cdaf8163ac369c2089d/src/user/pspthreadman.h).
+
+On 1.50, all 20 checks passed from the disc and from the stick. With the deliberate error, the first check failed and the last line was `FAIL`. `inferred` from three runs in the emulator. We did not run the program on a console or with a different firmware.
+
+It does not examine the virtual timers, the mailboxes, a change of the priority of a different thread, and the memory pools.
+
 ### Graphics
 
 - The program draws with display lists, waits for the end, and reads the pixels with the CPU.
@@ -239,7 +248,7 @@ A program compares each result with a value in its source. **No expected value c
 - The source gives a link to the page with the fact and its label, next to the value.
 - A later run on the console of the owner gives the `measure` values. They then become `verified`, and the lines become `ok` or `fail`. The owner must permit each run on the console.
 - A result that is different between two firmware versions is a fact about the firmware. Write it on the page, and do not add an exception to the program without evidence.
-- Each program can show that it can fail. `make DELIBERATE_ERROR=1` builds it with one wrong expected value, and the result must then be `FAIL`. A person can repeat this at any time.
+- Each program can show that it can fail. `make DELIBERATE_ERROR=1` changes the expected value of its first check, and the result must then be `FAIL`. A person can repeat this at any time.
 
 We do not copy programs, data or expected results of pspautotests, because it has no license.
 
@@ -287,7 +296,7 @@ The NAND image had the [invented region table](hardware/umd.md#region-codes).
 The first complete way has three programs on 1.50, as `EBOOT.PBP` and as ISO: `module` together with `threads`, the files on the stick and the disc, and `graphics`. The steps are:
 
 1. `invented_disc.py` accepts a program and more files. This is complete.
-2. The common code writes the result file and the cells.
+2. The common code writes the result file and the cells. This is complete.
 3. The table and the option `--results`, with tests that use invented result files. A developer without our emulator can use this part. This is complete.
 4. `tools/feature_suite.py` starts the programs in the emulator.
-5. The three programs, one in each change.
+5. The three programs, one in each change. `threads` is complete.

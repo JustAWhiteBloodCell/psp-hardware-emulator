@@ -7,6 +7,9 @@ if [ -x "$PSPDEV/bin/psp-gcc" ]; then
     for program in colors tones; do
         make -s -C "$program" stick >/dev/null
     done
+    for program in suite/threads; do
+        make -s -C "$program" stick iso >/dev/null
+    done
     python3 -I check_stick.py
 else
     echo "guest programs: SKIPPED, $PSPDEV/bin/psp-gcc is absent"

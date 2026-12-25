@@ -9,7 +9,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import pbp
 
 GUEST = Path(__file__).resolve().parent
-TITLES = {"colors": b"Invented colors\0", "tones": b"Invented tones\0"}
+TITLES = {"colors": b"Invented colors\0", "tones": b"Invented tones\0",
+          "suite/threads": b"Suite: threads\0"}
 ELF_HEADER, SECTION, IMPORT_SIZE = "<16sHHIIIIIHHHHHH", "<10I", 20
 EXECUTABLE, MIPS = 2, 8
 MODULE_INFO = ".rodata.sceModuleInfo"
@@ -35,7 +36,8 @@ class Program:
 
 def read(folder, suffix=""):
     """Read a file of the program. The description has `%` as its suffix."""
-    path = GUEST / folder / "build/stick/PSP/GAME" / (folder.upper() + suffix) / "EBOOT.PBP"
+    name = Path(folder).name.upper()
+    path = GUEST / folder / "build/stick/PSP/GAME" / (name + suffix) / "EBOOT.PBP"
     return path.read_bytes()
 
 

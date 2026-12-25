@@ -1,6 +1,6 @@
 # Our own programs for the PSP
 
-The folder `guest/` has small programs that run on the PSP, and thus on the emulator. We wrote them, so they need no game and no file of a different author. Git has only the source.
+The folder `guest/` has small programs that run on the PSP, and thus on the emulator. The programs in `guest/suite/` examine one feature each, see [Feature suite](feature-suite.md). We wrote them, so they need no game and no file of a different author. Git has only the source.
 
 ## Invented colors
 
@@ -36,7 +36,7 @@ Thus the left channel is in the low half, and the volume `0x8000` does not chang
 
 The build needs the [toolchain of pspdev](https://github.com/pspdev/pspdev) in `~/pspdev`. Set `PSPDEV` if it is in a different folder.
 
-This makes one of the programs. Use `tones` for the other one.
+This makes one of the programs. Use `tones` or `suite/threads` for a different one. `iso` in place of `stick` makes a [disc image](formats/invented-disc.md) in the folder `build`.
 
 ```bash
 make -C guest/colors stick
