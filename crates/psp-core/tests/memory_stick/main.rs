@@ -1,5 +1,6 @@
 //! The Memory Stick controller and the stick.
 
+mod attributes;
 mod controller;
 mod program;
 mod stick;
@@ -11,7 +12,7 @@ use psp_core::{
     device::{Device, Narrow},
     fault::Fault,
     memory::Memory,
-    memory_stick::{MemoryStick, Stick},
+    memory_stick::{MemoryStick, Stick, Storage},
 };
 
 const DEVICE: &str = "Memory Stick controller";
@@ -61,9 +62,9 @@ fn with_stick() -> MemoryStick {
     with_storage(Sectors::new(8))
 }
 
-fn with_storage(sectors: Sectors) -> MemoryStick {
+fn with_storage(storage: impl Storage + 'static) -> MemoryStick {
     let mut controller = MemoryStick::default();
-    controller.insert(Stick::new(Box::new(sectors)));
+    controller.insert(Stick::new(Box::new(storage)));
     assert_eq!(write(&mut controller, CONTROL, SERIAL), Some(Ok(())));
     controller
 }

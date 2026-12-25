@@ -1,5 +1,6 @@
 //! The Memory Stick controller. See docs/hardware/memory-stick.md.
 
+mod attributes;
 mod command;
 mod interface;
 mod link;
@@ -248,7 +249,7 @@ impl Device for MemoryStick {
     fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
         let id = SectionId {
             name: DEVICE,
-            version: 6,
+            version: 7,
         };
         let Self {
             setup,

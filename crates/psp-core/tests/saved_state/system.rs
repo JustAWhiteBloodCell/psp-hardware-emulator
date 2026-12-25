@@ -183,6 +183,25 @@ fn a_read_of_sectors_continues_after_a_load() {
 }
 
 #[test]
+fn a_read_of_attributes_continues_after_a_load() {
+    let mut controller = with_stick();
+    let memory = &mut Memory::local_ram();
+    let serial = controller.write_narrow(0x3C, Narrow::Bits16, 0x6017, memory);
+    assert_eq!(serial, Some(Ok(())));
+    // Reads two sectors from sector 0 of the attribute area.
+    send_packets(&mut controller, &[(0x9007, 0x0000_0000_0002_0024)]);
+    let mut loaded = load(with_stick(), &save(&mut controller)).unwrap();
+    for _ in 0..2 {
+        assert_eq!(read_words(&mut loaded, 0x7001)[0], 0x20);
+        let words = read_words(&mut loaded, 0x2200);
+        assert_eq!(words, read_words(&mut controller, 0x2200));
+        assert_ne!(words, [0; 128]);
+    }
+    assert_eq!(read_words(&mut loaded, 0x7001)[0], 0x80);
+    check(0x44, with_stick, controller);
+}
+
+#[test]
 fn a_write_of_sectors_continues_after_a_load() {
     let mut controller = with_stick();
     let memory = &mut Memory::local_ram();

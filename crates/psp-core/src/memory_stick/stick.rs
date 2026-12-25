@@ -90,7 +90,7 @@ impl Stick {
             }
             Code::ReadLongData => {
                 check_size(packet.size, SECTOR_SIZE)?;
-                let sector = self.commands.send_sector();
+                let sector = self.commands.send_sector()?;
                 let (data, interrupt) = sector.ok_or(no_command(packet))?;
                 self.interrupt = interrupt;
                 Ok(data)

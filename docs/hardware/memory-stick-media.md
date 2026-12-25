@@ -123,7 +123,7 @@ The number of sectors is block size × unit size / 512 × user blocks.
 - The driver uses only the first partition entry. It ignores the signature of the MBR.
 - The first sector of the partition must be 2 or higher, and lower than the number of sectors in the partition. The end must be in the user area. If this is correct, programs can open the partition as `msstor0p1:`.
 - The boot sector must start with `0xE9` or `0xEB` and end with `0x55`, `0xAA`.
-- The driver compares the MBR and the boot sector with the attributes. It only keeps the result in two flags. We do not know which program uses them.
+- The driver compares the MBR and the boot sector with the attributes. For the MBR, it compares the full partition entry. For the boot sector, it compares the offsets 11 to 35 for FAT12 and FAT16. For FAT32, it compares 11 to 39 and 44 to 51. The offsets are the same in the attribute and in the boot sector, so the attribute is a copy of the start of this sector. The driver only keeps the result in two flags. We do not know which program uses them.
 
 ### File system
 
@@ -148,7 +148,7 @@ The module is `crates/psp-core/src/memory_stick/stick.rs`.
 - SET_RW_REG_ADRS must have 4 bytes, and GET_INT must have 1 byte. READ_REG and WRITE_REG must have the size that SET_RW_REG_ADRS selected. All other sizes are faults.
 - The host can write only the registers `0x10` to `0x17`. The other writes, and a read of a register that is not in the table, are faults.
 - READ_LONG_DATA and WRITE_LONG_DATA operate only while the INT register has BREQ. Without BREQ, they are faults. All other packets are also faults.
-- The commands are READ_DATA, WRITE_DATA and STOP. The code is `command.rs`. All other commands are faults.
+- The commands are READ_DATA, WRITE_DATA, READ_ATRB and STOP. The code is `command.rs`. All other commands are faults.
 - Each command and each sector is complete immediately. After READ_LONG_DATA, the INT register has the value for the next sector before the CPU reads the data. This is a `guess`.
 - EX_SET_CMD writes its count and address to the registers `0x11` to `0x16`. SET_CMD uses the values that are there. This is a `guess`.
 - STOP ends a read or a write, and gives CED. Without a transfer, it does the same. This is a `guess`.
@@ -158,9 +158,19 @@ Each of these INT values is a `guess`, but the programs of the 1.50 driver give 
 
 | Condition | INT |
 |---|---|
-| A sector after the end of the stick. The command moves no sector | CED and CMDNAK |
+| A sector after the end of the user area or of the attribute area. The command moves no sector | CED and CMDNAK |
 | A write to a protected stick | CED, ERR and CMDNAK |
 | The host cannot read or write the sector | CED and ERR |
+
+### Attributes in the emulator
+
+An image of a stick has only the user area. Thus `attributes.rs` makes the attributes from the storage, and it does this again for each sector. If the partition changes, the attributes also change. That a real stick keeps its old attributes until a format is a `guess`.
+
+- The area has 64 sectors, because `msstor` accepts nothing after `0x8000`. A real size is not known.
+- There are three entries: the system information, the first partition entry, and the start of the boot sector of this partition. If the FAT size at the offset `0x16` is 0, the boot sector has the identifier for FAT32.
+- If the partition starts outside the stick, its boot sector is empty. Without the entry, `msstor` refuses the stick.
+- The class is 2, and the unit has 512 bytes. A block has 32 sectors, or the next power of two that gives the correct size in 16 bits. If no such block exists, the size of the block is less than 32. If this is also not possible, READ_ATRB is a fault.
+- All other bytes of the system information are 0. Thus the serial number and the identifier for MagicGate are 0, and the stick has no identity.
 
 ### Storage
 

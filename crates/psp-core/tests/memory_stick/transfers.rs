@@ -23,7 +23,7 @@ const NEEDS_DATA: u8 = 1 << 5;
 const ERROR: u8 = 1 << 6;
 const COMPLETE: u8 = 1 << 7;
 
-fn command(controller: &mut MemoryStick, command: u8, count: u16, address: u32) -> u8 {
+pub fn command(controller: &mut MemoryStick, command: u8, count: u16, address: u32) -> u8 {
     let mut data = vec![command];
     data.extend(count.to_be_bytes());
     data.extend(address.to_be_bytes());
@@ -31,7 +31,7 @@ fn command(controller: &mut MemoryStick, command: u8, count: u16, address: u32) 
     interrupt(controller)
 }
 
-fn interrupt(controller: &mut MemoryStick) -> u8 {
+pub fn interrupt(controller: &mut MemoryStick) -> u8 {
     receive(controller, GET_INTERRUPT, 1).unwrap()[0]
 }
 
@@ -169,7 +169,7 @@ fn a_storage_is_protected_if_it_does_not_tell_differently() {
 
 #[test]
 fn an_unknown_command_is_a_fault() {
-    for code in [0x00, 0x10, 0x11, 0x24, 0x26, 0xFF] {
+    for code in [0x00, 0x10, 0x11, 0x26, 0xFF] {
         let mut controller = with_storage(Sectors::new(8));
         let fault = unsupported("the command of the stick", code.into());
         let short = send(&mut controller, SET_COMMAND, &[code]);
