@@ -104,6 +104,29 @@ class DiscTest(unittest.TestCase):
         self.assertEqual(len(files["/UMD_DATA.BIN"]), 48)
         self.assertEqual(set(files["/PSP_GAME/SYSDIR/EBOOT.BIN"]), {0}, "there is no program")
 
+    def test_can_have_a_program_and_files(self):
+        program, data = b"\x7fELF" + bytes(range(256)) * 20, {"B.BIN": b"b" * 2049, "A.TXT": b"a"}
+        image = tool.make_image("A program", "1.00", program, data)
+        files = read_files(image, root_of(image))
+        self.assertEqual(files["/PSP_GAME/SYSDIR/EBOOT.BIN"], program)
+        self.assertEqual({name: files.get(f"/PSP_GAME/USRDIR/{name}") for name in data}, data)
+        sectors, = struct.unpack_from("<I", sector(image, 16), 80)
+        self.assertEqual(len(image), sectors * SECTOR)
+        self.assertEqual([name for name, _, _ in read_table(image, 140, "<")],
+                         [b"\0", b"PSP_GAME", b"SYSDIR", b"USRDIR"])
+
+    def test_an_empty_file_is_on_the_disc(self):
+        image = tool.make_image("A program", "1.00", b"x", {"EMPTY.BIN": b"", "NEXT.BIN": b"n"})
+        files = read_files(image, root_of(image))
+        self.assertEqual(files["/PSP_GAME/USRDIR/EMPTY.BIN"], b"")
+        self.assertEqual(files["/PSP_GAME/USRDIR/NEXT.BIN"], b"n")
+
+    def test_refuses_names_and_numbers_of_files_that_do_not_fit(self):
+        many = {f"FILE{at:04}.BIN": b"x" for at in range(40)}
+        for files in [{"lower.bin": b""}, {"A/B.BIN": b""}, {"NAMELONGER.BIN": b""}, many]:
+            with self.assertRaises(tool.DiscError):
+                tool.make_image("a", "1.00", b"x", files)
+
     def test_the_parameters_have_the_title_and_the_version(self):
         image = tool.make_image("A title", "6.00")
         values = read_sfo(read_files(image, root_of(image))["/PSP_GAME/PARAM.SFO"])
@@ -136,6 +159,16 @@ class CommandTest(unittest.TestCase):
     def run_tool(self, *arguments):
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             return tool.main([str(argument) for argument in arguments])
+
+    def test_reads_the_program_and_the_files_from_the_host(self):
+        with tempfile.TemporaryDirectory() as folder:
+            program, data, out = (Path(folder, name) for name in ["test.elf", "data", "disc.iso"])
+            program.write_bytes(b"program")
+            data.mkdir()
+            (data / "A.BIN").write_bytes(b"a")
+            self.assertEqual(self.run_tool(out, "--program", program, "--files", data), 0)
+            self.assertEqual(out.read_bytes(), tool.make_image(
+                "Invented disc", "1.00", b"program", {"A.BIN": b"a"}))
 
     def test_writes_a_new_file_and_keeps_an_old_one(self):
         with tempfile.TemporaryDirectory() as folder:
