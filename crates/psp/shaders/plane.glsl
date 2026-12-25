@@ -113,24 +113,30 @@ bool is_above(ivec2 first, ivec2 second) {
     return first.y < second.y || first.y == second.y && first.x < second.x;
 }
 
-// The corner on the left gives the start of the values. If the longest side along Y is on the right,
-// the corner on the right gives it.
-int start_corner(ivec2 places[3]) {
+// If the longest side along Y is on the right, the GE goes from right to left.
+bool starts_on_the_right(ivec2 places[3]) {
     int top = 0;
     int bottom = 0;
-    int left = 0;
-    int right = 0;
     for (int i = 1; i < 3; i++) {
-        ivec2 place = places[i];
-        top = is_above(place, places[top]) ? i : top;
-        bottom = is_above(places[bottom], place) ? i : bottom;
-        left = is_above(place.yx, places[left].yx) ? i : left;
-        right = is_above(ivec2(place.y, -place.x), ivec2(places[right].y, -places[right].x)) ? i : right;
+        top = is_above(places[i], places[top]) ? i : top;
+        bottom = is_above(places[bottom], places[i]) ? i : bottom;
     }
     int middle = 3 - top - bottom;
     bool has_flat_side = places[top].y == places[middle].y || places[middle].y == places[bottom].y;
     Long side = cross_product(places[bottom] - places[top], places[middle] - places[top]);
-    return has_flat_side || side.high < 0 ? left : right;
+    return !has_flat_side && side.high >= 0;
+}
+
+// The corner on the left or on the right gives the start of the values.
+int start_corner(ivec2 places[3]) {
+    int left = 0;
+    int right = 0;
+    for (int i = 1; i < 3; i++) {
+        ivec2 place = places[i];
+        left = is_above(place.yx, places[left].yx) ? i : left;
+        right = is_above(ivec2(place.y, -place.x), ivec2(places[right].y, -places[right].x)) ? i : right;
+    }
+    return starts_on_the_right(places) ? right : left;
 }
 
 // For a triangle that is too large for the integers. This is not the calculation of the GE.

@@ -23,7 +23,7 @@ mod texture;
 mod vector;
 
 pub use clip::{clip, clip_line, is_point_visible, is_rectangle_visible};
-pub use coordinates::{line_texel, rectangle_texel, triangle_texel};
+pub use coordinates::{level_q, line_texel, rectangle_texel, triangle_texel};
 pub use fog::{add_fog, fog_level};
 pub use light::add_second_color;
 pub use number::{add, multiply, reciprocal, shorten};

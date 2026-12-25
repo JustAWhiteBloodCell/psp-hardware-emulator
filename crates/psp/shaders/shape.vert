@@ -38,6 +38,9 @@ layout(location = 2) flat out ivec4 out_color[3];
 layout(location = 5) flat out ivec4 out_effects[3];
 // The plane of S, T, Q and the depth.
 layout(location = 8) flat out ivec4 out_coordinates[3];
+// The corners of a triangle, clockwise on the screen, and its direction. See spans.glsl
+layout(location = 11) flat out ivec2 out_corners[3];
+layout(location = 14) flat out int out_direction;
 
 vec2 read_pair(uint vertex, uint part) {
     uint at = vertex * VERTEX_SIZE + part;
@@ -125,6 +128,18 @@ Plane coordinate_plane(uint first, Shape shape, out ivec3 bits) {
     return find_plane(shape, values);
 }
 
+ivec2[3] clockwise(ivec2 places[3]) {
+    bool is_turned = cross_product(places[1] - places[0], places[2] - places[0]).high < 0;
+    return is_turned ? ivec2[](places[0], places[2], places[1]) : places;
+}
+
+int direction(Shape shape) {
+    if (shape.ends_kind != NO_ENDS) {
+        return NO_DIRECTION;
+    }
+    return starts_on_the_right(shape.places) ? TO_THE_LEFT : TO_THE_RIGHT;
+}
+
 ivec4[3] to_output(Plane plane) {
     return ivec4[](plane.start, plane.along_x, plane.along_y);
 }
@@ -143,5 +158,7 @@ void main() {
     out_line = shape.ends_kind == LINE_ENDS ? read_four(vertex, ENDS) : vec4(0.0);
     out_color = to_output(color_plane(first, COLOR, shape));
     out_effects = to_output(color_plane(first, EFFECTS, shape));
+    out_corners = clockwise(shape.places);
+    out_direction = direction(shape);
     out_coordinates = to_output(coordinate_plane(first, shape, out_last_bits));
 }

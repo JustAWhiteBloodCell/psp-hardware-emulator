@@ -112,9 +112,18 @@ int find_level(float largest_change, float q) {
     }
 }
 
+// Only a perspective and these two modes need Q.
+float level_q(Plane plane, int last_bit) {
+    bool needs_q = level_mode == AUTOMATIC_LEVEL || level_mode == LEVEL_FROM_SLOPE;
+    if (!has_perspective || !needs_q) {
+        return 1.0;
+    }
+    return shorten(to_number(value_at(plane, level_pixel()).z, last_bit));
+}
+
 ivec4 read_texture(Plane plane, ivec3 last_bits) {
     vec3 coordinates = divide_by_q(value_at(plane, pixel_center()).xyz, last_bits);
-    int level = find_level(largest_change(plane, last_bits), coordinates.z);
+    int level = find_level(largest_change(plane, last_bits), level_q(plane, last_bits.z));
     bool linear = level > 0 ? is_linear.x : is_linear.y;
     level = clamp(level, 0, last_level * 16);
     if (!mixes_levels) {

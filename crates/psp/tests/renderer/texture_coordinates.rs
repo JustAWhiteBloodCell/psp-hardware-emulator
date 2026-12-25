@@ -55,7 +55,7 @@ fn place([x, y]: [f32; 2]) -> Place {
     [x, y].map(|at| (at * 16.0) as i64)
 }
 
-fn corner(flat: &Flat) -> (Place, [f32; 3]) {
+pub fn corner(flat: &Flat) -> (Place, [f32; 3]) {
     let [x, y, _] = flat.position;
     (place([x, y]), flat.texture)
 }

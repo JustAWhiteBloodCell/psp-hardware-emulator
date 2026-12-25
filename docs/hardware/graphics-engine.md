@@ -746,7 +746,15 @@ A texture can have 8 levels. Usually, each level is a smaller copy of the one be
 - Each level has its own address, stride and size. The GE multiplies S and T by the size of the level.
 - If each level has its own palette, the number of the level is above the bits of the index. Level n adds n * 16 to an index of 4 bits, and n * 256 to one of 8 bits. After the end of the palette, the number starts at 0 again. `documented` [35]
 
-**A known difference.** The GE uses one Q for four adjacent pixels of a line, and we use the Q of each pixel. `documented` [36]. Thus, with a perspective, the level of some pixels can be different by 1/16 or more.
+**The Q of a triangle.** Four adjacent pixels of a line use the same Q for the level. The X of the first one is a multiple of 4. `documented` [5] and [36]
+
+- The second pixel gives Q, in the direction in which the GE draws the line. It is the center of this pixel, also if the scissor area does not contain it.
+- If the second pixel is outside the triangle, the first pixel in the triangle gives Q, in the same direction.
+- The direction is from left to right. It is from right to left if the values start at the corner on the right. See [Smooth colors](#smooth-colors).
+- The coordinates S / Q and T / Q still use the Q of each pixel.
+- For a line and a rectangle, source [5] uses the Q of each pixel.
+
+The checksum of `exp93` in [52] is equal only with this rule. It is different with the Q of each pixel, of the first pixel or of the third pixel. It is also different if a pixel outside the triangle gives Q. But it is equal if the direction is always from left to right, so only source [5] gives the direction from right to left.
 
 ### Texture effects
 

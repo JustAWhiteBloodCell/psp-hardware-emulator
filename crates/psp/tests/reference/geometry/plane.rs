@@ -45,14 +45,17 @@ pub fn triangle_value(corners: &[(Place, i64); 3], pixel: Place) -> i64 {
     value + (sum >> FRACTION_BITS)
 }
 
-/// The corner on the left, or the one on the right if the longest side in Y is on the right. A higher
-/// corner is first.
-fn start(corners: &[(Place, i64); 3]) -> (Place, i64) {
-    let mut lines = *corners;
-    lines.sort_by_key(|&([x, y], _)| (y, x));
-    let [top, middle, bottom] = lines.map(|(place, _)| place);
+/// The longest side in Y is on the right, and the GE goes from right to left.
+fn starts_on_the_right(mut places: [Place; 3]) -> bool {
+    places.sort_by_key(|&[x, y]| (y, x));
+    let [top, middle, bottom] = places;
     let has_flat_side = top[1] == middle[1] || middle[1] == bottom[1];
-    let is_right = !has_flat_side && cross(from(top, bottom), from(top, middle)) > 0;
+    !has_flat_side && cross(from(top, bottom), from(top, middle)) > 0
+}
+
+/// The corner on the left or on the right. A higher corner is first.
+fn start(corners: &[(Place, i64); 3]) -> (Place, i64) {
+    let is_right = starts_on_the_right(corners.map(|(place, _)| place));
     let sign = if is_right { -1 } else { 1 };
     let start = corners.iter().min_by_key(|([x, y], _)| (x * sign, *y));
     *start.unwrap()
@@ -70,4 +73,33 @@ pub fn line_value([start, end]: [(Place, i64); 2], pixel: Place) -> i64 {
     let distance = (pixel[axis] - start.0[axis]) * size[axis].signum();
     let sum = step(change, size[axis].abs()) * distance;
     start.1 + (sum >> FRACTION_BITS)
+}
+
+/// The center of a pixel. A center on the left or the top side is in the triangle.
+fn is_inside(mut places: [Place; 3], center: Place) -> bool {
+    let [first, second, third] = places;
+    if cross(from(first, second), from(first, third)) < 0 {
+        places.swap(1, 2);
+    }
+    (0..3).all(|at| {
+        let side = from(places[at], places[(at + 1) % 3]);
+        let distance = cross(side, from(places[at], center));
+        let is_left_or_top = side[1] < 0 || side[1] == 0 && side[0] > 0;
+        distance > 0 || distance == 0 && is_left_or_top
+    })
+}
+
+/// The pixel that gives Q for the level of a texture. Four pixels of a line use the same one: the second
+/// one in the direction of the GE. If it is outside the triangle, it is the first one that is inside.
+/// See docs/hardware/graphics-engine.md#texture-levels
+pub fn level_pixel(places: [Place; 3], [x, y]: Place) -> Place {
+    let first = x.div_euclid(64) * 64 + 8;
+    let mut four = [first, first + 16, first + 32, first + 48].map(|x| [x, y]);
+    if starts_on_the_right(places) {
+        four.reverse();
+    }
+    let mut candidates = [four[1]].into_iter().chain(four);
+    candidates
+        .find(|&center| is_inside(places, center))
+        .unwrap()
 }

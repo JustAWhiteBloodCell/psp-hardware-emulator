@@ -4,7 +4,7 @@
 use super::{
     Place,
     number::{exponent, reciprocal, shorten},
-    plane::{line_value, triangle_value},
+    plane::{level_pixel, line_value, triangle_value},
 };
 
 /// X and Y in 1/16 pixel, and S / W, T / W and Q / W.
@@ -39,12 +39,19 @@ pub fn rectangle_texel(corners: &[Corner; 2], pixel: Place, size: f64) -> Option
     triangle_texel(&places.map(corner), pixel, size)
 }
 
-fn texel<const N: usize>(
+/// The Q that selects the level of a texture.
+pub fn level_q(corners: &[Corner; 3], pixel: Place) -> f32 {
+    let pixel = level_pixel(corners.map(|(place, _)| place), pixel);
+    let [_, _, q] = coordinates(corners, |values| triangle_value(values, pixel));
+    q
+}
+
+/// S, T and Q.
+fn coordinates<const N: usize>(
     corners: &[Corner; N],
-    size: f64,
     value: impl Fn(&[(Place, i64); N]) -> i64,
-) -> Option<[i64; 2]> {
-    let [s, t, q] = [0, 1, 2].map(|lane| {
+) -> [f32; 3] {
+    [0, 1, 2].map(|lane| {
         // The largest of the integers has 15 bits.
         let exponents = corners
             .iter()
@@ -54,7 +61,15 @@ fn texel<const N: usize>(
         let integers = corners.map(|(place, values)| (place, integer(values[lane])));
         let value = i32::try_from(value(&integers)).unwrap();
         shorten((f64::from(value) * last_bit) as f32)
-    });
+    })
+}
+
+fn texel<const N: usize>(
+    corners: &[Corner; N],
+    size: f64,
+    value: impl Fn(&[(Place, i64); N]) -> i64,
+) -> Option<[i64; 2]> {
+    let [s, t, q] = coordinates(corners, value);
     (q > 0.0).then(|| {
         [s, t].map(|coordinate| {
             let product = f64::from(coordinate) * f64::from(reciprocal(q));

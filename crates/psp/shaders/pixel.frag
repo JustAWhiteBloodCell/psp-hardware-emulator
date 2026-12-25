@@ -12,6 +12,8 @@ ivec4 to_integers(vec4 color) {
 #include "place.glsl"
 #include "plane.glsl"
 #include "lines.glsl"
+#include "ends.glsl"
+#include "spans.glsl"
 #include "texture.glsl"
 #include "pixel_tests.glsl"
 #include "blending.glsl"

@@ -1,10 +1,12 @@
 //! The rules are in docs/hardware/graphics-engine.md#texture-levels.
 
 use crate::{
-    bench::{Bench, OLD, RECTANGLES, drawn},
-    geometry::Vertex,
-    model::{PROJECTION, draw, float, identity, matrix},
+    bench::{Bench, OLD, RECTANGLES, SIDE, TARGET, TRIANGLES, drawn},
+    geometry::{Vertex, level_q, transform, triangle},
+    model::{PROJECTION, Random, draw, float, identity, matrix},
+    smooth_colors::center,
     software_gpu,
+    texture_coordinates::corner,
 };
 use sdl3::gpu::Device;
 
@@ -232,6 +234,46 @@ fn a_perspective_changes_the_level() {
                 let inverse_w = 1.0 - (f32::from(x as u16) + 0.5) / 32.0;
                 OLD & 0xFF00_0000 | red(logarithm(change) - logarithm(inverse_w), true)
             });
+        },
+    );
+}
+
+/// The levels are different by 4 in the red for each 1/16, so a wrong Q is visible.
+#[test]
+fn four_pixels_of_a_triangle_have_the_same_level() {
+    software_gpu::run(
+        "texture_levels::four_pixels_of_a_triangle_have_the_same_level",
+        |device| {
+            let mut bench = bench_with_levels(device);
+            let filter = FILTER | USES_LEVELS | MIXES_LEVELS;
+            let commands = [LEVEL_MODE | SLOPE, float(0xD0, 0.6), filter];
+            let commands = [&perspective()[..], &levels(3), &commands].concat();
+            let mut count = 0;
+            for seed in 1..=300 {
+                let mut random = Random(seed);
+                bench.store(TARGET, &[OLD; (SIDE * SIDE) as usize]);
+                let corners = [(); 3].map(|()| {
+                    let w = 3.5 + random.float(2.5);
+                    vertex([random.float(1.5) * w, random.float(1.5) * w, w], [0.0; 2])
+                });
+                draw(&mut bench, &commands, &corners, TRIANGLES | 3);
+                let vertices = corners.map(|vertex| transform(&vertex, bench.state()));
+                let flat = triangle(&vertices, bench.state());
+                let [corners] = flat.as_chunks().0 else {
+                    continue;
+                };
+                let corners: [_; 3] = corners.each_ref().map(corner);
+                for (x, y) in (0..SIDE * SIDE).map(|at| (at % SIDE, at / SIDE)) {
+                    let found = bench.pixel(x, y);
+                    if found == OLD {
+                        continue;
+                    }
+                    let level = 16 + logarithm(0.6) - logarithm(level_q(&corners, center(x, y)));
+                    assert_eq!(found, drawn(red(level, true)), "seed {seed}: ({x}, {y})");
+                    count += 1;
+                }
+            }
+            assert!(count > 3000, "{count} pixels");
         },
     );
 }
