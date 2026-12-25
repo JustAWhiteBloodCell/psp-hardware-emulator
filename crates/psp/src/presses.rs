@@ -56,7 +56,7 @@ pub(crate) fn frames(first: &str, last: &str) -> Result<RangeInclusive<u64>> {
     Ok(first..=last)
 }
 
-fn frame(name: &str, text: &str) -> Result<u64> {
+pub(crate) fn frame(name: &str, text: &str) -> Result<u64> {
     text.parse()
         .map(NonZeroU64::get)
         .map_err(|error| format!("{name} is {text}: {error}"))

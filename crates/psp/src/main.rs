@@ -17,7 +17,7 @@ const USAGE: &str = "usage: psp [OPTION]
          [--remove-memory-stick FIRST LAST]...
          [--accept-certificates] [--video-never-ready]
          [--fast-stalls] [--save-state FILE STEP]... [--load-state FILE]
-         [--menu-state FILE]
+         [--menu-state FILE] [--watch-pixel X Y FRAME]
                   start the machine and stop it after STEPS. --picture writes
                   the last picture of the firmware to a PPM file. --pictures writes one PPM file
                   for each FRAMES frames. --press presses a button from
@@ -51,7 +51,12 @@ const USAGE: &str = "usage: psp [OPTION]
                   FILE. STEPS, STEP and the numbers of the frames always
                   count from the start of the machine, and not from the load.
                   --menu-state gives the FILE for Save and Load on the
-                  menu bar. It needs --window";
+                  menu bar. It needs --window.
+                  --watch-pixel shows each draw that changes the pixel X Y of
+                  its color buffer in FRAME, at the end of the run. It does not
+                  show a change by a copy or by the CPU. The renderer then
+                  works after each draw, and not in groups. Thus a fault of the
+                  groups does not occur in FRAME";
 
 fn main() -> ExitCode {
     match run() {

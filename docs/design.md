@@ -169,6 +169,19 @@ It draws all primitives and curved surfaces, in through mode and with the transf
 
 The end of each list waits for the GPU, and each draw reads its texture again. This is slow, but simple. Measure it before you change it. Only `targets.rs` and the two targets know when the pixels move, so a faster version can keep the buffers on the GPU.
 
+### Draws of a pixel
+
+The option `--watch-pixel X Y FRAME` shows each draw that changes one pixel in one frame. It is for a wrong pixel. Use it with `--load-state`, so that the run is short.
+
+- `pixel_watch.rs` has a renderer that gives all work to the usual renderer. The program makes it only with this option. Thus a run without the option has no more work.
+- In `FRAME`, it writes the pixels back before and after each draw, and it compares the bytes of the pixel. In the other frames, it only gives the work to the usual renderer.
+- X and Y are the position in the color buffer of each draw. A frame usually has draws to more than one buffer, so the text has the address of the buffer.
+- Usually, a program draws a picture one frame or more before the screen shows it. Thus try the frames before the frame of the wrong picture.
+- The text comes at the end of the run, also if the machine stopped. There is also a text if no draw changed the pixel, if there was no draw, or if the frame did not run.
+- After a load on the menu bar, a second run of `FRAME` replaces the result.
+
+**Limits.** A write after each draw changes the groups of [waiting draws](#waiting-draws), so a fault of the groups does not occur in `FRAME`. Compare the picture of the run with a picture without the option. If only the picture without the option is wrong, the fault is in the groups. The option does not show a change by a copy or by the CPU.
+
 ### Transformation
 
 Compute shaders on the GPU calculate the positions. The GE removes a full triangle if one corner is outside the screen, and a usual vertex shader sees only one corner.

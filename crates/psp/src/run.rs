@@ -5,6 +5,7 @@ use crate::{
     host::Host,
     menu_state::MenuState,
     next_run,
+    pixel_watch::PixelWatch,
     power_notice::PowerNotice,
     ppm,
     presses::Presses,
@@ -18,7 +19,7 @@ use psp_core::{
     machine::Machine,
     screen::{HEIGHT, WIDTH},
 };
-use std::{error::Error, fs, num::NonZeroU64, process::ExitCode, slice::Iter};
+use std::{error::Error, fs, num::NonZeroU64, process::ExitCode, rc::Rc, slice::Iter};
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
@@ -38,7 +39,7 @@ pub struct Request<'a> {
     has_window: bool,
     accepts_each_certificate: bool,
     has_busy_video_unit: bool,
-    stalls: Stalls,
+    graphics: graphics::Options,
 }
 
 impl<'a> Request<'a> {
@@ -60,7 +61,7 @@ impl<'a> Request<'a> {
             has_window: false,
             accepts_each_certificate: false,
             has_busy_video_unit: false,
-            stalls: Stalls::default(),
+            graphics: graphics::Options::default(),
         };
         let mut options = options.iter();
         while let Some(&option) = options.next() {
@@ -143,7 +144,14 @@ impl<'a> Request<'a> {
             "--video-never-ready" => self.has_busy_video_unit = true,
             "--accept-certificates" => self.accepts_each_certificate = true,
             "--window" => self.has_window = true,
-            "--fast-stalls" => self.stalls = Stalls::Fast,
+            "--fast-stalls" => self.graphics.stalls = Stalls::Fast,
+            "--watch-pixel" => {
+                let (Some(x), Some(y), Some(frame)) = (values.next(), values.next(), values.next())
+                else {
+                    return Err("--watch-pixel needs X, Y and a frame".into());
+                };
+                self.graphics.watch = Some(Rc::new(PixelWatch::new(x, y, frame)?));
+            }
             _ => return Err(format!("unknown option of --boot: {option}").into()),
         }
         Ok(())
@@ -160,7 +168,7 @@ impl<'a> Request<'a> {
             .menu_state
             .map(|file| MenuState::new(file, boot_rom, nand, self.steps))
             .transpose()?;
-        let mut machine = self.new_machine(graphics::engine(self.stalls))?;
+        let mut machine = self.new_machine(graphics::engine(&self.graphics))?;
         let (next_run, stick) = self
             .next_run
             .continue_last_run(self.files[1], &mut machine)?;
@@ -182,7 +190,8 @@ impl<'a> Request<'a> {
             series: self.series_after(first / STEPS_PER_FRAME),
             power_notice: PowerNotice::default(),
             menu_state,
-            new_machine: &|| self.new_machine(graphics::engine_with_renderer(self.stalls)?),
+            watch: self.graphics.watch.as_deref(),
+            new_machine: &|| self.new_machine(graphics::engine_with_renderer(&self.graphics)?),
             loaded_step: None,
         };
         let result = session.run(&mut machine, steps);
@@ -217,6 +226,9 @@ impl<'a> Request<'a> {
         kept: Vec<Result<()>>,
     ) -> Result<ExitCode> {
         show_texts(machine)?;
+        if let Some(watch) = &self.graphics.watch {
+            println!("{watch}");
+        }
         let saved = match self.picture {
             Some(file) => save_picture(machine, file),
             None => Ok(()),
