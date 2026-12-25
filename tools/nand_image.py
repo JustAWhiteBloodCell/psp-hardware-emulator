@@ -10,6 +10,7 @@ import certificate_leaf
 import console_layer
 import id_storage
 import ipl_image
+import page_scramble
 import region_leaves
 from decrypt_psp import ModuleError, open_firmware
 from fat_image import FatError, make_volume
@@ -51,8 +52,25 @@ def table(*records):
     return bytes(sector)
 
 
-def make_area(files):
-    """Give the logical blocks. flash1 has a FAT, but no files."""
+def physical_block(logical):
+    segment, number = divmod(logical, LOGICAL_BLOCKS)
+    return FLASH_BLOCK + segment * PHYSICAL_BLOCKS + number
+
+
+def change_flash0(area, change):
+    """Scramble the pages of flash0, or give the plain pages back."""
+    first, blocks = FLASH0[0] + 1, FLASH0[1]
+    for number in range(blocks):
+        seed = page_scramble.flash0_seed(number)
+        page = physical_block(first + number) * PAGES_PER_BLOCK
+        start = (first + number) * BLOCK
+        for at in range(start, start + BLOCK, PAGE):
+            area[at:at + PAGE] = change(bytes(area[at:at + PAGE]), seed, page)
+            page += 1
+
+
+def make_area(files, folders=()):
+    """Give the logical blocks. flash1 has a FAT and empty folders, but no files."""
     area = bytearray(EMPTY * (AREA_BLOCKS * BLOCK))
 
     def put(block, content):
@@ -62,19 +80,20 @@ def make_area(files):
     put(0, table((EXTENDED, first, AREA_BLOCKS - first)))
     put(first, table((FAT12, 1, size0), (EXTENDED, second - first, 1 + size1)))
     put(second, table((FAT12, 1, size1)))
-    for start, size, contents in ((first + 1, size0, files), (second + 1, size1, {})):
+    for start, size, contents in ((first + 1, size0, files), (second + 1, size1, dict.fromkeys(folders, {}))):
         put(start, make_volume(contents, size * PAGES_PER_BLOCK, start * PAGES_PER_BLOCK))
     return area
 
 
-def make_image(ipl, files, leaves=None):
+def make_image(ipl, files, leaves=None, folders=()):
     image = bytearray(ipl_image.make_image(ipl))
     if leaves:
         id_storage.add_storage(image, leaves)
-    area = make_area(files)
+    area = make_area(files, folders)
+    if page_scramble.is_necessary(files):
+        change_flash0(area, page_scramble.scramble)
     for logical in range(AREA_BLOCKS):
-        segment, number = divmod(logical, LOGICAL_BLOCKS)
-        block = FLASH_BLOCK + segment * PHYSICAL_BLOCKS + number
+        block = physical_block(logical)
         spare = flash_spare(logical)
         pages = range(logical * BLOCK, (logical + 1) * BLOCK, PAGE)
         image[block * RAW_BLOCK:(block + 1) * RAW_BLOCK] = b"".join(
@@ -136,18 +155,20 @@ def partitions(area):
     return found
 
 
-def read_image(image, ipl_size):
+def read_image(image, ipl_size, is_scrambled=False):
     """Give the IPL and the files of flash0."""
     entries = ipl_image.TABLE.unpack_from(image, ipl_image.TABLE_BLOCK * RAW_BLOCK)
     count = -(-ipl_size // BLOCK)
     ipl = b"".join(block_data(image, block) for block in entries[:count])[:ipl_size]
-    area = read_area(image)
+    area = bytearray(read_area(image))
+    if is_scrambled:
+        change_flash0(area, page_scramble.descramble)
     first, size = partitions(area)[0]
     return ipl, read_volume(area[first * PAGE:(first + size) * PAGE])
 
 
 def compare(image, ipl, files, leaves):
-    found_ipl, found = read_image(image, len(ipl))
+    found_ipl, found = read_image(image, len(ipl), page_scramble.is_necessary(files))
     if found_ipl != ipl:
         raise ImageError("the IPL in the image is different")
     if id_storage.read_storage(image) != leaves:
@@ -165,6 +186,17 @@ def read_folder(folder):
     return files
 
 
+def empty_folders(folder):
+    """Give the folders for flash1. A file there is an error, because the tool does not write it."""
+    found = []
+    for path in sorted(folder.rglob("*")):
+        if not path.is_dir():
+            raise ImageError(f"flash1 can have only folders, but {path.name} is a file")
+        if not any(path.iterdir()):
+            found.append(path.relative_to(folder).as_posix())
+    return found
+
+
 def read_leaves(args):
     if args.id_storage:
         return id_storage.read_dump(args.id_storage.read_bytes())
@@ -180,6 +212,8 @@ def main(argv):
     parser.add_argument("flash0", type=Path, help="a folder with the files of flash0")
     parser.add_argument("out", type=Path,
                         help="a new file in firmware/nand or in firmware/consoles/NAME")
+    parser.add_argument("--flash1", type=Path, metavar="FOLDER",
+                        help="a folder with the empty folders of flash1")
     leaf_options = parser.add_mutually_exclusive_group()
     leaf_options.add_argument("--id-storage", type=Path, metavar="FILE",
                               help="leaves 0 to 0x13F from a console, 512 bytes each")
@@ -195,7 +229,8 @@ def main(argv):
         updater_files = read_folder(args.flash0)
         files = console_layer.add_to_files(updater_files, open_firmware)
         leaves = read_leaves(args)
-        ipl_image.write_image(make_image(ipl, files, leaves), args.out)
+        folders = empty_folders(args.flash1) if args.flash1 else ()
+        ipl_image.write_image(make_image(ipl, files, leaves, folders), args.out)
         compare(args.out.read_bytes(), ipl, files, leaves)
     except (ImageError, FatError, ModuleError, OSError) as error:
         print(f"nand_image: {error}", file=sys.stderr)

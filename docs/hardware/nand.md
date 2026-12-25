@@ -276,11 +276,26 @@ A [sleep](../design.md#sleep) or a [power-off](../design.md#power-off) removes t
 These facts are from `boot2` of 6.61 on the emulated PSP-1000. `inferred` from its code and from a run
 
 - The scramble is also active on the PSP-1000.
-- The driver has one seed for each partition. A mask selects the partitions that have a seed. The calculation of the seed uses the number of the partition and the [fuse ID](sysreg.md). If the seed is 0, the driver does not change the data.
-- In our run, the seed of `flash0` was not 0. The driver read the MBR and the extended boot records with the seed 0, thus as plain data.
-- The driver changes the data when it copies a page from the page buffer. The page number is also an input.
+- A mask selects the partitions that have a seed. The mask is `0xD`, thus the partitions 0, 2 and 3. `flash1` is partition 1, so its pages are plain. The MBR and the extended boot records are also plain.
+- Each partition with a scramble has two seeds. The first one is for its first block, and the second one is for all other blocks.
+- The driver changes the data when it copies a page from the page buffer or to it. The spare data stays plain. If the seed is 0, the page also stays plain.
 
-Thus an image of 6.61 needs scrambled pages for `flash0`. `tools/nand_image.py` writes plain pages, which are correct only for older versions. We do not know the first version that needs this for the PSP-1000. 2.50 reads plain pages.
+**Seeds.** L and H are the low and the high word of the [fuse ID](sysreg.md), and n is the number of the partition. All rotations have 32 bits.
+
+| Seed | Value | If it is 0 |
+|---|---|---|
+| First block | L xor (H turned left by 2n) | A constant |
+| Other blocks, n is not 3 | L xor (H turned right by 3n) xor `0x556D81FE` | `0x556D81FE` turned right by n |
+| Other blocks, n is 3 | A constant | |
+
+**Page.** The page has 32 groups of four words. The page number is the physical number in the NAND.
+
+1. T is the seed turned right by 21. The first sum S is (page number turned right by 17) xor (7 * T).
+2. The first plain group goes to the group (page number xor T) modulo 32 of the scrambled page. The next groups follow, and go back to group 0 after group 31.
+3. For the plain words a, b, c and d, the scrambled words are a + S, b + S, c + S and d + S. After each word, S changes: S + a, S xor b, S - c, and S + d + T.
+4. After each group, the 32 bits of S are in the reverse sequence.
+
+`tools/nand_image.py` scrambles `flash0` from version 3.00, with the artificial fuse ID of the emulator. That 3.00 is the first version for the PSP-1000 is from [2], and we did not try it. 2.50 reads plain pages. With these pages, `boot2` of 6.61 accepts the boot sector, and opens and reads `/kd/pspbtcnf.bin`.
 
 ## What we do not emulate
 

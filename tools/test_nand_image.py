@@ -13,6 +13,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import id_storage
 import certificate_leaf
+import fat_read
 import region_leaves
 import ipl_image
 import nand_image as tool
@@ -86,6 +87,39 @@ class ImageTest(unittest.TestCase):
         area = tool.read_area(self.image)
         first, size = tool.partitions(area)[1]
         self.assertEqual(tool.read_volume(area[first * 512:(first + size) * 512]), {})
+
+
+def mark(data, seed, page):
+    """A quick invented scramble. It shows the seed and the page number."""
+    number = int.from_bytes(struct.pack("<II", seed, page) * 64, "little")
+    return (int.from_bytes(data, "little") ^ number).to_bytes(512, "little")
+
+
+class ScrambleTest(unittest.TestCase):
+    def test_only_flash0_of_a_new_version_has_scrambled_pages(self):
+        files = {**FILES, "vsh/etc/version.txt": b"release:6.61:"}
+        plain = {**FILES, "vsh/etc/version.txt": b"release:2.50:"}
+        with mock.patch.multiple(tool.page_scramble, scramble=mark, descramble=mark):
+            image = tool.make_image(IPL, files)
+            self.assertEqual(tool.read_image(image, len(IPL), is_scrambled=True), (IPL, files))
+            old = tool.make_image(IPL, plain)
+        self.assertEqual(tool.read_image(old, len(IPL)), (IPL, plain))
+        for number in (0, 2 * 32, 0x602 * 32, 0x603 * 32):
+            self.assertEqual(sector(image, number), sector(old, number))
+        seed = tool.page_scramble.flash0_seed
+        for number, page in ((3 * 32, 0x860), (4 * 32 + 1, 0x881), (0x601 * 32 + 31, 0xCE3F)):
+            self.assertEqual(mark(sector(image, number), seed(number // 32 - 3), page),
+                             sector(old, number))
+
+
+class Flash1Test(unittest.TestCase):
+    def test_flash1_can_have_empty_folders(self):
+        image = tool.make_image(IPL, FILES, folders=["net/http", "gps"])
+        area = tool.read_area(image)
+        first, size = tool.partitions(area)[1]
+        volume = fat_read.Volume(area[first * 512:(first + size) * 512])
+        names = [entry[0] for entry in fat_read.list_folder(volume.root_entries())]
+        self.assertEqual(names, ["gps", "net"])
 
 
 class ReadTest(unittest.TestCase):
@@ -162,6 +196,16 @@ class CommandTest(unittest.TestCase):
         self.assertNotEqual(found["kd/a.prx"], module)
         name = "kd/invented_module.prx"
         self.assertEqual(found[name], FILES[name])
+
+    def test_takes_the_empty_folders_of_flash1(self):
+        (self.dir / "flash1/net/http").mkdir(parents=True)
+        out = self.root / "nand/folders.bin"
+        self.assertEqual(self.run_tool(out, "--flash1", str(self.dir / "flash1")), 0)
+        self.assertEqual(out.read_bytes(), tool.make_image(IPL, FILES, folders=["net/http"]))
+        (self.dir / "flash1/a.txt").write_bytes(b"a")
+        self.assertEqual(self.run_tool(self.root / "nand/b.bin", "--flash1",
+                                       str(self.dir / "flash1")), 1)
+        self.assertIn("a.txt", self.text.getvalue())
 
     def test_adds_an_id_storage(self):
         leaves = {7: b"\x5a" * 512}

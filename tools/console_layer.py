@@ -19,14 +19,18 @@ LAST_PART = slice(0x110, MODULE_HEADER)
 FIRST_PART = slice(0x80, 0x110)
 
 
-def has_layer(files):
-    """The updater supplies the version file, so each complete flash0 has it."""
+def major_version(files):
+    """The updater supplies the version file, so each complete flash0 has it. If not, give 0."""
     if VERSION_FILE not in files:
-        return False
+        return 0
     match = re.match(rb"release:(\d+)\.\d+:", files[VERSION_FILE])
     if not match:
         raise ModuleError(f"{VERSION_FILE} does not start with a version")
-    return int(match[1]) >= FIRST_MAJOR_VERSION
+    return int(match[1])
+
+
+def has_layer(files):
+    return major_version(files) >= FIRST_MAJOR_VERSION
 
 
 def read_list(content, keys):

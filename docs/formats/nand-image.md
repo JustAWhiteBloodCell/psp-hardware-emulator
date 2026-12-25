@@ -89,6 +89,10 @@ python3 -I tools/nand_image.py IPL_BLOCKS FLASH0_FOLDER firmware/nand/NAME.bin
 
 From version 2.00, the tool also puts the [layer of the console](psp-module.md#layer-of-the-console) on the modules that need it. It uses the invented key of the emulated console. The tool reads the version from `vsh/etc/version.txt`, which the updater supplies. Thus these modules in the image are different from those in the updater.
 
+From version 3.00, the tool also [scrambles the pages](../hardware/nand.md#scramble-of-the-page-data) of `flash0`.
+
+The option `--flash1 FOLDER` puts the empty folders of `FOLDER` into `flash1`. The updater 6.61 gives these folders. A file there is an error.
+
 | Contents | First logical block | Blocks |
 |---|---|---|
 | MBR | `0x000` | 1 |

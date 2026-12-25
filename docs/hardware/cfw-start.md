@@ -5,7 +5,7 @@
 This page tells which kinds of start of a custom firmware (CFW) need the exact bytes of the [boot ROM](boot-rom.md). It is about the PSP-1000 with firmware 6.61. We did not test it on a console.
 
 - PRO on 6.61 needs the real boot ROM, because the official IPL needs it.
-- The new cIPL of ARK-4 replaces this step. Our own boot ROM starts it, and it starts the official IPL of 6.61. The IPL gets to the program that loads the kernel, but it cannot read `flash0` of our image yet. See [Trial of the new cIPL](#trial-of-the-new-cipl).
+- The new cIPL of ARK-4 replaces this step. Our own boot ROM starts it, and it starts the official IPL of 6.61. The IPL gets to the program that loads the kernel, but it refuses the list of the modules in our image. See [Trial of the new cIPL](#trial-of-the-new-cipl).
 
 [Dump of the boot ROM](boot-rom-dump.md) compares the methods to get the real bytes. [Targets](../targets.md#custom-firmware) has the plan for CFW.
 
@@ -82,14 +82,15 @@ We put the unchanged blocks into a NAND image that has only an IPL, and started 
 
 ### Trial with the files of 6.61
 
-We made a [full image](../formats/nand-image.md#full-image) with the same cIPL, the 312 files of `flash0` from the updater 6.61, and the files of ARK-4. The modules do not have the [layer of the console](../formats/psp-module.md#layer-of-the-console), because our tool cannot decrypt the modules of 6.61 yet.
+We made a [full image](../formats/nand-image.md#full-image) with the same cIPL, the 312 files of `flash0` from the updater 6.61, and the files of ARK-4. `flash0` has the [scramble](nand.md#scramble-of-the-page-data) of 6.61. The modules do not have the [layer of the console](../formats/psp-module.md#layer-of-the-console), because our tool cannot decrypt the modules of 6.61 yet.
 
 **Files of ARK-4.** `FLASH0.ARK` contains 14 files. On a PSP, the installer writes a file to `flash0:/` only if its name does not contain `psv`, `psx`, `660` or `vita`. `documented` [10] Thus six files remain, all in `flash0:/kd`: `ark_systemctrl.prx`, `ark_vshctrl.prx`, `ark_inferno.prx`, `ark_stargate.prx`, `ark_popcorn.prx` and `ark_pspcompat.prx`.
 
 - The IPL loads `boot2`, the program that loads the kernel, and `boot2` writes its messages to the debug port.
 - ARK-4 replaced the functions of `boot2` that open, read and close a file. It first looks for `/arkcipl.cfg`, and then for the list of the modules.
-- `boot2` reads the partition table correctly. Then it reads the boot sector of `flash0`, and refuses its values. It cannot open `/kd/pspbtcnf.bin`, and stops with the message `Stopped [loadprx]`. After this, the CPU jumps to the address 0. This is the end of 170,795,414 steps.
-- The cause is our image. `boot2` [removes a scramble](nand.md#scramble-of-the-page-data) from the pages of `flash0`, but the pages in our image are plain.
+- `boot2` opens and reads `/kd/pspbtcnf.bin`. With plain pages, it could not open this file.
+- It then starts KIRK command 8, which uses the key of the console, and refuses the file: `sceKernelCheckPspConfig failed`. After this, the CPU jumps to the address 0. This is after 172,361,452 steps.
+- The cause is our image. `pspbtcnf.bin` needs the layer of the console, also with ARK-4.
 
 ## In the emulator
 
@@ -103,7 +104,7 @@ We made a [full image](../formats/nand-image.md#full-image) with the same cIPL, 
 
 - **Why does 6.61 have a constant for some results?** Possibly there are two versions of the boot ROM, and the constant makes their results equal. This is a `guess`. Start the IPL with the dump of a PSP-1001 and look at this step.
 - **Does the 6.61 IPL start with a real boot ROM?** Start the IPL with a dump. If the first part does not go to its loop, the dump has the correct bytes.
-- **Can the new cIPL start 6.61 with our boot ROM?** Make an image with the [scramble](nand.md#scramble-of-the-page-data) on `flash0`, and do the [trial](#trial-with-the-files-of-661) again.
+- **Can the new cIPL start 6.61 with our boot ROM?** Make an image with the [layer of the console](../formats/psp-module.md#layer-of-the-console), and do the [trial](#trial-with-the-files-of-661) again.
 - **Which registers does the reset keep?** We have evidence only for `$sp` and the scratchpad. Write known values to `$1` to `$31`, HI, LO and COP0 on a console, do the reset, and compare.
 - **Does the second part read the boot ROM or a copy of it?** Record its reads in the trial.
 - **What does the IPL do at a return from sleep?** Record the reads of the boot ROM in the emulator at this start.
