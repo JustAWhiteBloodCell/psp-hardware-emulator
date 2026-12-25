@@ -7,6 +7,7 @@ mod drawing;
 mod list;
 mod morph;
 mod number;
+mod open_shape;
 pub mod renderer;
 pub mod state;
 pub mod texture_memory;
@@ -28,7 +29,7 @@ use state::State;
 
 const SECTION: SectionId = SectionId {
     name: DEVICE,
-    version: 1,
+    version: 2,
 };
 
 const DEVICE: &str = "graphics engine";

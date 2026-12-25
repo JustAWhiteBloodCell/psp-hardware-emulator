@@ -5,6 +5,7 @@ mod drawing;
 mod feedback;
 mod list;
 mod model_vertices;
+mod open_shape;
 mod palette;
 mod recorder;
 mod registers;

@@ -44,6 +44,7 @@ pub enum SurfaceKind {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Primitive {
+    // The sequence is that of the numbers in the commands.
     Points,
     Lines,
     LineStrip,
@@ -52,6 +53,22 @@ pub enum Primitive {
     TriangleFan,
     /// Two vertices are opposite corners.
     Rectangles,
+}
+
+impl Primitive {
+    /// The number is from a command. 7 is not a primitive.
+    pub(super) fn from_number(number: u32) -> Option<Self> {
+        Some(match number {
+            0 => Self::Points,
+            1 => Self::Lines,
+            2 => Self::LineStrip,
+            3 => Self::Triangles,
+            4 => Self::TriangleStrip,
+            5 => Self::TriangleFan,
+            6 => Self::Rectangles,
+            _ => return None,
+        })
+    }
 }
 
 /// A part that the vertex type does not have is 0, but the color is the ambient material.

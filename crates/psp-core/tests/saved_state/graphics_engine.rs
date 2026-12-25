@@ -180,3 +180,37 @@ fn a_save_needs_the_pixels_of_the_gpu() {
     assert_eq!(bus.read32(PIXEL), Ok(0x0403_0201));
     assert_eq!(bus.state(&mut StateFile::save()), Ok(()));
 }
+
+/// The list waits before the second triangle of a strip. After a change of the state, the GE does not
+/// know how to draw it.
+#[test]
+fn an_incomplete_shape_is_in_the_state() {
+    for (command, is_correct) in [(0x5000_0000, true), (0x5000_0001, false)] {
+        let mut memory = Memory::new([0; 0x1000]);
+        let list: [u32; 6] = [
+            0x1008_0000,
+            0x0100_2000,
+            0x1280_0100,
+            0x0404_0003,
+            command,
+            0x0407_0001,
+        ];
+        for (at, command) in (0x0800_1000..).step_by(4).zip(list) {
+            memory.write(PhysAddr(at), command.to_le_bytes()).unwrap();
+        }
+        memory.write(PhysAddr(0x0800_2000), [1; 16]).unwrap();
+        let new = || GraphicsEngine::with_renderer(Box::new(Gpu));
+        let mut engine = new();
+        for (offset, value) in [(LIST, 0x0800_1000), (STALL, 0x0800_1014), (RUN, 1)] {
+            write(&mut engine, offset, value, &mut memory);
+        }
+        let bytes = save(&mut engine);
+        let mut loaded = load(new(), &bytes).unwrap();
+        assert_eq!(save(&mut loaded), bytes);
+        for engine in [&mut engine, &mut loaded] {
+            let result = engine.write(STALL, 0x0800_1018, &mut memory);
+            assert_eq!(result.is_ok(), is_correct, "{command:#x}: {result:?}");
+        }
+        assert_eq!(save(&mut loaded), save(&mut engine));
+    }
+}

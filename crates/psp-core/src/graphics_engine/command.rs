@@ -46,6 +46,8 @@ pub const SIGNAL: u8 = 0x0E;
 pub const FINISH: u8 = 0x0F;
 pub const BASE: u8 = 0x10;
 pub const VERTEX_TYPE: u8 = 0x12;
+/// The bit of the vertex type for through mode.
+pub const THROUGH: u32 = 1 << 23;
 pub const OFFSET: u8 = 0x13;
 pub const ORIGIN: u8 = 0x14;
 pub const REGION_START: u8 = 0x15;

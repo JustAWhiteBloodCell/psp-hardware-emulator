@@ -70,8 +70,12 @@ impl Default for State {
 }
 
 impl State {
-    pub(super) fn set(&mut self, command: Command) {
-        self.commands[usize::from(command.number())] = command.0;
+    /// Returns true if this has an effect on a vertex that the GE read before.
+    pub(super) fn set(&mut self, command: Command) -> bool {
+        let old = std::mem::replace(&mut self.commands[usize::from(command.number())], command.0);
+        let has_vertex_type = command.number() == command::VERTEX_TYPE;
+        let stays_through = has_vertex_type && old & command.0 & command::THROUGH != 0;
+        old != command.0 && !stays_through
     }
 
     /// Returns false if this is not a command for a matrix.

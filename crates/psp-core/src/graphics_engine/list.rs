@@ -101,7 +101,7 @@ impl List {
         drawing: &mut Drawing,
         memory: &mut Memory,
     ) -> Result<u32, Fault> {
-        state.set(command);
+        let has_new_state = state.set(command);
         let argument = command.argument();
         let mut next = self.address.wrapping_add(4);
         let mut causes = 0;
@@ -127,9 +127,14 @@ impl List {
             command::END => {
                 causes = END_CAUSE;
                 self.is_running = false;
+                drawing.end_shape();
             }
-            _ if command.is_state() => {}
-            _ if state.set_matrix(command)? => {}
+            _ if command.is_state() => {
+                if has_new_state {
+                    drawing.set_new_state();
+                }
+            }
+            _ if state.set_matrix(command)? => drawing.set_new_state(),
             _ => self.work(command, state, drawing, memory)?,
         }
         self.address = next;
@@ -153,12 +158,17 @@ impl List {
             command::DRAW_BEZIER | command::DRAW_SPLINE => {
                 drawing.draw_surface(command, &mut self.addresses, state, memory)?;
             }
-            command::DRAW_VERTEX => drawing.draw_single_vertex(command, state)?,
+            command::DRAW_VERTEX => {
+                drawing.set_new_state();
+                drawing.draw_single_vertex(command, state)?;
+            }
             command::START_COPY => {
+                drawing.set_new_state();
                 drawing.write_back(memory)?;
                 copy::run(command, &state.copy(), memory)?;
             }
             command::LOAD_PALETTE => {
+                drawing.set_new_state();
                 drawing.load_palette(command.count(), state, memory)?;
             }
             _ => return Err(refuse(command)),

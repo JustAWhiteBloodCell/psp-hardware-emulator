@@ -550,6 +550,22 @@ These facts are `documented` [5]. We examined only through mode.
 - Culling has no effect on points, lines, rectangles and in clear mode.
 - A draw changes alpha in the color buffer only with the stencil test or in clear mode.
 
+### Next part of a shape
+
+Primitive 7 of command `0x04` adds vertices to the last shape. The primitive stays the same.
+
+- The vertices of an incomplete shape stay for the next part. Two draws with 1 and 3 vertices give one triangle, or two triangles of a strip. `documented` [53]
+- A strip or a fan keeps the vertices that its next line or triangle uses. `documented` [53]
+- Each second triangle of a strip has the opposite direction, and the next part continues with the correct one. `documented` [5]. The picture of [53] does not show this, because it has no culling.
+- A new primitive removes the old vertices. `documented` [53]
+- The next part can have a different format of the vertices, and indices with a different size. `documented` [49], in through mode
+- A draw without vertices changes nothing. `documented` [5]
+
+These cases are faults, because no picture shows them. See [Open questions](#open-questions).
+
+- Primitive 7 comes first in a list, or after a curved surface. Source [5] uses points if there was no primitive.
+- A command changes the state while a shape is incomplete. Source [5] keeps the first vertices after their transformation, and it uses the new state for the pixels.
+
 ### Smooth colors
 
 The GE calculates the color of a pixel with integers. The color, the second color and the fog use the same steps. `documented` [17], and [41] for a line
@@ -827,6 +843,7 @@ The modules are in `crates/psp-core/src/graphics_engine`.
 - `morph.rs` mixes the morph vertices.
 - `changes.rs` finds the memory that the renderer changed.
 - `copy.rs` copies rectangles. It does not use the renderer.
+- `open_shape.rs` keeps the vertices for the [next part of a shape](#next-part-of-a-shape).
 - `drawing.rs` gives the work to the renderer. See [Renderer](#renderer).
 
 The calculations of the triangles of [Curved surfaces](#curved-surfaces), [Bones](#bones), [Transformation](#transformation), [Clipping](#clipping), [Light](#light), [Texture coordinates](#texture-coordinates) and [Fog](#fog) are in a small reference in `crates/psp/tests/reference`. It is only for tests. See [testing.md](../testing.md#calculations-on-the-gpu). It does not clip lines, and it does not make the lines or points of a surface. If W is 0, the reference draws nothing. This is a `guess`.
@@ -886,6 +903,7 @@ That programs do not do this is a `guess`. Firmware 1.50 gives the same pictures
 - **How does a copy move a line onto itself?** Copy a line with known pixels one pixel to the right, and read it.
 - **Which normal does a vertex without a normal have?** Source [5] uses the last normal of an earlier vertex, and we use 0, 0, 0. Draw a vertex with a normal and then one without it, with a light.
 - **Which numbers does the GE use for 1 / area?** Draw smooth lines with each length, and smooth triangles with many different areas. Compare them with the steps of [Smooth colors](#smooth-colors), and make a table of the differences.
+- **Which state does a shape in two parts have?** Draw two vertices of a triangle, and change one part of the state: a matrix, the offset, the color of the material, the blending or the culling. Then draw the last vertex with primitive 7, and read the pixels. Do it also with a curved surface, a copy, a palette, or the end of a list between the two parts.
 - **Does the vertex address move after a surface with less than 4 control points?** Draw one with 3 x 4 points, and read the address.
 - **Which color does a vertex without a color have?** Draw a point in through mode with different colors of the material.
 - **What does a texture do without texture coordinates?** Draw a rectangle with a texture and a vertex type without coordinates.
@@ -968,3 +986,4 @@ That programs do not do this is a `guess`. Firmware 1.50 gives the same pictures
 50. PPSSPP, the change for the [size of an index](https://github.com/hrydgard/ppsspp/commit/16ea2cbf88e48646c66a0621aa8cc0e89c6c2322) of 2026-09-28
 51. pspautotests, the program and the picture [`triangle`](https://github.com/hrydgard/pspautotests/blob/master/tests/gpu/triangle/triangle.c)
 52. pspautotests, the [exact](https://github.com/hrydgard/pspautotests/tree/46f66ae/tests/gpu/exact) tests of 2026. See [Console checksums](../testing.md#console-checksums)
+53. pspautotests, the program and the picture [`continue`](https://github.com/hrydgard/pspautotests/blob/master/tests/gpu/primitives/continue.cpp)

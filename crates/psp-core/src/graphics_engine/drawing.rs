@@ -4,6 +4,7 @@ use super::{
     DEVICE,
     changes::Changes,
     command::{self, Command},
+    open_shape::OpenShape,
     renderer::{Draw, Primitive, Renderer, Shape, Surface, SurfaceKind},
     state::{State, palette_load_size},
     unsupported,
@@ -36,6 +37,7 @@ pub struct Drawing {
     renderer: Option<Box<dyn Renderer>>,
     /// The renderer has pixels that the memory does not have.
     changes: Changes,
+    open_shape: OpenShape,
     warnings: Warnings,
 }
 
@@ -44,6 +46,7 @@ impl Default for Drawing {
         Self {
             renderer: None,
             changes: Changes::default(),
+            open_shape: OpenShape::default(),
             warnings: Warnings::new(DEVICE),
         }
     }
@@ -75,10 +78,17 @@ impl Drawing {
         state: &State,
         memory: &mut Memory,
     ) -> Result<(), Fault> {
+        let primitive = match Primitive::from_number(command.argument() >> 16 & 7) {
+            Some(primitive) => {
+                self.open_shape = OpenShape::start(primitive);
+                primitive
+            }
+            None => self.open_shape.primitive(command)?,
+        };
         let work = Work {
             command,
             count: command.count(),
-            shape: Shape::Primitive(primitive(command)?),
+            shape: Shape::Primitive(primitive),
         };
         self.draw_shape(&work, addresses, state, memory)
     }
@@ -91,6 +101,7 @@ impl Drawing {
         state: &State,
         memory: &mut Memory,
     ) -> Result<(), Fault> {
+        self.end_shape();
         let surface = surface(command);
         let (u, v) = surface.points;
         if u < PATCH_POINTS || v < PATCH_POINTS {
@@ -123,13 +134,26 @@ impl Drawing {
             let bits = state.bits(command::VERTEX_TYPE, 0, 24);
             return Err(unsupported("a texture without coordinates in type", bits));
         }
-        let vertices = addresses.read(work.count, state, memory)?;
+        let mut vertices = addresses.read(work.count, state, memory)?;
+        if let Shape::Primitive(primitive) = shape {
+            vertices = self.open_shape.add(primitive, vertices);
+        }
         let draw = Draw {
             shape,
             vertices: &vertices,
         };
         self.changes.add_draw(state);
         renderer.draw(&draw, state, memory)
+    }
+
+    /// The next command cannot continue the shape.
+    pub fn end_shape(&mut self) {
+        self.open_shape = OpenShape::default();
+    }
+
+    /// Call this if a command changes the state.
+    pub fn set_new_state(&mut self) {
+        self.open_shape.set_new_state();
     }
 
     /// A list that sets all commands to 0 draws a point by accident. This does not draw it.
@@ -164,19 +188,6 @@ impl Drawing {
             _ => Ok(()),
         }
     }
-}
-
-fn primitive(command: Command) -> Result<Primitive, Fault> {
-    Ok(match command.argument() >> 16 & 7 {
-        0 => Primitive::Points,
-        1 => Primitive::Lines,
-        2 => Primitive::LineStrip,
-        3 => Primitive::Triangles,
-        4 => Primitive::TriangleStrip,
-        5 => Primitive::TriangleFan,
-        6 => Primitive::Rectangles,
-        _ => return Err(unsupported("the primitive of the command", command.0)),
-    })
 }
 
 fn surface(command: Command) -> Surface {
@@ -214,9 +225,11 @@ impl Value for Drawing {
             // It has nothing that the memory does not have.
             renderer: _,
             changes,
+            open_shape,
             warnings,
         } = self;
         section.check(changes.is_empty(), "pixels that are not in the memory")?;
+        section.value(open_shape)?;
         section.value(warnings)
     }
 }

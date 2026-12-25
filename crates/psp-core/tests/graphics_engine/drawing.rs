@@ -225,14 +225,6 @@ fn each_number_selects_a_primitive() {
 }
 
 #[test]
-fn an_unknown_primitive_is_a_fault() {
-    let (mut bench, recorder) = bench();
-    let fault = bench.run(&list(&[DRAW | 7 << 16 | 1, END])).unwrap_err();
-    assert!(fault.to_string().contains("primitive"), "{fault}");
-    assert_eq!(recorder.take(), []);
-}
-
-#[test]
 fn vertices_outside_the_memory_are_a_fault() {
     let (mut bench, recorder) = bench();
     let commands = list(&[0x100F_0000, VERTEX_ADDRESS, DRAW | 1, END]);
