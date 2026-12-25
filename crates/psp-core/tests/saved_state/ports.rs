@@ -139,7 +139,8 @@ fn the_memory_controllers_keep_their_settings() {
         (0x20, 5),
         (0x30, 6),
         (0x40, 3),
-        (0x70, 1),
+        (0x80, 0x200),
+        (0x70, 0),
     ];
     write(&mut graphics, &settings);
     check(0x94, GraphicsMemory::default, graphics);

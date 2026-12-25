@@ -84,7 +84,6 @@ The module is `crates/psp-core/src/memory_protection.rs`.
 - A write to a bit that has no region on this page is a fault below `0x1C000040`. From there to `0x1C00007C`, the emulator ignores such a bit and gives a warning. Thus `0x1C000044` keeps only bits 5 and 6, `0x1C000048` only bit 0, and `0x1C000050` keeps only bit 17.
 - The registers `0x1C000010` to `0x1C00002C` are faults for the main CPU, because we did not see it use them. The [Media Engine](media-engine.md#private-registers) has its own block, and there these registers keep all bits.
 - All registers are 0 at the start. This is a `guess`.
-
 - A read of a register without a function on this page is a fault, also after a write.
 
 ## Open questions

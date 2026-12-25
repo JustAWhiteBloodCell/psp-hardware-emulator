@@ -15,8 +15,8 @@ All addresses are physical.
 | `0x1D500020` | Unknown | R/W | Possibly the refresh. The driver writes `0x6C4` at the start | `inferred` from [2] |
 | `0x1D500030` | Unknown | R/W | Possibly the refresh. The driver uses 10 bits | `inferred` from [2] |
 | `0x1D500040` | Enable | R/W | The driver writes 1 after the reset, and 3 after it changes the refresh | `inferred` from [2] |
-| `0x1D500070` | Translation off | R/W | Bit 0 stops the address translation | `inferred` from [2] |
-| `0x1D500080` | Translation value | R/W | The line width for the address translation | `inferred` from [2] |
+| `0x1D500070` | Translation off | R/W | Bit 0 stops the [address translation](#address-translation) | `inferred` from [2] |
+| `0x1D500080` | Translation value | R/W | Half of the line width for the address translation | `inferred` from [2] and `ge.prx` |
 | `0x1D500090` | Unknown | R/W | The driver writes 3 at the start | `inferred` from [2] |
 
 ## Second range
@@ -31,6 +31,24 @@ The GE reads a texture in blocks of 16 bytes and 8 lines, and only the blocks th
 
 That a texture continues from the first range into the second one is `inferred` from the two facts.
 
+## Address translation
+
+`ge.prx` has a function that sets the translation, in all versions that we examined (1.00 to 2.50 and 6.61). `inferred` from the code
+
+- The line width can be 0, `0x200`, `0x400`, `0x800` or `0x1000`. All other values are an error.
+- To set a width, the function writes width / 2 to `0x80`, and then 0 to `0x70`. If the translation is already on, it writes only `0x80`.
+- For the width 0, it writes 1 to `0x70` and does not change `0x80`.
+- The result is the old width: 0 if bit 0 of `0x70` is 1, and 2 times the value of `0x80` if it is 0.
+
+| Version | Which other module uses the function |
+|---|---|
+| 1.50 and 2.50 | No module of the updater. A game can use it |
+| 6.61 | `display_01g.prx`, two times, always with the width `0x400` |
+
+Thus 6.61 writes `0x200` to `0x80`, and then 0 to `0x70`. `inferred` from the code and from a run
+
+We do not know which bits change for each width. A source says only that more bits change. `documented` [3] The effect on the first range is also not known. The logo at the start of 6.61 is there: at `0x04000000`, with 512 pixels for each line. Our emulator shows it correctly, but this is no evidence, because we write and read it with the same addresses.
+
 ## Emulation
 
 The module is `crates/psp-core/src/graphics_memory.rs`. It emulates the registers that the boot ROM uses, those that `ge.prx` of firmware 1.50 uses when it starts, and those for a change of the refresh.
@@ -40,7 +58,8 @@ The module is `crates/psp-core/src/graphics_memory.rs`. It emulates the register
 - The device permits only the values of the table below. All other values and registers are faults.
 - A change of the refresh has no effect on the memory.
 - The register at `0x00` is 0 at the start, because the driver reads it before its first write. This is a `guess`.
-- The address translation is always off: `0x70` is always 1 and `0x80` is always 0. The two start values are a `guess`. A console with a different start value shows the second range in a different sequence, also before the first sleep.
+- At the start, `0x70` is 1 and `0x80` is 0. The two values are a `guess`. A console with a different start value shows the second range in a different sequence, also before the first sleep.
+- **Limit:** the address translation has no effect. The two registers keep their value, and the emulator gives a warning with the value of `0x80` when the translation is on. A texture that continues after `0x04200000` then has the sequence of a translation that is off, so its picture can be wrong. All other accesses from `0x04200000` are a fault.
 - The registers at `0x20`, `0x30` and `0x40` keep their value. A read before the first write is a fault, because we do not know the start value.
 - The register at `0x90` is write-only here, because the driver does not read it.
 
@@ -51,13 +70,12 @@ The module is `crates/psp-core/src/graphics_memory.rs`. It emulates the register
 | `0x20` | Bits 0 to 21 |
 | `0x30` | Bits 0 to 9 |
 | `0x40` | 1 and 3 |
-| `0x70` | 1, which is no address translation |
-| `0x80` | 0 |
+| `0x70` | 0 and 1 |
+| `0x80` | 0, `0x100`, `0x200`, `0x400` and `0x800` |
 | `0x90` | 3 |
 
 The driver of firmware 1.50 uses more registers and values after its start. `inferred` from `ge.prx`
 
-- To set the address translation, it writes `0x80` and writes 0 to `0x70`. These two writes are faults.
 - Before a sleep, it reads all registers of the table that it knows, except `0x10` and `0x90`. Then it writes 1 to `0x70` and copies the graphics memory to the main RAM. After the wake-up, it writes 1 to `0x70`, copies the data back and writes the values that it read. See the code at `0xC34` and `0xD64`.
 
 To change the refresh, the driver writes `0x00`, `0x30` and `0x20`. Then it reads `0x40`. For mode 0, it writes 1 to `0x40` if bit 1 is 1. For mode 1, it writes 3 if bit 1 is 0. `inferred` from `ge.prx`
@@ -67,6 +85,7 @@ Only a texture that starts in the first range can use the [second range](#second
 ## Open questions
 
 - **Does a texture continue in the second range?** On a console, fill the first and the last 4 KiB of the graphics memory with different patterns. Draw a texture that starts 1 KiB before the end, and read the pixels.
+- **What does the address translation change?** On a console, write a different number to each 16 bytes of the first range. Then read the four ranges with each of the five widths.
 - **What are the values of `0x1D500000`, `0x1D500070` and `0x1D500080` at the start?** Read them on a console before the kernel changes them.
 - **What does the memory contain after the reset?** Write a pattern on a console, start the reset and read the memory.
 

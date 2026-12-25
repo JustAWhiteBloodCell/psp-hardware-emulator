@@ -1,4 +1,10 @@
-use psp_core::{device::Device, fault::Fault, graphics_memory::GraphicsMemory, memory::Memory};
+use psp_core::{
+    device::Device,
+    fault::Fault,
+    graphics_memory::GraphicsMemory,
+    memory::Memory,
+    saved_state::{SectionId, StateFile},
+};
 
 const DEVICE: &str = "graphics memory control";
 const REFRESH_MODE: u32 = 0x00;
@@ -52,8 +58,9 @@ fn a_value_that_we_do_not_emulate_is_a_fault() {
         (REFRESH_30, 1 << 10, "the value of register 0x30"),
         (ENABLE, 2, "the enable value"),
         (REFRESH, 1 << 22, "the refresh value"),
-        (TRANSLATION_OFF, 0, "the address translation value"),
-        (TRANSLATION_WIDTH, 0x200, "the address translation width"),
+        (TRANSLATION_OFF, 2, "the address translation value"),
+        (TRANSLATION_WIDTH, 0x201, "the address translation width"),
+        (TRANSLATION_WIDTH, 0x1000, "the address translation width"),
         (UNKNOWN_90, 1, "the value of register 0x90"),
     ];
     for (offset, value, what) in values {
@@ -102,15 +109,78 @@ fn the_driver_only_writes_register_90() {
     assert_eq!(bench.0.read(UNKNOWN_90), Err(unknown_register(UNKNOWN_90)));
 }
 
-/// The driver reads the two registers before a sleep, and writes the values after it.
 #[test]
-fn the_address_translation_is_always_off() {
+fn the_address_translation_is_off_at_the_start() {
     let mut bench = Bench::new();
     for (offset, value) in [(TRANSLATION_OFF, 1), (TRANSLATION_WIDTH, 0)] {
         assert_eq!(bench.0.read(offset), Ok(value));
         assert_eq!(bench.write(offset, value), Ok(()));
         assert_eq!(bench.0.read(offset), Ok(value));
     }
+    assert_eq!(bench.0.warnings(), []);
+}
+
+/// The driver reads the two registers before a sleep, and writes the values after it.
+#[test]
+fn the_registers_of_the_address_translation_keep_their_value() {
+    let mut bench = Bench::new();
+    for width in [0x100, 0x200, 0x400, 0x800, 0] {
+        assert_eq!(bench.write(TRANSLATION_WIDTH, width), Ok(()));
+        assert_eq!(bench.0.read(TRANSLATION_WIDTH), Ok(width));
+    }
+    for value in [0, 1] {
+        assert_eq!(bench.write(TRANSLATION_OFF, value), Ok(()));
+        assert_eq!(bench.0.read(TRANSLATION_OFF), Ok(value));
+    }
+}
+
+#[test]
+fn an_address_translation_that_is_on_gives_a_warning() {
+    let mut bench = Bench::new();
+    bench.write(TRANSLATION_WIDTH, 0x200).unwrap();
+    assert_eq!(bench.0.warnings(), [], "the translation is off");
+    bench.write(TRANSLATION_OFF, 0).unwrap();
+    bench.write(TRANSLATION_WIDTH, 0x200).unwrap();
+    let warnings = bench.0.warnings();
+    assert_eq!(warnings.len(), 1);
+    assert_eq!((warnings[0].value, warnings[0].count), (0x200, 2));
+    let text = warnings[0].to_string();
+    assert!(text.contains("0x04200000"), "{text}");
+}
+
+#[test]
+fn a_state_without_the_address_translation_has_it_off() {
+    let mut old = StateFile::save();
+    let id = SectionId {
+        name: DEVICE,
+        version: 2,
+    };
+    old.section(id, |section| {
+        section.value(&mut 0x0060_0000_u32)?;
+        section.value(&mut Some(1_u32))?;
+        section.value(&mut Some(2_u32))?;
+        section.value(&mut Some(3_u32))
+    })
+    .unwrap();
+    let mut bench = Bench::new();
+    bench.write(TRANSLATION_WIDTH, 0x200).unwrap();
+    bench.write(TRANSLATION_OFF, 0).unwrap();
+    let bytes = old.into_bytes().unwrap();
+    let mut file = StateFile::load(&bytes).unwrap();
+    bench.0.state(&mut file).unwrap();
+    file.end().unwrap();
+    let registers = [
+        (REFRESH_MODE, 0x0060_0000),
+        (REFRESH, 1),
+        (REFRESH_30, 2),
+        (ENABLE, 3),
+        (TRANSLATION_OFF, 1),
+        (TRANSLATION_WIDTH, 0),
+    ];
+    for (offset, value) in registers {
+        assert_eq!(bench.0.read(offset), Ok(value), "{offset:#x}");
+    }
+    assert_eq!(bench.0.warnings(), []);
 }
 
 /// The driver reads this register before its first write.
