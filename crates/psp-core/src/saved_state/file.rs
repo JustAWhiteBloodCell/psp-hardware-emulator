@@ -81,6 +81,17 @@ impl<'a> StateFile<'a> {
         result
     }
 
+    /// Tells if a loaded file has this version of the part. A part can then read its old version.
+    pub fn has_version(&self, id: SectionId) -> bool {
+        let name = format!("{}{}", self.scope, id.name);
+        match &self.data {
+            Data::Save(_) => false,
+            Data::Load(sections) => sections
+                .iter()
+                .any(|section| section.name == name && section.version == id.version),
+        }
+    }
+
     /// Gives the section with this name to the function.
     pub fn section(
         &mut self,

@@ -128,6 +128,22 @@ fn an_old_section_is_an_error() {
 }
 
 #[test]
+fn a_part_can_ask_for_its_old_version() {
+    let old = SectionId {
+        name: "clock",
+        version: 2,
+    };
+    let bytes = saved();
+    let mut file = StateFile::load(&bytes).unwrap();
+    assert!(file.has_version(CLOCK));
+    assert!(!file.has_version(old));
+    file.section(CLOCK, |section| section.value(&mut 0u32))
+        .unwrap();
+    assert!(!file.has_version(CLOCK), "the part read it");
+    assert!(!StateFile::save().has_version(CLOCK));
+}
+
+#[test]
 fn a_section_that_nobody_reads_is_an_error() {
     let mut file = StateFile::save();
     state(&mut file, &mut [5, 6]).unwrap();
