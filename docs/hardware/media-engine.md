@@ -129,6 +129,21 @@ The two CPUs exchange commands in the shared RAM:
 
 Between two commands, the Media Engine uses `halt`. In the run, the kernel sent no command before it stopped in its idle thread.
 
+### Commands at the start of a disc
+
+When the user starts a disc in the menu of 1.50, the firmware plays an animation with sound. We saw these commands in a run of the emulator and in a temporary copy of it. The facts are `inferred`, and the numbers are hexadecimal.
+
+| Command | Function | Unit |
+|---|---|---|
+| 9 | Resets the [video unit](#video-registers) | Video registers |
+| 27 | Prepares the sound decoder: 44,100 Hz, 2 channels, frames of 744 bytes | DMA of the VME |
+| 20 | Decodes one ATRAC3plus frame | DMA of the VME, and a unit at `0x04100000` |
+| 2 | Decodes one H.264 picture. The parameters have the address in the local RAM and the number of bytes | Video registers |
+
+- The sound is first. The emulator stops at command 27, at the unknown register `0x1C` of the DMA of the VME.
+- The copy gave an error for each command 20 and 2, without any work. The firmware then showed a still logo and continued. It returned to the menu, because the disc had no program. Thus the decoders are not necessary to continue, but we did not see the start of a program.
+- We do not know the registers for one complete picture. With invented answers, command 2 stopped with an error after a small number of registers. It first writes `0x112`, and reads `0x200` in a loop.
+
 ## Emulation
 
 The module is `crates/psp-core/src/media_engine/`.
