@@ -147,7 +147,7 @@ We tried only one game, up to its main menu.
 | "these changes are for a different NAND image" | You made a new image. Use the `.changes` file of this image, or do the first setup again with a new name |
 | "the key file does not contain ..." | `firmware/keys.txt` is not complete. See [Keys](../firmware/README.md#keys) |
 | "no load: ... No such file or directory" | There is no state. Click `Save` first |
-| "no load: the state of Memory Stick controller ..." | The stick has different data than at the `Save`. Load the data in the game |
+| "no load: the stick has different data ..." | The game saved after the `Save` of the menu bar. Load the data in the game |
 | "unknown video unit register at offset 0x112" | The option `--video-never-ready` is absent |
 | "the CPU stopped at ..." | The emulator does not have this function of the hardware. Send us the complete text of the terminal, but no state and no files of Sony |
 

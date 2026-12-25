@@ -34,7 +34,7 @@ impl Value for AtaDrive {
         let present = disc.as_mut().map(|disc| identity(disc.as_mut()));
         let mut saved = present;
         section.value(&mut saved)?;
-        section.check(saved == present, "it needs the disc of the saved state")?;
+        section.check(saved == present, "the disc is different or absent")?;
         section.value(phase)?;
         section.value(sense)?;
         section.value(uses_dma)?;

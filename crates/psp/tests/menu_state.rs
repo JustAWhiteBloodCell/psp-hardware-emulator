@@ -179,6 +179,12 @@ fn a_load_before_the_first_save_tells_that_the_file_is_absent() {
     assert!(error.contains(&path(&run.folder, "state")), "{error}");
 }
 
+/// The bar cuts a long text, so the useful part must be the first one.
+fn bar_text(run: &mut Run) -> String {
+    let error = run.load().err().expect("an error");
+    run.state.reason(&error).to_owned()
+}
+
 /// The file does not have the changes of the stick.
 #[test]
 fn a_later_run_needs_the_same_stick_in_the_same_place() {
@@ -190,11 +196,11 @@ fn a_later_run_needs_the_same_stick_in_the_same_place() {
     assert_eq!(run.load().unwrap().1, 2 * FRAME);
 
     run.write_stick(8);
-    run.load().err().expect("a different stick");
+    assert!(bar_text(&mut run).starts_with("the stick has different data"));
     assert_eq!(run.read_stick(), 8);
     run.write_stick(7);
     run.slots.stick.change(&mut machine);
-    run.load().err().expect("the stick is outside");
+    assert!(bar_text(&mut run).starts_with("the stick is not in the same place"));
     run.slots.stick.change(&mut machine);
     run.load().unwrap();
 }

@@ -222,10 +222,7 @@ impl Value for Commands {
         let mut saved = present;
         section.value(&mut saved.0)?;
         section.value(&mut saved.1)?;
-        section.check(
-            saved == present,
-            "it needs the Memory Stick of the saved state",
-        )?;
+        section.check(saved == present, "the stick has different data")?;
         section.value(phase)?;
         let is_inside = match phase {
             Phase::Idle | Phase::Sleep => true,

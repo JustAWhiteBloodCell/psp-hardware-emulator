@@ -55,7 +55,8 @@ impl fmt::Display for StateError {
             Self::TooShort(section) => write!(f, "the state of {section} is too short"),
             Self::TooLong(section) => write!(f, "the state of {section} is too long"),
             Self::Invalid { section, what } => {
-                write!(f, "the state of {section} has an incorrect value: {what}")
+                // The menu bar cuts a long text, so the useful part is the first one.
+                write!(f, "{what} (incorrect value in the state of {section})")
             }
         }
     }

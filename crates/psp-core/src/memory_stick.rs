@@ -316,7 +316,7 @@ impl Device for MemoryStick {
             section.value(&mut has_stick)?;
             section.check(
                 has_stick == stick.is_some(),
-                "it needs the same Memory Stick",
+                "the stick is not in the same place",
             )?;
             stick.as_mut().map_or(Ok(()), |stick| section.value(stick))
         })
