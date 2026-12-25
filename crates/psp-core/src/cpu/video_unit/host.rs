@@ -12,7 +12,8 @@ pub struct Host {
     /// Only to use its memory again.
     picture: Picture,
     history: History,
-    /// The decoder has the pictures of the history. This is false in a new unit and after a load.
+    /// The decoder has the pictures of the history. This is false in a new unit, after a load
+    /// and after a failure of the decoder.
     is_current: bool,
 }
 
@@ -36,7 +37,9 @@ impl Host {
         };
         self.history.add(stream);
         if self.is_current {
-            decoder.borrow_mut().decode(stream, &mut self.picture)?;
+            let result = decoder.borrow_mut().decode(stream, &mut self.picture);
+            self.is_current = result != Err(DecodeError::Lost);
+            result?;
         } else {
             self.decode_history(&decoder)?;
         }
@@ -46,7 +49,7 @@ impl Host {
     /// The last picture of the history is the new one.
     fn decode_history(&mut self, decoder: &SharedDecoder) -> Result<(), DecodeError> {
         if self.history.is_too_long() {
-            return Err(DecodeError::Unsupported("a saved state in a long video"));
+            return Err(DecodeError::Unsupported("a new decoder in a long video"));
         }
         let mut decoder = decoder.borrow_mut();
         decoder.reset();
@@ -57,8 +60,10 @@ impl Host {
             first.extend_from_slice(stream);
             result = decoder.decode(&first, &mut self.picture);
             // The program already had the error of an older picture.
-            if let Err(DecodeError::Unsupported(_)) = result {
-                return result;
+            match result {
+                Err(DecodeError::Unsupported(_)) => return result,
+                Err(DecodeError::Lost) => self.is_current = false,
+                Ok(()) | Err(DecodeError::Data) => {}
             }
             first.clear();
         }

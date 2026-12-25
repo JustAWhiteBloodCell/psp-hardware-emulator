@@ -178,7 +178,7 @@ impl VideoUnit {
                 }
                 self.output.write(picture, self.input.window(), bus)?;
             }
-            Err(DecodeError::Data) => {
+            Err(DecodeError::Data | DecodeError::Lost) => {
                 self.macroblocks.set_error();
                 self.warnings
                     .add("found an error in a picture with the size", size);

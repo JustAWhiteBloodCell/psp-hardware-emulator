@@ -120,6 +120,21 @@ fn a_damaged_picture_in_the_history_is_not_a_new_error() {
     assert_eq!(calls(&player).len(), 4, "a reset and three pictures");
 }
 
+/// Its older pictures are absent, so it gets them again.
+#[test]
+fn a_decoder_that_lost_its_pictures_gets_them_again() {
+    let mut player = Player::new();
+    player.play(&key_picture()).unwrap();
+    *player.decoder.error.borrow_mut() = Some(DecodeError::Lost);
+    player.play(&usual_picture()).unwrap();
+    assert_eq!(player.unit.read(0x337), 1, "an error for the program");
+    player.decoder.error.take();
+    player.decoder.calls.take();
+    player.play(&usual_picture()).unwrap();
+    assert_eq!(calls(&player).len(), 4, "a reset and three pictures");
+    assert_eq!(player.unit.read(0x337), 0);
+}
+
 /// The video continues, but a state of it cannot.
 #[test]
 fn a_history_that_is_too_long_stops_the_machine_only_after_a_load() {
@@ -134,7 +149,7 @@ fn a_history_that_is_too_long_stops_the_machine_only_after_a_load() {
     assert!(warnings.iter().any(|one| one.to_string().contains(text)));
     reload(&mut player);
     let stop = player.play(&usual_picture()).unwrap_err().to_string();
-    assert!(stop.contains("a saved state in a long video"), "{stop}");
+    assert!(stop.contains("a new decoder in a long video"), "{stop}");
 }
 
 #[test]

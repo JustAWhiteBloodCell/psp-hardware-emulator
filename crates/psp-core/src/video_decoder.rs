@@ -11,7 +11,8 @@ pub trait VideoDecoder {
     ///
     /// The Media Engine uses the picture immediately. Thus a decoder that gives a picture later, or
     /// in the order of the display, must get this picture out, or give `DecodeError::Unsupported`.
-    /// It must not give a different picture. It keeps the pictures that later ones refer to.
+    /// It must not give a different picture. It keeps the pictures that later ones refer to. If an
+    /// older picture is absent, it must give an error, and not a picture.
     fn decode(&mut self, stream: &[u8], picture: &mut Picture) -> Result<(), DecodeError>;
 
     /// Forgets all pictures. The next one refers to no earlier picture.
@@ -44,6 +45,9 @@ impl Picture {
 pub enum DecodeError {
     /// The stream is not correct. The program of the Media Engine gets an error.
     Data,
+    /// The decoder failed, and it has no older pictures now. The Media Engine gets an error, and the
+    /// decoder gets its older pictures again before the next one.
+    Lost,
     /// The decoder cannot do this, although the stream can be correct. The machine stops.
     Unsupported(&'static str),
 }
