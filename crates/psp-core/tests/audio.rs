@@ -504,8 +504,14 @@ fn output_1_needs_a_rate() {
     }
     let mut audio = Bench::new();
     start_converted(&mut audio, 5, None);
-    let fault = unsupported("a rate conversion while output 1 is on", 1);
-    assert_eq!(audio.write(RATE_CONVERSION, 1), Err(fault));
+    // The setting 4 has no code here.
+    for conversion in [1, 4] {
+        let fault = unsupported("a rate conversion while output 1 is on", conversion);
+        assert_eq!(audio.write(RATE_CONVERSION, conversion), Err(fault));
+        assert_eq!(audio.read(RATE_CONVERSION), Ok(5));
+    }
+    audio.write(CONVERTED_RATE, 1).unwrap();
+    assert_eq!(audio.write(RATE_CONVERSION, 4), Ok(()));
 }
 
 #[test]

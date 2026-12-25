@@ -128,7 +128,12 @@ impl Audio {
 
     /// Nothing if the registers select no rate for output 1. See docs/hardware/audio.md#output-1
     fn output_1_rate(&self) -> Option<u32> {
-        match self.register(RATE_CONVERSION) {
+        self.rate_with(self.register(RATE_CONVERSION))
+    }
+
+    /// The rate of output 1 with this value in the rate conversion.
+    fn rate_with(&self, conversion: u32) -> Option<u32> {
+        match conversion {
             CONVERTED => {
                 let bit = self.register(CONVERTED_RATE).trailing_zeros();
                 CONVERTED_RATES.get(bit as usize).copied()
@@ -187,7 +192,7 @@ impl Audio {
     fn check(&self, offset: u32, value: u32) -> Result<(), Fault> {
         match offset {
             RUN => self.check_start(value),
-            RATE_CONVERSION if value == NO_RATE && self.is_on(1) => {
+            RATE_CONVERSION if self.is_on(1) && self.rate_with(value).is_none() => {
                 Err(unsupported("a rate conversion while output 1 is on", value))
             }
             _ => Ok(()),

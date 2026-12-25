@@ -103,7 +103,7 @@ This output can play a sound with a different sample rate. The driver of 2.50 pl
 
 The module is `crates/psp-core/src/audio.rs`. The two outputs use their samples at the correct time, and the program `psp` can [play them](#sound-for-the-host).
 
-- Output 0 removes 44,100 or 48,000 words from its queue each second. Output 1 has the rate of its code with the setting 4, and the rate of output 0 with the setting 5. A start of output 1 with no rate is a fault. This is `inferred`: the driver writes 4 or 5 when a program reserves output 1.
+- Output 0 removes 44,100 or 48,000 words from its queue each second. Output 1 has the rate of its code with the setting 4, and the rate of output 0 with the setting 5. A start of output 1 with no rate is a fault, and also a setting that gives no rate while it is on. This is `inferred`: the driver writes 4 or 5 when a program reserves output 1.
 - The rate of output 0 comes from `0x1E000038`. We do not know which output uses `0x1E00003C`, so this is a `guess`. A start with no rate is a fault.
 - The queue of each output holds 24 words. This is the minimum that the driver needs, and the real size is unknown. A word for a full queue is a fault.
 - If an output needs a word and its queue is empty, its bit of Interrupt state becomes 1. The output continues.
