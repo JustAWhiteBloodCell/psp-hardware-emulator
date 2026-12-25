@@ -231,7 +231,7 @@ Source [5] does not use command `0x15` as a position. There, it is a scale for t
 | 5, 6 | Normal | Same as the texture coordinates |
 | 7, 8 | Position | Same as the texture coordinates |
 | 9, 10 | Weight | Same as the texture coordinates |
-| 11, 12 | Index | 0: none. 1: 8 bits. 2: 16 bits. Only [5] gives 3: 32 bits |
+| 11, 12 | Index | 0: none. 1: 8 bits. 2: 16 bits. Only [5] gives 3: 32 bits, and the high 16 bits have no effect |
 | 14 to 16 | Number of weights | Minus 1 |
 | 18 to 20 | Number of morph vertices | Minus 1 |
 | 23 | Through mode | 1: there is no transformation |
@@ -252,6 +252,8 @@ These facts are for a vertex without through mode. `documented` [5]
 - The position is in model coordinates, and the depth has no limits.
 
 After a draw command without indices, the vertex address is the address after the last vertex. With indices, only the index address moves. `documented` [5]
+
+Pictures of a console show that the GE draws with indices of 32 bits. `documented` [48] and [49] The high 16 bits have no effect, so index 0x10001 is index 1. `documented` [50] That source tells this, but it gives no test. No picture has an index above 65,535, and we did not measure it.
 
 ### Morphing
 
@@ -327,12 +329,11 @@ In through mode, the control points are screen coordinates, and their texture co
 - There is no light and no fog, and the clamp of the depth has no effect. This is a `guess`, from the rules for primitives.
 - We do not know the texture coordinates if the vertices have none. Thus such a surface with a texture is a fault.
 
-We compared our renderer with the two pictures of source [48]. They show 48 surfaces with 4 or more control points in each direction. We did not make these pictures.
+We compared our renderer with the two pictures of source [48]. They show 48 surfaces with 4 or more control points in each direction. Two of them have indices of 32 bits. We did not make these pictures.
 
-- We compared 46 of the 48 surfaces. Triangles, lines and points have the same pixels as on the console, and the texture has the same texels.
-- The colors are equal without smooth shading, and for points. With smooth shading, 744 of 34,706 pixels are different. There, one or more of red, green and blue are 1 more than on the console.
+- Triangles, lines and points have the same pixels as on the console, and the texture has the same texels.
+- The colors are equal without smooth shading, and for points. With smooth shading, 802 of 36,506 pixels are different. There, one or more of red, green and blue are 1 more than on the console.
 - A possible cause is the rule for the color of a pixel in [Shapes](#shapes), because we use the numbers of the host there. We did not examine this.
-- The two other surfaces have indices of 32 bits, and we have a fault for them. The console draws them. When we gave the same indices 16 bits, the shape was equal.
 
 #### Points of a surface
 
@@ -785,7 +786,7 @@ The modules are in `crates/psp-core/src/graphics_engine`.
 - `mod.rs` has the registers and the interrupt.
 - `list.rs` runs the lists.
 - `state` keeps the last command of each number, the matrices and the palette. Its functions give the values of each command to a renderer. It does not draw.
-- `vertices.rs` decodes the vertices, with or without indices of 8 or 16 bits.
+- `vertices.rs` decodes the vertices, with or without indices.
 - `vertex_layout.rs` finds the parts of a vertex. `vertex_number.rs` has their number formats.
 - `morph.rs` mixes the morph vertices.
 - `changes.rs` finds the memory that the renderer changed.
@@ -805,7 +806,7 @@ These commands stop the machine: `0x07`, and `0xF7` if one of the commands `0xF0
 - The reset ends immediately. It stops the list, and it clears the causes and the enabled causes. All other registers keep their values.
 - Register `0x1D400004` gives 0. This is a `guess`.
 - At the start, each command register has its number and the argument 0. All other registers are 0. This is a `guess`.
-- These vertex types are faults: no position, and indices of 32 bits. In through mode, normals, weights, morph vertices and texture coordinates of 8 bits are also faults. Unknown bits and unknown colors are faults in the two modes.
+- A vertex type without a position is a fault. In through mode, normals, weights, morph vertices and texture coordinates of 8 bits are also faults. Unknown bits and unknown colors are faults in the two modes.
 - A vertex without a color has the ambient color of the material. This is a `guess`.
 - A primitive with a texture but without texture coordinates is a fault, because we do not know the result. This is not true for a texture mode that uses the position, the normal or the lights. In clear mode, the texture has no effect.
 - A vertex address must be a multiple of the largest element of the vertex. A different address is a fault.
@@ -925,3 +926,5 @@ That programs do not do this is a `guess`. Firmware 1.50 gives the same pictures
 46. PPSSPP, the change for the [lines of a surface](https://github.com/hrydgard/ppsspp/commit/159851b83631eb6304fd513c424563d82201617c) of 2026-10-02
 47. PPSSPP, the change for the [last line of a patch](https://github.com/hrydgard/ppsspp/commit/7adf0c15ee98686c41db0715020fc589f5458da2) of 2026-10-20
 48. pspautotests, the programs and the pictures [`bezier`](https://github.com/hrydgard/pspautotests/blob/master/tests/gpu/primitives/bezier.cpp) and [`spline`](https://github.com/hrydgard/pspautotests/blob/master/tests/gpu/primitives/spline.cpp)
+49. pspautotests, the program and the picture [`indices`](https://github.com/hrydgard/pspautotests/blob/master/tests/gpu/primitives/indices.cpp)
+50. PPSSPP, the change for the [size of an index](https://github.com/hrydgard/ppsspp/commit/16ea2cbf88e48646c66a0621aa8cc0e89c6c2322) of 2026-09-28

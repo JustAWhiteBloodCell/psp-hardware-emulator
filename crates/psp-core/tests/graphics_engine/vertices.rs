@@ -23,6 +23,7 @@ const TEXTURE_16: u32 = 2;
 const TEXTURE_FLOAT: u32 = 3;
 const INDEX_8: u32 = 1 << 11;
 const INDEX_16: u32 = 2 << 11;
+const INDEX_32: u32 = 3 << 11;
 
 pub struct Points {
     pub bench: Bench,
@@ -139,12 +140,14 @@ fn indices_select_the_vertices() {
     // The X coordinates are 10, 11 and 12.
     let data = [10, 11 << 16, 0, 12, 0];
     let cases = [
-        (INDEX_8, 0x0001_0002, 3, vec![12.0, 10.0, 11.0], 3),
-        (INDEX_16, 0x0001_0002, 2, vec![12.0, 11.0], 4),
+        (INDEX_8, [0x0001_0002, 0], 3, vec![12.0, 10.0, 11.0], 3),
+        (INDEX_16, [0x0001_0002, 0], 2, vec![12.0, 11.0], 4),
+        // The GE ignores the high half.
+        (INDEX_32, [2, 0xFFFF_0001], 2, vec![12.0, 11.0], 8),
     ];
     for (kind, indices, count, expected, size) in cases {
         let mut points = Points::new(&data);
-        points.bench.store(INDEX_DATA, &[indices]);
+        points.bench.store(INDEX_DATA, &indices);
         let vertices = points.draw(THROUGH | POSITION_16 | kind, &[], count);
         assert_eq!(columns(&vertices.unwrap()), expected);
         assert_eq!(points.bench.read(INDICES), INDEX_DATA + size);
@@ -157,7 +160,6 @@ fn a_vertex_type_that_we_do_not_emulate_is_a_fault() {
     let cases = [
         0,
         POSITION_16 | 1 << 2,
-        POSITION_16 | 3 << 11,
         POSITION_16 | 1 << 13,
         THROUGH,
         THROUGH | POSITION_16 | 1,
@@ -165,7 +167,6 @@ fn a_vertex_type_that_we_do_not_emulate_is_a_fault() {
         THROUGH | POSITION_16 | 3 << 2,
         THROUGH | POSITION_16 | 1 << 5,
         THROUGH | POSITION_16 | 1 << 9,
-        THROUGH | POSITION_16 | 3 << 11,
         THROUGH | POSITION_16 | 1 << 13,
         THROUGH | POSITION_16 | 1 << 18,
     ];
@@ -199,7 +200,9 @@ fn addresses_need_the_alignment_of_the_largest_part() {
         let fault = Points::new(&[]).draw(kind, &[VERTEX_ADDRESS + offset], 1);
         assert_eq!(fault, Err(Fault::Unaligned(PhysAddr(address))));
     }
-    let kind = THROUGH | POSITION_16 | INDEX_16;
-    let fault = Points::new(&[]).draw(kind, &[INDEX_ADDRESS + 1], 1);
-    assert_eq!(fault, Err(Fault::Unaligned(PhysAddr(INDEX_DATA + 1))));
+    for (index, offset) in [(INDEX_16, 1), (INDEX_32, 2)] {
+        let kind = THROUGH | POSITION_16 | index;
+        let fault = Points::new(&[]).draw(kind, &[INDEX_ADDRESS + offset], 1);
+        assert_eq!(fault, Err(Fault::Unaligned(PhysAddr(INDEX_DATA + offset))));
+    }
 }

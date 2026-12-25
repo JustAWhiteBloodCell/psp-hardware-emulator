@@ -10,6 +10,7 @@ use crate::{
 
 const INDEX_8: u32 = 1;
 const INDEX_16: u32 = 2;
+const INDEX_32: u32 = 3;
 
 /// Where the next draw command reads. The registers show these addresses.
 #[derive(Default)]
@@ -42,6 +43,7 @@ impl Addresses {
             }
             INDEX_8 => 1,
             INDEX_16 => 2,
+            INDEX_32 => 4,
             _ => return Err(unknown_type(state)),
         };
         let indices = read_indices(self.indices, count, index_size, memory)?;
@@ -51,6 +53,7 @@ impl Addresses {
     }
 }
 
+/// The GE uses only the low 16 bits of an index.
 fn read_indices(
     address: u32,
     count: u32,
@@ -61,7 +64,7 @@ fn read_indices(
     let bytes = memory.slice(PhysAddr(address), (count * size) as usize)?;
     let index = |bytes: &[u8]| {
         let digits = bytes.iter().rev();
-        digits.fold(0, |value, &byte| value << 8 | u32::from(byte))
+        digits.fold(0, |value, &byte| value << 8 | u32::from(byte)) & 0xFFFF
     };
     Ok(bytes.chunks_exact(size as usize).map(index))
 }
