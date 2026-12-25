@@ -7,6 +7,7 @@ const GAP: usize = 2;
 pub enum Item {
     Stick,
     Disc,
+    Power,
     End,
 }
 
@@ -16,6 +17,8 @@ pub struct Status {
     /// `None` if there is no image, or if the run is complete.
     pub stick: Option<Place>,
     pub disc: Option<Place>,
+    /// The machine takes no buttons after the last step.
+    pub is_running: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -129,8 +132,17 @@ impl Menu {
         }
     }
 
-    fn entries(&self) -> [Entry; 3] {
-        let Status { stick, disc } = self.status;
+    fn entries(&self) -> [Entry; 4] {
+        let Status {
+            stick,
+            disc,
+            is_running,
+        } = self.status;
+        let power = Entry {
+            item: Item::Power,
+            label: "Power",
+            can_operate: is_running,
+        };
         let end = Entry {
             item: Item::End,
             label: "End",
@@ -139,6 +151,7 @@ impl Menu {
         [
             medium(Item::Stick, stick, ["Insert stick", "Remove stick"]),
             medium(Item::Disc, disc, ["Insert disc", "Remove disc"]),
+            power,
             end,
         ]
     }

@@ -2,9 +2,10 @@
 
 use psp_core::buttons::{Button, Buttons, Stick};
 use sdl3::{
-    event::Event,
+    event::{Event, WindowEvent},
     gamepad::{Axis, Button as PadButton},
     keyboard::Scancode,
+    mouse::MouseButton,
 };
 
 /// The keys are positions on a US keyboard, so a different layout does not move them.
@@ -47,9 +48,11 @@ pub const PAD: [(PadButton, Button); 13] = [
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Source {
+pub(crate) enum Source {
     Key(Scancode),
     Pad(PadButton),
+    /// The left button, on the menu bar.
+    Mouse,
 }
 
 /// The buttons between two frames.
@@ -66,8 +69,7 @@ impl Input {
         if let Some((source, is_down)) = change(event) {
             self.held.retain(|&(held, _)| held != source);
             if let (true, Some(button)) = (is_down, button(source)) {
-                self.held.push((source, button));
-                self.pressed = self.pressed.with(button);
+                self.hold(source, button);
             }
         } else if let Event::GamepadAxisMotion { axis, value, .. } = event {
             self.move_stick(*axis, *value);
@@ -76,6 +78,12 @@ impl Input {
             self.held
                 .retain(|(source, _)| !matches!(source, Source::Pad(_)));
         }
+    }
+
+    /// The button is down until the user releases the source.
+    pub(crate) fn hold(&mut self, source: Source, button: Button) {
+        self.held.push((source, button));
+        self.pressed = self.pressed.with(button);
     }
 
     /// Releases all keys, also the new presses. The controller does not change.
@@ -122,6 +130,19 @@ fn change(event: &Event) -> Option<(Source, bool)> {
         Some((Source::Pad(*button), true))
     } else if let Event::GamepadButtonUp { button, .. } = event {
         Some((Source::Pad(*button), false))
+    } else if let Event::MouseButtonUp {
+        mouse_btn: MouseButton::Left,
+        ..
+    } = event
+    {
+        Some((Source::Mouse, false))
+    } else if let Event::Window {
+        win_event: WindowEvent::FocusLost,
+        ..
+    } = event
+    {
+        // SDL possibly sends no release of the mouse after this.
+        Some((Source::Mouse, false))
     } else {
         None
     }
@@ -131,6 +152,7 @@ fn button(source: Source) -> Option<Button> {
     match source {
         Source::Key(key) => find(&KEYS, key),
         Source::Pad(button) => find(&PAD, button),
+        Source::Mouse => None,
     }
 }
 

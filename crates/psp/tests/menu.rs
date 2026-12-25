@@ -5,6 +5,7 @@ fn menu_with(stick: Place, disc: Place) -> Menu {
     menu.show(Status {
         stick: Some(stick),
         disc: Some(disc),
+        is_running: true,
     });
     menu
 }
@@ -20,7 +21,12 @@ fn the_bar_shows_its_items_in_one_line() {
     let labels: Vec<_> = texts.iter().map(|text| (text.column, text.label)).collect();
     assert_eq!(
         labels,
-        [(1, "Remove stick"), (15, "Remove disc"), (28, "End")]
+        [
+            (1, "Remove stick"),
+            (15, "Remove disc"),
+            (28, "Power"),
+            (35, "End")
+        ]
     );
     assert!(texts.iter().all(|text| text.look == Look::Usual));
 }
@@ -45,6 +51,7 @@ fn the_selected_item_has_a_different_look() {
     let expected = [
         ("Insert stick", Look::Selected),
         ("Remove disc", Look::Usual),
+        ("Power", Look::Usual),
         ("End", Look::Usual),
     ];
     assert_eq!(looks(&menu), expected);
@@ -52,13 +59,10 @@ fn the_selected_item_has_a_different_look() {
 
 #[test]
 fn the_arrows_select_the_next_item_and_start_again_at_the_end() {
-    for (key, items) in [
-        (
-            Key::Right,
-            [Item::Stick, Item::Disc, Item::End, Item::Stick],
-        ),
-        (Key::Left, [Item::Stick, Item::End, Item::Disc, Item::Stick]),
-    ] {
+    let items = [Item::Stick, Item::Disc, Item::Power, Item::End, Item::Stick];
+    let mut reverse = items;
+    reverse.reverse();
+    for (key, items) in [(Key::Right, items), (Key::Left, reverse)] {
         for (count, item) in items.into_iter().enumerate() {
             let mut menu = menu_with(Place::Inside, Place::Inside);
             menu.press(Key::Menu);
@@ -74,7 +78,10 @@ fn the_arrows_select_the_next_item_and_start_again_at_the_end() {
 fn the_arrows_go_past_an_item_that_cannot_operate() {
     let mut menu = Menu::default();
     let stick = Some(Place::Inside);
-    menu.show(Status { stick, disc: None });
+    menu.show(Status {
+        stick,
+        ..Status::default()
+    });
     menu.press(Key::Menu);
     menu.press(Key::Right);
     assert_eq!(menu.press(Key::Start), Some(Item::End));
@@ -86,6 +93,7 @@ fn the_user_cannot_select_an_item_that_cannot_operate() {
     let expected = [
         ("Insert stick", Look::Unavailable),
         ("Insert disc", Look::Unavailable),
+        ("Power", Look::Unavailable),
         ("End", Look::Usual),
     ];
     assert_eq!(looks(&menu), expected);
@@ -94,7 +102,7 @@ fn the_user_cannot_select_an_item_that_cannot_operate() {
     menu.press(Key::Menu);
     for key in [Key::Left, Key::Right] {
         menu.press(key);
-        assert_eq!(looks(&menu)[2].1, Look::Selected, "{key:?}");
+        assert_eq!(looks(&menu)[3].1, Look::Selected, "{key:?}");
     }
 }
 
@@ -130,10 +138,10 @@ fn the_start_key_starts_the_selected_item_and_closes_the_selection() {
 #[test]
 fn a_click_starts_only_the_item_below_the_mouse() {
     let mut menu = Menu::default();
-    for column in [0, 13, 14, 26, 27, 31, 59, usize::MAX] {
+    for column in [0, 13, 14, 26, 27, 30, 33, 34, 38, 59, usize::MAX] {
         assert_eq!(menu.click(column), None, "{column}");
     }
-    for column in 28..31 {
+    for column in 35..38 {
         assert_eq!(menu.click(column), Some(Item::End), "{column}");
     }
 }

@@ -15,7 +15,12 @@ You cannot select a gray item, because it cannot operate now. After the last ste
 |---|---|
 | `Remove stick`, `Insert stick` | Removes the Memory Stick or inserts it again, with its changes. It needs `--memory-stick`. The label tells what the item does now |
 | `Remove disc`, `Insert disc` | Removes the UMD disc or inserts it again. It needs `--disc` |
+| `Power` | Holds the power switch while the mouse button or Return is down. See the text below |
 | `End` | Ends the run and closes the window. The program writes the same files as after the last step |
+
+A short press of `Power` starts the sleep of 1.50, and a new press ends it. The window is black during the sleep. If you hold the switch for more than 2 seconds, 1.50 switches the console off. In our run, this was 2.3 seconds after the press. The window is then black, and a new press starts the console again. See [the design](design.md#power-off). The key P has the same function.
+
+If the window loses the focus, the mouse no longer holds the switch.
 
 ## Rules
 

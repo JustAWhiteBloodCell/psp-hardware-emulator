@@ -1,7 +1,10 @@
-use psp::{controls::Controls, menu::Item};
+use psp::{
+    controls::Controls,
+    menu::{Item, Status},
+};
 use psp_core::buttons::{Button, Buttons};
 use sdl3::{
-    event::Event,
+    event::{Event, WindowEvent},
     keyboard::{Mod, Scancode},
     mouse::MouseButton,
 };
@@ -84,12 +87,12 @@ fn a_key_that_stays_down_does_not_open_and_close_the_menu() {
 fn a_click_on_the_bar_starts_an_item() {
     let mut controls = Controls::default();
     let mut item = |button, x, y| controls.handle(&click(button, x, y));
-    assert_eq!(item(MouseButton::Left, 224.0, 0.0), Some(Item::End));
-    assert_eq!(item(MouseButton::Left, 247.9, 11.9), Some(Item::End));
-    for (x, y) in [(223.9, 5.0), (248.0, 5.0), (230.0, 12.0), (230.0, -0.1)] {
+    assert_eq!(item(MouseButton::Left, 280.0, 0.0), Some(Item::End));
+    assert_eq!(item(MouseButton::Left, 303.9, 11.9), Some(Item::End));
+    for (x, y) in [(279.9, 5.0), (304.0, 5.0), (290.0, 12.0), (290.0, -0.1)] {
         assert_eq!(item(MouseButton::Left, x, y), None, "{x} {y}");
     }
-    assert_eq!(item(MouseButton::Right, 230.0, 5.0), None);
+    assert_eq!(item(MouseButton::Right, 290.0, 5.0), None);
 }
 
 /// A window with a different shape has black areas around the picture.
@@ -97,4 +100,101 @@ fn a_click_on_the_bar_starts_an_item() {
 fn a_click_outside_the_picture_does_nothing() {
     let mut controls = Controls::default();
     assert_eq!(controls.handle(&click(MouseButton::Left, -10.0, 5.0)), None);
+}
+
+fn running() -> Controls {
+    let mut controls = Controls::default();
+    controls.menu.show(Status {
+        is_running: true,
+        ..Status::default()
+    });
+    controls
+}
+
+fn power() -> Buttons {
+    [Button::Power].into_iter().collect()
+}
+
+fn key_up(scancode: Scancode) -> Event {
+    Event::KeyUp {
+        timestamp: 0,
+        window_id: 0,
+        keycode: None,
+        scancode: Some(scancode),
+        keymod: Mod::empty(),
+        repeat: false,
+        which: 0,
+        raw: 0,
+    }
+}
+
+/// The place of the mouse does not change the release.
+fn mouse_up(mouse_btn: MouseButton) -> Event {
+    Event::MouseButtonUp {
+        timestamp: 0,
+        window_id: 0,
+        which: 0,
+        mouse_btn,
+        clicks: 1,
+        x: 0.0,
+        y: 200.0,
+    }
+}
+
+/// A short press and a long press have different functions.
+#[test]
+fn the_mouse_holds_the_power_switch_until_its_release() {
+    let mut controls = running();
+    assert_eq!(controls.handle(&click(MouseButton::Left, 230.0, 5.0)), None);
+    controls.handle(&mouse_up(MouseButton::Right));
+    for _ in 0..3 {
+        assert_eq!(controls.input.take(), power());
+    }
+    controls.handle(&mouse_up(MouseButton::Left));
+    assert_eq!(controls.input.take(), Buttons::default());
+}
+
+#[test]
+fn the_return_key_holds_the_power_switch_until_its_release() {
+    let mut controls = running();
+    press(&mut controls, Scancode::F10);
+    assert_eq!(press(&mut controls, Scancode::Return), None);
+    assert!(!controls.menu.is_open());
+    controls.handle(&down(Scancode::Return, true));
+    for _ in 0..3 {
+        assert_eq!(controls.input.take(), power());
+    }
+    controls.handle(&key_up(Scancode::Return));
+    assert_eq!(controls.input.take(), Buttons::default());
+}
+
+/// SDL possibly sends no release of the mouse after this.
+#[test]
+fn the_power_switch_goes_up_when_the_window_loses_the_focus() {
+    let mut controls = running();
+    controls.handle(&click(MouseButton::Left, 230.0, 5.0));
+    assert_eq!(controls.input.take(), power());
+    controls.handle(&Event::Window {
+        timestamp: 0,
+        window_id: 0,
+        win_event: WindowEvent::FocusLost,
+    });
+    assert_eq!(controls.input.take(), Buttons::default());
+}
+
+/// A frame can be longer than a click.
+#[test]
+fn a_short_click_holds_the_power_switch_for_one_frame() {
+    let mut controls = running();
+    controls.handle(&click(MouseButton::Left, 230.0, 5.0));
+    controls.handle(&mouse_up(MouseButton::Left));
+    assert_eq!(controls.input.take(), power());
+    assert_eq!(controls.input.take(), Buttons::default());
+}
+
+#[test]
+fn the_power_switch_does_nothing_after_the_run() {
+    let mut controls = Controls::default();
+    controls.handle(&click(MouseButton::Left, 230.0, 5.0));
+    assert_eq!(controls.input.take(), Buttons::default());
 }

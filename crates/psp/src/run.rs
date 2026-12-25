@@ -198,6 +198,7 @@ impl<'a> Request<'a> {
             let status = Status {
                 stick: stick_slot.place(),
                 disc: disc_slot.place(),
+                is_running: true,
             };
             let wishes = host.end_frame(machine, status)?;
             power_notice.examine(machine.power());
@@ -206,8 +207,8 @@ impl<'a> Request<'a> {
             match wishes.item {
                 Some(Item::Stick) => stick_slot.change(machine),
                 Some(Item::Disc) => disc_slot.change(machine),
-                // The window ends the run itself.
-                Some(Item::End) | None => {}
+                // The window does these items itself.
+                Some(Item::Power | Item::End) | None => {}
             }
             stick_slot.start_frame(machine, frame(step));
             disc_slot.start_frame(machine, frame(step));

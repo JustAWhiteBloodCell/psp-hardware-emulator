@@ -149,7 +149,8 @@ impl Window {
             match self.controls.handle(&event) {
                 Some(Item::End) => self.is_closed = true,
                 Some(item @ (Item::Stick | Item::Disc)) => self.item = Some(item),
-                None => {}
+                // "Power" is one of the buttons.
+                Some(Item::Power) | None => {}
             }
             if let Event::Quit { .. } = event {
                 self.is_closed = true;
