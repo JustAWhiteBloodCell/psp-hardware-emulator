@@ -19,12 +19,17 @@ The result is a table with one line for each program, and one column for each wa
 ```
 firmware: devkit version 01050001, NAND image SHA-256 8d0c...
 
-feature        stick        disc
-module         PASS         PASS
-threads        PASS         FAIL: sema-timeout expected 800201a8 got 00000000
-files-stick    PASS         NO RESULT: the last line is "ok rename"
-sound          REFUSED      REFUSED
-video          NOT RUN      NOT RUN: no program exists
+feature        stick        disc         iso-on-stick
+module         PASS         PASS         NOT RUN
+threads        PASS         FAIL         NOT RUN
+files-stick    PASS         NO RESULT    NOT RUN
+sound          REFUSED      REFUSED      NOT RUN
+video          NOT RUN      NOT RUN      NOT RUN
+
+threads, disc: sema-timeout expected 800201a8 got 00000000
+files-stick, disc: the last line is "ok rename"
+video: no program exists
+iso-on-stick: this needs a custom firmware and --presses
 ```
 
 | Result | Meaning |
@@ -49,7 +54,7 @@ One source gives two forms:
 | Form | How we make it | Evidence that 1.50 starts it |
 |---|---|---|
 | `EBOOT.PBP` for the stick | The [two folders](guest-programs.md#form-for-150) for 1.50, and one folder with a usual package for CFW | A run of `colors`, for the two folders. The usual package on a CFW is a `guess` |
-| ISO for the disc drive | `tools/invented_disc.py` gets an option for a program, which becomes `PSP_GAME/SYSDIR/EBOOT.BIN` | A run of `colors`. See [Trials](#trials) |
+| ISO for the disc drive | The option `--program` of [`tools/invented_disc.py`](formats/invented-disc.md#use) | A run of `colors`. See [Trials](#trials) |
 
 Each program has its own disc and its own run. Thus a program that stops the machine does not prevent the others.
 
@@ -57,7 +62,7 @@ Each program has its own disc and its own run. Thus a program that stops the mac
 
 ### File on the stick
 
-The program writes `ms0:/SUITE/NAME-WAY.TXT`. `WAY` is `stick` or `disc`. This is the only way that operates in the emulator and also on a console with no computer.
+The program writes `ms0:/SUITE/NAME-WAY.TXT`. `WAY` is `stick`, `disc` or `iso`. This is the only way that operates in the emulator and also on a console with no computer.
 
 ```
 start threads disc 01050001
@@ -122,7 +127,9 @@ For each other firmware, the way is a list of buttons from the user: `--presses 
 
 ### ISO on the stick
 
-A CFW starts a game from an ISO file on the stick, with its own disc driver. This is a third way to start the same ISO, and it examines the CFW and not our drive. It needs the menu of the CFW, so it needs `--presses`. We add this column when the first CFW gets to its menu.
+A CFW starts a game from an ISO file on the stick, with its own disc driver. This is the usual way for a player of a CFW. It thus answers the question of its developer: do games load? It examines the CFW and not our drive.
+
+The table has this column from the start. It shows `NOT RUN` until a CFW gets to its menu in the emulator. The first trial that ARK-4 permits uses this way. It needs the menu of the CFW, so it needs `--presses`.
 
 ### Console
 
@@ -146,7 +153,7 @@ We do not go around the check of a firmware. The suite tells `REFUSED` only if t
 2. The program wrote no start line and drew no picture.
 3. The machine did not stop, and the firmware still draws new pictures.
 
-If only one of them is not true, the result is `NOT STARTED`. The emulator must tell the first fact, so it needs a small new output: the number of sectors that the guest read from the program. The suite keeps the last picture, because the code of the error is only on the screen.
+If only one of them is not true, the result is `NOT STARTED`. The emulator must tell the first fact, so it needs a new output: the ranges of sectors that the guest read from the disc and from the stick. This output is general, and the suite is only one of its users. The suite keeps the last picture, because the code of the error is only on the screen.
 
 ### Question for the owner: signed programs
 
@@ -183,7 +190,7 @@ The sequence is the sequence of the work. The first group has what the first gam
 | `files-disc` | Read by path and by sector number, seek, folders, also asynchronous | To write | The disc has a file with a known pattern. The way `stick` puts the disc into the drive too |
 | `graphics` | One program for each area of the [page](hardware/graphics-engine.md): lists, shapes, transformation, light, textures, blending, pixel tests, surfaces | To write | It reads the pixels from the graphics memory. See [Graphics](#graphics) |
 | `display` | Vertical blank, pixel formats, change of the buffer, and the frame time | To write | `colors` shows a picture, but it examines nothing |
-| `buttons` | Each button and the analog stick | To write | `colors` shows the buttons. The suite presses all buttons again and again, and the program waits for each one. The emulator has no option for the analog stick now |
+| `buttons` | Each button and the analog stick | To write | `colors` shows the buttons. The suite presses all buttons again and again, and the program waits for each one. A new option of the emulator moves the analog stick |
 | `sound` | Output 0 with its channels and volumes, and output 1 with other sample rates | `tones` plays, but examines nothing | The program examines the time of each output and the number of samples. Emulator: write the words of the output to a file |
 | `save-data` | Save, load, list and delete with the functions of the firmware, with and without encryption | To write | It uses the modes with no dialog. Only the emulated console has invented keys |
 | `video` | A video with sound from the disc | To write, later | It needs a video of our own, and thus an encoder. An installation needs the permission of the owner |
@@ -228,7 +235,7 @@ A program compares each result with a value in its source. **No expected value c
 - The source gives a link to the page with the fact and its label, next to the value.
 - A later run on the console of the owner gives the `measure` values. They then become `verified`, and the lines become `ok` or `fail`. The owner must permit each run on the console.
 - A result that is different between two firmware versions is a fact about the firmware. Write it on the page, and do not add an exception to the program without evidence.
-- Each program gets one trial with a deliberate error, to show that it can fail.
+- Each program can show that it can fail. `make DELIBERATE_ERROR=1` builds it with one wrong expected value, and the result must then be `FAIL`. A person can repeat this at any time.
 
 We do not copy programs, data or expected results of pspautotests, because it has no license.
 
@@ -267,7 +274,7 @@ We made a disc with `colors` as `EBOOT.BIN`, without a signature, and with `REGI
 | 1.50: the same program starts `colors` from the stick with `sceKernelLoadExec` | The menu shows "The game could not be started. (80020146)" |
 | 2.50 with completed settings, no button | The firmware reads the disc, and then shows "The game could not be started. (80020148)" |
 
-The programs of the disc trials are not in git, because `tools/invented_disc.py` has no option for a program yet.
+The programs of the last trials with the stick are not in git. The disc with `colors` comes from the option `--program`.
 
 The NAND image had the [invented region table](hardware/umd.md#region-codes).
 
@@ -275,8 +282,8 @@ The NAND image had the [invented region table](hardware/umd.md#region-codes).
 
 The first complete way has three programs on 1.50, as `EBOOT.PBP` and as ISO: `module` together with `threads`, the files on the stick and the disc, and `graphics`. The steps are:
 
-1. `invented_disc.py` accepts a program and more files.
+1. `invented_disc.py` accepts a program and more files. This is complete.
 2. The common code writes the result file and the cells.
-3. `tools/feature_suite.py` starts one program and reads its result. It has tests with invented result files.
-4. The three programs, one in each change.
-5. The table for all results, and the option `--results`.
+3. The table and the option `--results`, with tests that use invented result files. A developer without our emulator can use this part.
+4. `tools/feature_suite.py` starts the programs in the emulator.
+5. The three programs, one in each change.
