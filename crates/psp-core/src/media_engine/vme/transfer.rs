@@ -5,12 +5,17 @@ use super::{
     dma::require,
     memory::{BUFFER, GROUP, VmeMemory},
 };
-use crate::{fault::Fault, media_engine::MediaEngine, memory::Memory};
+use crate::{address::PhysAddr, fault::Fault, media_engine::MediaEngine, memory::Memory};
 
 #[derive(Clone, Copy)]
 pub(super) enum Transfer {
-    /// The load and the run of a configuration, which we do not have.
-    Configuration,
+    Load(PhysAddr),
+    /// The run after this load does nothing yet.
+    LoadAndRun(PhysAddr),
+    /// We do not know the function of this command.
+    Nothing {
+        command: u32,
+    },
     Fill {
         start: u32,
         count: u32,
@@ -32,7 +37,12 @@ impl MediaEngine {
             return Ok(());
         };
         match transfer {
-            Transfer::Configuration => self.vme.memory.borrow_mut().forget(),
+            Transfer::Load(from) => self.load_configuration(from, shared)?,
+            Transfer::LoadAndRun(from) => {
+                self.load_configuration(from, shared)?;
+                self.vme.memory.borrow_mut().forget();
+            }
+            Transfer::Nothing { .. } => {}
             Transfer::Fill {
                 start,
                 count,

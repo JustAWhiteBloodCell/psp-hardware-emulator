@@ -40,7 +40,7 @@ A write to offset `0x08` of the DMA starts one of these operations. One sound fr
 | `0x50` | `0x10` to `0x18`, and `0x20` to `0x28` | Copy to the VME, [with lines and rows](media-engine.md#copies-with-lines) | `inferred` |
 | `0x58` | The same | Copy from the VME, with lines and rows | `inferred` |
 | `0x5A` | The same | The same as `0x58`, but each unit in the RAM has 16 bits | `inferred` |
-| `0x03`, `0x08` | None | Unknown | |
+| `0x03`, `0x08` | None | Unknown. The program often writes `0x08` before it changes words of the configuration | |
 
 The program writes `0x0E` or `0xE0` to offset `0x1C` before a fill, and 0 after it. See [Media Engine](media-engine.md#dma-of-the-vme).
 
@@ -99,8 +99,7 @@ For each test, use a PSP-1001 and invented data. Load an invented configuration 
 - **How many bits does the accumulator have?** Add the largest product again and again, until the result is incorrect.
 - **What does the unit for variable lengths do at the end of its data?** Give it less data than it needs. Read all registers and the output.
 - **What does this unit do after an error?** Use a code that is not in the table. Read the registers, and then start it again with correct data.
-- **What do the DMA commands `0x03`, `0x08`, `0x50`, `0x58` and `0x5A` do?** Fill the memory on the two sides with different patterns. Compare them after each command.
-- **How do the DMA addresses and the buffers agree?** Copy a pattern to `0x0000` and `0x8000`, and find it from `0x04000000`.
+- **What do the DMA commands `0x03` and `0x08` do?** Do a run that uses an accumulator, then one of these commands, and then the same run again. Compare the results with the ones that have no command between the runs. Also read the configuration and the buffers before and after each command.
 
 ## Sources
 

@@ -221,8 +221,10 @@ The module is `crates/psp-core/src/media_engine/`.
 - `0x1C200000` is also private, and it is 0 at the start. This is a `guess`. It has two fields, bits 0 to 8 and 16 to 24, because the program compares these fields. The clocks have no effect on the speed.
 - The reset of the VME is complete immediately. This is a `guess`.
 - `0x1CC00030`, `0x1CC00040` and `0x1CC00070` accept only the value of the start code. A read of them is a fault.
-- The [DMA of the VME](#dma-of-the-vme) does the fills and the copies `0x40`, `0x50`, `0x58` and `0x5A`. All other commands are a fault, and also each word outside the buffers and lines that overlap.
-- Command `0x1D` changes all words of the buffers to unknown, because we do not have the configurations. It gives a warning, and the program `psp` shows it at the end of the run. A read, a copy or a run that uses an unknown word is a fault. Thus the start of the program continues, because it then clears all buffers, but no false data can go into a sound frame.
+- The [DMA of the VME](#dma-of-the-vme) does the fills, the copies `0x40`, `0x50`, `0x58` and `0x5A`, and the commands in the subsequent points. All other commands are a fault, and also each word outside the buffers and lines that overlap.
+- Command `0x05` loads the [configuration](vme.md#configurations). Command `0x18`, which runs it, is a fault.
+- The commands `0x03` and `0x08` have no effect, and each one gives a warning. This is a `guess`.
+- Command `0x1D` loads its configuration, but it does no run. It changes all words of the buffers to unknown. It gives a warning, and the program `psp` shows it at the end of the run. A read, a copy or a run that uses an unknown word is a fault. Thus the start of the program continues, because it then clears all buffers, but no false data can go into a sound frame.
 - The [unit for variable lengths](#unit-for-variable-lengths) accepts only the values that the tables of the program use. All other values are a fault.
 - A symbol without a length, or with one that is longer than the longest code, gives the error bit and a warning. The position does not change. This is a `guess`, because no table of the program has such a symbol.
 - The unit for variable lengths is ready immediately. This is a `guess`.

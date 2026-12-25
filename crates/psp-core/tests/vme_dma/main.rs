@@ -1,5 +1,6 @@
 //! The memory of the VME and its DMA. See docs/hardware/media-engine.md#dma-of-the-vme
 
+mod configuration;
 mod lines;
 
 use psp_core::{
@@ -242,7 +243,7 @@ fn the_first_configuration_gives_a_warning() {
         .unwrap();
     let expected = Warning {
         device: DEVICE,
-        what: "copied nothing for command".into(),
+        what: "did not run the configuration of command".into(),
         value: 0x1D,
         count: 1,
     };

@@ -2,7 +2,7 @@
 updater 8c1510e901c0891cc761c546967540f7fd4a148144583e852fa9da218e505801
 bootrom 6435ea9904c3e4358b22bece61a833ae567c09ba5871ae3df1ced8bb63de697d
 driver Mesa 25.0.7-2+deb13u1 (LLVM 19.1.7), llvmpipe (LLVM 19.1.7, 256 bits)
-reason The texture coordinates have integers of 15 bits. Console pictures prove it, and each pixel moves by 1/16 texel or less
+reason Command 0x1D of the VME loads its configuration, but it does no run
 
 [first-start]
 steps 6444438000
@@ -11,7 +11,7 @@ warning UMD controller: did no work for command 0x10b (3 times)
 warning UMD controller: did no work for command 0x101 (3 times)
 warning UMD controller: did no work for command 0x102 (3 times)
 warning audio: played no sound of output 0x0 (8 times)
-warning VME DMA: copied nothing for command 0x1d (5 times)
+warning VME DMA: did not run the configuration of command 0x1d (5 times)
 picture 420 9e40e3fefc712812a87768053dccbc4073a4fccf0ae11193446d73be344b340d repair message
 picture 1080 8e46df886bfb7789d31076819708c1121e4f9cfe3bfa15912ac672c5e5560a43 language
 picture 1320 3ff00f3f53c21fa790c7dd66c1ed2a0cda4dc60a7a086c3b259344b2d90bfea2 list of the settings
@@ -24,7 +24,7 @@ warning UMD controller: did no work for command 0x10b (3 times)
 warning UMD controller: did no work for command 0x101 (3 times)
 warning UMD controller: did no work for command 0x102 (3 times)
 warning audio: played no sound of output 0x0 (15 times)
-warning VME DMA: copied nothing for command 0x1d (5 times)
+warning VME DMA: did not run the configuration of command 0x1d (5 times)
 picture 1860 d448b9f9e4c5864c01ca115a54f0bc742dad1685f9cb0bd9131ffcc1d0f35d5c menu, Settings
 picture 2040 a0fa7950a3ba56d15acb8fead3325719a7ef4a01c678b2702e1364095635bf30 System Settings
 
@@ -36,7 +36,7 @@ warning UMD controller: did no work for command 0x10b
 warning UMD controller: did no work for command 0x101
 warning UMD controller: did no work for command 0x102
 warning audio: played no sound of output 0x0
-warning VME DMA: copied nothing for command 0x1d
+warning VME DMA: did not run the configuration of command 0x1d
 warning before a loss of the power: system registers: gave an artificial fuse ID for the register 0x90 (3 times)
 warning before a loss of the power: system registers: gave an artificial fuse ID for the register 0x94 (3 times)
 warning before a loss of the power: graphics engine: did not draw the single vertex 0xf7000000 (2 times)
@@ -44,7 +44,7 @@ warning before a loss of the power: UMD controller: did no work for command 0x10
 warning before a loss of the power: UMD controller: did no work for command 0x101 (4 times)
 warning before a loss of the power: UMD controller: did no work for command 0x102 (4 times)
 warning before a loss of the power: audio: played no sound of output 0x0 (9 times)
-warning before a loss of the power: VME DMA: copied nothing for command 0x1d (6 times)
+warning before a loss of the power: VME DMA: did not run the configuration of command 0x1d (6 times)
 picture 1920 876be5b6d7631c8b011c9b0e92fb70289d362d61f37dc78226892c45d3f1f673 menu, Game, after a sleep
 picture 1980 4bbeb212602d59cb47d6ea0d333e030411479cb37c200d0d5cefa58ad1b171c7 menu, Video
 picture 2160 cea8e4064ed1cb5450ed4f310495559143e577e95e66158ed811e3e2b1726eb6 menu, Video, after a second sleep
@@ -57,7 +57,7 @@ warning UMD controller: did no work for command 0x10b
 warning UMD controller: did no work for command 0x101
 warning UMD controller: did no work for command 0x102
 warning audio: played no sound of output 0x0
-warning VME DMA: copied nothing for command 0x1d (2 times)
+warning VME DMA: did not run the configuration of command 0x1d (2 times)
 picture 180 2a75bbec023e454a06a973316f47f3c3a3474cf9133d5729e1d5bbc6c1509846 company name
 picture 600 385746dcca09e53aa561af1a1de034f7e009763e8a813b3a0b8fd826760c8b6c menu, Game
 
@@ -68,7 +68,7 @@ warning UMD controller: did no work for command 0x10b (3 times)
 warning UMD controller: did no work for command 0x101 (3 times)
 warning UMD controller: did no work for command 0x102 (3 times)
 warning audio: played no sound of output 0x0 (15 times)
-warning VME DMA: copied nothing for command 0x1d (5 times)
+warning VME DMA: did not run the configuration of command 0x1d (5 times)
 picture 2040 a0fa7950a3ba56d15acb8fead3325719a7ef4a01c678b2702e1364095635bf30 System Settings
 
 [disc]
@@ -89,5 +89,5 @@ warning UMD controller: did no work for command 0x105 (3 times)
 warning UMD controller: invented the data of command 0x108 (3 times)
 warning UMD controller: did no work for command 0x109 (3 times)
 warning audio: played no sound of output 0x0 (8 times)
-warning VME DMA: copied nothing for command 0x1d (5 times)
+warning VME DMA: did not run the configuration of command 0x1d (5 times)
 picture 1740 6e426e714c742348887938593644035b1f4fde6c8d0efa14f86e162bbbe0e17e menu, title of the disc

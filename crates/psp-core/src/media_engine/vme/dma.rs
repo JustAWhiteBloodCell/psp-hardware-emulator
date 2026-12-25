@@ -37,6 +37,8 @@ const WITHOUT_CACHE: u32 = 0x4000_0000;
 const PHYSICAL_BITS: u32 = 0x1FFF_FFFF;
 const LINE: u64 = 1 << 5;
 
+const LOAD: u32 = 0x05;
+const UNKNOWN: [u32; 2] = [0x03, 0x08];
 const LOAD_AND_RUN: u32 = 0x1D;
 const FILL: u32 = 0x20;
 const CLEAR: u32 = 0x21;
@@ -93,9 +95,15 @@ impl VmeDma {
 
     /// The Media Engine calls it after the transfer.
     pub(super) fn complete(&mut self, transfer: &Transfer) {
-        if matches!(transfer, Transfer::Configuration) {
-            let what = "copied nothing for command";
-            self.warnings.add(what, LOAD_AND_RUN);
+        match transfer {
+            Transfer::LoadAndRun(_) => {
+                let what = "did not run the configuration of command";
+                self.warnings.add(what, LOAD_AND_RUN);
+            }
+            Transfer::Nothing { command } => {
+                self.warnings.add("did nothing for command", *command);
+            }
+            Transfer::Load(_) | Transfer::Fill { .. } | Transfer::Copy(_) => {}
         }
         self.is_complete = true;
     }
@@ -109,7 +117,9 @@ impl VmeDma {
 
     fn transfer(&self, command: u32) -> Result<Transfer, Fault> {
         let transfer = match command {
-            LOAD_AND_RUN => self.local_address.map(|_| Transfer::Configuration),
+            LOAD => self.local().map(Transfer::Load),
+            LOAD_AND_RUN => self.local().map(Transfer::LoadAndRun),
+            _ if UNKNOWN.contains(&command) => Some(Transfer::Nothing { command }),
             FILL => self.value.and_then(|value| self.fill(value)),
             CLEAR => self.fill(0),
             COPY_TO_VME => self.copy_block(),
@@ -134,11 +144,16 @@ impl VmeDma {
                 require(self.buffers == 0, "a copy with the buffers", self.buffers)?;
                 copy.check()
             }
-            Transfer::Configuration => {
+            Transfer::Load(_) | Transfer::LoadAndRun(_) | Transfer::Nothing { .. } => {
                 let what = "a configuration with the buffers";
                 require(self.buffers == 0, what, self.buffers)
             }
         }
+    }
+
+    fn local(&self) -> Option<PhysAddr> {
+        let address = self.local_address?;
+        Some(PhysAddr(address & PHYSICAL_BITS))
     }
 
     fn fill(&self, value: u32) -> Option<Transfer> {
@@ -170,7 +185,7 @@ impl VmeDma {
         let units = self.units?;
         Some(Transfer::Copy(Copy {
             direction,
-            local: PhysAddr(self.local_address? & PHYSICAL_BITS),
+            local: self.local()?,
             units: (units & HALF_WORD) + 1,
             lines: (units >> 16) + 1,
             line_step,
