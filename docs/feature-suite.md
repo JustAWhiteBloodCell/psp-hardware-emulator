@@ -2,7 +2,7 @@
 
 The feature suite tells a person which features operate on a firmware image. The person can be the developer of a custom firmware (CFW) who wants to know if games will load.
 
-**A part of this page is a design.** The [command](#command) and the programs `module`, `threads`, `memory`, `files-stick`, `files-disc` and `graphics` exist now. The other programs do not. The label `guess` shows which parts need a trial first.
+**A part of this page is a design.** The [command](#command) and the programs `module`, `threads`, `sound`, `memory`, `files-stick`, `files-disc` and `graphics` exist now. The other programs do not. The label `guess` shows which parts need a trial first.
 
 The suite has small programs of our own. Each program examines one feature and writes its result. The same programs run in the emulator and on a console.
 
@@ -199,7 +199,7 @@ The sequence is the sequence of the work. The first group has what the first gam
 | `graphics` | Areas of the [page](hardware/graphics-engine.md): lists, shapes, transformation, textures, blending, pixel tests and copies | `guest/suite/graphics` | It reads the pixels from the graphics memory. See [Graphics](#graphics) |
 | `display` | Vertical blank, pixel formats, change of the buffer, and the frame time | To write | `colors` shows a picture, but it examines nothing |
 | `buttons` | Each button and the analog stick | To write | `colors` shows the buttons. The suite presses all buttons again and again, and the program waits for each one. `--move-stick` moves the analog stick |
-| `sound` | Output 0 with its channels and volumes, and output 1 with other sample rates | `tones` plays, but examines nothing | The program examines the time of each output and the number of samples. Emulator: write the words of the output to a file |
+| `sound` | Output 0 with its channels and volumes, and output 1 with other sample rates | `guest/suite/sound` | See [Sound](#sound). `tones` plays, but examines nothing. Emulator: write the words of the output to a file |
 | `save-data` | Save, load, list and delete with the functions of the firmware, with and without encryption | To write | It uses the modes with no dialog. Only the emulated console has invented keys |
 | `video` | A video with sound from the disc | To write, later | It needs a video of our own, and thus an encoder. An installation needs the permission of the owner |
 | `atrac` | ATRAC3plus from memory and as a stream | None | We know no free encoder that makes such a file. A file of a game or of Sony is not permitted. The animation of the firmware and a game of the user use this decoder |
@@ -275,6 +275,26 @@ On 1.50, all 42 checks passed from the disc and from the stick. With the deliber
 | Free size of a new variable pool of `1000` bytes | `0fe0` |
 
 It does not examine the partitions of the kernel, the volatile memory and a change of the size of a block.
+
+### Sound
+
+The program has 31 checks. The meaning of the functions and the errors are `documented` in [pspaudio.h](https://github.com/pspdev/pspsdk/blob/c3da4314d783ac26323e5cdaf8163ac369c2089d/src/audio/pspaudio.h) of PSPSDK. These facts have a different source:
+
+- **Rate of output 0.** It uses 44,100 samples each second, because no function of the program changes this rate. `documented` in the start function of [uOFW](https://github.com/uofw/uofw/blob/f7b0623168842f02cddbdbf9437ac0c2380c51c8/src/kd/audio/audio.c)
+- **Limits.** The number of samples in a block is a multiple of 64. A volume of `0x10000` is too large. `documented` in the same file
+
+The program measures the time from the end of one block to the end of a later one. It compares this time with the number of samples divided by the rate, and permits an error of 1/32. It does this for stereo, mono, a different block size and two channels, and for output 1 with 44,100, 48,000, 22,050 and 8,000 Hz. The value 1/32 is a `guess`, because we did not measure the error on a console.
+
+On 1.50, all 31 checks passed from the disc and from the stick. The error of each time was less than 10 microseconds. With the deliberate error, the first check failed and the last line was `FAIL`. `inferred` from three runs in the emulator. We did not run the program on a console or with a different firmware. These are the values that the program only measures:
+
+| Value | Result on 1.50 |
+|---|---|
+| Error for a channel that is in use | `80260003` |
+| Error when all channels are in use | `80260005` |
+
+The program found two errors of the emulator for output 1. See the [rate](hardware/audio.md#output-1) and the [end of the data](hardware/audio.md#end-of-the-data).
+
+It does not examine the sound itself: a person must listen, or the emulator must write the words to a file. It also does not examine the input, `sceAudioOutput2` and a rate of 48,000 Hz for output 0. 1.50 does not have the functions of `sceAudioOutput2`.
 
 ### Files on the stick
 
