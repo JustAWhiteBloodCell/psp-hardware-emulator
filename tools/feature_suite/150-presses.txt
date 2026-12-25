@@ -1,0 +1,7 @@
+# Starts the program of the suite from the stick with official 1.50. See docs/feature-suite.md#stick
+# The console has completed settings, and the stick has only this program.
+# Game, then the item "Memory Stick". The first entry is "Corrupted Data", and the second one starts.
+down 700
+cross 800
+down 960
+cross 1020

@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+"""Tests for feature_runs.py. A small script takes the place of the emulator."""
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import feature_runs as tool
+import invented_disc
+from feature_results import Kind
+
+LAST_LINE = "5555550000 steps, the CPU is at 0x880402ec\n"
+READS = "disc: the guest read the sectors 16-28, 40\n"
+EMULATOR = """#!/bin/sh
+printf '%s\\n' "$@" > {folder}/arguments
+while [ "$1" != --nand-changes ]; do shift; done
+cp "$2" {folder}/seen
+echo "changed by the run" > "$2"
+echo "1 steps, the CPU is at 0x1"
+"""
+
+
+def judge(text=LAST_LINE + READS, code=0, program=(27, 28), is_picture_new=True):
+    return tool.judge(tool.End(code, text, program, is_picture_new), "disc")
+
+
+class JudgeTest(unittest.TestCase):
+    def test_a_program_that_the_firmware_read_and_did_not_start_is_refused(self):
+        self.assertEqual(judge().kind, Kind.REFUSED)
+
+    def test_each_absent_fact_is_not_a_refusal(self):
+        for outcome in [judge(program=(27, 29)), judge(is_picture_new=False), judge(text=LAST_LINE),
+                        judge(text=LAST_LINE + "disc: the guest read no sector\n"),
+                        judge(text=LAST_LINE + READS.replace("disc", "Memory Stick")),
+                        judge(text=READS), judge(code=1)]:
+            self.assertEqual(outcome.kind, Kind.NOT_STARTED)
+            self.assertTrue(outcome.reason)
+
+    def test_a_stop_of_the_emulator_gives_its_last_line(self):
+        outcome = judge(text="warning: a\nthe CPU stopped at 0x1: a fault\n", code=1)
+        self.assertIn("the CPU stopped at 0x1: a fault", outcome.reason)
+
+
+class InputTest(unittest.TestCase):
+    def test_reads_a_button_and_a_frame_from_each_line(self):
+        text = "# a comment\n\ndown 700\ncross 800\n"
+        self.assertEqual(tool.read_presses(text), (("down", 700), ("cross", 800)))
+
+    def test_refuses_a_line_with_a_different_form(self):
+        for text in ["down", "down x", "down 1 2", "down 0", "down -1"]:
+            with self.assertRaises(tool.RunError):
+                tool.read_presses(text)
+
+    def test_the_file_for_150_is_correct(self):
+        path = Path(__file__).resolve().parent / "feature_suite/150-presses.txt"
+        self.assertEqual(len(tool.read_presses(path.read_text())), 4)
+
+    def test_finds_the_sectors_of_the_program_in_an_image(self):
+        program = b"\x7fELF" + bytes(range(1, 256)) * 9
+        image = invented_disc.make_image("a", "1.00", program)
+        self.assertEqual(tool.sectors_of(image, program, 2048), (27, 28))
+        with self.assertRaises(tool.RunError):
+            tool.sectors_of(image, b"absent", 2048)
+
+
+class RunTest(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.folder = Path(self.temporary.name)
+        for name, data in {"console/nand.bin": b"nand", "console/nand.changes": b"changes",
+                           "console/syscon": b"syscon",
+                           "psp": EMULATOR.format(folder=self.folder).encode(),
+                           "program/build/PROGRAM.ISO": invented_disc.make_image("a", "1.00", b"x"),
+                           "program/build/EBOOT.BIN": b"x",
+                           "program/build/stick/PSP/GAME/PROGRAM/EBOOT.PBP": b"x" * 9}.items():
+            path = self.folder / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+        (self.folder / "psp").chmod(0o755)
+
+    def run_way(self, way, presses=None):
+        setup = tool.Setup(self.folder / "psp", Path("boot"), Path("keys"), self.folder / "console",
+                           self.folder / "runs", {"PATH": "/usr/bin:/bin"}, presses)
+        return tool.run(setup, self.folder / "program", way)
+
+    def arguments(self):
+        return (self.folder / "arguments").read_text().split("\n")
+
+    def test_the_disc_starts_with_no_button_and_the_folder_of_the_user_stays(self):
+        outcome = self.run_way("disc")
+        self.assertEqual(outcome.kind, Kind.NOT_STARTED)
+        arguments = self.arguments()
+        self.assertIn(str(self.folder / "program/build/PROGRAM.ISO"), arguments)
+        self.assertNotIn("--press", arguments)
+        self.assertEqual((self.folder / "seen").read_bytes(), b"changes")
+        self.assertEqual((self.folder / "console/nand.changes").read_bytes(), b"changes")
+        self.assertNotIn(str(self.folder / "console/nand.changes"), arguments)
+
+    def test_the_stick_needs_the_buttons_of_the_menu(self):
+        outcome = self.run_way("stick")
+        self.assertEqual(outcome.kind, Kind.NOT_RUN)
+        self.assertIn("--presses", outcome.reason)
+        self.assertFalse((self.folder / "arguments").exists())
+        self.assertEqual(self.run_way("stick", (("down", 7),)).kind, Kind.NOT_STARTED)
+        text = " ".join(self.arguments())
+        self.assertIn("--press down 7 11", text)
+        self.assertNotIn("--disc", text)
+
+    def test_a_program_of_the_stick_that_reads_the_disc_gets_it_after_its_start(self):
+        (self.folder / "program").rename(self.folder / "files-disc")
+        for path in sorted(self.folder.glob("files-disc/build/**/PROGRAM*")):
+            path.rename(path.with_name(path.name.replace("PROGRAM", "FILES-DISC")))
+        setup = tool.Setup(self.folder / "psp", Path("boot"), Path("keys"), self.folder / "console",
+                           self.folder / "runs", {"PATH": "/usr/bin:/bin"}, (("down", 7),))
+        tool.run(setup, self.folder / "files-disc", "stick")
+        text = " ".join(self.arguments())
+        self.assertRegex(text, r"--disc \S+/FILES-DISC.ISO --remove-disc 1 157 ")
+
+    def test_a_program_that_is_not_built_or_a_way_that_is_absent_did_not_run(self):
+        self.assertEqual(self.run_way("iso").kind, Kind.NOT_RUN)
+        (self.folder / "program/build/PROGRAM.ISO").unlink()
+        outcome = self.run_way("disc")
+        self.assertEqual(outcome.kind, Kind.NOT_RUN)
+        self.assertIn("guest/test.sh", outcome.reason)
+
+    def test_a_feature_without_a_program_did_not_run(self):
+        shutil.rmtree(self.folder / "program")
+        self.assertEqual(self.run_way("disc").reason, "no program exists")
+
+    def test_only_the_files_for_a_person_stay_after_a_run(self):
+        self.run_way("disc")
+        names = {path.name for path in (self.folder / "runs/program-disc").iterdir()}
+        self.assertNotIn("stick.img", names)
+        self.assertIn("output.txt", names)
+
+    def test_an_absent_nand_is_an_error(self):
+        (self.folder / "console/nand.bin").unlink()
+        with self.assertRaises(tool.RunError):
+            self.run_way("disc")
+
+
+if __name__ == "__main__":
+    unittest.main()

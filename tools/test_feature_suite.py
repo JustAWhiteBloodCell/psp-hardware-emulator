@@ -6,6 +6,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import feature_results as results
@@ -136,6 +137,59 @@ class CommandTest(unittest.TestCase):
             self.assertEqual(tool.main(["--results", "/absent-folder"]), 1)
             with self.assertRaises(SystemExit):
                 tool.main(["--results", ".", "--ways", "usb"])
+
+
+class ConsoleTest(unittest.TestCase):
+    """The emulator does not start. `run` gives what a run would give."""
+
+    def run_tool(self, run, *options):
+        output = io.StringIO()
+        with (tempfile.TemporaryDirectory() as folder,
+              mock.patch.object(tool.feature_runs, "run", run),
+              mock.patch.object(tool, "prepare", lambda *_: mock.Mock(folder=folder)),
+              contextlib.redirect_stdout(output), contextlib.redirect_stderr(output)):
+            code = tool.main(["--console", "console", *options])
+        return code, output.getvalue()
+
+    def test_shows_the_result_of_each_run(self):
+        def run(_, guest, way):
+            if (guest.name, way) == ("threads", "disc"):
+                return {"SUITE/THREADS-DISC.TXT": GOOD.encode()}
+            return Outcome(Kind.REFUSED, "a picture")
+
+        code, text = self.run_tool(run)
+        self.assertEqual(code, 2)
+        self.assertRegex(text, r"(?m)^threads +REFUSED +PASS +REFUSED$")
+        self.assertIn("module, disc: a picture", text)
+
+    def test_one_program_is_never_a_complete_result(self):
+        started = []
+
+        def run(_, guest, way):
+            started.append((guest.name, way))
+            return {"SUITE/THREADS-DISC.TXT": GOOD.encode()}
+
+        code, text = self.run_tool(run, "--only", "threads", "--ways", "disc")
+        self.assertEqual(started, [("threads", "disc")])
+        self.assertEqual(code, 2)
+        self.assertRegex(text, r"(?m)^threads +PASS$")
+        self.assertNotIn("module", text)
+
+    def test_a_file_from_a_different_way_is_no_result(self):
+        def run(*_):
+            return {"SUITE/THREADS-STICK.TXT": GOOD.encode()}
+
+        code, text = self.run_tool(run, "--only", "threads", "--ways", "disc")
+        self.assertEqual(code, 1)
+        self.assertRegex(text, r"(?m)^threads +NO RESULT$")
+
+    def test_an_error_of_a_run_is_an_error_of_the_suite(self):
+        def run(*_):
+            raise tool.feature_runs.RunError("nand.bin is absent")
+
+        code, text = self.run_tool(run)
+        self.assertEqual(code, 1)
+        self.assertIn("nand.bin is absent", text)
 
 
 if __name__ == "__main__":

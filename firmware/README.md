@@ -10,7 +10,7 @@ Git ignores all files in this folder, but not this one. You do not need them for
 | `vfpu/*.bin` | Files of the [VFPU recorder](../tools/vfpu_record/README.md) | Optional. See [Recording of the VFPU](../docs/testing.md#recording-of-the-vfpu) |
 | `consoles/NAME/` | All files of one console. See [Files of a console](../docs/playing.md#files-of-a-console) | Optional |
 | `nand/*.bin` | A NAND dump with spare data. For a PSP-1000 this is 34,603,008 bytes | Optional |
-| `suite/` | Files of the [firmware suite](../docs/testing.md#tier-3-firmware-suite). The suite keeps them only after a failure or an update | You can remove them |
+| `suite/` | Files of the [firmware suite](../docs/testing.md#tier-3-firmware-suite), which keeps them only after a failure or an update. Also the output of each run of the [feature suite](../docs/feature-suite.md), in `features-*` | You can remove them |
 | `states/*.state` | [Saved states](../docs/formats/saved-state.md) of the machine. The emulator writes these files | Optional |
 | `nand/*.changes` | The changes that a program made to the NAND. The emulator writes this file | Optional |
 | `sticks/*.img` | [Memory Stick images](../docs/formats/stick-image.md) | Optional |

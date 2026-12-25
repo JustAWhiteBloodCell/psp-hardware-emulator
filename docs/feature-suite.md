@@ -2,35 +2,41 @@
 
 The feature suite tells a person which features operate on a firmware image. The person can be the developer of a custom firmware (CFW) who wants to know if games will load.
 
-**This page is a design.** Only the options [`--results` and `--stick`](#file-on-the-stick) and the programs `module` and `threads` exist now. The label `guess` shows which parts need a trial first.
+**A part of this page is a design.** The [command](#command) and the programs `module` and `threads` exist now. The other programs do not. The label `guess` shows which parts need a trial first.
 
 The suite has small programs of our own. Each program examines one feature and writes its result. The same programs run in the emulator and on a console.
 
 ## Command
 
 ```bash
+guest/test.sh
 python3 -I tools/feature_suite.py --console firmware/consoles/my-psp
 ```
 
-The folder is a [console folder](playing.md#files-of-a-console) with any firmware. The suite copies the files that it needs, and does not change the folder. Each program gets a new Memory Stick image, so the stick of the user is not in use.
+The first command builds the programs. It needs the PSP toolchain.
+
+The folder is a [console folder](playing.md#files-of-a-console) with any firmware. The suite copies the files that it needs, and does not change the folder. Close a program that uses the same folder first. Each program gets a new Memory Stick image, so the stick of the user is not in use.
 
 The result is a table with one line for each program, and one column for each way to start it:
 
 ```
-firmware: devkit version 01050001, NAND image SHA-256 8d0c...
+firmware: devkit version 01050001
 
 feature        stick        disc         iso
-module         PASS         PASS         NOT RUN
+module         REFUSED      PASS         NOT RUN
 threads        PASS         FAIL         NOT RUN
 files-stick    PASS         NO RESULT    NOT RUN
 sound          REFUSED      REFUSED      NOT RUN
 video          NOT RUN      NOT RUN      NOT RUN
 
+module, stick: load 80020148
 threads, disc: sema-timeout expected 800201a8 got 00000000
 files-stick, disc: the last line is "ok rename"
 video: no program exists
 iso: this needs a custom firmware and --presses
 ```
+
+The table does not show the hash of the NAND image, because the image can have data that identifies a console.
 
 | Result | Meaning |
 |---|---|
@@ -123,19 +129,21 @@ The suite must not know the menu of a firmware. The positions, the buttons and t
 A console with completed settings starts a disc by itself, without a button. We saw this on 1.50 with our own program, and on 2.50 with a game. `inferred` from the runs
 
 1. The suite puts the disc into the drive before the start.
-2. It runs a fixed number of frames. On 1.50, `colors` showed its picture before frame 900.
+2. It runs 1300 frames. On 1.50, `colors` showed its picture before frame 900.
 3. It reads the result from the stick.
 
-If the console has no settings, the firmware first asks its questions, and the disc does not start by itself. Thus the user must do the [first start](playing.md) with a window. The suite does not press buttons that it does not know. For a plain image of 1.50, it uses the known buttons of the [firmware suite](testing.md#cases).
+If the console has no settings, the firmware first asks its questions, and the disc does not start by itself. Thus the user must do the [first start](playing.md) with a window. The suite does not press buttons that it does not know.
 
 ### Stick
 
 No way that we know is correct for each firmware:
 
 - A disc program that starts the program of the stick does not operate. We tried it on 1.50, and the menu showed "The game could not be started. (80020146)". See [Trials](#trials).
-- On 1.50, the suite knows the buttons of the menu, as the [firmware suite](testing.md#cases) does. It uses a stick with only one program.
+- On 1.50, a stick with only one program always has the same place in the menu.
 
-For each other firmware, the way is a list of buttons from the user: `--presses FILE`, with one button and one frame in each line. The developer of a CFW knows its menu, and the suite does not. Without this file, the column `stick` shows `NOT RUN`, and the column `disc` still has its results.
+Thus the way is a list of buttons: `--presses FILE`, with one button and one frame in each line. The run ends 1000 frames after the last button. For 1.50, use [`tools/feature_suite/150-presses.txt`](../tools/feature_suite/150-presses.txt).
+
+For each other firmware, the user makes this file. The developer of a CFW knows its menu, and the suite does not. Without this file, the column `stick` shows `NOT RUN`, and the column `disc` still has its results.
 
 ### ISO on the stick
 
@@ -315,5 +323,5 @@ The first complete way has three programs on 1.50, as `EBOOT.PBP` and as ISO: `m
 1. `invented_disc.py` accepts a program and more files. This is complete.
 2. The common code writes the result file and the cells. This is complete.
 3. The table and the option `--results`, with tests that use invented result files. A developer without our emulator can use this part. This is complete.
-4. `tools/feature_suite.py` starts the programs in the emulator.
-5. The three programs, one in each change. `threads` is complete.
+4. `tools/feature_suite.py` starts the programs in the emulator. This is complete.
+5. The three programs, one in each change. `module` and `threads` are complete.
