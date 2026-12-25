@@ -5,7 +5,7 @@
 This page tells which kinds of start of a custom firmware (CFW) need the exact bytes of the [boot ROM](boot-rom.md). It is about the PSP-1000 with firmware 6.61. We did not test it on a console.
 
 - PRO on 6.61 needs the real boot ROM, because the official IPL needs it.
-- The new cIPL of ARK-4 replaces this step. Our own boot ROM starts it, but it stops soon, because our CPU loses its registers in a reset. See [Trial of the new cIPL](#trial-of-the-new-cipl).
+- The new cIPL of ARK-4 replaces this step. Our own boot ROM starts it, and it starts the official IPL of 6.61. The IPL does not get to the kernel yet. See [Trial of the new cIPL](#trial-of-the-new-cipl).
 
 [Dump of the boot ROM](boot-rom-dump.md) compares the methods to get the real bytes. [Targets](../targets.md#custom-firmware) has the plan for CFW.
 
@@ -20,7 +20,7 @@ The IPL has 31 blocks of 4 KiB. The load address is `0x040EC000`. The first part
 3. It reads the version word at `0xBFC00FFC`. If bit 31 is 0, it writes a jump to `0xBFD00000` and does a CPU reset with `0x1C10004C`. This removes the boot ROM.
 4. It decompresses the second part to `0x04000000` and jumps to it. If the decompression gives an error, it stays in a loop at `0x040EC17C`.
 
-These are the only two reads of the boot ROM that we found in the first part. The two are before the reset. The first part does not use KIRK. We did not examine the second part.
+These are the only two reads of the boot ROM that we found in the first part. The two are before the reset. The first part does not use KIRK. We did not examine the complete second part.
 
 uOFW describes almost the same steps for the IPL of 2.60, but its hash uses only 640 bytes. `documented` [1]
 
@@ -68,11 +68,13 @@ Step 5 shows that `$sp` keeps its value in this reset. If it did not, the new cI
 
 ## Trial of the new cIPL
 
-We put the unchanged blocks into a NAND image that has only an IPL, and started it with our own boot ROM. The emulator had no changes.
+We put the unchanged blocks into a NAND image that has only an IPL, and started it with our own boot ROM. We did not change the emulator for ARK-4. Each new behavior is a behavior of the hardware, with its own evidence.
 
-- Our boot ROM accepted all 45 blocks. The last block started the reset in the emulator, and the code of ARK-4 then ran.
-- After 2,003,318 steps, the CPU stopped at `0x040E0298`, with a write to `0xFFFFFFFC`. This is the first write to the stack. `$sp` was 0, because our reset sets all [CPU registers](cpu.md#registers) to 0.
-- The code did not get to the official IPL. We do not know if there are more stops.
+- Our boot ROM accepted all 45 blocks. The last block started the reset in the emulator, and the code of ARK-4 then ran. It writes to the stack immediately, so it needs `$sp` from before the reset. The [reset](cpu.md#reset) keeps the CPU registers.
+- The code then started the official IPL. The second part of the IPL was decrypted and decompressed correctly, and ran at `0x04000000`. Thus this way does not need the bytes of the real boot ROM until this point.
+- The second part reads the version of the power chip with [syscon command `0x40`](syscon.md#commands).
+- After 37,590,267 steps, the CPU stopped at `0x040051A4`. The IPL starts KIRK command 15, and reads the start register `0x1DE0000C` until bit 0 is 0. Our KIRK does not support a read of this register.
+- The image has no files, so the start cannot get to the kernel.
 
 ## In the emulator
 
@@ -86,9 +88,9 @@ We put the unchanged blocks into a NAND image that has only an IPL, and started 
 
 - **Why does 6.61 have a constant for some results?** Possibly there are two versions of the boot ROM, and the constant makes their results equal. This is a `guess`. Start the IPL with the dump of a PSP-1001 and look at this step.
 - **Does the 6.61 IPL start with a real boot ROM?** Start the IPL with a dump. If the first part does not go to its loop, the dump has the correct bytes.
-- **Can the new cIPL start 6.61 with our boot ROM?** Keep the CPU registers in a reset through `0x1C10004C`, and do the [trial](#trial-of-the-new-cipl) again.
-- **Which registers does the reset keep?** We have evidence only for `$sp`. Write known values to `$1` to `$31`, HI, LO and COP0 on a console, do the reset, and compare.
-- **Does the second part read the boot ROM or a copy of it?** Examine it after the first question has an answer.
+- **Can the new cIPL start 6.61 with our boot ROM?** Make an image that also has the files of 6.61, and do the [trial](#trial-of-the-new-cipl) again.
+- **Which registers does the reset keep?** We have evidence only for `$sp` and the scratchpad. Write known values to `$1` to `$31`, HI, LO and COP0 on a console, do the reset, and compare.
+- **Does the second part read the boot ROM or a copy of it?** Record its reads in the trial.
 - **What does the IPL do at a return from sleep?** Record the reads of the boot ROM in the emulator at this start.
 
 ## Sources
