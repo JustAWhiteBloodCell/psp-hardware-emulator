@@ -19,9 +19,11 @@ const RATE_CONVERSION: u32 = 0x40;
 const CONVERTED_RATE: u32 = 0x44;
 const VOLUME: u32 = 0x50;
 const OUTPUT_QUEUE: u32 = 0x60;
+const CONVERTED_QUEUE: u32 = 0x70;
 
 const ALL_CHANNELS: u32 = 7;
 const OUTPUTS_HAVE_SPACE: u32 = 0x30;
+const OUTPUT_0_HAS_SPACE: u32 = 0x10;
 const OUTPUT_1_HAS_SPACE: u32 = 0x20;
 const QUEUE_SIZE: u32 = 24;
 
@@ -284,17 +286,110 @@ fn a_start_without_a_sample_rate_is_a_fault() {
     assert_eq!(audio.write(RUN, 1), Err(fault));
 }
 
+/// The steps of the driver for output 1, with a full queue.
+fn start_converted(audio: &mut Bench, conversion: u32, code: Option<u32>) {
+    audio.write(0x38, 0x80).unwrap();
+    audio.write(RATE_CONVERSION, conversion).unwrap();
+    if let Some(code) = code {
+        audio.write(CONVERTED_RATE, code).unwrap();
+    }
+    audio.write(QUEUE_RESET, 2).unwrap();
+    for _ in 0..QUEUE_SIZE {
+        assert_eq!(audio.read(QUEUE_STATE), Ok(OUTPUTS_HAVE_SPACE));
+        audio.write(CONVERTED_QUEUE, 0).unwrap();
+    }
+    assert_eq!(audio.read(QUEUE_STATE), Ok(OUTPUT_0_HAS_SPACE));
+    audio.write(RUN, 2).unwrap();
+    audio.write(DMA_REQUEST, ALL_CHANNELS).unwrap();
+}
+
+/// The CPU has 222,000,000 cycles in one second.
 #[test]
-fn the_other_channels_are_faults() {
+fn output_1_uses_words_at_its_own_rate() {
+    for (conversion, code, cycles) in [
+        (4, Some(1), 27_750),
+        (4, Some(0x10), 10_069),
+        (4, Some(0x100), 4_625),
+        (5, None, 5_035),
+    ] {
+        let mut audio = Bench::new();
+        start_converted(&mut audio, conversion, code);
+        assert_eq!(audio.read(ACTIVE), Ok(2));
+        assert_eq!(audio.0.dma_requests(), 0);
+        assert_eq!(audio.0.cycles_to_event(), Some(cycles));
+        audio.0.advance(cycles as u32 - 1);
+        assert_eq!(audio.0.dma_requests(), 0, "{code:?}");
+        audio.0.advance(1);
+        assert_eq!(audio.0.dma_requests(), 1 << 6, "{code:?}");
+    }
+}
+
+#[test]
+fn output_1_without_data_gives_its_own_interrupt() {
+    let mut audio = Bench::new();
+    start_converted(&mut audio, 4, Some(1));
+    audio.write(INTERRUPT_ENABLE, 2).unwrap();
+    audio.0.advance(QUEUE_SIZE * 27_750);
+    assert_eq!(audio.read(INTERRUPT_STATE), Ok(0));
+    audio.0.advance(27_750);
+    assert_eq!(audio.read(INTERRUPT_STATE), Ok(2));
+    assert_eq!(audio.0.interrupts(), 1 << 10);
+    audio.write(INTERRUPT_CLEAR, 2).unwrap();
+    assert_eq!(audio.0.interrupts(), 0);
+}
+
+#[test]
+fn the_two_outputs_run_at_the_same_time() {
+    let mut audio = Bench::new();
+    start_converted(&mut audio, 4, Some(1));
+    audio.write(QUEUE_RESET, 1).unwrap();
+    for _ in 0..QUEUE_SIZE {
+        audio.write(OUTPUT_QUEUE, 0).unwrap();
+    }
+    audio.write(RUN, 3).unwrap();
+    assert_eq!(audio.0.cycles_to_event(), Some(5035));
+    audio.0.advance(5035);
+    assert_eq!(audio.0.dma_requests(), 1 << 5);
+    audio.0.advance(27_750 - 5035);
+    assert_eq!(audio.0.dma_requests(), 1 << 5 | 1 << 6);
+    audio.write(RUN, 1).unwrap();
+    assert_eq!(audio.0.dma_requests(), 1 << 5);
+}
+
+#[test]
+fn a_full_queue_of_output_1_accepts_no_word() {
+    let mut audio = Bench::new();
+    start_converted(&mut audio, 5, None);
+    let fault = unsupported("a sample in a full queue at offset", CONVERTED_QUEUE);
+    assert_eq!(audio.write(CONVERTED_QUEUE, 0), Err(fault));
+}
+
+/// The setting 1 has no rate for output 1, and the setting 4 needs a code.
+#[test]
+fn output_1_needs_a_rate() {
+    for conversion in [1, 4] {
+        let mut audio = Bench::new();
+        audio.write(0x38, 0x80).unwrap();
+        audio.write(RATE_CONVERSION, conversion).unwrap();
+        let fault = unsupported("a start of output 1 with the rate conversion", conversion);
+        assert_eq!(audio.write(RUN, 2), Err(fault));
+        assert_eq!(audio.read(ACTIVE), Ok(0));
+    }
+    let mut audio = Bench::new();
+    start_converted(&mut audio, 5, None);
+    let fault = unsupported("a rate conversion while output 1 is on", 1);
+    assert_eq!(audio.write(RATE_CONVERSION, 1), Err(fault));
+}
+
+#[test]
+fn the_input_is_a_fault() {
     let mut audio = Bench::new();
     audio.write(0x38, 0x80).unwrap();
-    for channels in 2..=ALL_CHANNELS {
+    for channels in 4..=ALL_CHANNELS {
         let fault = unsupported("the start of the channels", channels);
         assert_eq!(audio.write(RUN, channels), Err(fault));
         assert_eq!(audio.read(ACTIVE), Ok(0));
     }
-    let fault = unsupported("a sample in the queue at offset", 0x70);
-    assert_eq!(audio.write(0x70, 0), Err(fault));
 }
 
 #[test]

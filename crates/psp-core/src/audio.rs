@@ -1,10 +1,12 @@
-//! The audio output and input. See docs/hardware/audio.md.
+//! The audio outputs. See docs/hardware/audio.md.
 
+mod output;
+
+use self::output::Output;
 use crate::{
     device::Device,
     fault::Fault,
     memory::Memory,
-    rate::Rate,
     saved_state::{SectionId, StateError, StateFile},
 };
 
@@ -36,15 +38,21 @@ const UNKNOWN_14_VALUE: u32 = 0x1208;
 const RATE_44100: u32 = 0x80;
 const RATE_48000: u32 = 0x100;
 
-/// The request line of output 0 at the DMA controller.
-const OUTPUT_REQUEST: u32 = 1 << 5;
+/// See docs/hardware/audio.md#codes-of-the-converted-rate
+const CONVERTED_RATES: [u32; 9] = [
+    8_000, 11_025, 12_000, 16_000, 22_050, 24_000, 32_000, 44_100, 48_000,
+];
+const NO_RATE: u32 = 1;
+const CONVERTED: u32 = 4;
+const RATE_OF_OUTPUT_0: u32 = 5;
+
+/// Output 0 has this line at the DMA controller, and output 1 has the next one.
+const FIRST_REQUEST: usize = 5;
+/// The bit of output 0 in the queue state. Output 1 has the next one.
+const FIRST_SPACE: usize = 4;
 const LINE: u64 = 1 << 10;
-/// The only channel that can start.
-const OUTPUT: u32 = 1 << 0;
-const OUTPUT_HAS_SPACE: u32 = 1 << 4;
-const CONVERTED_OUTPUT_HAS_SPACE: u32 = 1 << 5;
-/// The driver writes this number of words before the start.
-const QUEUE_SIZE: u32 = 24;
+/// The channels that can start. Bit N is output N.
+const OUTPUTS: u32 = 3;
 
 /// More than the words of 10 frames. The machine loses the subsequent words.
 pub const LARGEST_SOUND: usize = 8192;
@@ -57,11 +65,10 @@ pub struct Sound {
     pub words: Vec<u32>,
 }
 
-/// Output 0 uses its words at the correct time.
+/// Each output uses its words at the correct time.
 pub struct Audio {
     registers: [u32; REGISTERS],
-    queued_words: u32,
-    rate: Rate,
+    outputs: [Output; 2],
     interrupt_state: u32,
     /// The words for the host. The hardware does not have this list.
     sound: Vec<u32>,
@@ -71,8 +78,7 @@ impl Default for Audio {
     fn default() -> Self {
         Self {
             registers: [0; REGISTERS],
-            queued_words: 0,
-            rate: Rate::default(),
+            outputs: Default::default(),
             interrupt_state: 0,
             sound: Vec::new(),
         }
@@ -82,90 +88,116 @@ impl Default for Audio {
 impl Audio {
     /// The words since the last call.
     pub fn take_sound(&mut self) -> Sound {
-        let rate = if self.register(RATE_1) == RATE_48000 {
-            48_000
-        } else {
-            44_100
-        };
         Sound {
-            rate,
+            rate: self.output_0_rate(),
             words: std::mem::take(&mut self.sound),
         }
     }
 
     /// The devices that request data from the DMA controller. Bit N is request line N.
     pub fn dma_requests(&self) -> u32 {
-        let is_on = self.register(RUN) & self.register(DMA_REQUEST) & OUTPUT != 0;
-        if is_on && self.has_space() {
-            OUTPUT_REQUEST
-        } else {
-            0
-        }
+        let ready = self.queues_with_space() & self.register(RUN) & self.register(DMA_REQUEST);
+        ready << FIRST_REQUEST
     }
 
     fn register(&self, offset: u32) -> u32 {
         self.registers[offset as usize / 4]
     }
 
-    fn has_space(&self) -> bool {
-        self.queued_words < QUEUE_SIZE
+    fn is_on(&self, output: usize) -> bool {
+        self.register(RUN) >> output & 1 != 0
     }
 
-    fn queue_state(&self) -> u32 {
-        if self.has_space() {
-            OUTPUT_HAS_SPACE | CONVERTED_OUTPUT_HAS_SPACE
+    /// Bit N is output N.
+    fn queues_with_space(&self) -> u32 {
+        let [first, second] = &self.outputs;
+        u32::from(second.has_space()) << 1 | u32::from(first.has_space())
+    }
+
+    /// See docs/hardware/audio.md#registers
+    fn output_0_rate(&self) -> u32 {
+        if self.register(RATE_1) == RATE_48000 {
+            48_000
         } else {
-            CONVERTED_OUTPUT_HAS_SPACE
+            44_100
         }
     }
 
-    fn add_word(&mut self, word: u32) -> Result<(), Fault> {
-        if !self.has_space() {
-            return Err(unsupported(
-                "a sample in a full queue at offset",
-                OUTPUT_QUEUE,
-            ));
+    /// Nothing if the registers select no rate for output 1. See docs/hardware/audio.md#output-1
+    fn output_1_rate(&self) -> Option<u32> {
+        match self.register(RATE_CONVERSION) {
+            CONVERTED => {
+                let bit = self.register(CONVERTED_RATE).trailing_zeros();
+                CONVERTED_RATES.get(bit as usize).copied()
+            }
+            RATE_OF_OUTPUT_0 => Some(self.output_0_rate()),
+            _ => None,
         }
-        self.queued_words += 1;
-        if self.sound.len() < LARGEST_SOUND {
+    }
+
+    fn add_word(&mut self, output: usize, word: u32) -> Result<(), Fault> {
+        let queue = &mut self.outputs[output];
+        if !queue.has_space() {
+            let offset = [OUTPUT_QUEUE, CONVERTED_QUEUE][output];
+            return Err(unsupported("a sample in a full queue at offset", offset));
+        }
+        queue.add_word();
+        if output == 0 && self.sound.len() < LARGEST_SOUND {
             self.sound.push(word);
         }
         Ok(())
     }
 
-    /// Does the work of a write that is more than a new value in the register.
-    fn apply(&mut self, offset: u32, value: u32) -> Result<(), Fault> {
+    /// Refuses a value that is correct alone, but not with the other registers.
+    fn check(&self, offset: u32, value: u32) -> Result<(), Fault> {
         match offset {
-            RUN => self.run(value)?,
-            QUEUE_RESET if value & OUTPUT != 0 => self.queued_words = 0,
-            INTERRUPT_CLEAR => self.interrupt_state &= !value,
-            RATE_1 => self.rate = words_per_second(value),
-            _ => {}
+            RUN => self.check_start(value),
+            RATE_CONVERSION if value == NO_RATE && self.is_on(1) => {
+                Err(unsupported("a rate conversion while output 1 is on", value))
+            }
+            _ => Ok(()),
         }
-        Ok(())
     }
 
-    fn run(&mut self, channels: u32) -> Result<(), Fault> {
-        if channels & !OUTPUT != 0 {
+    fn check_start(&self, channels: u32) -> Result<(), Fault> {
+        if channels & !OUTPUTS != 0 {
             return Err(unsupported("the start of the channels", channels));
         }
-        if channels & !self.register(RUN) == 0 {
-            return Ok(());
-        }
-        if self.register(RATE_1) == 0 {
+        let started = channels & !self.register(RUN);
+        if started != 0 && self.register(RATE_1) == 0 {
             return Err(unsupported("a start with the sample rate", 0));
+        }
+        if started & 2 != 0 && self.output_1_rate().is_none() {
+            let conversion = self.register(RATE_CONVERSION);
+            let what = "a start of output 1 with the rate conversion";
+            return Err(unsupported(what, conversion));
         }
         Ok(())
     }
-}
 
-/// See docs/hardware/audio.md#registers
-fn words_per_second(rate: u32) -> Rate {
-    // A part of the timer clock of 48 MHz.
-    if rate == RATE_48000 {
-        Rate::new(1, 1000)
-    } else {
-        Rate::new(147, 160_000)
+    /// Does the work of a write that is more than a new value in the register.
+    fn apply(&mut self, offset: u32, value: u32) {
+        match offset {
+            QUEUE_RESET => {
+                for (index, output) in self.outputs.iter_mut().enumerate() {
+                    if value >> index & 1 != 0 {
+                        output.clear();
+                    }
+                }
+            }
+            INTERRUPT_CLEAR => self.interrupt_state &= !value,
+            RATE_1 | RATE_CONVERSION | CONVERTED_RATE => self.set_rates(),
+            _ => {}
+        }
+    }
+
+    fn set_rates(&mut self) {
+        let rates = [Some(self.output_0_rate()), self.output_1_rate()];
+        for (output, rate) in self.outputs.iter_mut().zip(rates) {
+            if let Some(rate) = rate {
+                output.set_rate(rate);
+            }
+        }
     }
 }
 
@@ -174,7 +206,7 @@ impl Device for Audio {
         match offset {
             ACTIVE => Ok(self.register(RUN)),
             INTERRUPT_STATE => Ok(self.interrupt_state),
-            QUEUE_STATE => Ok(self.queue_state()),
+            QUEUE_STATE => Ok(self.queues_with_space() << FIRST_SPACE),
             INTERRUPT_CLEAR | QUEUE_RESET => Err(unknown_register(offset)),
             _ => {
                 accepts(offset, 0)?;
@@ -185,17 +217,16 @@ impl Device for Audio {
 
     fn write(&mut self, offset: u32, value: u32, _: &mut Memory) -> Result<(), Fault> {
         match offset {
-            OUTPUT_QUEUE => return self.add_word(value),
-            CONVERTED_QUEUE => {
-                return Err(unsupported("a sample in the queue at offset", offset));
-            }
+            OUTPUT_QUEUE => return self.add_word(0, value),
+            CONVERTED_QUEUE => return self.add_word(1, value),
             _ => {}
         }
         if !accepts(offset, value)? {
             return Err(unsupported("the value of a register", value));
         }
-        self.apply(offset, value)?;
+        self.check(offset, value)?;
         self.registers[offset as usize / 4] = value;
+        self.apply(offset, value);
         Ok(())
     }
 
@@ -207,50 +238,38 @@ impl Device for Audio {
         }
     }
 
-    /// The output needs a word that is not there, or its full queue can request data again.
     fn cycles_to_event(&self) -> Option<u64> {
-        if self.register(RUN) & OUTPUT == 0 {
-            return None;
-        }
-        let requests_data = self.register(DMA_REQUEST) & OUTPUT != 0;
-        let words = if requests_data && !self.has_space() {
-            1
-        } else {
-            self.queued_words + 1
-        };
-        self.rate.cpu_cycles_until(words.into())
+        let outputs = self.outputs.iter().enumerate();
+        let running = outputs.filter(|(index, _)| self.is_on(*index));
+        running
+            .filter_map(|(index, output)| {
+                output.cycles_to_event(self.register(DMA_REQUEST) >> index & 1 != 0)
+            })
+            .min()
     }
 
     fn advance(&mut self, cycles: u32) {
-        if self.register(RUN) & OUTPUT == 0 {
-            return;
-        }
-        let words = self.rate.cycles(cycles);
-        if words > u64::from(self.queued_words) {
-            self.queued_words = 0;
-            self.interrupt_state |= OUTPUT;
-        } else {
-            self.queued_words -= words as u32;
+        for index in 0..self.outputs.len() {
+            if self.is_on(index) && self.outputs[index].advance(cycles) != 0 {
+                self.interrupt_state |= 1 << index;
+            }
         }
     }
 
     fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
         let id = SectionId {
             name: DEVICE,
-            version: 2,
+            version: 3,
         };
         let Self {
             registers,
-            queued_words,
-            rate,
+            outputs,
             interrupt_state,
             sound: _,
         } = self;
         file.section(id, |section| {
             section.value(registers)?;
-            section.value(queued_words)?;
-            section.check(*queued_words <= QUEUE_SIZE, "the words in the queue")?;
-            section.value(rate)?;
+            section.value(outputs)?;
             section.value(interrupt_state)
         })
     }
@@ -266,7 +285,7 @@ fn accepts(offset: u32, value: u32) -> Result<bool, Fault> {
         UNKNOWN_14 => Ok(value == UNKNOWN_14_VALUE),
         UNKNOWN_18 => Ok(value == 0),
         RATE_1 | RATE_2 => Ok(matches!(value, RATE_44100 | RATE_48000)),
-        RATE_CONVERSION => Ok(matches!(value, 1 | 4 | 5)),
+        RATE_CONVERSION => Ok(matches!(value, NO_RATE | CONVERTED | RATE_OF_OUTPUT_0)),
         CONVERTED_RATE => Ok(value.is_power_of_two() && value <= RATE_48000),
         VOLUME => Ok(value <= 0x8000),
         _ => Err(unknown_register(offset)),

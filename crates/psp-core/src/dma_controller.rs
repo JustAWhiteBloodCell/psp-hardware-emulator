@@ -92,7 +92,7 @@ impl Channel {
         check_control(self.descriptor.control, route)?;
         let descriptor = &mut self.descriptor;
         let transfer = match route {
-            Route::ToAudioOutput | Route::ToMemoryStick => {
+            Route::ToAudioOutput | Route::ToConvertedAudioOutput | Route::ToMemoryStick => {
                 let value = memory.read(physical(descriptor.source))?;
                 descriptor.source = descriptor.source.wrapping_add(WORD);
                 Transfer::ToDevice {

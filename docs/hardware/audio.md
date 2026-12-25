@@ -101,15 +101,15 @@ This output can play a sound with a different sample rate. The driver of 2.50 pl
 
 ## Emulation
 
-The module is `crates/psp-core/src/audio.rs`. Output 0 uses its samples at the correct time, and the program `psp` can [play them](#sound-for-the-host).
+The module is `crates/psp-core/src/audio.rs`. The two outputs use their samples at the correct time, and the program `psp` can [play them](#sound-for-the-host).
 
-- Output 0 removes 44,100 or 48,000 words from its queue each second.
+- Output 0 removes 44,100 or 48,000 words from its queue each second. Output 1 has the rate of its code with the setting 4, and the rate of output 0 with the setting 5. A start of output 1 with no rate is a fault. This is `inferred`: the driver writes 4 or 5 when a program reserves output 1.
 - The rate of output 0 comes from `0x1E000038`. We do not know which output uses `0x1E00003C`, so this is a `guess`. A start with no rate is a fault.
-- The queue of output 0 holds 24 words. This is the minimum that the driver needs, and the real size is unknown. A word for a full queue is a fault.
-- If output 0 needs a word and its queue is empty, bit 0 of Interrupt state becomes 1. The output continues.
-- Output 0 requests data from the [DMA controller](dma-controller.md) while it is on, its bit in DMA request is 1 and its queue has space.
+- The queue of each output holds 24 words. This is the minimum that the driver needs, and the real size is unknown. A word for a full queue is a fault.
+- If an output needs a word and its queue is empty, its bit of Interrupt state becomes 1. The output continues.
+- An output requests data from the [DMA controller](dma-controller.md) while it is on, its bit in DMA request is 1 and its queue has space. Each output has its own request line.
 - After a stop, the channel is off immediately.
-- The start of output 1 or of the input is a fault. A write to the queue of output 1 is also a fault.
+- The start of the input is a fault.
 - A change of the volume or of the converted rate ends immediately. The real time is unknown.
 - Volume accepts 0 to `0x8000`, because the driver gives no other value. A code of the converted rate that is not in the table is a fault.
 - A value that is not on this page is a fault.

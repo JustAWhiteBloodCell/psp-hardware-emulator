@@ -190,6 +190,23 @@ fn a_channel_can_hide_its_interrupt() {
     assert_eq!(dma.0.interrupts(), 0);
 }
 
+/// The value of audio.prx 2.50 for output 1.
+#[test]
+fn a_channel_sends_words_to_output_1() {
+    const CONVERTED_QUEUE: u32 = 0x1E00_0070;
+    let mut dma = Bench::new();
+    let start = START ^ (5 ^ 6) << 6;
+    for (index, value) in (0..).zip([RAM, CONVERTED_QUEUE, 0, CONTROL_VALUE | 1, start]) {
+        dma.write(register(0, 4 * index), value).unwrap();
+    }
+    assert_eq!(dma.0.next(AUDIO_OUTPUT, &dma.1), Ok(None));
+    let transfer = Transfer::ToDevice {
+        destination: CONVERTED_QUEUE,
+        value: 0,
+    };
+    assert_eq!(dma.0.next(1 << 6, &dma.1), Ok(Some(transfer)));
+}
+
 /// See docs/hardware/dma-controller.md#stop
 #[test]
 fn a_halt_stops_the_channel_until_the_bit_is_0() {

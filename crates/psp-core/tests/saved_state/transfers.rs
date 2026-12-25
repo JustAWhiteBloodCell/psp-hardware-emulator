@@ -60,6 +60,20 @@ fn the_audio_continues_in_the_same_word() {
 }
 
 #[test]
+fn output_1_continues_in_the_same_word() {
+    let mut audio = Audio::default();
+    let settings = [(0x08, 2), (0x38, 0x80), (0x40, 4), (0x44, 1), (0x50, 0x400)];
+    write(&mut audio, &settings);
+    write(&mut audio, &[(0x70, 0); 24]);
+    write(&mut audio, &[(0x04, 2)]);
+    audio.advance(30_000);
+    let loaded = load(Audio::default(), &save(&mut audio)).unwrap();
+    assert_eq!(loaded.dma_requests(), 1 << 6);
+    assert_eq!(loaded.cycles_to_event(), audio.cycles_to_event());
+    check(0x54, Audio::default, audio);
+}
+
+#[test]
 fn the_interrupt_of_the_audio_stays_active() {
     let mut audio = Audio::default();
     write(

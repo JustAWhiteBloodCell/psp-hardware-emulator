@@ -39,7 +39,7 @@ The controller has 8 channels. Channel N starts at `0x1C900100` + `0x20` × N. I
 
 `dmacman.prx` 1.50 selects the channel for a driver. Channels 0 to 7 are on this controller, and channels 8 to 15 are on the second one. The driver gives a mask of the channels that it permits, and the manager takes the first free one. `mscm.prx` 1.50 permits all 16 channels. Thus it gets a channel of this controller while one is free. `inferred` from the two drivers
 
-The device numbers of `audio.prx` 1.50 are 5 for output 0, 6 for output 1 and 7 for the input. The numbers 6 and 7 come from a calculation in its code, and we did not see them in a run. `inferred`
+The device numbers of `audio.prx` 1.50 are 5 for output 0, 6 for output 1 and 7 for the input. The numbers 6 and 7 come from a calculation in its code. `inferred` We did not see 7 in a run.
 
 ## Behavior
 
@@ -62,7 +62,7 @@ To stop a channel, the driver sets bit 18 of its configuration and waits until b
 
 The module is `crates/psp-core/src/dma_controller.rs`.
 
-- Three routes exist: from memory to audio output 0, from memory to the Memory Stick, and from the Memory Stick to memory. All other devices and directions are faults.
+- Four routes exist: from memory to audio output 0, from memory to audio output 1, from memory to the Memory Stick, and from the Memory Stick to memory. All other devices and directions are faults.
 - The control value must agree with the direction. Only the address of the memory increases.
 - The mark of a user program in an address of the memory has no effect. See [dma.md](dma.md#addresses).
 - The controller sends one word in each step while a device requests it. See [design.md](../design.md#events). The time on a console is unknown.
