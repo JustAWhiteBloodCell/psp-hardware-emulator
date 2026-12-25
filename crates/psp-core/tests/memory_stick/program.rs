@@ -338,6 +338,38 @@ fn a_program_without_a_stick_stops_at_its_first_packet() {
     }
 }
 
+/// A program must not wait without an end for a stick that is not there.
+#[test]
+fn a_program_stops_if_the_user_removes_the_stick() {
+    let mut controller = with_running_program();
+    controller.remove();
+    assert_eq!(controller.dma_requests(), 1 << 1);
+    for _ in 0..2 {
+        assert_eq!(write_port_b(&mut controller, 0), Ok(()));
+    }
+    assert_eq!(read(&mut controller, RESULT), Some(Ok(PACKET_ERROR)));
+    assert_eq!(controller.interrupts(), LINE);
+    assert_eq!(controller.dma_requests(), 0);
+}
+
+/// The words of a packet that is complete stay in the FIFO.
+#[test]
+fn a_program_reads_its_packet_after_the_removal_and_then_stops() {
+    let mut controller = with_stick();
+    send(&mut controller, SELECT_REGISTERS, &[0x10, 8, 0x10, 8]).unwrap();
+    clear_interrupt(&mut controller);
+    let packet = READ_REGISTERS << 12 | THROUGH_PORT | 8;
+    let program = [RECEIVE_PORT_B, packet, RECEIVE_PORT_B, packet, 0];
+    load(&mut controller, 0, &program);
+    start(&mut controller).unwrap();
+    controller.remove();
+    for _ in 0..2 {
+        assert!(controller.read(PORT_B).is_ok());
+    }
+    assert_eq!(read(&mut controller, RESULT), Some(Ok(PACKET_ERROR)));
+    assert_eq!(controller.interrupts(), LINE);
+}
+
 #[test]
 fn an_unknown_program_word_is_a_fault_that_shows_it() {
     for word in [

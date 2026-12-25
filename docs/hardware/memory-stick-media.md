@@ -182,6 +182,18 @@ The trait `Storage` in `storage.rs` gives the sectors of the user area. The prog
 - If the storage is protected, bit 0 of status 0 is 1.
 - A [saved state](../design.md#saved-states) has no storage. It has the number of sectors and the identity of the storage, and a load needs a storage with the same values. By default, the identity is the SHA-1 of sector 0. A storage can use more, and the [image file](../formats/stick-image.md) adds its changed sectors.
 
+### Trial with firmware 1.50
+
+We started 1.50 with two [images](../formats/stick-image.md) that have only invented files. The drivers `mscm`, `msstor` and `fatmsmod` ran without changes.
+
+- `mscm` and `msstor` identified the stick, read the attributes with their own program, and opened the partition. Approximately four seconds after the start, `msstor` sent SLEEP. The next command woke the stick.
+- The Game menu showed the free space: 126 MB for a FAT16 image of 128 MB, and 4093 MB for a FAT32 image of 4096 MB.
+- It showed the title and the icon of an invented program in `PSP/GAME/`.
+- "Delete" removed the program. Four sectors changed: one in each FAT and two in folders. The two FATs stayed equal. The next run showed no program.
+- Without a stick, the pictures, the warnings and the changes to the NAND were the same as before this device existed.
+
+We did not start a program from the stick, format a stick, or remove one while the firmware runs.
+
 ## Open questions
 
 - **What is the interface mode of a real stick?** Read register `0x05` on a console, with some sticks.

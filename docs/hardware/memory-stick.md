@@ -201,13 +201,14 @@ The module is `crates/psp-core/src/memory_stick.rs`. Its parts are in `crates/ps
 
 The module is `crates/psp-core/src/memory_stick/program.rs`. It runs the [instructions](#instructions) that the table explains, and each other word is a fault that shows the word. It does not know the programs of the driver.
 
-We ran the read and write programs of 1.50 on this code, with a test storage. They moved the correct sectors, and gave the results 0, 5, 6 and 13 of the [table](#program-result). The CPU moved the words, and the driver did not run.
+We ran the read and write programs of 1.50 on this code, with a test storage. They moved the correct sectors, and gave the results 0, 5, 6 and 13 of the [table](#program-result). In that trial, the CPU moved the words. The complete driver also runs, see [memory-stick-media.md](memory-stick-media.md#trial-with-firmware-150).
 
 - A program needs no time. The write of the start bit runs it until it stops or until it needs data from a port. The next access to this port continues it. This is a `guess`.
 - A packet through port B is complete after the last word moves. A packet through port A is complete after its last byte comes.
 - `0x03NN` has no effect, because no operation needs time. Bits 4 to 7 of `0x1D200000` only keep their values.
 - A wait for an INT is a fault if the stick gives none. A console waits for a time that we do not know.
 - Without an answer from the stick, the program stops with bit 7 of the result and bit 8 of the status. Bit 6 and the four low bits are then 0. This is a `guess`.
+- If the stick goes away during a program, the present packet still takes or gives its words. Then the program stops in the same way as without an answer. If it waits for an INT, this is a fault.
 - The end of a program sets the interrupt of the program unit, but not the interrupt of the interface. This is a `guess`.
 - A reset makes the memory, the counters and the ports 0. After word 127, the program address continues at 0. Each of these facts is a `guess`.
 - Port A keeps a maximum of 8 bytes. This is a `guess`.
