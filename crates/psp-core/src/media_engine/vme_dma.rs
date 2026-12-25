@@ -188,28 +188,20 @@ impl Device for VmeDma {
     }
 
     fn write(&mut self, offset: u32, value: u32, _: &mut Memory) -> Result<(), Fault> {
+        check_register(offset, value)?;
         match offset {
-            CONTROL => {
-                require(value == CONTROL_VALUE, "the control value", value)?;
-                self.control = value;
-            }
-            SETTING => require(value == SETTING_VALUE, "the setting", value)?,
+            CONTROL => self.control = value,
             COMMAND => self.start(value)?,
-            LOCAL_ADDRESS => {
-                let is_known = value & !PHYSICAL_BITS == WITHOUT_CACHE && value.is_multiple_of(4);
-                require(is_known, "the local address", value)?;
-                self.local_address = Some(value);
-            }
+            LOCAL_ADDRESS => self.local_address = Some(value),
             UNITS => self.units = Some(value),
-            VME_ADDRESS => self.vme_address = Some(within(HALF_WORD, "the VME address", value)?),
-            BUFFERS => self.buffers = within(BUFFER_BITS, "the buffers", value)?,
-            LINE_STEP => {
-                self.line_step = Some(within(HALF_WORD, "the step between two lines", value)?);
-            }
-            ROW => self.row = Some(within(HALF_WORD, "the number of words in a row", value)?),
+            VME_ADDRESS => self.vme_address = Some(value),
+            BUFFERS => self.buffers = value,
+            LINE_STEP => self.line_step = Some(value),
+            ROW => self.row = Some(value),
             STEPS => self.steps = Some(value),
-            VALUE => self.value = Some(within(VALUE_BITS, "the fill value", value)?),
-            _ => return Err(unknown_register(offset)),
+            VALUE => self.value = Some(value),
+            // The setting has only one known value.
+            _ => {}
         }
         Ok(())
     }
@@ -244,28 +236,48 @@ impl Device for VmeDma {
         } = self;
         file.section(id, |section| {
             section.value(control)?;
-            for register in [
-                local_address,
-                units,
-                vme_address,
-                value,
-                command,
-                line_step,
-                row,
-                steps,
+            for (offset, register) in [
+                (LOCAL_ADDRESS, local_address),
+                (UNITS, units),
+                (VME_ADDRESS, vme_address),
+                (VALUE, value),
+                (COMMAND, command),
+                (LINE_STEP, line_step),
+                (ROW, row),
+                (STEPS, steps),
             ] {
                 section.value(register)?;
+                let is_known = register.is_none_or(|value| check_register(offset, value).is_ok());
+                section.check(is_known, "a register of the DMA")?;
             }
             section.value(buffers)?;
+            let is_known = check_register(BUFFERS, *buffers).is_ok();
+            section.check(is_known, "a register of the DMA")?;
             section.value(is_complete)?;
             section.value(warnings)
         })
     }
 }
 
-fn within(bits: u32, what: &'static str, value: u32) -> Result<u32, Fault> {
-    require(value & !bits == 0, what, value)?;
-    Ok(value)
+/// Accepts only the values that the program uses. `start` examines the command.
+fn check_register(offset: u32, value: u32) -> Result<(), Fault> {
+    let is_within = |bits: u32| value & !bits == 0;
+    let (is_known, what) = match offset {
+        CONTROL => (value == CONTROL_VALUE, "the control value"),
+        SETTING => (value == SETTING_VALUE, "the setting"),
+        LOCAL_ADDRESS => {
+            let is_known = value & !PHYSICAL_BITS == WITHOUT_CACHE && value.is_multiple_of(4);
+            (is_known, "the local address")
+        }
+        VME_ADDRESS => (is_within(HALF_WORD), "the VME address"),
+        BUFFERS => (is_within(BUFFER_BITS), "the buffers"),
+        LINE_STEP => (is_within(HALF_WORD), "the step between two lines"),
+        ROW => (is_within(HALF_WORD), "the number of words in a row"),
+        VALUE => (is_within(VALUE_BITS), "the fill value"),
+        COMMAND | UNITS | STEPS => return Ok(()),
+        _ => return Err(unknown_register(offset)),
+    };
+    require(is_known, what, value)
 }
 
 pub(super) fn require(is_known: bool, what: &'static str, value: u32) -> Result<(), Fault> {

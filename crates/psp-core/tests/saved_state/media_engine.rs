@@ -4,6 +4,7 @@ use psp_core::{
     access::Access,
     address::PhysAddr,
     bus::Bus,
+    crypto::sha1::sha1,
     media_engine::MediaEngine,
     memory::Memory,
     saved_state::{SectionId, StateError, StateFile},
@@ -116,4 +117,51 @@ fn the_cpu_continues() {
     }
     let loaded = chip.reload();
     assert_eq!(loaded.engine.cpu.pc(), chip.engine.cpu.pc());
+}
+
+/// The hash is correct here, but a program cannot write these values.
+#[test]
+fn a_register_of_the_dma_with_a_damaged_value_is_an_error() {
+    let mut chip = Chip::new();
+    let registers = [
+        (0x10, 0x4012_3454),
+        (0x18, 0x1234),
+        (0x1C, 0x00CC),
+        (0x20, 0x2344),
+        (0x24, 0x3454),
+        (0x2C, 0x0045_6789),
+    ];
+    for (offset, value) in registers {
+        chip.write(VME_DMA + offset, value);
+    }
+    let mut file = StateFile::save();
+    chip.state(&mut file).unwrap();
+    let good = file.into_bytes().unwrap();
+    for (offset, value) in registers {
+        let result = Chip::new().load(&damage(&good, value));
+        let expected = Err(StateError::Invalid {
+            section: "VME DMA".into(),
+            what: "a register of the DMA",
+        });
+        assert_eq!(result, expected, "{offset:#x}");
+    }
+}
+
+/// Changes this value in the section of the DMA to one with all bits.
+fn damage(good: &[u8], value: u32) -> Vec<u8> {
+    let find = |bytes: &[u8], start: usize| {
+        let mut windows = good[start..].windows(bytes.len());
+        start + windows.position(|window| window == bytes).unwrap()
+    };
+    let at = find(&value.to_le_bytes(), find(b"VME DMA", 0));
+    let mut bytes = good[..good.len() - 20].to_vec();
+    bytes[at..at + 4].fill(0xFF);
+    bytes.extend(sha1(&bytes));
+    bytes
+}
+
+impl Chip {
+    fn load(&mut self, bytes: &[u8]) -> Result<(), StateError> {
+        self.state(&mut StateFile::load(bytes)?)
+    }
 }
