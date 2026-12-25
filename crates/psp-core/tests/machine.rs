@@ -2,6 +2,7 @@ use psp_core::{
     access::Access,
     address::{PhysAddr, VirtAddr},
     buttons::{Button, Stick},
+    cpu::StopCause,
     disc::{Disc, SECTOR_SIZE, SectorError},
     fault::Fault,
     graphics_engine::{
@@ -468,4 +469,34 @@ fn test_unit_ready(machine: &mut Machine) -> u8 {
         machine.bus.write16(PhysAddr(0x1D70_0000), 0).unwrap();
     }
     machine.bus.read8(PhysAddr(0x1D70_0007)).unwrap()
+}
+
+/// The local RAM starts at 0. The main CPU sees no memory there. See docs/hardware/dma.md#channel-2
+#[test]
+fn channel_2_writes_to_the_addresses_of_the_media_engine() {
+    for to in [0x0004_A000, 0x0800_2000] {
+        let mut machine = machine(&channel_2(to));
+        machine.bus.write32(PhysAddr(0x0800_1000), 0x1234).unwrap();
+        run(&mut machine, 30);
+        let mut view = machine.media_engine.view(&mut machine.bus);
+        assert_eq!(view.read32(PhysAddr(to)), Ok(0x1234), "{to:#x}");
+    }
+}
+
+#[test]
+fn channel_2_does_not_write_to_the_graphics_memory() {
+    let mut machine = machine(&channel_2(0x0400_0000));
+    let stop = (0..30).find_map(|_| machine.step().err()).unwrap();
+    let fault = Fault::Unmapped(PhysAddr(0x0400_0000));
+    assert_eq!(stop.cause, StopCause::Fault(fault));
+}
+
+fn channel_2(to: u32) -> [(u32, u32); 5] {
+    [
+        (0x1C80_0180, 0x0800_1000),
+        (0x1C80_0184, to),
+        (0x1C80_0188, 0),
+        (0x1C80_018C, 0x8A90_9004),
+        (0x1C80_0190, 0xC001),
+    ]
 }

@@ -3,7 +3,10 @@
 use crate::{
     address::PhysAddr,
     device::Device,
-    dma_descriptor::{BURST_BITS, COUNT_BITS, Descriptor, INTERRUPT_AT_END},
+    dma_descriptor::{
+        BURST_BITS, CONFIGURATION, COUNT_BITS, DESCRIPTOR_LIMIT, Descriptor, ENABLE,
+        INTERRUPT_AT_END, LINE, START, physical,
+    },
     fault::Fault,
     memory::{Memory, check_alignment},
     saved_state::{SectionId, StateError, StateFile},
@@ -11,23 +14,10 @@ use crate::{
 use std::{cell::Cell, rc::Rc};
 
 const DEVICE: &str = "DMA copy";
-const LINE: u64 = 1 << 21;
-/// This channel in each interrupt register.
-const CHANNEL_BIT: u32 = 1 << 4;
-
-const CONFIGURATION: u32 = 0x10;
-const ENABLE: u32 = 1;
-/// The start bit, and the bits that let the channel send its two interrupts.
-const START: u32 = 0xC001;
-
-/// Marks an address that a user program gave. See docs/hardware/dma.md#addresses
-const USER: u32 = 1 << 30;
+const NUMBER: u32 = 4;
 
 const BOTH_ADDRESSES_INCREASE: u32 = 0b11 << 26;
 const LARGEST_UNIT: usize = 16;
-
-/// A list with more descriptors probably has no end.
-const DESCRIPTOR_LIMIT: usize = 0x1_0000;
 
 /// The registers of the channel.
 pub struct Channel {
@@ -36,21 +26,48 @@ pub struct Channel {
     is_complete: Rc<Cell<bool>>,
 }
 
-/// The interrupt registers of the channel.
+/// The interrupt registers of all channels.
+#[derive(Default)]
 pub struct Interrupts {
+    ends: Vec<End>,
+}
+
+/// The end of a copy, which a channel sets and a program clears.
+struct End {
+    /// The bit of the channel in each register.
+    bit: u32,
+    channel: &'static str,
     is_complete: Rc<Cell<bool>>,
 }
 
 /// The two parts have different addresses.
 #[must_use]
 pub fn new() -> (Channel, Interrupts) {
-    let is_complete = Rc::new(Cell::new(false));
+    let mut interrupts = Interrupts::default();
     let channel = Channel {
         descriptor: Descriptor::default(),
         configuration: 0,
-        is_complete: is_complete.clone(),
+        is_complete: interrupts.connect(NUMBER, DEVICE),
     };
-    (channel, Interrupts { is_complete })
+    (channel, interrupts)
+}
+
+impl Interrupts {
+    /// The channel with this number and name sets the value at the end of a copy.
+    pub(crate) fn connect(&mut self, number: u32, channel: &'static str) -> Rc<Cell<bool>> {
+        let is_complete = Rc::default();
+        self.ends.push(End {
+            bit: 1 << number,
+            channel,
+            is_complete: Rc::clone(&is_complete),
+        });
+        is_complete
+    }
+
+    fn complete(&self) -> u32 {
+        let ends = self.ends.iter().filter(|end| end.is_complete.get());
+        ends.map(|end| end.bit).sum()
+    }
 }
 
 impl Channel {
@@ -159,9 +176,9 @@ impl Device for Interrupts {
     fn read(&mut self, offset: u32) -> Result<u32, Fault> {
         match offset {
             // The end, with and without the mask of the channel.
-            0x04 | 0x14 if self.is_complete.get() => Ok(CHANNEL_BIT),
+            0x04 | 0x14 => Ok(self.complete()),
             // No copy ends with an error, because an error is a fault.
-            0x04 | 0x14 | 0x0C | 0x18 => Ok(0),
+            0x0C | 0x18 => Ok(0),
             _ => Err(unknown_register(offset)),
         }
     }
@@ -170,25 +187,25 @@ impl Device for Interrupts {
         if offset != 0x08 && offset != 0x10 {
             return Err(unknown_register(offset));
         }
-        if value & !CHANNEL_BIT != 0 {
+        let known: u32 = self.ends.iter().map(|end| end.bit).sum();
+        if value & !known != 0 {
             return Err(unsupported("the interrupt bits", value));
         }
-        if offset == 0x08 && value != 0 {
-            self.is_complete.set(false);
+        if offset == 0x08 {
+            let cleared = self.ends.iter().filter(|end| value & end.bit != 0);
+            cleared.for_each(|end| end.is_complete.set(false));
         }
         Ok(())
     }
 
     fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
-        // The channel has the same value.
-        let Self { is_complete: _ } = self;
-        file.saved_by(DEVICE);
+        // Each channel saves its own value.
+        let Self { ends } = self;
+        for end in ends {
+            file.saved_by(end.channel);
+        }
         Ok(())
     }
-}
-
-fn physical(address: u32) -> PhysAddr {
-    PhysAddr(address & !USER)
 }
 
 fn unknown_register(offset: u32) -> Fault {

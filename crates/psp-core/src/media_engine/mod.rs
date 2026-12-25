@@ -9,8 +9,10 @@ mod vme_dma;
 pub use view::View;
 
 use crate::{
+    address::PhysAddr,
     bus::Bus,
     cpu::{Cpu, Stop},
+    fault::Fault,
     interrupt_controller::InterruptController,
     memory::Memory,
     processor::Processor,
@@ -21,6 +23,8 @@ use std::{cell::RefCell, rc::Rc};
 
 /// The interrupt that the main CPU sends.
 const FROM_MAIN_CPU: u32 = 31;
+/// For the shared RAM and the graphics memory, we do not know the answer.
+const MAIN_RAM: std::ops::Range<u32> = 0x0800_0000..0x0A00_0000;
 
 pub struct MediaEngine {
     pub cpu: Cpu,
@@ -125,6 +129,21 @@ impl MediaEngine {
     /// The warnings of the private devices.
     pub fn warnings(&self) -> Vec<Warning> {
         self.private.warnings()
+    }
+
+    /// The memory that has this address for the Media Engine.
+    pub(crate) fn memory<'a>(
+        &'a mut self,
+        at: PhysAddr,
+        shared: &'a mut Memory,
+    ) -> Result<&'a mut Memory, Fault> {
+        if self.private.memory.contains(at) {
+            Ok(&mut self.private.memory)
+        } else if MAIN_RAM.contains(&at.0) {
+            Ok(shared)
+        } else {
+            Err(Fault::Unmapped(at))
+        }
     }
 
     /// The memory and the devices as this CPU sees them.

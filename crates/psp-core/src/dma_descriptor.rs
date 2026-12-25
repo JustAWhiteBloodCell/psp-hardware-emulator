@@ -7,6 +7,20 @@ use crate::{
     saved_state::{Section, StateError, Value},
 };
 
+/// The interrupt of all channels.
+pub(crate) const LINE: u64 = 1 << 21;
+
+pub(crate) const CONFIGURATION: u32 = 0x10;
+pub(crate) const ENABLE: u32 = 1;
+/// The start bit, and the bits that let the channel send its two interrupts.
+pub(crate) const START: u32 = 0xC001;
+
+/// A list with more descriptors probably has no end.
+pub(crate) const DESCRIPTOR_LIMIT: usize = 0x1_0000;
+
+/// Marks an address that a user program gave. See docs/hardware/dma.md#addresses
+const USER: u32 = 1 << 30;
+
 pub(crate) const COUNT_BITS: u32 = 0xFFF;
 pub(crate) const BURST_BITS: u32 = 0x3F << 12;
 pub(crate) const INTERRUPT_AT_END: u32 = 1 << 31;
@@ -60,4 +74,8 @@ impl Value for Descriptor {
         section.value(next)?;
         section.value(control)
     }
+}
+
+pub(crate) fn physical(address: u32) -> PhysAddr {
+    PhysAddr(address & !USER)
 }

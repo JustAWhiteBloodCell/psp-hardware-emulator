@@ -14,11 +14,11 @@ Interrupt 21 and its registers are for all channels. Bit N is for channel N.
 |---|---|---|
 | 0 | `0x1C800100` to `0x1C800110` | The [scanout](display.md#scanout). The number is a `guess` from the address, because the driver ignores this bit |
 | 1 | `0x1C800120` to `0x1C800160` | The [color conversion](display.md#color-conversion) |
-| 2 | `0x1C800180` to `0x1C800190` | A copy with a constant control value. It is probably from the main CPU to the Media Engine, which is a `guess` |
+| 2 | `0x1C800180` to `0x1C800190` | A copy [to the Media Engine](#channel-2) |
 | 3 | `0x1C8001A0` to `0x1C8001B0` | A copy with a constant control value, or a list. It is probably from the Media Engine to the main CPU, which is a `guess` |
 | 4 | `0x1C8001C0` to `0x1C8001D0` | The copy channel of this page |
 
-All other facts of the table are `inferred` from `dmacplus.prx` 1.50. The emulator can only stop channels 2 and 3.
+All other facts of the table are `inferred` from `dmacplus.prx` 1.50. The emulator can only stop channel 3.
 
 ## Registers
 
@@ -78,6 +78,16 @@ The driver removes bits 28 to 31 of the source and of the destination. Then it s
 
 A size of less than 257 bytes does not use the channel. The CPU copies it.
 
+### Channel 2
+
+This channel gives data to the Media Engine. 1.50 uses it for the first time when a disc starts. It has the registers of the [copy channel](#channel), from `0x1C800180`, and bit 2 in the interrupt registers. The facts are `inferred` from `dmacplus.prx` 1.50 and from a run.
+
+- **Control value.** The driver uses only `0x0A909000` with the count, and bit 31 for the interrupt at the end. A second function of the driver uses `0x82909000`, but no run used it.
+- **Count.** Bits 0 to 11 are the number of bytes, although the unit fields have the value for 16 bytes. In a list, each destination is the last destination plus the count, for example `0x4A000`, the count `0x756`, and then `0x4A756`.
+- **Source.** An address in the main RAM. It does not need an alignment. It increases, although bit 26 is 0.
+- **Destination.** Bit 25 is 1, which probably selects the bus of the Media Engine. The address is as that CPU sees it: `0x4A000` is in its local RAM, and `0x08A96500` is in the main RAM. The main CPU has no memory at `0x4A000`.
+- **Data.** The first use copies one H.264 access unit of 13,536 bytes to the local RAM, and the second one an ATRAC3plus frame of 752 bytes to the main RAM. The first bytes show the two formats.
+
 ## Emulation
 
 The module is `crates/psp-core/src/dma_copy.rs`.
@@ -90,27 +100,33 @@ The module is `crates/psp-core/src/dma_copy.rs`.
 - These are faults: a bus bit, a protection bit, a constant address, two different units, a unit larger than 16 bytes, an address that is not aligned to its unit, a next address that is not aligned to 4, and a configuration that is not `0xC001` or 0.
 - A list with more than 65,536 descriptors is a fault, because a list can have no end.
 - An access to an address with no memory is a fault. The error bits are thus always 0.
-- The interrupt registers know only bit 4.
+- The interrupt registers know the bits 2 and 4.
 
-### Channels 2 and 3
+### Emulation of channel 2
+
+The module is `crates/psp-core/src/dma_to_media_engine.rs`. It accepts only the [form of the driver](#channel-2). All other control values, a count of 0, and all configurations other than `0xC001` and 0 are faults.
+
+- The full list is complete immediately after the start, as for the copy channel.
+- After the copy, the start bit is 0, the count is 0 and the addresses are after the data. This is a `guess`.
+- A destination in the local RAM or in the main RAM is correct. All other destinations are faults.
+- A start with 0 stops the channel.
+
+### Emulation of channel 3
 
 The module is `crates/psp-core/src/dma_idle.rs`. When the system stops, the driver writes 0 to the configuration of channel 3, and then to that of channel 2. `inferred` from `dmacplus.prx` 1.50
 
 - The configuration accepts only 0, and it reads as 0. A start is a fault.
-- The other registers of these channels are faults.
-
-When a game starts, 1.50 uses channel 2 for the first time. We saw these facts in a run, and in the code of `dmacplus.prx` 1.50. They are `inferred`:
-
-- The destination is `0x0004A000`, and bit 25 of the control value is 1. Thus this bit probably selects the bus of the Media Engine, and the destination is its local RAM.
-- One function puts a size of less than 4,096 directly into the bits 0 to 11, but the units are 16 bytes. Thus the channel probably counts bytes and not units.
-- The source was not aligned to 16 bytes.
-- The transfer is a list, and only bit 27 or no bit of 26 and 27 is 1. We do not know what this means here.
+- The other registers of this channel are faults.
 
 ## Open questions
 
 - **How long is a copy?** Copy 64 KiB on a console and measure the time to the interrupt.
 - **What do the registers contain after a copy?** Read them on a console.
 - **What does the channel do with an address that is not aligned?** Test it on a console.
+
+- **What do the registers of channel 2 contain after a copy?** Copy 100 bytes on a console, and read them.
+- **Which destinations does channel 2 permit?** On a console, copy to the graphics memory and to the shared RAM, and read them from the two CPUs.
+- **Do bits 26 and 27 have an effect for channel 2?** Change each bit in the control value on a console, and compare the data.
 
 ## Sources
 

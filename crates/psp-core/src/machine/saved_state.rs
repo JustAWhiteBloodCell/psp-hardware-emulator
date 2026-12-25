@@ -60,6 +60,7 @@ impl Machine {
             scanout: _,
             audio: _,
             dma_controller: _,
+            dma_to_media_engine: _,
             debug_uart: _,
             pins: _,
             umd_drive: _,

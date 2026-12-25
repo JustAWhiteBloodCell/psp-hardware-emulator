@@ -32,6 +32,7 @@ pub mod dma_controller;
 pub mod dma_copy;
 mod dma_descriptor;
 pub mod dma_idle;
+pub mod dma_to_media_engine;
 pub mod fault;
 pub mod fpu;
 pub mod gpio;

@@ -23,6 +23,7 @@ use crate::{
     dma_controller::{DmaController, Transfer},
     dma_copy,
     dma_idle::IdleChannel,
+    dma_to_media_engine::{self, Piece},
     fault::Fault,
     gpio::Gpio,
     graphics_engine::GraphicsEngine,
@@ -81,6 +82,7 @@ pub struct Machine {
     scanout: Rc<RefCell<Scanout>>,
     audio: Rc<RefCell<Audio>>,
     dma_controller: Rc<RefCell<DmaController>>,
+    dma_to_media_engine: Rc<RefCell<dma_to_media_engine::Channel>>,
     debug_uart: Rc<RefCell<Uart>>,
     /// The last step had no change, so the interrupt controller and its signal are correct.
     /// See docs/design.md#events
@@ -102,6 +104,7 @@ impl Machine {
         let nand = nand::attach(nand, &mut bus);
         let umd_drive = shared(AtaDrive::default());
         pins.borrow_mut().connect_umd_drive(umd_drive.clone());
+        let dma_to_media_engine = attach_memory_dma(&mut bus);
         let mut machine = Self {
             cpu: Cpu::new(Processor::Main),
             bus,
@@ -115,6 +118,7 @@ impl Machine {
             scanout: shared(Scanout::default()),
             audio: shared(Audio::default()),
             dma_controller: shared(DmaController::default()),
+            dma_to_media_engine,
             debug_uart: shared(Uart::new("debug UART")),
             is_settled: false,
         };
@@ -138,15 +142,8 @@ impl Machine {
         bus.attach(PhysAddr(0x1C80_0100), 0x14, scanout);
         let conversion = Box::new(ColorConversion::default());
         bus.attach(PhysAddr(0x1C80_0150), 0x14, conversion);
-        for (at, name) in [
-            (0x1C80_0180, "DMA channel 2"),
-            (0x1C80_01A0, "DMA channel 3"),
-        ] {
-            bus.attach(PhysAddr(at), 0x14, Box::new(IdleChannel(name)));
-        }
-        let (copy, interrupts) = dma_copy::new();
-        bus.attach(PhysAddr(0x1C80_0000), 0x1C, Box::new(interrupts));
-        bus.attach(PhysAddr(0x1C80_01C0), 0x14, Box::new(copy));
+        let idle = Box::new(IdleChannel("DMA channel 3"));
+        bus.attach(PhysAddr(0x1C80_01A0), 0x14, idle);
         let graphics_engine = Box::new(graphics_engine);
         bus.attach(PhysAddr(0x1D40_0000), 0x1000, graphics_engine);
         bus.attach(
@@ -201,6 +198,7 @@ impl Machine {
         let has_change = self.bus.take_change();
         if has_change {
             self.send_audio()
+                .and_then(|()| self.send_to_media_engine())
                 .map_err(|fault| self.cpu.stop(StopCause::Fault(fault)))?;
         }
         // The Media Engine can send a request with no access to the shared bus.
@@ -237,6 +235,17 @@ impl Machine {
             self.bus.find_next_event();
         }
         Ok(())
+    }
+
+    /// The DMA channel uses the addresses of the Media Engine.
+    fn send_to_media_engine(&mut self) -> Result<(), Fault> {
+        let pieces = self.dma_to_media_engine.borrow_mut().take_pieces();
+        pieces.iter().try_for_each(|Piece { at, data }| {
+            let memory = &mut self.bus.memory;
+            let place = self.media_engine.memory(*at, memory)?;
+            place.slice_mut(*at, data.len())?.copy_from_slice(data);
+            Ok(())
+        })
     }
 
     fn interrupt_lines(&self) -> u64 {
@@ -310,6 +319,20 @@ impl Machine {
             .map(|framebuffer| framebuffer.rgb(&self.bus.memory))
             .transpose()
     }
+}
+
+/// The two channels have the same interrupt registers.
+fn attach_memory_dma(bus: &mut Bus) -> Rc<RefCell<dma_to_media_engine::Channel>> {
+    let (copy, mut interrupts) = dma_copy::new();
+    let to_media_engine = shared(dma_to_media_engine::Channel::new(&mut interrupts));
+    bus.attach(PhysAddr(0x1C80_0000), 0x1C, Box::new(interrupts));
+    bus.attach(
+        PhysAddr(0x1C80_0180),
+        0x14,
+        Box::new(to_media_engine.clone()),
+    );
+    bus.attach(PhysAddr(0x1C80_01C0), 0x14, Box::new(copy));
+    to_media_engine
 }
 
 fn shared<T>(device: T) -> Rc<RefCell<T>> {

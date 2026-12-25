@@ -7,6 +7,7 @@ use psp_core::{
     device::Device,
     dma_controller::DmaController,
     dma_copy::{self, Channel, Interrupts},
+    dma_to_media_engine,
     fault::Fault,
     interrupt_controller::InterruptController,
     memory::Memory,
@@ -176,4 +177,15 @@ fn the_configuration_of_a_copy_is_in_the_state() {
     let memory = &mut Memory::local_ram();
     assert!(channel.write(0x10, 0xC001, memory).is_err());
     check(0x14, || dma_copy::new().0, channel);
+}
+
+#[test]
+fn a_complete_copy_to_the_media_engine_stays_complete() {
+    let new = || dma_to_media_engine::Channel::new(&mut dma_copy::new().1);
+    let mut channel = new();
+    let registers = [(0x00, 0x100), (0x04, 0x200), (0x0C, 0x8A90_9004)];
+    write(&mut channel, &registers);
+    write(&mut channel, &[(0x10, 0xC001), (0x08, 0x300)]);
+    assert_ne!(channel.interrupts(), 0);
+    check(0x14, new, channel);
 }
