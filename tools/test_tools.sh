@@ -97,6 +97,15 @@ git add "innocent name.dat"
 expect 1 "guard: renamed saved state" "$here/guard.sh"
 git rm -q -f "innocent name.dat"
 expect 0 "gitignore: ignores saved states" git -C "$here/.." check-ignore -q crates/test.state
+for mark in '<<<<<<<' '>>>>>>>'; do
+    printf 'one\n%s HEAD\ntwo\n' "$mark" >"a page.md"
+    git add "a page.md"
+    expect 1 "guard: the conflict marker $mark" "$here/guard.sh"
+done
+printf 'Title\n=======\n<<<<<<<<< nine\ntext >>>>>>> text\n' >"a page.md"
+git add "a page.md"
+expect 0 "guard: text that is almost a conflict marker" "$here/guard.sh"
+git rm -q -f "a page.md"
 mkdir firmware
 echo x >firmware/keys.txt
 git add -f firmware/keys.txt

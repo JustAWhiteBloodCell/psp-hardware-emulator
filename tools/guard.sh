@@ -1,5 +1,5 @@
 #!/bin/sh
-# Refuse firmware, dumps, games and key files in git. Checks the index, so it sees
+# Refuse firmware, dumps, games, key files and merge conflicts in git. Checks the index, so it sees
 # exactly what a commit would contain, including files forced past .gitignore.
 set -eu
 cd "$(git rev-parse --show-toplevel)"
@@ -39,6 +39,12 @@ while IFS= read -r f; do
     [ "$mark" != 55aa ] || refuse "$f" "image with a boot sector"
     size=$(git cat-file -s ":$f" 2>/dev/null || echo 0)
     [ "$size" -le 4194304 ] || refuse "$f" "over 4 MiB, possible dump"
+done <"$list"
+
+# A line of only "=" is not an error, because it can be a title in Markdown.
+git -c core.quotePath=false grep --cached -lIE '^(<{7}|>{7}) ' >"$list" || [ $? -eq 1 ]
+while IFS= read -r f; do
+    refuse "$f" "marker of a merge conflict"
 done <"$list"
 
 [ "$bad" -eq 0 ] && echo "guard: ok"
