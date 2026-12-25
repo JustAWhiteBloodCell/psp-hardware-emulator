@@ -29,6 +29,7 @@ const SET_WATCHDOG: u8 = 0x31;
 const RESET_DEVICE: u8 = 0x32;
 const SET_STICK_POLLING: u8 = 0x33;
 const SET_REMOTE_POWER: u8 = 0x34;
+const SWITCH_OFF: u8 = 0x35;
 const SLEEP: u8 = 0x36;
 const SET_VOLTAGE: u8 = 0x42;
 const SET_POWER: u8 = 0x45;
@@ -77,7 +78,7 @@ pub(crate) struct Connections {
     pub(super) memory_stick: Rc<RefCell<MemoryStick>>,
     pub(super) clock: Clock,
     power: Power,
-    /// The user still holds the switch that ended the sleep. The main CPU does not see it.
+    /// The user still holds the switch that started the console. The main CPU does not see it.
     hides_switch: bool,
     /// 0 is a cold start.
     start_reason: u16,
@@ -88,16 +89,29 @@ impl Connections {
         self.power
     }
 
-    /// Only a new press of the power switch ends the sleep.
+    /// Without power, only a new press of the power switch starts the console.
     pub fn set_buttons(&mut self, buttons: Buttons) {
         let is_press = buttons.has(Button::Power) && !self.buttons.has(Button::Power);
         self.buttons = buttons;
         self.hides_switch &= buttons.has(Button::Power);
-        if self.power == Power::Asleep && is_press {
+        if self.power != Power::On && is_press {
+            if self.power == Power::Asleep {
+                self.start_reason = RESUME;
+            }
             self.power = Power::On;
             self.hides_switch = true;
-            self.start_reason = RESUME;
         }
+    }
+
+    /// The parts of the console stay, but `KeptState` has all other data that syscon keeps.
+    pub(super) fn forget(&mut self) {
+        *self = Self {
+            buttons: self.buttons,
+            stick: self.stick,
+            memory_stick: self.memory_stick.clone(),
+            power: self.power,
+            ..Self::default()
+        };
     }
 
     fn buttons(&self) -> [u8; 4] {
@@ -124,6 +138,7 @@ impl Connections {
             (SET_UMD_POWER, &[value]) => self.umd_has_power = value != 0,
             (SET_MEMORY_STICK_POWER, &[0]) => self.memory_stick.borrow_mut().switch_off(),
             (SET_MEMORY_STICK_POWER, _) => self.memory_stick.borrow_mut().switch_on(),
+            (SWITCH_OFF, _) => self.power = Power::Off,
             (SLEEP, _) => self.power = Power::Asleep,
             _ => {}
         }
@@ -142,6 +157,18 @@ pub struct Syscon {
 }
 
 impl Syscon {
+    /// `KeptState` has all data that the chip keeps, and the model stays.
+    pub(super) fn forget(&mut self) {
+        let Self {
+            version: _,
+            build_time: _,
+            scratchpad,
+            parameter,
+        } = self;
+        *scratchpad = [0; 32];
+        *parameter = [0; 8];
+    }
+
     /// The answer always has an even number of bytes.
     pub(super) fn exchange(
         &mut self,
@@ -195,6 +222,7 @@ impl Syscon {
                 Ok(Vec::new())
             }
             (GET_PARAMETER, []) => Ok(self.parameter.to_vec()),
+            (SWITCH_OFF, []) => Ok(Vec::new()),
             // The voltage has no effect on the emulator.
             (SET_VOLTAGE, [_, _, _]) => Ok(Vec::new()),
             // The parts always have power. See docs/hardware/syscon.md#power-of-the-parts
@@ -229,6 +257,7 @@ impl Syscon {
                 | READ_SCRATCHPAD
                 | SET_PARAMETER
                 | GET_PARAMETER
+                | SWITCH_OFF
                 | SET_WATCHDOG
                 | RESET_DEVICE
                 | SET_STICK_POLLING

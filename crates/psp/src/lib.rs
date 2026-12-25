@@ -13,6 +13,7 @@ pub mod nand_changes;
 mod next_run;
 mod output;
 pub mod pace;
+mod power_notice;
 pub mod ppm;
 pub mod presses;
 pub mod renderer;

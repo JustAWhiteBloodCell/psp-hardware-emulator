@@ -97,6 +97,8 @@ A saved state has all state of the machine between two steps. A new process can 
 
 ## Sleep
 
+This section is about the sleep. The [power-off](#power-off) uses the same code.
+
 The firmware saves its data to the main RAM and sends command [`0x36`](hardware/syscon.md#sleep) to syscon. Syscon then switches the power of the other parts off. A new press of the power switch ends the sleep, and the CPU starts at the boot ROM. The code is `crates/psp-core/src/machine/power.rs`.
 
 - **What keeps its data.** The main RAM, syscon, the pages of the NAND, the disc and the sectors of the Memory Stick.
@@ -105,10 +107,20 @@ The firmware saves its data to the main RAM and sends command [`0x36`](hardware/
 - **When.** The power goes off after the instruction that sends the command. The program does not get the answer. This is a `guess` that no program needs it.
 - **Steps and frames.** The step count and the clock of syscon continue during the sleep, but no CPU does an instruction. Thus frame numbers, `--press`, `--pictures` and `--save-state` keep their meaning. There is no picture, because the scanout is off. `Machine::skip_idle` does the steps of a sleep in large jumps.
 - **Saved states.** A state from the sleep loads as each other state. The new run can end the sleep with `--press power`. A state from after a sleep can have a different boot ROM than the new run. If the machine then sleeps again, it starts with the boot ROM of the new run.
-- **Report.** The debug text stays. The warnings of a replaced part stay with the text `before a sleep`.
+- **Report.** The debug text stays. The warnings of a replaced part stay with the text `before a loss of the power`.
 - **Test.** `crates/psp-core/tests/sleep/` compares each section of the saved state after a sleep with the one of a new machine. Only the main RAM and syscon can be different there. Other tests examine the data that must stay.
 
 **Other possibility.** Each `Device` can have a function that removes its data. This is more code, and a new field can be forgotten.
+
+## Power-off
+
+After a long press of the power switch, the firmware sends command [`0x35`](hardware/syscon.md#power-off) to syscon. The machine then does the same as for a [sleep](#sleep), with these differences:
+
+- **The main RAM loses its data too.** The next start is a cold start.
+- **Syscon keeps only `KeptState`.** This is also the data of the [syscon state file](formats/syscon-state.md). `Port::lose_power` removes everything and then restores a `KeptState`, so a start in the same run is equal to a start in the next run. A test compares the two.
+- **The run continues.** `Machine::power()` tells if the console is on, asleep or off. The program prints `the console is off` one time for each power-off. A new press of the power switch starts the console again.
+
+**Other possibility.** The run can end at the power-off. Then the window closes, and a press cannot start the console.
 
 ## Second CPU
 

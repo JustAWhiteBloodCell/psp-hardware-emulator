@@ -77,8 +77,11 @@ impl Port {
         self.connections.memory_stick = controller;
     }
 
-    /// Syscon keeps its data, but the port is a part of the main chip.
+    /// Syscon keeps its data in a sleep, but the port is a part of the main chip.
     pub(crate) fn lose_power(&mut self) {
+        if self.power() == Power::Off {
+            self.keep_only_the_kept_state();
+        }
         let Self {
             chip: _,
             connections,
@@ -94,6 +97,14 @@ impl Port {
         transmit.clear();
         receive.clear();
         *overrun = false;
+    }
+
+    /// Thus the next start in this run is equal to a start in the next run.
+    fn keep_only_the_kept_state(&mut self) {
+        let state = self.kept_state();
+        self.chip.forget();
+        self.connections.forget();
+        self.restore(&state);
     }
 
     pub(crate) fn power(&self) -> Power {
@@ -211,7 +222,7 @@ impl Device for Port {
     fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
         let id = SectionId {
             name: DEVICE,
-            version: 3,
+            version: 4,
         };
         let Self {
             chip,

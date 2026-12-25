@@ -1,8 +1,7 @@
-//! The sleep, in which only syscon and the memories with power keep their data.
-//! See docs/design.md#sleep
+//! The sleep and the power-off. See docs/design.md#sleep and docs/design.md#power-off
 
 use super::{CYCLES_PER_STEP, Machine};
-use crate::{fault::Fault, warning::Warning};
+use crate::{fault::Fault, syscon::Power, warning::Warning};
 
 /// One jump. The clock of syscon gets its cycles as a number of 32 bits.
 const LONGEST_JUMP: u64 = 1 << 24;
@@ -17,10 +16,12 @@ impl Machine {
         self.kept.lose_power()?;
         let new = Self::with_parts(self.kept.clone());
         let mut old = std::mem::replace(self, new);
-        self.bus.memory.take_main_ram(&mut old.bus.memory);
         self.check_events(old.bus.checks_events());
-        self.keep_report(old, &warnings);
         self.power = self.kept.syscon.borrow().power();
+        if self.power == Power::Asleep {
+            self.bus.memory.take_main_ram(&mut old.bus.memory);
+        }
+        self.keep_report(old, &warnings);
         Ok(())
     }
 
@@ -36,8 +37,8 @@ impl Machine {
         }
     }
 
-    /// Does steps of the sleep, and returns their number. They move only the clock of syscon.
-    pub(super) fn sleep(&mut self, limit: u64) -> u64 {
+    /// Does steps without power, and returns their number. They move only the clock of syscon.
+    pub(super) fn wait_for_power(&mut self, limit: u64) -> u64 {
         let steps = limit.min(LONGEST_JUMP);
         let cycles = steps as u32 * CYCLES_PER_STEP;
         self.kept.syscon.borrow_mut().advance_clock(cycles);

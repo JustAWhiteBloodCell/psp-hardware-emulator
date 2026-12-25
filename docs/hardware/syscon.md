@@ -123,6 +123,7 @@ These are the commands that the 1.50 IPL, the 1.50 kernel and the 1.50 VSH send.
 | `0x32` | Reset a device | No data. See [Switches](#switches) |
 | `0x33` | Set the polling of the analog stick | No data |
 | `0x34` | Set the power of the headphone remote | No data |
+| `0x35` | Switch the console off | See [Power-off](#power-off). The command has no data, and the driver does not read the answer |
 | `0x36` | Start the sleep | See [Sleep](#sleep). The driver does not read the answer |
 | `0x42` | Set a voltage | No data. The command has a selection byte and a value of 16 bits |
 | `0x45` | Set the power of parts of the console | No data. See [Power of the parts](#power-of-the-parts) |
@@ -156,6 +157,14 @@ After the command, the driver waits in an endless loop. `inferred` from `syscon.
 
 The power switch and the alarm can end the sleep. `documented` [10] Then the CPU starts at the boot ROM as at a cold start, and bit 7 of the start reason is 1. `documented` [3] The IPL examines this bit and continues the firmware from the main RAM. `inferred` from the 1.50 IPL, part 2, at `0x4000494`
 
+### Power-off
+
+Command `0x35` switches the power of the console off, also that of the main RAM. The name is `documented` [3]. `syscon.prx` 1.50 sends it with no data byte and then waits in the same endless loop as for the sleep. `inferred` from the code at `0x2170`
+
+`power.prx` 1.50 selects between the sleep and the power-off. After a press of the switch, it waits for the release for a maximum of 2,000,000 microseconds. If the user releases the switch in this time, the console sleeps. If not, it switches off. `inferred` from the code at `0xC50` and from our run, in which the command came approx. 2.3 seconds after the press.
+
+Syscon keeps its clock, its alarm and its scratchpad while the console is off. `inferred` from `rtc.prx` 1.50, which needs them for the date. We do not know if it also keeps the battery parameter.
+
 ### Buttons
 
 | Bits | Function | Active value |
@@ -187,6 +196,10 @@ The 1.50 `ctrl` driver has two modes. It sends command `0x07` if the program wan
 Syscon has a clock that continues while the console is off. It counts half seconds in 32 bits. `rtc.prx` multiplies the count by 500,000 to get microseconds. The alarm has the same unit, and `0xFFFFFFFF` is no alarm.
 
 All facts of this section are `inferred` from `rtc.prx` and `syscon.prx` 1.50. The names of the functions, such as `sceSysconReadClock`, agree with the NIDs that `rtc.prx` imports.
+
+The alarm can end a sleep. `documented` [10] The status byte has a bit for it. We do not know if the alarm also starts a console that is off, and which value of the start reason it gives.
+
+Only one function of `rtc.prx` 1.50 sends command `0x22`, the code at `0x774`. If there is no alarm, it sends `0xFFFFFFFF`. `rtc.prx` calls it when a program sets the date, because the count of the clock then changes. It is also there for other modules, but none of the other 121 modules of 1.50 has its identifier. So 1.50 probably sets no alarm by itself. `inferred` from these modules
 
 The clock does not contain a date. `rtc.prx` keeps these values in the scratchpad:
 
@@ -244,7 +257,7 @@ The modules are in `crates/psp-core/src/syscon/`.
 - Pin 4 becomes high with the answer, and low when pin 3 becomes low. This is `inferred` from the edge mode that [5] selects. The time of the low edge is a `guess`.
 - Bit 4 of the status byte shows the power switch. The other bits are always 0. This is a `guess`.
 - The start reason is 0 at a cold start and `0x80` after a sleep. This is a `guess` for the other bits, which can tell what ended the sleep.
-- The sleep accepts only the condition `0x20`. Only a new press of the power switch ends it: a switch that the user still holds does not. This is a `guess`. The main CPU does not see this press until the user releases the switch. This is also a `guess`: if 1.50 sees it, it starts the next sleep at the release, and a console does not do this after a usual short press. The alarm does not end the sleep, and gives the warning that it does not ring. For the other parts, see [design.md](../design.md#sleep).
+- The sleep accepts only the condition `0x20`. Only a new press of the power switch ends it, and also a power-off: a switch that the user still holds does not. This is a `guess`. The main CPU does not see this press until the user releases the switch. This is also a `guess`: if 1.50 sees it, it starts the next sleep at the release, and a console does not do this after a usual short press. The alarm does not end the sleep, and gives the warning that it does not ring. For the other parts, see [design.md](../design.md#sleep).
 - The power status is 0: no optional part has power. This is a `guess`.
 - The program gives the buttons to the machine. The switches of bits 13 and 14 are off, and there is no remote and no disc. Bit 21 is 1 while the machine has a Memory Stick.
 - The stick stays in the center until the program moves it. The polling command `0x33` has no effect on it, which is a `guess`.
@@ -264,6 +277,9 @@ These conditions are faults, so that we see them: an unknown command, an unknown
 ## Open questions
 
 - **How does syscon report the alarm?** Set an alarm on a console, and look at the status byte and at the interrupt pin.
+- **Does the alarm start a console that is off?** Set an alarm, switch the console off, and wait. If it starts, read command `0x0E`.
+- **Does syscon keep the battery parameter in a power-off?** Write it, switch the console off and on, and read it before the IPL writes it. This needs a program in the place of the IPL.
+- **Does syscon switch the console off without a command?** Start a program that does not answer to the switch, and hold the switch for ten seconds.
 - **What does syscon answer on our console?** Record the answers to the commands of this page.
 - **Does the firmware use our machine as a development unit?** The sources disagree. [6] gives the type 0 to the retail board TA-079 v1, but [3] uses this type for a development unit. Find the code of the firmware that reads the type, and read the version on a console.
 - **What does syscon answer to `0x61` and `0x67` without a battery?** Remove the battery of a console, use the power adapter, and record the result code and the data.

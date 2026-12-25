@@ -49,10 +49,7 @@ const OTHERS: [&str; 5] = [
     "Media Engine local RAM",
 ];
 
-#[test]
-fn each_part_that_is_not_kept_is_as_in_a_new_machine() {
-    let new = sections(&Board::new().save(0));
-    let mut board = Board::new();
+pub fn change_each_part(board: &mut Board) {
     // This starts the Media Engine.
     board.write(0x1C10_0050, 1);
     board.run(20);
@@ -61,6 +58,13 @@ fn each_part_that_is_not_kept_is_as_in_a_new_machine() {
     }
     // This device has registers of 16 bits.
     board.0.bus.write16(PhysAddr(0x1D20_003C), 1).unwrap();
+}
+
+#[test]
+fn each_part_that_is_not_kept_is_as_in_a_new_machine() {
+    let new = sections(&Board::new().save(0));
+    let mut board = Board::new();
+    change_each_part(&mut board);
     let before = sections(&board.save(0));
     let names = WRITES.iter().map(|(name, _, _)| *name);
     for name in names.chain(OTHERS) {
@@ -112,10 +116,10 @@ fn the_port_of_syscon_loses_its_data() {
 }
 
 /// More than the time of a write. See docs/hardware/nand.md#timing
-const NAND_WRITE_STEPS: u32 = 50_000;
+pub const NAND_WRITE_STEPS: u32 = 50_000;
 
 /// The buffers have only zeros, so the write changes the empty page.
-fn write_nand_page(board: &mut Board, page: u32) {
+pub fn write_nand_page(board: &mut Board, page: u32) {
     for (offset, value) in [(0x04, 1 << 7), (0x20, page << 10), (0x24, 0x303)] {
         board.write(0x1D10_1000 + offset, value);
     }
@@ -123,7 +127,7 @@ fn write_nand_page(board: &mut Board, page: u32) {
 
 /// The contents of the block are then not known. See docs/hardware/nand.md#loss-of-the-power
 #[test]
-fn a_sleep_during_a_change_of_the_nand_is_a_fault() {
+fn a_loss_of_the_power_during_a_change_of_the_nand_is_a_fault() {
     const PAGE: u32 = 64;
     let write = |board: &mut Board| write_nand_page(board, PAGE);
     let erase = |board: &mut Board| {
@@ -145,10 +149,22 @@ fn a_sleep_during_a_change_of_the_nand_is_a_fault() {
         let mut board = Board::new();
         start(&mut board);
         let bytes = board.save(0);
-        let loaded = Board::new().0.load_state(&origin(), &bytes).unwrap();
-        for mut board in [board, Board(loaded.machine)] {
-            let stop = board.try_to_sleep().unwrap_err();
-            assert_eq!(stop.cause, StopCause::Fault(fault));
+        let load = || {
+            Board(
+                Board::new()
+                    .0
+                    .load_state(&origin(), &bytes)
+                    .unwrap()
+                    .machine,
+            )
+        };
+        let stops = [
+            board.try_to_sleep(),
+            load().try_to_sleep(),
+            load().try_to_switch_off(),
+        ];
+        for stop in stops {
+            assert_eq!(stop.unwrap_err().cause, StopCause::Fault(fault));
         }
     }
 }
@@ -266,7 +282,7 @@ fn the_report_of_the_run_stays() {
     assert_eq!(texts(&board), [alarm, fuse]);
     for count in ["", " (2 times)"] {
         board.fall_asleep();
-        let earlier = format!("before a sleep: {fuse}{count}");
+        let earlier = format!("before a loss of the power: {fuse}{count}");
         assert_eq!(texts(&board), [alarm.to_owned(), earlier]);
         board.press_power();
         board.release();

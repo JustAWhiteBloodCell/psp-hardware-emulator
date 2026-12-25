@@ -261,7 +261,7 @@ Before the emulator had these times, a temporary copy of it had the typical time
 
 ### Loss of the power
 
-A [sleep](../design.md#sleep) removes the power of the controller and of the chip. The chip keeps its pages. If this occurs during a write or an erase, the contents of the page or the block are not known. In the emulator, this is a fault. A read stops, and gives no data and no event. This is a `guess`.
+A [sleep](../design.md#sleep) or a [power-off](../design.md#power-off) removes the power of the controller and of the chip. The chip keeps its pages. If this occurs during a write or an erase, the contents of the page or the block are not known. In the emulator, this is a fault. A read stops, and gives no data and no event. This is a `guess`.
 
 ## Differences between models
 

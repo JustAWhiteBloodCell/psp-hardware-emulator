@@ -1,11 +1,13 @@
-//! The sleep of the machine. See docs/design.md#sleep
+//! The sleep and the power-off of the machine. See docs/design.md#sleep
 
 mod board;
+mod off;
 mod parts;
 mod sections;
 mod time;
 
 use board::{Board, START};
+use psp_core::syscon::Power;
 
 #[test]
 fn the_program_starts_again_at_the_wake_up() {
@@ -35,6 +37,7 @@ fn only_a_new_press_wakes_the_console() {
     let mut board = Board::new();
     board.press_power();
     board.fall_asleep();
+    assert_eq!(board.0.power(), Power::Asleep);
     board.press_power();
     board.run(START);
     assert_eq!(board.starts(), 0, "the switch did not change");

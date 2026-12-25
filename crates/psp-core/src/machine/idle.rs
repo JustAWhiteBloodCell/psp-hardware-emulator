@@ -10,7 +10,7 @@ impl Machine {
     /// An event is never a part of these steps. `step` does it as usual.
     pub fn skip_idle(&mut self, limit: u64) -> u64 {
         if self.power != Power::On {
-            return self.sleep(limit);
+            return self.wait_for_power(limit);
         }
         let steps = u64::from(self.idle_steps()).min(limit) as u32;
         if steps != 0 {

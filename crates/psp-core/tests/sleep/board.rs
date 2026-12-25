@@ -152,6 +152,15 @@ impl Board {
         self.0.step()
     }
 
+    pub fn switch_off(&mut self) {
+        self.try_to_switch_off().unwrap();
+    }
+
+    pub fn try_to_switch_off(&mut self) -> Result<(), Stop> {
+        self.request(0x35, &[]);
+        self.0.step()
+    }
+
     pub fn press_power(&mut self) {
         self.0.set_buttons([Button::Power].into_iter().collect());
     }

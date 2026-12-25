@@ -59,11 +59,11 @@ const CLOCK_REGISTERS: [u8; 3] = [8, 0, 0];
 /// Each run gives the same result. See docs/hardware/kirk.md#emulation
 const RANDOM_SEED: [u8; 32] = [0; 32];
 
-/// The parts that a sleep does not make again. Each one has a function that removes the data
+/// The parts that a loss of the power does not make again. Each one has a function that removes the data
 /// that needs power. See docs/design.md#sleep
 #[derive(Clone)]
 pub(super) struct Kept {
-    /// The CPU can read it again after a sleep.
+    /// The CPU can read it again after each start.
     boot_rom: Rc<[u8; BOOT_ROM_SIZE]>,
     nand: Nand,
     kirk: Rc<RefCell<Kirk>>,
@@ -244,5 +244,5 @@ fn shared<T>(device: T) -> Rc<RefCell<T>> {
 }
 
 pub(super) fn earlier_warnings() -> Warnings {
-    Warnings::new("before a sleep")
+    Warnings::new("before a loss of the power")
 }

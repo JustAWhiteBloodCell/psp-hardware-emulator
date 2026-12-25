@@ -59,7 +59,7 @@ pub struct Machine {
     is_settled: bool,
     /// Syscon also has it. This copy is for the speed.
     power: Power,
-    /// The warnings of the parts that a sleep replaced.
+    /// The warnings of the parts that a loss of the power replaced.
     earlier_warnings: Warnings,
 }
 
@@ -78,7 +78,7 @@ impl Machine {
     pub fn step(&mut self) -> Result<(), Stop> {
         if !self.is_settled {
             if self.power != Power::On {
-                self.sleep(1);
+                self.wait_for_power(1);
                 return Ok(());
             }
             self.cpu.set_interrupt(self.is_interrupt_active());
@@ -176,11 +176,16 @@ impl Machine {
         self.kept.syscon.borrow_mut().set_stick(stick);
     }
 
-    /// The firmware gets the buttons when it asks syscon for them. The power switch ends a sleep.
+    /// The firmware gets the buttons when it asks syscon for them. The power switch also
+    /// starts a console without power.
     pub fn set_buttons(&mut self, buttons: Buttons) {
         let mut syscon = self.kept.syscon.borrow_mut();
         syscon.set_buttons(buttons);
         self.power = syscon.power();
+    }
+
+    pub fn power(&self) -> Power {
+        self.power
     }
 
     /// The data that syscon keeps for the next run. See docs/formats/syscon-state.md

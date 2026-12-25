@@ -8,11 +8,13 @@ pub enum Power {
     On,
     /// Only syscon and the main RAM have power.
     Asleep,
+    /// Only syscon has power.
+    Off,
 }
 
 impl Value for Power {
     fn transfer(&mut self, section: &mut Section<'_>) -> Result<(), StateError> {
-        const STATES: [Power; 2] = [Power::On, Power::Asleep];
+        const STATES: [Power; 3] = [Power::On, Power::Asleep, Power::Off];
         let mut number = *self as u8;
         section.value(&mut number)?;
         let state = STATES.get(usize::from(number));

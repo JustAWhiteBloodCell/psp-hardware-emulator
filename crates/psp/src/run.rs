@@ -5,7 +5,9 @@ use crate::{
     host::Host,
     iso_file::IsoFile,
     menu::{Item, Status},
-    next_run, ppm,
+    next_run,
+    power_notice::PowerNotice,
+    ppm,
     presses::Presses,
     series::Series,
     states::{self, States},
@@ -205,6 +207,7 @@ impl<'a> Request<'a> {
             let end = frame(step).saturating_mul(STEPS_PER_FRAME);
             states.next_after(step).map_or(end, |save| save.min(end))
         };
+        let mut power_notice = PowerNotice::default();
         let result = boot::run(&mut machine, steps, next_pause, |machine, step| {
             states.save(machine, step)?;
             if !step.is_multiple_of(STEPS_PER_FRAME) && step != self.steps {
@@ -218,7 +221,9 @@ impl<'a> Request<'a> {
                 stick: stick_slot.place(),
             };
             let wishes = host.end_frame(machine, status)?;
+            power_notice.examine(machine.power());
             machine.set_buttons(self.presses.join(frame(step), wishes.buttons));
+            power_notice.examine(machine.power());
             match wishes.item {
                 Some(Item::Stick) => stick_slot.change(machine),
                 // The window ends the run itself.
