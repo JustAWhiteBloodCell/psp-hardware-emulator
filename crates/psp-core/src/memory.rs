@@ -83,15 +83,38 @@ impl Memory {
 
     pub fn read<const N: usize>(&self, at: PhysAddr) -> Result<[u8; N], Fault> {
         check_alignment(at, N)?;
-        let mut data = [0; N];
-        data.copy_from_slice(self.slice(at, N)?);
-        Ok(data)
+        self.load(at).ok_or(Fault::Unmapped(at))
+    }
+
+    /// The value at an address with the correct alignment, or nothing if there is no memory.
+    pub(crate) fn load<const N: usize>(&self, at: PhysAddr) -> Option<[u8; N]> {
+        self.regions.iter().find_map(|region| {
+            let offset = at.0.checked_sub(region.base)? as usize;
+            region.data.get(offset..)?.first_chunk().copied()
+        })
     }
 
     pub fn write<const N: usize>(&mut self, at: PhysAddr, data: [u8; N]) -> Result<(), Fault> {
         check_alignment(at, N)?;
-        self.slice_mut(at, N)?.copy_from_slice(&data);
-        Ok(())
+        self.store(at, data).ok_or(Fault::Unmapped(at))?
+    }
+
+    /// Writes to an address with the correct alignment. The result is nothing if there is no
+    /// memory.
+    pub(crate) fn store<const N: usize>(
+        &mut self,
+        at: PhysAddr,
+        data: [u8; N],
+    ) -> Option<Result<(), Fault>> {
+        self.regions.iter_mut().find_map(|region| {
+            let offset = at.0.checked_sub(region.base)? as usize;
+            let place = region.data.get_mut(offset..)?.first_chunk_mut()?;
+            if !region.writable {
+                return Some(Err(Fault::ReadOnly(at)));
+            }
+            *place = data;
+            Some(Ok(()))
+        })
     }
 
     pub fn slice(&self, at: PhysAddr, size: usize) -> Result<&[u8], Fault> {

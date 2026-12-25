@@ -242,16 +242,16 @@ impl Bus {
 
 impl Access for Bus {
     fn read8(&mut self, at: PhysAddr) -> Result<u8, Fault> {
-        if self.memory.contains(at) {
-            return self.memory.read(at).map(u8::from_le_bytes);
+        if let Some(bytes) = self.memory.load(at) {
+            return Ok(u8::from_le_bytes(bytes));
         }
         self.read_narrow(at, Narrow::Bits8).map(|value| value as u8)
     }
 
     fn read16(&mut self, at: PhysAddr) -> Result<u16, Fault> {
         check_alignment(at, 2)?;
-        if self.memory.contains(at) {
-            return self.memory.read(at).map(u16::from_le_bytes);
+        if let Some(bytes) = self.memory.load(at) {
+            return Ok(u16::from_le_bytes(bytes));
         }
         self.read_narrow(at, Narrow::Bits16)
             .map(|value| value as u16)
@@ -259,31 +259,31 @@ impl Access for Bus {
 
     fn read32(&mut self, at: PhysAddr) -> Result<u32, Fault> {
         check_alignment(at, 4)?;
-        if self.memory.contains(at) {
-            return self.memory.read(at).map(u32::from_le_bytes);
+        if let Some(bytes) = self.memory.load(at) {
+            return Ok(u32::from_le_bytes(bytes));
         }
         self.use_device(at, |device, offset, _| device.read(offset))
     }
 
     fn write8(&mut self, at: PhysAddr, value: u8) -> Result<(), Fault> {
-        if self.memory.contains(at) {
-            return self.memory.write(at, value.to_le_bytes());
+        if let Some(result) = self.memory.store(at, value.to_le_bytes()) {
+            return result;
         }
         self.write_narrow(at, Narrow::Bits8, value.into())
     }
 
     fn write16(&mut self, at: PhysAddr, value: u16) -> Result<(), Fault> {
         check_alignment(at, 2)?;
-        if self.memory.contains(at) {
-            return self.memory.write(at, value.to_le_bytes());
+        if let Some(result) = self.memory.store(at, value.to_le_bytes()) {
+            return result;
         }
         self.write_narrow(at, Narrow::Bits16, value.into())
     }
 
     fn write32(&mut self, at: PhysAddr, value: u32) -> Result<(), Fault> {
         check_alignment(at, 4)?;
-        if self.memory.contains(at) {
-            return self.memory.write(at, value.to_le_bytes());
+        if let Some(result) = self.memory.store(at, value.to_le_bytes()) {
+            return result;
         }
         self.use_device(at, |device, offset, memory| {
             device.write(offset, value, memory)
