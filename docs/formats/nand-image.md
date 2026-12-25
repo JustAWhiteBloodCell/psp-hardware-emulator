@@ -42,6 +42,14 @@ These are the possible sources of an IPL for 1.00:
 - A dump of a console with firmware 1.00.
 - The IPL of 1.50 with the files of 1.00. We do not know if this combination operates. A test in the emulator can answer this.
 
+This tool gets the encrypted blocks:
+
+```bash
+python3 -I tools/updater_ipl.py firmware/updaters/NAME.PBP firmware/IPL_BLOCKS
+```
+
+It looks for the first correct block in the module `IplUpdater`, and stops after the block with an entry point. It refuses an IPL with a block that is not correct. It has the same limits for its output as the tool for the [modules](psp-module.md#tool). We used it only with the updater of 1.50.
+
 ### Image with only the IPL
 
 This image is for the first start of the IPL in the emulator. It has no ID storage and no flash file system.

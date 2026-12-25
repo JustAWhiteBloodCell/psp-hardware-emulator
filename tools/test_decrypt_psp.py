@@ -27,6 +27,7 @@ PUBLIC = (0xF093F5A0E3C706C15DE090FAF445F30EDD0DCEDB, 0x533FC0B195D5F804C11739D3
 CURVE = b"".join(n.to_bytes(21) for n in (P, P - 3, ORDER, *BASE, *PUBLIC))
 KEYS = {"kirk1": MASTER, "kirk1-ecdsa": CURVE, "kirk7-21": SLOT, "module-12345678-21": TABLE}
 PROGRAM = b"\x7fELF" + b"invented program"
+FRONT = struct.pack("<4sHH", b"~PSP", 0, 0).ljust(0x80, b"\x55")
 
 
 def xor(a, b):
@@ -49,10 +50,9 @@ def sign(data):
     return r.to_bytes(20) + s.to_bytes(20)
 
 
-def make_module(program=PROGRAM, mode=1, signature=0, size=None):
+def make_module(program=PROGRAM, mode=1, signature=0, size=None, front=FRONT):
     """Do the inverse of each decryption step."""
     padded = program + bytes(-len(program) % 16)
-    front = struct.pack("<4sHH", b"~PSP", 0, 0).ljust(0x80, b"\x55")
     info = struct.pack("<IB11x", mode, signature)
     size = len(program) if size is None else size
     info += struct.pack("<II", size, 0x80).ljust(0x20, b"\0")

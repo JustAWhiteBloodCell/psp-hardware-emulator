@@ -21,6 +21,7 @@ python3 tools/test_decrypt_psp.py
 python3 tools/test_ppsspp_keys.py
 python3 tools/test_psar.py
 python3 tools/test_ipl_image.py
+python3 tools/test_updater_ipl.py
 python3 tools/test_fat_image.py
 python3 tools/test_id_storage.py
 python3 tools/test_region_leaves.py
