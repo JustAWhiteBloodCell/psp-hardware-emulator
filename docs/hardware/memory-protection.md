@@ -20,6 +20,7 @@ All addresses are physical. Each register has 32 bits.
 | `0x1C00003C` | Permissions for the devices from `0x1E400000` | `inferred` from the 1.50 kernel |
 | `0x1C000040` | Permissions for other regions | `inferred` from the 1.50 kernel |
 | `0x1C000044` | Unknown. The 1.50 kernel clears bits 5 and 6 at its start. Later, `sysreg.prx` sets bit 6 for `ge.prx`. See [kernel-start-1.50.md](kernel-start-1.50.md#first-steps) | `inferred` from the 1.50 kernel |
+| `0x1C000048` | Unknown. The function of the 6.61 kernel that sets all permissions at its start also writes this register. It writes 0 if its second argument is not 0, and 1 if it is 0. The argument is the sum of three numbers from a table of the kernel. No older kernel that we started uses it, and no public page that we read describes it | `inferred` from the 6.61 kernel, at `0x8800A3C4` and `0x8800A4B4` |
 | `0x1C000050` | Unknown. `sysreg.prx` has a function that changes bits 0 to 2 or 4 to 6 as one number. `usb.prx` sets bit 17. See [usb.md](usb.md#start-of-the-driver) | `inferred` from the 1.50 drivers |
 
 ### Main memory
@@ -74,7 +75,7 @@ It does not write to `0x1C000010` to `0x1C00002C`. A different path of the code 
 The module is `crates/psp-core/src/memory_protection.rs`.
 
 - **The protection has no effect.** The registers keep their values, but the emulator does not examine the accesses of the CPU. A program that uses forbidden memory continues, but a console stops it. A firmware that uses this error does not operate correctly.
-- A write to a bit that has no region on this page is a fault. `0x1C000044` keeps only bits 5 and 6, and `0x1C000050` keeps only bit 17.
+- A write to a bit that has no region on this page is a fault. `0x1C000044` keeps only bits 5 and 6, `0x1C000048` only bit 0, and `0x1C000050` keeps only bit 17.
 - The registers `0x1C000010` to `0x1C00002C` are faults for the main CPU, because we did not see it use them. The [Media Engine](media-engine.md#private-registers) has its own block, and there these registers keep all bits.
 - All registers are 0 at the start. This is a `guess`.
 
@@ -83,6 +84,7 @@ The module is `crates/psp-core/src/memory_protection.rs`.
 - **Does a 1 permit or forbid the access to a device?** The values at the start of the kernel make sense only if a 1 permits it, and PSPTEK agrees. But the function that examines an address refuses it if the bit is 1. Set and clear bits 8 and 9 of `0x1C000030` on a console, and read the profiler from a user program.
 - **What occurs after a forbidden access?** Read kernel memory from a user program on a console, and record the exception.
 - **What does `0x1C000044` do?** Read it on a console before the kernel starts.
+- **What does `0x1C000048` do?** Read it on a console with 6.61. Change bit 0, and then read and write each permission register again.
 - **What does `0x1C000050` do?** Copy data with USB on a console, and measure the speed with bit 17 set and clear. Read the register before the USB driver starts.
 - **What are the values after power-on?** Dump the block as early as possible.
 

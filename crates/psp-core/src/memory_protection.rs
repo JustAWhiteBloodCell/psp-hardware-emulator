@@ -84,6 +84,8 @@ fn known_bits(offset: u32) -> Result<u32, Fault> {
         0x40 => Ok(0x0000_03F3),
         // The function is unknown, but the 1.50 kernel changes these bits.
         0x44 => Ok(0x60),
+        // The function is unknown, but the 6.61 kernel changes this bit.
+        0x48 => Ok(1),
         // The function is unknown. See docs/hardware/usb.md#start-of-the-driver
         0x50 => Ok(0x0002_0000),
         _ => Err(Fault::Register {

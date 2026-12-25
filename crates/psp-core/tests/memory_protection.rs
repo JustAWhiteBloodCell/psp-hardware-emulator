@@ -34,6 +34,7 @@ fn the_registers_keep_the_values_of_the_kernel() {
         (0x3C, 0x0400_0000),
         (0x40, 0x0000_0001),
         (0x44, 0x60),
+        (0x48, 1),
         (0x50, 0x2_0000),
     ] {
         assert_eq!(block.registers.read(offset), Ok(0), "{offset:#x}");
@@ -51,6 +52,7 @@ fn a_bit_with_no_known_region_is_a_fault() {
         (0x38, 1 << 4),
         (0x40, 1 << 2),
         (0x44, 1 << 9),
+        (0x48, 1 << 1),
         (0x50, 1 << 16),
     ] {
         let fault = Fault::Unsupported {
@@ -66,7 +68,7 @@ fn a_bit_with_no_known_region_is_a_fault() {
 #[test]
 fn the_registers_of_other_memory_are_faults() {
     let mut block = Block::new();
-    for offset in [0x10, 0x2C, 0x48, 0x4C] {
+    for offset in [0x10, 0x2C, 0x4C] {
         let fault = Fault::Register {
             device: DEVICE,
             offset,
