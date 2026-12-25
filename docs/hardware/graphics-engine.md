@@ -298,7 +298,8 @@ The GE changes the surface into triangles, lines or points. `documented` [5]
 - The normals of the control points have no effect. The normal is the cross product of the direction along U and the direction along V. For this, the vertices must have normals, the light must be on, or the [texture mode](#texture-coordinates) must be 2. Bit 0 of command `0x38` changes its sign. Source [4] tells that this bit selects the front, with 0 for clockwise. If not, the normal is (0, 0, 1).
 - Version 1.18.1 of source [5] does not calculate the normal for texture mode 2 without light. A later [change](https://github.com/hrydgard/ppsspp/commit/410a17443a87234dc93d65d65d80ad91041dd8bf) does, and its author gives a test on a console as the reason. We use the later one. We did not measure it.
 - The usual [culling](#shapes) operates on the triangles of a surface, and command `0x38` has no effect on it.
-- Command `0x26` starts a different type of culling for surfaces. We do not know what it does. Sources [4] and [6] give only its name. Source [5] and JPCSP keep its value but do not use it. Thus a surface with this culling is a fault. See [Open questions](#open-questions).
+- Command `0x26` starts a different type of culling for surfaces. We do not know what it does. Sources [4] and [6] give only its name. Source [5] and JPCSP keep its value but do not use it, and no graphics test of pspautotests starts it. Thus a surface with this culling is a fault. See [Open questions](#open-questions).
+- We do not know a limit for the number of divisions. The jobs of [52] have 16 x 16 divisions or less. Our renderer stops at 1,048,576 vertices in one surface, to keep its memory small. This is not a rule of the GE.
 - Each division has two triangles. With the corners (u, v), they are (0, 0), (0, 1), (1, 0) and (1, 0), (0, 1), (1, 1). The vertices have this sequence. Thus without smooth shading, the corner (1, 0) gives the color of the first triangle, and (1, 1) gives that of the second one.
 - The triangles of a spline are in rows along U. For a Bezier surface, all triangles of one patch come first. The next patch is the next one along V.
 
@@ -879,6 +880,7 @@ That programs do not do this is a `guess`. Firmware 1.50 gives the same pictures
 
 - **Does command `0xFF` do nothing?** Run it with the arguments 0 and 0xFFFFFF. Compare all registers, the causes and the color buffer before and after it.
 - **What do command `0x26` and the front face of a surface change?** Draw a flat surface and its mirror image. Use all values of the commands `0x26`, `0x38`, `0x1D` and `0x9B`, with and without light. Compare the pixels.
+- **Does the GE have a limit for the size of a surface?** Draw a spline with 255 x 255 control points and 127 x 127 divisions. Read the last rows, and see if the list ends.
 - **How many times, and in which sequence, does the GE draw the points of a surface?** Draw a surface of points with an addition to the old color, and read the colors. Then draw one with points of different colors at the same position.
 - **Does a single vertex with only zeros draw a point?** Fill the color buffer with a known color. Set the commands `0xF0` to `0xF9` to 0, with and without through mode and with different offsets, and look for a changed pixel. Then set `0xF6` to a color and do it again.
 - **How does a copy move a line onto itself?** Copy a line with known pixels one pixel to the right, and read it.
