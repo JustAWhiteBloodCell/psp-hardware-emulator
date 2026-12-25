@@ -12,6 +12,8 @@ Git ignores all files in this folder, but not this one. You do not need them for
 | `suite/` | Files of the [firmware suite](../docs/testing.md#tier-3-firmware-suite). The suite keeps them only after a failure or an update | You can remove them |
 | `states/*.state` | [Saved states](../docs/formats/saved-state.md) of the machine. The emulator writes these files | Optional |
 | `nand/*.changes` | The changes that a program made to the NAND. The emulator writes this file | Optional |
+| `sticks/*.img` | [Memory Stick images](../docs/formats/stick-image.md) | Optional |
+| `sticks/*.changes` | The changes that a program made to a Memory Stick. The emulator writes this file | Optional |
 
 A NAND dump contains data that identifies your console. Do not share it. This is also true for a file with [NAND changes](../docs/formats/nand-changes.md) or a [saved state](../docs/formats/saved-state.md).
 

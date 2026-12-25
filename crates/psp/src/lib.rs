@@ -17,6 +17,8 @@ pub mod run;
 mod sector_file;
 pub mod series;
 mod states;
+pub mod stick_changes;
+pub mod stick_image;
 pub mod syscon_state;
 pub mod test_picture;
 pub mod window;

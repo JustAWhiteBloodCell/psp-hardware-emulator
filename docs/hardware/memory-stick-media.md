@@ -178,7 +178,7 @@ The trait `Storage` in `storage.rs` gives the sectors of the user area. The prog
 
 - A storage must have a function that reads a sector. Its functions for a write have a default that refuses the write. Thus a storage changes a file only if its code does this explicitly.
 - If the storage is protected, bit 0 of status 0 is 1.
-- A [saved state](../design.md#saved-states) has no storage. It has the number of sectors and the SHA-1 of sector 0, and a load needs a storage with the same values. A load thus cannot find a change in a different sector.
+- A [saved state](../design.md#saved-states) has no storage. It has the number of sectors and the identity of the storage, and a load needs a storage with the same values. By default, the identity is the SHA-1 of sector 0. A storage can use more, and the [image file](../formats/stick-image.md) adds its changed sectors.
 
 ## Open questions
 

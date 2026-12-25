@@ -76,6 +76,22 @@ git add "innocent name.dat"
 expect 1 "guard: renamed syscon state" "$here/guard.sh"
 git rm -q -f "innocent name.dat"
 expect 0 "gitignore: ignores the syscon state" git -C "$here/.." check-ignore -q firmware/nand/test.syscon
+printf PSPMSCHG >"innocent name.dat"
+git add "innocent name.dat"
+expect 1 "guard: renamed Memory Stick changes" "$here/guard.sh"
+git rm -q -f "innocent name.dat"
+expect 0 "gitignore: ignores Memory Stick changes" git -C "$here" check-ignore -q stick.changes
+for name in stick.img STICK.IMG; do
+    echo x >"$name"
+    git add -f "$name"
+    expect 1 "guard: Memory Stick image $name" "$here/guard.sh"
+    git rm -q -f "$name"
+    expect 0 "gitignore: ignores $name" git -C "$here" check-ignore -q "$name"
+done
+{ head -c 510 /dev/zero; printf '\125\252'; head -c 512 /dev/zero; } >"innocent name.dat"
+git add "innocent name.dat"
+expect 1 "guard: renamed Memory Stick image" "$here/guard.sh"
+git rm -q -f "innocent name.dat"
 printf PSPSTATE >"innocent name.dat"
 git add "innocent name.dat"
 expect 1 "guard: renamed saved state" "$here/guard.sh"

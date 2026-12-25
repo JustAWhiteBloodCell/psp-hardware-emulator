@@ -1,5 +1,7 @@
 //! The user area of a stick. See docs/hardware/memory-stick-media.md#storage.
 
+use crate::crypto::sha1::sha1;
+
 pub const SECTOR_SIZE: usize = 512;
 pub type Sector = [u8; SECTOR_SIZE];
 
@@ -18,6 +20,14 @@ pub trait Storage {
 
     fn write_sector(&mut self, _number: u32, _bytes: &Sector) -> Result<(), StorageError> {
         Err(StorageError)
+    }
+
+    /// A saved state needs a storage with the same identity. The default is the hash of the
+    /// first sector, because the hash of a complete stick is slow.
+    fn identity(&mut self) -> Result<[u8; 20], StorageError> {
+        let mut sector = [0; SECTOR_SIZE];
+        self.read_sector(0, &mut sector)?;
+        Ok(sha1(&sector))
     }
 }
 

@@ -11,6 +11,7 @@ const USAGE: &str = "usage: psp [OPTION]
          [--nand-changes FILE] [--syscon-state FILE]
          [--add-closed-time] [--disc FILE] [--refuse-disc]
          [--disc-region CODE]...
+         [--memory-stick FILE] [--memory-stick-changes FILE]
          [--accept-certificates]
          [--fast-stalls] [--save-state FILE STEP]... [--load-state FILE]
                   start the machine and stop it after STEPS. --picture writes
@@ -27,6 +28,10 @@ const USAGE: &str = "usage: psp [OPTION]
                   example 0x0F. Without it, the disc is a game for all
                   regions.
                   --refuse-disc makes the drive refuse the disc as not genuine.
+                  --memory-stick inserts the image of a Memory Stick. The file
+                  does not change, and the changes are lost at the end.
+                  --memory-stick-changes keeps them in a different FILE and
+                  continues with them in the next run.
                   --accept-certificates accepts each certificate of the console.
                   --fast-stalls can be faster, but a program that reads the
                   pixels of a list too early sees old pixels.

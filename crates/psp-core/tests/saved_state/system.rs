@@ -314,6 +314,36 @@ fn a_load_needs_the_same_memory_stick() {
     assert!(load(with_sectors(8, 2), &with).is_err());
 }
 
+/// A storage that also identifies the changes to its other sectors.
+struct Changed(Sectors, u8);
+
+impl Storage for Changed {
+    fn sector_count(&self) -> u32 {
+        self.0.sector_count()
+    }
+
+    fn read_sector(&mut self, number: u32, bytes: &mut Sector) -> Result<(), StorageError> {
+        self.0.read_sector(number, bytes)
+    }
+
+    fn identity(&mut self) -> Result<[u8; 20], StorageError> {
+        Ok([self.1; 20])
+    }
+}
+
+#[test]
+fn a_storage_can_identify_its_changes() {
+    let with_identity = |identity| {
+        let mut controller = MemoryStick::default();
+        let sectors = Sectors { count: 8, value: 1 };
+        controller.insert(Stick::new(Box::new(Changed(sectors, identity))));
+        controller
+    };
+    let saved = save(&mut with_identity(5));
+    assert!(load(with_identity(5), &saved).is_ok());
+    assert!(load(with_identity(6), &saved).is_err());
+}
+
 /// An invented key.
 const KEY: u128 = 0x0123_4567_89AB_CDEF_1122_3344_5566_7788;
 

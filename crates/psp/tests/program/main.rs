@@ -1,3 +1,4 @@
+mod memory_stick;
 mod saved_states;
 mod signals;
 mod temporary;

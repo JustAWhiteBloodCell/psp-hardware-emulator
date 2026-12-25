@@ -7,6 +7,9 @@
 *.PBP
 *.pbp
 *.state
+# Never commit the contents of a Memory Stick.
+*.[iI][mM][gG]
+*.changes
 # Never commit games.
 *.[iI][sS][oO]
 *.[cC][sS][oO]

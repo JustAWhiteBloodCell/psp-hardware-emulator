@@ -76,12 +76,14 @@ Add `--disc FILE.iso` to insert the image of a UMD before the start. The program
 
 Add `--disc-region 0x0F` to give the disc only this region code. You can use the option more than one time. Without it, the disc is a game for all regions. A disc with a video needs this option, for example `--disc-region 0x2F`. The firmware compares the codes with the region table of the console. See [Region codes](docs/hardware/umd.md#region-codes).
 
+Add `--memory-stick firmware/sticks/NAME.img` to insert the image of a Memory Stick before the start. The image does not change. Add `--memory-stick-changes firmware/sticks/NAME.changes` to keep the changes for the next run. Without it, they are lost at the end. See [Memory Stick image](docs/formats/stick-image.md).
+
 Add `--refuse-disc` to let the drive refuse the disc as not genuine. Usually, the drive accepts each image. See [Refusal](docs/hardware/umd.md#refusal).
 
 Add `--save-state firmware/states/NAME.state STEP` to write the complete state of the machine after this step to a file. The run then continues. You can use the option more than one time. Add `--load-state firmware/states/NAME.state` to continue from that state in a new run, also after a change of the code. This is useful before a stop, because the new run does not do the steps before it.
 
 - The last number of the command, `STEP` and the numbers of the frames always count from the start of the machine, and not from the load.
-- Use the same NAND image and the same disc. The buttons come from the options of the new run.
+- Use the same NAND image, the same disc and the same Memory Stick. The buttons come from the options of the new run.
 - The state has the changes to the NAND and the data of syscon. Thus `--nand-changes` and `--syscon-state` need new files with `--load-state`.
 - The file has 37 MB. It contains data of Sony and of your console, so do not share it or commit it.
 

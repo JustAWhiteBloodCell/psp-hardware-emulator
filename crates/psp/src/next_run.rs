@@ -2,9 +2,11 @@
 
 use crate::{
     nand_changes::NandChanges,
+    stick_changes::StickChanges,
+    stick_image::StickImage,
     syscon_state::{LastRun, SysconState},
 };
-use psp_core::{machine::Machine, syscon::KeptState};
+use psp_core::{machine::Machine, memory_stick::Stick, syscon::KeptState};
 use std::{error::Error, fs, time::SystemTime};
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
@@ -17,12 +19,17 @@ pub struct Options<'a> {
     /// The file that keeps the clock and the memory of syscon.
     pub syscon_state: Option<&'a str>,
     pub adds_closed_time: bool,
+    /// The image of the stick.
+    pub memory_stick: Option<&'a str>,
+    /// The file that keeps the changes to the stick.
+    pub memory_stick_changes: Option<&'a str>,
 }
 
 /// The run writes these files at its end.
 pub struct NextRun {
     nand_changes: Option<NandChanges>,
     syscon_state: Option<SysconState>,
+    stick_changes: Option<StickChanges>,
 }
 
 impl Options<'_> {
@@ -30,10 +37,14 @@ impl Options<'_> {
         if self.adds_closed_time && self.syscon_state.is_none() {
             return Err("--add-closed-time needs --syscon-state".into());
         }
+        if self.memory_stick_changes.is_some() && self.memory_stick.is_none() {
+            return Err("--memory-stick-changes needs --memory-stick".into());
+        }
         Ok(())
     }
 
     /// A saved state already has the data of these files, so the two together are an error.
+    /// It does not have the changes to the stick, but it identifies them.
     pub fn examine_with_state(&self) -> Result<()> {
         let files = [
             ("--nand-changes", self.nand_changes),
@@ -64,7 +75,19 @@ impl Options<'_> {
         Ok(NextRun {
             nand_changes,
             syscon_state,
+            stick_changes: self.insert_memory_stick(machine)?,
         })
+    }
+
+    fn insert_memory_stick(&self, machine: &mut Machine) -> Result<Option<StickChanges>> {
+        let Some(file) = self.memory_stick else {
+            return Ok(None);
+        };
+        let image = StickImage::open(file)?;
+        let open = |file| StickChanges::open(file, image.clone());
+        let changes = self.memory_stick_changes.map(open).transpose()?;
+        machine.insert_memory_stick(Stick::new(Box::new(image)));
+        Ok(changes)
     }
 
     /// The time of the host changes the run only with the option of the user.
@@ -94,6 +117,9 @@ impl NextRun {
             syscon.map_or(Ok(()), |file| {
                 file.save(&machine.syscon_state(), SystemTime::now())
             }),
+            self.stick_changes
+                .as_ref()
+                .map_or(Ok(()), StickChanges::save),
         ]
     }
 }

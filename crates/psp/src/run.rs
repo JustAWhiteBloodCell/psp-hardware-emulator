@@ -105,6 +105,14 @@ impl<'a> Request<'a> {
                 let file = values.next().ok_or("--syscon-state needs a file")?;
                 self.next_run.syscon_state = Some(file);
             }
+            "--memory-stick" => {
+                let file = values.next().ok_or("--memory-stick needs a file")?;
+                self.next_run.memory_stick = Some(file);
+            }
+            "--memory-stick-changes" => {
+                let file = values.next().ok_or("--memory-stick-changes needs a file")?;
+                self.next_run.memory_stick_changes = Some(file);
+            }
             "--save-state" => {
                 let (Some(file), Some(step)) = (values.next(), values.next()) else {
                     return Err("--save-state needs a file and a step".into());

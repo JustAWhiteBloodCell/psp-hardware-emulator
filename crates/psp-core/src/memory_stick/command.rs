@@ -7,7 +7,6 @@ use super::{
     unsupported,
 };
 use crate::{
-    crypto::sha1::sha1,
     fault::Fault,
     saved_state::{Section, StateError, Value},
 };
@@ -153,15 +152,11 @@ impl Commands {
         Some(NEEDS_PACKET)
     }
 
-    /// The number of sectors, and the hash of the first one. A write to a different sector
-    /// does not change it. See docs/design.md#saved-states
+    /// The number of sectors, and the identity that the storage gives. If the host cannot
+    /// read the storage, the identity is 0. See docs/design.md#saved-states
     fn identity(&mut self) -> (u32, [u8; 20]) {
-        let mut sector = [0; SECTOR_SIZE];
-        if self.storage.read_sector(0, &mut sector).is_err() {
-            // After an error, the bytes have no meaning.
-            sector.fill(0);
-        }
-        (self.storage.sector_count(), sha1(&sector))
+        let identity = self.storage.identity().unwrap_or_default();
+        (self.storage.sector_count(), identity)
     }
 }
 

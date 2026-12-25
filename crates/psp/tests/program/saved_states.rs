@@ -24,7 +24,7 @@ fn text(output: &Output) -> (String, String) {
 }
 
 /// Runs the program with these files, and gives the text of a success.
-fn run(files: [&str; 3], steps: &str, options: &[&str]) -> String {
+pub fn run(files: [&str; 3], steps: &str, options: &[&str]) -> String {
     let output = psp(&[&["--boot"], &files[..], &[steps], options].concat());
     let (text, error) = text(&output);
     assert!(output.status.success(), "{error}");
@@ -32,14 +32,14 @@ fn run(files: [&str; 3], steps: &str, options: &[&str]) -> String {
 }
 
 /// The text of an error.
-fn refuse(files: [&str; 3], steps: &str, options: &[&str]) -> String {
+pub fn refuse(files: [&str; 3], steps: &str, options: &[&str]) -> String {
     let output = psp(&[&["--boot"], &files[..], &[steps], options].concat());
     assert!(!output.status.success(), "{options:?}");
     text(&output).1
 }
 
 /// Gives a path in the folder of the boot ROM, which the test removes at its end.
-fn near(files: [&str; 3], name: &str) -> String {
+pub fn near(files: [&str; 3], name: &str) -> String {
     let path = Path::new(files[0]).with_file_name(name);
     path.to_str().unwrap().to_owned()
 }
