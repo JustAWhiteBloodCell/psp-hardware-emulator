@@ -177,6 +177,20 @@ Command 20 (hexadecimal) decodes one frame. Slot 0 is the configuration at `0x00
 
 We compared the sequence with a public description of ATRAC3plus. It has 16 subbands, 2,048 samples in a frame, and an MDCT of 128 points. `documented` [4] Group B is its inverse MDCT: configurations 21 to 24 do the first rotation, 25 does the transform, and 26 and 27 do the second rotation. See [Sums of the elements](#sums-of-the-elements).
 
+### Comparison of groups B and E
+
+We calculated these configurations outside the emulator, with real numbers and with the rules of this page. The factors came from the RAM of the trial. This examines the addresses, the signs and the sums, but not the rounding and the limits.
+
+| Configurations | Comparison | Largest error |
+|---|---|---|
+| 21 to 27 | The formula of an inverse MDCT with 128 values, and its opposite sequence for the odd subbands | 3 × 10^-6 |
+| 28 to 30 | The window and the overlap: a forward transform of a noise signal and then these configurations give the signal again | 1.2 × 10^-6 |
+| 31, 32, 34, 36 | The filter bank is orthogonal, for 16 bands and all distances that are multiples of 16 samples | 6 × 10^-7 |
+
+The table of windows has four forms for the first and the second half of a frame. Each form joins without an error only with the forms that have the same half. The first form is a sine window.
+
+We did not compare configurations 5 and 6, which do the scale and the addition of the overlap. We also did not compare the groups A, C and D.
+
 ## Differences between models
 
 The authors of [2] and [3] measured on a PSP Slim. `documented` [2] Our first target is the PSP-1001.
