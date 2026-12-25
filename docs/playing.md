@@ -140,7 +140,7 @@ See [Menu bar](menu-bar.md#save-and-load).
 ## What does not operate now
 
 - **Videos.** A video plays, also before the first level of a game. We tried the videos of one game only, and nobody compared them with a console. A video that the emulator does not support stops it with a message.
-- **The first level.** It starts, but it is slow and needs much memory. With a software renderer, a computer drew approximately one frame in a second.
+- **The first level.** It starts, but it is slow and needs much memory. With a software renderer, 2000 frames took 510 seconds, and approximately 1400 of them were in the level. A console needs 33 seconds for them.
 - **Network.** There is no WLAN and no USB. Do not start a game with more than one player.
 - **Speed.** The emulator can be slower than a console, and the sound then has gaps. With a software renderer and a busy computer, the first 2450 frames of a game took 116 seconds, and a console needs 41. We did not test a real GPU.
 - **Newer firmware.** This page is for 2.50. A game that needs a newer version does not start. See [Firmware versions](targets.md).
@@ -178,6 +178,7 @@ We did the commands of this page in a new copy of the repo, with new files. We d
 - **First day.** The setup of the console, the start of the game, the name of the player and the save.
 - **Second day.** The game found its data. We changed two settings, saved them and loaded them again. Then the console went to sleep and woke up in the game.
 - **Third day.** The game had the changed settings.
+- **Videos and the first level.** With the build of `62770b8` and without `--video-never-ready`, the game loaded its data. We started a new campaign and saw its first video for 30 seconds. START ended the video. The briefing, the equipment and the first level showed, and we did not see a fault. We did not play the level. These runs used the options of `--boot`, with saved states between them.
 - **`Save`, `Load` and `End`.** We used them with clicks in an older build, `074a383`, with the options of `--boot`. We did not repeat this with `--console`.
 - **A stop with no end.** We stopped a run with SIGKILL after the game saved. The files of the NAND and the stick were equal to those of a run with a correct end.
 
