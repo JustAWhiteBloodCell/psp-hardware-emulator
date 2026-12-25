@@ -142,7 +142,8 @@ class CommandTest(unittest.TestCase):
 
     def test_a_new_version_gets_the_layer_of_the_console(self):
         module = b"~PSP" + bytes(0x200)
-        files = {"vsh/etc/version.txt": b"release:2.50:", "kd/a.prx": module}
+        files = {"vsh/etc/version.txt": b"release:2.50:", "kd/pspbtcnf.txt": module,
+                 "kd/a.prx": module}
         for name, content in files.items():
             path = self.dir / "flash0" / name
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -153,11 +154,13 @@ class CommandTest(unittest.TestCase):
         self.assertFalse(out.exists())
         lines = (f"module-console-{number} = {number:032x}\n" for number in (1, 2))
         (self.root / "keys.txt").write_text("".join(lines))
-        self.assertEqual(self.run_tool(out), 0)
+        with mock.patch.object(tool.console_layer, "decrypt_module", return_value=b"$/kd/a.prx"):
+            self.assertEqual(self.run_tool(out), 0)
         self.assertIn("layer of the emulated console", self.text.getvalue())
         found = tool.read_image(out.read_bytes(), len(IPL))[1]
         self.assertNotEqual(found["kd/a.prx"], module)
-        self.assertEqual(found["kd/pspbtcnf.txt"], FILES["kd/pspbtcnf.txt"])
+        name = "kd/invented_module.prx"
+        self.assertEqual(found[name], FILES[name])
 
     def test_adds_an_id_storage(self):
         leaves = {7: b"\x5a" * 512}

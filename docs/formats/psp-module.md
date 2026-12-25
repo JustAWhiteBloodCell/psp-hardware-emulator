@@ -57,7 +57,7 @@ The header does not show its type to us. The tool first examines the SHA-1 as ty
 
 ## Layer of the console
 
-In `flash0` of a console with 2.50, the modules have one more layer around the header. The loader of 2.50 always removes it from a module of `flash0`. `inferred` from the loader at `0x88401FFC` The bytes from `0x80` to `0x150` have it, and the program after the header does not.
+In `flash0` of a console with 2.50, most of the kernel modules have one more layer around the header. `inferred` from the loader at `0x88401FFC` The bytes from `0x80` to `0x150` have it, and the program after the header does not.
 
 To remove the layer:
 
@@ -65,6 +65,15 @@ To remove the layer:
 2. Decrypt the result with [KIRK command 8](../hardware/kirk.md#data-layout-of-commands-5-and-8). The key is different for each console.
 3. XOR the result with the second constant.
 4. Put the first `0x40` bytes at `0x110`, and the other `0x90` bytes at `0x80`.
+
+The lists `kd/pspbtcnf*.txt` show which files have the layer. `inferred` from the loader at `0x88400944` and `0x884016D0`
+
+- A `$` before the path of a module means that it has the layer. The kernel removes the layer only from these modules. Each other module with the layer gives the error `0x80020148`.
+- The lists themselves and `kd/pspcnf_tbl.txt` always have it.
+- 2.50 has the layer on 65 of its modules in the list for the menu. For example, `chkreg.prx` and the user modules have no `$`.
+- **Modules that no list names.** The kernel loads these later. We put no layer on them. This is a `guess`.
+
+The updater writes the modules, so it must also put the layer on them. We did not examine this. If the firmware later writes modules with KIRK command 5, it uses the same key.
 
 The modules in an updater do not have this layer. `tools/nand_image.py` adds it for the [emulated console](../hardware/kirk.md#key-of-the-console).
 
