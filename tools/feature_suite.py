@@ -6,8 +6,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import feature_results as results
+import stick_changes
 from feature_results import Kind, Outcome
 
+FOLDER = "SUITE/"
 WAYS = ("stick", "disc", "iso")
 # The features that have a program, or get one first. See docs/feature-suite.md#features
 FEATURES = ("module", "threads", "files-stick", "files-disc", "graphics")
@@ -21,20 +23,31 @@ def file_name(feature, way):
     return f"{feature}-{way}.TXT".upper()
 
 
-def read_text(path):
+def read_text(data):
     """A stopped console can leave wrong bytes, and they must not go to the terminal."""
-    text = path.read_bytes().decode("ascii", "replace")
+    text = data.decode("ascii", "replace")
     return "".join(char if char.isprintable() or char in "\r\n" else "?" for char in text)
 
 
-def read_files(folder):
+def read_folder(folder):
+    return {path.name: path.read_bytes() for path in folder.iterdir()}
+
+
+def read_stick(image, changes):
+    data = image.read_bytes()
+    if changes.exists():
+        data = stick_changes.apply(data, changes.read_bytes())
+    return {name[len(FOLDER):]: content for name, content in stick_changes.read_files(data).items()
+            if name.upper().startswith(FOLDER)}
+
+
+def read_texts(files):
     """The stick of a console can change the capital letters of a name."""
     known = {file_name(feature, way) for feature in FEATURES for way in WAYS}
-    files = {path.name.upper(): path for path in sorted(folder.iterdir())}
-    for name, path in files.items():
-        if name not in known:
-            raise SuiteError(f"{path.name} is not a result file")
-    return {name: read_text(path) for name, path in files.items()}
+    for name in sorted(files):
+        if name.upper() not in known:
+            raise SuiteError(f"{name} is not a result file")
+    return {name.upper(): read_text(data) for name, data in files.items()}
 
 
 def outcome(files, feature, way):
@@ -64,14 +77,18 @@ def read_ways(text):
 
 def main(argv):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--results", type=Path, required=True, metavar="FOLDER",
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--stick", type=Path, nargs=2, metavar=("IMAGE", "CHANGES"),
+                        help="a stick image of the emulator. CHANGES can be absent")
+    source.add_argument("--results", type=Path, metavar="FOLDER",
                         help="the folder SUITE of a Memory Stick, after the programs ran")
     parser.add_argument("--ways", type=read_ways, default=list(WAYS),
                         help="the columns of the table, for example stick,disc")
     args = parser.parse_args(argv)
     try:
-        return show(read_files(args.results), args.ways)
-    except (SuiteError, OSError) as error:
+        files = read_stick(*args.stick) if args.stick else read_folder(args.results)
+        return show(read_texts(files), args.ways)
+    except (SuiteError, stick_changes.ChangesError, OSError) as error:
         print(f"feature_suite: {error}", file=sys.stderr)
         return 1
 

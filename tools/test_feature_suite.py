@@ -10,6 +10,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import feature_results as results
 import feature_suite as tool
+import stick_image
 from feature_results import Kind, Outcome
 
 GOOD = "start threads disc 01050001\nchecks 2\nok one\nmeasure time 11\nok two\nPASS\n"
@@ -91,6 +92,19 @@ class CommandTest(unittest.TestCase):
         self.assertRegex(text, r"(?m)^threads +PASS$")
         self.assertRegex(text, r"(?m)^module +NOT RUN$")
         self.assertIn("module, disc: there is no file MODULE-DISC.TXT", text)
+
+    def test_reads_the_folder_suite_of_a_stick_image(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root, image, changes = (Path(folder, name) for name in ["root", "stick", "changes"])
+            (root / "SUITE").mkdir(parents=True)
+            (root / "SUITE/threads-disc.TXT").write_text(GOOD)
+            (root / "OTHER.TXT").write_text("a file of the user")
+            stick_image.make_image(root, image)
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
+                code = tool.main(["--stick", str(image), str(changes), "--ways", "disc"])
+        self.assertRegex(output.getvalue(), r"(?m)^threads +PASS$")
+        self.assertEqual(code, 2)
 
     def test_files_of_two_firmwares_are_an_error(self):
         other = GOOD.replace("threads", "module").replace("01050001", "06060110")
