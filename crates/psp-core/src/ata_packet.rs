@@ -16,6 +16,8 @@ pub const READ_STRUCTURE: Packet = read_structure(32);
 pub const READ_LONG_STRUCTURE: Packet = read_structure(36);
 /// The names of the packets 0xF0, 0xF1 and 0xF7 are ours.
 pub const DISC_TYPE: Packet = [0xF0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+/// The number of sectors is 1. See docs/hardware/umd.md#disc
+pub const TYPE_OF_FIRST_SECTOR: Packet = [0xF0, 0, 0, 1, 0, 3, 0, 0, 0, 0, 0, 0];
 pub const DISC_CHECK: Packet = [0xF1, 1, 0x10, 0, 0, 0, 0, 8, 0, 0, 0, 0];
 /// The driver of 2.50 sends this one.
 pub const NEWER_DISC_CHECK: Packet = [0xF1, 0, 0x10, 0, 0, 0, 0, 8, 0, 0, 0, 0];
@@ -132,6 +134,10 @@ pub fn structure(packet: &Packet, sector_count: u32) -> Option<Vec<u8>> {
 
 pub fn disc_type() -> Vec<u8> {
     vec![0x08]
+}
+
+pub fn type_of_sector() -> Vec<u8> {
+    vec![0x08, 0]
 }
 
 /// The event and the state of the power. See docs/hardware/umd.md#sleep-of-the-drive

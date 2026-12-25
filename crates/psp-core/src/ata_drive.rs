@@ -6,7 +6,7 @@ use crate::{
     ata_packet::{
         self, AFTER_CHECK, DISC_CHECK, DISC_TYPE, GET_POWER, INQUIRY, MODE_SELECT, MODE_SENSE,
         MODE_SIZE, NEWER_DISC_CHECK, PACKET_SIZE, Packet, READ, READ_LONG_STRUCTURE,
-        READ_STRUCTURE, REQUEST_SENSE, SLEEP, Sense, TEST_UNIT_READY,
+        READ_STRUCTURE, REQUEST_SENSE, SLEEP, Sense, TEST_UNIT_READY, TYPE_OF_FIRST_SECTOR,
     },
     device::{Device, Narrow},
     disc::{Disc, Region, SECTOR_SIZE, SectorError},
@@ -59,11 +59,12 @@ const IS_COMMAND: u32 = 1 << 0;
 const TO_CPU: u32 = 1 << 1;
 
 /// Without a disc, each of these packets has an error.
-const DISC_PACKETS: [Packet; 9] = [
+const DISC_PACKETS: [Packet; 10] = [
     TEST_UNIT_READY,
     READ_STRUCTURE,
     READ_LONG_STRUCTURE,
     DISC_TYPE,
+    TYPE_OF_FIRST_SECTOR,
     DISC_CHECK,
     NEWER_DISC_CHECK,
     AFTER_CHECK,
@@ -330,6 +331,7 @@ impl AtaDrive {
                 self.invent(command, answer);
             }
             DISC_TYPE => self.invent(command, ata_packet::disc_type()),
+            TYPE_OF_FIRST_SECTOR => self.invent(command, ata_packet::type_of_sector()),
             MODE_SENSE => self.invent(command, ata_packet::mode()),
             DISC_CHECK | NEWER_DISC_CHECK if self.refuses_discs => self.fail(Sense::NOT_GENUINE),
             DISC_CHECK | NEWER_DISC_CHECK => self.phase = Phase::DiscCheck,

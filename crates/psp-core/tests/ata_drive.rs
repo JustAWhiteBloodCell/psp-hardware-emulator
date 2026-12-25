@@ -32,16 +32,19 @@ const READ_STRUCTURE: [u8; 12] = [0xAD, 0, 0, 0, 0, 0, 0, 0, 0, 32, 0, 0];
 /// The driver of 2.50 sends this one.
 const READ_LONG_STRUCTURE: [u8; 12] = [0xAD, 0, 0, 0, 0, 0, 0, 0, 0, 36, 0, 0];
 const DISC_TYPE: [u8; 12] = [0xF0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+/// The driver of 2.50 asks for the type at the first sector.
+const TYPE_OF_FIRST_SECTOR: [u8; 12] = [0xF0, 0, 0, 1, 0, 3, 0, 0, 0, 0, 0, 0];
 const DISC_CHECK: [u8; 12] = [0xF1, 1, 0x10, 0, 0, 0, 0, 8, 0, 0, 0, 0];
 /// The driver of 2.50 sends this one.
 const NEWER_DISC_CHECK: [u8; 12] = [0xF1, 0, 0x10, 0, 0, 0, 0, 8, 0, 0, 0, 0];
 const AFTER_CHECK: [u8; 12] = [0xF7, 0, 0x40, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 const MODE_SENSE: [u8; 12] = [0x5A, 8, 0x1A, 0, 0, 0, 0, 0, 28, 0, 0, 0];
 const MODE_SELECT: [u8; 12] = [0x55, 0x11, 0, 0, 0, 0, 0, 0, 28, 0, 0, 0];
-const DISC_PACKETS: [[u8; 12]; 8] = [
+const DISC_PACKETS: [[u8; 12]; 9] = [
     READ_STRUCTURE,
     READ_LONG_STRUCTURE,
     DISC_TYPE,
+    TYPE_OF_FIRST_SECTOR,
     DISC_CHECK,
     NEWER_DISC_CHECK,
     AFTER_CHECK,
@@ -381,6 +384,14 @@ fn the_type_of_the_disc_is_one_byte() {
     let mut drive = Drive::with_disc(1);
     drive.send(DISC_TYPE).unwrap();
     assert_eq!(drive.receive(1), [0x08, 0]);
+}
+
+#[test]
+fn the_type_of_the_first_sector_has_two_bytes() {
+    let mut drive = Drive::with_disc(1);
+    drive.send(TYPE_OF_FIRST_SECTOR).unwrap();
+    assert_eq!(drive.receive(2), [0x08, 0]);
+    assert_eq!(drive.0.warnings().len(), 1);
 }
 
 #[test]

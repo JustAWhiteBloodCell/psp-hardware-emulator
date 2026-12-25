@@ -194,6 +194,7 @@ The driver needs the leaf `0x102` of the ID storage. With no ID storage, it send
 | `0x03` | REQUEST SENSE | Byte 4: length 18 | Byte 2, bits 0 to 3: sense key. Byte 12: sense code |
 | `0xAD` | READ STRUCTURE | Byte 9: length 32, or 36 for 2.50 | The length and 4 bytes more. See the text below |
 | `0xF0` | Unknown | Byte 1: 1 | One byte, `0x08` or `0x47`. Jpcsp also lists `0x48` and `0x50` [3], so other versions possibly accept them |
+| `0xF0`, new form | Unknown | Byte 1: 0. Bytes 2 and 3: number of sectors. Bytes 4 to 7: first physical sector | 2 bytes. The first one is a type, as in the old form |
 | `0xF1` | Unknown | Byte 1: 1, or 0 for 2.50. Byte 2: `0x10`. Byte 7: 8, the number of sectors | Data for command 8 |
 | `0xF7` | Unknown | Byte 2: `0x40` | No error |
 | `0x5A` | MODE SENSE | Byte 1: 8. Byte 2: page `0x1A`. Byte 8: length 28 | 28 bytes |
@@ -201,6 +202,8 @@ The driver needs the leaf `0x102` of the ID storage. With no ID storage, it send
 | `0x28` | READ(10) | Bytes 2 to 5: first sector. Bytes 7 and 8: number of sectors. Byte 9: unknown, `0x80` or `0xE0` in the test | Data for command 10 |
 
 The names without "Unknown" are from Linux [2] [5]. The numbers in a packet have the high byte first. For `0xF1` and `0x28`, bit 0 of the features register is 1, which selects DMA.
+
+The driver of 2.50 sends the new form of packet `0xF0` after command 8. It uses the sector `0x30000` and the number 1. The first byte of the answer must be `0x08`, `0x47`, `0x48` or `0x50`, or the driver gives the error `0x80211022`. It does not use the second byte. `inferred` from `umdman` of 2.50 at `0x880F8118`, `0x880FC730` and `0x880FD290` in the RAM
 
 The driver reads 4 bytes of the answer to READ STRUCTURE, and then the number of bytes that the packet gives. `inferred` from `umdman` of 1.50, and of 2.50 at `0x880F8A50` in the RAM. We do not know the function of the last 4 bytes of 2.50. The emulator gives 0 for them, which is a `guess`. In this answer, bit 7 of byte 4 must be 1. If it is 0, the driver waits and sends the packet again. Bits 5 and 6 of byte 6 give the number of layers less 1. Bytes 13 to 15 give the last sector. The driver subtracts `0x30000` from it.
 
@@ -340,7 +343,7 @@ The modules are `umd.rs`, `ata.rs` and `ata_drive.rs` in `crates/psp-core/src/`.
 - The drive accepts all packets of the table in [Disc](#disc). The two values of byte 1 in packet `0xF1` have the same result. This is a `guess`: 2.50 always sends 0 (`umdman` at `0x88102070` in the RAM), and then uses command 8 as 1.50 does.
 - With no disc, each packet has the error for "no disc", but INQUIRY and REQUEST SENSE have no error. This is a `guess`. REQUEST SENSE gives the last error, and the next packet or a software reset clears it. This is a `guess`.
 - In the answer to REQUEST SENSE, byte 0 is `0x70`, byte 7 is 10, and all bytes with no function on this page are 0. This is a `guess`.
-- READ STRUCTURE gives one layer, and the last sector from the size of the image. All bytes with no function on this page are 0. Packet `0xF0` gives `0x08`. MODE SENSE gives 26 in byte 1, which is the number of the bytes after it, and 0 in all other bytes. These answers are a `guess` and give warnings.
+- READ STRUCTURE gives one layer, and the last sector from the size of the image. All bytes with no function on this page are 0. Packet `0xF0` gives `0x08`, and the new form gives `0x08` and 0. Only the sector and the number that 2.50 uses are possible. MODE SENSE gives 26 in byte 1, which is the number of the bytes after it, and 0 in all other bytes. These answers are a `guess` and give warnings.
 - Packet `0x4A` gives event 0 and state 1, and after packet `0x1B` event 1 and state 5. Pin 24 is then 0. A software reset or a sleep of the console ends the sleep of the drive. Each other packet in the sleep is a fault. These results are a `guess`. The change of the pin gives no interrupt, also if the program selected its edges.
 - MODE SELECT and packet `0xF7` have no effect, and give warnings.
 - The answer to INQUIRY is a `guess` and gives a warning: byte 0 is 5, which is the type of an optical drive in Linux [2], and all other bytes are 0. The driver accepts this answer.
