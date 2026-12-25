@@ -14,6 +14,7 @@ pub mod ppm;
 pub mod presses;
 pub mod renderer;
 pub mod run;
+mod sector_file;
 pub mod series;
 mod states;
 pub mod syscon_state;

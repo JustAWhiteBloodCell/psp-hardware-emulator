@@ -1,31 +1,18 @@
 //! A disc image that stays in the file of the user. See docs/hardware/umd.md#disc-image.
 
+use crate::sector_file::SectorFile;
 use psp_core::disc::{Disc, GAME_CODES, Region, SECTOR_SIZE, SectorError, regions_of};
-use std::{
-    error::Error,
-    fs::File,
-    io::{self, Read, Seek, SeekFrom},
-};
+use std::error::Error;
 
-const SECTOR_BYTES: u64 = SECTOR_SIZE as u64;
-
-/// The file is open for reads only.
 pub struct IsoFile {
-    file: File,
-    sector_count: u32,
+    sectors: SectorFile<SECTOR_SIZE>,
     regions: Vec<Region>,
 }
 
 impl IsoFile {
     pub fn open(path: &str) -> Result<Self, Box<dyn Error>> {
-        let name_file = |error: io::Error| format!("{path}: {error}");
-        let file = File::open(path).map_err(name_file)?;
-        let size = file.metadata().map_err(name_file)?.len();
-        let sector_count = count_sectors(size)
-            .ok_or_else(|| format!("{path}: a disc image must have sectors of 2048 bytes"))?;
         Ok(Self {
-            file,
-            sector_count,
+            sectors: SectorFile::open(path, "a disc image")?,
             regions: regions_of(&GAME_CODES),
         })
     }
@@ -34,18 +21,6 @@ impl IsoFile {
     pub fn set_region_codes(&mut self, codes: &[u32]) {
         self.regions = regions_of(codes);
     }
-
-    fn read_at(&mut self, offset: u64, bytes: &mut [u8]) -> io::Result<()> {
-        self.file.seek(SeekFrom::Start(offset))?;
-        self.file.read_exact(bytes)
-    }
-}
-
-fn count_sectors(size: u64) -> Option<u32> {
-    if size == 0 || !size.is_multiple_of(SECTOR_BYTES) {
-        return None;
-    }
-    u32::try_from(size / SECTOR_BYTES).ok()
 }
 
 impl Disc for IsoFile {
@@ -54,7 +29,7 @@ impl Disc for IsoFile {
     }
 
     fn sector_count(&self) -> u32 {
-        self.sector_count
+        self.sectors.count()
     }
 
     fn read_sector(
@@ -62,10 +37,11 @@ impl Disc for IsoFile {
         number: u32,
         bytes: &mut [u8; SECTOR_SIZE],
     ) -> Result<(), SectorError> {
-        if number >= self.sector_count {
+        if number >= self.sectors.count() {
             return Err(SectorError::Missing);
         }
-        self.read_at(u64::from(number) * SECTOR_BYTES, bytes)
+        self.sectors
+            .read(number, bytes)
             .map_err(|_| SectorError::Unreadable)
     }
 }
