@@ -533,7 +533,7 @@ The values of a pixel come from its center:
 
 ### Smooth lines
 
-Bit 0 of command `0x25` starts smooth lines. `documented` [6], which gives it the name `GU_LINE_SMOOTH`. We use it only for lines, in the same way as source [5].
+Bit 0 of command `0x25` starts smooth lines. `documented` [6], which gives it the name `GU_LINE_SMOOTH`. Source [5] uses it only for lines, and no source tells what it does with other shapes. Thus the other shapes with this switch are a fault.
 
 - A smooth line has the same pixels as a usual [line](#lines). `documented` [44]
 - Its alpha replaces the alpha of the vertices. It is 128 - the distance from the line to the center of the pixel, along the shorter axis. The distance is in 1/256 pixel. It goes to the next smaller number, also below 0. `documented` [44]
@@ -837,6 +837,7 @@ That programs do not do this is a `guess`. Firmware 1.50 gives the same pictures
 - **What does the GE do if W is 0?** Draw a triangle with one such vertex.
 - **Which light of command `0xC1` gives S?** Draw a texture in mode 2 with two different lights.
 - **What does command `0x15` do?** Draw the same triangle with different values.
+- **What does command `0x25` do with triangles, rectangles and points?** Draw each shape with the switch on and off, with blending that shows the alpha. Compare the pixels and the alpha.
 - **What does a texture do with a smooth line?** Draw a smooth line with a texture that has a different color and alpha in each texel. Do this with each texture effect, and read the colors.
 
 ## Sources

@@ -27,11 +27,20 @@ pub fn examine(draw: &Draw<'_>, state: &State) -> Result<(), Fault> {
         draw.shape,
         Shape::Primitive(Primitive::Lines | Primitive::LineStrip)
     );
-    let is_unknown = is_line && has_smooth_lines(state) && state.texture().is_some();
-    first_fault(&[(is_unknown, "a smooth line with a texture")])
+    let is_smooth = has_smooth_lines(state);
+    let unknown = [
+        (
+            is_smooth && !is_line,
+            "smooth edges of a shape that is not a line",
+        ),
+        (
+            is_smooth && state.texture().is_some(),
+            "a smooth line with a texture",
+        ),
+    ];
+    first_fault(&unknown)
 }
 
-/// The switch has an effect only on lines.
 pub fn has_smooth_lines(state: &State) -> bool {
     state.clear().is_none() && state.has_smooth_edges()
 }

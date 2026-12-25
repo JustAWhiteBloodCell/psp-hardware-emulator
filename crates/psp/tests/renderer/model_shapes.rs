@@ -79,7 +79,7 @@ fn shapes_have_the_pixels_of_the_reference() {
                     0x1D00_0001, // culling
                     0x9B00_0000 | (seed / 8 % 2),
                 ]);
-                if seed > 32 {
+                if seed > 32 && [LINES, LINE_STRIP].contains(&primitive) {
                     commands.push(SMOOTH_LINES);
                     commands.extend(SHOW_ALPHA);
                 }

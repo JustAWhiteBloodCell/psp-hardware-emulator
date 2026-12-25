@@ -61,23 +61,6 @@ fn the_distance_to_a_smooth_line_is_its_alpha() {
 }
 
 #[test]
-fn other_shapes_keep_their_alpha() {
-    software_gpu::run("smooth_lines::other_shapes_keep_their_alpha", |device| {
-        let points = [[16, 16], [80, 16], [16, 80]];
-        for (primitive, count) in [(POINTS, 1), (TRIANGLES, 3), (RECTANGLES, 2)] {
-            let mut bench = Bench::new(device);
-            let mut points = points;
-            if primitive == RECTANGLES {
-                points[1] = [80, 80];
-            }
-            let corners = corners(&points[..count]);
-            draw(&mut bench, &commands(), &corners, primitive | count as u32);
-            assert_eq!(bench.pixel(1, 1), shown(VERTEX_ALPHA), "{primitive:#x}");
-        }
-    });
-}
-
-#[test]
 fn clear_mode_has_no_smooth_lines() {
     software_gpu::run("smooth_lines::clear_mode_has_no_smooth_lines", |device| {
         let mut bench = Bench::new(device);
@@ -85,6 +68,39 @@ fn clear_mode_has_no_smooth_lines() {
         let corners = corners(&[[16, 16], [80, 16]]);
         draw(&mut bench, &commands, &corners, LINES | 2);
         assert_eq!(bench.pixel(2, 1), VERTEX_ALPHA << 24 | 255);
+    });
+}
+
+fn assert_fault(result: &Result<(), Fault>, expected: &str) {
+    let is_correct = matches!(
+        result,
+        Err(Fault::Unsupported { what, .. }) if *what == expected
+    );
+    assert!(is_correct, "{expected}: {result:?}");
+}
+
+/// No source tells what the switch does with them.
+#[test]
+fn other_smooth_shapes_are_a_fault() {
+    software_gpu::run("smooth_lines::other_smooth_shapes_are_a_fault", |device| {
+        for primitive in [POINTS, TRIANGLES, RECTANGLES] {
+            let mut bench = Bench::new(device);
+            let corners = [
+                (1, 1, 0),
+                (5, 1, 0),
+                (1, 5, 0),
+                (5, 5, 0),
+                (1, 1, 0),
+                (5, 1, 0),
+            ];
+            let result = bench.draw(&[SMOOTH_LINES], primitive, &corners);
+            assert_fault(&result, "smooth edges of a shape that is not a line");
+        }
+        let mut bench = Bench::new(device);
+        // A surface with 4 x 4 points.
+        let surface = [SMOOTH_LINES, 0x1200_019F, 0x0100_2000, 0x0500_0404];
+        let result = bench.run(&surface);
+        assert_fault(&result, "smooth edges of a shape that is not a line");
     });
 }
 
@@ -96,16 +112,7 @@ fn a_smooth_line_with_a_texture_is_a_fault() {
             let mut bench = Bench::new(device);
             let corners = [(0, 0, (1, 1, 0)), (4, 0, (5, 1, 0))];
             let result = bench.draw_textured(&[TEXTURE_ON, SMOOTH_LINES], LINES, &corners);
-            assert!(
-                matches!(
-                    result,
-                    Err(Fault::Unsupported {
-                        what: "a smooth line with a texture",
-                        ..
-                    })
-                ),
-                "{result:?}"
-            );
+            assert_fault(&result, "a smooth line with a texture");
         },
     );
 }
