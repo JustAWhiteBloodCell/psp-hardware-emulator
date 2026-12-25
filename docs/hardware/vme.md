@@ -105,7 +105,7 @@ This is the word of an element:
 
 | Word | Contents |
 |---|---|
-| 0 | Bit 31: the generator operates. Bits 24, 25 and 26: the outer, middle and inner loop change the address. Bits 16 to 19: the data. They are 0 for the front and 1 for the back. For an output they are 6 for an element or a sum of two elements, and 7 for the sum of all. Bits 0 to 10: the first address |
+| 0 | Bit 31: the generator operates. Without it, the other words have no function. Bits 24, 25 and 26: the outer, middle and inner loop change the address. Bits 16 to 19: the data. They are 0 for the front and 1 for the back. For an output they are 6 for an element or a sum of two elements, and 7 for the sum of all. Bits 0 to 10: the first address |
 | 1, 2, 3 | The inner, middle and outer loop. The high half is the step, and bits 0 to 13 are the last offset. Bits 14 and 15 are 0, 2 and 3 |
 | 4 | Bits 0 to 10: an offset for the address. Bits 25 and 26: the end of a sum. Only bit 26: after the inner loop. The two bits: after the middle loop. Bits 28, 29 and 30: the inner, middle and outer loop go backward |
 | 5 | Bits 19 to 21: one bit that the program sets together with an offset. Its function is unknown. The value `0x20030006` reverses the 6 bits of the index of the inner loop |
@@ -135,9 +135,25 @@ An output can have the sum of the results A to D of the elements 0 to 3. We know
 | `0x00600844` | `0x00600100` | 0 | A - B | C + D |
 | `0x00600811` | `0x00600100` | 0 | A + B | C - D |
 | `0x00600188` | `0x00600100` | `0x00600100` | A + B + C + D | A + B + C + D |
+| `0x00600170` | `0x00600100` | `0x00602000` | A + B, C + D | None |
+| `0x00600109` | `0x00600800` | `0x00602000` | None | A + B, C + D |
+| `0x000080BB` | `0x00008000` | `0x00002000` | A, C | A, C |
 | `0x20600155` | `0x20600100` | `0x30600450` | [Transform](#transform) | [Transform](#transform) |
 
-The label is `inferred`. We calculated the configurations 21, 23, 25, 26 and 27 with the tables of the program and with each possible combination of signs. Only this combination gives the inverse MDCT of [4], and its largest error is 3 × 10^-6. The next one has an error of 4.8.
+The label is `inferred`. The three rows for the [sine waves](#sine-waves) have their own evidence there. For the other ones, we calculated the configurations 21, 23, 25, 26 and 27 with the tables of the program and with each possible combination of signs. Only this combination gives the inverse MDCT of [4], and its largest error is 3 × 10^-6. The next one has an error of 4.8.
+
+An output also has a value for its data in its generator. It is 7 for the sum of all, and 6 for the other sums. For the sine waves, the values are 6 and 7, then 7 and 6, and then 7 for the buffers 0 and 1 and 4 for the buffers 2 and 3.
+
+### Sine waves
+
+Group C makes sine waves. Configurations 11 and 12 calculate two waves with `y[n + 2] = 2 * cos * y[n + 1] - y[n]`, for 62 results. Configurations 9 and 10 multiply the two waves by a factor and add them to the sum of the earlier waves. The label is `inferred` from these facts:
+
+- The program writes the first two values of each wave to the buffers 2 and 3, and one factor for the sum of products. In the trial, this factor is 0.99998. The other factor is -0.5, and the shift multiplies the two by 2.
+- The start of the wave in buffer 3 is halfway between the first two values in buffer 2. Thus the buffers have the even and the odd samples of one wave.
+- The program copies the first two values also to the buffers 0 and 1. The run must thus write each result to two buffers.
+- The factor for the earlier sum is 1.0.
+
+The signs in configurations 9 and 10 are a `guess`: a sum with a minus gives the same waves with the opposite sign.
 
 ### Transform
 
@@ -150,7 +166,7 @@ Configuration 25 makes a Fourier transform with 64 complex values and 6 stages. 
 ## Run
 
 - Each turn of the loops reads the inputs, does the operation of each element, and writes the outputs. An output that does not move in the inner loop keeps the last result.
-- The VME has delays of some cycles between an input and an output. `documented` [2] We do not know them. Thus a read of a word that the same run wrote is a fault.
+- The VME has delays of some cycles between an input and an output. `documented` [2] We do not know them. Thus a read of a word that the same run wrote less than 5 turns before is a fault. Configurations 11 and 12 read such a word after 5 turns. It is `inferred` that they get the new value, because they make no sine wave with the old one.
 - A generator with more than 8,192 turns is a fault. This is a limit of the emulator, and not of the VME. The product of the three loops can be 2^42, and the largest configuration of the program has 3,072 turns.
 
 ## Arithmetic
@@ -172,8 +188,8 @@ Command 20 (hexadecimal) decodes one frame. Slot 0 is the configuration at `0x00
 |---|---|---|---|
 | A | 0, 1, 2, 37, 38, 39 | Before the subbands | Inverse quantization, power compensation and stereo |
 | B | 21 to 30, 6, 5, and one time 3 and 4 | A chain of 10 configurations for each subband. It ran 11 times for each channel. Two pairs of slots alternate | Inverse MDCT with its window and overlap |
-| C | 9 to 12, 14 to 18 | Three times for each channel. One slot runs 30, 22 and 6 times | Not clear: gain control, sine waves or noise |
-| D | 19, 20 | Only in the second frame, with 32 runs for each channel | Not clear, as C |
+| C | 9 to 12, 14 to 18 | Three times for each channel. Two slots run alternately, 30, 22 and 6 times together | [Sine waves](#sine-waves), with a window in 16 to 18 |
+| D | 19, 20 | Only in the second frame, with 32 runs for each channel | Noise. Slot 19 multiplies a table of small values without a visible pattern by a factor |
 | E | 31 to 36 | The last group for each channel | The filter that joins the subbands. See [Address generators](#address-generators) |
 
 We compared the sequence with a public description of ATRAC3plus. It has 16 subbands, 2,048 samples in a frame, and an MDCT of 128 points. `documented` [4] Group B is its inverse MDCT: configurations 21 to 24 do the first rotation, 25 does the transform, and 26 and 27 do the second rotation. See [Sums of the elements](#sums-of-the-elements).
@@ -214,6 +230,7 @@ For each test, use a PSP-1001 and invented data. Load an invented configuration 
 - **What are the fields of the words `0x60` to `0x68`?** Use one turn with the results 1, 10, 100 and 1000, and change one bit at a time.
 - **Which words does the transform change?** Fill all buffers with a pattern before it.
 - **Does a sum of elements round one time or four times?** Use four products with a half of the last bit each.
+- **Which signs do the words `0x00600170` and `0x00600109` give?** Use one turn with the results 1, 10, 100 and 1000.
 - **How does the VME round?** Multiply values whose exact product is half of the last bit, with positive and negative signs.
 - **When does a result saturate?** Use inputs immediately below and above each limit.
 - **How many bits does the accumulator have?** Add the largest product again and again, until the result is incorrect.

@@ -267,7 +267,7 @@ fn a_run_that_is_not_complete_is_a_fault() {
         ),
         (
             vec![(OUTPUT, 0x8406_0002)],
-            "a read after a write of the word",
+            "an early read after a write of the word",
             2,
         ),
     ] {

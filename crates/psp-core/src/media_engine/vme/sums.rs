@@ -8,58 +8,74 @@ use crate::fault::Fault;
 pub(super) type Terms = [i32; ELEMENTS];
 
 /// We know only full values of the three words, and not their fields.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum Sums {
-    /// Each output has its own element.
-    None,
-    /// The first difference is A - B, and the second sum is C + D.
-    DifferenceAndSum,
-    SumAndDifference,
-    All,
-    Transform,
+#[derive(Clone, Copy)]
+pub(super) struct Sums {
+    words: [u32; 3],
+    /// The value in the generator of each output that gets these sums.
+    pub(super) data: [u32; ELEMENTS],
+    /// The elements for the output that goes to each buffer.
+    pub(super) terms: [Terms; ELEMENTS],
 }
 
-const KNOWN: [([u32; 3], Sums); 5] = [
-    ([0, 0, 0], Sums::None),
-    ([0x0060_0844, 0x0060_0100, 0], Sums::DifferenceAndSum),
-    ([0x0060_0811, 0x0060_0100, 0], Sums::SumAndDifference),
-    ([0x0060_0188, 0x0060_0100, 0x0060_0100], Sums::All),
-    ([0x2060_0155, 0x2060_0100, 0x3060_0450], Sums::Transform),
+const A: Terms = [1, 0, 0, 0];
+const B: Terms = [0, 1, 0, 0];
+const C: Terms = [0, 0, 1, 0];
+const D: Terms = [0, 0, 0, 1];
+const A_AND_B: Terms = [1, 1, 0, 0];
+const C_AND_D: Terms = [0, 0, 1, 1];
+const ALL: Terms = [1; ELEMENTS];
+const NONE: Terms = [0; ELEMENTS];
+/// No generator can have this value, so an output that has no sum is a fault.
+const NO_DATA: u32 = u32::MAX;
+const TRANSFORM: [u32; 3] = [0x2060_0155, 0x2060_0100, 0x3060_0450];
+
+const KNOWN: [Sums; 8] = [
+    Sums::new([0, 0, 0], [6; 4], [A, B, C, D]),
+    Sums::new(
+        [0x0060_0844, 0x0060_0100, 0],
+        [6; 4],
+        [[1, -1, 0, 0], [1, -1, 0, 0], C_AND_D, C_AND_D],
+    ),
+    Sums::new(
+        [0x0060_0811, 0x0060_0100, 0],
+        [6; 4],
+        [A_AND_B, A_AND_B, [0, 0, 1, -1], [0, 0, 1, -1]],
+    ),
+    Sums::new([0x0060_0188, 0x0060_0100, 0x0060_0100], [7; 4], [ALL; 4]),
+    Sums::new(
+        [0x0060_0170, 0x0060_0100, 0x0060_2000],
+        [6, 7, NO_DATA, NO_DATA],
+        [A_AND_B, C_AND_D, NONE, NONE],
+    ),
+    Sums::new(
+        [0x0060_0109, 0x0060_0800, 0x0060_2000],
+        [NO_DATA, NO_DATA, 7, 6],
+        [NONE, NONE, A_AND_B, C_AND_D],
+    ),
+    // One result goes to two buffers.
+    Sums::new([0x80BB, 0x8000, 0x2000], [7, 7, 4, 4], [A, C, A, C]),
+    Sums::new(TRANSFORM, [NO_DATA; 4], [NONE; 4]),
 ];
 
 impl Sums {
-    pub(super) fn new(words: [Word; 3]) -> Result<Self, Fault> {
+    const fn new(words: [u32; 3], data: [u32; ELEMENTS], terms: [Terms; ELEMENTS]) -> Self {
+        Self { words, data, terms }
+    }
+
+    pub(super) fn find(words: [Word; 3]) -> Result<Self, Fault> {
         let values = words.map(|word| word.value);
-        let known = KNOWN.iter().find(|(known, _)| *known == values);
-        known.map(|&(_, sums)| sums).ok_or_else(|| {
-            let first = KNOWN.iter().find(|(known, _)| known[0] == values[0]);
-            let expected = first.map_or([!values[0]; 3], |&(known, _)| known);
-            let mut different = words.iter().zip(expected);
-            let word = different.find(|(word, expected)| word.value != *expected);
-            word.map_or(words[0], |(word, _)| *word)
-                .fault("the sums of the elements")
-        })
+        if let Some(sums) = KNOWN.iter().find(|known| known.words == values) {
+            return Ok(*sums);
+        }
+        let first = KNOWN.iter().find(|known| known.words[0] == values[0]);
+        let expected = first.map_or([!values[0]; 3], |known| known.words);
+        let mut different = words.iter().zip(expected);
+        let word = different.find(|(word, expected)| word.value != *expected);
+        let word = word.map_or(words[0], |(word, _)| *word);
+        Err(word.fault("the sums of the elements"))
     }
 
-    /// The value in the generator of an output that gets these sums.
-    pub(super) fn output_data(self) -> u32 {
-        match self {
-            Self::None | Self::DifferenceAndSum | Self::SumAndDifference => 6,
-            Self::All => 7,
-            Self::Transform => 8,
-        }
-    }
-
-    /// The elements for the output that goes to this buffer.
-    pub(super) fn terms(self, buffer: usize) -> Terms {
-        let is_first = buffer < 2;
-        match self {
-            Self::DifferenceAndSum if is_first => [1, -1, 0, 0],
-            Self::SumAndDifference if is_first => [1, 1, 0, 0],
-            Self::DifferenceAndSum => [0, 0, 1, 1],
-            Self::SumAndDifference => [0, 0, 1, -1],
-            Self::All => [1; ELEMENTS],
-            Self::None | Self::Transform => std::array::from_fn(|index| (index == buffer).into()),
-        }
+    pub(super) fn is_transform(&self) -> bool {
+        self.words == TRANSFORM
     }
 }

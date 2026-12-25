@@ -5,6 +5,7 @@ mod filter;
 mod lines;
 mod rotation;
 mod run;
+mod waves;
 
 use psp_core::{
     access::Access, address::PhysAddr, bus::Bus, cpu::StopCause, fault::Fault,

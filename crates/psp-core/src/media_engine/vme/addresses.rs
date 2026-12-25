@@ -36,10 +36,11 @@ impl Generator {
     /// Returns nothing for a generator that has no work.
     pub(super) fn new(words: [Word; WORDS], data: u32) -> Result<Option<Self>, Fault> {
         let [mode, inner, middle, outer, format, place] = words;
-        if words.map(|word| word.value) == NO_WORK {
+        // Bit 31 is the permission. The other words of a generator without it have no function.
+        if !mode.bit(31) && (mode.value == 0x0400_0000 || words.map(|word| word.value) == NO_WORK) {
             return Ok(None);
         }
-        // Bit 31 is the permission, and bits 24 to 26 permit the steps.
+        // Bits 24 to 26 permit the steps.
         mode.require(0xF8F0_F800, 0x8000_0000)?;
         mode.check(mode.bits(16, 4) == data, "the data of a generator")?;
         format.require(0x88FF_F800, 0x0002_0000)?;

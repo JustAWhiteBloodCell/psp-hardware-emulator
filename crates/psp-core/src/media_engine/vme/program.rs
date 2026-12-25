@@ -40,16 +40,16 @@ impl Program {
             words.get(offset).require(u32::MAX, 0)?;
         }
         words.get(DELAYS).require(u32::MAX, DELAYS_VALUE)?;
-        let sums = Sums::new(SUMS.map(|offset| words.get(offset)))?;
-        if sums == Sums::Transform {
+        let sums = Sums::find(SUMS.map(|offset| words.get(offset)))?;
+        if sums.is_transform() {
             return Transform::new(words).map(Self::Transform);
         }
         Ok(Self::Loops(Box::new(Loops {
             elements: words.elements()?,
             sums,
-            fronts: generators(words, FRONT_MAP, 0, FROM_BUFFER)?,
-            backs: generators(words, BACK_MAP, 1, FROM_BUFFER)?,
-            outputs: generators(words, OUTPUT_MAP, 2, sums.output_data())?,
+            fronts: generators(words, FRONT_MAP, 0, [FROM_BUFFER; ELEMENTS])?,
+            backs: generators(words, BACK_MAP, 1, [FROM_BUFFER; ELEMENTS])?,
+            outputs: generators(words, OUTPUT_MAP, 2, sums.data)?,
         })))
     }
 
@@ -66,12 +66,12 @@ fn generators(
     words: &Words<'_>,
     map: u32,
     kind: u32,
-    data: u32,
+    data: [u32; ELEMENTS],
 ) -> Result<[Option<Generator>; ELEMENTS], Fault> {
     let map = words.get(map);
     map.require(0xFFFF_CCCC, 0)?;
     let mut own = [None; ELEMENTS];
-    for (buffer, generator) in (0..).zip(&mut own) {
+    for ((buffer, generator), data) in (0..).zip(&mut own).zip(data) {
         *generator = Generator::new(words.generator(buffer, kind), data)?;
     }
     Ok(std::array::from_fn(|buffer| {

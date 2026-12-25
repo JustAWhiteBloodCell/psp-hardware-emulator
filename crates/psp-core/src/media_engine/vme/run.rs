@@ -29,7 +29,7 @@ pub(super) fn run(loops: &Loops, memory: &mut VmeMemory) -> Result<(), Fault> {
         for output in &outputs {
             let address = output.port.address(turn)?;
             memory.set_number(address, join(output.terms, results))?;
-            written.add(address);
+            written.add(address, turn);
         }
     }
     Ok(())
@@ -61,7 +61,7 @@ impl Output {
         let outputs = outputs.filter_map(|(buffer, generator)| {
             Some(Self {
                 port: Port::new(0, buffer, (*generator)?),
-                terms: loops.sums.terms(buffer),
+                terms: loops.sums.terms[buffer],
             })
         });
         outputs.collect()
@@ -108,7 +108,7 @@ impl Lane {
     fn turn(&mut self, turn: u32, memory: &VmeMemory, written: &Written) -> Result<i32, Fault> {
         let read = |port: &Port| {
             let address = port.address(turn)?;
-            written.check(address)?;
+            written.check(address, turn)?;
             memory.number(address)
         };
         let front = self.front.as_ref().map_or(Ok(0), read)?;
@@ -145,27 +145,33 @@ impl Port {
     }
 }
 
-/// The words of the first group that this run already wrote. A read of such a word depends on
-/// the delays of the VME, which we do not know.
-struct Written(Vec<bool>);
+/// The smallest number of turns between a write and a read of the same word that the program uses.
+/// We do not know the delays of the VME, so an earlier read is a fault.
+const DELAY: u32 = 5;
+
+/// The last turn, plus 1, that wrote each word of the first group.
+struct Written(Vec<u32>);
 
 impl Default for Written {
     fn default() -> Self {
-        Self(vec![false; ELEMENTS * BUFFER as usize])
+        Self(vec![0; ELEMENTS * BUFFER as usize])
     }
 }
 
 impl Written {
-    fn add(&mut self, address: u32) {
-        if let Some(word) = self.0.get_mut(address as usize) {
-            *word = true;
+    fn add(&mut self, address: u32, turn: u32) {
+        if let Some(last) = self.0.get_mut(address as usize) {
+            *last = turn + 1;
         }
     }
 
-    fn check(&self, address: u32) -> Result<(), Fault> {
+    fn check(&self, address: u32, turn: u32) -> Result<(), Fault> {
         match self.0.get(address as usize) {
-            Some(true) => Err(unsupported("a read after a write of the word", address)),
-            Some(false) | None => Ok(()),
+            Some(&last @ 1..) if turn + 1 < last + DELAY => {
+                let what = "an early read after a write of the word";
+                Err(unsupported(what, address))
+            }
+            Some(_) | None => Ok(()),
         }
     }
 }
