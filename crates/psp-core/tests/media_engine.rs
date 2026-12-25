@@ -125,6 +125,8 @@ fn the_clock_frequency_keeps_its_two_fields() {
     // The exception handler of 2.50 writes this value.
     chip.write(frequency, 0xBC20_0020).unwrap();
     assert_eq!(chip.read(frequency), Ok(0x0020_0020));
+    assert!(chip.write(frequency, 0xBC20_0021).is_err());
+    assert!(chip.write(frequency, 1 << 9).is_err());
 }
 
 #[test]

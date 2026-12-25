@@ -32,7 +32,7 @@ pub(super) fn attach(
     let clocks = Box::new(Register::new("the bus clock bits", 0x0007_FFFF));
     bus.attach(PhysAddr(0x1C10_0050), 4, clocks);
     let frequency = Box::new(Register {
-        ignores_other_bits: true,
+        other_value: Some(0xBC20_0020),
         ..Register::new("the clock frequency", 0x01FF_01FF)
     });
     bus.attach(PhysAddr(0x1C20_0000), 4, frequency);
@@ -66,7 +66,7 @@ struct Register {
     name: &'static str,
     bits: u32,
     /// See docs/hardware/media-engine.md#emulation
-    ignores_other_bits: bool,
+    other_value: Option<u32>,
     value: u32,
 }
 
@@ -75,7 +75,7 @@ impl Register {
         Self {
             name,
             bits,
-            ignores_other_bits: false,
+            other_value: None,
             value: 0,
         }
     }
@@ -88,7 +88,7 @@ impl Device for Register {
 
     fn write(&mut self, _: u32, value: u32, _: &mut Memory) -> Result<(), Fault> {
         let unknown = value & !self.bits;
-        if unknown != 0 && !self.ignores_other_bits {
+        if unknown != 0 && self.other_value != Some(value) {
             return Err(Fault::Unsupported {
                 device: DEVICE,
                 what: self.name,
@@ -109,7 +109,7 @@ impl Device for Register {
             name: _,
             // The construction gives them.
             bits: _,
-            ignores_other_bits: _,
+            other_value: _,
             value,
         } = self;
         file.section(id, |section| section.value(value))

@@ -219,7 +219,7 @@ The module is `crates/psp-core/src/media_engine/`.
 - A reset changes only the CPU. The local RAM and the private registers keep their values. This is a `guess`.
 - After the reset, all registers of this CPU are as after power-on, thus usually 0. This is a `guess`. It is different from the [reset of the main CPU](cpu.md#reset), for which we have evidence.
 - The registers with "Probably not" in the [table](#registers) are private. The main CPU cannot see them.
-- `0x1C200000` is also private, and it is 0 at the start. This is a `guess`. It has two fields, bits 0 to 8 and 16 to 24, because the program compares these fields. The register ignores the other bits: the exception handler of 2.50 writes the value `0xBC200020`, which has `0x20` in the two fields. `inferred` from `meimg.img` of 2.50 at `0x8830214C` The clocks have no effect on the speed.
+- `0x1C200000` is also private, and it is 0 at the start. This is a `guess`. It has two fields, bits 0 to 8 and 16 to 24, because the program compares these fields. The exception handler of 2.50 writes the value `0xBC200020`, which has `0x20` in the two fields. `inferred` from `meimg.img` of 2.50 at `0x8830214C` For this value, the register keeps only the two fields. This is a `guess`. Each other value with more bits is a fault. The clocks have no effect on the speed.
 - The reset of the VME is complete immediately. This is a `guess`.
 - `0x1CC00030`, `0x1CC00040` and `0x1CC00070` accept only the value of the start code. A read of them is a fault.
 - The [DMA of the VME](#dma-of-the-vme) does the fills, the copies `0x40`, `0x50`, `0x58` and `0x5A`, and the commands in the subsequent points. All other commands are a fault, and also each word outside the buffers and lines that overlap.
