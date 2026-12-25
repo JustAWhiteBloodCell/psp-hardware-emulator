@@ -115,7 +115,7 @@ It draws all primitives in through mode, with colors and textures. With the tran
 - One image has all levels of a texture, one below the other. The levels of a PSP texture can have sizes that the levels of a host image cannot have.
 - `switches.rs` reads the state and finds the parts that the renderer does not know.
 - `shapes.rs` changes each primitive into triangles. It also gives them the color for flat shading, because GPUs use different vertices for it.
-- `lines.rs` changes a line into two triangles with a width of one pixel, and a point into a square. The lines of the host are not the same on all GPUs.
+- `lines.rs` changes a point into a square, and a line into two triangles that are a little larger than it. The shader `lines.glsl` then finds the exact pixels with integers. The lines of the host are not the same on all GPUs.
 - `pipeline.rs` keeps one GPU pipeline for each set of write masks, culling and depth rules.
 - The viewport always has 1024 x 1024 pixels. Thus the positions of the PSP have no rounding errors, and the scissor area limits the pixels.
 

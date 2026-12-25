@@ -21,7 +21,7 @@ pub const VERTEX_TYPE: u32 = 0x1200_019F;
 /// The same with a normal in floating point.
 pub const TYPE_WITH_NORMAL: u32 = VERTEX_TYPE | 3 << 5;
 const NO_TEXTURE: [u32; 1] = [0x1E00_0000];
-const THROUGH_TYPE: u32 = 0x1280_019F;
+pub const THROUGH_TYPE: u32 = 0x1280_019F;
 const GRADIENT: u32 = 0x0830_0000;
 const GRADIENT_SIDE: u8 = 128;
 /// The texture of `gradient`.
@@ -33,7 +33,7 @@ pub const GRADIENT_TEXTURE: [u32; 6] = [
     0xC300_0003,
     0xC900_0003,
 ];
-const DEPTHS: u32 = TARGET + 0x1000;
+pub const DEPTHS: u32 = TARGET + 0x1000;
 
 /// The highest 24 bits of the number.
 pub fn float(command: u32, value: f32) -> u32 {

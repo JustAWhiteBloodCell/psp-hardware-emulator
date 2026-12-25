@@ -506,16 +506,30 @@ These facts are `documented` [5]. We examined only through mode.
 - Culling has no effect on points, lines, rectangles and in clear mode.
 - A draw changes alpha in the color buffer only with the stencil test or in clear mode.
 
-### Lines and points
+### Points
 
-`documented` [5]. This source tells that its method for lines is not exact.
+`documented` [5]. A point is one pixel. It has the location without the fraction of X and Y.
 
-- A point is one pixel. It has the location without the fraction of X and Y.
-- A line has one pixel for each step along its longer axis. The first vertex has a pixel, and the last one has none. Thus the lines of a strip do not draw a common pixel two times.
-- The GE calculates the shorter axis at the start of each step and ignores its fraction.
-- If a line goes back along an axis, it starts 1/16 pixel before its first vertex. Thus its first pixel is the one before the vertex.
+### Lines
 
-A line without smooth shading has the color of its last vertex. With smooth shading, the color changes between the two vertices. We use the value at the center of each pixel. This is a `guess`: source [5] uses the start of each step, and it gives a line with two different colors only the last color.
+The sources give two rules for the pixels of a line. We use the diamond rule, in through mode and with a transformation.
+
+**The old rule.** `documented` [5], version 1.18.1. A line has one pixel for each step along its longer axis. The first vertex has a pixel, and the last one has none. The source tells that this method is not exact.
+
+**The diamond rule.** `documented` [38], [39] and [40]. Its author compared it with pictures of a console, and only about 20 % of the lines of the old rule were equal. The new rule gave the correct pixels for all 320 lines. We did not measure it.
+
+- Each pixel has a diamond. Its corners are 1/2 pixel to the left, to the right, above and below the center of the pixel.
+- A line has a pixel if it touches the diamond and does not end in it. Thus two lines of a strip do not draw the same pixel at their common vertex. Possibly no line draws the pixel there.
+- The two upper sides and the upper corner are in the diamond. The other sides and corners are not in it.
+- If the line is along Y, X and Y are exchanged. Then the two left sides and the left corner are in the diamond. A diagonal line is along Y. `documented` [41]
+
+The values of a pixel come from its center:
+
+- The color, the depth and the texture coordinates change along the longer axis. The center can be before the start of the line or after its end. Then the values continue outside those of the vertices, up to their limits. `documented` [41], [42] and [43]
+- The GE calculates the change for each 1/16 pixel with 14 bits after the point, and we use the numbers of the host.
+- We do the same for the fog, and for the texture coordinates of through mode. This is a `guess`.
+- A line without smooth shading has the color of its last vertex. `documented` [5]
+- A line without a length has no pixels.
 
 ### Clear mode
 
@@ -790,8 +804,6 @@ That programs do not do this is a `guess`. Firmware 1.50 gives the same pictures
 - **What does a surface with less than 4 control points do?** Draw one with 3 x 4 points, and read the vertex address.
 - **Which color does a vertex without a color have?** Draw a point in through mode with different colors of the material.
 - **What does a texture do without texture coordinates?** Draw a rectangle with a texture and a vertex type without coordinates.
-- **Which pixels does a line have?** Draw lines from one point to all pixels of a square around it, and read the pixels. Do it again with locations between two pixels.
-- **Which color does each pixel of a line have?** Draw a line of 16 pixels with two colors, with and without smooth shading. Do the same with a depth and with a texture.
 - **Which weights do the bones use with morph vertices?** Draw a point with two bones and two morph vertices. Give the morph vertices different weights for the bones.
 - **Which color does a clipped line have without smooth shading?** Draw a line with two colors through the plane Z = -W, with the last vertex in front of the plane and behind it.
 - **Which location in the memory has a depth?** Clear the depth of one pixel, and read the graphics memory through all its address ranges. Do it again with the same address for the color and the depth.
@@ -854,3 +866,9 @@ That programs do not do this is a `guess`. Firmware 1.50 gives the same pictures
 35. PPSSPP, the change for the [palette of each level](https://github.com/hrydgard/ppsspp/commit/347f3668ac95001eeb80d27f3a4b5a456088caa6) of 2026-10-01
 36. PPSSPP, the change for the [Q of a level](https://github.com/hrydgard/ppsspp/commit/8d8fc726a5f6799120fcc2afc22db23ea826870b) of 2026-10-01
 37. PPSSPP, the change for [dithering with alpha 0](https://github.com/hrydgard/ppsspp/commit/8b3f3b20def9ac4de246a469f2881f1280df46ab) of 2026-10-01
+38. PPSSPP, the change for the [diamond of a line](https://github.com/hrydgard/ppsspp/commit/5dba44d0c30f3be82de5d9b02b72b13e89b49b02) of 2026-10-01
+39. PPSSPP, the change for [lines along Y](https://github.com/hrydgard/ppsspp/commit/47261f8b867c38be8bae19a59100b314930ddbaf) of 2026-10-01
+40. PPSSPP, the change for the [corners of a diamond](https://github.com/hrydgard/ppsspp/commit/683f593de57f23e93c7a1c5a2d17b3ee880baf9b) of 2026-10-02
+41. PPSSPP, the change for the [colors of a line](https://github.com/hrydgard/ppsspp/commit/6fe7d5d35c123234d03b37f63845a032ac288cf0) of 2026-10-01
+42. PPSSPP, the change for the [depth of a line](https://github.com/hrydgard/ppsspp/commit/0357baf1b7671ed2bd67a0d97caf6035ad20c0a8) of 2026-10-02
+43. PPSSPP, the change for the [texture coordinates of a line](https://github.com/hrydgard/ppsspp/commit/3fcce3895e91b1bf646c6a182e16ce60c207ca73) of 2026-10-02

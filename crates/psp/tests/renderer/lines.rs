@@ -1,7 +1,12 @@
-//! The rules are in docs/hardware/graphics-engine.md#lines-and-points.
+//! The rules are in docs/hardware/graphics-engine.md#lines and #points.
 
 use crate::{
-    bench::{Bench, Corner, LINE_STRIP, LINES, OLD, POINTS, SIDE, SMOOTH, drawn, scissor_end},
+    bench::{
+        Bench, Corner, LINE_STRIP, LINES, OLD, POINTS, SIDE, SMOOTH, TARGET, drawn, scissor_end,
+    },
+    diamond::{Point, has_pixel},
+    geometry::Vertex,
+    model::{DEPTHS, Random, THROUGH_TYPE, deep_bench, draw},
     software_gpu,
 };
 use psp_core::address::PhysAddr;
@@ -10,18 +15,13 @@ use std::collections::HashSet;
 const COLOR: u32 = 0xFF66_5544;
 const COUNT_IN_STENCIL: [u32; 3] = [0x2400_0001, 0xDCFF_0001, 0xDD04_0000];
 
-/// The pixels of a line. The coordinates are in 1/16 pixel, as in the GE.
+/// The pixels of a line between the corners of pixels.
 fn line(start: (i16, i16), end: (i16, i16)) -> HashSet<(i32, i32)> {
-    let scale = |(x, y): (i16, i16)| (i32::from(x) * 16, i32::from(y) * 16);
-    let ((x0, y0), (x1, y1)) = (scale(start), scale(end));
-    let steps = (x1 - x0).abs().max((y1 - y0).abs()) / 16;
-    // A line that goes back starts in the pixel before its first corner.
-    let at = |from: i32, to: i32, step: i32| {
-        let from_inside = if from > to { from - 1 } else { from };
-        (from_inside * steps + (to - from) * step).div_euclid(16 * steps)
-    };
-    (0..steps)
-        .map(|step| (at(x0, x1, step), at(y0, y1, step)))
+    let ends = [start, end].map(|(x, y)| [x, y].map(|at| i64::from(at) * 16));
+    let pixels = (0..SIDE * SIDE).map(|at| (at % SIDE, at / SIDE));
+    pixels
+        .filter(|&(x, y)| has_pixel(ends, x, y))
+        .map(|(x, y)| (x as i32, y as i32))
         .collect()
 }
 
@@ -33,8 +33,8 @@ fn assert_line(bench: &Bench, name: &str, pixels: &HashSet<(i32, i32)>) {
 }
 
 #[test]
-fn a_line_has_one_pixel_for_each_step() {
-    software_gpu::run("lines::a_line_has_one_pixel_for_each_step", |device| {
+fn a_line_has_the_pixels_of_its_diamonds() {
+    software_gpu::run("lines::a_line_has_the_pixels_of_its_diamonds", |device| {
         let ends = (0..=14).flat_map(|at| [(at, 0), (at, 14), (0, at), (14, at)]);
         for end in ends.chain([(40, 9), (-30, 5), (7, -12)]) {
             let mut bench = Bench::new(device);
@@ -43,6 +43,106 @@ fn a_line_has_one_pixel_for_each_step() {
             assert_line(&bench, &format!("to {end:?}"), &line((7, 7), end));
         }
     });
+}
+
+fn vertex(point: Point, depth: f32, red: u8) -> Vertex {
+    let [x, y] = point.map(|at| f32::from(i16::try_from(at).unwrap()) / 16.0);
+    Vertex {
+        position: [x, y, depth],
+        color: [red, 0, 0, 0],
+        ..Vertex::default()
+    }
+}
+
+/// Each line has a different buffer. Most lines start or end in a diamond, on its side or on its
+/// corner.
+#[test]
+fn a_line_between_two_steps_has_the_pixels_of_its_diamonds() {
+    software_gpu::run(
+        "lines::a_line_between_two_steps_has_the_pixels_of_its_diamonds",
+        |device| {
+            let mut bench = Bench::new(device);
+            let mut random = Random(1);
+            for seed in 0..3000 {
+                let size = [48, 256, 6000][seed % 3];
+                let mut point =
+                    |first: i64| [(); 2].map(|()| i64::from(random.below(size)) + first);
+                let middle = 128 - i64::from(size) / 2;
+                let start = if seed % 2 == 0 {
+                    point(middle)
+                } else {
+                    point(middle).map(|at| at / 8 * 8)
+                };
+                let mut end = point(middle);
+                if seed % 5 == 0 {
+                    // A diagonal line.
+                    let step = end[0] - start[0];
+                    end[1] = start[1] + if seed % 10 == 0 { step } else { -step };
+                }
+                bench.store(TARGET, &[OLD; (SIDE * SIDE) as usize]);
+                let corners = [vertex(start, 0.0, 0), vertex(end, 0.0, 0x77)];
+                draw(&mut bench, &[THROUGH_TYPE], &corners, LINES | 2);
+                bench.assert_pixels(&format!("{start:?} to {end:?}"), |x, y| {
+                    if has_pixel([start, end], x, y) {
+                        drawn(0x77)
+                    } else {
+                        OLD
+                    }
+                });
+            }
+        },
+    );
+}
+
+/// A pixel has the values of its center, also if the center is before the start of the line. The
+/// tolerance is 1, because the host rounds in a different way.
+#[test]
+fn the_values_of_a_line_continue_outside_its_ends() {
+    software_gpu::run(
+        "lines::the_values_of_a_line_continue_outside_its_ends",
+        |device| {
+            let mut random = Random(1);
+            for seed in 0..200 {
+                let start = [(); 2].map(|()| i64::from(random.below(256)));
+                let end = start.map(|at| at + i64::from(random.below(64)) - 32);
+                let [red, last_red] = [(); 2].map(|()| random.below(256) as u8);
+                let [depth, last_depth] = [(); 2].map(|()| random.below(65536) as u16);
+                let mut bench = deep_bench(device);
+                let corners = [
+                    vertex(start, depth.into(), red),
+                    vertex(end, last_depth.into(), last_red),
+                ];
+                draw(&mut bench, &[THROUGH_TYPE, SMOOTH], &corners, LINES | 2);
+                let axis = usize::from((end[0] - start[0]).abs() <= (end[1] - start[1]).abs());
+                let length = end[axis] - start[axis];
+                for (x, y) in (0..SIDE * SIDE).map(|at| (at % SIDE, at / SIDE)) {
+                    if !has_pixel([start, end], x, y) {
+                        assert_eq!(bench.pixel(x, y), OLD);
+                        continue;
+                    }
+                    let steps = i64::from([x, y][axis]) * 16 + 8 - start[axis];
+                    let value = |first: i64, last: i64, limit: i64| {
+                        let change = (last - first) * steps * length.signum();
+                        (first + change.div_euclid(length.abs())).clamp(0, limit)
+                    };
+                    let name = format!("{seed}: {start:?} to {end:?}, ({x}, {y})");
+                    let found = bench.pixel(x, y) as u8;
+                    let expected = value(red.into(), last_red.into(), 255);
+                    assert!(
+                        (i64::from(found) - expected).abs() <= 1,
+                        "{name}: {found}, {expected}"
+                    );
+                    let at = DEPTHS + (y * SIDE + x) * 2;
+                    let found = u16::from_le_bytes(bench.memory.read(PhysAddr(at)).unwrap());
+                    let expected = value(depth.into(), last_depth.into(), 65535);
+                    assert!(
+                        (i64::from(found) - expected).abs() <= 1,
+                        "{name}: {found}, {expected}"
+                    );
+                }
+            }
+        },
+    );
 }
 
 #[test]
@@ -56,7 +156,7 @@ fn a_line_without_a_length_has_no_pixels() {
     });
 }
 
-/// The last pixel of a line is the first pixel of the next one, and only that one draws it.
+/// A line has no pixel at its end. Thus no pixel gets two lines.
 #[test]
 fn a_strip_draws_each_pixel_one_time() {
     software_gpu::run("lines::a_strip_draws_each_pixel_one_time", |device| {
@@ -168,14 +268,14 @@ fn a_point_is_one_pixel() {
 #[test]
 fn lines_and_points_have_a_depth() {
     software_gpu::run("lines::lines_and_points_have_a_depth", |device| {
-        const DEPTHS: u32 = 0x0400_8000;
+        const DEPTH_BUFFER: u32 = 0x0400_8000;
         let buffer = [0x9E00_8000, 0x9F00_0000 | SIDE, 0x2300_0001, 0xDE00_0001];
         for primitive in [LINES, POINTS] {
             let mut bench = Bench::new(device);
             let corners = [((0, 0, 0), 5000), ((8, 0, 0), 5000)];
             bench.draw_deep(&buffer, primitive, &corners).unwrap();
             assert_eq!(
-                bench.memory.read(PhysAddr(DEPTHS)),
+                bench.memory.read(PhysAddr(DEPTH_BUFFER)),
                 Ok(5000_u16.to_le_bytes())
             );
         }

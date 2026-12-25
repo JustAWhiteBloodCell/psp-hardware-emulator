@@ -4,6 +4,7 @@ mod bench;
 mod blending;
 mod bones;
 mod depth;
+mod diamond;
 mod dithering;
 mod fog;
 #[path = "../reference/geometry/mod.rs"]

@@ -7,12 +7,13 @@ ivec4 to_integers(vec4 color) {
 }
 
 // The GE drops the fraction of a color between the vertices. The small part keeps a color without
-// a fraction.
+// a fraction. A pixel at the end of a line can be outside the limits.
 ivec4 drop_fractions(vec4 color) {
-    return ivec4(floor(color * 255.0 + 1.0 / 64.0));
+    return clamp(ivec4(floor(color * 255.0 + 1.0 / 64.0)), 0, 255);
 }
 
 #include "rules.glsl"
+#include "lines.glsl"
 #include "texture.glsl"
 #include "pixel_tests.glsl"
 #include "blending.glsl"
@@ -52,14 +53,15 @@ ivec3 add_fog(ivec3 color, int level) {
 }
 
 bool is_in_depth_range() {
-    int depth = int(round(gl_FragCoord.z * 65535.0));
+    // A pixel at the end of a line can be outside the limits.
+    int depth = clamp(int(round(gl_FragCoord.z * 65535.0)), 0, 65535);
     return lowest_depth <= depth && depth <= highest_depth;
 }
 
 void main() {
     ivec4 color = apply_texture(drop_fractions(in_color), in_texture);
     // The texture uses the adjacent pixels, so this must be after it.
-    if (!is_in_depth_range()) {
+    if (!is_in_line() || !is_in_depth_range()) {
         discard;
     }
     ivec4 effects = drop_fractions(in_effects);

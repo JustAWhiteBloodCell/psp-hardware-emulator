@@ -15,10 +15,13 @@ layout(location = 1) in vec4 in_color;
 layout(location = 2) in vec3 in_texture;
 // The second color and the fog.
 layout(location = 3) in vec4 in_effects;
+// The two ends of a line. See lines.glsl
+layout(location = 4) in vec4 in_line;
 
 layout(location = 0) out vec4 out_color;
 layout(location = 1) out vec3 out_texture;
 layout(location = 2) out vec4 out_effects;
+layout(location = 3) flat out vec4 out_line;
 
 // The Y axis of SDL points up, and the Y axis of the PSP points down.
 vec2 to_clip_space(vec2 pixels) {
@@ -31,4 +34,5 @@ void main() {
     out_color = in_color;
     out_texture = in_texture;
     out_effects = in_effects;
+    out_line = in_line;
 }
