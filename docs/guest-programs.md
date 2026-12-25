@@ -69,6 +69,20 @@ We tried the two forms with firmware 1.50 in a temporary copy of the emulator. S
 
 We think that the menu examines the package, and that a later part of the firmware then opens the path without `%`. This is a `guess`. We did not look for this code.
 
+### Firmware 2.50 refuses the programs
+
+We tried `colors` with firmware 2.50 and the option `--video-never-ready`. Without the option, the animation stops the machine. These results are `inferred` from the runs:
+
+| Form | Result |
+|---|---|
+| One folder, with the ELF file in the package | The menu shows our title. After the animation, it shows "The game could not be started. (80020148)" |
+| Two folders | The menu shows the same two entries as 1.50. The start of our title stops the machine, because `loadcore` reads address 0 |
+
+- `80020148` is the code for a file that the module loader does not accept as a program. Our file is an ELF file with no header and no signature of Sony.
+- With two folders, 2.50 opens the path with `%`. This package has no program. `modulemgr` calls the function of `loadcore` that examines a program, with 0 as the address of the file. We did not look for the code that gives the 0, and we do not know what a console does here.
+
+Thus our programs run only on 1.50. We do not go around the check.
+
 ### Region
 
 `mksfo` writes the value `0x8000` for `REGION`. Without region leaves in the ID storage, the menu refuses the program, because its region code is not correct. With the invented [region table](hardware/umd.md#region-codes) of the firmware suite, the menu accepts it. `inferred` from the runs
