@@ -84,12 +84,12 @@ fn a_key_that_stays_down_does_not_open_and_close_the_menu() {
 fn a_click_on_the_bar_starts_an_item() {
     let mut controls = Controls::default();
     let mut item = |button, x, y| controls.handle(&click(button, x, y));
-    assert_eq!(item(MouseButton::Left, 8.0, 0.0), Some(Item::End));
-    assert_eq!(item(MouseButton::Left, 31.9, 11.9), Some(Item::End));
-    for (x, y) in [(7.9, 5.0), (32.0, 5.0), (10.0, 12.0), (10.0, -0.1)] {
+    assert_eq!(item(MouseButton::Left, 120.0, 0.0), Some(Item::End));
+    assert_eq!(item(MouseButton::Left, 143.9, 11.9), Some(Item::End));
+    for (x, y) in [(119.9, 5.0), (144.0, 5.0), (130.0, 12.0), (130.0, -0.1)] {
         assert_eq!(item(MouseButton::Left, x, y), None, "{x} {y}");
     }
-    assert_eq!(item(MouseButton::Right, 10.0, 5.0), None);
+    assert_eq!(item(MouseButton::Right, 130.0, 5.0), None);
 }
 
 /// A window with a different shape has black areas around the picture.

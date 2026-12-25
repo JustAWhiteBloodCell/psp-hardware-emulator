@@ -1,7 +1,7 @@
 //! Inserts and removes the Memory Stick in frames that the user gives.
 //! See docs/formats/stick-image.md#use
 
-use crate::{presses::frames, stick_image::StickImage};
+use crate::{menu::Place, presses::frames, stick_image::StickImage};
 use psp_core::{machine::Machine, memory_stick::Stick};
 use std::ops::RangeInclusive;
 
@@ -28,7 +28,9 @@ impl Removals {
 pub struct StickSlot {
     image: Option<StickImage>,
     removals: Removals,
-    is_full: bool,
+    /// The place that the option gave in the last frame. The user can move the stick after that.
+    place_of_option: Place,
+    place: Place,
 }
 
 impl StickSlot {
@@ -36,21 +38,53 @@ impl StickSlot {
         Self {
             image,
             removals,
-            is_full: false,
+            place_of_option: Place::Outside,
+            place: Place::Outside,
+        }
+    }
+
+    /// The place of the stick, or `None` without an image.
+    pub fn place(&self) -> Option<Place> {
+        self.image.is_some().then_some(self.place)
+    }
+
+    /// Removes or inserts the stick for the user.
+    pub fn change(&mut self, machine: &mut Machine) {
+        let place = match self.place {
+            Place::Inside => Place::Outside,
+            Place::Outside => Place::Inside,
+        };
+        self.put(machine, place);
+    }
+
+    /// The option moves the stick only if the frame before had a different place in the option.
+    /// Thus the last change wins.
+    pub fn start_frame(&mut self, machine: &mut Machine, frame: u64) {
+        let place = if self.removals.contain(frame) {
+            Place::Outside
+        } else {
+            Place::Inside
+        };
+        if place != self.place_of_option {
+            self.place_of_option = place;
+            self.put(machine, place);
         }
     }
 
     /// The changes of the stick stay in the image, also while the stick is outside.
-    pub fn start_frame(&mut self, machine: &mut Machine, frame: u64) {
+    fn put(&mut self, machine: &mut Machine, place: Place) {
         let Some(image) = &self.image else {
             return;
         };
-        let is_full = !self.removals.contain(frame);
-        if is_full && !self.is_full {
-            machine.insert_memory_stick(Stick::new(Box::new(image.clone())));
-        } else if !is_full && self.is_full {
-            machine.remove_memory_stick();
+        if place == self.place {
+            return;
         }
-        self.is_full = is_full;
+        match place {
+            Place::Inside => {
+                machine.insert_memory_stick(Stick::new(Box::new(image.clone())));
+            }
+            Place::Outside => machine.remove_memory_stick(),
+        }
+        self.place = place;
     }
 }

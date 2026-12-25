@@ -1,6 +1,9 @@
 //! The connection between a run and the user: a window, or only the signals.
 
-use crate::window::Window;
+use crate::{
+    menu::{Item, Status},
+    window::Window,
+};
 use psp_core::{buttons::Buttons, machine::Machine};
 use sdl3::{EventPump, event::Event};
 use std::{error::Error, ops::ControlFlow};
@@ -12,6 +15,13 @@ pub enum Host {
     Signals(EventPump),
 }
 
+/// What the user did in a frame.
+pub struct Wishes {
+    pub flow: ControlFlow<()>,
+    pub buttons: Buttons,
+    pub item: Option<Item>,
+}
+
 impl Host {
     pub fn open(has_window: bool) -> Result<Self, Box<dyn Error>> {
         Ok(if has_window {
@@ -21,18 +31,28 @@ impl Host {
         })
     }
 
-    /// Shows the frame and gives the buttons for the next one. The user can end the run.
+    /// Shows the frame and gives the wishes of the user for the next one.
     pub fn end_frame(
         &mut self,
         machine: &mut Machine,
-    ) -> Result<(ControlFlow<()>, Buttons), Box<dyn Error>> {
+        status: Status,
+    ) -> Result<Wishes, Box<dyn Error>> {
         match self {
             Self::Window(window) => {
+                window.show_status(status);
                 let flow = window.show(machine.picture()?.as_deref())?;
                 machine.set_stick(window.stick());
-                Ok((flow, window.take_buttons()))
+                Ok(Wishes {
+                    flow,
+                    buttons: window.take_buttons(),
+                    item: window.take_item(),
+                })
             }
-            Self::Signals(events) => Ok((read_signals(events), Buttons::default())),
+            Self::Signals(events) => Ok(Wishes {
+                flow: read_signals(events),
+                buttons: Buttons::default(),
+                item: None,
+            }),
         }
     }
 }

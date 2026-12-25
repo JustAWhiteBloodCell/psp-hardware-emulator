@@ -4,6 +4,7 @@ use crate::{
     boot, graphics,
     host::Host,
     iso_file::IsoFile,
+    menu::{Item, Status},
     next_run, ppm,
     presses::Presses,
     series::Series,
@@ -212,10 +213,19 @@ impl<'a> Request<'a> {
             if let Some(series) = &mut series {
                 series.end_frame(|| Ok(machine.picture()?))?;
             }
-            let (flow, buttons) = host.end_frame(machine)?;
-            machine.set_buttons(self.presses.join(frame(step), buttons));
-            next_run.stick_slot.start_frame(machine, frame(step));
-            Ok(flow)
+            let stick_slot = &mut next_run.stick_slot;
+            let status = Status {
+                stick: stick_slot.place(),
+            };
+            let wishes = host.end_frame(machine, status)?;
+            machine.set_buttons(self.presses.join(frame(step), wishes.buttons));
+            match wishes.item {
+                Some(Item::Stick) => stick_slot.change(machine),
+                // The window ends the run itself.
+                Some(Item::End) | None => {}
+            }
+            stick_slot.start_frame(machine, frame(step));
+            Ok(wishes.flow)
         });
         // Do this first, because the report can fail and the window can stay open.
         let kept = next_run.save(&mut machine);

@@ -1,4 +1,10 @@
-use crate::{controls::Controls, menu::Item, menu_bar, pace::Pace, ppm};
+use crate::{
+    controls::Controls,
+    menu::{Item, Status},
+    menu_bar,
+    pace::Pace,
+    ppm,
+};
 use psp_core::{
     buttons::{Buttons, Stick},
     screen::{HEIGHT, WIDTH},
@@ -22,6 +28,8 @@ pub struct Window {
     /// SDL sends the buttons of a controller only while it is open.
     open_gamepads: Vec<Gamepad>,
     controls: Controls,
+    /// The last item that the user started and that the run did not do yet.
+    item: Option<Item>,
     start: Instant,
     pace: Pace,
     is_closed: bool,
@@ -45,14 +53,22 @@ impl Window {
             gamepads: sdl.gamepad()?,
             open_gamepads: Vec::new(),
             controls: Controls::default(),
+            item: None,
             start: Instant::now(),
             pace: Pace::default(),
             is_closed: false,
         })
     }
 
-    /// Shows one picture until the user closes the window. No picture is a black screen.
+    /// The number that SDL gives to the window in its events.
+    pub fn id(&self) -> u32 {
+        self.canvas.window().id()
+    }
+
+    /// Shows one picture until the user closes the window. No picture is a black screen. There is
+    /// no run now, so the menu can only end the program.
     pub fn hold(&mut self, rgb: Option<&[u8]>) -> Result<(), Box<dyn Error>> {
+        self.show_status(Status::default());
         while !self.is_closed && self.show(rgb)?.is_continue() {}
         Ok(())
     }
@@ -71,6 +87,16 @@ impl Window {
         } else {
             ControlFlow::Continue(())
         })
+    }
+
+    /// Changes the menu bar to agree with the console.
+    pub fn show_status(&mut self, status: Status) {
+        self.controls.menu.show(status);
+    }
+
+    /// The item that the user started since the last call. The window does "End" itself.
+    pub fn take_item(&mut self) -> Option<Item> {
+        self.item.take()
     }
 
     /// The buttons that the user pressed since the last call.
@@ -122,6 +148,7 @@ impl Window {
             }
             match self.controls.handle(&event) {
                 Some(Item::End) => self.is_closed = true,
+                Some(item @ Item::Stick) => self.item = Some(item),
                 None => {}
             }
             if let Event::Quit { .. } = event {

@@ -22,7 +22,7 @@ pub mod series;
 mod states;
 pub mod stick_changes;
 pub mod stick_image;
-mod stick_slot;
+pub mod stick_slot;
 pub mod syscon_state;
 pub mod test_picture;
 pub mod window;

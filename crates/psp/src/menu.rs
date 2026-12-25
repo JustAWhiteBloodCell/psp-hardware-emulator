@@ -5,7 +5,21 @@ const GAP: usize = 2;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Item {
+    Stick,
     End,
+}
+
+/// The parts of the console that the menu can change.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Status {
+    /// `None` if there is no image, or if the run is complete.
+    pub stick: Option<Place>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Place {
+    Inside,
+    Outside,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -21,6 +35,8 @@ pub enum Key {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Look {
     Usual,
+    /// The item cannot operate now.
+    Unavailable,
     Selected,
 }
 
@@ -32,22 +48,26 @@ pub struct Text {
     pub look: Look,
 }
 
-pub struct Menu {
-    entries: Vec<(Item, &'static str)>,
-    /// The index of the selected item. The selection is closed without it.
-    selected: Option<usize>,
+struct Entry {
+    item: Item,
+    label: &'static str,
+    can_operate: bool,
 }
 
-impl Default for Menu {
-    fn default() -> Self {
-        Self {
-            entries: vec![(Item::End, "End")],
-            selected: None,
-        }
-    }
+#[derive(Default)]
+pub struct Menu {
+    status: Status,
+    /// The selection is closed without an item.
+    selected: Option<Item>,
 }
 
 impl Menu {
+    /// Changes the items to agree with the console.
+    pub fn show(&mut self, status: Status) {
+        self.status = status;
+        self.selected = self.selected.filter(|&item| self.can_operate(item));
+    }
+
     pub fn is_open(&self) -> bool {
         self.selected.is_some()
     }
@@ -56,19 +76,15 @@ impl Menu {
     pub fn press(&mut self, key: Key) -> Option<Item> {
         let Some(selected) = self.selected else {
             if key == Key::Menu {
-                self.selected = Some(0);
+                self.selected = self.items().first().copied();
             }
             return None;
         };
-        let count = self.entries.len();
         match key {
-            Key::Left => self.selected = Some((selected + count - 1) % count),
-            Key::Right => self.selected = Some((selected + 1) % count),
+            Key::Left => self.selected = after(self.items().iter().rev(), selected),
+            Key::Right => self.selected = after(self.items().iter(), selected),
             Key::Menu | Key::Close => self.selected = None,
-            Key::Start => {
-                self.selected = None;
-                return self.entries.get(selected).map(|&(item, _)| item);
-            }
+            Key::Start => return self.selected.take(),
         }
         None
     }
@@ -79,26 +95,69 @@ impl Menu {
             let end = text.column + text.label.len();
             (text.column..end).contains(&column)
         })?;
+        let item = self.entries().get(index)?.item;
+        if !self.can_operate(item) {
+            return None;
+        }
         self.selected = None;
-        self.entries.get(index).map(|&(item, _)| item)
+        Some(item)
     }
 
     pub fn texts(&self) -> Vec<Text> {
         let mut column = FIRST_COLUMN;
-        let text = |(index, &(_, label)): (usize, &(Item, &'static str))| {
-            let look = if self.selected == Some(index) {
-                Look::Selected
-            } else {
-                Look::Usual
-            };
+        let text = |entry: Entry| {
             let text = Text {
                 column,
-                label,
-                look,
+                label: entry.label,
+                look: self.look(&entry),
             };
-            column += label.len() + GAP;
+            column += entry.label.len() + GAP;
             text
         };
-        self.entries.iter().enumerate().map(text).collect()
+        self.entries().into_iter().map(text).collect()
     }
+
+    fn look(&self, entry: &Entry) -> Look {
+        if !entry.can_operate {
+            Look::Unavailable
+        } else if self.selected == Some(entry.item) {
+            Look::Selected
+        } else {
+            Look::Usual
+        }
+    }
+
+    fn entries(&self) -> [Entry; 2] {
+        let stick = Entry {
+            item: Item::Stick,
+            label: match self.status.stick {
+                Some(Place::Inside) => "Remove stick",
+                Some(Place::Outside) | None => "Insert stick",
+            },
+            can_operate: self.status.stick.is_some(),
+        };
+        let end = Entry {
+            item: Item::End,
+            label: "End",
+            can_operate: true,
+        };
+        [stick, end]
+    }
+
+    /// The items that can operate now.
+    fn items(&self) -> Vec<Item> {
+        let entries = self.entries().into_iter();
+        let entries = entries.filter(|entry| entry.can_operate);
+        entries.map(|entry| entry.item).collect()
+    }
+
+    fn can_operate(&self, item: Item) -> bool {
+        self.items().contains(&item)
+    }
+}
+
+/// The item after this one. The first item is after the last one.
+fn after<'a>(items: impl Iterator<Item = &'a Item> + Clone, selected: Item) -> Option<Item> {
+    let mut items = items.cycle().skip_while(move |&&item| item != selected);
+    items.nth(1).copied()
 }

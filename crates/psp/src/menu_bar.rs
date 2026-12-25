@@ -16,6 +16,7 @@ const CHARACTER: usize = 8;
 const TOP: i32 = 2;
 
 const BACKGROUND: Color = Color::RGB(40, 40, 40);
+const GRAY: Color = Color::RGB(140, 140, 140);
 const LIGHT: Color = Color::RGB(235, 235, 235);
 
 pub fn draw(canvas: &mut WindowCanvas, texts: &[Text]) -> Result<(), Error> {
@@ -25,6 +26,7 @@ pub fn draw(canvas: &mut WindowCanvas, texts: &[Text]) -> Result<(), Error> {
         let left = text.column * CHARACTER;
         let color = match text.look {
             Look::Usual => LIGHT,
+            Look::Unavailable => GRAY,
             Look::Selected => {
                 let width = text.label.len() * CHARACTER;
                 canvas.set_draw_color(LIGHT);

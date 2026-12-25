@@ -14,6 +14,7 @@ cargo run --profile fast -p psp -- --boot BOOT_ROM firmware/nand/NAME.bin firmwa
 - **Without `--memory-stick-changes`**, the firmware can write to the stick, but the changes are lost at the end of the run.
 - **With `--memory-stick-changes`**, a separate file keeps the changed sectors. The program reads and writes this file at the same times as the [NAND changes](nand-changes.md#use). Delete it to start with the image again.
 - **The program inserts the stick before the first step.** `--remove-memory-stick FIRST LAST` keeps it outside from the frame `FIRST` to the frame `LAST`. The program inserts it again at the start of the next frame, with its changes. If `FIRST` is 1, the run starts without the stick. You can use the option more than one time.
+- **The [menu bar](../menu-bar.md) of the window** can also remove the stick and insert it again. The last change wins.
 - **Saved states.** A [state](../design.md#saved-states) does not have the changes to the stick, but it identifies them. If the firmware changed the stick before the save, the load needs a file with equal changes. If the stick was outside at the save, the load also needs the same `--remove-memory-stick`.
 
 ## Make an image from a folder
