@@ -6,7 +6,7 @@ use super::{
 };
 use crate::address::VirtAddr;
 
-const LINK_REGISTER: usize = 31;
+pub(super) const LINK_REGISTER: usize = 31;
 const LIKELY_OPCODE: u32 = 0x10;
 const LIKELY_CODE: usize = 2;
 const LINK_CODE: usize = 0x10;

@@ -1,4 +1,5 @@
 //! Makes instructions. We compared these layouts with the output of `psp-as`.
+#![allow(dead_code, reason = "each test uses a part of this module")]
 
 pub const NOP: u32 = 0;
 

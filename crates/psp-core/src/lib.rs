@@ -26,6 +26,7 @@ pub mod cpu;
 pub mod cpu_link;
 pub mod crypto;
 pub mod debug_chip;
+mod decoded_code;
 pub mod device;
 pub mod disc;
 pub mod display_timer;

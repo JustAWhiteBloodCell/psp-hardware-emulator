@@ -22,6 +22,8 @@ pub mod opcode {
     pub const COP1: u32 = 0x11;
     pub const COP2: u32 = 0x12;
     pub const BEQL: u32 = 0x14;
+    pub const BNEL: u32 = 0x15;
+    pub const BLEZL: u32 = 0x16;
     pub const BGTZL: u32 = 0x17;
     pub const VFPU0: u32 = 0x18;
     pub const VFPU1: u32 = 0x19;

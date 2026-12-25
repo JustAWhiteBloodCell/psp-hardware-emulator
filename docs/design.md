@@ -85,6 +85,22 @@ While the main CPU works, the other parts usually only count. `Machine::run` in 
 - **Speed.** 199 frames of the start animation of 2.50 need 4.81 s of CPU time with it, and 5.24 s without it. These are the means of 6 runs in the profile `fast`, and they contain the renderer. The timer of the CPU writes its signal only when it ends. A write in each step stops the short loop for some cycles, because the next step reads the signal together with the byte beside it (`guess`: we did not measure the cause).
 - **Test.** `crates/psp-core/tests/idle/run.rs` compares `Machine::run` with single steps, for all programs of the idle steps.
 
+## Decoded code
+
+`Memory` keeps the instructions of the main RAM a second time, in a decoded form. The main CPU uses them in the [quiet steps](#quiet-steps), so it does not find the operation and the fields again in each step. This is a cache of the host. It is not the instruction cache of the PSP, which we do [not emulate](hardware/cpu.md#cache). A program cannot see it, because it always agrees with the memory.
+
+- **The parts.** `decoded_code.rs` keeps the entries. `cpu/decode.rs` makes an entry from an instruction. `cpu/fast.rs` runs it.
+- **What the fast part does.** It does the usual instructions of the CPU that use only registers and memory: arithmetic, loads, stores, branches and jumps. It stops before each other instruction, before an access to a device, before an exception and before the timer signal. It then changed nothing for this instruction, and `Cpu::step` does it. Thus there is no second copy of the rare cases.
+- **Who removes entries.** Only `Memory` can write to its bytes, and it does this in two functions. `store` removes the entry of its word. `slice_mut` removes the pages of its range before it gives the bytes. All CPUs, DMA channels, devices, KIRK, the graphics engine and the renderer write through these two. A load of a state and the exchange of the main RAM remove all entries. A new function that changes the bytes must also do this.
+- **Addresses.** An entry belongs to a physical address. A write through one segment thus changes the code for all segments. The permission of user mode is examined in each step, as usual.
+- **Other memories.** Code in the scratchpad, the graphics memory, the shared RAM and the boot ROM has no entries. The Media Engine also does not use them.
+- **Memory of the host.** There are 512 pages of 4 KiB of code, with 8 bytes for each instruction. This is 4 MiB, and it does not grow. The machine allocates it at the start, because a step must not allocate. If a program uses more pages, a new page replaces the oldest one.
+- **Cost of a store.** Each store into the main RAM looks into the table of the pages. It writes 8 bytes more if its page has code.
+- **Saved states.** The entries are not in them. A loaded machine decodes its code again.
+- **Speed.** 199 frames of the start animation of 2.50 need 3.86 s of CPU time with it, and 4.72 s without it. These are the means of 6 runs in the profile `fast`, and they contain the renderer.
+- **Reference.** `Machine::step` never uses the entries, and neither does a debug build with `Machine::check_events` on.
+- **Test.** `crates/psp-core/tests/decoded_code/` runs each program with `Machine::run` and with single steps, and compares the two. It changes code in each way that is above.
+
 ## Saved states
 
 A saved state has all state of the machine between two steps. A new process can continue from it, also after a change of one device. Thus a trial can start directly before a stop. The [format](formats/saved-state.md) is on its own page. The code is `crates/psp-core/src/saved_state/`.

@@ -27,6 +27,12 @@ impl Machine {
         let mut done = 0;
         let mut result = Ok(());
         while done < limit && !self.cpu.is_halted() {
+            let fast = self.cpu.run_fast(&mut self.bus.memory, limit - done);
+            if fast != 0 {
+                self.bus.advance(fast * CYCLES_PER_STEP);
+                done += fast;
+                continue;
+            }
             result = self.cpu.step(&mut self.bus);
             if self.bus.has_change() || result.is_err() {
                 break;

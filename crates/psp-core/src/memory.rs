@@ -1,10 +1,16 @@
 use crate::{
     address::PhysAddr,
+    cpu::{Decoded, Instruction},
+    decoded_code::DecodedCode,
     fault::Fault,
     saved_state::{SectionId, StateError, StateFile},
 };
 
 pub const BOOT_ROM_SIZE: usize = 0x1000;
+const MAIN_RAM: u32 = 0x0800_0000;
+const MAIN_RAM_SIZE: usize = 32 << 20;
+/// The CPU uses it most, so it is the first region. `take_main_ram` needs this also.
+const FIRST: usize = 0;
 const RESET_VECTOR: u32 = 0x1FC0_0000;
 const SHARED_RAM: u32 = 0x1FD0_0000;
 
@@ -40,6 +46,8 @@ impl Region {
 /// All RAM and the boot ROM. See docs/hardware/memory.md.
 pub struct Memory {
     regions: Vec<Region>,
+    /// It must agree with the first region. See docs/design.md#decoded-code
+    decoded: DecodedCode,
 }
 
 impl Memory {
@@ -51,14 +59,14 @@ impl Memory {
             writable: false,
         };
         Self {
-            // Main RAM is first because the CPU uses it most. `take_main_ram` needs this also.
             regions: vec![
-                Region::ram("main RAM", 0x0800_0000, 32 << 20),
+                Region::ram("main RAM", MAIN_RAM, MAIN_RAM_SIZE),
                 Region::ram("scratchpad", 0x0001_0000, 16 << 10),
                 Region::ram("graphics memory", 0x0400_0000, 2 << 20),
                 Region::ram("shared RAM", SHARED_RAM, 8 << 10),
                 rom,
             ],
+            decoded: DecodedCode::new(MAIN_RAM_SIZE),
         }
     }
 
@@ -66,6 +74,7 @@ impl Memory {
     pub fn local_ram() -> Self {
         Self {
             regions: vec![Region::ram("local RAM", 0, 2 << 20)],
+            decoded: DecodedCode::default(),
         }
     }
 
@@ -94,6 +103,21 @@ impl Memory {
         })
     }
 
+    /// The decoded instruction at this address, if it is in the main RAM.
+    pub(crate) fn decoded(&mut self, at: PhysAddr) -> Option<Decoded> {
+        let offset = at.0.wrapping_sub(MAIN_RAM) as usize;
+        if offset >= MAIN_RAM_SIZE {
+            return None;
+        }
+        let kept = self.decoded.get(offset);
+        if !kept.is_empty() {
+            return Some(kept);
+        }
+        let new = Decoded::new(Instruction(u32::from_le_bytes(self.load(at)?)));
+        self.decoded.keep(offset, new);
+        Some(new)
+    }
+
     pub fn write<const N: usize>(&mut self, at: PhysAddr, data: [u8; N]) -> Result<(), Fault> {
         check_alignment(at, N)?;
         self.store(at, data).ok_or(Fault::Unmapped(at))?
@@ -106,13 +130,17 @@ impl Memory {
         at: PhysAddr,
         data: [u8; N],
     ) -> Option<Result<(), Fault>> {
-        self.regions.iter_mut().find_map(|region| {
+        let mut regions = self.regions.iter_mut().enumerate();
+        regions.find_map(|(number, region)| {
             let offset = at.0.checked_sub(region.base)? as usize;
             let place = region.data.get_mut(offset..)?.first_chunk_mut()?;
             if !region.writable {
                 return Some(Err(Fault::ReadOnly(at)));
             }
             *place = data;
+            if number == FIRST {
+                self.decoded.forget_word(offset);
+            }
             Some(Ok(()))
         })
     }
@@ -129,10 +157,13 @@ impl Memory {
     }
 
     pub fn slice_mut(&mut self, at: PhysAddr, size: usize) -> Result<&mut [u8], Fault> {
-        for region in &mut self.regions {
+        for (number, region) in self.regions.iter_mut().enumerate() {
             if let Some(start) = region.offset(at, size) {
                 if !region.writable {
                     return Err(Fault::ReadOnly(at));
+                }
+                if number == FIRST {
+                    self.decoded.forget(start, size);
                 }
                 return Ok(&mut region.data[start..][..size]);
             }
@@ -147,6 +178,7 @@ impl Memory {
 
     /// The boot ROM is not in the state, because it is a file of the user.
     pub fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
+        self.decoded.forget_all();
         let had_boot_rom = self.has_boot_rom();
         let mut has_boot_rom = had_boot_rom;
         file.section(MAP, |section| {
@@ -171,6 +203,8 @@ impl Memory {
 
     /// Exchanges the main RAM, which is the first region.
     pub(crate) fn take_main_ram(&mut self, old: &mut Self) {
+        self.decoded.forget_all();
+        old.decoded.forget_all();
         let regions = self.regions.iter_mut().zip(&mut old.regions);
         for (new, old) in regions.take(1) {
             std::mem::swap(new, old);

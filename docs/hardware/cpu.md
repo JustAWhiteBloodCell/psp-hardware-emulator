@@ -230,7 +230,13 @@ We have no cache, so a program always sees the newest data. `cache` operates as 
 - Operation `0x0A` probably loads a line into the instruction cache. The idle thread of `threadman.prx` 1.50 uses it on the address in EBase, immediately before `halt`. Thus the exception handler is in the cache when an interrupt occurs. `inferred`
 - An operation that we did not see in the kernel stops the machine.
 
-This is different from a console in two cases. If a program does not write its data back, a device on a console sees the old data. If a program discards changed data, the memory on a console keeps the old data.
+This is different from a console in three cases:
+
+- If a program does not write its data back, a device on a console sees the old data.
+- If a program discards changed data, the memory on a console keeps the old data.
+- If a program changes code and does not invalidate the instruction cache, a console can run the old instructions. We always run the new ones. `guess`, see [Open questions](#open-questions)
+
+The [decoded code](../design.md#decoded-code) of the emulator is not a cache of the PSP, and it does not change these cases.
 
 ## Timing
 
@@ -252,6 +258,7 @@ Each instruction uses one cycle. This is a `guess`, and it is not correct for a 
 - **Is Count as fast as the CPU clock?** Compare it with the system timer.
 - **Does `halt` end if IE is 0?** Set IE to 0, start a timer interrupt, and then run `halt`.
 - **What is the value of COP0 register 15?** Read it with `mfc0` in kernel mode, on each model and on the two CPUs. No source on this page gives the value for the CPU of the PSP.
+- **Does a console run old instructions?** Run a function, and change one instruction of it through an uncached address. Then run it again, first without `cache` and then with it. Do the same with a cached store, with and without a write back.
 - **Does `sc` fail after an interrupt?** Run `ll` and `sc` in a loop with a timer interrupt.
 
 ## Sources

@@ -5,6 +5,8 @@ mod branch;
 mod control;
 mod cop0;
 mod data;
+mod decode;
+mod fast;
 mod floating_point;
 mod immediate;
 mod instruction;
@@ -20,6 +22,7 @@ mod vector;
 mod video;
 mod video_unit;
 
+pub(crate) use decode::Decoded;
 pub use instruction::Instruction;
 pub use stop::{Exception, Stop, StopCause};
 
