@@ -8,6 +8,7 @@ use crate::{
 };
 
 const DEVICE: &str = "memory controller";
+const STATUS: u32 = 0x00;
 const FLUSH: u32 = 0x04;
 const COMMAND: u32 = 0x20;
 const PARAMETER: u32 = 0x24;
@@ -18,6 +19,7 @@ const SETTINGS_38: u32 = 0x38;
 const CALIBRATION: u32 = 0x40;
 const SETTINGS_44: u32 = 0x44;
 
+const BEFORE_SLEEP: u32 = 0x8002;
 const SET_MODE: u32 = 0x8020;
 const REFRESH_NOW: u32 = 0x8022;
 const PRECHARGE: u32 = 0x8025;
@@ -55,9 +57,9 @@ impl MemoryController {
 }
 
 impl Device for MemoryController {
-    /// The busy bits of the flush and the command registers are always 0.
+    /// The busy bits of the status, the flush and the command registers are always 0.
     fn read(&mut self, offset: u32) -> Result<u32, Fault> {
-        if offset == FLUSH {
+        if matches!(offset, STATUS | FLUSH) {
             return Ok(0);
         }
         self.register(offset).map(|register| *register)
@@ -67,7 +69,7 @@ impl Device for MemoryController {
         match (offset, value) {
             // The driver writes a random value. See docs/hardware/memory-controller.md
             (FLUSH, _) => return Ok(()),
-            (COMMAND, SET_MODE | REFRESH_NOW | PRECHARGE) => {}
+            (COMMAND, BEFORE_SLEEP | SET_MODE | REFRESH_NOW | PRECHARGE) => {}
             (COMMAND, _) => return Err(unsupported("the command", value)),
             (CALIBRATION, 0x18 | 0x1A | 0x20) => {}
             (CALIBRATION, _) => return Err(unsupported("the calibration value", value)),

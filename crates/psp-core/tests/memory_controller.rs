@@ -46,7 +46,7 @@ fn the_setting_registers_keep_their_values() {
 #[test]
 fn a_command_is_complete_immediately() {
     let mut chip = Chip::new();
-    for command in [0x8025, 0x8022, 0x8020] {
+    for command in [0x8025, 0x8022, 0x8020, 0x8002] {
         assert_eq!(chip.write(COMMAND, command), Ok(()));
         assert_eq!(chip.0.read(COMMAND).unwrap() & BUSY, 0);
     }
@@ -77,6 +77,18 @@ fn a_flush_with_any_value_is_complete_immediately() {
         assert_eq!(chip.write(0x04, value), Ok(()), "{value:#x}");
         assert_eq!(chip.0.read(0x04), Ok(0), "{value:#x}");
     }
+}
+
+/// `syscon.prx` waits for a bit of this register before a sleep.
+#[test]
+fn the_controller_is_always_ready_for_a_sleep() {
+    let mut chip = Chip::new();
+    assert_eq!(chip.0.read(0x00), Ok(0));
+    let fault = Fault::Register {
+        device: "memory controller",
+        offset: 0x00,
+    };
+    assert_eq!(chip.write(0x00, 0), Err(fault));
 }
 
 #[test]
