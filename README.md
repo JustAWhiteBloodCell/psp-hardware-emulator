@@ -65,6 +65,8 @@ Add `--pictures FOLDER 60` to write one picture for each 60 frames, for example 
 
 Add `--press circle 440 449` to press a button in these frames, with or without a window. You can use the option more than one time. The names are `up`, `right`, `down`, `left`, `triangle`, `circle`, `cross`, `square`, `select`, `start`, `l`, `r`, `home`, `volume-up`, `volume-down`, `display`, `sound` and `power`, which is the power switch. The same options give the same run, if you press nothing in the window.
 
+Add `--move-stick 128 0 440 499` to move the analog stick up in these frames. The first number is the horizontal position, from 0 (left) to 255 (right). The second number is the vertical position, from 0 (up) to 255 (down). In these frames, the stick of the window has no effect. If two of these options have the same frame, the last option applies.
+
 ### Settings, clock, disc and Memory Stick
 
 Add `--nand-changes firmware/nand/NAME.changes` to keep the changes to the NAND for the next run, for example the settings. The image does not change. See [NAND changes](docs/formats/nand-changes.md).

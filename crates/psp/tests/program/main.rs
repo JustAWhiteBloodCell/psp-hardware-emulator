@@ -257,16 +257,23 @@ fn store(value: u32, offset: u32) -> [u32; 2] {
 
 /// Reads the buttons from syscon and sends their low byte as debug text.
 fn send_buttons() -> Vec<u32> {
+    send_answer([0x0702, 0xF6FF], 1)
+}
+
+/// Reads the buttons and the stick, and sends the horizontal position.
+fn send_stick() -> Vec<u32> {
+    send_answer([0x0802, 0xF5FF], 3)
+}
+
+/// Sends the low byte of one part of the answer. Each part has 16 bits.
+fn send_answer(request: [u32; 2], part: usize) -> Vec<u32> {
     let gpio = 0x3C08_BE24; // lui t0, 0xBE24
     let syscon = 0x3C08_BE58;
     let uart = 0x3C08_BE4C;
-    let request = [store(0x0702, 8), store(0xF6FF, 8), store(6, 4)].concat();
+    let request = [store(request[0], 8), store(request[1], 8), store(6, 4)].concat();
     let pin = [&[gpio][..], &store(8, 0)].concat();
     let start = [&[gpio][..], &store(8, 8)].concat();
     let answer = [
-        syscon,
-        0x8D09_0008, // lw t1, 8(t0)
-        0x8D0A_0008, // lw t2, 8(t0), the first buttons
         uart,
         0x3409_0301, // ori t1, zero, 0x301
         0xAD09_0030, // sw t1, 0x30(t0)
@@ -274,7 +281,8 @@ fn send_buttons() -> Vec<u32> {
         0x1000_FFFF, // wait
         0,
     ];
-    [&pin[..], &[syscon], &request, &start, &answer].concat()
+    let read = [&[syscon][..], &vec![0x8D0A_0008; part + 1]].concat(); // lw t2, 8(t0)
+    [&pin[..], &[syscon], &request, &start, &read, &answer].concat()
 }
 
 #[test]
@@ -285,6 +293,17 @@ fn boot_presses_a_button() {
         let text = String::from_utf8_lossy(&output.stderr);
         assert!(output.status.success(), "{text}");
         assert_eq!(output.stdout[..2], [buttons, b'\n'], "{name}");
+    }
+}
+
+#[test]
+fn boot_moves_the_stick() {
+    let options = ["--move-stick", "18", "0", "1", "1"];
+    for (name, options, position) in [("center", &[][..], 0x80), ("move", &options, 18)] {
+        let output = boot_with(name, &send_stick(), "60", options);
+        let text = String::from_utf8_lossy(&output.stderr);
+        assert!(output.status.success(), "{text}");
+        assert_eq!(output.stdout[..2], [position, b'\n'], "{name}");
     }
 }
 

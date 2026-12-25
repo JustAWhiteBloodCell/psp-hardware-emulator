@@ -13,6 +13,7 @@ const USAGE: &str = "usage: psp [OPTION]
                   See docs/playing.md.
   --boot BOOT_ROM NAND KEYS STEPS [--picture FILE]
          [--pictures FOLDER FRAMES] [--press BUTTON FIRST LAST]... [--window]
+         [--move-stick X Y FIRST LAST]...
          [--nand-changes FILE] [--syscon-state FILE]
          [--add-closed-time] [--disc FILE] [--refuse-disc]
          [--disc-region CODE]... [--remove-disc FIRST LAST]...
@@ -26,6 +27,8 @@ const USAGE: &str = "usage: psp [OPTION]
                   the last picture of the firmware to a PPM file. --pictures writes one PPM file
                   for each FRAMES frames. --press presses a button from
                   the frame FIRST to the frame LAST. --window shows each picture.
+                  --move-stick moves the analog stick in the same way. X and Y
+                  are from 0 (left, up) to 255 (right, down).
                   --nand-changes keeps the changes to the NAND in FILE and
                   continues with them in the next run.
                   --syscon-state keeps the clock of the console in FILE and

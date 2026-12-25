@@ -6,7 +6,10 @@ use crate::{
     volume::Volume,
     window::Window,
 };
-use psp_core::{buttons::Buttons, machine::Machine};
+use psp_core::{
+    buttons::{Buttons, Stick},
+    machine::Machine,
+};
 use sdl3::{EventPump, event::Event};
 use std::{error::Error, ops::ControlFlow};
 
@@ -21,6 +24,7 @@ pub enum Host {
 pub struct Wishes {
     pub flow: ControlFlow<()>,
     pub buttons: Buttons,
+    pub stick: Stick,
     pub item: Option<Item>,
 }
 
@@ -63,16 +67,17 @@ impl Host {
                 speaker.play(&machine.take_sound(), volume);
                 window.show_status(status);
                 let flow = window.show(machine.picture()?.as_deref())?;
-                machine.set_stick(window.stick());
                 Ok(Wishes {
                     flow,
                     buttons: window.take_buttons(),
+                    stick: window.stick(),
                     item: window.take_item(),
                 })
             }
             Self::Signals(events) => Ok(Wishes {
                 flow: read_signals(events),
                 buttons: Buttons::default(),
+                stick: Stick::default(),
                 item: None,
             }),
         }

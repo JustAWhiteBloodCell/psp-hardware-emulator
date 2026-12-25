@@ -15,6 +15,7 @@ use crate::{
     session::{STEPS_PER_FRAME, Session, frame, show_texts},
     slot::{Removals, Slots},
     states::{self, States},
+    stick_moves::StickMoves,
     video_library::HostDecoder,
 };
 use psp_core::{
@@ -41,6 +42,7 @@ pub struct Request<'a> {
     /// The file of "Save" and "Load" on the menu bar.
     menu_state: Option<&'a str>,
     presses: Presses,
+    stick_moves: StickMoves,
     disc: disc_options::Options<'a>,
     has_window: bool,
     accepts_each_certificate: bool,
@@ -63,6 +65,7 @@ impl<'a> Request<'a> {
             states: states::Options::default(),
             menu_state: None,
             presses: Presses::default(),
+            stick_moves: StickMoves::default(),
             disc: disc_options::Options::default(),
             has_window: false,
             accepts_each_certificate: false,
@@ -137,6 +140,14 @@ impl<'a> Request<'a> {
                 };
                 self.presses.add(button, first, last)?;
             }
+            "--move-stick" => {
+                let (Some(x), Some(y), Some(first), Some(last)) =
+                    (values.next(), values.next(), values.next(), values.next())
+                else {
+                    return Err("--move-stick needs X, Y, a first frame and a last frame".into());
+                };
+                self.stick_moves.add([x, y, first, last])?;
+            }
             "--disc" => {
                 let file = values.next().ok_or("--disc needs a file")?;
                 self.disc.file = Some(file);
@@ -199,6 +210,7 @@ impl<'a> Request<'a> {
         let mut session = Session {
             states: &states,
             presses: &self.presses,
+            stick_moves: &self.stick_moves,
             slots,
             host: Host::open(self.has_window)?,
             series: self.series_after(first / STEPS_PER_FRAME),

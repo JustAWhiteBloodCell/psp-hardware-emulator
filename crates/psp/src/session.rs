@@ -12,6 +12,7 @@ use crate::{
     series::Series,
     slot::Slots,
     states::States,
+    stick_moves::StickMoves,
 };
 use psp_core::{
     buttons::{Buttons, Stick},
@@ -32,6 +33,7 @@ type Result<T> = std::result::Result<T, Box<dyn Error>>;
 pub struct Session<'a> {
     pub states: &'a States<'a>,
     pub presses: &'a Presses,
+    pub stick_moves: &'a StickMoves,
     pub slots: Slots,
     pub series: Option<Series>,
     pub host: Host,
@@ -81,7 +83,7 @@ impl Session<'_> {
 
     /// A state has the input of the run before.
     fn start(&mut self, machine: &mut Machine, step: u64) {
-        machine.set_stick(Stick::default());
+        machine.set_stick(self.stick_moves.choose(frame(step), Stick::default()));
         machine.set_buttons(self.presses.join(frame(step), Buttons::default()));
         self.slots.start_frame(machine, frame(step));
         self.start_watches(step);
@@ -106,6 +108,7 @@ impl Session<'_> {
         };
         let wishes = self.host.end_frame(machine, status)?;
         self.power_notice.examine(machine.power());
+        machine.set_stick(self.stick_moves.choose(frame(step), wishes.stick));
         machine.set_buttons(self.presses.join(frame(step), wishes.buttons));
         self.power_notice.examine(machine.power());
         self.keep_files(machine);
