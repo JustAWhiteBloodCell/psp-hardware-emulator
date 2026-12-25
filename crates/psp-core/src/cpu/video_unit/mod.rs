@@ -2,6 +2,7 @@
 
 mod address;
 mod bit_reader;
+mod host;
 mod input;
 mod macroblocks;
 mod output;
@@ -12,10 +13,11 @@ use crate::{
     access::Access,
     fault::Fault,
     saved_state::{Section, StateError},
-    video_decoder::{DecodeError, Picture, SharedDecoder},
+    video_decoder::{DecodeError, SharedDecoder},
     warning::{Warning, Warnings},
 };
 use bit_reader::BitReader;
+use host::Host;
 use input::Input;
 use macroblocks::Macroblocks;
 use output::Output;
@@ -33,9 +35,7 @@ pub struct VideoUnit {
     output: Output,
     warnings: Warnings,
     /// It is outside the console, so it is not in the state.
-    decoder: Option<SharedDecoder>,
-    /// Only to use its memory again.
-    picture: Picture,
+    host: Host,
 }
 
 impl Default for VideoUnit {
@@ -47,8 +47,7 @@ impl Default for VideoUnit {
             macroblocks: Macroblocks::default(),
             output: Output::default(),
             warnings: Warnings::new(DEVICE),
-            decoder: None,
-            picture: Picture::default(),
+            host: Host::default(),
         }
     }
 }
@@ -60,7 +59,7 @@ impl VideoUnit {
     }
 
     pub fn connect(&mut self, decoder: SharedDecoder) {
-        self.decoder = Some(decoder);
+        self.host.connect(decoder);
     }
 
     pub fn warnings(&self) -> &[Warning] {
@@ -145,7 +144,7 @@ impl VideoUnit {
     }
 
     fn start_slice(&mut self, bus: &mut impl Access) -> Result<(), Fault> {
-        if self.decoder.is_none() {
+        if !self.host.is_connected() {
             let first = self.reader.first().unwrap_or(0);
             return Err(unsupported(
                 "a picture without a decoder, with the first byte",
@@ -170,32 +169,24 @@ impl VideoUnit {
 
     fn decode(&mut self, bus: &mut impl Access) -> Result<(), Fault> {
         let size = self.macroblocks.size();
-        let Some(decoder) = &self.decoder else {
-            return Err(unsupported("a picture without a decoder", size));
-        };
         let zeros = self.reader.zeros();
-        let stream = self.input.picture(zeros);
-        let result = decoder.borrow_mut().decode(stream, &mut self.picture);
-        self.input.remove_picture(zeros);
-        match result {
-            Ok(()) => self.write_picture(bus),
+        match self.host.decode(self.input.picture(zeros)) {
+            Ok(picture) => {
+                let (width, height) = self.macroblocks.pixels();
+                if !picture.has_size(width, height) {
+                    return Err(unsupported("a decoder with a different size than", size));
+                }
+                self.output.write(picture, self.input.window(), bus)?;
+            }
             Err(DecodeError::Data) => {
                 self.macroblocks.set_error();
                 self.warnings
                     .add("found an error in a picture with the size", size);
-                Ok(())
             }
-            Err(DecodeError::Unsupported(what)) => Err(unsupported(what, size)),
+            Err(DecodeError::Unsupported(what)) => return Err(unsupported(what, size)),
         }
-    }
-
-    fn write_picture(&self, bus: &mut impl Access) -> Result<(), Fault> {
-        let size = self.macroblocks.size();
-        let (width, height) = self.macroblocks.pixels();
-        if !self.picture.has_size(width, height) {
-            return Err(unsupported("a decoder with a different size than", size));
-        }
-        self.output.write(&self.picture, self.input.window(), bus)
+        self.input.remove_picture(zeros);
+        Ok(())
     }
 
     fn read_bits(&mut self, count: u32, bus: &mut impl Access) -> Result<(), Fault> {
@@ -262,8 +253,7 @@ impl VideoUnit {
             macroblocks,
             output,
             warnings,
-            decoder: _,
-            picture: _,
+            host: _,
         } = self;
         section.value(input)?;
         section.value(reader)?;
