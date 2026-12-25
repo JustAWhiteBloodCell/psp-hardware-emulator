@@ -1,0 +1,111 @@
+# VME
+
+## Summary
+
+The VME (Virtual Mobile Engine) is the coprocessor of the [Media Engine](media-engine.md). A program loads small configurations into it, and the VME then processes blocks of data. The sound decoder of 1.50 uses it for ATRAC3plus. We did not verify these facts on our console.
+
+The facts have these sources, if they give no other label:
+
+- **Static.** `inferred` from the program for the Media Engine in 1.50 [1].
+- **Trial.** `inferred` from two sound frames in a temporary copy of the emulator. The copy is not in this repo.
+
+**The trial had false data.** The unit for variable lengths always gave an error, and the VME did no work. Thus a correct frame can have different counts and can use different configurations. The sizes and the addresses do not depend on this.
+
+## Memory
+
+| Physical address | Contents |
+|---|---|
+| `0x04000000` to `0x04007FFF` | Local buffers. The program reads and writes them directly |
+| `0x04020000` to `0x04027FFF` | More local buffers. The program writes them, and reads some words |
+| `0x040F8000` to `0x040F81A3` | The loaded configuration. The program changes single words of it |
+| `0x040FF000` | [DMA](media-engine.md#dma-of-the-vme) |
+| `0x04100000` | [Unit for variable lengths](media-engine.md#unit-for-variable-lengths) |
+
+- Each buffer has 8 KiB, and there are 4 + 4 of them. A word has 24 bits of data. `documented` [2]
+- The DMA uses different addresses. The program copies to `0x0000` and higher, and to `0x8000` and higher. How these addresses and the buffers agree is unknown.
+
+## DMA commands
+
+A write to offset `0x08` of the DMA starts one of these operations. One sound frame made 859 of these writes, and the other one 963.
+
+| Value | Registers before it | Function | Label |
+|---|---|---|---|
+| `0x05` | `0x10` | Load a configuration from the local RAM | `inferred` |
+| `0x18` | None | Run the configuration | `inferred` |
+| `0x1D` | `0x10` | Load and run. It has the bits of `0x05` and `0x18` | `inferred` |
+| `0x1C` | `0x10` | Load and run | `documented` [3], but 1.50 does not use it in the trial |
+| `0x20` | `0x14`, `0x18`, `0x2C` | Fill the VME memory with the value from `0x2C` | `inferred` |
+| `0x21` | `0x14`, `0x18` | Fill the VME memory with 0 | `inferred` |
+| `0x40` | `0x10`, `0x14`, `0x18` | Copy from the local RAM to the VME | `inferred` |
+| `0x50`, `0x58`, `0x5A` | `0x10` to `0x18`, and `0x20` to `0x28` | Copy with lines and strides. One of them probably copies from the VME | `guess` |
+| `0x03`, `0x08` | None | Unknown | |
+
+The program writes `0x00`, `0x0E` or `0xE0` to offset `0x1C` before and after some operations. The function is unknown.
+
+## Configurations
+
+- The program has 40 configurations for ATRAC3plus in the local RAM, from `0x0014CE78`. Each one has 105 words of 32 bits, and all are different.
+- A source gives 106 words, with the start value in the last one. `documented` [3] This agrees with 105 words and a separate start.
+- The two frames used 37 configurations: 32 in the first frame, and 34 in the second one. They made 282 and 286 loads, and 433 and 499 runs.
+- The VME has 4 processing elements. `documented` [2] The first four words of a configuration probably have one operation for each element. `inferred` from [3]
+- If this is correct, the 37 configurations use only 11 operation codes, and all 40 use 13.
+
+We compared the 11 codes with the tables of [2]:
+
+| Codes | What the source tells |
+|---|---|
+| 1 | It copies its input |
+| 5 | They multiply, multiply and negate, or make a sum of products. The source is not sure |
+| 1 | The source knows its high bit only as a bit for the routing |
+| 4 | Nothing. One of them is code 0 |
+
+We did not compare the two codes that only the other three configurations use.
+
+## Sequence of a sound frame
+
+Command 27 (hexadecimal) prepares the decoder. It fills `0x800` words at `0x0000` and at `0x8000` with 0. Then it copies four tables of 1,032, 1,032, 960 and 1,024 words to `0x83F8`, `0x8BF8`, `0x9440` and `0x9C00`. Approximately 40 % of the values are sines with the scale 2^22. The others are probably windows and filter values, which is a `guess`.
+
+Command 20 (hexadecimal) decodes one frame. Slot 0 is the configuration at `0x0014CE78`.
+
+| Group | Slots | Use in the trial | Function, `guess` |
+|---|---|---|---|
+| A | 0, 1, 2, 37, 38, 39 | Before the subbands | Inverse quantization, power compensation and stereo |
+| B | 21 to 30, 6, 5, and one time 3 and 4 | A chain of 10 configurations for each subband. It ran 11 times for each channel. Two pairs of slots alternate | Inverse MDCT with its window and overlap |
+| C | 9 to 12, 14 to 18 | Three times for each channel. One slot runs 30, 22 and 6 times | Not clear: gain control, sine waves or noise |
+| D | 19, 20 | Only in the second frame, with 32 runs for each channel | Not clear, as C |
+| E | 31 to 36 | The last group for each channel | The filter that joins the subbands |
+
+We compared the sequence with a public description of ATRAC3plus. It has 16 subbands, 2,048 samples in a frame, and an MDCT of 128 points. `documented` [4] Group B is the best match, because it reads and writes 128 words for each subband. We did not follow the data in a configuration.
+
+## Differences between models
+
+The authors of [2] and [3] measured on a PSP Slim. `documented` [2] Our first target is the PSP-1001.
+
+An option of a different project uses a different code for the addition on the first model. `documented` [5] Thus the tables of [2] can be incorrect for the PSP-1001. A test on a console must give the answer.
+
+## What we do not emulate
+
+The emulator has no VME. [Media Engine](media-engine.md#emulation) tells which writes to the DMA it accepts. All others are a fault.
+
+## Open questions
+
+For each test, use a PSP-1001 and invented data. Load an invented configuration from the Media Engine, run it, and read the buffers.
+
+- **What does each operation code do?** Run each code with known inputs. Do the same test on a Slim, if there is one.
+- **How does the VME round?** Multiply values whose exact product is half of the last bit, with positive and negative signs.
+- **When does a result saturate?** Use inputs immediately below and above each limit.
+- **How many bits does the accumulator have?** Add the largest product again and again, until the result is incorrect.
+- **What does the unit for variable lengths do at the end of its data?** Give it less data than it needs. Read all registers and the output.
+- **What does this unit do after an error?** Use a code that is not in the table. Read the registers, and then start it again with correct data.
+- **What do the DMA commands `0x03`, `0x08`, `0x50`, `0x58` and `0x5A` do?** Fill the memory on the two sides with different patterns. Compare them after each command.
+- **How do the DMA addresses and the buffers agree?** Copy a pattern to `0x0000` and `0x8000`, and find it from `0x04000000`.
+
+## Sources
+
+The licenses are those of the projects. We used only facts, and no code.
+
+1. `mebooter.prx` of 1.50. See [kernel-start-1.50.md](kernel-start-1.50.md)
+2. psp-media-engine-cracking-the-unknown, [`the-vme-bitstream-and-datapath.md`](https://github.com/mcidclan/psp-media-engine-cracking-the-unknown/blob/main/the-psp-virtual-mobile-engine/the-vme-bitstream-and-datapath.md). The license is MIT. The author marks many entries as not sure
+3. The same project, [`vme-bitstream-v0.2.md`](https://github.com/mcidclan/psp-media-engine-cracking-the-unknown/blob/main/the-psp-virtual-mobile-engine/bitstream/vme-bitstream-v0.2.md) and [`vme-bitstream-v0.3.md`](https://github.com/mcidclan/psp-media-engine-cracking-the-unknown/blob/main/the-psp-virtual-mobile-engine/bitstream/vme-bitstream-v0.3.md)
+4. MultimediaWiki, [ATRAC3plus](https://wiki.multimedia.cx/index.php/ATRAC3plus)
+5. vme2-next-level, [`running.md`](https://raw.githubusercontent.com/Th6uD1nk/vme2-next-level/main/doc/vmee/running.md). The license is MIT. We read only its documents

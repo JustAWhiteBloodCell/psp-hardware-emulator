@@ -2,7 +2,7 @@
 
 ## Summary
 
-The Media Engine is the second CPU of the PSP, with a coprocessor for sound and video, the VME. The CPU is an Allegrex, as the main CPU. The kernel of 1.50 starts it and waits for its answer with no time limit. We did not verify these facts on our console.
+The Media Engine is the second CPU of the PSP, with a coprocessor for sound and video, the [VME](vme.md). The CPU is an Allegrex, as the main CPU. The kernel of 1.50 starts it and waits for its answer with no time limit. We did not verify these facts on our console.
 
 [Design](../design.md#second-cpu) tells how the emulator runs this CPU.
 
@@ -55,7 +55,7 @@ Thus we think that each CPU has its own registers at these addresses. `inferred`
 
 ### DMA of the VME
 
-The base address is `0x040FF000`. The program uses it through `0x440FF000`, with no cache. No source describes it.
+The base address is `0x040FF000`. The program uses it through `0x440FF000`, with no cache. [VME](vme.md#dma-commands) has the commands that the sound decoder uses. This table has the values from the start of the program.
 
 | Offset | Access | Values in the run | Function |
 |---|---|---|---|
@@ -65,6 +65,8 @@ The base address is `0x040FF000`. The program uses it through `0x440FF000`, with
 | `0x10` | W | `0x40177430` | An address in the local RAM |
 | `0x14` | W | `0x7FF` | The number of units, minus 1 |
 | `0x18` | W | 0 to `0x1800`, and `0x8000` to `0x9800`, in steps of `0x800` | An address in the VME |
+
+The trial of the sound decoder also wrote the offsets `0x1C` to `0x2C`.
 
 The end of a transfer sets bit 5 of `0x1C300004`. The program reads this bit in a loop.
 
@@ -96,6 +98,10 @@ The sound decoder uses a unit at `0x04100000`, through `0x44100000`. All facts a
 | `0x00` | R/W | A write starts the unit. Bit 0 is 1 while it works. Bit 1 is 1 after an error |
 | `0x04` to `0x3C` | W | The number of values, the format of the codes, and the addresses of the data, the tables and the result |
 | `0x20` | R | A new position in the data, after the end without an error. The program reads it from there |
+
+A source has names for most of these registers, but many have a question mark. `documented` [6] It also gives offset `0x20` as the position in the data.
+
+In the [trial](vme.md), a frame started the unit 8 or 22 times, always with the same configuration value.
 
 The program has no time limit for bit 0. After an error it gives -1, but the decoder of a sound frame continues with the next part. It then uses the memory of the VME at `0x04000000` and `0x04020000`.
 
@@ -202,3 +208,4 @@ The state -4 needs only the first answer. The answer for the DMA is necessary fo
 3. ghidra-allegrex, [issue 56](https://github.com/kotcrab/ghidra-allegrex/issues/56)
 4. psp-media-engine-cracking-the-unknown, [`mt-mf-vme.md`](https://github.com/mcidclan/psp-media-engine-cracking-the-unknown/blob/main/mt-mf-vme.md). The author measured on a PSP Slim and calls the result a work in progress
 5. uOFW wiki, [ME](https://github.com/uofw/upspd/wiki/ME)
+6. psp-media-engine-reload, [`README.md`](https://github.com/mcidclan/psp-media-engine-reload). The license is MIT
