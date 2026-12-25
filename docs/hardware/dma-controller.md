@@ -66,6 +66,7 @@ The module is `crates/psp-core/src/dma_controller.rs`.
 - The channels have no buffer. Thus bit 17 is always 0.
 - The burst size has no effect.
 - These are faults: a unit that is not 32 bits, a bus bit, a protection bit, a destination address that increases, and a part with no words.
+- A program can write a control value while the channel runs. The channel examines it before the next word, so a value with no words is a fault there. That a console does not send more words is a `guess`.
 - An address with no memory is a fault. The error bits are thus always 0.
 - The program requests at `0x1C900020`, and the controller at `0x1CA00000`, are faults.
 
@@ -73,6 +74,7 @@ The module is `crates/psp-core/src/dma_controller.rs`.
 
 - **What does bit 24 of the configuration do?** Start an output on a console with and without it.
 - **How many words does one request move?** Read the number of units on a console while the output is on.
+- **What does a running channel do if a program writes a control value with no words?** Write 0 to it on a console while the output is on. Then read the configuration and the source address.
 - **Which devices use the controller at `0x1CA00000`?** Trace `mscm` and `wlan`.
 
 ## Sources

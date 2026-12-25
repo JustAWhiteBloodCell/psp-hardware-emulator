@@ -78,6 +78,8 @@ impl Channel {
 
     /// Takes one word, and tells if a program wants an interrupt after it.
     fn take(&mut self, memory: &Memory) -> Result<(Transfer, bool), Fault> {
+        // A program can write to the register while the channel runs.
+        check_control(self.descriptor.control)?;
         let descriptor = &mut self.descriptor;
         let value = memory.read(PhysAddr(descriptor.source))?;
         let transfer = Transfer {

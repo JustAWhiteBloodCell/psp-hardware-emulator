@@ -223,6 +223,19 @@ fn an_unknown_control_value_in_a_list_is_a_fault() {
     assert_eq!(dma.next(), Err(unsupported("the control value", 1)));
 }
 
+/// Regression: the number of words went below 0, and the emulator stopped with a panic.
+#[test]
+fn a_running_channel_that_loses_its_words_is_a_fault() {
+    for value in [0, CONTROL_VALUE, 1] {
+        let mut dma = Bench::new();
+        dma.start(0, 0, CONTROL_VALUE | 3).unwrap();
+        assert!(dma.0.next(AUDIO_OUTPUT, &dma.1).unwrap().is_some());
+        dma.write(register(0, CONTROL), value).unwrap();
+        let fault = unsupported("the control value", value);
+        assert_eq!(dma.0.next(AUDIO_OUTPUT, &dma.1), Err(fault));
+    }
+}
+
 #[test]
 fn an_unknown_configuration_is_a_fault() {
     for value in [
