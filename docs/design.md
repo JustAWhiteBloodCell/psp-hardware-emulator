@@ -103,7 +103,7 @@ The VME, sound and video do not exist. The nine DMA transfers at the start of th
 
 The renderer is in `crates/psp/src/renderer`. It implements the trait [`Renderer`](hardware/graphics-engine.md#renderer). It is not complete. The program gives it to the machine at the start. If the host has no GPU that SDL can use, the program shows a warning, and the first draw stops the machine.
 
-It draws all primitives in through mode, with colors and textures. With the transformation, it draws all primitives and curved surfaces, with light, fog and bones. Culling, the scissor area, the write mask, the pixel tests, blending, the logic operations and clear mode operate. All other states are a fault. Examples are smaller texture levels, dithering and smooth edges.
+It draws all primitives in through mode, with colors and textures. With the transformation, it draws all primitives and curved surfaces, with light, fog and bones. Culling, the scissor area, the write mask, the pixel tests, blending, the logic operations and clear mode operate. All other states are a fault. Examples are dithering and smooth edges.
 
 - `target.rs` reads a color buffer from the memory into an image, and writes it back. The image has 8 bits for each color. A pixel that no draw changed gets its exact bits back. A drawn pixel loses the low bits that its format does not have.
 - The image has the width of the stride, because a line of the buffer has this length in the memory. Its height comes from the drawing area. The renderer reads and writes the last line only to the end of this area, because the buffer can end there.
@@ -111,6 +111,7 @@ It draws all primitives in through mode, with colors and textures. With the tran
 - The renderer has one color buffer and one depth buffer at a time. `targets.rs` keeps them. If a draw needs a different address, format or stride, or more lines, it writes the old one back and reads again.
 - `texture` reads all texture formats from the memory and changes them into 8 bits for each color. It does not use the GPU, so its tests are fast.
 - `sampling.rs` gives a texture and its settings to the shader `texture.glsl`. The shader reads single texels and calculates with integers. Thus each GPU gives the same result, and the filter of the host has no effect.
+- One image has all levels of a texture, one below the other. The levels of a PSP texture can have sizes that the levels of a host image cannot have.
 - `switches.rs` reads the state and finds the parts that the renderer does not know.
 - `shapes.rs` changes each primitive into triangles. It also gives them the color for flat shading, because GPUs use different vertices for it.
 - `lines.rs` changes a line into two triangles with a width of one pixel, and a point into a square. The lines of the host are not the same on all GPUs.

@@ -62,6 +62,7 @@ fn read_with(
         is_swizzled,
         level,
         palette,
+        palette_level: 0,
         colors: &colors(),
     };
     let texels = source.read(&memory(bytes)).unwrap();
@@ -208,6 +209,7 @@ fn a_texture_has_no_more_than_512_texels() {
         is_swizzled: false,
         level: level(1024, 1024, 1024),
         palette: PALETTE,
+        palette_level: 0,
         colors: &colors(),
     };
     let texels = source.read(&memory(&[])).unwrap();
@@ -301,6 +303,7 @@ fn an_unknown_format_and_an_address_outside_the_memory_are_faults() {
             is_swizzled: false,
             level,
             palette: PALETTE,
+            palette_level: 0,
             colors: &colors(),
         };
         source.read(&memory(&[])).err()

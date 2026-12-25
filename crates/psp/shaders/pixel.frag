@@ -57,10 +57,11 @@ bool is_in_depth_range() {
 }
 
 void main() {
+    ivec4 color = apply_texture(drop_fractions(in_color), in_texture);
+    // The texture uses the adjacent pixels, so this must be after it.
     if (!is_in_depth_range()) {
         discard;
     }
-    ivec4 color = apply_texture(drop_fractions(in_color), to_texels(in_texture));
     ivec4 effects = drop_fractions(in_effects);
     color.rgb = add_fog(add_second_color(color.rgb, effects.rgb), effects.a);
     if (!passes_alpha_test(color.a) || !passes_color_test(color.rgb)) {

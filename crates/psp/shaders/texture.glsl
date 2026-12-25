@@ -1,14 +1,20 @@
 // Mixes a texel with the color of a pixel.
-// See docs/hardware/graphics-engine.md#texture-filter and #texture-effects
+// See docs/hardware/graphics-engine.md#texture-filter, #texture-levels and #texture-effects
 
+// All levels, one below the other.
 layout(set = 2, binding = 0) uniform sampler2D texels;
+
+struct Level {
+    ivec2 size;
+    int first_line;
+};
 
 // The structure Settings in sampling.rs has the same sequence.
 layout(set = 3, binding = 0) uniform Settings {
     int effect;
     bool uses_alpha;
     bool doubles_color;
-    bool is_level_automatic;
+    int level_mode;
     bvec2 is_clamped;
     // For a smaller and for a larger picture.
     bvec2 is_linear;
@@ -18,67 +24,103 @@ layout(set = 3, binding = 0) uniform Settings {
     bool is_textured;
     // The coordinates are S / W, T / W and Q / W. In through mode, they are texels.
     bool has_perspective;
+    bool mixes_levels;
+    int last_level;
+    float level_slope;
+    Level levels[8];
 };
+
+const int AUTOMATIC_LEVEL = 0;
+const int LEVEL_FROM_SLOPE = 2;
 
 const int DECAL = 1;
 const int BLEND = 2;
 const int REPLACE = 3;
 const int MODULATE = 0;
 
-vec2 to_texels(vec3 coordinates) {
+// In 1/16 texel. This conversion goes toward 0.
+ivec2 to_position(vec3 coordinates, int level) {
+    vec2 size = vec2(levels[level].size);
     if (!has_perspective) {
-        return coordinates.xy;
+        // The sizes are powers of 2, so the division is exact.
+        return ivec2(coordinates.xy / vec2(levels[0].size) * size * 16.0);
     }
-    vec2 size = vec2(textureSize(texels, 0));
     // The GE does not divide by a Q of 0 or less. The center of a texel has no part of other texels.
     if (coordinates.z <= 0.0) {
-        return size - 0.5;
+        return levels[level].size * 16 - 8;
     }
-    return coordinates.xy / coordinates.z * size;
+    return ivec2(coordinates.xy / coordinates.z * size * 16.0);
 }
 
-// The size is a power of 2.
-ivec2 to_texel(ivec2 position) {
-    ivec2 size = textureSize(texels, 0);
+ivec4 read_texel(ivec2 position, int level) {
+    ivec2 size = levels[level].size;
     ivec2 clamped = clamp(position, ivec2(0), size - 1);
-    return mix(position & (size - 1), clamped, is_clamped);
+    // The size is a power of 2.
+    ivec2 texel = mix(position & (size - 1), clamped, is_clamped);
+    return to_integers(texelFetch(texels, texel + ivec2(0, levels[level].first_line), 0));
 }
 
-ivec4 read_texel(ivec2 position) {
-    return to_integers(texelFetch(texels, to_texel(position), 0));
+ivec4 read_nearest(ivec2 position, int level) {
+    return read_texel(position >> 4, level);
 }
 
-ivec4 read_nearest(ivec2 position) {
-    return read_texel(position >> 4);
-}
-
-ivec4 read_linear(ivec2 position) {
+ivec4 read_linear(ivec2 position, int level) {
     ivec2 corner = position - 8;
     ivec2 part = corner & 15;
     ivec2 texel = corner >> 4;
-    ivec4 top = read_texel(texel) * (16 - part.x) + read_texel(texel + ivec2(1, 0)) * part.x;
-    ivec4 bottom = read_texel(texel + ivec2(0, 1)) * (16 - part.x)
-        + read_texel(texel + ivec2(1, 1)) * part.x;
+    ivec4 top = read_texel(texel, level) * (16 - part.x)
+        + read_texel(texel + ivec2(1, 0), level) * part.x;
+    ivec4 bottom = read_texel(texel + ivec2(0, 1), level) * (16 - part.x)
+        + read_texel(texel + ivec2(1, 1), level) * part.x;
     return top * (16 - part.y) + bottom * part.y >> 8;
+}
+
+ivec4 read_level(vec3 coordinates, int level, bool linear) {
+    ivec2 position = to_position(coordinates, level);
+    return linear ? read_linear(position, level) : read_nearest(position, level);
 }
 
 // The logarithm in 1/16. The exponent of the number is the integer part.
 int logarithm(float number) {
-    return (floatBitsToInt(number) >> 19) - 127 * 16;
+    return (floatBitsToInt(abs(number)) >> 19) - 127 * 16;
 }
 
-// The level is more than 0 when the texture is larger than its picture.
-bool is_picture_smaller(vec2 coordinates) {
-    float texels_for_pixel = max(abs(dFdx(coordinates.x)), abs(dFdy(coordinates.y)));
-    int level = is_level_automatic ? logarithm(texels_for_pixel) : 0;
-    return level + level_bias > 0;
+// The largest change of S / W or T / W from one pixel to the next one, in texels. The small part keeps
+// a power of 2, because the GPU does not calculate the difference exactly.
+float largest_change(vec2 coordinates) {
+    vec2 change = max(abs(dFdx(coordinates)), abs(dFdy(coordinates)));
+    change *= has_perspective ? vec2(levels[0].size) : vec2(1.0);
+    return max(change.x, change.y) * (1.0 + 1.0 / 4096.0);
 }
 
-ivec4 read_texture(vec2 coordinates) {
-    // The coordinates have 4 bits after the point. This conversion goes toward 0.
-    ivec2 position = ivec2(coordinates * 16.0);
-    bool linear = is_picture_smaller(coordinates) ? is_linear.x : is_linear.y;
-    return linear ? read_linear(position) : read_nearest(position);
+// The level in 1/16. It is more than 0 when the texture is larger than its picture.
+int find_level(vec3 coordinates) {
+    int change = logarithm(largest_change(coordinates.xy));
+    int distance = logarithm(coordinates.z);
+    switch (level_mode) {
+        case AUTOMATIC_LEVEL:
+            return change - distance + level_bias;
+        case LEVEL_FROM_SLOPE:
+            return logarithm(level_slope) - distance + 16 + level_bias;
+        default:
+            return level_bias;
+    }
+}
+
+ivec4 read_texture(vec3 coordinates) {
+    int level = find_level(coordinates);
+    bool linear = level > 0 ? is_linear.x : is_linear.y;
+    level = clamp(level, 0, last_level * 16);
+    if (!mixes_levels) {
+        return read_level(coordinates, level + 8 >> 4, linear);
+    }
+    int part = level & 15;
+    ivec4 color = read_level(coordinates, level >> 4, linear);
+    if (part == 0) {
+        return color;
+    }
+    ivec4 next = read_level(coordinates, (level >> 4) + 1, linear);
+    return color * (16 - part) + next * part >> 4;
 }
 
 ivec3 mix_colors(ivec3 color, ivec4 texel) {
@@ -107,7 +149,7 @@ int mix_alpha(int alpha, int texel) {
     return effect == REPLACE ? texel : (alpha + 1) * texel / 256;
 }
 
-ivec4 apply_texture(ivec4 color, vec2 coordinates) {
+ivec4 apply_texture(ivec4 color, vec3 coordinates) {
     ivec4 texel = read_texture(coordinates);
     ivec4 mixed = ivec4(mix_colors(color.rgb, texel), mix_alpha(color.a, texel.a));
     return is_textured ? clamp(mixed, 0, 255) : color;

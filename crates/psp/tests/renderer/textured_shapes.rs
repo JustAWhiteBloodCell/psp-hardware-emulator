@@ -1,8 +1,8 @@
 use crate::{
     bench::{Bench, OLD, RECTANGLES, SMOOTH, TRIANGLES, TexturedCorner, drawn},
+    model::float,
     software_gpu,
 };
-use psp_core::fault::Fault;
 
 const TEXTURE: u32 = 0x0800_8000;
 const PALETTE: u32 = 0x0800_9000;
@@ -233,6 +233,10 @@ fn the_size_on_the_screen_selects_the_filter() {
             let constant = LEVEL | 1;
             assert_eq!(red_line(device, &[magnify, constant], 2), [32, 160]);
             assert_eq!(red_line(device, &[minify, constant | 1 << 16], 8), linear);
+            // Q is 1 in through mode, so a slope of 0.5 gives level 0.
+            let (slope, half, one) = (LEVEL | 2, float(0xD0, 0.5), float(0xD0, 1.0));
+            assert_eq!(red_line(device, &[minify, slope, half], 8), nearest);
+            assert_eq!(red_line(device, &[minify, slope, one], 8), linear);
         },
     );
 }
@@ -288,31 +292,6 @@ fn a_texture_can_be_the_buffer_of_the_same_list() {
             bench.assert_pixels("two squares", |x, y| {
                 if x % 8 < 4 && y < 4 { drawn(blue) } else { OLD }
             });
-        },
-    );
-}
-
-#[test]
-fn a_texture_setting_that_we_do_not_know_is_a_fault() {
-    software_gpu::run(
-        "textured_shapes::a_texture_setting_that_we_do_not_know_is_a_fault",
-        |device| {
-            for (what, commands) in [
-                ("more than one texture level", vec![0xC201_0000]),
-                (
-                    "the texture level from the slope",
-                    vec![LEVEL | 2, FILTER | 1],
-                ),
-            ] {
-                let mut bench = bench_with_texels(device);
-                let commands = [&texture(3, 4, 4, 4)[..], &commands].concat();
-                let corners = [corner(0, 0, 0, 0), corner(4, 4, 4, 4)];
-                let result = bench.draw_textured(&commands, RECTANGLES, &corners);
-                let Err(Fault::Unsupported { what: found, .. }) = result else {
-                    panic!("{what} gives {result:?}");
-                };
-                assert_eq!(found, what);
-            }
         },
     );
 }

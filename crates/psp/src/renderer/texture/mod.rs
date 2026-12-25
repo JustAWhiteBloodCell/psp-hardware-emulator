@@ -21,6 +21,8 @@ pub struct Source<'a> {
     pub is_swizzled: bool,
     pub level: TextureLevel,
     pub palette: Palette,
+    /// The number of the level, if each level has its own palette. If not, it is 0.
+    pub palette_level: u32,
     pub colors: &'a [u8; 1024],
 }
 
@@ -53,7 +55,7 @@ impl Source<'_> {
             )?,
             Format::Index(bits) => {
                 self.read_texels(bits, (width, height), memory, |x, bytes| {
-                    self.color(index(bits, x, bytes))
+                    self.color(bits, index(bits, x, bytes))
                 })?
             }
             Format::Blocks(kind) => blocks::read(kind, &self.level, (width, height), memory)?,
@@ -81,8 +83,9 @@ impl Source<'_> {
             .collect())
     }
 
-    /// The GE does not add the start to the index. It uses the bits of both.
-    fn color(&self, index: u32) -> [u8; 4] {
+    /// The GE does not add the start to the index. It uses the bits of both. The number of the level
+    /// is above the bits of the index.
+    fn color(&self, bits: u32, index: u32) -> [u8; 4] {
         let Palette {
             format,
             shift,
@@ -92,7 +95,12 @@ impl Source<'_> {
         } = self.palette;
         let size = format.size();
         let place = index.checked_shr(shift).unwrap_or(0) & mask | start;
-        let at = place as usize * size % self.colors.len();
+        let first = if bits <= 8 {
+            self.palette_level << bits
+        } else {
+            0
+        };
+        let at = (first + place) as usize * size % self.colors.len();
         format.rgba(&self.colors[at..at + size])
     }
 }

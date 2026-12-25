@@ -540,11 +540,32 @@ These two draws also use the same address for the color and the depth. The rende
 
 - The GE uses 4 bits after the point of a coordinate, and it drops the other bits toward 0. Thus -0.9 / 16 is 0. The nearest filter then ignores the 4 bits. `documented` [32]
 - The linear filter mixes the four texels with the nearest centers. It uses the 4 bits for the location between them, and it ignores the fraction of the result.
-- Level = log2(texels for one pixel) + bias. The GE uses the larger number of texels, from X to X and from Y to Y. The logarithm has 4 bits after the point, and between two powers of 2 it is linear.
-- With a constant level, only the bias counts.
-- If the level is more than 0, the GE uses the filter for a smaller picture. Bit 0 of command `0xC6` selects the linear filter for it.
+- If the [level](#texture-levels) is more than 0, the GE uses the filter for a smaller picture. Bit 0 of command `0xC6` selects the linear filter for it.
 - With the clamp, a coordinate outside the texture becomes the first or the last texel. Without it, the texture repeats.
 - A line from the first to the second corner of a rectangle can go up on the screen. Then the texture is turned: U changes with Y, and V changes with X.
+
+### Texture levels
+
+`documented` [5]
+
+A texture can have 8 levels. Usually, each level is a smaller copy of the one before it. Command `0xC8` selects how the GE calculates the level. All numbers here are in 1/16 level.
+
+| Mode | Level |
+|---|---|
+| 0, automatic | log2(change) - log2(Q) + bias. `documented` [33] |
+| 1, constant | bias |
+| 2, slope | log2(slope) - log2(Q) + 16 + bias. `documented` [34] |
+| 3 | The same as mode 1 |
+
+- The change is for one pixel to the right or one pixel down, in texels of level 0. The GE uses the largest of the four changes of S and T, before the division by Q. In through mode, Q is 1.
+- The logarithm has 4 bits after the point. Between two powers of 2, it is linear.
+- Bit 2 of command `0xC6` lets the GE use the smaller levels. Without it, the GE uses only level 0.
+- With bit 1, the GE mixes two levels. The 4 low bits are the part of the smaller level, and the result has no fraction. Without bit 1, the GE uses the nearest level, and 1.5 becomes 2.
+- The last level of command `0xC2` is the limit. A level below 0 is level 0.
+- Each level has its own address, stride and size. The GE multiplies S and T by the size of the level.
+- If each level has its own palette, the number of the level is above the bits of the index. Level n adds n * 16 to an index of 4 bits, and n * 256 to one of 8 bits. After the end of the palette, the number starts at 0 again. `documented` [35]
+
+**A known difference.** The GE uses one Q for four adjacent pixels of a line, and we use the Q of each pixel. `documented` [36]. Thus, with a perspective, the level of some pixels can be different by 1/16 or more.
 
 ### Texture effects
 
@@ -816,3 +837,7 @@ That programs do not do this is a `guess`. Firmware 1.50 gives the same pictures
 30. PPSSPP, the change for the [morphing of colors and of weights](https://github.com/hrydgard/ppsspp/commit/23acecbe307b1e33603875b2c833791a4ad8eb2d) of 2026-10-01
 31. PPSSPP, the changes for [turned rectangles](https://github.com/hrydgard/ppsspp/commit/f5bfa778415c3ddd15835051225edcff507796fa) and for [rectangles with a different W at each corner](https://github.com/hrydgard/ppsspp/commit/9bca02467419410469f35f070b2645b526ed0b50) of 2026-10-01
 32. PPSSPP, the change for the [coordinates of a texel](https://github.com/hrydgard/ppsspp/commit/15467e24c4a630b9115f88d05577226cefead952) of 2026-09-30
+33. PPSSPP, the change for the [automatic level](https://github.com/hrydgard/ppsspp/commit/15a2543bccfe1635d05e5da0305eab50b3a44a7c) of 2026-10-01
+34. PPSSPP, the change for the [level from the slope](https://github.com/hrydgard/ppsspp/commit/a75df22ddce56437108a2ed5192359cb6918b861) of 2026-10-01
+35. PPSSPP, the change for the [palette of each level](https://github.com/hrydgard/ppsspp/commit/347f3668ac95001eeb80d27f3a4b5a456088caa6) of 2026-10-01
+36. PPSSPP, the change for the [Q of a level](https://github.com/hrydgard/ppsspp/commit/8d8fc726a5f6799120fcc2afc22db23ea826870b) of 2026-10-01
