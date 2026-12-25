@@ -10,7 +10,7 @@ The facts with the label `documented` come from PPSSPP, [PSARUnpack.cpp](https:/
 |---|---|---|---|
 | 1 | 1.00 | Full paths | Yes |
 | 2 | 1.50 | Full paths | Yes |
-| 3 | 2.71, 3.52, 5.50 and 6.61 | See [Version 3](#version-3). Full paths from 2.00 to 2.71 | Yes, if the names are full paths |
+| 3 | 2.71, 3.52, 5.50 and 6.61 | See [Version 3](#version-3). Full paths from 2.00 to 2.71, and [numbers](#name-lists) in 6.61 | Yes. We did not try 3.52 and 5.50 |
 
 ## Layout
 
@@ -72,13 +72,25 @@ The content is a zlib stream in all files of 1.00, 1.50, 2.00, 2.01, 2.50 and 2.
 
 ## Version 3
 
-Our tool reads this version from 2.00 to 2.71. The facts with no other label are `documented`.
+Our tool reads this version from 2.00 to 2.71, and 6.61. The facts with no other label are `documented`.
 
 - The blocks have the same encryption as version 2.
 - The archives of 2.00, 2.01, 2.50 and 2.71 have full paths. The IPL is one of the files, with the name `ipl:/psp_ipl.bin`. `inferred` from these archives
-- In later versions, most names are numbers. Special files in the archive contain lists of the real names, one list for each model.
-- These lists have DES encryption, and the key depends on the firmware version.
+- In later versions, most names are numbers. See [Name lists](#name-lists).
 - Other types of compression can occur.
+
+### Name lists
+
+In 6.61, all names in the archive are numbers of 5 digits. Special files contain the real names, one list for each model. All facts of this section are `inferred` from the updater 6.61 and its archive, if a line has no other label.
+
+- The entries `00001`, `00002`, `00003`, `00004`, `00007`, `00009` and `00011` are lists. `00001` is for the PSP-1000: its IPL has the name `ipl:/nandipl_01g.bin`. The other lists need module keys that our key file does not have.
+- A list has DES encryption in CBC mode, with full blocks of 8 bytes. The updater program has one key and one start value for all lists, in the function at `0x1858`. The key depends on the firmware version. `documented`
+- The result is a [block](#block) of type 0 without the encryption of version 2.
+- The text in the block has one line for each file or folder, for example `00109,flash0:/kd/modulemgr.prx`. The lines end with CR and LF.
+
+The list of the PSP-1000 has 331 names: 312 files for `flash0`, 11 folders for `flash0`, 7 folders for `flash1` and the IPL. The archive has 436 entries. It has all numbers of the list. The other 105 entries are the 7 lists and 98 files, probably for the other models.
+
+The key is not in the project. The [key file](../../firmware/README.md#keys) has the name for it.
 
 ## Results
 
@@ -89,8 +101,9 @@ Our tool reads this version from 2.00 to 2.71. The facts with no other label are
 | 2.00 | 249, and 16 folders | 17,882,032 bytes | 141 |
 | 2.01 | 249, and 16 folders | 17,882,784 bytes | 141 |
 | 2.50 | 258, and 16 folders | 18,878,074 bytes | 146 |
+| 6.61, only the PSP-1000 | 313, and 18 folders | 20,628,624 bytes | 216 |
 
-The files are for `flash0`. From 2.00, one more file is the IPL, and six folders are for `flash1`. All SHA-1 and CMAC values, sizes and numbers of files are correct. All modules decrypt with the keys that PPSSPP contains. No module has a symbol table or debug sections.
+The files are for `flash0`. From 2.00, one more file is the IPL, and six folders are for `flash1`. All SHA-1 and CMAC values, sizes and numbers of files are correct. All modules up to 2.50 decrypt with the keys that PPSSPP contains. No module has a symbol table or debug sections.
 
 **The 1.00 updater does not contain an IPL.** The IPL of 1.50 is not in the archive. See [NAND image](nand-image.md#ipl).
 
@@ -103,4 +116,4 @@ The files are for `flash0`. From 2.00, one more file is the IPL, and six folders
 
 The modules stay encrypted, because the console also keeps them encrypted in `flash0`. To decrypt one, use `tools/decrypt_psp.py`.
 
-The tool writes nothing if a hash, a size, the number of files or a name is incorrect. A name must be a path on `flash0:` to `flash9:` or `ipl:`. All others are refused, so an archive cannot write to a different place. The names of later versions are numbers, so the tool can list them but not extract them.
+The tool writes nothing if a hash, a size, the number of files or a name is incorrect. A name must be a path on `flash0:` to `flash9:` or `ipl:`. All others are refused, so an archive cannot write to a different place. If the names are numbers, `list` shows the numbers. `extract` uses the names of the PSP-1000, and shows the numbers that have no name.

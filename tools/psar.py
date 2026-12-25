@@ -9,12 +9,15 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from decrypt_psp import MODULE_HEADER, ModuleError, decrypt_type_0, need, open_firmware
-from psp_crypto import aes_cbc
+from psp_crypto import aes_cbc, des_cbc
 
 FILE_HEADER = struct.Struct("<4s3I")
 ENTRY = struct.Struct("<I252s4I")
 MANGLED = slice(0x20, MODULE_HEADER)
 MANGLE_KEY = "kirk7-55"
+NAMES_KEY = "psar-names-"
+# The list for the PSP-1000. See docs/formats/psar.md#name-lists
+NAME_LIST = "00001"
 SAFE_NAME = re.compile(r"(flash\d|ipl):(/[A-Za-z0-9_-][A-Za-z0-9_.-]*)+")
 
 
@@ -86,6 +89,35 @@ def read_file(reader):
     return name, content
 
 
+def read_name_list(content, keys):
+    """Give the name of each number. Only the correct key gives a correct hash."""
+    for name, key in keys.items():
+        if not name.startswith(NAMES_KEY):
+            continue
+        try:
+            text = decrypt_type_0(des_cbc(key[:8], key[8:], content), keys)
+        except (ModuleError, ValueError):
+            continue
+        rows = [line.split(",") for line in text.decode("ascii", "replace").splitlines()]
+        names = dict(row for row in rows if len(row) == 2)
+        if len(names) != len(rows) or len(set(names.values())) != len(rows):
+            raise PsarError("the name list has an incorrect line")
+        return names
+    raise PsarError("keys.txt has no key for the name list")
+
+
+def give_names(files, keys):
+    """Replace the numbers. Also give the numbers that the PSP-1000 does not use."""
+    contents = dict(files)
+    if NAME_LIST not in contents:
+        return files, []
+    names = read_name_list(contents[NAME_LIST], keys)
+    if not names.keys() <= contents.keys():
+        raise PsarError("the name list has a number that is not in the archive")
+    named = [(names[number], content) for number, content in files if number in names]
+    return named, [number for number, _ in files if number not in names]
+
+
 def list_files(args):
     for name, content in read_archive(args.file.read_bytes(), open_firmware()):
         size = "folder" if content is None else len(content)
@@ -94,7 +126,7 @@ def list_files(args):
 
 def extract(args):
     keys = open_firmware(args.folder)
-    files = list(read_archive(args.file.read_bytes(), keys))
+    files, unnamed = give_names(list(read_archive(args.file.read_bytes(), keys)), keys)
     for name, _ in files:
         if not SAFE_NAME.fullmatch(name):
             raise PsarError(f"the name {name!r} is not safe")
@@ -108,6 +140,8 @@ def extract(args):
         with path.open("xb") as out:
             out.write(content)
     print(f"wrote {len(files)} files to {args.folder}")
+    if unnamed:
+        print(f"{len(unnamed)} entries have no name for the PSP-1000: {' '.join(unnamed)}")
 
 
 def main(argv):

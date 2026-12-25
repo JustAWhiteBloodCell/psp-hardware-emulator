@@ -103,6 +103,53 @@ class ReadTest(unittest.TestCase):
         self.refuse(wrong + body, "flash0:/a")
 
 
+NAMES_KEY = bytes(range(1, 17))
+NAMED_KEYS = {**KEYS, "psar-names-100": bytes(16), "psar-names-999": NAMES_KEY}
+
+
+def name_list(rows, end="\r\n"):
+    """The list of the PSP-1000 with invented names."""
+    text = "".join(f"{number},{name}{end}" for number, name in rows).encode()
+    return "00001", crypto.des_cbc(NAMES_KEY[:8], NAMES_KEY[8:], modules.make_module(text), True)
+
+
+ROWS = [("00007", "flash0:/kd/a.prx"), ("00008", "flash1:/dic"), ("00009", "ipl:/nandipl_01g.bin")]
+NUMBERED = [("00007", b"first"), ("00008", None), ("00009", b"blocks"), ("00010", b"other model")]
+
+
+class NamesTest(unittest.TestCase):
+    def test_des_agrees_with_the_example_of_the_standard(self):
+        """FIPS 81, table B1. Its three blocks have the same key."""
+        key, text = bytes.fromhex("0123456789abcdef"), b"Now is the time for all "
+        sealed = crypto.des_cbc(key, bytes.fromhex("1234567890abcdef"), text, True)
+        self.assertEqual(sealed.hex(), "e5c7cdde872bf27c43e934008c389c0f683788499a7c05f6")
+        self.assertEqual(crypto.des_cbc(key, bytes.fromhex("1234567890abcdef"), sealed), text)
+
+    def refuse(self, files, reason, keys=NAMED_KEYS):
+        with self.assertRaisesRegex(tool.PsarError, reason):
+            tool.give_names(files, keys)
+
+    def test_gives_each_number_its_name(self):
+        files, unnamed = tool.give_names([name_list(ROWS), *NUMBERED], NAMED_KEYS)
+        self.assertEqual(files, [("flash0:/kd/a.prx", b"first"), ("flash1:/dic", None),
+                                 ("ipl:/nandipl_01g.bin", b"blocks")])
+        self.assertEqual(unnamed, ["00001", "00010"])
+
+    def test_an_archive_with_paths_does_not_change(self):
+        self.assertEqual(tool.give_names(FILES, KEYS), (FILES, []))
+
+    def test_needs_the_correct_key(self):
+        self.refuse([name_list(ROWS), *NUMBERED], "no key for the name list", KEYS)
+        wrong = {**KEYS, "psar-names-100": bytes(16)}
+        self.refuse([name_list(ROWS), *NUMBERED], "no key for the name list", wrong)
+
+    def test_refuses_an_incorrect_list(self):
+        for rows in ([*ROWS, ("00011", "flash0:/b")], [*ROWS, ("00010", ROWS[0][1])],
+                     [*ROWS, ("00007", "flash0:/b")]):
+            with self.subTest(rows=rows):
+                self.refuse([name_list(rows), *NUMBERED], "name list")
+
+
 class CommandTest(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
@@ -140,6 +187,29 @@ class CommandTest(unittest.TestCase):
         self.assertEqual(self.run_tool("extract", self.file, self.root / "out"), 0)
         self.assertEqual((self.root / "out/ipl/psp_ipl.bin").read_bytes(), b"blocks")
         self.assertTrue((self.root / "out/flash1/dic").is_dir())
+
+    def add_names(self, rows=ROWS):
+        with (self.root / "keys.txt").open("a") as file:
+            file.write(f"psar-names-999 = {NAMES_KEY.hex()}\n")
+        self.file.write_bytes(archive(3, [name_list(rows), *NUMBERED]))
+
+    def test_extract_uses_the_names_of_the_list(self):
+        self.add_names()
+        self.assertEqual(self.run_tool("extract", self.file, self.root / "out"), 0)
+        files = {path.relative_to(self.root / "out").as_posix(): path.read_bytes()
+                 for path in (self.root / "out").rglob("*") if path.is_file()}
+        self.assertEqual(files, {"flash0/kd/a.prx": b"first", "ipl/nandipl_01g.bin": b"blocks"})
+        self.assertIn("2 entries have no name for the PSP-1000: 00001 00010", self.text.getvalue())
+
+    def test_extract_refuses_an_unsafe_name_in_the_list(self):
+        self.add_names([("00007", "flash0:/../../x")])
+        self.assertEqual(self.run_tool("extract", self.file, self.root / "out"), 1)
+        self.assertFalse((self.root / "out").exists())
+
+    def test_list_shows_the_numbers_without_a_key(self):
+        self.file.write_bytes(archive(3, [name_list(ROWS), *NUMBERED]))
+        self.assertEqual(self.run_tool("list", self.file), 0)
+        self.assertRegex(self.text.getvalue(), r"\b5 00007")
 
     def test_extract_does_not_use_an_old_folder(self):
         (self.root / "out").mkdir()

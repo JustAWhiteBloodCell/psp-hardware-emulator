@@ -1,4 +1,4 @@
-"""The cryptography that KIRK command 1 and command 7 use. It contains no keys."""
+"""The cryptography of the firmware files. It contains no keys."""
 import ctypes
 import ctypes.util
 import functools
@@ -16,6 +16,7 @@ def load_libcrypto():
     lib = ctypes.CDLL(name)
     lib.EVP_CIPHER_CTX_new.restype = ctypes.c_void_p
     lib.EVP_aes_128_cbc.restype = ctypes.c_void_p
+    lib.EVP_des_ede3_cbc.restype = ctypes.c_void_p
     lib.EVP_CIPHER_CTX_free.argtypes = [ctypes.c_void_p]
     lib.EVP_CIPHER_CTX_set_padding.argtypes = [ctypes.c_void_p, ctypes.c_int]
     lib.EVP_CipherInit_ex.argtypes = [ctypes.c_void_p] * 3 + [ctypes.c_char_p] * 2 + [ctypes.c_int]
@@ -28,11 +29,25 @@ def aes_cbc(key, data, encrypt=False):
     """AES-128 in CBC mode, with an IV of zero and no padding. KIRK uses only this form."""
     if len(key) != 16 or len(data) % 16:
         raise ValueError("AES needs a 16-byte key and full blocks")
+    return run_cipher(load_libcrypto().EVP_aes_128_cbc(), key, bytes(16), data, encrypt)
+
+
+def des_cbc(key, start, data, encrypt=False):
+    """DES in CBC mode with no padding. OpenSSL 3 has only triple DES in its usual provider.
+
+    With three equal keys, the result is the same.
+    """
+    if len(key) != 8 or len(start) != 8 or len(data) % 8:
+        raise ValueError("DES needs a key and a start value of 8 bytes, and full blocks")
+    return run_cipher(load_libcrypto().EVP_des_ede3_cbc(), 3 * key, start, data, encrypt)
+
+
+def run_cipher(cipher, key, start, data, encrypt):
     lib = load_libcrypto()
     context = lib.EVP_CIPHER_CTX_new()
     try:
         out, size = ctypes.create_string_buffer(len(data) + 16), ctypes.c_int()
-        if not (lib.EVP_CipherInit_ex(context, lib.EVP_aes_128_cbc(), None, key, bytes(16), encrypt)
+        if not (lib.EVP_CipherInit_ex(context, cipher, None, key, start, encrypt)
                 and lib.EVP_CIPHER_CTX_set_padding(context, 0)
                 and lib.EVP_CipherUpdate(context, out, ctypes.byref(size), data, len(data))
                 and size.value == len(data)):
