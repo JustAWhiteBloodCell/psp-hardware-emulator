@@ -16,9 +16,10 @@ use psp_core::{
     graphics_engine::GraphicsEngine,
     machine::Machine,
     memory_stick::{SECTOR_SIZE, Storage},
-    nand::IMAGE_SIZE,
+    nand::{ChangedPage, IMAGE_SIZE, PAGE_SIZE},
+    syscon::KeptState,
 };
-use std::fs;
+use std::{fs, time::Duration};
 use temporary::Temporary;
 
 const FRAME: u64 = 3_703_700;
@@ -97,7 +98,7 @@ fn path(folder: &Temporary, name: &str) -> String {
 
 fn state(folder: &Temporary) -> Result<MenuState, String> {
     let [file, rom, nand] = ["state", "rom", "nand"].map(|name| path(folder, name));
-    MenuState::new(&file, &rom, &nand).map_err(|error| error.to_string())
+    MenuState::new(&file, &rom, &nand, 9 * FRAME).map_err(|error| error.to_string())
 }
 
 #[test]
@@ -205,4 +206,88 @@ fn a_save_never_replaces_a_file_that_is_not_a_state() {
     fs::write(&file, "my text").unwrap();
     let error = state(&run.folder).err().expect("an error");
     assert!(error.contains(&file), "{error}");
+}
+
+/// What the program writes for the next run at its end.
+fn kept(machine: &mut Machine) -> (Vec<ChangedPage>, KeptState) {
+    (machine.nand.changes(), machine.syscon_state())
+}
+
+fn page(byte: u8) -> ChangedPage {
+    ChangedPage::new(3, [byte; PAGE_SIZE]).unwrap()
+}
+
+/// The state has the page with 1 and the clock at 10 s. The machine then has 2 and 30 s.
+fn run_with_later_files(name: &str) -> (Run, Machine) {
+    let mut run = Run::new(name);
+    let mut machine = run.start();
+    let mut clock = machine.syscon_state();
+    machine.nand.apply(&[page(1)]);
+    clock.add_time(Duration::from_secs(10));
+    machine.set_syscon_state(&clock);
+    run.state.save(&mut machine, 2 * FRAME, &run.slots).unwrap();
+    machine.nand.apply(&[page(2)]);
+    clock.add_time(Duration::from_secs(20));
+    machine.set_syscon_state(&clock);
+    (run, machine)
+}
+
+#[test]
+fn the_nand_and_the_clock_for_the_next_run_are_those_of_the_loaded_machine() {
+    let (mut run, mut machine) = run_with_later_files("menu-state-kept");
+    let later = kept(&mut machine);
+    let mut new = run.new_machine();
+    let mut expected = new.syscon_state();
+    expected.add_time(Duration::from_secs(10));
+    let (mut old, step) = run
+        .state
+        .replace(&mut machine, &mut run.slots, || Ok(new))
+        .unwrap();
+    assert_eq!(step, 2 * FRAME);
+    assert_eq!(kept(&mut machine), (vec![page(1)], expected));
+    assert_eq!(kept(&mut old), later);
+}
+
+#[test]
+fn the_nand_and_the_clock_stay_after_a_load_that_fails() {
+    let (mut run, mut machine) = run_with_later_files("menu-state-kept-error");
+    let later = kept(&mut machine);
+    assert_eq!(later.0, [page(2)]);
+    fs::write(path(&run.folder, "state"), "text").unwrap();
+    let new = run.new_machine();
+    let result = run.state.replace(&mut machine, &mut run.slots, || Ok(new));
+    assert!(result.is_err());
+    assert_eq!(kept(&mut machine), later);
+}
+
+/// The user can use the file of a longer run.
+#[test]
+fn a_state_after_the_last_step_of_the_run_is_an_error() {
+    let mut run = Run::new("menu-state-end");
+    let mut machine = run.start();
+    run.state.save(&mut machine, 9 * FRAME, &run.slots).unwrap();
+    let error = run.load().err().expect("an error");
+    assert!(error.contains("33333300"), "{error}");
+}
+
+/// The state is from the first image, so the new machine has the incorrect pages.
+#[test]
+fn a_nand_image_that_changed_during_the_run_is_an_error() {
+    let mut run = Run::new("menu-state-image");
+    let mut machine = run.start();
+    run.state.save(&mut machine, 2 * FRAME, &run.slots).unwrap();
+    fs::write(path(&run.folder, "nand"), vec![0xFE; IMAGE_SIZE]).unwrap();
+    run.load().err().expect("a different image");
+}
+
+#[test]
+fn the_reason_for_the_bar_has_no_path() {
+    let mut run = Run::new("menu-state-reason");
+    fs::write(path(&run.folder, "state"), "text").unwrap();
+    let error = run.load().err().expect("an error");
+    let file = path(&run.folder, "state");
+    assert!(error.contains(&file), "{error}");
+    let reason = run.state.reason(&error);
+    assert!(!reason.contains(file.as_str()), "{reason}");
+    assert!(error.ends_with(reason) && !reason.is_empty(), "{reason}");
 }

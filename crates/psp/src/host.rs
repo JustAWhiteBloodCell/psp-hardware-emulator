@@ -33,6 +33,13 @@ impl Host {
         })
     }
 
+    /// Shows the short text on the menu bar, if there is one.
+    pub fn show_message(&mut self, text: &str) {
+        if let Self::Window(window, _) = self {
+            window.show_message(text);
+        }
+    }
+
     /// Shows the frame and gives the wishes of the user for the next one.
     pub fn end_frame(
         &mut self,

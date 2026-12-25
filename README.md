@@ -89,6 +89,8 @@ Add `--save-state firmware/states/NAME.state STEP` to write the complete state o
 
 See [Saved states](docs/design.md#saved-states).
 
+Add `--menu-state firmware/states/NAME.state` to give a file to `Save` and `Load` on the [menu bar](docs/menu-bar.md#save-and-load). It needs `--window`.
+
 Add `--accept-certificates` to let KIRK accept each certificate of the console and not examine it. No console does this. See [KIRK](docs/hardware/kirk.md#emulation).
 
 Add `--video-never-ready` to let the firmware continue without its videos, because the emulator has no video decoder. No console does this. See [the option for the video unit](docs/hardware/media-engine.md#option-for-the-video-unit).

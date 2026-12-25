@@ -4,6 +4,7 @@ use crate::{
     boot,
     host::Host,
     menu::{Item, Status},
+    menu_state::MenuState,
     power_notice::PowerNotice,
     presses::Presses,
     series::Series,
@@ -16,6 +17,7 @@ use psp_core::{
 };
 use std::{
     error::Error,
+    io::{self, Write},
     ops::{ControlFlow, Range},
 };
 
@@ -31,11 +33,27 @@ pub struct Session<'a> {
     pub series: Option<Series>,
     pub host: Host,
     pub power_notice: PowerNotice,
+    pub menu_state: Option<MenuState>,
+    /// Makes a machine with the options of the run and with no media.
+    pub new_machine: &'a dyn Fn() -> Result<Machine>,
+    /// The step of the state that the user loaded in this frame.
+    pub loaded_step: Option<u64>,
 }
 
 impl Session<'_> {
     /// Tells where the CPU is after the last step. A stop is an error.
     pub fn run(&mut self, machine: &mut Machine, steps: Range<u64>) -> Result<String> {
+        let Range { mut start, end } = steps;
+        loop {
+            let text = self.run_until_load(machine, start..end)?;
+            let Some(step) = self.loaded_step.take() else {
+                return Ok(text);
+            };
+            start = step;
+        }
+    }
+
+    fn run_until_load(&mut self, machine: &mut Machine, steps: Range<u64>) -> Result<String> {
         self.start(machine, steps.start);
         let states = self.states;
         let next_pause = |step| {
@@ -68,7 +86,7 @@ impl Session<'_> {
             stick: self.slots.stick.place(),
             disc: self.slots.disc.place(),
             is_running: true,
-            has_state_file: false,
+            has_state_file: self.menu_state.is_some(),
         };
         let wishes = self.host.end_frame(machine, status)?;
         self.power_notice.examine(machine.power());
@@ -77,11 +95,46 @@ impl Session<'_> {
         match wishes.item {
             Some(Item::Stick) => self.slots.stick.change(machine),
             Some(Item::Disc) => self.slots.disc.change(machine),
+            Some(Item::Save) => self.save(machine, step),
+            Some(Item::Load) => {
+                self.load(machine)?;
+                if self.loaded_step.is_some() {
+                    return Ok(ControlFlow::Break(()));
+                }
+            }
             // The window does these items itself.
-            Some(Item::Save | Item::Load | Item::Power | Item::End) | None => {}
+            Some(Item::Power | Item::End) | None => {}
         }
         self.slots.start_frame(machine, frame(step));
         Ok(wishes.flow)
+    }
+
+    fn save(&mut self, machine: &mut Machine, step: u64) {
+        let Some(state) = &mut self.menu_state else {
+            return;
+        };
+        if let Err(error) = state.save(machine, step, &self.slots) {
+            show_error(&mut self.host, state, "no save", &error.to_string());
+        }
+    }
+
+    /// After an error of the load, the machine continues.
+    fn load(&mut self, machine: &mut Machine) -> Result<()> {
+        let Some(state) = &self.menu_state else {
+            return Ok(());
+        };
+        match state.replace(machine, &mut self.slots, self.new_machine) {
+            Ok((mut old, step)) => {
+                show_texts(&mut old)?;
+                if let Some(series) = &mut self.series {
+                    series.go_to(step / STEPS_PER_FRAME);
+                }
+                self.power_notice.examine(machine.power());
+                self.loaded_step = Some(step);
+            }
+            Err(error) => show_error(&mut self.host, state, "no load", &error.to_string()),
+        }
+        Ok(())
     }
 
     /// The window stays open until the user closes it.
@@ -100,4 +153,29 @@ impl Session<'_> {
 /// The number of the frame after this step. The first frame of the machine has the number 1.
 pub fn frame(step: u64) -> u64 {
     step / STEPS_PER_FRAME + 1
+}
+
+/// The terminal has space for the complete text.
+fn show_error(host: &mut Host, state: &MenuState, what: &str, error: &str) {
+    eprintln!("{what}: {error}");
+    host.show_message(&format!("{what}: {}", state.reason(error)));
+}
+
+/// The debug text and the warnings of a machine that does no more steps.
+pub fn show_texts(machine: &mut Machine) -> io::Result<()> {
+    show_debug_text(&machine.take_debug_text())?;
+    for warning in machine.warnings() {
+        eprintln!("warning: {warning}");
+    }
+    Ok(())
+}
+
+/// The text helps most after a stop, so show it before the reason.
+fn show_debug_text(text: &[u8]) -> io::Result<()> {
+    if text.is_empty() {
+        return Ok(());
+    }
+    let mut output = io::stdout();
+    output.write_all(text)?;
+    writeln!(output)
 }

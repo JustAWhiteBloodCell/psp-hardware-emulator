@@ -17,6 +17,7 @@ const USAGE: &str = "usage: psp [OPTION]
          [--remove-memory-stick FIRST LAST]...
          [--accept-certificates] [--video-never-ready]
          [--fast-stalls] [--save-state FILE STEP]... [--load-state FILE]
+         [--menu-state FILE]
                   start the machine and stop it after STEPS. --picture writes
                   the last picture of the firmware to a PPM file. --pictures writes one PPM file
                   for each FRAMES frames. --press presses a button from
@@ -48,7 +49,9 @@ const USAGE: &str = "usage: psp [OPTION]
                   --save-state writes the state after STEP to FILE, and the
                   run continues. --load-state continues from the state in
                   FILE. STEPS, STEP and the numbers of the frames always
-                  count from the start of the machine, and not from the load";
+                  count from the start of the machine, and not from the load.
+                  --menu-state gives the FILE for Save and Load on the
+                  menu bar. It needs --window";
 
 fn main() -> ExitCode {
     match run() {

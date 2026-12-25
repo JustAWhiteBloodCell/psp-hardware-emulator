@@ -8,13 +8,16 @@ use crate::{
     stick_image::{Changes, StickImage},
 };
 use psp_core::{machine::Machine, saved_state::Origin};
-use std::error::Error;
+use std::{error::Error, mem};
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
 pub struct MenuState {
     file: String,
+    boot_rom: String,
+    nand: String,
     origin: Origin,
+    last_step: u64,
     /// Exists after a save in this run.
     media: Option<Media>,
 }
@@ -28,11 +31,14 @@ struct Media {
 
 impl MenuState {
     /// The boot ROM and the NAND image identify the run.
-    pub fn new(file: &str, boot_rom: &str, nand: &str) -> Result<Self> {
+    pub fn new(file: &str, boot_rom: &str, nand: &str, last_step: u64) -> Result<Self> {
         examine(file)?;
         Ok(Self {
             file: file.to_owned(),
+            boot_rom: boot_rom.to_owned(),
+            nand: nand.to_owned(),
             origin: read_origin(boot_rom, nand)?,
+            last_step,
             media: None,
         })
     }
@@ -43,6 +49,24 @@ impl MenuState {
         replace_state(machine, &self.origin, step, &self.file)?;
         self.media = Some(slots.media());
         Ok(())
+    }
+
+    /// Gives the old machine and the step of the new one. An error does not change the machine.
+    pub fn replace(
+        &self,
+        machine: &mut Machine,
+        slots: &mut Slots,
+        make: impl FnOnce() -> Result<Machine>,
+    ) -> Result<(Machine, u64)> {
+        let (new, step) = self.load(slots, make)?;
+        Ok((mem::replace(machine, new), step))
+    }
+
+    /// The bar has space for the reason, but not also for the path.
+    pub fn reason<'a>(&self, error: &'a str) -> &'a str {
+        let rest = error.strip_prefix(self.file.as_str());
+        rest.and_then(|rest| rest.strip_prefix(": "))
+            .unwrap_or(error)
     }
 
     /// `make` gives a new machine without media. After an error, the slots continue with the old
@@ -69,7 +93,17 @@ impl MenuState {
         let file = LoadedFile::read(&self.file)?;
         let mut machine = make()?;
         slots.fill(&mut machine, media);
-        file.load(machine, &self.origin)
+        // The user can change the two files during the run.
+        let origin = read_origin(&self.boot_rom, &self.nand)?;
+        let (machine, step) = file.load(machine, &origin)?;
+        if step >= self.last_step {
+            let Self {
+                file, last_step, ..
+            } = self;
+            let steps = format!("step {step}, but the run ends at step {last_step}");
+            return Err(format!("{file}: the state is from {steps}").into());
+        }
+        Ok((machine, step))
     }
 }
 

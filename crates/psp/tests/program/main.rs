@@ -1,5 +1,6 @@
 mod disc;
 mod memory_stick;
+mod menu_state;
 mod power;
 mod saved_states;
 mod signals;

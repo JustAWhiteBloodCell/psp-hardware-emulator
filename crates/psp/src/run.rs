@@ -3,28 +3,22 @@
 use crate::{
     boot, disc_options, graphics,
     host::Host,
+    menu_state::MenuState,
     next_run,
     power_notice::PowerNotice,
     ppm,
     presses::Presses,
     series::Series,
-    session::{STEPS_PER_FRAME, Session, frame},
+    session::{STEPS_PER_FRAME, Session, frame, show_texts},
     slot::{Removals, Slots},
     states::{self, States},
 };
 use psp_core::{
-    graphics_engine::Stalls,
+    graphics_engine::{GraphicsEngine, Stalls},
     machine::Machine,
     screen::{HEIGHT, WIDTH},
 };
-use std::{
-    error::Error,
-    fs,
-    io::{self, Write},
-    num::NonZeroU64,
-    process::ExitCode,
-    slice::Iter,
-};
+use std::{error::Error, fs, num::NonZeroU64, process::ExitCode, slice::Iter};
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
@@ -37,6 +31,8 @@ pub struct Request<'a> {
     pictures: Option<(&'a str, NonZeroU64)>,
     next_run: next_run::Options<'a>,
     states: states::Options<'a>,
+    /// The file of "Save" and "Load" on the menu bar.
+    menu_state: Option<&'a str>,
     presses: Presses,
     disc: disc_options::Options<'a>,
     has_window: bool,
@@ -58,6 +54,7 @@ impl<'a> Request<'a> {
             pictures: None,
             next_run: next_run::Options::default(),
             states: states::Options::default(),
+            menu_state: None,
             presses: Presses::default(),
             disc: disc_options::Options::default(),
             has_window: false,
@@ -71,6 +68,9 @@ impl<'a> Request<'a> {
         }
         request.next_run.examine()?;
         request.disc.examine()?;
+        if request.menu_state.is_some() && !request.has_window {
+            return Err("--menu-state needs --window".into());
+        }
         Ok(request)
     }
 
@@ -118,6 +118,10 @@ impl<'a> Request<'a> {
                 let file = values.next().ok_or("--load-state needs a file")?;
                 self.states.set_load(file);
             }
+            "--menu-state" => {
+                let file = values.next().ok_or("--menu-state needs a file")?;
+                self.menu_state = Some(file);
+            }
             "--press" => {
                 let (Some(button), Some(first), Some(last)) =
                     (values.next(), values.next(), values.next())
@@ -151,7 +155,12 @@ impl<'a> Request<'a> {
         if self.states.has_load() {
             self.next_run.examine_with_state()?;
         }
-        let mut machine = self.new_machine()?;
+        let [boot_rom, nand, _] = self.files;
+        let menu_state = self
+            .menu_state
+            .map(|file| MenuState::new(file, boot_rom, nand, self.steps))
+            .transpose()?;
+        let mut machine = self.new_machine(graphics::engine(self.stalls))?;
         let (next_run, stick) = self
             .next_run
             .continue_last_run(self.files[1], &mut machine)?;
@@ -172,6 +181,9 @@ impl<'a> Request<'a> {
             host: Host::open(self.has_window)?,
             series: self.series_after(first / STEPS_PER_FRAME),
             power_notice: PowerNotice::default(),
+            menu_state,
+            new_machine: &|| self.new_machine(graphics::engine_with_renderer(self.stalls)?),
+            loaded_step: None,
         };
         let result = session.run(&mut machine, steps);
         // Do this first, because the report can fail and the window can stay open.
@@ -182,8 +194,7 @@ impl<'a> Request<'a> {
     }
 
     /// The machine has all options that are not a file for the next run and not a medium.
-    fn new_machine(&self) -> Result<Machine> {
-        let engine = graphics::engine(self.stalls);
+    fn new_machine(&self, engine: GraphicsEngine) -> Result<Machine> {
         let mut machine = boot::load(self.files, self.accepts_each_certificate, engine)?;
         if self.disc.refuses {
             machine.refuse_discs();
@@ -205,10 +216,7 @@ impl<'a> Request<'a> {
         result: Result<String>,
         kept: Vec<Result<()>>,
     ) -> Result<ExitCode> {
-        show_debug_text(&machine.take_debug_text())?;
-        for warning in machine.warnings() {
-            eprintln!("warning: {warning}");
-        }
+        show_texts(machine)?;
         let saved = match self.picture {
             Some(file) => save_picture(machine, file),
             None => Ok(()),
@@ -230,16 +238,6 @@ fn add_removal(removals: &mut Removals, option: &str, values: &mut Iter<'_, &str
         return Err(format!("{option} needs a first frame and a last frame").into());
     };
     Ok(removals.add(first, last)?)
-}
-
-/// The text helps most after a stop, so show it before the reason.
-fn show_debug_text(text: &[u8]) -> io::Result<()> {
-    if text.is_empty() {
-        return Ok(());
-    }
-    let mut output = io::stdout();
-    output.write_all(text)?;
-    writeln!(output)
 }
 
 fn save_picture(machine: &Machine, file: &str) -> Result<()> {
