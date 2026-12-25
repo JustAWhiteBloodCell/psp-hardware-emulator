@@ -135,6 +135,13 @@ fn an_output_can_reverse_the_bits_of_its_index() {
     for (offset, value) in [(0, 1), (32, 2), (16, 3), (48, 4)] {
         assert_eq!(chip.words(0x101 + offset), [value]);
     }
+
+    // The index has only 6 bits.
+    chip.select_other();
+    chip.set(BACK + 4, 0x0001_0040);
+    chip.set(OUTPUT + 4, 0x0001_0040);
+    let fault = field("the order of the addresses", OUTPUT + 20, 0x2003_0006);
+    assert_eq!(chip.run_configuration(), fault);
 }
 
 /// The configuration of a Fourier transform with 64 complex values.
@@ -212,6 +219,24 @@ fn a_transform_makes_the_other_words_unknown() {
     let mut view = chip.engine.view(&mut chip.bus);
     let at = PhysAddr(0x0400_0000 + 4 * 0x101);
     assert!(view.read32(at).is_err());
+}
+
+/// The values and the factors must stay in their buffers.
+#[test]
+fn a_transform_after_the_end_of_a_buffer_is_a_fault() {
+    for (kinds, start) in [(vec![FRONT], 0x7E1), (vec![BACK, OUTPUT], 0x7C1)] {
+        let mut chip = transform();
+        for buffer in 0..4 {
+            for kind in &kinds {
+                let offset = kind + 72 * buffer;
+                let mode = chip.read(0x040F_8000 + offset) & !0x7FF;
+                chip.set(offset, mode | start);
+            }
+        }
+        let value = chip.read(0x040F_8000 + kinds[0]);
+        let fault = field("the first address of a transform", kinds[0], value);
+        assert_eq!(chip.run_configuration(), fault);
+    }
 }
 
 #[test]

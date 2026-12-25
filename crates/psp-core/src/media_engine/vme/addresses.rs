@@ -9,6 +9,9 @@ const NO_WORK: [u32; WORDS] = [0, 0, 0x8000, 0xC000, 0x0002_0000, 0x0003_0000];
 const LEVELS: usize = 3;
 const REVERSED: u32 = 0x2003_0006;
 const REVERSED_BITS: u32 = 6;
+/// A limit of the emulator, so that no configuration stops it for a long time. The program uses
+/// 3,072 turns.
+const LARGEST_RUN: u64 = 0x2000;
 
 /// One loop. Level 0 is the innermost one.
 #[derive(Clone, Copy)]
@@ -52,6 +55,10 @@ impl Generator {
             Level::new(middle, 0x8000, mode.bit(25), format.bit(29))?,
             Level::new(outer, 0xC000, mode.bit(24), format.bit(30))?,
         ];
+        let turns: u64 = levels.iter().map(|level| u64::from(level.count)).product();
+        inner.check(turns <= LARGEST_RUN, "the turns of a generator")?;
+        let has_index = !has_reversed_bits || levels[0].count <= 1 << REVERSED_BITS;
+        place.check(has_index, "the order of the addresses")?;
         let sum = match format.bits(24, 3) {
             0b000 => None,
             0b100 => Some(levels[0].count),

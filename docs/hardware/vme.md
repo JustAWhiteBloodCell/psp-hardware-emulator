@@ -151,13 +151,14 @@ Configuration 25 makes a Fourier transform with 64 complex values and 6 stages. 
 
 - Each turn of the loops reads the inputs, does the operation of each element, and writes the outputs. An output that does not move in the inner loop keeps the last result.
 - The VME has delays of some cycles between an input and an output. `documented` [2] We do not know them. Thus a read of a word that the same run wrote is a fault.
+- A generator with more than 8,192 turns is a fault. This is a limit of the emulator, and not of the VME. The product of the three loops can be 2^42, and the largest configuration of the program has 3,072 turns.
 
 ## Arithmetic
 
 All of these rules are a `guess`. They are in one file, `arithmetic.rs`, so that a measurement can correct them.
 
 - Rounding adds half of the last bit before the shift. The shift goes to the smaller value.
-- A result with a limit stays between -2^23 and 2^23 - 1. A result without a limit loses its high bits.
+- A result with a limit of 24 bits stays between -2^23 and 2^23 - 1, and one with 16 bits between -2^15 and 2^15 - 1. A result without a limit loses its high bits.
 - Each element shifts and limits its result before a sum of elements. The sum has a limit of 24 bits.
 - The accumulator has 64 bits. The shift and the limit change only the output, and not the accumulator.
 

@@ -80,3 +80,31 @@ fn an_unknown_end_of_a_sum_is_a_fault() {
         assert_eq!(chip.run_configuration(), fault);
     }
 }
+
+/// A configuration can tell more turns than a number of 32 bits.
+#[test]
+fn too_many_turns_are_a_fault() {
+    for (loops, has_limit) in [
+        ([0x0001_1FFF, 0x8000, 0xC000], false),
+        ([0x0001_1FFF, 0x0001_8001, 0xC000], true),
+        ([0x0001_3FFF, 0x0001_BFFF, 0x0001_FFFF], true),
+    ] {
+        let mut chip = Chip::new();
+        chip.configure(&elements(0x8000));
+        // The mode permits no step, so all addresses stay in the buffer.
+        chip.generate(
+            BACK,
+            [0x8000_0000, loops[0], loops[1], loops[2], 0x0002_0000],
+        );
+        chip.generate(
+            OUTPUT,
+            [0x8006_0040, loops[0], loops[1], loops[2], 0x0002_0000],
+        );
+        let expected = if has_limit {
+            field("the turns of a generator", BACK + 4, loops[0])
+        } else {
+            Ok(())
+        };
+        assert_eq!(chip.run_configuration(), expected);
+    }
+}

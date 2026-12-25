@@ -48,10 +48,16 @@ impl Transform {
                 && element.has_arithmetic_of(&first);
             word.check(is_known, "an element of a transform")?;
         }
-        let start = |kind| words.generator(0, kind)[0].bits(0, 11);
+        let start = |kind, size| {
+            let mode = words.generator(0, kind)[0];
+            let start = mode.bits(0, 11);
+            let is_inside = start + size <= BUFFER;
+            mode.check(is_inside, "the first address of a transform")?;
+            Ok(start)
+        };
         let transform = Self {
-            factors: start(0),
-            values: start(1),
+            factors: start(0, SIZE / 2)?,
+            values: start(1, SIZE)?,
             element: first,
         };
         transform.check_generators(words)?;
