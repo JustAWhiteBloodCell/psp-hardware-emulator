@@ -41,6 +41,16 @@ fn the_system_registers_keep_their_values() {
     check(0x100, self::registers, registers);
 }
 
+#[test]
+fn the_system_registers_keep_the_connection_of_the_memory_stick() {
+    let mut registers = registers();
+    registers.insert_memory_stick();
+    let mut loaded = load(self::registers(), &save(&mut registers)).unwrap();
+    assert_eq!(loaded.read(0x80), Ok(0x0300));
+    assert_eq!(loaded.interrupts(), 1 << 60);
+    check(0x100, self::registers, registers);
+}
+
 /// The machine does these requests at the next step.
 #[test]
 fn a_request_between_the_cpus_waits() {
@@ -119,6 +129,7 @@ impl Storage for Sectors {
 fn with_sectors(count: u32, value: u8) -> MemoryStick {
     let mut controller = MemoryStick::default();
     controller.insert(Stick::new(Box::new(Sectors { count, value })));
+    controller.switch_on();
     controller
 }
 
@@ -154,6 +165,24 @@ fn a_memory_stick_keeps_its_registers_and_the_data_of_a_packet() {
     let mut loaded = load(with_stick(), &save(&mut controller)).unwrap();
     assert_eq!(loaded.read(0x34), Ok(0x0706_0504));
     check(0x44, with_stick, controller);
+}
+
+#[test]
+fn a_memory_stick_keeps_its_power() {
+    let status = |controller: &mut MemoryStick| {
+        let memory = &mut Memory::local_ram();
+        for (at, value) in [(0x3C, 0x6017), (0x30, 0x7001)] {
+            let result = controller.write_narrow(at, Narrow::Bits16, value, memory);
+            assert_eq!(result, Some(Ok(())));
+        }
+        controller.read_narrow(0x38, Narrow::Bits16)
+    };
+    let mut loaded = load(with_stick(), &save(&mut with_stick())).unwrap();
+    assert_eq!(status(&mut loaded), Some(Ok(0x6020)));
+    let mut without_power = with_stick();
+    without_power.switch_off();
+    let mut loaded = load(with_stick(), &save(&mut without_power)).unwrap();
+    assert_eq!(status(&mut loaded), Some(Ok(0x1120)));
 }
 
 fn read_words(controller: &mut MemoryStick, packet: u32) -> Vec<u32> {

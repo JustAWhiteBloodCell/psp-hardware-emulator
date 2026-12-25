@@ -188,7 +188,18 @@ fn run_packet(channel: [u32; 4], packet: u32) -> Machine {
     ]);
     machine.insert_memory_stick(memory_stick::Stick::new(Box::new(EmptyStorage)));
     run(&mut machine, 40);
+    // The driver clears the changes, and syscon starts the power of the stick.
     let bus = &mut machine.bus;
+    for (at, value) in [
+        (0x1C10_0080, 0x0600),
+        (0x1E24_0000, 1 << 3),
+        (0x1E58_0008, 0x4C03),
+        (0x1E58_0008, 0x01AF),
+        (0x1E58_0004, 6),
+        (0x1E24_0008, 1 << 3),
+    ] {
+        bus.write32(PhysAddr(at), value).unwrap();
+    }
     bus.write16(PhysAddr(CONTROLLER + 0x3C), 0x6017).unwrap();
     let request = 0x1_0000 | 1 << (packet >> 12);
     bus.write32(PhysAddr(CONTROLLER + 0x40), request).unwrap();
@@ -471,6 +482,30 @@ fn syscon_gets_the_stick_of_the_machine() {
     machine.set_stick(Stick { x: 0x12, y: 0x34 });
     let expected = [0x0009, 0x82FF, 0x7F0F, 0x0212];
     assert_eq!(syscon_answer(&mut machine), expected);
+}
+
+/// See docs/hardware/memory-stick.md#interrupts
+#[test]
+fn a_memory_stick_gives_an_interrupt_for_each_change() {
+    const STATE: PhysAddr = PhysAddr(0x1C10_0080);
+    let mut machine = machine(&[(0x1C30_0018, 1 << 28 | 1 << 29)]);
+    machine.check_events(false);
+    run(&mut machine, 30);
+    assert!(!machine.is_interrupt_active());
+    assert_eq!(machine.bus.read32(STATE), Ok(0));
+
+    machine.insert_memory_stick(memory_stick::Stick::new(Box::new(EmptyStorage)));
+    run(&mut machine, 1);
+    assert_eq!(machine.bus.read32(STATE), Ok(0x0300));
+    assert!(machine.is_interrupt_active());
+    machine.bus.write32(STATE, 0x0600).unwrap();
+    run(&mut machine, 1);
+    assert!(!machine.is_interrupt_active());
+
+    machine.remove_memory_stick();
+    run(&mut machine, 1);
+    assert_eq!(machine.bus.read32(STATE), Ok(0x0400));
+    assert!(machine.is_interrupt_active());
 }
 
 struct TestDisc;

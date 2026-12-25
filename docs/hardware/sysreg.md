@@ -166,7 +166,7 @@ The driver has functions for two interfaces, N = 0 and N = 1. All facts here are
 
 The [restart](memory-stick.md#restart) sets the two bits of interface 0 while it stops the clock and the power. Thus they possibly disconnect the interface from its pins, which is a `guess`.
 
-In the emulator, there is no stick. The two bits of interface 0 in `0x1C100074` only keep their values. `0x1C100080` is always 0, and it accepts only a write that clears the changes of interface 0.
+In the emulator, only interface 0 exists. The two bits of interface 0 in `0x1C100074` only keep their values. An insertion sets bits 8 and 9 of `0x1C100080`, and a removal clears bit 8 and sets bit 10. Interrupt 60 is active while bit 9 is 1, and interrupt 61 is active while bit 10 is 1. That each interrupt waits for its own bit is a `guess`, but the 1.50 driver clears the two bits for each interrupt. If the stick is there before the start of the machine, bit 9 is also 1, which is a `guess`. The register accepts only a write that clears the changes of interface 0.
 
 ### Clock select
 

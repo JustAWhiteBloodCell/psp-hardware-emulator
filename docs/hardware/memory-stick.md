@@ -153,7 +153,7 @@ The handler of interrupt 7 reads the status and the program result. It then clea
 
 The system registers have the state of the stick. See [sysreg.md](sysreg.md#memory-stick-connection). `mscm` uses no GPIO pin for this. Syscon has its own bit for a stick, but `mscm` does not read it for the connection. See [syscon.md](syscon.md).
 
-`mscm` reads the state at the start and again after each change. After an insertion, it starts the power of the stick, waits 20 ms, and reads the state again.
+`mscm` reads the state at the start and again after each change. After an insertion, it starts the power of the stick through [syscon](syscon.md#switches), waits 20 ms, and reads the state again.
 
 ### Start
 
@@ -178,11 +178,12 @@ The VSH can start the system again. For example, it does this after it repairs t
 
 The module is `crates/psp-core/src/memory_stick.rs`. Its parts are in `crates/psp-core/src/memory_stick/`.
 
-- The program does not insert a stick yet, so the state in the system registers is always 0. The tests insert one. For the stick, see [memory-stick-media.md](memory-stick-media.md#emulation).
+- The program does not insert a stick yet. The functions `insert_memory_stick` and `remove_memory_stick` of the machine do this, and only the tests call them. For the stick, see [memory-stick-media.md](memory-stick-media.md#emulation).
 - A reset is complete immediately, and makes its register 0. A reset of the interface also ends the packet and its interrupt. This is a `guess`.
 - The other bits of `0x1D200004` and bits 0 to 2 and 4 of `0x1D20003C` only keep their values.
 - Each register is 0 at the start of the machine, but bits 5 and 12 of the status are 1. This is a `guess`.
 - Bit 5 of the status is always 1, because we do not know its function.
+- The stick answers only while it has power. At the start of the machine it has none, which is a `guess`. When syscon stops the power, the stick loses its registers and its command. Then it has serial mode again. The 1.50 driver needs this after a restart, because it starts with serial mode.
 - A packet needs no time. Without a stick, a packet ends with bit 8 of the status. A packet to the stick first waits for all its data. This is a `guess`.
 - If bit 14 of `0x1D20003C` does not agree with the mode of the stick, a packet is a fault. A console possibly gives an error bit.
 - While a packet has data, bit 14 of the status is 1 and bit 12 is 0. A packet from the stick is complete after the CPU reads all its data. That bit 12 waits for the CPU is a `guess`.

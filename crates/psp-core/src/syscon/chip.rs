@@ -4,8 +4,10 @@ use super::clock::Clock;
 use crate::{
     buttons::{Buttons, Stick},
     fault::Fault,
+    memory_stick::MemoryStick,
     saved_state::{Section, StateError, Value},
 };
+use std::{cell::RefCell, rc::Rc};
 
 const GET_VERSION: u8 = 0x01;
 const GET_TEMPERATURE: u8 = 0x05;
@@ -30,6 +32,7 @@ const SET_POWER: u8 = 0x45;
 const GET_POWER_STATUS: u8 = 0x46;
 const SET_LEDS: u8 = 0x47;
 const SET_UMD_POWER: u8 = 0x4B;
+const SET_MEMORY_STICK_POWER: u8 = 0x4C;
 
 const RESET_UMD: u8 = 1 << 1;
 const RESET_MODE: u8 = 1 << 7;
@@ -45,6 +48,8 @@ const PADDING: u8 = 0xFF;
 
 /// A pressed button is 0.
 const NO_BUTTONS: u32 = 0x020F_7FFF;
+/// The bit is 1 if there is a stick.
+const HAS_MEMORY_STICK: u32 = 1 << 21;
 const COLD_START: u16 = 0;
 const NO_POWER_STATUS: u32 = 0;
 const NO_TEMPERATURE: u16 = 0;
@@ -56,12 +61,28 @@ pub(crate) struct Connections {
     pub buttons: Buttons,
     pub stick: Stick,
     pub umd_has_power: bool,
+    pub(super) memory_stick: Rc<RefCell<MemoryStick>>,
     pub(super) clock: Clock,
 }
 
 impl Connections {
     fn buttons(&self) -> [u8; 4] {
-        (NO_BUTTONS & !self.buttons.bits()).to_le_bytes()
+        let memory_stick = if self.memory_stick.borrow().has_stick() {
+            HAS_MEMORY_STICK
+        } else {
+            0
+        };
+        (NO_BUTTONS & !self.buttons.bits() | memory_stick).to_le_bytes()
+    }
+
+    /// Changes a part that we emulate. `execute` already refused the unknown commands.
+    fn switch(&mut self, command: u8, data: &[u8]) {
+        match (command, data) {
+            (SET_UMD_POWER, &[value]) => self.umd_has_power = value != 0,
+            (SET_MEMORY_STICK_POWER, &[0]) => self.memory_stick.borrow_mut().switch_off(),
+            (SET_MEMORY_STICK_POWER, _) => self.memory_stick.borrow_mut().switch_on(),
+            _ => {}
+        }
     }
 }
 
@@ -83,9 +104,7 @@ impl Syscon {
     ) -> Result<Vec<u8>, Fault> {
         let (command, data) = parse(request)?;
         let answer = self.execute(command, data, connections)?;
-        if let (SET_UMD_POWER, &[value]) = (command, data) {
-            connections.umd_has_power = value != 0;
-        }
+        connections.switch(command, data);
         Ok(pack(&answer))
     }
 
@@ -128,8 +147,13 @@ impl Syscon {
             // The parts always have power. See docs/hardware/syscon.md#power-of-the-parts
             (SET_POWER, [_, _, _]) => Ok(Vec::new()),
             (
-                SET_WATCHDOG | RESET_DEVICE | SET_STICK_POLLING | SET_REMOTE_POWER | SET_LEDS
-                | SET_UMD_POWER,
+                SET_WATCHDOG
+                | RESET_DEVICE
+                | SET_STICK_POLLING
+                | SET_REMOTE_POWER
+                | SET_LEDS
+                | SET_UMD_POWER
+                | SET_MEMORY_STICK_POWER,
                 &[value],
             ) => accept_switch(command, value),
             (
@@ -155,7 +179,8 @@ impl Syscon {
                 | SET_POWER
                 | GET_POWER_STATUS
                 | SET_LEDS
-                | SET_UMD_POWER,
+                | SET_UMD_POWER
+                | SET_MEMORY_STICK_POWER,
                 _,
             ) => Err(incorrect_length(command)),
             _ => Err(unsupported("the command", command.into())),
@@ -182,7 +207,7 @@ impl Syscon {
     }
 }
 
-/// Only `SET_UMD_POWER` changes a part that we emulate. Only the known bits are correct.
+/// The two switches for the UMD and the Memory Stick change a part that we emulate. Only the known bits are correct.
 fn accept_switch(command: u8, value: u8) -> Result<Vec<u8>, Fault> {
     let is_known = match command {
         RESET_DEVICE => value & !RESET_MODE == RESET_UMD,
@@ -266,6 +291,8 @@ impl Value for Connections {
             buttons,
             stick,
             umd_has_power,
+            // The slot on the bus saves it.
+            memory_stick: _,
             clock,
         } = self;
         section.value(buttons)?;

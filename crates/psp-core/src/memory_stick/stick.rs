@@ -30,6 +30,7 @@ const CLASS_FOR_WRITES: u8 = 0;
 
 const SERIAL: u8 = 0x80;
 const PARALLEL: u8 = 0x00;
+const FIRST_PARAMETERS: [u8; 8] = [SERIAL, 0, 0, 0, 0, 0, 0, 0];
 
 /// The register of status 0.
 const PROTECTED: u8 = 1 << 0;
@@ -56,7 +57,7 @@ impl Stick {
         Self {
             read: Window::default(),
             write: Window::default(),
-            parameters: [SERIAL, 0, 0, 0, 0, 0, 0, 0],
+            parameters: FIRST_PARAMETERS,
             interrupt: COMPLETE,
             commands: Commands::new(storage),
         }
@@ -64,6 +65,22 @@ impl Stick {
 }
 
 impl Stick {
+    /// The stick lost its power.
+    pub(super) fn reset(&mut self) {
+        let Self {
+            read,
+            write,
+            parameters,
+            interrupt,
+            commands,
+        } = self;
+        *read = Window::default();
+        *write = Window::default();
+        *parameters = FIRST_PARAMETERS;
+        *interrupt = COMPLETE;
+        commands.reset();
+    }
+
     pub(super) fn mode(&self) -> Mode {
         if self.parameters[0] == PARALLEL {
             Mode::Parallel

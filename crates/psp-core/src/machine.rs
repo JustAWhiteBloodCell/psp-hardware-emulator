@@ -103,6 +103,10 @@ impl Machine {
         let pins = shared(Gpio::new(GPIO_INPUTS));
         let syscon = syscon::attach(SYSCON, pins.clone(), &mut bus);
         let nand = nand::attach(nand, &mut bus);
+        let memory_stick = shared(MemoryStick::default());
+        syscon
+            .borrow_mut()
+            .connect_memory_stick(memory_stick.clone());
         let umd_drive = shared(AtaDrive::default());
         pins.borrow_mut().connect_umd_drive(umd_drive.clone());
         let dma_to_media_engine = attach_memory_dma(&mut bus);
@@ -116,7 +120,7 @@ impl Machine {
             syscon,
             pins,
             umd_drive,
-            memory_stick: shared(MemoryStick::default()),
+            memory_stick,
             scanout: shared(Scanout::default()),
             audio: shared(Audio::default()),
             dma_controller: shared(DmaController::default()),
@@ -262,6 +266,13 @@ impl Machine {
     /// Without a call of this function, there is no stick.
     pub fn insert_memory_stick(&mut self, stick: memory_stick::Stick) {
         self.memory_stick.borrow_mut().insert(stick);
+        self.system_registers.borrow_mut().insert_memory_stick();
+        self.bus.find_next_event();
+    }
+
+    pub fn remove_memory_stick(&mut self) {
+        self.memory_stick.borrow_mut().remove();
+        self.system_registers.borrow_mut().remove_memory_stick();
         self.bus.find_next_event();
     }
 

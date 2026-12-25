@@ -1,5 +1,7 @@
 //! Reset, clocks and I/O enable. See docs/hardware/sysreg.md.
 
+mod memory_stick_connection;
+
 use crate::{
     cpu_link::CpuLink,
     device::Device,
@@ -7,6 +9,7 @@ use crate::{
     memory::Memory,
     processor::Processor,
     saved_state::{Section, SectionId, StateError, StateFile, Value},
+    system_registers::memory_stick_connection::{CHANGES, MemoryStickConnection},
     warning::{Warning, Warnings},
 };
 
@@ -20,7 +23,6 @@ const RESET: u32 = 0x4C;
 const BUS_CLOCK: u32 = 0x50;
 const PLL_FREQUENCY: u32 = 0x68;
 const MEMORY_STICK_STATE: u32 = 0x80;
-const MEMORY_STICK_CHANGES: u32 = 0b11 << 9;
 const FUSE_CONFIGURATION: u32 = 0x98;
 const PLL_MULTIPLIER: u32 = 0xFC;
 
@@ -67,6 +69,7 @@ pub struct SystemRegisters {
     pub link: CpuLink,
     media_engine_state: MediaEngineState,
     stored: [Stored; 13],
+    memory_stick: MemoryStickConnection,
     warnings: Warnings,
 }
 
@@ -96,8 +99,17 @@ impl SystemRegisters {
                 stored(0x78, "the I/O enable bits", 0x3F3F_7FFE),
                 stored(0x7C, "the GPIO enable bits", u32::MAX),
             ],
+            memory_stick: MemoryStickConnection::default(),
             warnings: Warnings::new(DEVICE),
         }
+    }
+
+    pub fn insert_memory_stick(&mut self) {
+        self.memory_stick.insert();
+    }
+
+    pub fn remove_memory_stick(&mut self) {
+        self.memory_stick.remove();
     }
 
     /// Tells if a program asked for a CPU reset, and removes the request.
@@ -123,9 +135,22 @@ impl SystemRegisters {
             }
             PLL_FREQUENCY => self.change_pll(value & !PLL_CHANGE),
             MEMORY_SIZE_AND_VERSION => examine_memory_size(value),
-            MEMORY_STICK_STATE => clear_memory_stick_changes(value),
+            MEMORY_STICK_STATE => self.clear_memory_stick_changes(value),
             _ => self.store(offset, value),
         }
+    }
+
+    fn clear_memory_stick_changes(&mut self, value: u32) -> Result<(), Fault> {
+        let unknown = value & !CHANGES;
+        if unknown != 0 {
+            return Err(Fault::Unsupported {
+                device: DEVICE,
+                what: "the Memory Stick state bits",
+                value: unknown,
+            });
+        }
+        self.memory_stick.clear(value);
+        Ok(())
     }
 
     fn change_pll(&mut self, index: u32) -> Result<(), Fault> {
@@ -186,8 +211,7 @@ impl Device for SystemRegisters {
             CPU_SEMAPHORE => Ok(self.link.semaphore()),
             // A guess. See docs/hardware/sysreg.md#fuse-configuration
             FUSE_CONFIGURATION => Ok(0),
-            // No stick, and no change.
-            MEMORY_STICK_STATE => Ok(0),
+            MEMORY_STICK_STATE => Ok(self.memory_stick.register()),
             PLL_MULTIPLIER => Ok(MULTIPLIER_9),
             MEMORY_SIZE_AND_VERSION => Ok(u32::from(self.chip_version) << 24 | MEMORY_32_MIB),
             _ => self
@@ -203,6 +227,10 @@ impl Device for SystemRegisters {
         self.write_from(Processor::Main, offset, value)
     }
 
+    fn interrupts(&self) -> u64 {
+        self.memory_stick.interrupts()
+    }
+
     fn warnings(&self) -> Vec<Warning> {
         self.warnings.list().to_vec()
     }
@@ -210,7 +238,7 @@ impl Device for SystemRegisters {
     fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
         let id = SectionId {
             name: DEVICE,
-            version: 1,
+            version: 2,
         };
         let Self {
             // The construction of the machine gives it.
@@ -220,30 +248,18 @@ impl Device for SystemRegisters {
             // It follows from the registers.
             media_engine_state: _,
             stored,
+            memory_stick,
             warnings,
         } = self;
         file.section(id, |section| {
             section.value(cpu_reset)?;
             section.value(link)?;
             section.value(stored)?;
+            section.value(memory_stick)?;
             section.value(warnings)
         })?;
         self.media_engine_state = self.find_media_engine_state();
         Ok(())
-    }
-}
-
-/// There is no change to clear, because a person cannot connect a stick yet.
-fn clear_memory_stick_changes(value: u32) -> Result<(), Fault> {
-    let unknown = value & !MEMORY_STICK_CHANGES;
-    if unknown == 0 {
-        Ok(())
-    } else {
-        Err(Fault::Unsupported {
-            device: DEVICE,
-            what: "the Memory Stick state bits",
-            value: unknown,
-        })
     }
 }
 

@@ -3,9 +3,11 @@ use psp_core::{
     address::PhysAddr,
     bus::Bus,
     buttons::{Button, Buttons, Stick},
+    device::{Device, Narrow},
     fault::Fault,
     gpio::Gpio,
     memory::Memory,
+    memory_stick::{self, MemoryStick, Sector, Storage, StorageError},
     saved_state::{Section, StateError},
     syscon::{self, KeptState, Port, Syscon},
     warning::Warning,
@@ -266,6 +268,7 @@ fn an_unknown_switch_value_is_a_fault() {
         (0x33, 0x04),
         (0x47, 0x01),
         (0x4B, 2),
+        (0x4C, 2),
         (0x32, 1),
         (0x34, 2),
     ] {
@@ -315,6 +318,66 @@ fn a_pin_shows_the_power_of_the_umd_controller() {
     assert_eq!(machine.read(PIN_READ) & UMD_ALIVE, UMD_ALIVE);
     machine.exchange(&[0x4B, 3, 0]);
     assert_eq!(machine.read(PIN_READ) & UMD_ALIVE, 0);
+}
+
+/// The storage has no sectors, because these tests do not read them.
+struct EmptyStorage;
+
+impl Storage for EmptyStorage {
+    fn sector_count(&self) -> u32 {
+        0
+    }
+
+    fn read_sector(&mut self, _: u32, _: &mut Sector) -> Result<(), StorageError> {
+        Err(StorageError)
+    }
+}
+
+/// Tells if the stick answers a packet.
+fn has_answer(controller: &RefCell<MemoryStick>) -> bool {
+    let mut memory = Memory::local_ram();
+    let mut controller = controller.borrow_mut();
+    // A reset, serial mode and the packet GET_INT.
+    for (at, value) in [(0x3C, 1 << 15), (0x3C, 0x6017), (0x30, 0x7001)] {
+        let result = controller.write_narrow(at, Narrow::Bits16, value, &mut memory);
+        assert_eq!(result, Some(Ok(())));
+    }
+    let status = controller.read_narrow(0x38, Narrow::Bits16);
+    status.unwrap().unwrap() & 1 << 8 == 0
+}
+
+#[test]
+fn syscon_controls_the_power_of_the_memory_stick() {
+    let mut machine = Machine::new();
+    let controller = Rc::new(RefCell::new(MemoryStick::default()));
+    machine
+        .1
+        .borrow_mut()
+        .connect_memory_stick(controller.clone());
+    let stick = memory_stick::Stick::new(Box::new(EmptyStorage));
+    controller.borrow_mut().insert(stick);
+    assert!(!has_answer(&controller));
+    for value in [1, 0, 1] {
+        let received = machine.exchange(&[0x4C, 3, value]);
+        assert_eq!(received, answer(&[]));
+        assert_eq!(has_answer(&controller), value == 1);
+    }
+}
+
+#[test]
+fn a_bit_of_the_buttons_shows_the_memory_stick() {
+    let mut machine = Machine::new();
+    let controller = Rc::new(RefCell::new(MemoryStick::default()));
+    machine
+        .1
+        .borrow_mut()
+        .connect_memory_stick(controller.clone());
+    let without_stick = machine.exchange(&[0x07, 2]);
+    assert_eq!(without_stick, answer(&0x020F_7FFF_u32.to_le_bytes()));
+    let stick = memory_stick::Stick::new(Box::new(EmptyStorage));
+    controller.borrow_mut().insert(stick);
+    let with_stick = machine.exchange(&[0x07, 2]);
+    assert_eq!(with_stick, answer(&0x022F_7FFF_u32.to_le_bytes()));
 }
 
 #[test]

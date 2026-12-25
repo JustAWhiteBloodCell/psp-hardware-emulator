@@ -176,6 +176,31 @@ fn no_memory_stick_is_connected() {
     assert_eq!(chip.write(0x80, 0x0207), Err(fault));
 }
 
+/// See docs/hardware/sysreg.md#memory-stick-connection
+#[test]
+fn a_memory_stick_gives_its_state_and_its_changes() {
+    const INSERTED: u64 = 1 << 60;
+    const REMOVED: u64 = 1 << 61;
+    let mut chip = Chip::new();
+    assert_eq!(chip.registers.interrupts(), 0);
+    chip.registers.insert_memory_stick();
+    assert_eq!(chip.registers.read(0x80), Ok(0x0300));
+    assert_eq!(chip.registers.interrupts(), INSERTED);
+    chip.registers.remove_memory_stick();
+    assert_eq!(chip.registers.read(0x80), Ok(0x0600));
+    assert_eq!(chip.registers.interrupts(), INSERTED | REMOVED);
+
+    chip.write(0x80, 0x0200).unwrap();
+    assert_eq!(chip.registers.read(0x80), Ok(0x0400));
+    assert_eq!(chip.registers.interrupts(), REMOVED);
+    chip.registers.insert_memory_stick();
+    chip.write(0x80, 0).unwrap();
+    assert_eq!(chip.registers.read(0x80), Ok(0x0700));
+    chip.write(0x80, 0x0600).unwrap();
+    assert_eq!(chip.registers.read(0x80), Ok(0x0100));
+    assert_eq!(chip.registers.interrupts(), 0);
+}
+
 #[test]
 fn the_fuse_configuration_is_0_and_read_only() {
     let mut chip = Chip::new();

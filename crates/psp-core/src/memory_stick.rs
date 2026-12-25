@@ -71,6 +71,8 @@ pub struct MemoryStick {
     interface: Interface,
     program: ProgramUnit,
     stick: Option<Stick>,
+    /// Syscon controls it.
+    has_power: bool,
 }
 
 impl Default for MemoryStick {
@@ -81,6 +83,7 @@ impl Default for MemoryStick {
             interface: Interface::default(),
             program: ProgramUnit::default(),
             stick: None,
+            has_power: false,
         }
     }
 }
@@ -88,6 +91,27 @@ impl Default for MemoryStick {
 impl MemoryStick {
     pub fn insert(&mut self, stick: Stick) {
         self.stick = Some(stick);
+    }
+
+    pub fn remove(&mut self) {
+        self.stick = None;
+    }
+
+    pub fn has_stick(&self) -> bool {
+        self.stick.is_some()
+    }
+
+    /// Starts the power of the stick.
+    pub fn switch_on(&mut self) {
+        self.has_power = true;
+    }
+
+    /// The stick keeps only its sectors.
+    pub fn switch_off(&mut self) {
+        self.has_power = false;
+        if let Some(stick) = &mut self.stick {
+            stick.reset();
+        }
     }
 
     /// Bit N is 1 if device N of the DMA controller can move a word.
@@ -143,7 +167,7 @@ impl MemoryStick {
         };
         let link = Link {
             mode,
-            stick: self.stick.as_mut(),
+            stick: self.stick.as_mut().filter(|_| self.has_power),
         };
         (&mut self.program, &mut self.interface, link)
     }
@@ -249,7 +273,7 @@ impl Device for MemoryStick {
     fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
         let id = SectionId {
             name: DEVICE,
-            version: 7,
+            version: 8,
         };
         let Self {
             setup,
@@ -257,12 +281,14 @@ impl Device for MemoryStick {
             interface,
             program,
             stick,
+            has_power,
         } = self;
         file.section(id, |section| {
             section.value(setup)?;
             section.value(control)?;
             section.value(interface)?;
             section.value(program)?;
+            section.value(has_power)?;
             // The user inserts the same stick before the load.
             let mut has_stick = stick.is_some();
             section.value(&mut has_stick)?;

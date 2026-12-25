@@ -115,6 +115,8 @@ These are the commands that the 1.50 IPL, the 1.50 kernel and the 1.50 VSH send.
 | `0x46` | Read the power status | 4 bytes. In the PSP-1000, the bits show which parts have power |
 | `0x47` | Set the LEDs | No data |
 | `0x4B` | Set the power of the UMD controller, Lepton | No data |
+| `0x4C` | Set the power of the Memory Stick in interface 0 | No data. `inferred` from `syscon.prx` at `0x248C` and `mscm.prx` at `0x61E0`, both 1.50 |
+| `0x4D` | Set the power for interface 1 of the Memory Stick controller | The same source, at `0x24D8` |
 
 ### Buttons
 
@@ -174,7 +176,7 @@ Each of these commands has one data byte.
 | Command | Data |
 |---|---|
 | `0x32` | Bit 0 resets the CPU. Bit 1 resets a different device. Bit 7 selects the mode of the reset. `documented` [3] [4] The kernel uses bit 1 before it starts the UMD module, so the device is probably the UMD controller. This is a `guess` |
-| `0x33`, `0x34` and `0x4B` | 0 is off and 1 is on. `documented` [3] For `0x33`, bit 2 has a function that we do not know. `documented` [4] |
+| `0x33`, `0x34`, `0x4B` and `0x4C` | 0 is off and 1 is on. `documented` [3], but for `0x4C` it is `inferred` from `mscm.prx` 1.50. For `0x33`, bit 2 has a function that we do not know. `documented` [4] |
 | `0x47` | Bit 7 selects the WLAN LED, bit 6 the Memory Stick LED, and bit 5 the power LED. Bit 4 switches the LED on. For a different type of syscon, bit 4 selects the Bluetooth LED, and bit 0 is the switch. `documented` [3] |
 
 ### Power of the parts
@@ -205,13 +207,13 @@ The modules are in `crates/psp-core/src/syscon/`.
 - The status byte is always 0. This is a `guess`.
 - The start reason is 0, a cold start. This is a `guess`.
 - The power status is 0: no optional part has power. This is a `guess`.
-- The program gives the buttons to the machine. The switches of bits 13 and 14 are off, and there is no remote, no disc and no Memory Stick.
+- The program gives the buttons to the machine. The switches of bits 13 and 14 are off, and there is no remote and no disc. Bit 21 is 1 while the machine has a Memory Stick.
 - The stick stays in the center until the program moves it. The polling command `0x33` has no effect on it, which is a `guess`.
 - With no [kept state](../formats/syscon-state.md), the clock is 0 at the start, so the console has no date, and the alarm is off. A new clock value starts a full half second. These are a `guess`. The clock uses the constant 222 MHz of the CPU, and not the time of the host.
 - The alarm keeps its value, but it does not ring. Each value that is not `0xFFFFFFFF` gives a warning.
 - With no kept state, the scratchpad contains only zeros at the start. This is a `guess`.
 - The temperature is 0, and there is no battery. This is a `guess`.
-- The switch of the UMD controller changes GPIO pin 24. See [umd.md](umd.md#emulation). The other switches have no effect, because we do not emulate their devices yet.
+- The switch of the UMD controller changes GPIO pin 24. See [umd.md](umd.md#emulation). The switch `0x4C` controls the power of the [Memory Stick](memory-stick.md#emulation). Command `0x4D` is a fault. The other switches have no effect, because we do not emulate their devices yet.
 - The battery parameter has no effect, because there is no battery. The form with the parameter number is a fault.
 - The watchdog has no effect. The device examines the data byte and does not start a timer. Thus a CPU that does not operate gets no reset.
 - The voltage command has no effect, and the device does not examine its value.

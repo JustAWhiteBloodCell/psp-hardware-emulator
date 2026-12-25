@@ -1,6 +1,7 @@
 //! The Memory Stick controller and the stick.
 
 mod attributes;
+mod connection;
 mod controller;
 mod program;
 mod stick;
@@ -65,6 +66,7 @@ fn with_stick() -> MemoryStick {
 fn with_storage(storage: impl Storage + 'static) -> MemoryStick {
     let mut controller = MemoryStick::default();
     controller.insert(Stick::new(Box::new(storage)));
+    controller.switch_on();
     assert_eq!(write(&mut controller, CONTROL, SERIAL), Some(Ok(())));
     controller
 }

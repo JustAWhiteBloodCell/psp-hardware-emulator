@@ -57,6 +57,10 @@ impl Commands {
         }
     }
 
+    pub(super) fn reset(&mut self) {
+        self.phase = Phase::Idle;
+    }
+
     pub(super) fn is_protected(&self) -> bool {
         self.storage.is_protected()
     }

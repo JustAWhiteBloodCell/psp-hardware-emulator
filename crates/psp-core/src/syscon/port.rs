@@ -6,10 +6,11 @@ use crate::{
     device::Device,
     fault::Fault,
     memory::Memory,
+    memory_stick::MemoryStick,
     saved_state::{SectionId, StateError, StateFile},
     warning::Warning,
 };
-use std::collections::VecDeque;
+use std::{cell::RefCell, collections::VecDeque, rc::Rc};
 
 pub(crate) const DEVICE: &str = "syscon port";
 const CONTROL_0: u32 = 0x00;
@@ -69,6 +70,11 @@ impl Port {
     /// The firmware gets the position with its next command.
     pub fn set_stick(&mut self, stick: Stick) {
         self.connections.stick = stick;
+    }
+
+    /// Syscon controls the power of the stick, and it sees if there is one.
+    pub fn connect_memory_stick(&mut self, controller: Rc<RefCell<MemoryStick>>) {
+        self.connections.memory_stick = controller;
     }
 
     /// The data that syscon keeps while the console is off.
