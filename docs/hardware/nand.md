@@ -213,15 +213,38 @@ Thus the blocks of the IPL can be in any sequence, and a bad block is not a prob
 
 ### Timing
 
-No source gives the time of a read, a write or an erase. As a `guess`, a transfer that ends immediately is sufficient to start the firmware. A trace of the DMA control register on a console gives the real time.
+No source gives the times for the PSP. These numbers come from the data sheet of a different chip, the Samsung K9F5608U0C. [6] One source tells that the PSP-1000 with the TA-079 board has a Samsung K5E5658HCM, which is one part with the NAND and the main RAM. The same source tells that its protocol is almost equal to that of the K9F5608U0C. `documented` [7] We found no data sheet for the K5E5658HCM. Thus each number is `documented` for the K9F5608U0C, and a `guess` for the PSP.
 
-The time can change the result of a start. Firmware 1.52 shows this, `inferred` from its modules and a run in the emulator:
+| Operation of the chip | Typical | Limit |
+|---|---|---|
+| Move a page from the cells to the register of the chip | Not given | 10 µs maximum. The later K9F5608U0D has 15 µs [8] |
+| Read one byte from this register | Not given | 50 ns minimum |
+| Write one byte to this register | Not given | 45 ns minimum |
+| Program a page | 200 µs | 500 µs maximum |
+| Erase a block | 2 ms | 3 ms maximum |
+| Reset while the chip reads, programs or erases | Not given | 5, 10 or 500 µs maximum |
+
+From these numbers, a transfer of 528 bytes has these times. They are a `guess`, because the controller can be slower than the chip:
+
+- A read: 10 µs + 528 × 50 ns = approximately 37 µs. This is approximately 14 MB/s.
+- A write: 528 × 45 ns + 200 µs = approximately 224 µs.
+
+We do not know if `0x1D101200` changes these times. [Measurement of the NAND time](nand-time.md) gives a proposal for a test on a console.
+
+### Time in the drivers
+
+The drivers show these facts about the time:
+
+- After the command `0x50` and the address, the 1.50 IPL and the 1.50 driver read the serial data immediately. They do not examine the ready bit. Thus the controller must hold the CPU until the data is ready. `inferred` from part 3 of the 1.50 IPL
+- This command must not cause the interrupt for the change to ready. The 1.50 driver does not wait for it, and the event then stays in its event flag. The next page read ends too early, and a different thread then stops the interrupt of the transfer. `inferred` from `emc_sm.prx` 1.50 and a run in the emulator
+
+The first start of firmware 1.52 needs a NAND that is not too fast. `inferred` from its modules and runs in the emulator:
 
 1. `lfatfs.prx` mounts `flash0` as read-only. A thread with a low priority does this work.
 2. The updater of 1.52 also installs `change_flash_attr.prx`, which runs only in the first start. It removes this mount, and mounts `flash0` again for writes.
-3. In the emulator, step 2 comes approximately 5,200,000 CPU cycles (24 ms) before the end of step 1. The mount then does not exist, so it is not removed. All writes give the error `0x8001001E`, and the module tries again with no end.
+3. If a read takes no time, step 2 comes approximately 5,200,000 CPU cycles (24 ms) before the end of step 1. The mount then does not exist, so it is not removed. All writes give the error `0x8001001E`, and the module tries again with no end.
 
-The low-priority thread gets its time when other threads wait for a device. We do not know which device must be slower. It is possibly not the NAND.
+A temporary copy of the emulator had the typical times for writes and erases. With 4, 25, 37 or 60 µs for a page read, the first start ended correctly. With 0 or 2 µs, it did not end. This does not give the real time, but it shows that the time is important.
 
 ## Differences between models
 
@@ -236,7 +259,7 @@ The module is `crates/psp-core/src/nand`. Its input is a dump of 34,603,008 byte
 - **Writes.** A write or an erase changes only the copy in the emulator, not the file of the user. The changes do not stay after the end of the program. A write with write protection is a fault. On a console, it possibly gives an error in the DMA status.
 - **Erase.** An erase sets all bytes of the block to `0xFF`, also the spare data. An erase with write protection, or with an address that is not the first page of a block, is a fault.
 - **Page ECC.** We do not know the algorithm, so the device does not examine it. If control bit 17 is 1, a write puts `0xFF` in spare bytes 0 to 3, in place of the ECC. This is a `guess` that a program can see only if it reads these bytes. The DMA status is always 0, also when control bit 16 is 1.
-- **Time.** Each operation ends immediately. The chip is never busy, so there is no event for the change to ready.
+- **Time.** Each operation ends immediately. The chip is never busy, so there is no event for the change to ready. Thus the first start of 1.52 does not end. See [Time in the drivers](#time-in-the-drivers).
 - **Bad blocks.** Blocks do not fail. A dump supplies its own bad blocks.
 - **Other registers and commands.** They are faults. The unknown register `0x1D101200` keeps only the value `0x0B040205`, which has no effect. All other values for it are faults. The device has the commands `0x50`, `0x60`, `0x70`, `0x90`, `0xD0` and `0xFF`.
 
@@ -258,6 +281,7 @@ The device uses these values, which a console can disprove:
 - **What is in blocks 0 to 3?** Examine a dump from the console of the owner. Do not commit it.
 - **How many block tables does a real chip have, and where?** The same dump answers this.
 - **What does `0x1D101200` do?** Change it on a console and measure the time of a transfer.
+- **How long does a page read take?** Do the test in [Measurement of the NAND time](nand-time.md).
 
 ### Where the sources disagree
 
@@ -278,3 +302,6 @@ The device uses these values, which a console can disprove:
 3. iplsdk, [`src/emcsm`](https://github.com/DaveeFTW/iplsdk/tree/ca02f07c4e068fff84d3336d63d2db7b220e4bd5/src/emcsm) and [`src/lflash/lflash.c`](https://github.com/DaveeFTW/iplsdk/blob/ca02f07c4e068fff84d3336d63d2db7b220e4bd5/src/lflash/lflash.c)
 4. uOFW, `src/preipl/payload.S`. The author of our boot ROM must not open it.
 5. uOFW, [`src/kd/idstorage/idstorage.c`](https://github.com/uofw/uofw/blob/f7b0623168842f02cddbdbf9437ac0c2380c51c8/src/kd/idstorage/idstorage.c)
+6. Samsung, data sheet of the [K9F5608U0C](https://dtsheet.com/model/2169496), "Program/Erase Characteristics" and "AC Characteristics for Operation"
+7. [yet another PlayStationPortable Documentation](https://gigawiz.github.io/yapspd/html_chapters_split/chap3.html), "TA-079"
+8. Samsung, data sheet of the [K9F5608U0D](https://dtsheet.com/model/2169535), "AC Characteristics for Operation"
