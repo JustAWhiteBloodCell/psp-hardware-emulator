@@ -1,7 +1,8 @@
 //! The work of the unit for variable lengths.
 //! See docs/hardware/media-engine.md#unit-for-variable-lengths
 
-use super::{MediaEngine, vme_codes::unsupported, vme_memory::BUFFER};
+use super::{codes::unsupported, memory::BUFFER};
+use crate::media_engine::MediaEngine;
 use crate::{address::PhysAddr, fault::Fault, memory::Memory};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -39,7 +40,10 @@ pub(super) struct Codes {
 
 impl MediaEngine {
     /// Reads the codes for which the last instruction started the unit.
-    pub(super) fn run_vme_codes(&mut self, shared: &mut Memory) -> Result<(), Fault> {
+    pub(in crate::media_engine) fn run_vme_codes(
+        &mut self,
+        shared: &mut Memory,
+    ) -> Result<(), Fault> {
         let codes = self.vme.codes.borrow_mut().take_codes()?;
         let Some(codes) = codes else {
             return Ok(());

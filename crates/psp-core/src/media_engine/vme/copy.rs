@@ -1,10 +1,7 @@
 //! The copies between the RAM and the VME. See docs/hardware/media-engine.md#copies-with-lines
 
-use super::{
-    MediaEngine,
-    vme_dma::{require, unsupported},
-};
-use crate::{address::PhysAddr, fault::Fault, memory::Memory};
+use super::dma::{require, unsupported};
+use crate::{address::PhysAddr, fault::Fault, media_engine::MediaEngine, memory::Memory};
 
 /// The direction as the VME sees it.
 #[derive(Clone, Copy, PartialEq, Eq)]

@@ -1,7 +1,7 @@
 //! The registers of the unit for variable lengths.
 //! See docs/hardware/media-engine.md#unit-for-variable-lengths
 
-use super::vme_decode::{Codes, Signs, Tables};
+use super::decode::{Codes, Signs, Tables};
 use crate::{
     address::PhysAddr,
     device::Device,

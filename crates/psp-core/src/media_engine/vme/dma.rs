@@ -1,8 +1,8 @@
 //! The registers of the DMA of the VME. See docs/hardware/media-engine.md#dma-of-the-vme
 
 use super::{
-    vme_copy::{Copy, Direction, Rows},
-    vme_transfer::Transfer,
+    copy::{Copy, Direction, Rows},
+    transfer::Transfer,
 };
 use crate::{
     address::PhysAddr,

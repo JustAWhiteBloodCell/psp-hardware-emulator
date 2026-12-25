@@ -1,12 +1,11 @@
 //! The work of the DMA of the VME. See docs/hardware/media-engine.md#dma-of-the-vme
 
 use super::{
-    MediaEngine,
-    vme_copy::{Copy, absent},
-    vme_dma::require,
-    vme_memory::{BUFFER, GROUP, VmeMemory},
+    copy::{Copy, absent},
+    dma::require,
+    memory::{BUFFER, GROUP, VmeMemory},
 };
-use crate::{fault::Fault, memory::Memory};
+use crate::{fault::Fault, media_engine::MediaEngine, memory::Memory};
 
 #[derive(Clone, Copy)]
 pub(super) enum Transfer {
@@ -24,7 +23,10 @@ pub(super) enum Transfer {
 
 impl MediaEngine {
     /// Does the transfer that the last instruction started.
-    pub(super) fn run_vme_dma(&mut self, shared: &mut Memory) -> Result<(), Fault> {
+    pub(in crate::media_engine) fn run_vme_dma(
+        &mut self,
+        shared: &mut Memory,
+    ) -> Result<(), Fault> {
         let transfer = self.vme.dma.borrow_mut().take_transfer()?;
         let Some(transfer) = transfer else {
             return Ok(());

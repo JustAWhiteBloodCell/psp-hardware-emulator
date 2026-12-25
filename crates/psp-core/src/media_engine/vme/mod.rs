@@ -1,0 +1,38 @@
+//! The coprocessor for sound. See docs/hardware/vme.md
+
+mod codes;
+mod control;
+mod copy;
+mod decode;
+mod dma;
+mod memory;
+mod transfer;
+
+use crate::{address::PhysAddr, bus::Bus};
+use codes::VmeCodes;
+use control::VmeControl;
+use dma::VmeDma;
+use memory::VmeMemory;
+use std::{cell::RefCell, rc::Rc};
+
+/// The parts that work together. The bus has the other handle of each one.
+#[derive(Default)]
+pub(super) struct Vme {
+    memory: Rc<RefCell<VmeMemory>>,
+    dma: Rc<RefCell<VmeDma>>,
+    codes: Rc<RefCell<VmeCodes>>,
+}
+
+impl Vme {
+    pub(super) fn attach(&self, bus: &mut Bus) {
+        let Self { memory, dma, codes } = self;
+        bus.attach(
+            PhysAddr(0x0400_0000),
+            memory::SIZE,
+            Box::new(memory.clone()),
+        );
+        bus.attach(PhysAddr(0x040F_F000), 0x1000, Box::new(dma.clone()));
+        bus.attach(PhysAddr(0x0410_0000), codes::SIZE, Box::new(codes.clone()));
+        bus.attach(PhysAddr(0x1CC0_0000), 0x100, Box::new(VmeControl));
+    }
+}

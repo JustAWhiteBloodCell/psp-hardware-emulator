@@ -1,9 +1,6 @@
 //! See docs/hardware/media-engine.md#private-registers
 
-use super::{
-    vme::{Vme, VmeControl},
-    vme_codes, vme_memory,
-};
+use super::vme::Vme;
 use crate::{
     address::PhysAddr,
     bus::Bus,
@@ -37,14 +34,7 @@ pub(super) fn attach(
     let frequency = Box::new(Register::new("the clock frequency", 0x01FF_01FF));
     bus.attach(PhysAddr(0x1C20_0000), 4, frequency);
     bus.attach(PhysAddr(0x1C30_0000), 0x30, Box::new(interrupts.clone()));
-    let Vme { memory, dma, codes } = vme;
-    let size = vme_memory::SIZE;
-    bus.attach(PhysAddr(0x0400_0000), size, Box::new(memory.clone()));
-    bus.attach(PhysAddr(0x040F_F000), 0x1000, Box::new(dma.clone()));
-    let size = vme_codes::SIZE;
-    bus.attach(PhysAddr(0x0410_0000), size, Box::new(codes.clone()));
-    let control = Box::<VmeControl>::default();
-    bus.attach(PhysAddr(0x1CC0_0000), 0x100, control);
+    vme.attach(bus);
 }
 
 /// The interrupt and the semaphore are shared, but they must know who writes.

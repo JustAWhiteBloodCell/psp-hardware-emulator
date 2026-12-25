@@ -1,26 +1,15 @@
-use super::{vme_codes::VmeCodes, vme_dma::VmeDma, vme_memory::VmeMemory};
 use crate::{
     device::Device,
     fault::Fault,
     memory::Memory,
     saved_state::{StateError, StateFile},
 };
-use std::{cell::RefCell, rc::Rc};
 
 const DEVICE: &str = "VME";
 const RESET: u32 = 0x10;
 
-/// The parts that work together. The bus has the other handle of each one.
-#[derive(Default)]
-pub(super) struct Vme {
-    pub(super) memory: Rc<RefCell<VmeMemory>>,
-    pub(super) dma: Rc<RefCell<VmeDma>>,
-    pub(super) codes: Rc<RefCell<VmeCodes>>,
-}
-
 /// The control registers of the coprocessor for sound and video, which we do not have.
 /// See docs/hardware/media-engine.md#emulation
-#[derive(Default)]
 pub(super) struct VmeControl;
 
 impl Device for VmeControl {

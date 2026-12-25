@@ -4,12 +4,6 @@ mod private_devices;
 mod saved_state;
 mod view;
 mod vme;
-mod vme_codes;
-mod vme_copy;
-mod vme_decode;
-mod vme_dma;
-mod vme_memory;
-mod vme_transfer;
 
 pub use view::View;
 
