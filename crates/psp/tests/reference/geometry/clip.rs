@@ -37,9 +37,40 @@ pub fn clip(triangle: &Triangle, state: &State) -> Vec<Triangle> {
     triangles
 }
 
-/// The GE draws a full rectangle or nothing.
+/// The GE draws a full rectangle or nothing. It does not clip a point or a rectangle, so all their
+/// vertices must be on the screen.
 pub fn is_rectangle_visible(corners: &[ClipVertex; 2], state: &State) -> bool {
-    are_before_camera(corners) && are_visible(corners, state)
+    are_before_camera(corners) && are_on_screen(corners, state) && !is_outside_one_limit(corners)
+}
+
+pub fn is_point_visible(vertex: &ClipVertex, state: &State) -> bool {
+    are_on_screen(&[*vertex], state) && !is_outside_one_limit(&[*vertex])
+}
+
+/// The part of the line that the GE draws. The last vertex gives the color for flat shading.
+pub fn clip_line(line: &[ClipVertex; 2], state: &State) -> Option<[ClipVertex; 2]> {
+    let is_clamped = state.is_depth_clamped();
+    if !are_visible(line, state) || !is_clamped && !are_before_camera(line) {
+        return None;
+    }
+    let [mut first, mut last] = *line;
+    if is_clamped && near_distance(&first) < 0.0 {
+        first = new_vertex(&line[1], &line[0]);
+    } else if is_clamped && near_distance(&last) < 0.0 {
+        last = new_vertex(&line[0], &line[1]);
+    }
+    if !state.has_smooth_shading() {
+        for vertex in [&mut first, &mut last] {
+            vertex.color = line[1].color;
+            vertex.second_color = line[1].second_color;
+        }
+    }
+    let line = [first, last];
+    are_on_screen(&line, state).then_some(line)
+}
+
+fn are_on_screen(vertices: &[ClipVertex], state: &State) -> bool {
+    vertices.iter().all(|v| to_screen(v, state).is_some())
 }
 
 fn are_before_camera(vertices: &[ClipVertex]) -> bool {

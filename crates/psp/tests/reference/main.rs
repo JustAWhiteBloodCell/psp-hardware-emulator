@@ -7,6 +7,7 @@ mod commands;
 mod fog;
 mod geometry;
 mod light;
+mod shapes;
 mod surfaces;
 mod texture;
 mod transformation;

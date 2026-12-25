@@ -5,7 +5,7 @@
 
 use crate::{
     bench::{Bench, SIDE, SMOOTH, TARGET, TRIANGLES, scissor_end},
-    geometry::{ClipVertex, Vertex, add_fog, add_second_color, clip, divide_by_q, to_screen},
+    geometry::{ClipVertex, Flat, Vertex, add_fog, add_second_color, divide_by_q, triangle},
 };
 use psp_core::{address::PhysAddr, graphics_engine::state::State};
 use sdl3::gpu::Device;
@@ -136,24 +136,43 @@ pub fn draw(bench: &mut Bench, commands: &[u32], vertices: &[Vertex], command: u
     bench.run(&draw).unwrap();
 }
 
-/// Draws the triangles of the reference with the same state. Through mode has no second color and no
-/// fog, so the CPU adds them to each pixel.
+/// Draws the triangles of the reference with the same state.
 pub fn draw_reference(
     device: &Device,
     commands: &[u32],
     triangles: impl Fn(&State) -> Vec<[ClipVertex; 3]>,
 ) -> Bench {
-    let mut bench = draw_layer(device, commands, &[], &triangles, |vertex| vertex.color);
+    draw_flat(device, commands, TRIANGLES, |state| {
+        let triangles = triangles(state);
+        let corners = triangles.iter();
+        corners
+            .flat_map(|corners| triangle(corners, state))
+            .collect()
+    })
+}
+
+/// Draws the shapes of the reference in through mode. Through mode has no second color and no fog, so
+/// the CPU adds them to each pixel.
+pub fn draw_flat(
+    device: &Device,
+    commands: &[u32],
+    primitive: u32,
+    vertices: impl Fn(&State) -> Vec<Flat>,
+) -> Bench {
+    let layer = |changes: &[u32], color: &dyn Fn(&Flat) -> [f32; 4]| {
+        let commands = [commands, changes].concat();
+        draw_layer(device, &commands, primitive, &vertices, color)
+    };
+    let mut bench = layer(&[], &|vertex| vertex.color);
     if !bench.state().has_separate_specular() && bench.state().fog().is_none() {
         return bench;
     }
-    let second = draw_layer(device, commands, &NO_TEXTURE, &triangles, |vertex| {
+    let second = layer(&NO_TEXTURE, &|vertex| {
         let [red, green, blue] = vertex.second_color;
         [red, green, blue, 0.0]
     });
-    // Green and blue show that the pixel is in a triangle.
-    let smooth = [NO_TEXTURE[0], SMOOTH];
-    let fog = draw_layer(device, commands, &smooth, &triangles, |vertex| {
+    // Green and blue show that the pixel is in a shape.
+    let fog = layer(&[NO_TEXTURE[0], SMOOTH], &|vertex| {
         [vertex.fog, 255.0, 255.0, 0.0]
     });
     for at in 0..SIDE * SIDE {
@@ -174,30 +193,24 @@ pub fn draw_reference(
 fn draw_layer(
     device: &Device,
     commands: &[u32],
-    changes: &[u32],
-    triangles: impl Fn(&State) -> Vec<[ClipVertex; 3]>,
-    color: impl Fn(&ClipVertex) -> [f32; 4],
+    primitive: u32,
+    vertices: impl Fn(&State) -> Vec<Flat>,
+    color: impl Fn(&Flat) -> [f32; 4],
 ) -> Bench {
     let mut bench = deep_bench(device);
     gradient(&mut bench);
     bench.run(commands).unwrap();
-    let state = bench.state();
-    let screen = |vertex: &ClipVertex| {
-        let screen = to_screen(vertex, state).unwrap();
-        Vertex {
-            position: [screen.position[0], screen.position[1], screen.depth],
-            color: color(vertex).map(|value| value.round() as u8),
-            texture: divide_by_q(vertex.texture, GRADIENT_SIDE.into())
-                .map(|at| at * f32::from(GRADIENT_SIDE)),
-            ..Vertex::default()
-        }
-    };
-    let triangles = triangles(state);
-    let clipped = triangles.iter().flat_map(|corners| clip(corners, state));
-    let vertices: Vec<Vertex> = clipped.flatten().map(|vertex| screen(&vertex)).collect();
-    let count = vertices.len() as u32;
-    let commands = [changes, &[THROUGH_TYPE]].concat();
-    draw(&mut bench, &commands, &vertices, TRIANGLES | count);
+    let vertices = vertices(bench.state()).into_iter();
+    let vertices = vertices.map(|vertex| Vertex {
+        position: vertex.position,
+        color: color(&vertex).map(|value| value.round() as u8),
+        texture: divide_by_q(vertex.texture, GRADIENT_SIDE.into())
+            .map(|at| at * f32::from(GRADIENT_SIDE)),
+        ..Vertex::default()
+    });
+    let vertices: Vec<Vertex> = vertices.collect();
+    let command = primitive | vertices.len() as u32;
+    draw(&mut bench, &[THROUGH_TYPE], &vertices, command);
     bench
 }
 
