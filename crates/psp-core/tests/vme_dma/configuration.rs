@@ -1,10 +1,9 @@
 //! The memory of the configuration. See docs/hardware/vme.md#configurations
 
-use super::{COMMAND, Chip, LOCAL_ADDRESS, unsupported};
+use super::{COMMAND, Chip, LOCAL_ADDRESS};
 use psp_core::{fault::Fault, saved_state::StateFile, warning::Warning};
 
 const LOAD: u32 = 0x05;
-const RUN: u32 = 0x18;
 const CONFIGURATION: u32 = 0x040F_8000;
 const LAST: u32 = 0x1A0;
 const RAM: u32 = 0x0800_1000;
@@ -50,13 +49,6 @@ fn a_saved_state_has_the_configuration() {
     file.scope("Media Engine", |file| chip.engine.saved_state(file))
         .unwrap();
     assert_eq!(chip.read(CONFIGURATION + LAST), 0x100 + LAST);
-}
-
-#[test]
-fn a_run_is_a_fault() {
-    let mut chip = Chip::with_loaded_configuration();
-    let fault = unsupported("the command", RUN);
-    assert_eq!(chip.run(&[(COMMAND, RUN)]), fault);
 }
 
 /// We do not know their function, so each one gives a warning.

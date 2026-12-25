@@ -1,12 +1,17 @@
 //! The coprocessor for sound. See docs/hardware/vme.md
 
+mod addresses;
+mod arithmetic;
 mod codes;
 mod configuration;
 mod control;
 mod copy;
 mod decode;
 mod dma;
+mod fields;
 mod memory;
+mod program;
+mod run;
 mod transfer;
 
 use crate::{address::PhysAddr, bus::Bus};

@@ -62,7 +62,7 @@ fn index(address: u32) -> Option<usize> {
 }
 
 /// A word has 24 bits, and the CPU sees the sign in the other ones.
-fn extend(value: u32) -> u32 {
+pub(super) fn extend(value: u32) -> u32 {
     (value.cast_signed() << 8 >> 8).cast_unsigned()
 }
 

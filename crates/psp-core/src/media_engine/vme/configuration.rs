@@ -1,5 +1,6 @@
 //! The words that tell the VME what a run does. See docs/hardware/vme.md#configurations
 
+use super::program::Program;
 use crate::{
     address::PhysAddr,
     device::Device,
@@ -37,6 +38,12 @@ impl MediaEngine {
         }
         self.vme.configuration.borrow_mut().words = words;
         Ok(())
+    }
+}
+
+impl Configuration {
+    pub(super) fn program(&self) -> Result<Program, Fault> {
+        Program::new(&self.words)
     }
 }
 

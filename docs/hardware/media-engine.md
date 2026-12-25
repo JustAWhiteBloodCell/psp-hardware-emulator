@@ -222,7 +222,7 @@ The module is `crates/psp-core/src/media_engine/`.
 - The reset of the VME is complete immediately. This is a `guess`.
 - `0x1CC00030`, `0x1CC00040` and `0x1CC00070` accept only the value of the start code. A read of them is a fault.
 - The [DMA of the VME](#dma-of-the-vme) does the fills, the copies `0x40`, `0x50`, `0x58` and `0x5A`, and the commands in the subsequent points. All other commands are a fault, and also each word outside the buffers and lines that overlap.
-- Command `0x05` loads the [configuration](vme.md#configurations). Command `0x18`, which runs it, is a fault.
+- Command `0x05` loads the [configuration](vme.md#configurations). Command `0x18` [runs](vme.md#run) it. A field that we do not know is a fault.
 - The commands `0x03` and `0x08` have no effect, and each one gives a warning. This is a `guess`.
 - Command `0x1D` loads its configuration, but it does no run. It changes all words of the buffers to unknown. It gives a warning, and the program `psp` shows it at the end of the run. A read, a copy or a run that uses an unknown word is a fault. Thus the start of the program continues, because it then clears all buffers, but no false data can go into a sound frame.
 - The [unit for variable lengths](#unit-for-variable-lengths) accepts only the values that the tables of the program use. All other values are a fault.

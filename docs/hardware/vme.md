@@ -63,6 +63,65 @@ We compared the 11 codes with the tables of [2]:
 
 We did not compare the two codes that only the other three configurations use.
 
+## Fields
+
+The offsets start at `0x040F8000`. We read the 40 configurations of the program and compared them with [2]. A label is for the full row.
+
+| Offset | Function | Label |
+|---|---|---|
+| `0x00` to `0x0C` | One word for each element | `inferred` |
+| `0x10` to `0x6C` | Unknown. The operations that we do now have 0 here | |
+| `0x70`, `0x74`, `0x78` | The generator for each front input, back input and output. There are 4 bits for each buffer: 0 selects the generator of buffer 0, and `3210` selects the one of the same buffer | `inferred` |
+| `0x7C`, `0x80` | Unknown. All 40 configurations have 0 and `0x06880688` | |
+| `0x84` to `0x1A0` | 12 address generators, with 6 words each. Each buffer has one for its front input, one for its back input and one for its output | `inferred` |
+
+The front inputs are the buffers from `0x8000`. The back inputs and the outputs are the buffers from `0x0000`.
+
+This is the word of an element:
+
+| Bits | Function | Label |
+|---|---|---|
+| 0 to 5 | Shift to the right | `documented` [2] |
+| 6 | Rounding | `guess` |
+| 7 to 11 | Number of bits of the result: 24, or 0 for no limit | `inferred` |
+| 12 to 21 | [Operation](#operations) | `documented` [2] |
+| 23 to 24 | Buffer of the back input | `inferred` |
+| 25 | Always 1 in the operations that we do now | |
+| 28 to 29 | Buffer of the front input | `inferred` |
+
+### Address generators
+
+| Word | Contents |
+|---|---|
+| 0 | Bit 31: the generator operates. Bits 24, 25 and 26: the outer, middle and inner loop change the address. Bits 16 to 19: the data, which is 0 for the front, 1 for the back and 6 for the output. Bits 0 to 10: the first address |
+| 1, 2, 3 | The inner, middle and outer loop. The high half is the step, and bits 0 to 13 are the last offset. Bits 14 and 15 are 0, 2 and 3 |
+| 4 | Bits 0 to 10: an offset for the address. Bit 26: the accumulator starts again after the inner loop |
+| 5 | Bits 19 to 21: one bit that the program sets together with an offset. Its function is unknown |
+
+The label of this table is `inferred` from the configurations and from the tables that they read. Bit 26 of word 4 is a `guess`: only the configurations with an accumulator have it.
+
+### Operations
+
+| Code | Function | Label |
+|---|---|---|
+| `0x008` | The back input | `documented` [2] |
+| `0x10C` | The largest magnitude of the back input in the inner loop | `guess`. [2] tells only that this group finds extreme values |
+| `0x200` | Front input multiplied by the back input | `documented` [2] |
+| `0x240` | Sum of these products in the inner loop | `documented` [2] |
+
+## Run
+
+- Each turn of the loops reads the inputs, does the operation of each element, and writes the outputs. An output that does not move in the inner loop keeps the last result.
+- The VME has delays of some cycles between an input and an output. `documented` [2] We do not know them. Thus a read of a word that the same run wrote is a fault.
+
+## Arithmetic
+
+All of these rules are a `guess`. They are in one file, `arithmetic.rs`, so that a measurement can correct them.
+
+- Rounding adds half of the last bit before the shift. The shift goes to the smaller value.
+- A result with a limit stays between -2^23 and 2^23 - 1. A result without a limit loses its high bits.
+- The accumulator has 64 bits. The shift and the limit change only the output, and not the accumulator.
+
 ## Sequence of a sound frame
 
 Command 27 (hexadecimal) prepares the decoder. It fills `0x800` words at `0x0000` and at `0x8000` with 0. Then it copies four tables of 1,032, 1,032, 960 and 1,024 words to `0x83F8`, `0x8BF8`, `0x9440` and `0x9C00`. Approximately 40 % of the values are sines with the scale 2^22. The others are probably windows and filter values, which is a `guess`.
@@ -87,13 +146,17 @@ An option of a different project uses a different code for the addition on the f
 
 ## What we do not emulate
 
-The emulator has no VME. [Media Engine](media-engine.md#emulation) tells which writes to the DMA it accepts. All others are a fault.
+The emulator does the [operations](#operations) of the table. Each other operation, field or value is a fault that tells its offset. [Media Engine](media-engine.md#emulation) tells which commands of the DMA it accepts. All others are a fault.
 
 ## Open questions
 
 For each test, use a PSP-1001 and invented data. Load an invented configuration from the Media Engine, run it, and read the buffers.
 
 - **What does each operation code do?** Run each code with known inputs. Do the same test on a Slim, if there is one.
+- **What are the delays of the VME?** Let a run read a word that it wrote some turns before. Do this for each distance from 1 to 16.
+- **When does the accumulator start again?** Run a sum of products with two inner loops, with and without bit 26 of word 4 of the back generator.
+- **What is the function of bits 19 to 21 of word 5 of a generator?** Use an offset with each of the bits, and with none of them.
+- **What does operation `0x10C` give?** Use inputs of the two signs, and also -2^23.
 - **How does the VME round?** Multiply values whose exact product is half of the last bit, with positive and negative signs.
 - **When does a result saturate?** Use inputs immediately below and above each limit.
 - **How many bits does the accumulator have?** Add the largest product again and again, until the result is incorrect.

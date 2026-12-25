@@ -4,6 +4,7 @@ use super::{
     copy::{Copy, absent},
     dma::require,
     memory::{BUFFER, GROUP, VmeMemory},
+    run::run,
 };
 use crate::{address::PhysAddr, fault::Fault, media_engine::MediaEngine, memory::Memory};
 
@@ -12,6 +13,7 @@ pub(super) enum Transfer {
     Load(PhysAddr),
     /// The run after this load does nothing yet.
     LoadAndRun(PhysAddr),
+    Run,
     /// We do not know the function of this command.
     Nothing {
         command: u32,
@@ -41,6 +43,10 @@ impl MediaEngine {
             Transfer::LoadAndRun(from) => {
                 self.load_configuration(from, shared)?;
                 self.vme.memory.borrow_mut().forget();
+            }
+            Transfer::Run => {
+                let program = self.vme.configuration.borrow().program()?;
+                run(&program, &mut self.vme.memory.borrow_mut())?;
             }
             Transfer::Nothing { .. } => {}
             Transfer::Fill {

@@ -12,6 +12,13 @@ pub enum Fault {
         device: &'static str,
         offset: u32,
     },
+    /// A field of a configuration that we do not emulate.
+    Field {
+        device: &'static str,
+        what: &'static str,
+        offset: u32,
+        value: u32,
+    },
     /// A device operation that we do not emulate.
     Unsupported {
         device: &'static str,
@@ -38,6 +45,15 @@ impl fmt::Display for Fault {
                 what,
                 value,
             } => write!(f, "{device} does not support {what} {value:#x}"),
+            Self::Field {
+                device,
+                what,
+                offset,
+                value,
+            } => write!(
+                f,
+                "{device} does not support {what} of the value {value:#x} at offset {offset:#x}"
+            ),
             Self::Renderer => write!(f, "the renderer stopped after an error of the GPU"),
             Self::Width(at) => write!(
                 f,

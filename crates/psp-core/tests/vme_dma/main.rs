@@ -2,6 +2,7 @@
 
 mod configuration;
 mod lines;
+mod run;
 
 use psp_core::{
     access::Access, address::PhysAddr, bus::Bus, cpu::StopCause, fault::Fault,

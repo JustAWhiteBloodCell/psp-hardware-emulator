@@ -38,6 +38,7 @@ const PHYSICAL_BITS: u32 = 0x1FFF_FFFF;
 const LINE: u64 = 1 << 5;
 
 const LOAD: u32 = 0x05;
+const RUN: u32 = 0x18;
 const UNKNOWN: [u32; 2] = [0x03, 0x08];
 const LOAD_AND_RUN: u32 = 0x1D;
 const FILL: u32 = 0x20;
@@ -103,7 +104,7 @@ impl VmeDma {
             Transfer::Nothing { command } => {
                 self.warnings.add("did nothing for command", *command);
             }
-            Transfer::Load(_) | Transfer::Fill { .. } | Transfer::Copy(_) => {}
+            Transfer::Load(_) | Transfer::Run | Transfer::Fill { .. } | Transfer::Copy(_) => {}
         }
         self.is_complete = true;
     }
@@ -117,6 +118,7 @@ impl VmeDma {
 
     fn transfer(&self, command: u32) -> Result<Transfer, Fault> {
         let transfer = match command {
+            RUN => Some(Transfer::Run),
             LOAD => self.local().map(Transfer::Load),
             LOAD_AND_RUN => self.local().map(Transfer::LoadAndRun),
             _ if UNKNOWN.contains(&command) => Some(Transfer::Nothing { command }),
@@ -144,7 +146,10 @@ impl VmeDma {
                 require(self.buffers == 0, "a copy with the buffers", self.buffers)?;
                 copy.check()
             }
-            Transfer::Load(_) | Transfer::LoadAndRun(_) | Transfer::Nothing { .. } => {
+            Transfer::Load(_)
+            | Transfer::LoadAndRun(_)
+            | Transfer::Run
+            | Transfer::Nothing { .. } => {
                 let what = "a configuration with the buffers";
                 require(self.buffers == 0, what, self.buffers)
             }
