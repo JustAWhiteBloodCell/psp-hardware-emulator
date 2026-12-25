@@ -46,7 +46,7 @@ use steps::Step;
 use target::Part;
 use targets::Targets;
 
-/// Each waiting draw keeps its texture on the GPU, so a long list must not collect all its draws.
+/// Each waiting draw can keep a texture on the GPU, so a long list must not collect all its draws.
 const MOST_WAITING: usize = 256;
 
 /// In bytes. See docs/design.md#decoded-textures.
@@ -57,7 +57,7 @@ pub struct GpuRenderer {
     pipelines: Pipelines,
     passes: Passes,
     targets: Targets,
-    textures: DecodedTextures,
+    textures: DecodedTextures<sampling::Decoded>,
     /// The GPU does not have these draws. All of them use the present targets.
     waiting: Vec<Job>,
 }

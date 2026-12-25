@@ -198,11 +198,12 @@ The end of each list waits for the GPU. This is slow, but simple. Measure it bef
 
 ### Decoded textures
 
-`decoded_textures.rs` keeps the decoded textures for the next draws. It is a cache of the host, and it has no effect on the pixels. It is not the [texture cache](hardware/graphics-engine.md#texture-cache) of the GE, which we do not emulate.
+`decoded_textures.rs` keeps the decoded textures for the next draws, as images on the GPU. It is a cache of the host, and it has no effect on the pixels. It is not the [texture cache](hardware/graphics-engine.md#texture-cache) of the GE, which we do not emulate.
 
 - A draw uses a kept texture only if all bytes of its levels are the same. The palette and all settings that change the decoded colors must also be the same. The comparison does not use an address, a flush or a hash. Thus a draw cannot get old colors.
-- The limit is 64 MiB for the bytes, the palettes and the decoded colors. The texture with the oldest use goes away first.
+- The limit is 64 MiB for the bytes, the palettes and the images. A removed image stays on the GPU until its waiting draws are complete. The texture with the oldest use goes away first.
 - One level has a maximum of 512 x 512 texels, which is 1 MiB after the decoding. Its bytes can need 4 MiB, because the stride can be larger than the width. The 8 levels of the largest texture thus need less than 41 MiB, so the limit permits each texture. We selected 64 MiB without a measurement of games with many textures.
+- We measured a page of a game with 221 textured draws and 11 different textures. On a software GPU, a frame needed 233 ms of CPU time without the cache, and 130 ms with it. The comparison needs approximately 0.5 ms of this.
 - The cache is not state of the machine, so a saved state does not contain it.
 - `GpuRenderer::decoded_textures` counts the textures that the renderer decoded.
 
@@ -252,7 +253,7 @@ The waiting draws go to the GPU in these conditions:
 
 - The list ends, or a different part needs the pixels in the memory.
 - A draw needs a buffer that the GPU does not have.
-- 256 draws wait. Each one keeps its texture on the GPU, so more draws can fill its memory.
+- 256 draws wait. Each one can keep a texture on the GPU, so more draws can fill its memory.
 
 Draws after each other share a render pass. A new pass starts if a group needs a copy of the [old colors](#old-colors), or if only one of two draws uses the depth buffer. `GpuRenderer::render_passes` counts the passes.
 

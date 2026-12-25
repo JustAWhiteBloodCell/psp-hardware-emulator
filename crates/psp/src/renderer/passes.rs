@@ -211,7 +211,8 @@ impl Passes {
         let [x, y] = distance.map(|pixels| f32::from(pixels as u16));
         device.set_viewport(pass, Viewport::new(-x, y, VIEWPORT, VIEWPORT, 0.0, 1.0));
         let to_screen = [distance[0].cast_signed(), -distance[1].cast_signed()];
-        let images = [job.sampling.image.as_ref(), old_colors].map(|image| {
+        let texture = job.sampling.texture.as_ref();
+        let images = [texture.map(|texture| &texture.image), old_colors].map(|image| {
             TextureSamplerBinding::new()
                 .with_texture(image.unwrap_or(&self.blank).texture())
                 .with_sampler(&self.sampler)

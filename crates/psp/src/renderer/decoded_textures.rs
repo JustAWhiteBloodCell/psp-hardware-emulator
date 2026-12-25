@@ -1,28 +1,26 @@
 //! Keeps decoded textures for the host. This is not the texture cache of the GE.
 //! See docs/design.md#decoded-textures.
 
-use super::texture::{Contents, Texels};
+use super::texture::Contents;
 use std::rc::Rc;
 
-/// The levels of one texture.
-pub type Levels = Rc<[Texels]>;
-
-pub struct DecodedTextures {
+/// `T` is a texture with all its levels.
+pub struct DecodedTextures<T> {
     /// The last one had the latest use.
-    entries: Vec<Entry>,
+    entries: Vec<Entry<T>>,
     /// The bytes of all entries.
     size: usize,
     limit: usize,
     count: u64,
 }
 
-struct Entry {
+struct Entry<T> {
     contents: Vec<Contents<'static>>,
-    levels: Levels,
+    texture: Rc<T>,
     size: usize,
 }
 
-impl DecodedTextures {
+impl<T> DecodedTextures<T> {
     /// The limit is in bytes.
     pub fn new(limit: usize) -> Self {
         Self {
@@ -38,28 +36,33 @@ impl DecodedTextures {
         self.count
     }
 
-    /// Decodes the texture only if no entry has the same bytes and settings.
-    pub fn get(&mut self, contents: Vec<Contents<'_>>) -> Levels {
-        let is_same = |entry: &Entry| are_same(&entry.contents, &contents);
-        let entry = match self.entries.iter().rposition(is_same) {
-            Some(place) => self.entries.remove(place),
-            None => self.decode(contents),
+    /// Decodes the texture only if no entry has the same bytes and settings. `decode` also gives
+    /// the bytes of its result.
+    pub fn get<E>(
+        &mut self,
+        contents: Vec<Contents<'_>>,
+        decode: impl FnOnce(&[Contents<'_>]) -> Result<(T, usize), E>,
+    ) -> Result<Rc<T>, E> {
+        let is_same = |entry: &Entry<T>| are_same(&entry.contents, &contents);
+        let entry = if let Some(place) = self.entries.iter().rposition(is_same) {
+            self.entries.remove(place)
+        } else {
+            let (texture, size) = decode(&contents)?;
+            self.add(contents, texture, size)
         };
-        let levels = entry.levels.clone();
+        let texture = entry.texture.clone();
         self.entries.push(entry);
         self.remove_oldest();
-        levels
+        Ok(texture)
     }
 
-    fn decode(&mut self, contents: Vec<Contents<'_>>) -> Entry {
-        let levels: Levels = contents.iter().map(Contents::decode).collect();
-        let bytes = contents.iter().map(Contents::size).sum::<usize>();
-        let size = bytes + levels.iter().map(|level| level.rgba.len()).sum::<usize>();
+    fn add(&mut self, contents: Vec<Contents<'_>>, texture: T, size: usize) -> Entry<T> {
+        let size = size + contents.iter().map(Contents::size).sum::<usize>();
         self.count += 1;
         self.size += size;
         Entry {
             contents: contents.into_iter().map(Contents::into_owned).collect(),
-            levels,
+            texture: Rc::new(texture),
             size,
         }
     }

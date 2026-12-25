@@ -4,7 +4,10 @@ use crate::{
     bench::{Bench, FORMAT_8888, OLD, RECTANGLES, SIDE, TARGET, TexturedCorner},
     software_gpu,
 };
-use psp::renderer::{decoded_textures::DecodedTextures, texture::Source};
+use psp::renderer::{
+    decoded_textures::DecodedTextures,
+    texture::{Contents, Source, Texels},
+};
 use psp_core::{
     address::PhysAddr,
     graphics_engine::state::{Palette, TextureLevel},
@@ -231,6 +234,12 @@ fn small(address: u32) -> Source<'static> {
     }
 }
 
+fn decode(contents: &[Contents<'_>]) -> (Texels, usize) {
+    let texels = contents[0].decode();
+    let size = texels.rgba.len();
+    (texels, size)
+}
+
 /// Uses these textures, and gives the number of decoded ones.
 fn count(limit: usize, uses: &[u8]) -> u64 {
     let mut memory = Memory::new([0; 0x1000]);
@@ -242,8 +251,9 @@ fn count(limit: usize, uses: &[u8]) -> u64 {
     let mut textures = DecodedTextures::new(limit);
     for &texture in uses {
         let contents = small(address(texture)).read(&memory).unwrap();
-        let levels = textures.get(vec![contents]);
-        assert_eq!(levels[0].rgba, [texture; 64]);
+        let result = textures.get(vec![contents], |contents| Ok::<_, ()>(decode(contents)));
+        let texels = result.unwrap();
+        assert_eq!(texels.rgba, [texture; 64]);
     }
     textures.count()
 }
@@ -258,4 +268,15 @@ fn the_oldest_use_goes_away_first() {
     assert_eq!(count(255, &[1, 2, 1]), 3);
     // A texture that is larger than the limit is also correct.
     assert_eq!(count(0, &[1, 1]), 2);
+}
+
+#[test]
+fn an_error_keeps_no_texture() {
+    let memory = Memory::new([0; 0x1000]);
+    let mut textures = DecodedTextures::new(1024);
+    let contents = || vec![small(TEXTURE).read(&memory).unwrap()];
+    assert_eq!(textures.get(contents(), |_| Err(())).err(), Some(()));
+    let result = textures.get(contents(), |contents| Ok::<_, ()>(decode(contents)));
+    assert!(result.is_ok());
+    assert_eq!(textures.count(), 1);
 }

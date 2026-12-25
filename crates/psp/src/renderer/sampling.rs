@@ -12,6 +12,7 @@ use psp_core::{
     memory::Memory,
 };
 use sdl3::gpu::Device;
+use std::rc::Rc;
 
 /// Bits of the filter for a smaller picture.
 const LINEAR: u32 = 1;
@@ -21,8 +22,14 @@ const MOST_LEVELS: usize = 8;
 
 pub struct Sampling {
     /// Nothing if the draw has no texture.
-    pub image: Option<Image>,
+    pub texture: Option<Rc<Decoded>>,
     pub settings: Settings,
+}
+
+/// A texture on the GPU. The renderer keeps it for the next draws.
+pub struct Decoded {
+    pub image: Image,
+    places: [Place; MOST_LEVELS],
 }
 
 /// The block in the shader has the same sequence. Each number is 1 or 0 if it is a switch.
@@ -60,22 +67,23 @@ impl Sampling {
         device: &Device,
         state: &State,
         memory: &Memory,
-        textures: &mut DecodedTextures,
+        textures: &mut DecodedTextures<Decoded>,
     ) -> Result<Self, Error> {
         let Some(texture) = state.texture().filter(|_| state.clear().is_none()) else {
             return Ok(Self {
-                image: None,
+                texture: None,
                 settings: Settings::default(),
             });
         };
-        let levels = textures.get(read_levels(&texture, state, memory)?);
+        let contents = read_levels(&texture, state, memory)?;
+        let decoded = textures.get(contents, |contents| decode(device, contents))?;
         let settings = Settings {
             has_perspective: (!state.vertex_type().is_through).into(),
-            levels: places(&levels),
+            levels: decoded.places,
             ..settings(&texture)
         };
         Ok(Self {
-            image: Some(image(device, &levels)?),
+            texture: Some(decoded),
             settings,
         })
     }
@@ -114,6 +122,18 @@ fn read_levels<'a>(
     contents.collect()
 }
 
+/// Also gives the bytes of the image.
+fn decode(device: &Device, contents: &[Contents<'_>]) -> Result<(Decoded, usize), Error> {
+    let levels: Vec<Texels> = contents.iter().map(Contents::decode).collect();
+    let rgba = lines(&levels);
+    let decoded = Decoded {
+        image: Image::new(device, Kind::Color, width(&levels), height(&levels))?,
+        places: places(&levels),
+    };
+    decoded.image.upload(&rgba)?;
+    Ok((decoded, rgba.len()))
+}
+
 fn places(levels: &[Texels]) -> [Place; MOST_LEVELS] {
     let mut places = [Place::default(); MOST_LEVELS];
     let mut first_line = 0;
@@ -129,10 +149,9 @@ fn places(levels: &[Texels]) -> [Place; MOST_LEVELS] {
 }
 
 /// One image has all levels, one below the other. All its lines have the size of the widest level.
-fn image(device: &Device, levels: &[Texels]) -> Result<Image, Error> {
-    let width = levels.iter().map(|level| level.width).max().unwrap_or(0);
-    let height = levels.iter().map(|level| level.height).sum();
-    let mut rgba = Vec::with_capacity((width * height * 4) as usize);
+fn lines(levels: &[Texels]) -> Vec<u8> {
+    let width = width(levels);
+    let mut rgba = Vec::with_capacity((width * height(levels) * 4) as usize);
     for level in levels {
         let unused = (width - level.width) as usize * 4;
         for line in level.rgba.chunks_exact(level.width as usize * 4) {
@@ -140,9 +159,15 @@ fn image(device: &Device, levels: &[Texels]) -> Result<Image, Error> {
             rgba.resize(rgba.len() + unused, 0);
         }
     }
-    let image = Image::new(device, Kind::Color, width, height)?;
-    image.upload(&rgba)?;
-    Ok(image)
+    rgba
+}
+
+fn width(levels: &[Texels]) -> u32 {
+    levels.iter().map(|level| level.width).max().unwrap_or(0)
+}
+
+fn height(levels: &[Texels]) -> u32 {
+    levels.iter().map(|level| level.height).sum()
 }
 
 fn settings(texture: &Texture) -> Settings {
