@@ -34,6 +34,10 @@ void clear(u32 color);
 void draw(enum primitive primitive, u32 type, const struct vertex *vertices, int count);
 void rectangle(int left, int top, int right, int bottom, u32 color, int depth);
 
+/* Sets the matrices and the viewport for a vertex without through mode. A coordinate from -1 to 1
+ * goes to the pixels 0 to 64, and Y goes up. `move` is added to X. */
+void set_model(float move);
+
 /* Ends the list and starts it. `stall` can be 0. Gives the number of the list. */
 int start_list(u32 *stall, int callback);
 /* Starts the list and waits for its end. */

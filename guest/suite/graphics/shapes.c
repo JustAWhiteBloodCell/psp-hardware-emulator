@@ -7,7 +7,7 @@
 #define NEW 0x807060u
 #define OTHER 0x00FF00u
 
-enum { HALF = 0x4000, CENTER = 2048 };
+enum { HALF = 0x4000 };
 
 /* The four corners of a square with 32 x 32 pixels, in the sequence of a strip. */
 static const struct vertex square[] = {
@@ -111,33 +111,15 @@ void examine_shapes(void)
 	examine_culling();
 }
 
-/* The matrix has `rows` values in each of four columns, and it moves X by `move`. */
-static void set_matrix(enum command select, enum command value, int rows, float move)
-{
-	command(select, 0);
-	for (int column = 0; column < 4; column++)
-		for (int row = 0; row < rows; row++)
-			command_float(value, column == 3 && row == 0 ? move : column == row);
-}
-
-/* A coordinate from -1 to 1 goes to the pixels 0 to 64, and Y goes up. All numbers are powers
- * of 2 or their multiples, so the division by W has no error. */
 static void draw_model(float move)
 {
-	static const float viewport[] = {SIZE / 2, -SIZE / 2, 0, CENTER, CENTER, NEW_DEPTH};
 	const struct vertex corners[] = {
 		{0, 0, OTHER, -HALF, HALF, 0, 0},
 		{0, 0, NEW, HALF, -HALF, 0, 0},
 	};
 
 	begin_shape();
-	set_matrix(WORLD_SELECT, WORLD_VALUE, 3, move);
-	set_matrix(VIEW_SELECT, VIEW_VALUE, 3, 0);
-	set_matrix(PROJECTION_SELECT, PROJECTION_VALUE, 4, 0);
-	for (int i = 0; i < 6; i++)
-		command_float(VIEWPORT + i, viewport[i]);
-	command(SCREEN_X, (CENTER - SIZE / 2) * 16);
-	command(SCREEN_Y, (CENTER - SIZE / 2) * 16);
+	set_model(move);
 	draw(RECTANGLES, TYPE_MODEL, corners, 2);
 	run();
 }
