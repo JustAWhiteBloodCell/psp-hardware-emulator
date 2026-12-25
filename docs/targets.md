@@ -32,7 +32,7 @@ These versions are not targets, and the firmware suite does not start them. No v
 - An image of 2.00 or later needs the [layer of the console](formats/psp-module.md#layer-of-the-console). The [image tool](formats/nand-image.md#full-image) adds it.
 - 2.00 to 2.50 use KIRK command 8 with the [key of the emulated console](hardware/kirk.md#key-of-the-console), which gives a warning.
 - The ID storage had only an invented region table.
-- 2.50 also starts a real game from an image, with the options `--disc` and `--video-never-ready`. The game shows its loading picture, its question about the Memory Stick, its title and its page for a player name, and it accepts the buttons. Without a stick, it continues. We did not listen to the sound, and we did not play a level.
+- 2.50 also starts a real game from an image, with the options `--disc` and `--video-never-ready`. The game shows its loading picture, its question about the Memory Stick, its title and its page for a player name, and it accepts the buttons. Without a stick, it continues. We did not play a level.
 - We did not test a disc, a Memory Stick, a saved state or the sleep with 1.51, 1.52, 2.00 and 2.01. For 2.50, see [the next section](#tests-with-250). We looked at the pictures, but we have no hashes for them.
 
 ### Tests with 2.50
@@ -48,11 +48,15 @@ These versions are not targets, and the firmware suite does not start them. No v
 | "Delete" | The menu deletes a title of the stick. The next run does not show it |
 | Sleep with a stick | After the wake-up, the menu shows the free space and the titles again |
 | Data of a game | A real game saves its data on the stick. The next run finds the data and loads it. For this, the firmware uses KIRK command 5 with the [key of the emulated console](hardware/kirk.md#key-of-the-console) |
+| Pictures on the stick | The menu shows a BMP with 24 bits, a PNG, a GIF and a TIFF with no compression on the full screen. The colors were correct at the points that we examined |
+| Music on the stick | The menu shows two WAV files with their length. When one starts, the emulator stops, because it has no [audio output 1](hardware/audio.md#registers) |
+| Sound of a game | The sound of the title and of the menu has no gap and no value at the limit. We measured 39 seconds, but did not listen to them |
 | `Save` and `Load` in a game | With 11 pairs in two runs, all pictures and the changes to the stick are equal to those of the runs without them. Four saves were during a command of the disc drive, and one during a write to the stick |
 
-- The first five tests used `2c7b3a3` with the change for the write without a count. The other tests used `54b4b67`.
+- The first five tests used `2c7b3a3` with the change for the write without a count. The tests of pictures, music and sound used `3b25485`. The other tests used `54b4b67`.
 - The runs with the game had the option `--video-never-ready`. The usual stick had FAT16 and 128 MB.
-- We did not try music, pictures and videos on the stick, saved data from a real console, a sleep in the game, or a load of a game state in a later run.
+- The pictures and the WAV files came from our own script. The pictures had 480 x 272 pixels.
+- We did not try JPEG, MP3 and videos on the stick, saved data from a real console, a sleep in the game, or a load of a game state in a later run.
 
 ## Boot ROM
 

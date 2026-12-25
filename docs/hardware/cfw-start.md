@@ -77,7 +77,7 @@ We put the unchanged blocks into a NAND image that has only an IPL, and started 
 - It reads the KIRK register `0x1DE00020`, and writes the bits that are 1 in this value and in the status to `0x1DE00028`. Our KIRK gives the [enabled interrupts](kirk.md#interrupt).
 - Part 3 writes 2 to an [unknown field](sysreg.md#memory-size-and-version) of `0x1C100040`. The emulator keeps it.
 - It reads 16 bits at [`0x11800000`](sysreg.md#the-chip-at-0x11800000). The emulator gives 0, and the value selects only the speed of a UART.
-- After this, it erases blocks of the NAND, one after the other. We used an image with only the IPL, and with no files. After 1.8 billion steps, it did not end, and there was no fault.
+- After this, it erases blocks of the NAND, one after the other. We used an image with only the IPL, and with no files. After 9,039,717,878 steps, the CPU jumped to the address 0, which is a fault. We did not examine the cause, because an image with no files cannot show the correct behavior.
 - The image has no files, so the start cannot get to the kernel.
 
 ## In the emulator
