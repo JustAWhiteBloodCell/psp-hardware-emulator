@@ -58,6 +58,8 @@ The controller at `0x1C900000` uses interrupt 22. That `0x1CA00000` uses interru
 
 To stop a channel, the driver sets bit 18 of its configuration and waits until bit 17 is 0. Then it writes 0 to bit 0. `inferred` from `dmacman.prx` 1.50
 
+`dmacman.prx` 6.61 stops all 16 channels of the two controllers before the kernel starts again, for example to start a disc. Then it switches the two controllers off and clears all interrupts. `inferred` from its code at `0x8804BB9C` in the RAM, and from our run
+
 ## Emulation
 
 The module is `crates/psp-core/src/dma_controller.rs`.
@@ -72,7 +74,8 @@ The module is `crates/psp-core/src/dma_controller.rs`.
 - These are faults: a unit that is not 32 bits, a bus bit, a protection bit, the address of a device that increases, and a part with no words.
 - A program can write a control value while the channel runs. The channel examines it before the next word, so a value with no words is a fault there. That a console does not send more words is a `guess`.
 - An address with no memory is a fault. The error bits are thus always 0.
-- The program requests at `0x1C900020`, and the controller at `0x1CA00000`, are faults.
+- The program requests at `0x1C900020` are faults.
+- The controller at `0x1CA00000` keeps its registers, but the start of a channel is a fault, because we do not know its devices. Thus it never has an interrupt.
 
 ## Open questions
 

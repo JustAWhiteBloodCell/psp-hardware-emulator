@@ -5,7 +5,7 @@ use psp_core::{
     address::PhysAddr,
     audio::Audio,
     device::Device,
-    dma_controller::DmaController,
+    dma_controller::{DmaController, SecondDmaController},
     dma_copy::{self, Channel, Interrupts},
     dma_to_media_engine,
     fault::Fault,
@@ -149,6 +149,23 @@ fn a_transfer_to_the_audio_continues_in_the_middle() {
         assert_eq!(loaded.next(AUDIO_REQUEST, &memory), expected);
     }
     check(0x200, DmaController::default, dma);
+}
+
+#[test]
+fn the_second_controller_keeps_its_registers() {
+    let mut dma = SecondDmaController::default();
+    write(&mut dma, &[(0x30, 1), (0x104, 6), (0x1F0, 1 << 18)]);
+    check(0x200, SecondDmaController::default, dma);
+}
+
+/// The emulator then had a fault at each access, so no program changed a register.
+#[test]
+fn an_old_state_has_no_second_controller() {
+    let mut dma = SecondDmaController::default();
+    write(&mut dma, &[(0x30, 1)]);
+    let old = StateFile::save().into_bytes().unwrap();
+    let mut loaded = load(dma, &old).unwrap();
+    assert_eq!(loaded.read(0x30), Ok(0));
 }
 
 /// The channel subtracts 1 from the number of words, so 0 must not get into it.

@@ -14,7 +14,7 @@ use crate::{
     cpu::Cpu,
     debug_chip::DebugChip,
     display_timer::DisplayTimer,
-    dma_controller::DmaController,
+    dma_controller::{DmaController, SecondDmaController},
     dma_copy,
     dma_idle::IdleChannel,
     dma_to_media_engine,
@@ -227,6 +227,8 @@ impl Machine {
         bus.attach(PhysAddr(0x1E00_0000), 0x100, Box::new(self.audio.clone()));
         let dma_controller = Box::new(self.dma_controller.clone());
         bus.attach(PhysAddr(0x1C90_0000), 0x200, dma_controller);
+        let second_dma_controller = Box::new(SecondDmaController::default());
+        bus.attach(PhysAddr(0x1CA0_0000), 0x200, second_dma_controller);
         bus.attach(PhysAddr(0x1E20_0000), 0x100, Box::new(self.i2c.clone()));
         bus.attach(PhysAddr(0x1E30_0000), 0x60, Box::new(Pwm::default()));
         let lcd = shared(LcdController::default());

@@ -1,7 +1,7 @@
 use psp_core::{
     address::PhysAddr,
     device::Device,
-    dma_controller::{DmaController, Transfer},
+    dma_controller::{DmaController, SecondDmaController, Transfer},
     fault::Fault,
     memory::Memory,
 };
@@ -415,4 +415,37 @@ fn the_mark_of_a_user_address_has_no_effect() {
     dma.write(register(0, 0), USER | (RAM + 8)).unwrap();
     let transfer = dma.0.next(MEMORY_STICK, &dma.1).unwrap();
     assert_eq!(transfer.map(value), Some(2));
+}
+
+/// dmacman.prx 6.61 does this with all channels before a new program starts.
+#[test]
+fn a_program_can_stop_the_second_controller() {
+    let mut memory = Memory::new([0; 0x1000]);
+    let mut second = SecondDmaController::default();
+    for channel in 0..8 {
+        let at = register(channel, CHANNEL_CONFIGURATION);
+        assert_eq!(second.read(at), Ok(0));
+        second.write(at, HALT, &mut memory).unwrap();
+        assert_eq!(second.read(at), Ok(HALT));
+        second.write(at, 0, &mut memory).unwrap();
+    }
+    for (offset, value) in [(CONFIGURATION, 0), (CLEAR_ENDED, 0xFF), (0x10, 0xFF)] {
+        second.write(offset, value, &mut memory).unwrap();
+    }
+    assert_eq!(second.interrupts(), 0);
+}
+
+/// We do not know the devices of this controller.
+#[test]
+fn a_channel_of_the_second_controller_cannot_start() {
+    let mut memory = Memory::new([0; 0x1000]);
+    let mut second = SecondDmaController::default();
+    second.write(CONFIGURATION, 1, &mut memory).unwrap();
+    let start = register(7, CHANNEL_CONFIGURATION);
+    let fault = Fault::Unsupported {
+        device: "second DMA controller",
+        what: "the start of a channel with the configuration",
+        value: START,
+    };
+    assert_eq!(second.write(start, START, &mut memory), Err(fault));
 }

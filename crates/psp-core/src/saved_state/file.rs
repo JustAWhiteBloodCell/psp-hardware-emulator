@@ -92,6 +92,15 @@ impl<'a> StateFile<'a> {
         }
     }
 
+    /// Tells if a loaded file has no section of the part, because the part did not exist.
+    pub fn is_without(&self, id: SectionId) -> bool {
+        let name = format!("{}{}", self.scope, id.name);
+        match &self.data {
+            Data::Save(_) => false,
+            Data::Load(sections) => sections.iter().all(|section| section.name != name),
+        }
+    }
+
     /// Gives the section with this name to the function.
     pub fn section(
         &mut self,

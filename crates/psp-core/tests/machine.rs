@@ -69,6 +69,12 @@ fn machine_with(graphics_engine: GraphicsEngine, writes: &[(u32, u32)]) -> Machi
     Machine::new(rom, nand, Keys::parse(KEYS).unwrap(), graphics_engine)
 }
 
+#[test]
+fn the_two_dma_controllers_have_their_own_registers() {
+    let mut machine = machine(&[(0x1C90_0030, 1), (0x1CA0_0030, 0), (0x1CA0_0104, 5)]);
+    run(&mut machine, 16);
+}
+
 fn run(machine: &mut Machine, steps: usize) {
     for _ in 0..steps {
         machine.step().unwrap();

@@ -1,6 +1,9 @@
 //! The DMA controller for the audio and the Memory Stick. See docs/hardware/dma-controller.md.
 
 mod route;
+mod second;
+
+pub use second::SecondDmaController;
 
 use crate::{
     device::Device,
@@ -12,6 +15,10 @@ use crate::{
 };
 
 const DEVICE: &str = "DMA controller";
+const STATE: SectionId = SectionId {
+    name: DEVICE,
+    version: 1,
+};
 const LINE: u64 = 1 << 22;
 
 const STATUS: u32 = 0x00;
@@ -234,16 +241,12 @@ impl Device for DmaController {
     }
 
     fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
-        let id = SectionId {
-            name: DEVICE,
-            version: 1,
-        };
         let Self {
             is_on,
             channels,
             ended,
         } = self;
-        file.section(id, |section| {
+        file.section(STATE, |section| {
             section.value(is_on)?;
             section.value(channels)?;
             section.value(ended)?;

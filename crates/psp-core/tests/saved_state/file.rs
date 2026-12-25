@@ -144,6 +144,19 @@ fn a_part_can_ask_for_its_old_version() {
 }
 
 #[test]
+fn a_part_can_ask_if_the_file_is_older_than_the_part() {
+    let new = SectionId {
+        name: "new device",
+        version: 1,
+    };
+    let bytes = saved();
+    let file = StateFile::load(&bytes).unwrap();
+    assert!(file.is_without(new));
+    assert!(!file.is_without(CLOCK));
+    assert!(!StateFile::save().is_without(new));
+}
+
+#[test]
 fn a_section_that_nobody_reads_is_an_error() {
     let mut file = StateFile::save();
     state(&mut file, &mut [5, 6]).unwrap();
