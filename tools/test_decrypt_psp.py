@@ -136,6 +136,12 @@ class KeysTest(unittest.TestCase):
             with self.subTest(line), self.assertRaises(tool.ModuleError):
                 tool.read_keys(line)
 
+    def test_accepts_the_curve_of_command_17(self):
+        self.assertEqual(tool.read_keys("kirk17-curve = " + "5a" * 105),
+                         {"kirk17-curve": b"Z" * 105})
+        with self.assertRaisesRegex(tool.ModuleError, "line 1"):
+            tool.read_keys("kirk17-curve = " + "5a" * 147)
+
     def test_error_gives_the_line_but_not_the_key(self):
         for line in ("kirk1 = c0ffeeXY", "kirk1 = c0ffee", "c0ffee", "other = c0ffee"):
             with self.subTest(line), self.assertRaisesRegex(tool.ModuleError, "line 2") as caught:

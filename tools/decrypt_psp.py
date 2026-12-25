@@ -13,10 +13,11 @@ from psp_crypto import CURVE_SIZE, aes_cbc, cmac, ecdsa_is_correct, xor
 
 MODULE_HEADER = 0x150
 TABLE_SIZE = 0x90
+GROUP_SIZE = 5 * 21
 KIRK_HEADER = 0x90
 KIRK_INFO = 0x60  # The CMAC values and signatures cover the bytes from here
 KIRK_MODE_1 = 1
-KEY_LINE = re.compile(r"(kirk1|kirk1-ecdsa|kirk18|kirk7-[0-9a-f]{2}"
+KEY_LINE = re.compile(r"(kirk1|kirk1-ecdsa|kirk17-curve|kirk18|kirk7-[0-9a-f]{2}"
                       r"|psar-names-[0-9]{3}|module-console-[12]"
                       r"|module-[0-9a-f]{8}-[0-9a-f]{2}) *= *([0-9a-f]+)")
 
@@ -28,6 +29,8 @@ class ModuleError(Exception):
 def key_size(name):
     if name == "kirk1-ecdsa":
         return CURVE_SIZE
+    if name == "kirk17-curve":
+        return GROUP_SIZE
     is_table = name.startswith("module-") and not name.startswith("module-console-")
     return TABLE_SIZE if is_table else 16
 

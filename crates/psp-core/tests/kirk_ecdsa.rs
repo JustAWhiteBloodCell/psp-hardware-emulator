@@ -190,3 +190,22 @@ fn an_incorrect_key_gives_the_line() {
     let result = Keys::parse(&format!("{MASTER}\n{good}\n{good}\n"));
     assert_eq!(result.err(), Some(KeysError::Line(3)));
 }
+
+#[test]
+fn an_incorrect_curve_for_command_17_gives_the_line() {
+    let line = |curve: [u128; 5]| {
+        let value = curve.map(|n| format!("{n:042x}")).concat();
+        format!("kirk17-curve = {value}")
+    };
+    let good = [PRIME, A, ORDER, BASE[0], BASE[1]];
+    assert!(Keys::parse(&format!("{MASTER}\n{}\n", line(good))).is_ok());
+    for index in 0..5 {
+        let mut curve = good;
+        curve[index] += 2;
+        let result = Keys::parse(&format!("{MASTER}\n{}\n", line(curve)));
+        assert_eq!(result.err(), Some(KeysError::Line(2)), "number {index}");
+    }
+    let good = line(good);
+    let result = Keys::parse(&format!("{MASTER}\n{good}\n{good}\n"));
+    assert_eq!(result.err(), Some(KeysError::Line(3)));
+}

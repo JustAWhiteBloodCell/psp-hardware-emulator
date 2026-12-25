@@ -1,4 +1,7 @@
-use crate::crypto::{aes::Block, ecdsa::PublicKey};
+use crate::crypto::{
+    aes::Block,
+    ecdsa::{Group, PublicKey},
+};
 use std::{collections::BTreeMap, fmt};
 
 const SLOTS: u8 = 0x80;
@@ -10,6 +13,7 @@ pub const CONSOLE: Block = *b"INVENTED CONSOLE";
 pub struct Keys {
     command_1: Block,
     signature: Option<PublicKey>,
+    curve: Option<Group>,
     slots: BTreeMap<u8, Block>,
     certificates: Certificates,
 }
@@ -34,6 +38,7 @@ impl Keys {
     pub fn parse(text: &str) -> Result<Self, KeysError> {
         let mut command_1 = None;
         let mut signature = None;
+        let mut curve = None;
         let mut slots = BTreeMap::new();
         let mut certificate = None;
         for (index, line) in text.lines().enumerate() {
@@ -58,6 +63,14 @@ impl Keys {
                 signature = key;
                 continue;
             }
+            if name == "kirk17-curve" {
+                let group = parse_bytes(value).and_then(|bytes| Group::parse(&bytes));
+                if group.is_none() || curve.is_some() {
+                    return Err(error);
+                }
+                curve = group;
+                continue;
+            }
             let Some(key) = parse_bytes(value) else {
                 return Err(error);
             };
@@ -75,6 +88,7 @@ impl Keys {
         Ok(Self {
             command_1,
             signature,
+            curve,
             slots,
             certificates: certificate.map_or(Certificates::NoKey, Certificates::Key),
         })
@@ -87,6 +101,11 @@ impl Keys {
     /// It examines the signatures of command 1.
     pub fn signature(&self) -> Option<&PublicKey> {
         self.signature.as_ref()
+    }
+
+    /// Command 17 gets the public point from the program, and not from the key file.
+    pub fn curve(&self) -> Option<&Group> {
+        self.curve.as_ref()
     }
 
     pub fn certificates(&self) -> &Certificates {
