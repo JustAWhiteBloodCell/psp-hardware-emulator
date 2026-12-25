@@ -45,7 +45,7 @@ This tool gets the encrypted blocks:
 python3 -I tools/updater_ipl.py firmware/updaters/NAME.PBP firmware/IPL_BLOCKS
 ```
 
-It looks for the first correct block in the module `IplUpdater`, and stops after the block with an entry point. It refuses an IPL with a block that is not correct. It has the same limits for its output as the tool for the [modules](psp-module.md#tool). We used it with the updaters of 1.50, 1.51 and 1.52. In the updaters of 2.00, 2.01 and 2.50, it finds no IPL.
+It looks for the first correct block in the module `IplUpdater`, and stops after the block with an entry point. It refuses an IPL with a block that is not correct. It has the same limits for its output as the tool for the [modules](psp-module.md#tool). We used it with the updaters of 1.50, 1.51 and 1.52. From 2.00, the IPL is not in this module. It is the file `ipl/psp_ipl.bin` that the tool for the [archive](psar.md#tool) writes.
 
 ### The IPL of 1.50 refuses the files of 1.00
 

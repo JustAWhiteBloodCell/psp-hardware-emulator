@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""List and extract the DATA.PSAR of updaters 1.00 and 1.50. See docs/formats/psar.md."""
+"""List and extract the DATA.PSAR of an updater. See docs/formats/psar.md."""
 import argparse
 import re
 import struct
@@ -15,7 +15,7 @@ FILE_HEADER = struct.Struct("<4s3I")
 ENTRY = struct.Struct("<I252s4I")
 MANGLED = slice(0x20, MODULE_HEADER)
 MANGLE_KEY = "kirk7-55"
-SAFE_NAME = re.compile(r"flash\d:(/[A-Za-z0-9_-][A-Za-z0-9_.-]*)+")
+SAFE_NAME = re.compile(r"(flash\d|ipl):(/[A-Za-z0-9_-][A-Za-z0-9_.-]*)+")
 
 
 class PsarError(Exception):
@@ -30,7 +30,7 @@ class Reader:
             FILE_HEADER.unpack_from(data) if len(data) >= FILE_HEADER.size else (None,) * 4)
         if magic != b"PSAR":
             raise PsarError("this is not a PSAR archive")
-        if self.version not in (1, 2):
+        if self.version not in (1, 2, 3):
             raise PsarError(f"version {self.version} is not supported")
         self.at, self.end = FILE_HEADER.size, FILE_HEADER.size + size
         if self.end > len(data):
@@ -40,7 +40,7 @@ class Reader:
     def next_block(self):
         header = self.data[self.at:self.at + MODULE_HEADER]
         try:
-            if self.version == 2:
+            if self.version >= 2:
                 clear = aes_cbc(need(self.keys, MANGLE_KEY), header[MANGLED])
                 header = header[:MANGLED.start] + clear
             size, = struct.unpack_from("<I", header, 0xB0)
@@ -54,10 +54,10 @@ class Reader:
 
 
 def read_archive(data, keys):
-    """Give the name and the contents of each file."""
+    """Give the name and the contents of each file. A folder has None."""
     reader = Reader(data, keys)
     blocks, = struct.unpack_from("<I", reader.next_block(), 8)
-    if reader.version == 2:
+    if reader.version >= 2:
         reader.next_block()
     count = 0
     while reader.at < reader.end:
@@ -73,6 +73,8 @@ def read_file(reader):
         raise PsarError(f"the entry before {reader.at:#x} has an incorrect size")
     _, name, _, packed_size, size, _ = ENTRY.unpack(entry)
     name = name.split(b"\0")[0].decode("ascii", "replace")
+    if size == 0 and packed_size == 0:
+        return name, None
     start = reader.at
     packed = reader.next_block()
     try:
@@ -86,7 +88,8 @@ def read_file(reader):
 
 def list_files(args):
     for name, content in read_archive(args.file.read_bytes(), open_firmware()):
-        print(f"{len(content):>10} {name}")
+        size = "folder" if content is None else len(content)
+        print(f"{size:>10} {name}")
 
 
 def extract(args):
@@ -98,6 +101,9 @@ def extract(args):
     args.folder.mkdir()
     for name, content in files:
         path = args.folder / name.replace(":", "")
+        if content is None:
+            path.mkdir(parents=True, exist_ok=True)
+            continue
         path.parent.mkdir(parents=True, exist_ok=True)
         with path.open("xb") as out:
             out.write(content)

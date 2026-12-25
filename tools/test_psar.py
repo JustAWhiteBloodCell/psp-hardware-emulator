@@ -2,6 +2,7 @@
 """Tests for psar.py. All keys and archives are invented."""
 import contextlib
 import io
+import itertools
 import os
 import struct
 import sys
@@ -36,16 +37,23 @@ def entry(name, content, version, last, size=None):
     return block(head, version) + packed
 
 
+def folder_entry(name, version, last, packed_size=0):
+    mark = 0xFF if last else 1
+    return block(struct.pack("<I252s4I", mark, name.encode(), 0, packed_size, 0, 0x01000010), version)
+
+
 def archive(version=2, files=FILES, count=None, extra=b""):
     count = len(files) + 1 if count is None else count
     info = struct.pack("<4I", 0, 0, count, 0).ljust(0x110, b"\0")
     if version == 1:
         info = struct.pack("<4I", 0, 106, count, 0).ljust(0x110, b"\0")
     body = block(info, version)
-    if version == 2:
+    if version >= 2:
         body += block(b"unknown data", version)
     for number, (name, content) in enumerate(files, 1):
-        body += entry(name, content, version, number == len(files))
+        last = number == len(files)
+        body += (folder_entry(name, version, last) if content is None
+                 else entry(name, content, version, last))
     return struct.pack("<4s3I", b"PSAR", version, len(body), 1) + body + extra
 
 
@@ -54,10 +62,19 @@ class ReadTest(unittest.TestCase):
         with self.assertRaisesRegex(tool.PsarError, reason):
             list(tool.read_archive(data, keys))
 
-    def test_reads_the_two_versions(self):
-        for version in (1, 2):
+    def test_reads_the_three_versions(self):
+        for version in (1, 2, 3):
             with self.subTest(version):
                 self.assertEqual(list(tool.read_archive(archive(version), KEYS)), FILES)
+
+    def test_a_folder_has_no_content(self):
+        files = [FILES[0], ("flash1:/dic", None)]
+        self.assertEqual(list(tool.read_archive(archive(3, files), KEYS)), files)
+
+    def test_refuses_a_folder_with_a_content_block(self):
+        data = archive(3, [FILES[0]], count=3) + folder_entry("flash1:/dic", 3, True, 16)
+        data = data[:8] + struct.pack("<I", len(data) - 16) + data[12:]
+        self.refuse(data, "block at")
 
     def test_ignores_data_after_the_archive(self):
         self.assertEqual(list(tool.read_archive(archive(extra=bytes(16)), KEYS)), FILES)
@@ -65,7 +82,7 @@ class ReadTest(unittest.TestCase):
     def test_refuses_a_different_file_or_version(self):
         self.refuse(b"PSAX" + bytes(100), "not a PSAR")
         self.refuse(b"PSAR", "not a PSAR")
-        self.refuse(archive()[:4] + b"\3" + archive()[5:], "version 3")
+        self.refuse(archive()[:4] + b"\4" + archive()[5:], "version 4")
 
     def test_refuses_a_truncated_archive(self):
         self.refuse(archive()[:-16], "truncated")
@@ -115,6 +132,15 @@ class CommandTest(unittest.TestCase):
         self.assertEqual((self.root / "out/flash0/kd/a.prx").read_bytes(), FILES[0][1])
         self.assertEqual((self.root / "out/flash0/vsh/etc/b.txt").read_bytes(), FILES[1][1])
 
+    def test_extract_writes_the_ipl_and_the_folders_of_version_3(self):
+        files = [("ipl:/psp_ipl.bin", b"blocks"), ("flash1:/dic", None), *FILES]
+        self.file.write_bytes(archive(3, files))
+        self.assertEqual(self.run_tool("list", self.file), 0)
+        self.assertRegex(self.text.getvalue(), r"folder flash1:/dic")
+        self.assertEqual(self.run_tool("extract", self.file, self.root / "out"), 0)
+        self.assertEqual((self.root / "out/ipl/psp_ipl.bin").read_bytes(), b"blocks")
+        self.assertTrue((self.root / "out/flash1/dic").is_dir())
+
     def test_extract_does_not_use_an_old_folder(self):
         (self.root / "out").mkdir()
         self.assertEqual(self.run_tool("extract", self.file, self.root / "out"), 1)
@@ -124,9 +150,11 @@ class CommandTest(unittest.TestCase):
         self.assertFalse((self.dir / "out").exists())
 
     def test_an_unsafe_name_writes_nothing(self):
-        for name in ("flash0:/../../x", "flash0://x", "/x", "x", "flash0:/", "flash0:/a\\..\\b"):
-            with self.subTest(name):
-                self.file.write_bytes(archive(files=[FILES[0], (name, b"data")]))
+        names = ("flash0:/../../x", "flash0://x", "/x", "x", "flash0:/", "flash0:/a\\..\\b",
+                 "ipl:/../x", "ms0:/x", "host0:/x", "00001")
+        for name, content in itertools.product(names, (b"data", None)):
+            with self.subTest(name, content=content):
+                self.file.write_bytes(archive(3, [FILES[0], (name, content)]))
                 self.assertEqual(self.run_tool("extract", self.file, self.root / "out"), 1)
                 self.assertFalse((self.root / "out").exists())
 
