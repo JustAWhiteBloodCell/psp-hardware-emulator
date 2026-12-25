@@ -40,6 +40,10 @@ class Run:
     def disc(self):
         return self.folder / "disc.iso"
 
+    @property
+    def stick(self):
+        return self.folder / "stick.img"
+
     def file(self, case, name):
         return self.folder / case / name
 
@@ -58,6 +62,8 @@ class Case:
     has_regions: bool = False
     # Gives the files that must be equal, in pairs.
     pairs: Callable = lambda run, folder: []
+    # The names of the files that must have the expected SHA-256.
+    files: tuple = ()
 
     def start(self, run):
         """Run the program. Give the result, or a text with the reason of an early stop."""
@@ -70,7 +76,9 @@ class Case:
             return f"the program stopped early, with {describe_stop(code, text)}"
         pictures = {frame: suite_files.sha256(path) for frame in self.pictures
                     if is_complete(path := picture(folder, frame))}
-        return suite_results.Result(steps, warnings, pictures)
+        files = {name: suite_files.sha256(path) for name in self.files
+                 if (path := folder / name).exists()}
+        return suite_results.Result(steps, warnings, pictures, files)
 
     def write_output(self, folder, text):
         (folder / OUTPUT).write_text(text)
@@ -100,10 +108,16 @@ MENU_FRAMES = 2040
 # second sleep. See docs/hardware/umd.md#sleep-of-the-drive
 SLEEP_PRESSES = (("power", 1750), ("power", 1830), ("left", 1930),
                  ("power", 1990), ("power", 2070), ("right", 2160))
+# The first title, and then System Settings, "Format Memory Stick" and two times "Yes".
+STICK_PRESSES = (("down", 1890), ("cross", 1920), ("circle", 1990),
+                 ("left", 2020), ("left", 2045), ("left", 2070), ("left", 2095),
+                 ("down", 2140), ("down", 2165), ("cross", 2190),
+                 ("down", 2240), ("down", 2265), ("down", 2290), ("cross", 2320),
+                 ("left", 2370), ("cross", 2400), ("left", 2450), ("cross", 2480))
 # This is not the end of a frame, because a state must be correct after each step.
 MIDDLE_STEP = 1880 * STEPS_PER_FRAME + 12_345
 END, MIDDLE = "end.state", "middle.state"
-CHANGES, SYSCON = "nand.changes", "syscon"
+CHANGES, SYSCON, STICK_CHANGES = "nand.changes", "syscon", "stick.changes"
 
 
 def describe_stop(code, text):
@@ -138,6 +152,15 @@ def sleep(run, folder):
     return ["--load-state", run.file("first-start", END)]
 
 
+def memory_stick(run, folder):
+    """The stick is outside until the end of the first start, and then one more time."""
+    options = ["--load-state", run.file("first-start", END), "--memory-stick", run.stick,
+               "--memory-stick-changes", folder / STICK_CHANGES]
+    for first, last in ((1, FIRST_FRAMES), (1801, 1860)):
+        options += ["--remove-memory-stick", first, last]
+    return options
+
+
 def saved_state(run, folder):
     return ["--load-state", run.file("menu", MIDDLE), *save_end(folder, MENU_FRAMES)]
 
@@ -164,6 +187,16 @@ CASES = (
         presses=MENU_PRESSES,
         options=menu,
         needs="first-start",
+    ),
+    Case(
+        name="memory-stick",
+        last_frame=2580,
+        pictures={1800: "menu, Game, with a stick", 1860: "menu, Game, without a stick",
+                  1980: "title on the stick", 2580: "format completed"},
+        presses=STICK_PRESSES,
+        options=memory_stick,
+        needs="first-start",
+        files=(STICK_CHANGES,),
     ),
     Case(
         name="sleep",

@@ -2,7 +2,7 @@
 updater 8c1510e901c0891cc761c546967540f7fd4a148144583e852fa9da218e505801
 bootrom 6435ea9904c3e4358b22bece61a833ae567c09ba5871ae3df1ced8bb63de697d
 driver Mesa 25.0.7-2+deb13u1 (LLVM 19.1.7), llvmpipe (LLVM 19.1.7, 256 bits)
-reason Command 0x1D of the VME loads its configuration, but it does no run
+reason The new case memory-stick, and no other change
 
 [first-start]
 steps 6444438000
@@ -27,6 +27,20 @@ warning audio: played no sound of output 0x0 (15 times)
 warning VME DMA: did not run the configuration of command 0x1d (5 times)
 picture 1860 d448b9f9e4c5864c01ca115a54f0bc742dad1685f9cb0bd9131ffcc1d0f35d5c menu, Settings
 picture 2040 a0fa7950a3ba56d15acb8fead3325719a7ef4a01c678b2702e1364095635bf30 System Settings
+
+[memory-stick]
+steps 9555546000
+warning graphics engine: did not draw the single vertex 0xf7000000 (2 times)
+warning UMD controller: did no work for command 0x10b (3 times)
+warning UMD controller: did no work for command 0x101 (3 times)
+warning UMD controller: did no work for command 0x102 (3 times)
+warning audio: played no sound of output 0x0 (27 times)
+warning VME DMA: did not run the configuration of command 0x1d (5 times)
+picture 1800 2cb69eed748da8c04b808503c210d14f7fbe6387390d4161a5e4eee696d2b788 menu, Game, with a stick
+picture 1860 f31e641aff92c8371f1c2c6e60a8003598ad35d76e72a6c11da40a5176c3554b menu, Game, without a stick
+picture 1980 79b1f786304cd2c3cbdf36b954c89fce83cf06b5623b18ab70603458609090ca title on the stick
+picture 2580 a931f33dcd1c7a67a213d22d31f0cef84f41708ac8556c0d0ad717a271113a0c format completed
+file stick.changes ad56a10c09689ea6393cabe054f9a3933332da4dd3ccf5c610d7d9617e6c2b02
 
 [sleep]
 steps 8222214000

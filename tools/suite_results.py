@@ -12,10 +12,11 @@ class ResultsError(Exception):
 
 @dataclass
 class Result:
-    """What a run did. `pictures` has the SHA-256 for each frame."""
+    """What a run did. `pictures` has the SHA-256 for each frame, and `files` for each name."""
     steps: int
     warnings: list = field(default_factory=list)
     pictures: dict = field(default_factory=dict)
+    files: dict = field(default_factory=dict)
 
 
 def read_text(text):
@@ -36,16 +37,17 @@ def differences(expected, result):
               if line not in result.warnings]
     if not found and expected.warnings != result.warnings:
         found.append("the warnings have a different sequence or number")
-    return found + [f"picture {frame}: {old} -> {new}"
-                    for frame, old, new in changed_pictures(expected, result)]
+    found += [f"picture {frame}: {old} -> {new}"
+              for frame, old, new in changes(expected.pictures, result.pictures)]
+    return found + [f"file {name}: {old} -> {new}"
+                    for name, old, new in changes(expected.files, result.files)]
 
 
-def changed_pictures(expected, result):
-    """Give the frame, the old and the new hash."""
-    frames = sorted(expected.pictures.keys() | result.pictures.keys())
-    pairs = [(frame, expected.pictures.get(frame, "nothing"), result.pictures.get(frame, "nothing"))
-             for frame in frames]
-    return [(frame, old, new) for frame, old, new in pairs if old != new]
+def changes(expected, hashes):
+    """Give the frame or the name, the old and the new hash."""
+    pairs = [(key, expected.get(key, "nothing"), hashes.get(key, "nothing"))
+             for key in sorted(expected.keys() | hashes.keys())]
+    return [(key, old, new) for key, old, new in pairs if old != new]
 
 
 def write(inputs, results, labels):
@@ -57,6 +59,7 @@ def write(inputs, results, labels):
         lines += [f"warning {line}" for line in result.warnings]
         lines += [f"picture {frame} {sha} {labels[case][frame]}"
                   for frame, sha in sorted(result.pictures.items())]
+        lines += [f"file {name} {sha}" for name, sha in sorted(result.files.items())]
     return "\n".join(lines) + "\n"
 
 
@@ -83,6 +86,8 @@ def read_line(result, kind, value):
         result.warnings.append(value)
     elif kind == "picture" and (match := re.match(r"(\d+) ([0-9a-f]{64}) ", value)):
         result.pictures[int(match[1])] = match[2]
+    elif kind == "file" and (match := re.fullmatch(r"(\S+) ([0-9a-f]{64})", value)):
+        result.files[match[1]] = match[2]
     else:
         return False
     return True

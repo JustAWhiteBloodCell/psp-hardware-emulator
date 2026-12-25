@@ -35,9 +35,11 @@ Path(folder).mkdir()
 for frame in range(int(interval), steps // {step} + 1, int(interval)):
     Path(folder, f"frame-{{frame:08}}.ppm").write_bytes(
         b"P6\\n480 272\\n255\\n" + f"{draws} {{frame}}".encode().ljust(480 * 272 * 3)[:{size}])
-for name in ("--nand-changes", "--syscon-state"):
+if "--memory-stick" in options:
+    Path(*value("--memory-stick")).open("rb").close()
+for name in ("--nand-changes", "--syscon-state", "--memory-stick-changes"):
     if name in options:
-        Path(*value(name)).write_text("kept")
+        Path(*value(name)).write_text({kept!r})
 for at, name in enumerate(options):
     if name == "--save-state":
         Path(options[at + 1]).write_text(f"{state} {{options[at + 2]}}")
@@ -67,7 +69,8 @@ class SuiteTest(unittest.TestCase):
         self.expected = self.dir / "150.txt"
         self.driver = "Mesa 1.0"
         self.program = {"stops": "no case", "text": "one", "draws": "picture", "delay": 0,
-                        "state": "state", "size": 480 * 272 * 3, "disappears": False}
+                        "state": "state", "size": 480 * 272 * 3, "disappears": False,
+                        "kept": "kept"}
         self.replace(os.environ, "PSP_FIRMWARE_DIR", str(self.firmware))
         for module, name, value in (
                 (tool, "REPO", self.dir), (tool, "EXPECTED", self.expected),
@@ -246,6 +249,19 @@ class CasesTest(SuiteTest):
         self.assertIn("FAIL saved-state", self.text)
         self.assertIn("the end state is different", self.text)
         self.assertEqual(self.kept_files(), {"output.txt", "end.state"})
+
+    def test_a_different_change_of_the_stick_is_a_failure_and_stays(self):
+        self.accept_results()
+        self.program["kept"] = "different"
+        self.assertEqual(self.run_suite("memory-stick"), 1)
+        self.assertRegex(self.text, "file stick.changes: [0-9a-f]{64} -> [0-9a-f]{64}")
+        self.assertEqual(self.kept_files(), {"output.txt", "stick.changes"})
+
+    def test_an_absent_change_of_the_stick_is_a_failure_also_for_an_update(self):
+        with mock.patch.object(suite_cases, "STICK_CHANGES", "absent"):
+            self.assertEqual(self.run_suite("--update", "a reason"), 1)
+        self.assertIn("the file stick.changes is absent", self.text)
+        self.assertFalse(self.expected.exists())
 
     def test_one_case_also_runs_the_cases_that_it_needs(self):
         self.accept_results()

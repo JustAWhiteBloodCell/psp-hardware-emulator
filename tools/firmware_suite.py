@@ -15,6 +15,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import invented_disc
+import invented_stick
 import region_leaves
 import suite_cases
 import suite_driver
@@ -55,6 +56,7 @@ def prepare(folder, files, environment):
     leaves = region_leaves.make_leaves(region_leaves.CODES)
     run.nand_with_regions.write_bytes(suite_files.make_nand_image(files, leaves))
     run.disc.write_bytes(invented_disc.make_image("Invented disc", "1.00"))
+    invented_stick.make_image(folder / "stick", run.stick, "Invented program")
     return run
 
 
@@ -90,9 +92,12 @@ class Suite:
             self.keep(folder, sorted(folder.glob("pictures/*"))[-1:])
             return self.fail(case, [result])
         self.results[case.name] = result
-        if absent := sorted(case.pictures.keys() - result.pictures.keys()):
+        absent = [f"picture {frame} is absent or cut off"
+                  for frame in sorted(case.pictures.keys() - result.pictures.keys())]
+        absent += [f"the file {name} is absent" for name in case.files if name not in result.files]
+        if absent:
             self.keep(folder, [])
-            return self.fail(case, [f"picture {frame} is absent or cut off" for frame in absent])
+            return self.fail(case, absent)
         different = [(name, paths) for name, *paths in case.pairs(run, folder)
                      if not filecmp.cmp(*paths, shallow=False)]
         for name, paths in different:
@@ -106,13 +111,15 @@ class Suite:
         if case.name in self.expected:
             expected = self.expected[case.name]
             found = suite_results.differences(expected, result)
-            frames = [frame for frame, _, _ in suite_results.changed_pictures(expected, result)]
+            frames = [key for key, *_ in suite_results.changes(expected.pictures, result.pictures)]
+            names = [key for key, *_ in suite_results.changes(expected.files, result.files)]
         else:
-            found, frames = ["there are no expected results"], list(case.pictures)
+            found = ["there are no expected results"]
+            frames, names = list(case.pictures), case.files
         if not found:
             return print(f"PASS {case.name}", flush=True)
         new = [suite_cases.picture(folder, frame) for frame in frames]
-        self.keep(folder, new)
+        self.keep(folder, [*new, *(folder / name for name in names)])
         found += self.changed_inputs() + [f"look at {path}" for path in new]
         if self.is_update:
             return show("NEW ", case, found)

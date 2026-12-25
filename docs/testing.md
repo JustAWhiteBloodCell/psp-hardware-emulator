@@ -86,18 +86,20 @@ The suite makes the NAND image from the updater each time, so it also tests our 
 |---|---|
 | `first-start` | Starts with no settings. It presses the buttons for the repair and for the first questions, until the menu shows |
 | `menu` | Continues from the end of `first-start`. It goes to Settings and opens System Settings |
+| `memory-stick` | Continues from the end of `first-start` with a stick that has an invented title and no program. The menu shows the insertion, a removal and the title. Then "Format Memory Stick" formats the stick |
 | `sleep` | Continues from the end of `first-start`. The console sleeps and wakes up two times. After each wake-up, the menu shows the same item as before and accepts a button |
 | `second-start` | Starts again with the kept NAND changes and syscon state. The menu shows with no message |
 | `saved-state` | Continues from a state in the middle of `menu`. The state at the end must be equal to that of `menu`, byte for byte |
 | `disc` | Starts with an invented region table and an [invented disc](formats/invented-disc.md). The menu shows the title |
 
-`first-start` and `disc` run first. The suite makes new states in each run, and it starts a maximum of three programs at the same time. All cases together need 5 to 7 minutes, and more if the computer is busy.
+`first-start` and `disc` run first. The suite makes new states in each run, and it starts a maximum of three programs at the same time. All cases together need 6 to 9 minutes, and more if the computer is busy.
 
 A case passes only if all these results are correct:
 
 - The program gets to the last step and does not stop.
 - The warnings are the same. An absent warning is also a difference.
 - The selected pictures have the same SHA-256.
+- For `memory-stick`, the file with the changes of the stick has the same SHA-256. Thus the case also examines what the firmware writes. Two equal runs gave the same file.
 
 A run needs approximately 0.4 GB in `firmware/suite/`. If the disk is full, the case or the complete suite fails, and the text gives the reason.
 
