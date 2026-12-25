@@ -36,6 +36,8 @@ pub struct Rules {
     lowest_depth: i32,
     highest_depth: i32,
     second_color_scale: i32,
+    unused: [i32; 2],
+    dither: [[i32; 4]; 4],
 }
 
 impl Rules {
@@ -80,6 +82,12 @@ impl Rules {
             lowest_depth: lowest_depth as i32,
             highest_depth: highest_depth as i32,
             second_color_scale: second_color_scale(state),
+            unused: [0; 2],
+            // Clear mode also uses it.
+            dither: state
+                .dither()
+                .unwrap_or_default()
+                .map(|row| row.map(i32::from)),
         }
     }
 }

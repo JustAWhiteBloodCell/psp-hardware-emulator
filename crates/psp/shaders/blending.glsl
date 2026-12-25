@@ -1,5 +1,5 @@
 // Mixes the new color with the old color.
-// See docs/hardware/graphics-engine.md#blending and #logic-operations
+// See docs/hardware/graphics-engine.md#blending, #dithering and #logic-operations
 
 // The first two factors are the color of the other side, and its inverse.
 ivec3 blend_factor(int number, ivec3 other, ivec3 fixed_color, int new_alpha, int old_alpha) {
@@ -61,5 +61,7 @@ ivec3 apply_logic(ivec3 new, ivec3 old) {
 
 // The result has 8 bits for each color.
 ivec3 mix_with_old_color(ivec4 new, ivec4 old) {
-    return apply_logic(clamp(blend(new, old), 0, 255), old.rgb) & 255;
+    ivec2 pixel = ivec2(gl_FragCoord.xy) & 3;
+    ivec3 mixed = blend(new, old) + dither[pixel.y][pixel.x];
+    return apply_logic(clamp(mixed, 0, 255), old.rgb) & 255;
 }

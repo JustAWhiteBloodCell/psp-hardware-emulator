@@ -615,6 +615,16 @@ The GE calculates with integers. `documented` [5]
 - The target alpha is 0 in format 5650.
 - Blending does not change alpha.
 
+### Dithering
+
+`documented` [5]
+
+Commands `0xE2` to `0xE5` have the rows 0 to 3 of a matrix, and bits 0 to 3 of each row are column 0. Each value is -8 to 7. The GE adds the value from row (Y AND 3) and column (X AND 3) to red, green and blue. Alpha does not change.
+
+- The GE does this after the blending and before the logic operation. Then it changes a result below 0 to 0, and a result of more than 255 to 255. It does not do this between the blending and the dithering.
+- Dithering operates with all pixel formats and in clear mode.
+- A pixel with alpha 0 also gets the value, although the blending does not change its color. `documented` [37]
+
 ### Logic operations
 
 `documented` [5]. N is the new color after the blending, and O is the old color. The GE calculates with 8 bits for each color, and alpha does not change.
@@ -841,3 +851,4 @@ That programs do not do this is a `guess`. Firmware 1.50 gives the same pictures
 34. PPSSPP, the change for the [level from the slope](https://github.com/hrydgard/ppsspp/commit/a75df22ddce56437108a2ed5192359cb6918b861) of 2026-10-01
 35. PPSSPP, the change for the [palette of each level](https://github.com/hrydgard/ppsspp/commit/347f3668ac95001eeb80d27f3a4b5a456088caa6) of 2026-10-01
 36. PPSSPP, the change for the [Q of a level](https://github.com/hrydgard/ppsspp/commit/8d8fc726a5f6799120fcc2afc22db23ea826870b) of 2026-10-01
+37. PPSSPP, the change for [dithering with alpha 0](https://github.com/hrydgard/ppsspp/commit/8b3f3b20def9ac4de246a469f2881f1280df46ab) of 2026-10-01

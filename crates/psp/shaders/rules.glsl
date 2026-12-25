@@ -24,4 +24,6 @@ layout(set = 3, binding = 1) uniform Rules {
     int highest_depth;
     // The second color is multiplied with this number. 0 is no second color.
     int second_color_scale;
+    // The first index is Y. Without dithering, each value is 0.
+    ivec4 dither[4];
 };

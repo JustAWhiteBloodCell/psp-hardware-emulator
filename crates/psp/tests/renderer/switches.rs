@@ -131,9 +131,7 @@ fn a_state_that_we_do_not_know_is_a_fault() {
         "switches::a_state_that_we_do_not_know_is_a_fault",
         |device| {
             for (what, commands) in [
-                ("dithering", vec![0x2000_0001]),
                 ("smooth edges", vec![0x2500_0001]),
-                ("dithering", vec![0x2000_0001, 0xD300_0101]),
                 (
                     "a drawing area that is wider than the stride",
                     vec![scissor_end(SIDE, 0)],

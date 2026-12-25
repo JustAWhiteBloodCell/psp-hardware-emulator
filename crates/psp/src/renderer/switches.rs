@@ -24,10 +24,7 @@ pub fn unsupported(what: &'static str, value: u32) -> Fault {
 /// Clear mode ignores most of the switches. See docs/hardware/graphics-engine.md#clear-mode.
 pub fn examine(state: &State) -> Result<(), Fault> {
     let is_drawing = state.clear().is_none();
-    let unknown = [
-        (state.dither().is_some(), "dithering"),
-        (is_drawing && state.has_smooth_edges(), "smooth edges"),
-    ];
+    let unknown = [(is_drawing && state.has_smooth_edges(), "smooth edges")];
     first_fault(&unknown)
 }
 
@@ -108,6 +105,7 @@ pub fn adds_to_old_color(state: &State) -> bool {
         && state.clear().is_none()
         && state.blend().is_some_and(is_addition)
         && state.logic_operation().is_none()
+        && state.dither().is_none()
         && !has_stencil_test(state)
         && !keeps_single_bits(state)
 }
