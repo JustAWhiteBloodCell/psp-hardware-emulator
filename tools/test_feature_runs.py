@@ -65,6 +65,23 @@ class InputTest(unittest.TestCase):
             tool.sectors_of(image, b"absent", 2048)
 
 
+class ButtonPlanTest(unittest.TestCase):
+    NAMES = {"up", "right", "down", "left", "triangle", "circle", "cross", "square", "select",
+             "start", "l", "r"}
+
+    def test_each_button_is_alone_and_the_stick_goes_in_each_direction(self):
+        last, plan = tool.press_all(1000)
+        presses = [plan[at + 1:at + 4] for at, part in enumerate(plan) if part == "--press"]
+        moves = [plan[at + 1:at + 5] for at, part in enumerate(plan) if part == "--move-stick"]
+        self.assertEqual({name for name, *_ in presses}, self.NAMES)
+        self.assertEqual({(x, y) for x, y, *_ in moves}, {(0, 128), (255, 128), (128, 0), (128, 255)})
+        frames = sorted(tuple(part[-2:]) for part in presses + moves)
+        self.assertGreater(frames[0][0], 1000)
+        self.assertGreater(last, frames[-1][1])
+        for (_, end), (start, _) in zip(frames, frames[1:]):
+            self.assertGreater(start - end, 2)
+
+
 class RunTest(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()

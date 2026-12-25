@@ -21,6 +21,18 @@ FRAMES_AFTER_PRESSES = 1000
 PRESS_FRAMES = 4
 NEEDS_DISC = {"files-disc"}
 FRAMES_BEFORE_DISC = 150
+# The program of this feature waits for all buttons.
+NEEDS_BUTTONS = {"buttons"}
+BUTTONS = ("up", "right", "down", "left", "triangle", "circle", "cross", "square", "select",
+           "start", "l", "r")
+STICK_PLACES = ((0, 128), (255, 128), (128, 0), (128, 255))
+PRESS_INTERVAL = 20
+# The second round finds a program that started late.
+ROUNDS = 2
+FRAMES_BEFORE_BUTTONS = 300
+FRAMES_AFTER_BUTTONS = 100
+# On 1.50, the program of a disc starts before this frame.
+DISC_START = 900
 PICTURE_INTERVAL = 60
 PRESS = re.compile(r"([a-z-]+) ([1-9][0-9]*)")
 RANGE = re.compile(r"(\d+)(?:-(\d+))?")
@@ -144,14 +156,31 @@ def copy_console(console, folder):
 def options(setup, guest, way):
     """Give the last frame and the options that are different for each way."""
     if way == "disc":
-        return DISC_FRAMES, ["--disc", disc_of(guest)]
+        frames, plan = DISC_FRAMES, []
+        if guest.name in NEEDS_BUTTONS:
+            frames, plan = press_all(DISC_START + FRAMES_BEFORE_BUTTONS)
+        return frames, ["--disc", disc_of(guest), *plan]
     presses = [part for button, frame in setup.presses
                for part in ("--press", button, frame, frame + PRESS_FRAMES)]
     last = max((frame for _, frame in setup.presses), default=0)
     if guest.name in NEEDS_DISC:
         # A disc that is inside at the start can start by itself.
         presses += ["--disc", disc_of(guest), "--remove-disc", 1, last + FRAMES_BEFORE_DISC]
+    if guest.name in NEEDS_BUTTONS:
+        frames, plan = press_all(last + FRAMES_BEFORE_BUTTONS)
+        return frames, presses + plan
     return last + FRAMES_AFTER_PRESSES, presses
+
+
+def press_all(first):
+    """Press each button alone, and move the stick in each direction. Give the last frame too."""
+    steps = [("--press", button) for button in BUTTONS]
+    steps += [("--move-stick", *place) for place in STICK_PLACES]
+    plan, frame = [], first
+    for step in steps * ROUNDS:
+        frame += PRESS_INTERVAL
+        plan += [*step, frame, frame + PRESS_INTERVAL // 2]
+    return frame + FRAMES_AFTER_BUTTONS, plan
 
 
 def start(setup, folder, way_options):

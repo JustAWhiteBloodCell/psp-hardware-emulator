@@ -2,7 +2,7 @@
 
 The feature suite tells a person which features operate on a firmware image. The person can be the developer of a custom firmware (CFW) who wants to know if games will load.
 
-**A part of this page is a design.** The [command](#command) and the programs `module`, `threads`, `clock`, `exit`, `save-data`, `sound`, `memory`, `files-stick`, `files-disc`, `graphics` and `display` exist now. The other programs do not. The label `guess` shows which parts need a trial first.
+**A part of this page is a design.** The [command](#command) and the programs `module`, `threads`, `clock`, `exit`, `save-data`, `sound`, `memory`, `files-stick`, `files-disc`, `graphics`, `display` and `buttons` exist now. The other programs do not. The label `guess` shows which parts need a trial first.
 
 The suite has small programs of our own. Each program examines one feature and writes its result. The same programs run in the emulator and on a console.
 
@@ -198,7 +198,7 @@ The sequence is the sequence of the work. The first group has what the first gam
 | `files-disc` | Read by path and by sector number, seek, folders, also asynchronous | `guest/suite/files-disc` | See [Files on the disc](#files-on-the-disc) |
 | `graphics` | Areas of the [page](hardware/graphics-engine.md): lists, shapes, transformation, textures, blending, pixel tests and copies | `guest/suite/graphics` | It reads the pixels from the graphics memory. See [Graphics](#graphics) |
 | `display` | Vertical blank, pixel formats, change of the buffer, and the frame time | `guest/suite/display` | See [Display](#display) |
-| `buttons` | Each button and the analog stick | To write | `colors` shows the buttons. The suite presses all buttons again and again, and the program waits for each one. `--move-stick` moves the analog stick |
+| `buttons` | Each button and the analog stick | `guest/suite/buttons` | See [Buttons](#buttons) |
 | `sound` | Output 0 with its channels and volumes, and output 1 with other sample rates | `guest/suite/sound` | See [Sound](#sound). `tones` plays, but examines nothing. Emulator: write the words of the output to a file |
 | `save-data` | Save and load with the functions of the firmware, two saves, damaged data and the necessary space | `guest/suite/save-data` | See [Save data](#save-data) |
 | `video` | A video with sound from the disc | To write, later | It needs a video of our own, and thus an encoder. An installation needs the permission of the owner |
@@ -454,6 +454,17 @@ The program has 25 checks. Its times come from the [timing of the LCD](hardware/
 - On 1.50, all 25 checks passed from the disc and from the stick. `inferred` from the runs in the emulator
 
 It reads the state of the driver. It does not know which picture the screen shows, so it does not examine the colors of the four formats. It also does not examine the change of the format without a wait.
+
+### Buttons
+
+The program has 23 checks. It waits for 12 buttons and for four directions of the stick, in any sequence. Each button must be alone, so a wrong bit cannot pass. The suite presses all buttons two times. On a console, a person has one minute.
+
+- The stick must be in the outer quarter. The position of the center is only a `measure`, because it is different for each console.
+- Without the analog mode, the driver gives the center `0x80`. `inferred`, see [Syscon](hardware/syscon.md)
+- On 1.50, all 23 checks passed from the disc and from the stick. `inferred` from the runs in the emulator
+- It does not examine HOME, the buttons for the volume, the display and the sound, HOLD, and the time between two samples.
+
+If a button never comes, the program waits for the full minute. The run ends before that, and the result is `NO RESULT`.
 
 ## Expected results
 
