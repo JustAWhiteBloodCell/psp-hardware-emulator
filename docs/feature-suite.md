@@ -2,7 +2,7 @@
 
 The feature suite tells a person which features operate on a firmware image. The person can be the developer of a custom firmware (CFW) who wants to know if games will load.
 
-**A part of this page is a design.** The [command](#command) and the programs `module`, `threads`, `files-stick`, `files-disc` and `graphics` exist now. The other programs do not. The label `guess` shows which parts need a trial first.
+**A part of this page is a design.** The [command](#command) and the programs `module`, `threads`, `memory`, `files-stick`, `files-disc` and `graphics` exist now. The other programs do not. The label `guess` shows which parts need a trial first.
 
 The suite has small programs of our own. Each program examines one feature and writes its result. The same programs run in the emulator and on a console.
 
@@ -193,7 +193,7 @@ The sequence is the sequence of the work. The first group has what the first gam
 |---|---|---|---|
 | `module` | Load, relocation, start with arguments, stop and unload of a second module | `guest/suite/module` | See [Modules](#modules) |
 | `threads` | Priorities, sleep and wake-up, semaphores, event flags, message pipes, callbacks and alarms | `guest/suite/threads` | See [Threads](#threads). Lightweight mutexes are not in 1.50, so they need a firmware check first |
-| `memory` | Size and start of the user partition, blocks from the two ends, alignment, fixed and variable pools | To write | |
+| `memory` | Size and start of the user partition, blocks from the two ends, alignment, fixed and variable pools | `guest/suite/memory` | See [Memory](#memory) |
 | `files-stick` | Create, read, write, seek, rename, delete and folders, also asynchronous | `guest/suite/files-stick` | See [Files on the stick](#files-on-the-stick) |
 | `files-disc` | Read by path and by sector number, seek, folders, also asynchronous | `guest/suite/files-disc` | See [Files on the disc](#files-on-the-disc) |
 | `graphics` | Areas of the [page](hardware/graphics-engine.md): lists, shapes, transformation, textures, blending, pixel tests and copies | `guest/suite/graphics` | It reads the pixels from the graphics memory. See [Graphics](#graphics) |
@@ -252,7 +252,29 @@ The program has 20 checks. The expected values are `documented` in the headers o
 
 On 1.50, all 20 checks passed from the disc and from the stick. With the deliberate error, the first check failed and the last line was `FAIL`. `inferred` from three runs in the emulator. We did not run the program on a console or with a different firmware.
 
-It does not examine the virtual timers, the mailboxes, a change of the priority of a different thread, and the memory pools.
+It does not examine the virtual timers, the mailboxes and a change of the priority of a different thread. The program for the [memory](#memory) examines the pools.
+
+### Memory
+
+The program has 42 checks. The meaning of the functions and the errors are `documented` in PSPSDK: [pspsysmem.h](https://github.com/pspdev/pspsdk/blob/c3da4314d783ac26323e5cdaf8163ac369c2089d/src/user/pspsysmem.h) and [pspthreadman.h](https://github.com/pspdev/pspsdk/blob/c3da4314d783ac26323e5cdaf8163ac369c2089d/src/user/pspthreadman.h). These facts have a different source:
+
+- **Limits.** Each block must be between `0x08800000` and `0x0A000000`. The first 8 MiB of the [main memory](hardware/memory.md) are for the kernel, and the PSP-1000 has 32 MiB. `inferred` from the registers for the [protection](hardware/memory-protection.md) of the first 8 MiB
+- **Unit.** The size and the address of a block are multiples of `0x100`. `documented` in the function `_allocSysMemory` of [uOFW](https://github.com/uofw/uofw/blob/f7b0623168842f02cddbdbf9437ac0c2380c51c8/src/kd/sysmem/memory.c)
+
+The program fills the largest free block and reads it again. Each word contains its own address, so two addresses for one place give an error.
+
+On 1.50, all 42 checks passed from the disc and from the stick. With the deliberate error, the first check failed and the last line was `FAIL`. `inferred` from three runs in the emulator. We did not run the program on a console or with a different firmware. These are the values that the program only measures:
+
+| Value | Result on 1.50 |
+|---|---|
+| Free memory at the start of the program | `017f6100` bytes. The largest block has `017b6100` |
+| First free address from the start, for this program | `08805f00` |
+| Error for a block that is too large, or whose address is in use | `800200d9` |
+| Type 3, which puts a block at a multiple of a number | Error `800200d8`. 1.50 does not have this type |
+| Error of an empty pool | `80020190`, for the two types of pool |
+| Free size of a new variable pool of `1000` bytes | `0fe0` |
+
+It does not examine the partitions of the kernel, the volatile memory and a change of the size of a block.
 
 ### Files on the stick
 
