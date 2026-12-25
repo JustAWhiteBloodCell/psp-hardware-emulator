@@ -107,13 +107,11 @@ Two instructions of the Media Engine use the registers of a video unit. The main
 
 A different source reads the fields differently: bits 16 to 20 select a bank, and are not a CPU register. `documented` [4] The program of 1.50 puts 1 or 0 into register 2 immediately before `mtvme` with register 2. Thus we use the first source, but the two do not agree. A test on a console must give the answer.
 
-The program of 1.50 uses 244 numbers, from 0 to `0x585`. `inferred` No source gives their functions.
+The program of 1.50 uses 244 numbers, from 0 to `0x585`. `inferred` No source gives their functions. The page [Video decoder](video-decoder.md) has what we know from the program.
 
 - Number 0 is a reset. The program writes 1, waits, and writes 0. Between the two writes, it switches bit 7 of `0x1C100050` on and off, and sets and clears bit 1 of `0x1C100054`. `inferred`
 - Command 9 uses only number 0. Command 2 uses all 244 numbers. No other command uses the unit through direct calls. We did not follow calls through a register. `inferred`
 - The unit probably decodes video. `documented` [5], but that source also only thinks so.
-- Bit 0 of number `0x200` is 1 if the unit can accept the next address of its data. The program reads it 4,096 times at most. If the bit stays 0, the program records error 13, and command 2 gives -8. `inferred` from the program and from a run of a temporary copy
-- After that, the program writes four values to `0x200` to `0x203`. The last one is 0. The others are probably the address and the size of the data, which is a `guess`.
 
 ### Unit for variable lengths
 
@@ -266,7 +264,7 @@ The state -4 needs only the first answer. The answer for the DMA is necessary fo
 - **Does the Media Engine see the graphics memory or other devices?** Read `0x04008000` on a console from the Media Engine.
 - **When does the unit for variable lengths give an error?** Use an invented table on a console that has a symbol with the length 0. Read the error bit and the position.
 - **What is the speed of the two CPUs?** Read the Count register of each CPU at the same time.
-- **What do the video registers do?** Read them on a console before and after command 2, with a known video.
+- **What do the video registers do?** See the questions of [Video decoder](video-decoder.md#open-questions).
 - **Do bits 16 to 20 of `mtvme` select a CPU register or a bank?** Write two different values from two CPU registers to one number on a console, and read them.
 
 ## Sources
