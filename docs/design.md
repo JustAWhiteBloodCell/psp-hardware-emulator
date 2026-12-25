@@ -45,6 +45,17 @@ A device needs its cycles only when a program looks at it, or when time changes 
 - **Check.** A debug build gives each cycle to the devices immediately, and compares the lines with the kept ones after each step. If they are different, it stops with the name of the device. Thus the tests find a device that forgets its event. `Bus::check_events` sets this on or off.
 - **Test.** `crates/psp-core/tests/events.rs` compares the two methods in each cycle, for each device that has events.
 
+### Wait of the CPU for a device
+
+**This is a plan for later. The code does not exist.** Some hardware holds the CPU during an access until the data is ready. We have evidence for only one access: the [spare read of the NAND](hardware/nand.md#time-in-the-drivers). It is absent, which makes the start of 1.50 approximately 40 ms too short. It corrects no known error.
+
+- **Interface.** `Device` gets a function that returns the cycles that the CPU must wait. The default is 0. The bus asks only the device of the access, and only after an access.
+- **Machine.** While the main CPU waits, a step runs no instruction of it. Its Count register, the Media Engine and all devices continue. One step stays one cycle. The CPU takes an interrupt only after the wait, which is a `guess`.
+- **Idle steps.** The wait is one more limit for a jump.
+- **Media Engine.** If the Media Engine gets a wait, it is a fault until there is evidence for such an access.
+- **Saved states.** The remaining cycles are a new field, so their section gets a new version.
+- **Speed.** An access is rare: one in 188 steps in the first 330 frames of 1.50. A test in each step is the important cost. Measure the speed first, with and without the change.
+
 ## Idle steps
 
 `halt` stops a CPU until an interrupt. While both CPUs are halted, a step only counts. `Machine::skip_idle` in `crates/psp-core/src/machine/idle.rs` does many of these steps at one time. In the opening of 1.50, 83 % of the steps are idle.
