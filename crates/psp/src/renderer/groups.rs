@@ -31,7 +31,8 @@ pub fn groups(shapes: &[Corners]) -> Vec<Range<usize>> {
 
 /// The pixels that the triangles can change. Returns nothing if there are none.
 pub fn covered_area(triangles: &[Corners], area: Area) -> Option<Area> {
-    let positions = triangles.as_flattened().iter();
+    let triangles = triangles.iter().filter(|triangle| has_area(triangle));
+    let positions = triangles.flatten();
     let range = |axis: usize, start: u32, end: u32| {
         let values = positions.clone().map(|position| position[axis]);
         // The conversion changes a negative number into 0.
@@ -46,6 +47,14 @@ pub fn covered_area(triangles: &[Corners], area: Area) -> Option<Area> {
     Some(Area {
         start: (left, top),
         end: (right, bottom),
+    })
+}
+
+/// The box around the triangle has an area. If the triangle in it has none, the copy is only larger.
+fn has_area(triangle: &Corners) -> bool {
+    (0..2).all(|axis| {
+        let values = triangle.map(|corner| corner[axis]);
+        smallest(values) < largest(values)
     })
 }
 

@@ -5,6 +5,7 @@ use super::{
     geometry::RESULTS,
     groups::{self, Corners},
     passes::{Job, Shapes},
+    read_back::needs_positions,
 };
 use psp_core::graphics_engine::state::Area;
 use std::{iter, ops::Range};
@@ -18,13 +19,19 @@ pub struct Piece<'a> {
     pub copy: Option<Area>,
 }
 
-/// The buffer has the flat triangles first and then the models.
-pub fn pieces(jobs: &[Job]) -> Vec<Piece<'_>> {
-    let flat = jobs.iter().filter_map(|job| match &job.shapes {
-        Shapes::Flat(triangles) => Some(triangles.len()),
-        Shapes::Model(_) => None,
+/// The number of flat triangles. In the buffer, they are before those of the models.
+pub fn flat_count(jobs: &[Job]) -> usize {
+    let flat = jobs.iter().map(|job| match &job.shapes {
+        Shapes::Flat(triangles) => triangles.len(),
+        Shapes::Model(_) => 0,
     });
-    let (mut next_flat, mut next_model) = (0, flat.sum());
+    flat.sum()
+}
+
+/// `positions` has the triangles from `read_back.rs`, if the renderer reads them.
+pub fn pieces<'a>(jobs: &'a [Job], positions: Option<&[Corners]>) -> Vec<Piece<'a>> {
+    let (mut next_flat, mut next_model) = (0, flat_count(jobs));
+    let mut positions = positions;
     let mut pieces = Vec::new();
     for job in jobs {
         let (start, groups) = match &job.shapes {
@@ -32,7 +39,15 @@ pub fn pieces(jobs: &[Job]) -> Vec<Piece<'_>> {
                 let triangles: Vec<Corners> = triangles.iter().map(groups::corners).collect();
                 (&mut next_flat, known_groups(job, &triangles))
             }
-            Shapes::Model(_) => (&mut next_model, model_groups(job)),
+            Shapes::Model(_) => {
+                let known = positions.as_mut().filter(|_| needs_positions(job));
+                let known = known.and_then(|rest| rest.split_off(..job.shapes.count()));
+                let groups = match known {
+                    Some(triangles) => known_groups(job, triangles),
+                    None => unknown_groups(job),
+                };
+                (&mut next_model, groups)
+            }
         };
         pieces.extend(groups.into_iter().map(|(group, area)| Piece {
             job,
@@ -62,7 +77,7 @@ fn known_groups(job: &Job, triangles: &[Corners]) -> Vec<(Range<usize>, Area)> {
 
 /// The CPU does not know the positions, so each triangle of the model is a group with the full
 /// area. See docs/design.md#old-colors
-fn model_groups(job: &Job) -> Vec<(Range<usize>, Area)> {
+fn unknown_groups(job: &Job) -> Vec<(Range<usize>, Area)> {
     let size = if job.reads_old_colors {
         RESULTS as usize
     } else {

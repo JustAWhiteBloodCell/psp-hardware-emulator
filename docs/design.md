@@ -137,7 +137,7 @@ The results have the same buffer as the triangles of through mode, so the draws 
 
 ### Waiting draws
 
-A render pass and a small upload have a high cost, so the renderer collects the draws. It reads the vertices, the texture and the state of a draw immediately. `passes.rs` then draws all waiting draws with one vertex buffer and one command buffer.
+A render pass and a small upload have a high cost, so the renderer collects the draws. It reads the vertices, the texture and the state of a draw immediately. `passes.rs` then draws all waiting draws with one vertex buffer. It uses one command buffer, or two if it must [read positions](#positions-from-the-gpu).
 
 The waiting draws go to the GPU in these conditions:
 
@@ -160,11 +160,39 @@ Blending, the logic operations, the stencil test and a write mask for single bit
 - Shapes that cover the same pixels must see each other. `groups.rs` divides a draw into groups of triangles that do not overlap, and the renderer makes a new copy before each group.
 - `tiles.rs` divides the screen into tiles of 32 x 32 pixels. Thus `groups.rs` compares a triangle only with those near it. For a net of 4,958 triangles, this needs 0.4 ms. A comparison of all pairs needs 16 ms.
 - Two triangles with only an edge in common can be in the same group, because the GPU draws a pixel on the edge one time.
-- With the transformation, the CPU does not know the positions. Thus each triangle is a group, and the renderer copies the full drawing area for it. This is correct, but slow: an invented surface with 4,864 triangles needs 790 ms with the software driver.
-- One type of blending needs no copy: the GE adds the new color to the old color, and the factor of the old color is 255. With this factor, the [formula](hardware/graphics-engine.md#blending) gives exactly the old color. Thus the shader calculates only the new part, and the GPU adds it. The same surface then needs 5 ms.
+- With the transformation, only the GPU knows the positions. Thus the CPU [reads them back](#positions-from-the-gpu) for the groups.
+- One type of blending needs no copy: the GE adds the new color to the old color, and the factor of the old color is 255. With this factor, the [formula](hardware/graphics-engine.md#blending) gives exactly the old color. Thus the shader calculates only the new part, and the GPU adds it. An invented surface with 4,864 triangles then needs 5 ms.
 - The buffer must have 32 bits for each pixel, because the GE drops the low bits of a shorter color after each shape. Logic operations, the stencil test and a write mask for single bits also need the copy. Dithering also needs it, because its value can be negative.
 - A draw that does not need the present pixels makes no copy and has one group.
 - The renderer copies only the pixels that the group can change. `GpuRenderer::copied_pixels` counts them, so a test can find a copy that is not necessary.
+
+#### Positions from the GPU
+
+`read_back.rs` waits for the GPU, and reads the triangles of all waiting draws that have a transformation and need the old colors. Thus there is a maximum of one wait for each group of [waiting draws](#waiting-draws).
+
+- If less than 8 shapes need a copy, the CPU does not wait. Then each shape is a group, and the renderer copies the full drawing area for it. The constant `FEWEST_TO_READ` has this limit.
+- With the software driver, the wait is faster for 4 shapes or more. We did not measure a real GPU, and a wait can be more expensive there.
+- The limit has no effect on the pixels. The tests compare the two methods for all shapes and all types of draws that need a copy.
+
+These are the times for one draw of 480 x 272 pixels with alpha blending in RGBA8888. The triangles are invented. Other programs used the computer, so an error of 50 % is possible.
+
+| Scene | Triangles | Passes before | Before | Passes now | Now |
+|---|---|---|---|---|---|
+| Net without overlap | 986 | 986 | 199 ms | 1 | 5 ms |
+| Net without overlap | 4,940 | 4,940 | 547 ms | 1 | 44 ms |
+| 8 nets, one on the other | 960 | 960 | 103 ms | 8 | 23 ms |
+| 8 nets, one on the other | 4,992 | 4,992 | 637 ms | 8 | 40 ms |
+| Small, random places | 1,000 | 1,000 | 419 ms | 32 | 16 ms |
+| Small, random places | 5,000 | 5,000 | 943 ms | 161 | 76 ms |
+
+The passes have the largest cost, not the copied pixels. Before, a drawing area of 16 x 16 pixels needed almost the same time as the full screen.
+
+There are two other solutions. Both are large changes, so the owner decides about them:
+
+- **Layers on the GPU.** In each pass, the shader draws the next triangle of each pixel. A second depth buffer keeps its number. The CPU does not wait. But the renderer must know the number of layers, and the shader must do the depth test.
+- **A rasterizer in a compute shader.** It does all triangles of a pixel in sequence and needs no copies. It can also have the exact numbers of the GE. But there are then two renderers that must give the same pixels.
+
+The blending of the host GPU is not a solution for alpha blending, because it rounds in a different way.
 
 ### Stencil test
 

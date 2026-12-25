@@ -4,7 +4,8 @@
 use super::{
     Error,
     geometry::{Geometry, Model, RESULTS},
-    pieces::{Piece, pieces},
+    pieces::{Piece, flat_count, pieces},
+    read_back::{self, FEWEST_TO_READ},
     rules::Rules,
     sampling::Sampling,
     shapes::{self, Triangle, VERTEX_SIZE},
@@ -47,6 +48,9 @@ pub struct Passes {
     /// The shader always needs its images. This one is for a draw that does not use them.
     blank: Image,
     count: u64,
+    /// See `read_back::FEWEST_TO_READ`.
+    pub fewest_to_read: usize,
+    waits: u64,
 }
 
 impl Shapes {
@@ -72,11 +76,17 @@ impl Passes {
             sampler: device.create_sampler(SamplerCreateInfo::new())?,
             blank,
             count: 0,
+            fewest_to_read: FEWEST_TO_READ,
+            waits: 0,
         })
     }
 
     pub fn count(&self) -> u64 {
         self.count
+    }
+
+    pub fn waits(&self) -> u64 {
+        self.waits
     }
 
     /// Draws all jobs in their sequence.
@@ -86,30 +96,34 @@ impl Passes {
         jobs: &[Job],
         targets: &mut Targets,
     ) -> Result<(), Error> {
-        let pieces = pieces(jobs);
-        if pieces.is_empty() {
+        if jobs.is_empty() {
             return Ok(());
         }
-        let command = device.acquire_command_buffer()?;
-        let result = self.record_all(device, &command, jobs, &pieces, targets);
-        if let Err(error) = result {
-            command.cancel();
-            return Err(error);
+        if read_back::unknown_shapes(jobs) < self.fewest_to_read {
+            return submit(device, |command| {
+                let vertices = self.vertices(device, command, jobs)?;
+                self.record_all(device, command, &pieces(jobs, None), &vertices, targets)
+            });
         }
-        Ok(command.submit()?)
+        let vertices = submit(device, |command| self.vertices(device, command, jobs))?;
+        let positions = read_back::read(device, jobs, &vertices, flat_count(jobs))?;
+        self.waits += 1;
+        let pieces = pieces(jobs, Some(&positions));
+        submit(device, |command| {
+            self.record_all(device, command, &pieces, &vertices, targets)
+        })
     }
 
     fn record_all(
         &mut self,
         device: &Device,
         command: &CommandBuffer,
-        jobs: &[Job],
         pieces: &[Piece<'_>],
+        vertices: &Buffer,
         targets: &mut Targets,
     ) -> Result<(), Error> {
-        let vertices = self.vertices(device, command, jobs)?;
         for pieces in pieces.chunk_by(share_a_pass) {
-            self.record(device, command, pieces, &vertices, targets)?;
+            self.record(device, command, pieces, vertices, targets)?;
         }
         Ok(())
     }
@@ -185,6 +199,24 @@ impl Passes {
             pass.bind_fragment_samplers(0, &images);
             command.push_fragment_uniform_data(1, rules);
             pass.draw_primitives(piece.triangles.len() * 3, 1, piece.triangles.start * 3, 0);
+        }
+    }
+}
+
+/// Records the commands and gives them to the GPU. After an error, the GPU does none of them.
+fn submit<T>(
+    device: &Device,
+    record: impl FnOnce(&CommandBuffer) -> Result<T, Error>,
+) -> Result<T, Error> {
+    let command = device.acquire_command_buffer()?;
+    match record(&command) {
+        Ok(result) => {
+            command.submit()?;
+            Ok(result)
+        }
+        Err(error) => {
+            command.cancel();
+            Err(error)
         }
     }
 }

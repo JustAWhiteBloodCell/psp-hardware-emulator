@@ -8,6 +8,7 @@ mod lines;
 mod passes;
 mod pieces;
 mod pipeline;
+mod read_back;
 mod rules;
 mod sampling;
 mod shapes;
@@ -79,6 +80,17 @@ impl GpuRenderer {
     /// All render passes on the GPU. Each one has a cost, so a test can find too many of them.
     pub fn render_passes(&self) -> u64 {
         self.passes.count()
+    }
+
+    /// How many times the CPU waited for the positions of triangles.
+    pub fn waits(&self) -> u64 {
+        self.passes.waits()
+    }
+
+    /// The CPU waits for the positions if this number of shapes needs copies of the old colors. The
+    /// number has no effect on the pixels.
+    pub fn set_fewest_to_read(&mut self, shapes: usize) {
+        self.passes.fewest_to_read = shapes;
     }
 
     fn draw_shapes(

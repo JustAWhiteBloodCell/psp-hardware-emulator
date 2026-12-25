@@ -14,6 +14,7 @@ mod lines;
 mod model;
 mod model_shapes;
 mod pixel_tests;
+mod read_back;
 mod render_passes;
 mod shapes;
 mod smooth_lines;
