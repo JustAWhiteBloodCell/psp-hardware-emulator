@@ -1052,6 +1052,7 @@ That programs do not do this is a `guess`. Firmware 1.50 gives the same pictures
 - **What does the write mask do in a 16-bit format?** Set one bit of the mask at a time, and find the bits that stay.
 - **Which test is first?** Draw pixels that fail two tests at the same time. Use a different stencil operation for each result, and read alpha and the depth.
 - **What does each logic operation do?** Draw all 16 numbers on a buffer with 32 bits and on one with 16 bits. Use colors with all pairs of bits.
+- **Do many transparent layers become darker with dithering?** Use format 5650, usual alpha blending and a dither matrix with -4, -3, 0 and 3. Start with a color of 82, and draw 40 layers with a color of 102 and an alpha of 4. With our rules, the pixels with -4 and -3 become 0, and the others stay 82. A game draws its smoke in this way, and our picture has a pattern of dark pixels.
 - **How does the GE round when it blends?** Draw all pairs of a color and a factor on a buffer with 32 bits. Then do two draws on the same pixels of a buffer with 16 bits, and compare the result.
 - **How does the GE round the steps of DXT5?** Draw a texture with all eight numbers and different pairs of values, and read alpha.
 - **How long after the read of a texel does the GE write the pixel?** Draw rectangles of different widths into their own texture. Give each pixel a different line of the cache, and read which pixels have the old value.
