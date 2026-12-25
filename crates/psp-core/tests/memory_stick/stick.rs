@@ -151,13 +151,10 @@ fn a_packet_with_an_incorrect_size_is_a_fault() {
 #[test]
 fn a_packet_that_the_stick_does_not_know_is_a_fault() {
     let mut controller = with_stick();
-    for (code, size) in [(1, 4), (2, 512), (3, 32)] {
+    for (code, size) in [(1, 4), (3, 32)] {
         let fault = unsupported("a packet to the stick with the code", code);
         assert_eq!(receive(&mut controller, code, size), Err(fault));
     }
-    for (code, size) in [(9, 7), (12, 32), (13, 512), (14, 1)] {
-        let mut controller = with_stick();
-        let fault = unsupported("a packet to the stick with the code", code);
-        assert_eq!(send(&mut controller, code, &vec![0; size]), Err(fault));
-    }
+    let fault = unsupported("a packet to the stick with the code", 12);
+    assert_eq!(send(&mut controller, 12, &[0; 32]), Err(fault));
 }

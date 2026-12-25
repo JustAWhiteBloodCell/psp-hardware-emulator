@@ -192,11 +192,13 @@ The module is `crates/psp-core/src/memory_stick.rs`. Its parts are in `crates/ps
 - `0x1D200040` accepts only 0.
 - These are faults: an unknown register or bit, an unknown packet code, a packet with no data, a packet during a different one, and data that no packet needs. An access that does not have the width of its register is also a fault.
 
-DMA and the source of data do not exist yet.
+DMA does not exist yet, so the CPU must move each word of a sector.
 
 ### Program unit in the emulator
 
 The module is `crates/psp-core/src/memory_stick/program.rs`. It runs the [instructions](#instructions) that the table explains, and each other word is a fault that shows the word. It does not know the programs of the driver.
+
+We ran the read and write programs of 1.50 on this code, with a test storage. They moved the correct sectors, and gave the results 0, 5, 6 and 13 of the [table](#program-result). The CPU moved the words, and the driver did not run.
 
 - A program needs no time. The write of the start bit runs it until it stops or until it needs data from a port. The next access to this port continues it. This is a `guess`.
 - A packet through port B is complete after the last word moves. A packet through port A is complete after its last byte comes.

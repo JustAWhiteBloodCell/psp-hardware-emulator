@@ -6,7 +6,7 @@ use psp_core::{
     device::{Device, Narrow},
     kirk::{Kirk, keys::Keys},
     memory::Memory,
-    memory_stick::{MemoryStick, Stick},
+    memory_stick::{MemoryStick, Sector, Stick, Storage, StorageError},
     processor::Processor,
     system_registers::SystemRegisters,
 };
@@ -90,10 +90,40 @@ fn a_memory_stick_packet_continues_after_a_load() {
     check(0x44, MemoryStick::default, stick);
 }
 
-fn with_stick() -> MemoryStick {
+/// Each byte of a sector is its number and the value.
+struct Sectors {
+    count: u32,
+    value: u8,
+}
+
+impl Storage for Sectors {
+    fn sector_count(&self) -> u32 {
+        self.count
+    }
+
+    fn read_sector(&mut self, number: u32, bytes: &mut Sector) -> Result<(), StorageError> {
+        bytes.fill(number as u8 + self.value);
+        Ok(())
+    }
+
+    fn is_protected(&self) -> bool {
+        false
+    }
+
+    fn write_sector(&mut self, number: u32, _: &Sector) -> Result<(), StorageError> {
+        assert!(number < self.count);
+        Ok(())
+    }
+}
+
+fn with_sectors(count: u32, value: u8) -> MemoryStick {
     let mut controller = MemoryStick::default();
-    controller.insert(Stick::default());
+    controller.insert(Stick::new(Box::new(Sectors { count, value })));
     controller
+}
+
+fn with_stick() -> MemoryStick {
+    with_sectors(8, 1)
 }
 
 /// Sends packets of not more than eight bytes.
@@ -123,6 +153,50 @@ fn a_memory_stick_keeps_its_registers_and_the_data_of_a_packet() {
     assert_eq!(controller.read(0x34), Ok(0x0302_0100));
     let mut loaded = load(with_stick(), &save(&mut controller)).unwrap();
     assert_eq!(loaded.read(0x34), Ok(0x0706_0504));
+    check(0x44, with_stick, controller);
+}
+
+fn read_words(controller: &mut MemoryStick, packet: u32) -> Vec<u32> {
+    let memory = &mut Memory::local_ram();
+    let result = controller.write_narrow(0x30, Narrow::Bits16, packet, memory);
+    assert_eq!(result, Some(Ok(())));
+    (0..(packet & 0x3FF).div_ceil(8) * 2)
+        .map(|_| controller.read(0x34).unwrap())
+        .collect()
+}
+
+#[test]
+fn a_read_of_sectors_continues_after_a_load() {
+    let mut controller = with_stick();
+    let memory = &mut Memory::local_ram();
+    let serial = controller.write_narrow(0x3C, Narrow::Bits16, 0x6017, memory);
+    assert_eq!(serial, Some(Ok(())));
+    // Reads three sectors from sector 4.
+    send_packets(&mut controller, &[(0x9007, 0x0004_0000_0003_0020)]);
+    assert_eq!(read_words(&mut controller, 0x2200)[127], 0x0505_0505);
+    let mut loaded = load(with_stick(), &save(&mut controller)).unwrap();
+    assert_eq!(read_words(&mut loaded, 0x7001)[0], 0x20);
+    assert_eq!(read_words(&mut loaded, 0x2200)[127], 0x0606_0606);
+    assert_eq!(read_words(&mut loaded, 0x2200)[127], 0x0707_0707);
+    assert_eq!(read_words(&mut loaded, 0x7001)[0], 0x80);
+    check(0x44, with_stick, controller);
+}
+
+#[test]
+fn a_write_of_sectors_continues_after_a_load() {
+    let mut controller = with_stick();
+    let memory = &mut Memory::local_ram();
+    let serial = controller.write_narrow(0x3C, Narrow::Bits16, 0x6017, memory);
+    assert_eq!(serial, Some(Ok(())));
+    // Writes one sector to sector 7.
+    send_packets(&mut controller, &[(0x9007, 0x0007_0000_0001_0021)]);
+    let packet = controller.write_narrow(0x30, Narrow::Bits16, 0xD200, memory);
+    assert_eq!(packet, Some(Ok(())));
+    let mut loaded = load(with_stick(), &save(&mut controller)).unwrap();
+    for _ in 0..128 {
+        loaded.write(0x34, 0, memory).unwrap();
+    }
+    assert_eq!(read_words(&mut loaded, 0x7001)[0], 0x80);
     check(0x44, with_stick, controller);
 }
 
@@ -185,6 +259,9 @@ fn a_load_needs_the_same_memory_stick() {
     assert!(load(MemoryStick::default(), &with).is_err());
     let without = save(&mut MemoryStick::default());
     assert!(load(with_stick(), &without).is_err());
+    assert!(load(with_sectors(8, 1), &with).is_ok());
+    assert!(load(with_sectors(9, 1), &with).is_err());
+    assert!(load(with_sectors(8, 2), &with).is_err());
 }
 
 /// An invented key.

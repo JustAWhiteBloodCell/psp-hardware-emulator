@@ -3,7 +3,10 @@
 mod controller;
 mod program;
 mod stick;
+mod storage;
+mod transfers;
 
+use crate::storage::Sectors;
 use psp_core::{
     device::{Device, Narrow},
     fault::Fault,
@@ -55,8 +58,12 @@ const WRITE_REGISTERS: u32 = 11;
 
 /// The controller after the start, with a new stick.
 fn with_stick() -> MemoryStick {
+    with_storage(Sectors::new(8))
+}
+
+fn with_storage(sectors: Sectors) -> MemoryStick {
     let mut controller = MemoryStick::default();
-    controller.insert(Stick::default());
+    controller.insert(Stick::new(Box::new(sectors)));
     assert_eq!(write(&mut controller, CONTROL, SERIAL), Some(Ok(())));
     controller
 }

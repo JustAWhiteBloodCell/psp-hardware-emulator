@@ -1,8 +1,10 @@
 //! A Memory Stick PRO. See docs/hardware/memory-stick-media.md.
 
 use super::{
+    command::{COMPLETE, Commands},
     link::Mode,
     packet::{Code, Packet},
+    storage::{SECTOR_SIZE, Storage},
     unsupported,
 };
 use crate::{
@@ -29,7 +31,8 @@ const CLASS_FOR_WRITES: u8 = 0;
 const SERIAL: u8 = 0x80;
 const PARALLEL: u8 = 0x00;
 
-const COMPLETE: u8 = 1 << 7;
+/// The register of status 0.
+const PROTECTED: u8 = 1 << 0;
 
 /// The registers of the next read or write.
 #[derive(Clone, Copy, Default)]
@@ -44,16 +47,18 @@ pub struct Stick {
     /// The registers from `SYSTEM`: the mode, and the parameters of a command.
     parameters: [u8; 8],
     interrupt: u8,
+    commands: Commands,
 }
 
-impl Default for Stick {
+impl Stick {
     /// The stick just got power.
-    fn default() -> Self {
+    pub fn new(storage: Box<dyn Storage>) -> Self {
         Self {
             read: Window::default(),
             write: Window::default(),
             parameters: [SERIAL, 0, 0, 0, 0, 0, 0, 0],
             interrupt: COMPLETE,
+            commands: Commands::new(storage),
         }
     }
 }
@@ -73,7 +78,7 @@ impl Stick {
     }
 
     /// The data of a packet from the stick.
-    pub(super) fn answer(&self, packet: Packet) -> Result<Vec<u8>, Fault> {
+    pub(super) fn answer(&mut self, packet: Packet) -> Result<Vec<u8>, Fault> {
         match packet.code {
             Code::ReadRegisters => {
                 check_size(packet.size, self.read.size.into())?;
@@ -83,8 +88,14 @@ impl Stick {
                 check_size(packet.size, 1)?;
                 Ok(vec![self.interrupt])
             }
+            Code::ReadLongData => {
+                check_size(packet.size, SECTOR_SIZE)?;
+                let sector = self.commands.send_sector();
+                let (data, interrupt) = sector.ok_or(no_command(packet))?;
+                self.interrupt = interrupt;
+                Ok(data)
+            }
             Code::ReadMagicGateStatus
-            | Code::ReadLongData
             | Code::ReadShortData
             | Code::SelectRegisters
             | Code::SetLongCommand
@@ -104,16 +115,42 @@ impl Stick {
                 let mut registers = self.write.registers().zip(data);
                 registers.try_for_each(|(at, &value)| self.write(at, value))
             }
+            Code::SetCommand => {
+                let &[command] = data else {
+                    return Err(incorrect_size(data.len()));
+                };
+                self.start(command)
+            }
+            Code::SetLongCommand => {
+                let &[command, count_high, count_low, a, b, c, d] = data else {
+                    return Err(incorrect_size(data.len()));
+                };
+                let [mode, .., last] = self.parameters;
+                self.parameters = [mode, count_high, count_low, a, b, c, d, last];
+                self.start(command)
+            }
+            Code::WriteLongData => {
+                let sector = data.try_into().map_err(|_| incorrect_size(data.len()))?;
+                let interrupt = self.commands.receive_sector(sector);
+                self.interrupt = interrupt.ok_or(no_command(packet))?;
+                Ok(())
+            }
             Code::ReadMagicGateStatus
             | Code::ReadLongData
             | Code::ReadShortData
             | Code::ReadRegisters
             | Code::GetInterrupt
-            | Code::SetLongCommand
-            | Code::WriteShortData
-            | Code::WriteLongData
-            | Code::SetCommand => Err(unknown_packet(packet)),
+            | Code::WriteShortData => Err(unknown_packet(packet)),
         }
+    }
+
+    /// The registers have the sectors of the command.
+    fn start(&mut self, command: u8) -> Result<(), Fault> {
+        let [_, count_high, count_low, a, b, c, d, _] = self.parameters;
+        let count = u16::from_be_bytes([count_high, count_low]);
+        let first = u32::from_be_bytes([a, b, c, d]);
+        self.interrupt = self.commands.start(command, count, first)?;
+        Ok(())
     }
 
     fn select(&mut self, data: &[u8]) -> Result<(), Fault> {
@@ -134,8 +171,11 @@ impl Stick {
     fn read(&self, at: u32) -> Result<u8, Fault> {
         match at {
             INTERRUPT => Ok(self.interrupt),
-            // No write protection, no sleep and no error.
-            STATUS_0 | STATUS_1 => Ok(0),
+            // The stick never sleeps.
+            STATUS_0 if self.commands.is_protected() => Ok(PROTECTED),
+            STATUS_0 => Ok(0),
+            // An old stick tells about its errors here.
+            STATUS_1 => Ok(0),
             TYPE => Ok(MEMORY_STICK_PRO),
             INTERFACE_MODE => Ok(INVENTED_INTERFACE_MODE),
             CATEGORY => Ok(STORAGE),
@@ -178,6 +218,10 @@ fn incorrect_size(size: usize) -> Fault {
     unsupported("a packet with the size", size as u32)
 }
 
+fn no_command(packet: Packet) -> Fault {
+    unsupported("a data packet without a command", packet.code.number())
+}
+
 fn unknown_packet(packet: Packet) -> Fault {
     unsupported("a packet to the stick with the code", packet.code.number())
 }
@@ -189,6 +233,7 @@ impl Value for Stick {
             write,
             parameters,
             interrupt,
+            commands,
         } = self;
         section.value(read)?;
         section.value(write)?;
@@ -197,7 +242,8 @@ impl Value for Stick {
             matches!(parameters[0], SERIAL | PARALLEL),
             "the mode of the stick",
         )?;
-        section.value(interrupt)
+        section.value(interrupt)?;
+        section.value(commands)
     }
 }
 

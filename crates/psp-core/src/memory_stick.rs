@@ -1,13 +1,16 @@
 //! The Memory Stick controller. See docs/hardware/memory-stick.md.
 
+mod command;
 mod interface;
 mod link;
 mod packet;
 mod program;
 mod stick;
+mod storage;
 mod transfer;
 
 pub use stick::Stick;
+pub use storage::{SECTOR_SIZE, Sector, Storage, StorageError};
 
 use crate::{
     device::{Device, Narrow},
@@ -238,7 +241,7 @@ impl Device for MemoryStick {
     fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
         let id = SectionId {
             name: DEVICE,
-            version: 4,
+            version: 5,
         };
         let Self {
             setup,

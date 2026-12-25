@@ -141,13 +141,34 @@ The system information of a real stick has a serial number and an identifier for
 
 The module is `crates/psp-core/src/memory_stick/stick.rs`.
 
-- The stick is a Memory Stick PRO for storage: type 1, category 0 and class 0. It has no write protection, it does not sleep, and it has no error.
+- The stick is a Memory Stick PRO for storage: type 1, category 0 and class 0. It does not sleep.
 - The interface mode is 1, which is a `guess`. Linux [1] gives no value for it. `mscm` reads it at `0x1F88`, but it does not examine it.
 - After the start of its power, the stick has serial mode, and its INT register has only CED. It is ready immediately. A real stick needs some time.
 - A read does not change the INT register. This is a `guess`.
 - SET_RW_REG_ADRS must have 4 bytes, and GET_INT must have 1 byte. READ_REG and WRITE_REG must have the size that SET_RW_REG_ADRS selected. All other sizes are faults.
 - The host can write only the registers `0x10` to `0x17`. The other writes, and a read of a register that is not in the table, are faults.
-- The stick has no commands yet. All other packets are faults.
+- READ_LONG_DATA and WRITE_LONG_DATA operate only while the INT register has BREQ. Without BREQ, they are faults. All other packets are also faults.
+- The commands are READ_DATA, WRITE_DATA and STOP. The code is `command.rs`. All other commands are faults.
+- Each command and each sector is complete immediately. After READ_LONG_DATA, the INT register has the value for the next sector before the CPU reads the data. This is a `guess`.
+- EX_SET_CMD writes its count and address to the registers `0x11` to `0x16`. SET_CMD uses the values that are there. This is a `guess`.
+- STOP ends a read or a write, and gives CED. Without a transfer, it does the same. This is a `guess`.
+- A data count of 0, and a different command during a read or a write, are faults.
+
+Each of these INT values is a `guess`, but the programs of the 1.50 driver give the correct results with them:
+
+| Condition | INT |
+|---|---|
+| A sector after the end of the stick. The command moves no sector | CED and CMDNAK |
+| A write to a protected stick | CED, ERR and CMDNAK |
+| The host cannot read or write the sector | CED and ERR |
+
+### Storage
+
+The trait `Storage` in `storage.rs` gives the sectors of the user area. The program supplies it, because `psp-core` opens no files.
+
+- A storage must have a function that reads a sector. Its functions for a write have a default that refuses the write. Thus a storage changes a file only if its code does this explicitly.
+- If the storage is protected, bit 0 of status 0 is 1.
+- A [saved state](../design.md#saved-states) has no storage. It has the number of sectors and the SHA-1 of sector 0, and a load needs a storage with the same values. A load thus cannot find a change in a different sector.
 
 ## Open questions
 
