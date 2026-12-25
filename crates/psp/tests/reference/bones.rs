@@ -44,6 +44,24 @@ fn the_position_is_the_sum_of_the_bones() {
     }
 }
 
+/// Each sum keeps 16 bits, so a small part beside a large translation is lost.
+#[test]
+fn the_sums_keep_16_bits_after_each_bone() {
+    let x = |first: f32, second: f32, input: f32| {
+        let mut bones = [IDENTITY, IDENTITY];
+        (bones[0][9], bones[1][9]) = (first, second);
+        let commands = commands().matrix(BONE, &bones.concat());
+        let mut vertex = vertex([1.0, 1.0]);
+        vertex.position = [input, 0.0, 0.0];
+        transform(&vertex, commands.run().state()).position[0]
+    };
+    let small = 1.0 / 256.0;
+    // The last bit of 256 is 2^-7. The second bone moves the vertex back.
+    assert_eq!(x(256.0, -256.0, small), small);
+    assert_eq!(x(256.0, -256.0, 2.0 * small), 4.0 * small);
+    assert_eq!(x(0.0, 0.0, small), 2.0 * small);
+}
+
 #[test]
 fn a_type_without_weights_uses_no_bones() {
     let engine = commands().number(VERTEX_TYPE, 1 << 14).run();

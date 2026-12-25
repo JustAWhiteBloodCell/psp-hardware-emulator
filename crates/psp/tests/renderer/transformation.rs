@@ -5,8 +5,8 @@ use crate::{
     },
     geometry::{Vertex, transform},
     model::{
-        DEPTH_CLAMP, PROJECTION, Random, TYPE_WITH_NORMAL, VERTEX_TYPE, VIEW, VIEWPORT, WORLD,
-        assert_same, deep_bench, draw, draw_reference, environment, fit, float, identity, matrix,
+        DEPTH_CLAMP, PROJECTION, Random, TYPE_WITH_NORMAL, VIEW, VIEWPORT, WORLD, assert_same,
+        deep_bench, draw, draw_reference, environment, fit, float, identity, matrix,
     },
     software_gpu,
 };
@@ -351,7 +351,6 @@ fn a_part_that_we_do_not_know_is_a_fault() {
         "transformation::a_part_that_we_do_not_know_is_a_fault",
         |device| {
             let cases = [
-                (vec![VERTEX_TYPE | 3 << 9], TRIANGLES, "bones"),
                 (vec![], POINTS, "this primitive with a transformation"),
                 (vec![], LINES, "this primitive with a transformation"),
                 (vec![], RECTANGLES, "this primitive with a transformation"),

@@ -322,6 +322,7 @@ The VSH of firmware 1.50 uses such a surface for the wave behind its menu. `infe
 - The position is the sum of the positions from each bone matrix, each multiplied by its weight. The sum of the weights can be different from 1.
 - A normal is a sum in the same way, but it uses only the first three columns of each matrix.
 - For a surface, the bones change the control points.
+- The GE multiplies each number of a bone matrix with the weight first. Then it adds one product after the other to the result: the translation, X, Y and Z of the first bone, then the same for the next bone. Each product and each sum keeps 16 bits, with the rules of the [division by W](#division-by-w). `documented` [28]
 
 ### Transformation
 
@@ -784,3 +785,4 @@ That programs do not do this is a `guess`. Firmware 1.50 gives the same pictures
 25. PPSSPP, the change for the [colors and the fog of a new vertex](https://github.com/hrydgard/ppsspp/commit/61c74786792c92db57e977e8b828fcf9ab0935c2) of 2026-10-01
 26. PPSSPP, the change for the [texture matrix](https://github.com/hrydgard/ppsspp/commit/abd4c21b9b55f6d19e9a2de1618c7dc48964d2e9) of 2026-09-30
 27. PPSSPP, the change for a [Q of 0 or less](https://github.com/hrydgard/ppsspp/commit/763bcde73e73b3f0b2cb0ee0466ffbd2bcdbcf5a) of 2026-10-09
+28. PPSSPP, the change for the [bones and the morphing](https://github.com/hrydgard/ppsspp/commit/0f0e31e373d4069e4566cc6df513ef3d24821a91) of 2026-10-01

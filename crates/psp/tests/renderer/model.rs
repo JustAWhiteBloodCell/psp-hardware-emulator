@@ -83,7 +83,8 @@ pub fn identity() -> Vec<u32> {
     commands
 }
 
-pub fn words(vertices: &[Vertex], has_normal: bool) -> Vec<u32> {
+/// Each vertex has the first `weights` weights.
+pub fn words(vertices: &[Vertex], weights: usize, has_normal: bool) -> Vec<u32> {
     let vertices = vertices.iter();
     vertices
         .flat_map(|vertex| {
@@ -91,7 +92,8 @@ pub fn words(vertices: &[Vertex], has_normal: bool) -> Vec<u32> {
             let normal = vertex.normal.into_iter().filter(move |_| has_normal);
             let floats = normal.chain(vertex.position).map(f32::to_bits);
             let texture = vertex.texture.map(f32::to_bits);
-            texture.into_iter().chain([color]).chain(floats)
+            let weights = vertex.weights.into_iter().take(weights).map(f32::to_bits);
+            weights.chain(texture).chain([color]).chain(floats)
         })
         .collect()
 }
@@ -122,8 +124,14 @@ pub fn gradient(bench: &mut Bench) -> [u32; 6] {
 /// The draw command must have the vertex address `VERTICES`.
 pub fn draw(bench: &mut Bench, commands: &[u32], vertices: &[Vertex], command: u32) {
     bench.run(commands).unwrap();
-    let has_normal = bench.state().vertex_type().normal != 0;
-    bench.store(VERTICES, &words(vertices, has_normal));
+    let kind = bench.state().vertex_type();
+    let weights = if kind.weight == 0 {
+        0
+    } else {
+        kind.weight_count
+    };
+    let words = words(vertices, weights as usize, kind.normal != 0);
+    bench.store(VERTICES, &words);
     let draw = [0x1008_0000, 0x0120_0000, command];
     bench.run(&draw).unwrap();
 }

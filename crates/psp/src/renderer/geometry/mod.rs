@@ -1,5 +1,6 @@
 //! Calculates the triangles of the draws with a transformation. See docs/design.md#transformation
 
+mod bones;
 mod curve;
 pub mod light;
 mod matrix;
@@ -9,6 +10,7 @@ mod surface;
 pub use model::Model;
 
 use super::Error;
+use bones::weight_bytes;
 use curve::Sample;
 use model::point_bytes;
 use sdl3::gpu::{
@@ -24,6 +26,7 @@ const POINT_SIZE: u32 = 36;
 const CLIP_VERTEX_SIZE: u32 = 64;
 
 pub struct Geometry {
+    bones: ComputePipeline,
     surface: ComputePipeline,
     transform: ComputePipeline,
     clip: ComputePipeline,
@@ -34,6 +37,8 @@ pub struct Geometry {
 struct Place {
     /// The points from the CPU.
     point: u32,
+    /// The points that have weights.
+    weight: u32,
     sample: u32,
     /// The vertices of the surfaces. In the buffer, they are after all points.
     surface_vertex: u32,
@@ -43,10 +48,12 @@ struct Place {
 
 impl Geometry {
     pub fn new(device: &Device) -> Result<Self, Error> {
+        let bones = include_bytes!("../../../shaders/bones.comp.spv");
         let surface = include_bytes!("../../../shaders/surface.comp.spv");
         let transform = include_bytes!("../../../shaders/transform.comp.spv");
         let clip = include_bytes!("../../../shaders/clip.comp.spv");
         Ok(Self {
+            bones: pipeline(device, bones, 1)?,
             surface: pipeline(device, surface, 1)?,
             transform: pipeline(device, transform, 1)?,
             clip: pipeline(device, clip, 2)?,
@@ -117,6 +124,7 @@ impl Geometry {
         let bytes: Vec<u8> = bytes.flat_map(point_bytes).collect();
         let size = (end.point + end.surface_vertex) * POINT_SIZE;
         let points = storage(device, &bytes, size)?;
+        self.move_with_bones(device, command, models.clone(), &points)?;
         let grids = models.filter_map(|(model, place)| Some((model.grid.as_ref()?, place)));
         let samples = grids.clone().flat_map(|(grid, _)| &grid.samples);
         let samples: Vec<u8> = samples.flat_map(Sample::bytes).collect();
@@ -140,6 +148,30 @@ impl Geometry {
         )?;
         Ok(points)
     }
+
+    /// Changes the points of the models that have weights.
+    fn move_with_bones<'a>(
+        &self,
+        device: &Device,
+        command: &CommandBuffer,
+        models: impl Iterator<Item = (&'a Model, &'a Place)> + Clone,
+        points: &Buffer,
+    ) -> Result<(), Error> {
+        let models = models.filter_map(|(model, place)| Some((model.bones?, &model.points, place)));
+        let weighted = models.clone().flat_map(|(_, points, _)| points);
+        let weights: Vec<u8> = weighted.flat_map(weight_bytes).collect();
+        if weights.is_empty() {
+            return Ok(());
+        }
+        let weights = storage(device, &weights, weights.len() as u32)?;
+        run(device, command, &self.bones, &[weights], points, |pass| {
+            for (bones, points, place) in models {
+                let count = points.len() as u32;
+                let settings = bones.at(place.point, place.weight, count);
+                dispatch(command, pass, &settings, count);
+            }
+        })
+    }
 }
 
 /// The place of each model, and the end of the last one.
@@ -148,6 +180,9 @@ fn places(models: &[&Model]) -> (Vec<Place>, Place) {
     let places = models.iter().map(|model| {
         let place = end;
         end.point += model.points.len() as u32;
+        if model.bones.is_some() {
+            end.weight += model.points.len() as u32;
+        }
         end.vertex += model.vertex_count();
         if let Some(grid) = &model.grid {
             end.sample += grid.samples.len() as u32;

@@ -2,6 +2,7 @@
 
 use super::{
     super::{shapes, switches::unsupported},
+    bones::Bones,
     light::{self, DIFFUSE_AND_SPECULAR, Lighting},
     matrix::{Matrix, combine},
     surface::Grid,
@@ -17,6 +18,7 @@ use psp_core::{
 pub struct Model {
     /// The vertices, or the control points of a surface.
     pub points: Vec<Vertex>,
+    pub bones: Option<Bones>,
     pub grid: Option<Grid>,
     /// The vertices of each triangle.
     pub corners: Vec<[u32; 3]>,
@@ -86,6 +88,7 @@ impl Model {
         };
         Ok(Self {
             points: draw.vertices.to_vec(),
+            bones: Bones::new(state),
             grid,
             corners,
             transformation: transformation(state),
@@ -182,7 +185,7 @@ fn viewer(light: &Light, state: &State) -> [f32; 4] {
 }
 
 /// The fourth row is 0, 0, 0, 1.
-fn columns(matrix: &[f32; 12]) -> Matrix {
+pub fn columns(matrix: &[f32; 12]) -> Matrix {
     std::array::from_fn(|column| {
         let [x, y, z] = std::array::from_fn(|row| matrix[column * 3 + row]);
         [x, y, z, if column == 3 { 1.0 } else { 0.0 }]

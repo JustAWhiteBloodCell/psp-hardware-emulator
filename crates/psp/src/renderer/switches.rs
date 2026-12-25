@@ -48,7 +48,6 @@ pub fn examine_transformation(draw: &Draw<'_>, state: &State) -> Result<(), Faul
             "the lines or points of a surface",
         ),
         (is_surface && patch.is_culled, "the culling of a surface"),
-        (state.vertex_type().weight != 0, "bones"),
     ];
     first_fault(&unknown)
 }

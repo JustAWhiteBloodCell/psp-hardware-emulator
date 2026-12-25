@@ -1,0 +1,63 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+// Moves vertices and control points with their bones.
+// See docs/hardware/graphics-engine.md#bones
+
+#include "geometry.glsl"
+#include "numbers.glsl"
+
+const uint MOST_BONES = 8;
+
+layout(std430, set = 0, binding = 0) readonly buffer Weights {
+    float weights[][MOST_BONES];
+};
+layout(std430, set = 1, binding = 0) buffer Points {
+    Point points[];
+};
+
+// The structure Settings in geometry/bones.rs has the same sequence.
+layout(set = 2, binding = 0) uniform Settings {
+    // Four columns for each bone.
+    vec4 bones[MOST_BONES * 4];
+    uint bone_count;
+    uint first_point;
+    uint first_weight;
+    uint count;
+};
+
+// The GE multiplies the matrix with the weight first.
+vec3 weighted_column(uint bone, uint column, float weight) {
+    vec4 values = bones[bone * 4 + column];
+    return vec3(
+        multiply(weight, values.x), multiply(weight, values.y), multiply(weight, values.z)
+    );
+}
+
+// Each sum has 16 bits, so the sequence of the sums has an effect.
+vec3 add_product(vec3 sum, vec3 column, float scale) {
+    for (int row = 0; row < 3; row++) {
+        sum[row] = shorten(add(sum[row], multiply(scale, column[row])));
+    }
+    return sum;
+}
+
+void main() {
+    if (gl_GlobalInvocationID.x >= count) {
+        return;
+    }
+    uint index = first_point + gl_GlobalInvocationID.x;
+    Point point = points[index];
+    vec3 position = vec3(0.0);
+    vec3 normal = vec3(0.0);
+    for (uint bone = 0; bone < bone_count; bone++) {
+        float weight = weights[first_weight + gl_GlobalInvocationID.x][bone];
+        position = add_product(position, weighted_column(bone, 3, weight), 1.0);
+        for (uint axis = 0; axis < 3; axis++) {
+            vec3 column = weighted_column(bone, axis, weight);
+            position = add_product(position, column, point.position[axis]);
+            normal = add_product(normal, column, point.normal[axis]);
+        }
+    }
+    points[index].position = float[](position.x, position.y, position.z);
+    points[index].normal = float[](normal.x, normal.y, normal.z);
+}

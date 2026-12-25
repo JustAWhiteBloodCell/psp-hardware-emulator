@@ -19,7 +19,7 @@ const SPLINE: u32 = 0x0600_0000;
 const DIVISIONS: u32 = 0x3600_0000;
 
 /// A net of points over the full buffer, with small changes.
-fn net(random: &mut Random, (columns, rows): (u32, u32)) -> Vec<Vertex> {
+pub fn net(random: &mut Random, (columns, rows): (u32, u32)) -> Vec<Vertex> {
     let part = |at: u32, count: u32| f32::from(at as u16) / f32::from(count as u16 - 1) * 2.0 - 1.0;
     let points = (0..rows).flat_map(|row| (0..columns).map(move |column| (column, row)));
     points
@@ -32,7 +32,7 @@ fn net(random: &mut Random, (columns, rows): (u32, u32)) -> Vec<Vertex> {
         .collect()
 }
 
-fn compare(device: &Device, name: &str, commands: &[u32], surface: Surface, points: &[Vertex]) {
+pub fn compare(device: &Device, name: &str, commands: &[u32], surface: Surface, points: &[Vertex]) {
     let mut bench = deep_bench(device);
     let expected = draw_both(&mut bench, device, commands, surface, points);
     assert_same(name, &bench, &expected, 0);
@@ -141,7 +141,6 @@ fn the_texture_coordinates_of_the_points_make_those_of_the_surface() {
     );
 }
 
-/// The points have no normals, as in the wave of the VSH.
 /// The control points have normals, but the light uses those of the surface.
 #[test]
 fn the_light_uses_the_normal_of_the_surface() {
@@ -277,7 +276,7 @@ fn one_list_gives_the_same_pixels_as_many_lists() {
                 for number in 0..4 {
                     let points = (4 + random.below(4), 4 + random.below(4));
                     let address = VERTICES + number * 0x1_0000;
-                    let net = words(&net(&mut random, points), false);
+                    let net = words(&net(&mut random, points), 0, false);
                     together.store(address, &net);
                     alone.store(address, &net);
                     let draw = [
