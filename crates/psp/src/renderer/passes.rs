@@ -6,6 +6,7 @@ use super::{
     geometry::{Geometry, Model, RESULTS},
     pieces::{Piece, flat_count, pieces},
     read_back::{self, FEWEST_TO_READ},
+    reciprocals::{self, Table},
     rules::Rules,
     sampling::Sampling,
     shapes::{self, Triangle, VERTEX_SIZE},
@@ -51,6 +52,7 @@ pub struct Passes {
     sampler: Sampler,
     /// The shader always needs its images. This one is for a draw that does not use them.
     blank: Image,
+    reciprocals: Table,
     count: u64,
     /// See `read_back::FEWEST_TO_READ`.
     pub fewest_to_read: usize,
@@ -91,6 +93,7 @@ impl Passes {
             geometry,
             sampler: device.create_sampler(SamplerCreateInfo::new())?,
             blank,
+            reciprocals: reciprocals::table(),
             count: 0,
             fewest_to_read: FEWEST_TO_READ,
             waits: 0,
@@ -138,6 +141,7 @@ impl Passes {
         vertices: &Buffer,
         targets: &mut Targets,
     ) -> Result<(), Error> {
+        command.push_fragment_uniform_data(3, &self.reciprocals);
         for pieces in pieces.chunk_by(share_a_pass) {
             self.record(device, command, pieces, vertices, targets)?;
         }

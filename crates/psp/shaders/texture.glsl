@@ -30,6 +30,30 @@ layout(set = 3, binding = 0) uniform Settings {
     Level levels[8];
 };
 
+// The pairs of reciprocal.glsl. Here, a constant table makes each pixel slower.
+layout(set = 3, binding = 3) uniform Reciprocals {
+    ivec4 reciprocals[64];
+};
+
+float reciprocal(float number) {
+    int part = reciprocal_part(number);
+    ivec4 pairs = reciprocals[part >> 1];
+    return reciprocal(number, (part & 1) == 0 ? pairs.xy : pairs.zw);
+}
+
+// S / Q and T / Q with 24 bits, and Q. If Q is 0 or less, the GE does not divide.
+vec3 divide_by_q(ivec3 coordinates, ivec3 last_bits) {
+    float q = to_number(coordinates.z, last_bits.z);
+    if (q <= 0.0) {
+        return vec3(0.0, 0.0, q);
+    }
+    float inverse_q = reciprocal(q);
+    return vec3(
+        product(to_number(coordinates.x, last_bits.x), inverse_q, 24),
+        product(to_number(coordinates.y, last_bits.y), inverse_q, 24), shorten(q)
+    );
+}
+
 const int AUTOMATIC_LEVEL = 0;
 const int LEVEL_FROM_SLOPE = 2;
 

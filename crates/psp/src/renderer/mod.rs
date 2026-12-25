@@ -10,6 +10,7 @@ mod passes;
 mod pieces;
 mod pipeline;
 mod read_back;
+mod reciprocals;
 mod rules;
 mod sampling;
 mod shapes;

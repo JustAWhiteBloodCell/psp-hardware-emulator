@@ -5,6 +5,7 @@
 
 #include "geometry.glsl"
 #include "numbers.glsl"
+#include "reciprocal.glsl"
 #include "ends.glsl"
 
 layout(std430, set = 0, binding = 0) readonly buffer Corners {
@@ -18,6 +19,10 @@ layout(std430, set = 0, binding = 1) readonly buffer Vertices {
 layout(std430, set = 1, binding = 0) writeonly buffer Results {
     float results[];
 };
+
+float reciprocal(float number) {
+    return reciprocal(number, RECIPROCALS[reciprocal_part(number)]);
+}
 
 // The structure Clipping in geometry/model.rs has the same sequence.
 layout(set = 2, binding = 0) uniform Clipping {

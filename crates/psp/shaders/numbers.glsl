@@ -1,8 +1,6 @@
 // The numbers of the GE. They have 16 bits, and the first one is always 1.
 // See docs/hardware/graphics-engine.md#precision-of-the-matrices
 
-#include "reciprocal.glsl"
-
 const int INFINITY = 0xFF << 23;
 
 int exponent_bits(float number) {
@@ -66,10 +64,14 @@ float add(float first, float second) {
     return to_number(digits.x + digits.y, largest - 127 - 15);
 }
 
-// 1 / number from the table. See docs/hardware/graphics-engine.md#division-by-w
-float reciprocal(float number) {
-    int digits = int(digits_of(number)) & 0x7FFF;
-    ivec2 part = RECIPROCALS[digits >> 8];
+// The part of the table for this number.
+int reciprocal_part(float number) {
+    return int(digits_of(number)) >> 8 & 0x7F;
+}
+
+// 1 / number from its part of the table. See docs/hardware/graphics-engine.md#division-by-w
+float reciprocal(float number, ivec2 part) {
+    int digits = int(digits_of(number));
     int result = (part.x * 64 + 63 + part.y * (digits & 0xFF)) >> 7;
     float size = to_number(result, 127 - exponent_bits(number) - 16);
     return with_sign(size, floatBitsToInt(number) < 0);

@@ -39,16 +39,3 @@ ivec3 last_bits(vec3 corners[3]) {
     }
     return result;
 }
-
-// S / Q and T / Q with 24 bits, and Q. If Q is 0 or less, the GE does not divide.
-vec3 divide_by_q(ivec3 coordinates, ivec3 last_bits) {
-    float q = to_number(coordinates.z, last_bits.z);
-    if (q <= 0.0) {
-        return vec3(0.0, 0.0, q);
-    }
-    float inverse_q = reciprocal(q);
-    return vec3(
-        product(to_number(coordinates.x, last_bits.x), inverse_q, 24),
-        product(to_number(coordinates.y, last_bits.y), inverse_q, 24), shorten(q)
-    );
-}
