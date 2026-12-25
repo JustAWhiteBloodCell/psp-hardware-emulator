@@ -1,6 +1,7 @@
 //! The Memory Stick controller and the stick.
 
 mod controller;
+mod program;
 mod stick;
 
 use psp_core::{
@@ -58,6 +59,13 @@ fn with_stick() -> MemoryStick {
     controller.insert(Stick::default());
     assert_eq!(write(&mut controller, CONTROL, SERIAL), Some(Ok(())));
     controller
+}
+
+/// The driver does this after each packet.
+fn clear_interrupt(controller: &mut MemoryStick) {
+    let control = read(controller, CONTROL).unwrap().unwrap();
+    let result = write(controller, CONTROL, control | 1 << 11);
+    assert_eq!(result, Some(Ok(())));
 }
 
 fn select_parallel(controller: &mut MemoryStick) {

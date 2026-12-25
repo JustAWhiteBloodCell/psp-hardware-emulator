@@ -13,6 +13,7 @@ use psp_core::{
 
 const SETUP: u32 = 0x04;
 const TRANSFER: u32 = 0x00;
+const RESULT: u32 = 0x08;
 const REQUEST: u32 = 0x40;
 
 /// See docs/hardware/memory-stick.md#start
@@ -55,7 +56,7 @@ fn a_program_can_stop_the_transfers_when_there_are_none() {
 }
 
 #[test]
-fn a_program_cannot_start_a_transfer() {
+fn a_program_cannot_request_dma_or_write_a_result() {
     let mut controller = MemoryStick::default();
     let mut memory = Memory::new([0; 0x1000]);
     let fault = Fault::Unsupported {
@@ -65,7 +66,7 @@ fn a_program_cannot_start_a_transfer() {
     };
     let result = controller.write(REQUEST, 0x0001_0002, &mut memory);
     assert_eq!(result, Err(fault));
-    for offset in [TRANSFER, STATUS] {
+    for offset in [RESULT, STATUS] {
         let fault = Fault::Register {
             device: DEVICE,
             offset,
@@ -91,7 +92,7 @@ fn an_unknown_bit_is_a_fault() {
 #[test]
 fn an_unknown_register_is_a_fault() {
     let mut controller = MemoryStick::default();
-    for offset in [0x02, 0x08, 0x20, 0x32] {
+    for offset in [0x06, 0x0A, 0x22, 0x32] {
         let fault = Fault::Register {
             device: DEVICE,
             offset,

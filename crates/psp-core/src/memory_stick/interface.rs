@@ -38,6 +38,15 @@ impl Interface {
         UNKNOWN_READY | phase | error
     }
 
+    pub(super) fn is_busy(&self) -> bool {
+        self.transfer.is_some()
+    }
+
+    /// Keeps the error of a packet that a program sent.
+    pub(super) fn set_answer(&mut self, answer: Answer) {
+        self.has_answer_error = answer == Answer::None;
+    }
+
     pub(super) fn has_interrupt(&self) -> bool {
         self.has_interrupt
     }
@@ -95,7 +104,7 @@ impl Interface {
 
     fn end(&mut self, answer: Answer) {
         self.transfer = None;
-        self.has_answer_error = answer == Answer::None;
+        self.set_answer(answer);
         self.has_interrupt = true;
     }
 }

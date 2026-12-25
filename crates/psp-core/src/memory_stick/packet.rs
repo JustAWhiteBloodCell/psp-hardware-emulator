@@ -88,6 +88,11 @@ impl Packet {
         self.code.number() << 12 | self.size as u32
     }
 
+    /// Tells if the FIFO moves no bytes after the end of the data.
+    pub(super) fn has_full_units(self) -> bool {
+        self.size.is_multiple_of(UNIT)
+    }
+
     /// The words that go through the FIFO.
     pub(super) fn fifo_words(self) -> usize {
         self.size.div_ceil(UNIT) * WORDS_IN_UNIT

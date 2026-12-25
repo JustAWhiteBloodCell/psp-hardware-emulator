@@ -101,8 +101,8 @@ We ran the read and write programs in a small model. It gives the correct packet
 - A bit that is 1 in the mask has no effect on the compare.
 - The offset `o` has seven bits and a sign. The position of the jump word is its base.
 - `ss` in the packet word is the source of the data. 3 is a port. 0 is probably the program and 1 is probably the counters, which is a `guess`.
-- We do not know bits 0 to 7 of the packet word. We also do not know which bits of a wait word select the event.
-- Port A gives the command and receives the extra data of an old stick. Port B gives and receives the sectors. We do not know what selects the port.
+- If the data goes through a port, bit 7 of the packet word selects port B. In all nine programs, the commands and the extra data of an old stick have 0 there, and the sectors have 1. Without a port, we do not know its function.
+- We do not know bits 0 to 6 of the packet word. The five programs use only `0x21`, `0x22` and `0x24`. We also do not know which bits of a wait word select the event.
 
 #### Program result
 
@@ -189,10 +189,25 @@ The module is `crates/psp-core/src/memory_stick.rs`. Its parts are in `crates/ps
 - There is never a CRC error.
 - The end of a packet sets the interrupt. Bit 13 of `0x1D20003C` lets it go to line 7. The interrupt also waits while this bit is 0, which is a `guess`.
 - Bit 11 of `0x1D20003C` is always 0 for a read. This is a `guess`.
-- No program can start, so `0x1D200000` is always 0. `0x1D200040` accepts only 0.
+- `0x1D200040` accepts only 0.
 - These are faults: an unknown register or bit, an unknown packet code, a packet with no data, a packet during a different one, and data that no packet needs. An access that does not have the width of its register is also a fault.
 
-The program unit, DMA and the source of data do not exist yet.
+DMA and the source of data do not exist yet.
+
+### Program unit in the emulator
+
+The module is `crates/psp-core/src/memory_stick/program.rs`. It runs the [instructions](#instructions) that the table explains, and each other word is a fault that shows the word. It does not know the programs of the driver.
+
+- A program needs no time. The write of the start bit runs it until it stops or until it needs data from a port. The next access to this port continues it. This is a `guess`.
+- A packet through port B is complete after the last word moves. A packet through port A is complete after its last byte comes.
+- `0x03NN` has no effect, because no operation needs time. Bits 4 to 7 of `0x1D200000` only keep their values.
+- A wait for an INT is a fault if the stick gives none. A console waits for a time that we do not know.
+- Without an answer from the stick, the program stops with bit 7 of the result and bit 8 of the status. Bit 6 and the four low bits are then 0. This is a `guess`.
+- The end of a program sets the interrupt of the program unit, but not the interrupt of the interface. This is a `guess`.
+- A reset makes the memory, the counters and the ports 0. After word 127, the program address continues at 0. Each of these facts is a `guess`.
+- Port A keeps a maximum of 8 bytes. This is a `guess`.
+- These are also faults: a program that continues after word 127, and 65,536 instructions without a stop or a wait. While a program runs, a write to its registers or to the packet register is a fault.
+- A packet from the stick through port A is a fault, because only the programs for an old stick use it.
 
 ## Open questions
 

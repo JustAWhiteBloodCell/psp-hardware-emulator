@@ -126,6 +126,59 @@ fn a_memory_stick_keeps_its_registers_and_the_data_of_a_packet() {
     check(0x44, with_stick, controller);
 }
 
+/// The program waits between two steps that need the same value.
+fn with_program() -> MemoryStick {
+    let mut controller = with_stick();
+    let memory = &mut Memory::local_ram();
+    let mut write = |offset, value| {
+        let result = controller.write_narrow(offset, Narrow::Bits16, value, memory);
+        assert_eq!(result, Some(Ok(())), "{offset:#x}");
+    };
+    write(0x3C, 0x6017);
+    write(0x04, 0x025C);
+    let select = [0x2C21, 0x8004, 0x1008, 0x1001];
+    let receive_mode = [0x24A2, 0x7001];
+    let write_mode_from_port_a = [0x2721, 0xB401];
+    let compare_mode = [0x41B4, 0x8900, 0x8000, 0x00FF];
+    let read_through_port_b = [0x27A2, 0x4408];
+    let stop_if_different = [0xA182, 0xA282, 0x0005];
+    let compare_again = [0x8800, 0x8000, 0x00FF, 0xA182, 0x0001, 0x0002];
+    let program = [
+        &select[..],
+        &receive_mode,
+        &write_mode_from_port_a,
+        &compare_mode,
+        &read_through_port_b,
+        &stop_if_different,
+        &compare_again,
+    ];
+    for word in program.concat() {
+        write(0x20, word);
+    }
+    for (offset, value) in [(0x02, 0), (0x10, 7), (0x12, 8), (0x14, 9), (0x00, 0xE1)] {
+        write(offset, value);
+    }
+    controller
+}
+
+#[test]
+fn a_program_of_the_memory_stick_continues_after_a_load() {
+    let memory = &mut Memory::local_ram();
+    let waits_for_port_a = save(&mut with_program());
+    let mut controller = load(with_stick(), &waits_for_port_a).unwrap();
+    check(0x44, with_stick, with_program());
+    let result = controller.write_narrow(0x24, Narrow::Bits8, 0x80, memory);
+    assert_eq!(result, Some(Ok(())));
+    assert_eq!(controller.read(0x28), Ok(0x80));
+    let waits_for_port_b = save(&mut controller);
+    let mut loaded = load(with_stick(), &waits_for_port_b).unwrap();
+    assert_eq!(loaded.read(0x28), Ok(0));
+    assert_eq!(loaded.read_narrow(0x08, Narrow::Bits16), Some(Ok(0x41)));
+    assert_eq!(loaded.read_narrow(0x00, Narrow::Bits16), Some(Ok(0xE4)));
+    assert_ne!(loaded.interrupts(), 0);
+    check(0x44, with_stick, controller);
+}
+
 #[test]
 fn a_load_needs_the_same_memory_stick() {
     let with = save(&mut with_stick());
