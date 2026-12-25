@@ -135,6 +135,31 @@ fn the_disc_and_the_stick_stay() {
     assert!(Board::new().0.load_state(&origin(), &bytes).is_ok());
 }
 
+/// See docs/hardware/umd.md#sleep-of-the-drive
+#[test]
+fn pin_24_shows_that_the_drive_sleeps() {
+    const DRIVE: u32 = 0x1D70_0000;
+    const SLEEP: [u16; 6] = [0x011B, 0, 0x0050, 0, 0, 0];
+    let mut board = Board::new();
+    board.write(0x1E24_0040, 1 << 24);
+    let pin = |board: &mut Board| board.read(0x1E24_0004) >> 24;
+    board.ask(0x4B, &[1]);
+    assert_eq!(pin(&mut board), 1);
+    board.0.bus.write8(PhysAddr(DRIVE + 7), 0xA0).unwrap();
+    for word in SLEEP {
+        board.0.bus.write16(PhysAddr(DRIVE), word).unwrap();
+    }
+    assert_eq!(pin(&mut board), 0);
+    let bytes = board.save(0);
+    let loaded = Board::new().0.load_state(&origin(), &bytes).unwrap();
+    assert_eq!(pin(&mut Board(loaded.machine)), 0);
+    board.fall_asleep();
+    board.press_power();
+    board.write(0x1E24_0040, 1 << 24);
+    board.ask(0x4B, &[1]);
+    assert_eq!(pin(&mut board), 1, "a sleep of the console ends it");
+}
+
 const PICTURE: PhysAddr = PhysAddr(0x0800_3000);
 
 /// Its pixels are in the main RAM, but the GPU keeps them until the engine asks for them.

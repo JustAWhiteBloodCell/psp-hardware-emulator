@@ -18,6 +18,10 @@ pub const DISC_CHECK: Packet = [0xF1, 1, 0x10, 0, 0, 0, 0, 8, 0, 0, 0, 0];
 pub const AFTER_CHECK: Packet = [0xF7, 0, 0x40, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 pub const MODE_SENSE: Packet = [0x5A, 8, 0x1A, 0, 0, 0, 0, 0, MODE_SIZE as u8, 0, 0, 0];
 pub const MODE_SELECT: Packet = [0x55, 0x11, 0, 0, 0, 0, 0, 0, MODE_SIZE as u8, 0, 0, 0];
+/// The length is 8, and the class of the events is the power.
+pub const GET_POWER: Packet = [0x4A, 1, 0, 0, 4, 0, 0, 0, POWER_SIZE as u8, 0, 0, 0];
+/// The packet START STOP UNIT, which the driver uses only for this.
+pub const SLEEP: Packet = [0x1B, 1, 0, 0, 0x50, 0, 0, 0, 0, 0, 0, 0];
 
 pub const READ: u8 = 0x28;
 
@@ -25,6 +29,7 @@ pub const MODE_SIZE: usize = 28;
 const STRUCTURE_LENGTH: usize = 32;
 /// The length in the packet does not include the header.
 const STRUCTURE_SIZE: usize = 4 + STRUCTURE_LENGTH;
+const POWER_SIZE: usize = 8;
 const SENSE_SIZE: usize = 18;
 const INQUIRY_SIZE: usize = 56;
 const OPTICAL_DRIVE: u8 = 5;
@@ -120,6 +125,15 @@ pub fn structure(sector_count: u32) -> Option<Vec<u8>> {
 
 pub fn disc_type() -> Vec<u8> {
     vec![0x08]
+}
+
+/// The event and the state of the power. See docs/hardware/umd.md#sleep-of-the-drive
+pub fn power(is_asleep: bool) -> Vec<u8> {
+    const POWER_CLASS: u8 = 2;
+    let (event, state) = if is_asleep { (1, 5) } else { (0, 1) };
+    let after_length = POWER_SIZE as u8 - 2;
+    let classes = 1 << POWER_CLASS;
+    vec![0, after_length, POWER_CLASS, classes, event, state, 0, 0]
 }
 
 /// The first two bytes are the number of the bytes after them.

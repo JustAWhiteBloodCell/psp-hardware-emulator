@@ -142,6 +142,18 @@ The driver uses GPIO pin 25 as an output:
 
 Thus the drive finds a disc only while the pin is 1. We do not know the function of the pin on the board. That it is a switch for the power of the disc motor or of the laser is a `guess`. To get the answer, measure the pin and the voltage of the drive on a console.
 
+### Sleep of the drive
+
+If the drive operates when the console goes to sleep, the driver of 1.50 first makes the drive sleep:
+
+1. It sends the packet `0x4A` with `0x01` in byte 1, 4 in byte 4 and 8 in byte 8. Linux calls it GET EVENT STATUS NOTIFICATION. `documented` [5] The bit in byte 4 selects the power events. This function of the bit is a `guess` from the values that follow.
+2. It reads 8 bytes. Byte 5 is the state: the driver accepts 1 to 4, and continues.
+3. It sends the packet `0x1B` with `0x01` in byte 1 and `0x50` in byte 4. Linux calls it START STOP UNIT. `documented` [5]
+4. It sends packet `0x4A` again until bits 0 to 3 of byte 4 are 1 and byte 5 is 4 or 5.
+5. It waits until GPIO pin 24 is 0.
+
+All steps are `inferred` from `umdman.prx` 1.50 at `0x9250` and `0x9628`. In our runs, the driver did this only in the second sleep, and not in the first sleep after a cold start.
+
 ### Errors
 
 If a packet has an error, bit 0 of the status is 1 at its end. Bits 4 to 7 of `0x01` are then the sense key. `documented` [6] The packet REQUEST SENSE gives the sense key in byte 2 and the sense code in byte 12. See [Refusal](#refusal) for the values that the driver knows.
@@ -296,7 +308,7 @@ The modules are `umd.rs`, `ata.rs` and `ata_drive.rs` in `crates/psp-core/src/`.
 
 - GPIO pin 26 is 1 after the program inserts a disc. The program can do this only before the first step, with the option `--disc`. It cannot remove the disc.
 - The drive finds the disc only while pin 25 is 1. It is ready immediately. On a console, the disc must first turn, so this is a `guess`.
-- Pin 24 is 1 while syscon gives power to Lepton. On a console, the chip probably needs some time first. This is a `guess`.
+- Pin 24 is 1 while syscon gives power to Lepton and the drive does not sleep. On a console, the chip probably needs some time first. This is a `guess`.
 - The commands 1 and 2 end immediately with no error and with bit 0 of `0x20`. Command 11 gives no interrupt. These results are a `guess`.
 - The commands 3, 4, 5 and 9 also end immediately with no error and with bit 0 of `0x20`. This is a `guess`.
 - Command 8 writes the number of regions and the regions of the disc to the output buffers. All other bytes are 0. This is a `guess` and gives a warning. The command also ends the packet `0xF1`. If that packet did not come before, or a size is different, it is a fault.
@@ -314,6 +326,7 @@ The modules are `umd.rs`, `ata.rs` and `ata_drive.rs` in `crates/psp-core/src/`.
 - With no disc, each packet has the error for "no disc", but INQUIRY and REQUEST SENSE have no error. This is a `guess`. REQUEST SENSE gives the last error, and the next packet or a software reset clears it. This is a `guess`.
 - In the answer to REQUEST SENSE, byte 0 is `0x70`, byte 7 is 10, and all bytes with no function on this page are 0. This is a `guess`.
 - READ STRUCTURE gives one layer, and the last sector from the size of the image. All bytes with no function on this page are 0. Packet `0xF0` gives `0x08`. MODE SENSE gives 26 in byte 1, which is the number of the bytes after it, and 0 in all other bytes. These answers are a `guess` and give warnings.
+- Packet `0x4A` gives event 0 and state 1, and after packet `0x1B` event 1 and state 5. Pin 24 is then 0. A software reset or a sleep of the console ends the sleep of the drive. Each other packet in the sleep is a fault. These results are a `guess`. The change of the pin gives no interrupt, also if the program selected its edges.
 - MODE SELECT and packet `0xF7` have no effect, and give warnings.
 - The answer to INQUIRY is a `guess` and gives a warning: byte 0 is 5, which is the type of an optical drive in Linux [2], and all other bytes are 0. The driver accepts this answer.
 - Each other packet, and each other value in a register, is a fault.
@@ -333,6 +346,7 @@ The owner decided that the drive accepts each disc image as genuine, and that a 
 - **What does command 8 return for a real disc?** Dump the 16 KiB on a console. Do not commit them.
 - **What does the drive do with a copied disc?** We know no test, because we cannot make a UMD.
 - **What happens when the user removes the disc?** In the emulator, change pin 26 to 0 while a program reads the disc.
+- **What ends the sleep of the drive?** Send packet `0x1B` on a console, and then a software reset or TEST UNIT READY. Read pin 24 after each step.
 - **What do packets `0xF0`, `0xF1` and `0xF7` do?** Send them on a console with a disc, and compare the answers.
 - **What do the ATA registers do?** Read them on a console before and after the start of `umdman`.
 

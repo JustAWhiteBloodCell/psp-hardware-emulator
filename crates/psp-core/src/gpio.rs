@@ -120,7 +120,13 @@ impl Gpio {
     }
 
     fn pins(&self) -> u32 {
-        self.outputs & self.output_enable | self.inputs & self.input_enable & !self.output_enable
+        let is_asleep = |drive: &Rc<RefCell<AtaDrive>>| drive.borrow().is_asleep();
+        let inputs = if self.umd_drive.as_ref().is_some_and(is_asleep) {
+            self.inputs & !UMD_ALIVE
+        } else {
+            self.inputs
+        };
+        self.outputs & self.output_enable | inputs & self.input_enable & !self.output_enable
     }
 }
 

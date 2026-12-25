@@ -26,6 +26,7 @@ impl Value for AtaDrive {
             // This is an option of the new run.
             refuses_discs: _,
             disc_has_power,
+            is_asleep,
             warnings,
         } = self;
         let present = disc.as_mut().map(|disc| identity(disc.as_mut()));
@@ -36,6 +37,7 @@ impl Value for AtaDrive {
         section.value(sense)?;
         section.value(uses_dma)?;
         section.value(disc_has_power)?;
+        section.value(is_asleep)?;
         section.value(warnings)
     }
 }

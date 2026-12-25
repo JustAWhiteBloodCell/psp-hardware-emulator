@@ -558,3 +558,52 @@ fn a_drive_finds_no_disc_while_the_disc_has_no_power() {
     drive.send(TEST_UNIT_READY).unwrap();
     assert_eq!(drive.state(), (0b11, 0x40));
 }
+
+const GET_POWER: [u8; 12] = [0x4A, 1, 0, 0, 4, 0, 0, 0, 8, 0, 0, 0];
+const SLEEP: [u8; 12] = [0x1B, 1, 0, 0, 0x50, 0, 0, 0, 0, 0, 0, 0];
+
+/// See docs/hardware/umd.md#sleep-of-the-drive
+#[test]
+fn the_drive_tells_when_it_sleeps() {
+    for mut drive in [Drive::new(), Drive::with_disc(1)] {
+        drive.send(GET_POWER).unwrap();
+        assert_eq!(drive.receive(8), [0, 6, 2, 4, 0, 1, 0, 0], "active");
+        drive.send(SLEEP).unwrap();
+        assert_eq!(drive.state(), (0b11, 0x40));
+        drive.send(GET_POWER).unwrap();
+        assert_eq!(drive.receive(8), [0, 6, 2, 4, 1, 5, 0, 0], "asleep");
+    }
+}
+
+#[test]
+fn a_drive_that_sleeps_refuses_other_packets() {
+    let mut drive = Drive::with_disc(1);
+    drive.send(SLEEP).unwrap();
+    let fault = |command| Err(unsupported("a packet during the sleep", command));
+    assert_eq!(drive.send(TEST_UNIT_READY), fault(0));
+    let mut drive = Drive::with_disc(1);
+    drive.send(SLEEP).unwrap();
+    assert_eq!(drive.send_with_dma(read(0, 1)), fault(0x28));
+}
+
+#[test]
+fn a_software_reset_ends_the_sleep_of_the_drive() {
+    let mut drive = Drive::with_disc(1);
+    drive.send(SLEEP).unwrap();
+    drive.write(0x0E, 4).unwrap();
+    drive.write(0x0E, 0).unwrap();
+    drive.send(TEST_UNIT_READY).unwrap();
+    assert_eq!(drive.state(), (0b11, 0x40));
+}
+
+#[test]
+fn a_different_power_packet_is_a_fault() {
+    for (index, value) in [(1, 0), (4, 0x10)] {
+        for packet in [GET_POWER, SLEEP] {
+            let mut packet = packet;
+            packet[index] = value;
+            let fault = unsupported("the packet", packet[0].into());
+            assert_eq!(Drive::new().send(packet), Err(fault));
+        }
+    }
+}

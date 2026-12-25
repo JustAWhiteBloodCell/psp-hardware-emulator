@@ -4,8 +4,9 @@ mod saved_state;
 
 use crate::{
     ata_packet::{
-        self, AFTER_CHECK, DISC_CHECK, DISC_TYPE, INQUIRY, MODE_SELECT, MODE_SENSE, MODE_SIZE,
-        PACKET_SIZE, Packet, READ, READ_STRUCTURE, REQUEST_SENSE, Sense, TEST_UNIT_READY,
+        self, AFTER_CHECK, DISC_CHECK, DISC_TYPE, GET_POWER, INQUIRY, MODE_SELECT, MODE_SENSE,
+        MODE_SIZE, PACKET_SIZE, Packet, READ, READ_STRUCTURE, REQUEST_SENSE, SLEEP, Sense,
+        TEST_UNIT_READY,
     },
     device::{Device, Narrow},
     disc::{Disc, Region, SECTOR_SIZE, SectorError},
@@ -95,6 +96,7 @@ pub struct AtaDrive {
     disc: Option<Box<dyn Disc>>,
     refuses_discs: bool,
     disc_has_power: bool,
+    is_asleep: bool,
     warnings: Warnings,
 }
 
@@ -107,6 +109,7 @@ impl Default for AtaDrive {
             disc: None,
             refuses_discs: false,
             disc_has_power: false,
+            is_asleep: false,
             warnings: Warnings::new(DEVICE),
         }
     }
@@ -115,6 +118,11 @@ impl Default for AtaDrive {
 impl AtaDrive {
     pub fn insert(&mut self, disc: Box<dyn Disc>) {
         self.disc = Some(disc);
+    }
+
+    /// GPIO pin 24 shows this.
+    pub(crate) fn is_asleep(&self) -> bool {
+        self.is_asleep
     }
 
     pub(crate) fn has_disc(&self) -> bool {
@@ -198,6 +206,7 @@ impl AtaDrive {
             SOFTWARE_RESET => {
                 self.phase = Phase::AfterReset;
                 self.sense = Sense::NO_ERROR;
+                self.is_asleep = false;
             }
             END_OF_RESET | POLLING => {}
             _ => return Err(unsupported("the register value", value)),
@@ -269,6 +278,9 @@ impl AtaDrive {
 
     fn run(&mut self, packet: Packet) -> Result<(), Fault> {
         let command = u32::from(packet[0]);
+        if self.is_asleep && packet != GET_POWER {
+            return Err(unsupported("a packet during the sleep", command));
+        }
         match (packet == DISC_CHECK || packet[0] == READ, self.uses_dma) {
             (true, false) => return Err(unsupported("the packet without DMA", command)),
             (false, true) => return Err(unsupported("the packet with DMA", command)),
@@ -278,6 +290,11 @@ impl AtaDrive {
         let last = std::mem::replace(&mut self.sense, Sense::NO_ERROR);
         match packet {
             REQUEST_SENSE => self.answer(last.answer()),
+            GET_POWER => self.answer(ata_packet::power(self.is_asleep)),
+            SLEEP => {
+                self.is_asleep = true;
+                self.phase = Phase::Complete;
+            }
             INQUIRY => self.invent(command, ata_packet::identity()),
             _ if packet[0] == READ => return self.read_sectors(&packet),
             _ if DISC_PACKETS.contains(&packet) => return self.run_with_disc(packet),
@@ -397,7 +414,7 @@ impl Device for AtaDrive {
     fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
         let id = SectionId {
             name: DEVICE,
-            version: 2,
+            version: 3,
         };
         file.section(id, |section| section.value(self))
     }
