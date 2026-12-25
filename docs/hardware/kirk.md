@@ -240,6 +240,20 @@ KIRK examines the header in this sequence. All steps are `documented` [4].
 
 The encryption is AES-128 in CBC mode, and the first IV is zero. `documented` [4]
 
+### Data layout of command 4
+
+Command 4 makes the input of command 7. It uses the [header of command 7](#data-layout-of-command-7), with the mode 4. KIRK examines the header in this sequence. All steps are `documented` [4].
+
+1. If the mode is not 4, the result is 2. If bits 0 and 1 of offset `0x0D` are not 0, the result is also 2.
+2. If there is no seed, the result is `0xC`.
+3. If the data size is 0, the result is `0x10`.
+4. If the key slot is `0x40` or more, the result is `0xE`. Only command 7 can use the slots `0x40` to `0x7F`.
+5. Copy the header to the destination and change the mode to 5. Then encrypt the data with the key of the slot, and write it after the header. The result is 0.
+
+The encryption is AES-128 in CBC mode, and the first IV is zero. If the last block is not complete, KIRK fills it with random numbers. `documented` [4]
+
+The updater 1.51 uses command 4 on 1.50, with slot `0x0A`. `inferred` from our runs
+
 ### Data layout of commands 5 and 8
 
 Command 5 encrypts data with the [key of the console](#key-of-the-console), and command 8 decrypts it. They use the header of [command 7](#data-layout-of-command-7) with these differences. All of them are `documented` [4].
@@ -337,6 +351,7 @@ No source gives the time of a command. As a `guess`, a command that ends immedia
 - The KIRK ROM changes the keys of some slots with an internal value. `documented` [4]
   - It always changes the first word of the key. Bit 31 of the internal value only controls the inversion of the last word.
   - For command 7, the code does this for slots `0x28` to `0x2F` and `0x74` to `0x7B`. A comment in the same source gives `0x27` and `0x73` as the start.
+  - For command 4, it changes the first word for slots `0x28` to `0x2F`, and it can invert the last word for slots `0x20` to `0x2F`.
   - We do not know the internal value of each model.
 
 ## What we do not emulate
@@ -347,7 +362,7 @@ No source gives the time of a command. As a `guess`, a command that ends immedia
 
 ## Emulation
 
-The module is `crates/psp-core/src/kirk`. It has the commands 1, 5, 7, 8, 11, 14, 15 and 18.
+The module is `crates/psp-core/src/kirk`. It has the commands 1, 4, 5, 7, 8, 11, 14, 15 and 18.
 
 - A write of 1 to the [error register](#error-register) clears all registers and the random numbers immediately, and the register always gives 0. This is a `guess`. Each other value is a fault.
 - A command ends immediately. This is a `guess`. See [Timing](#timing).
@@ -355,6 +370,7 @@ The module is `crates/psp-core/src/kirk`. It has the commands 1, 5, 7, 8, 11, 14
 - A write to the command end register does not change the status. The next start clears it. This is a `guess`. The write also stops the interrupt line. See [Interrupt](#interrupt).
 - Command 1 has the two signature modes. ECDSA uses the key `kirk1-ecdsa` from `firmware/keys.txt`. When the emulator reads that file, it examines if the seven numbers agree with each other. The code can only examine a signature and cannot make one.
 - Command 18 compares the CMAC with the optional key `kirk18` from `firmware/keys.txt`. Without this key, the result is 5, with a warning. The emulated console then has no value in its hardware, so no certificate is for it. With the option `--accept-certificates`, the result is always 0, with a warning, and the key has no effect. No console does this. In a test run of 1.50, the results 0 and 5 gave the same picture. See [Effects of command 18 in 1.50](#effects-of-command-18-in-150) for the other effects.
+- Command 4 stops with a fault if the size is not a multiple of 16, because we do not know the random numbers of a console.
 - Commands 5 and 8 stop with a fault for each mode, key number and size that is not correct, so that we see it. Hardware gives the result 2 for an incorrect mode.
 - A fixed seed replaces the random hardware, so that each run gives the same result.
 - **Random numbers.** Command 14 uses our own algorithm, because no source gives the real one. The first number is the SHA-1 hash of the output seed of command 15, and each next number is the hash of the last one. Thus equal runs get equal numbers. Do not use them for a real secret.

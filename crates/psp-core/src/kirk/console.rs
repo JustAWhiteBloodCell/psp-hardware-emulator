@@ -4,13 +4,7 @@ use super::{
     keys::CONSOLE,
     unsupported,
 };
-use crate::{
-    crypto::{
-        aes::{Aes128, BLOCK_SIZE},
-        cmac::xor,
-    },
-    fault::Fault,
-};
+use crate::{crypto::aes::BLOCK_SIZE, fault::Fault};
 
 const KEY_OF_CONSOLE: u32 = 0x100;
 
@@ -24,17 +18,7 @@ impl Job<'_> {
         if size == 0 {
             return Ok(Outcome::NoData);
         }
-        let header = self.input(0, slot::HEADER_SIZE)?.to_vec();
-        self.output(0, &header)?;
-        self.output(slot::MODE, &slot::DECRYPT.to_le_bytes())?;
-        let aes = Aes128::new(&CONSOLE);
-        let mut previous = [0; BLOCK_SIZE];
-        for at in (0..size).step_by(BLOCK_SIZE) {
-            let at = slot::HEADER_SIZE.wrapping_add(at);
-            previous = aes.encrypt(xor(self.block(at)?, previous));
-            self.output(at, &previous)?;
-        }
-        Ok(Outcome::Success)
+        self.encrypt(&CONSOLE, size)
     }
 
     pub(super) fn decrypt_for_console(&mut self) -> Result<Outcome, Fault> {

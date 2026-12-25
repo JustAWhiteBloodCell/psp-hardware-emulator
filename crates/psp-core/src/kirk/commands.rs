@@ -24,6 +24,7 @@ pub enum Outcome {
     IncorrectData = 0x4,
     IncorrectCertificate = 0x5,
     NoSeed = 0xC,
+    IncorrectEncryptionSlot = 0xE,
     IncorrectSlot = 0xF,
     NoData = 0x10,
 }
@@ -51,7 +52,7 @@ mod signed {
     pub const INFO_SIZE: u32 = HEADER_SIZE - MODE;
 }
 
-/// The header of command 7. See docs/hardware/kirk.md#data-layout-of-command-7
+/// The header of the commands 4, 5, 7 and 8. See docs/hardware/kirk.md#data-layout-of-command-7
 pub(super) mod slot {
     pub const MODE: u32 = 0x00;
     pub const KEY: u32 = 0x0C;
@@ -59,6 +60,8 @@ pub(super) mod slot {
     pub const HEADER_SIZE: u32 = 0x14;
     pub const ENCRYPT: u32 = 4;
     pub const DECRYPT: u32 = 5;
+    /// The bits of the byte after the slot.
+    pub const KEY_TYPE: u8 = 3;
 }
 
 /// The CMAC is after this number of bytes. See docs/hardware/kirk.md#data-layout-of-command-18
@@ -71,6 +74,7 @@ impl Job<'_> {
     pub fn run(&mut self, command: u32) -> Result<Outcome, Fault> {
         match command {
             1 => self.decrypt_signed(),
+            4 => self.encrypt_with_slot(),
             5 => self.encrypt_for_console(),
             7 => self.decrypt_with_slot(),
             8 => self.decrypt_for_console(),
@@ -131,7 +135,7 @@ impl Job<'_> {
 
     fn decrypt_with_slot(&mut self) -> Result<Outcome, Fault> {
         let [slot, key_type, ..] = self.word(slot::KEY)?.to_le_bytes();
-        if self.word(slot::MODE)? != slot::DECRYPT || key_type & 3 != 0 {
+        if self.word(slot::MODE)? != slot::DECRYPT || key_type & slot::KEY_TYPE != 0 {
             return Ok(Outcome::IncorrectMode);
         }
         let size = self.word(slot::DATA_SIZE)?;
@@ -141,9 +145,13 @@ impl Job<'_> {
         if slot >= 0x80 {
             return Ok(Outcome::IncorrectSlot);
         }
-        let key = self.keys.slot(slot);
-        let key = *key.ok_or_else(|| unsupported("missing key", slot.into()))?;
+        let key = self.slot_key(slot)?;
         self.decrypt(&key, slot::HEADER_SIZE, size)
+    }
+
+    pub(super) fn slot_key(&self, slot: u8) -> Result<Block, Fault> {
+        let key = self.keys.slot(slot).copied();
+        key.ok_or_else(|| unsupported("missing key", slot.into()))
     }
 
     fn hash(&mut self) -> Result<Outcome, Fault> {

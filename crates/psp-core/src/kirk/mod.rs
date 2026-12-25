@@ -2,6 +2,7 @@
 
 mod commands;
 mod console;
+mod encryption;
 pub mod keys;
 mod signature;
 
