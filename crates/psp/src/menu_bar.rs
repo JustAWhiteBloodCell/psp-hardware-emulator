@@ -1,6 +1,6 @@
 //! Draws the menu bar above the picture. See docs/menu-bar.md
 
-use crate::menu::{Look, Text};
+use crate::menu::{Look, Menu, Text};
 use psp_core::screen::{self, WIDTH};
 use sdl3::{
     Error,
@@ -19,9 +19,18 @@ const BACKGROUND: Color = Color::RGB(40, 40, 40);
 const GRAY: Color = Color::RGB(140, 140, 140);
 const LIGHT: Color = Color::RGB(235, 235, 235);
 
-pub fn draw(canvas: &mut WindowCanvas, texts: &[Text]) -> Result<(), Error> {
+pub fn draw(canvas: &mut WindowCanvas, menu: &Menu) -> Result<(), Error> {
     canvas.set_draw_color(BACKGROUND);
     canvas.fill_rect(rectangle(0, 0, WIDTH, HEIGHT))?;
+    if let Some(message) = menu.message() {
+        canvas.set_draw_color(LIGHT);
+        canvas.draw_debug_text(message, (CHARACTER as i32, TOP))?;
+        return Ok(());
+    }
+    draw_items(canvas, &menu.texts())
+}
+
+fn draw_items(canvas: &mut WindowCanvas, texts: &[Text]) -> Result<(), Error> {
     for text in texts {
         let left = text.column * CHARACTER;
         let color = match text.look {

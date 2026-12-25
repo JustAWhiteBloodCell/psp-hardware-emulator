@@ -2,12 +2,17 @@
 
 const FIRST_COLUMN: usize = 1;
 const GAP: usize = 2;
+/// The bar has space for 60 characters. One of them is free at each end.
+const MESSAGE_LENGTH: usize = 58;
+const CUT: &str = "...";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Item {
     Stick,
     Disc,
     Power,
+    Save,
+    Load,
     End,
 }
 
@@ -19,6 +24,8 @@ pub struct Status {
     pub disc: Option<Place>,
     /// The machine takes no buttons after the last step.
     pub is_running: bool,
+    /// The user gave a file for the state, and the run is not complete.
+    pub has_state_file: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -64,6 +71,7 @@ pub struct Menu {
     status: Status,
     /// The selection is closed without an item.
     selected: Option<Item>,
+    message: Option<String>,
 }
 
 impl Menu {
@@ -73,12 +81,25 @@ impl Menu {
         self.selected = self.selected.filter(|&item| self.can_operate(item));
     }
 
+    /// Shows a text in place of the items until the next click or key of the menu.
+    pub fn show_message(&mut self, text: &str) {
+        self.selected = None;
+        self.message = Some(one_line(text));
+    }
+
+    pub fn message(&self) -> Option<&str> {
+        self.message.as_deref()
+    }
+
     pub fn is_open(&self) -> bool {
         self.selected.is_some()
     }
 
     /// Gives the item that the user starts.
     pub fn press(&mut self, key: Key) -> Option<Item> {
+        if self.message.take().is_some() {
+            return None;
+        }
         let Some(selected) = self.selected else {
             if key == Key::Menu {
                 self.selected = self.items().first().copied();
@@ -96,6 +117,9 @@ impl Menu {
 
     /// Gives the item at this column.
     pub fn click(&mut self, column: usize) -> Option<Item> {
+        if self.message.take().is_some() {
+            return None;
+        }
         let index = self.texts().iter().position(|text| {
             let end = text.column + text.label.len();
             (text.column..end).contains(&column)
@@ -132,27 +156,25 @@ impl Menu {
         }
     }
 
-    fn entries(&self) -> [Entry; 4] {
+    fn entries(&self) -> [Entry; 6] {
         let Status {
             stick,
             disc,
             is_running,
+            has_state_file,
         } = self.status;
-        let power = Entry {
-            item: Item::Power,
-            label: "Power",
-            can_operate: is_running,
-        };
-        let end = Entry {
-            item: Item::End,
-            label: "End",
-            can_operate: true,
+        let entry = |item, label, can_operate| Entry {
+            item,
+            label,
+            can_operate,
         };
         [
             medium(Item::Stick, stick, ["Insert stick", "Remove stick"]),
             medium(Item::Disc, disc, ["Insert disc", "Remove disc"]),
-            power,
-            end,
+            entry(Item::Power, "Power", is_running),
+            entry(Item::Save, "Save", has_state_file),
+            entry(Item::Load, "Load", has_state_file),
+            entry(Item::End, "End", true),
         ]
     }
 
@@ -183,4 +205,19 @@ fn medium(item: Item, place: Option<Place>, [insert, remove]: [&'static str; 2])
 fn after<'a>(items: impl Iterator<Item = &'a Item> + Clone, selected: Item) -> Option<Item> {
     let mut items = items.cycle().skip_while(move |&&item| item != selected);
     items.nth(1).copied()
+}
+
+/// The font of the bar has only the characters of ASCII here.
+fn one_line(text: &str) -> String {
+    let show = |character| match character {
+        '\n' => ' ',
+        ' '..='~' => character,
+        _ => '?',
+    };
+    let mut line: String = text.chars().map(show).collect();
+    if line.len() > MESSAGE_LENGTH {
+        line.truncate(MESSAGE_LENGTH - CUT.len());
+        line.push_str(CUT);
+    }
+    line
 }

@@ -6,6 +6,7 @@ fn menu_with(stick: Place, disc: Place) -> Menu {
         stick: Some(stick),
         disc: Some(disc),
         is_running: true,
+        has_state_file: true,
     });
     menu
 }
@@ -25,7 +26,9 @@ fn the_bar_shows_its_items_in_one_line() {
             (1, "Remove stick"),
             (15, "Remove disc"),
             (28, "Power"),
-            (35, "End")
+            (35, "Save"),
+            (41, "Load"),
+            (47, "End")
         ]
     );
     assert!(texts.iter().all(|text| text.look == Look::Usual));
@@ -52,6 +55,8 @@ fn the_selected_item_has_a_different_look() {
         ("Insert stick", Look::Selected),
         ("Remove disc", Look::Usual),
         ("Power", Look::Usual),
+        ("Save", Look::Usual),
+        ("Load", Look::Usual),
         ("End", Look::Usual),
     ];
     assert_eq!(looks(&menu), expected);
@@ -59,7 +64,15 @@ fn the_selected_item_has_a_different_look() {
 
 #[test]
 fn the_arrows_select_the_next_item_and_start_again_at_the_end() {
-    let items = [Item::Stick, Item::Disc, Item::Power, Item::End, Item::Stick];
+    let items = [
+        Item::Stick,
+        Item::Disc,
+        Item::Power,
+        Item::Save,
+        Item::Load,
+        Item::End,
+        Item::Stick,
+    ];
     let mut reverse = items;
     reverse.reverse();
     for (key, items) in [(Key::Right, items), (Key::Left, reverse)] {
@@ -94,6 +107,8 @@ fn the_user_cannot_select_an_item_that_cannot_operate() {
         ("Insert stick", Look::Unavailable),
         ("Insert disc", Look::Unavailable),
         ("Power", Look::Unavailable),
+        ("Save", Look::Unavailable),
+        ("Load", Look::Unavailable),
         ("End", Look::Usual),
     ];
     assert_eq!(looks(&menu), expected);
@@ -102,7 +117,7 @@ fn the_user_cannot_select_an_item_that_cannot_operate() {
     menu.press(Key::Menu);
     for key in [Key::Left, Key::Right] {
         menu.press(key);
-        assert_eq!(looks(&menu)[3].1, Look::Selected, "{key:?}");
+        assert_eq!(looks(&menu)[5].1, Look::Selected, "{key:?}");
     }
 }
 
@@ -138,10 +153,38 @@ fn the_start_key_starts_the_selected_item_and_closes_the_selection() {
 #[test]
 fn a_click_starts_only_the_item_below_the_mouse() {
     let mut menu = Menu::default();
-    for column in [0, 13, 14, 26, 27, 30, 33, 34, 38, 59, usize::MAX] {
+    for column in [0, 13, 14, 26, 27, 30, 33, 36, 42, 46, 50, 59, usize::MAX] {
         assert_eq!(menu.click(column), None, "{column}");
     }
-    for column in 35..38 {
+    for column in 47..50 {
         assert_eq!(menu.click(column), Some(Item::End), "{column}");
     }
+}
+
+/// The first click or key only removes the message, because the user does not see the items.
+#[test]
+fn a_message_covers_the_items_until_the_next_click_or_key() {
+    let click = |menu: &mut Menu| menu.click(48);
+    let key = |menu: &mut Menu| menu.press(Key::Menu);
+    for remove in [click, key] {
+        let mut menu = menu_with(Place::Inside, Place::Inside);
+        menu.press(Key::Menu);
+        menu.show_message("The load failed");
+        assert_eq!(menu.message(), Some("The load failed"));
+        assert!(!menu.is_open());
+        assert_eq!(remove(&mut menu), None);
+        assert_eq!(menu.message(), None);
+        assert!(!menu.is_open());
+        assert_eq!(menu.click(48), Some(Item::End));
+    }
+}
+
+/// The font of SDL has no other characters, and a line has 60.
+#[test]
+fn a_message_has_one_line_of_characters_that_the_bar_can_show() {
+    let mut menu = Menu::default();
+    menu.show_message(&format!("\u{e9}t\u{e9}\n{}", "x".repeat(100)));
+    let expected = format!("?t? {}...", "x".repeat(51));
+    assert_eq!(menu.message(), Some(expected.as_str()));
+    assert_eq!(expected.len(), 58);
 }

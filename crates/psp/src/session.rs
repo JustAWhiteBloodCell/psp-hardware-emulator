@@ -68,6 +68,7 @@ impl Session<'_> {
             stick: self.slots.stick.place(),
             disc: self.slots.disc.place(),
             is_running: true,
+            has_state_file: false,
         };
         let wishes = self.host.end_frame(machine, status)?;
         self.power_notice.examine(machine.power());
@@ -77,7 +78,7 @@ impl Session<'_> {
             Some(Item::Stick) => self.slots.stick.change(machine),
             Some(Item::Disc) => self.slots.disc.change(machine),
             // The window does these items itself.
-            Some(Item::Power | Item::End) | None => {}
+            Some(Item::Save | Item::Load | Item::Power | Item::End) | None => {}
         }
         self.slots.start_frame(machine, frame(step));
         Ok(wishes.flow)

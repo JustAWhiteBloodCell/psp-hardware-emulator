@@ -94,6 +94,11 @@ impl Window {
         self.controls.menu.show(status);
     }
 
+    /// Shows a text on the menu bar until the next click or key of the menu.
+    pub fn show_message(&mut self, text: &str) {
+        self.controls.menu.show_message(text);
+    }
+
     /// The item that the user started since the last call. The window does "End" itself.
     pub fn take_item(&mut self) -> Option<Item> {
         self.item.take()
@@ -148,7 +153,9 @@ impl Window {
             }
             match self.controls.handle(&event) {
                 Some(Item::End) => self.is_closed = true,
-                Some(item @ (Item::Stick | Item::Disc)) => self.item = Some(item),
+                Some(item @ (Item::Stick | Item::Disc | Item::Save | Item::Load)) => {
+                    self.item = Some(item);
+                }
                 // "Power" is one of the buttons.
                 Some(Item::Power) | None => {}
             }
@@ -169,7 +176,7 @@ impl Window {
     fn clear(&mut self) -> Result<(), sdl3::Error> {
         self.canvas.set_draw_color(Color::BLACK);
         self.canvas.clear();
-        menu_bar::draw(&mut self.canvas, &self.controls.menu.texts())
+        menu_bar::draw(&mut self.canvas, &self.controls.menu)
     }
 
     fn draw(&mut self, rgb: &[u8]) -> Result<(), Box<dyn Error>> {

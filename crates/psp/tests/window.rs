@@ -32,6 +32,7 @@ fn a_click_in_the_window_starts_the_item_below_the_mouse() -> Result<(), Box<dyn
         stick,
         disc: stick,
         is_running: true,
+        has_state_file: true,
     });
 
     click(&window, 100.0)?;
@@ -49,7 +50,13 @@ fn a_click_in_the_window_starts_the_item_below_the_mouse() -> Result<(), Box<dyn
     let power = [Button::Power].into_iter().collect();
     assert_eq!(window.take_buttons(), power);
 
-    click(&window, 580.0)?;
+    for (x, item) in [(580.0, Item::Save), (680.0, Item::Load)] {
+        click(&window, x)?;
+        assert!(window.show(None)?.is_continue());
+        assert_eq!(window.take_item(), Some(item));
+    }
+
+    click(&window, 780.0)?;
     assert!(window.show(None)?.is_break());
     Ok(())
 }
