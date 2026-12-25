@@ -163,6 +163,25 @@ fn large_translations_have_the_pixels_of_the_reference() {
     );
 }
 
+/// With the usual center of 2048, a position has no bits below 1/16 pixel. Here it has more bits.
+#[test]
+fn positions_near_a_small_center_have_the_pixels_of_the_reference() {
+    software_gpu::run(
+        "transformation::positions_near_a_small_center_have_the_pixels_of_the_reference",
+        |device| {
+            let center = [8.0, 8.0].into_iter().zip(VIEWPORT + 3..);
+            let center = center.map(|(center, at)| float(at, center));
+            let viewport: Vec<u32> = center.chain([0x4C00_0000, 0x4D00_0000]).collect();
+            for seed in 1..=20 {
+                let mut random = Random(seed);
+                let commands = [&identity()[..], &viewport].concat();
+                let vertices: Vec<Vertex> = (0..60).map(|_| random.vertex(1.0)).collect();
+                compare(device, &format!("seed {seed}"), &commands, &vertices, 0);
+            }
+        },
+    );
+}
+
 /// The viewport is a small part of the picture, so a shape outside the limits could be visible.
 #[test]
 fn the_limits_of_a_shape_follow_the_reference() {
