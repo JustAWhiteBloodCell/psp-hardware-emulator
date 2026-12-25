@@ -150,7 +150,10 @@ int mix_alpha(int alpha, int texel) {
 }
 
 ivec4 apply_texture(ivec4 color, vec3 coordinates) {
+    if (!is_textured) {
+        return color;
+    }
     ivec4 texel = read_texture(coordinates);
     ivec4 mixed = ivec4(mix_colors(color.rgb, texel), mix_alpha(color.a, texel.a));
-    return is_textured ? clamp(mixed, 0, 255) : color;
+    return clamp(mixed, 0, 255);
 }
