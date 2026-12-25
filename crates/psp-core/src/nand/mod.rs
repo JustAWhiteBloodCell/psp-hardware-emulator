@@ -3,6 +3,7 @@
 mod changes;
 mod controller;
 mod image;
+mod work;
 
 use crate::{
     address::PhysAddr,
@@ -37,8 +38,8 @@ impl Nand {
     }
 
     /// The chip keeps its pages, but the controller keeps nothing.
-    pub(crate) fn lose_power(&self) {
-        self.0.borrow_mut().lose_power();
+    pub(crate) fn lose_power(&self) -> Result<(), Fault> {
+        self.0.borrow_mut().lose_power()
     }
 
     /// Put the registers and the buffers of the controller on the bus.

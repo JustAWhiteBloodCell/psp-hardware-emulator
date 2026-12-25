@@ -17,6 +17,7 @@ use crate::{
     dma_copy,
     dma_idle::IdleChannel,
     dma_to_media_engine,
+    fault::Fault,
     gpio::Gpio,
     graphics_engine::GraphicsEngine,
     graphics_memory::GraphicsMemory,
@@ -96,7 +97,7 @@ impl Kept {
     }
 
     /// Only syscon, the NAND, the disc and the stick keep data.
-    pub fn lose_power(&self) {
+    pub fn lose_power(&self) -> Result<(), Fault> {
         let Self {
             boot_rom: _,
             nand,
@@ -106,12 +107,13 @@ impl Kept {
             umd_drive,
             memory_stick,
         } = self;
-        nand.lose_power();
+        nand.lose_power()?;
         kirk.borrow_mut().reset();
         graphics_engine.borrow_mut().lose_power();
         syscon.borrow_mut().lose_power();
         umd_drive.borrow_mut().lose_power();
         memory_stick.borrow_mut().lose_power();
+        Ok(())
     }
 }
 

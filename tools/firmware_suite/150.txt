@@ -2,10 +2,10 @@
 updater 8c1510e901c0891cc761c546967540f7fd4a148144583e852fa9da218e505801
 bootrom 6435ea9904c3e4358b22bece61a833ae567c09ba5871ae3df1ced8bb63de697d
 driver Mesa 25.0.7-2+deb13u1 (LLVM 19.1.7), llvmpipe (LLVM 19.1.7, 256 bits)
-reason A new case for two sleeps
+reason The NAND needs time for each operation
 
 [first-start]
-steps 5555550000
+steps 6444438000
 warning graphics engine: did not draw the single vertex 0xf7000000 (2 times)
 warning UMD controller: did no work for command 0x10b (3 times)
 warning UMD controller: did no work for command 0x101 (3 times)
@@ -14,12 +14,12 @@ warning audio: played no sound of output 0x0 (8 times)
 warning VME DMA: copied nothing for command 0x1d (5 times)
 warning VME DMA: copied nothing for command 0x21 (40 times)
 picture 420 cce7276afdef0f2888bf2a3d1b0b54dc35bb87cbd488e179a3235d714a69d9ee repair message
-picture 900 cf5ba235fc5e7d9522d121ffe6bbd850e591671764bcb4708fa16b60301cf388 language
-picture 1140 0a40469f2e74fffd0a8065d0ad4eb21b8d2d447af0a069b8725a2f14cb723c28 list of the settings
-picture 1500 9a7962a1fabdd8ec6ad48972239170bd3e5c45885bd045f3099a8fc8c41d470f menu, Game
+picture 1080 735c9ecec58c39ee5a78eff52cfe7e5b28f558749d70c330943e1424ca3fed06 language
+picture 1320 cbc6afbc3551448ad7bd220f00ff9376fb9782c04566de17159d9f40bc948f69 list of the settings
+picture 1740 b15621c90be2bc6a4988990fccc1fd7b6f40eca48f8de571859baa5bb547b46f menu, Game
 
 [menu]
-steps 6666660000
+steps 7555548000
 warning graphics engine: did not draw the single vertex 0xf7000000 (2 times)
 warning UMD controller: did no work for command 0x10b (3 times)
 warning UMD controller: did no work for command 0x101 (3 times)
@@ -27,11 +27,11 @@ warning UMD controller: did no work for command 0x102 (3 times)
 warning audio: played no sound of output 0x0 (15 times)
 warning VME DMA: copied nothing for command 0x1d (5 times)
 warning VME DMA: copied nothing for command 0x21 (40 times)
-picture 1620 350c79d0dbab8a623e0c34d664d59c180ec296595f06eb18faa9845ad84f40af menu, Settings
-picture 1800 39e34041afdbaf8bed73c9a214fbccbcb15ef0d0fdfa296ae731296eecc6a6e0 System Settings
+picture 1860 9085cf093daceeeb5c53a3e45f9c3e40615b990e6e9b6a9095d67768a35a5eaa menu, Settings
+picture 2040 e1e13f5de44ae588b1a19f9444ae41f4cf060faface028124b102ea343e53049 System Settings
 
 [sleep]
-steps 7333326000
+steps 8222214000
 warning system registers: gave an artificial fuse ID for the register 0x90
 warning system registers: gave an artificial fuse ID for the register 0x94
 warning UMD controller: did no work for command 0x10b
@@ -49,10 +49,10 @@ warning before a sleep: UMD controller: did no work for command 0x102 (4 times)
 warning before a sleep: audio: played no sound of output 0x0 (9 times)
 warning before a sleep: VME DMA: copied nothing for command 0x1d (6 times)
 warning before a sleep: VME DMA: copied nothing for command 0x21 (48 times)
-picture 1680 0ae016e2b7a30493c25067ff39e4a75f68dde6f67b91601c5eee68a2a8841a66 menu, Game, after a sleep
-picture 1740 00e98082e7671ea2a80c91558a20d2f2fd2ff9e48cc6c764780c7346c5f146f4 menu, Video
-picture 1920 3464e426f9d71cfadcae4ec95fc8816dc5d4a9819434c236da0a586974363351 menu, Video, after a second sleep
-picture 1980 c55a47d3459a0b93fd5da40258e2cc85d36882ade5db5f2bc3acf1f7a64a9c21 menu, Game
+picture 1920 28ae0b8ae19b4648837d18c2c1765b15abb80a46f834975dca4c37b74f2b61de menu, Game, after a sleep
+picture 1980 f11d6c65f9b7a4f86372253a07a8e824dd70608e103f9ed646110ca74e3ddcd7 menu, Video
+picture 2160 ed7ea87b0a911b90504990af816896ebeca3d9f99f68f5189fe20d48bbbc3269 menu, Video, after a second sleep
+picture 2220 7b2a03d5d2c99386e22eac29aac3aa7ab1c63197b7c199cb75cd305a7a9c7b17 menu, Game
 
 [second-start]
 steps 2222220000
@@ -63,11 +63,11 @@ warning UMD controller: did no work for command 0x102
 warning audio: played no sound of output 0x0
 warning VME DMA: copied nothing for command 0x1d (2 times)
 warning VME DMA: copied nothing for command 0x21 (16 times)
-picture 180 ccf5c6f22a9e477617aa62529f2a9daa99428efdd71cb5ba0c56846dffc55851 company name
-picture 600 a69305b6f9204bb3988ae07e3dcc6160707e175b21afd44b76845095a0e462ed menu, Game
+picture 180 e62378692d23dd88eb91fcb30ca9da2a3f7135905127f8582a1ef0283bedc4a3 company name
+picture 600 c18fd1d43e218f2eea9e57c4b7f03d69d4aee28d0b6f54e9861cefb234e0600f menu, Game
 
 [saved-state]
-steps 6666660000
+steps 7555548000
 warning graphics engine: did not draw the single vertex 0xf7000000 (2 times)
 warning UMD controller: did no work for command 0x10b (3 times)
 warning UMD controller: did no work for command 0x101 (3 times)
@@ -75,10 +75,10 @@ warning UMD controller: did no work for command 0x102 (3 times)
 warning audio: played no sound of output 0x0 (15 times)
 warning VME DMA: copied nothing for command 0x1d (5 times)
 warning VME DMA: copied nothing for command 0x21 (40 times)
-picture 1800 39e34041afdbaf8bed73c9a214fbccbcb15ef0d0fdfa296ae731296eecc6a6e0 System Settings
+picture 2040 e1e13f5de44ae588b1a19f9444ae41f4cf060faface028124b102ea343e53049 System Settings
 
 [disc]
-steps 5555550000
+steps 6444438000
 warning graphics engine: did not draw the single vertex 0xf7000000 (2 times)
 warning ATA drive: invented the answer to packet 0x12 (3 times)
 warning ATA drive: invented the answer to packet 0xad (3 times)
@@ -97,4 +97,4 @@ warning UMD controller: did no work for command 0x109 (3 times)
 warning audio: played no sound of output 0x0 (8 times)
 warning VME DMA: copied nothing for command 0x1d (5 times)
 warning VME DMA: copied nothing for command 0x21 (40 times)
-picture 1500 9103656f1609cdb93dcd600f3e08f88505a5daa29734741ae87b79299e05a903 menu, title of the disc
+picture 1740 3d23d20e40c9aef6c0316c485208630394a1d117624ea4c774b34eafba2edd05 menu, title of the disc

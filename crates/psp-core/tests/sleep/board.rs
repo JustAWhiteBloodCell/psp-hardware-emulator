@@ -5,6 +5,7 @@ use psp_core::{
     access::Access,
     address::PhysAddr,
     buttons::{Button, Buttons},
+    cpu::Stop,
     disc::{Disc, SECTOR_SIZE, SectorError},
     graphics_engine::{GraphicsEngine, Stalls, renderer::Renderer},
     kirk::keys::Keys,
@@ -143,8 +144,12 @@ impl Board {
 
     /// The power goes off at the end of the step.
     pub fn fall_asleep(&mut self) {
+        self.try_to_sleep().unwrap();
+    }
+
+    pub fn try_to_sleep(&mut self) -> Result<(), Stop> {
         self.request(0x36, &[CONDITION]);
-        self.run(1);
+        self.0.step()
     }
 
     pub fn press_power(&mut self) {

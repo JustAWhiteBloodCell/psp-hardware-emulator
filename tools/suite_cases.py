@@ -90,18 +90,18 @@ def picture(folder, frame):
 
 
 # The NAND image has no settings, so the firmware repairs them and asks the first questions.
-FIRST_PRESSES = (("circle", 440), ("right", 910), ("right", 970), ("right", 1030),
-                 ("right", 1090), ("cross", 1150))
-FIRST_FRAMES = 1500
-MENU_PRESSES = (("left", 1510), ("left", 1540), ("left", 1570), ("left", 1600),
-                ("down", 1650), ("down", 1680), ("cross", 1710))
-MENU_FRAMES = 1800
+FIRST_PRESSES = (("circle", 440), ("right", 1100), ("right", 1160), ("right", 1220),
+                 ("right", 1280), ("cross", 1340))
+FIRST_FRAMES = 1740
+MENU_PRESSES = (("left", 1750), ("left", 1780), ("left", 1810), ("left", 1840),
+                ("down", 1890), ("down", 1920), ("cross", 1950))
+MENU_FRAMES = 2040
 # The first press starts a sleep, and the second one ends it. The drive sleeps only before the
 # second sleep. See docs/hardware/umd.md#sleep-of-the-drive
-SLEEP_PRESSES = (("power", 1510), ("power", 1590), ("left", 1690),
-                 ("power", 1750), ("power", 1830), ("right", 1920))
+SLEEP_PRESSES = (("power", 1750), ("power", 1830), ("left", 1930),
+                 ("power", 1990), ("power", 2070), ("right", 2160))
 # This is not the end of a frame, because a state must be correct after each step.
-MIDDLE_STEP = 1640 * STEPS_PER_FRAME + 12_345
+MIDDLE_STEP = 1880 * STEPS_PER_FRAME + 12_345
 END, MIDDLE = "end.state", "middle.state"
 CHANGES, SYSCON = "nand.changes", "syscon"
 
@@ -152,24 +152,24 @@ CASES = (
     Case(
         name="first-start",
         last_frame=FIRST_FRAMES,
-        pictures={420: "repair message", 900: "language", 1140: "list of the settings",
-                  1500: "menu, Game"},
+        pictures={420: "repair message", 1080: "language", 1320: "list of the settings",
+                  1740: "menu, Game"},
         presses=FIRST_PRESSES,
         options=first_start,
     ),
     Case(
         name="menu",
         last_frame=MENU_FRAMES,
-        pictures={1620: "menu, Settings", 1800: "System Settings"},
+        pictures={1860: "menu, Settings", 2040: "System Settings"},
         presses=MENU_PRESSES,
         options=menu,
         needs="first-start",
     ),
     Case(
         name="sleep",
-        last_frame=1980,
-        pictures={1680: "menu, Game, after a sleep", 1740: "menu, Video",
-                  1920: "menu, Video, after a second sleep", 1980: "menu, Game"},
+        last_frame=2220,
+        pictures={1920: "menu, Game, after a sleep", 1980: "menu, Video",
+                  2160: "menu, Video, after a second sleep", 2220: "menu, Game"},
         presses=SLEEP_PRESSES,
         options=sleep,
         needs="first-start",
@@ -185,7 +185,7 @@ CASES = (
     Case(
         name="saved-state",
         last_frame=MENU_FRAMES,
-        pictures={1800: "System Settings"},
+        pictures={2040: "System Settings"},
         presses=MENU_PRESSES,
         options=saved_state,
         needs="menu",
@@ -194,7 +194,7 @@ CASES = (
     Case(
         name="disc",
         last_frame=FIRST_FRAMES,
-        pictures={1500: "menu, title of the disc"},
+        pictures={1740: "menu, title of the disc"},
         presses=FIRST_PRESSES,
         options=lambda run, folder: ["--disc", run.disc],
         has_regions=True,

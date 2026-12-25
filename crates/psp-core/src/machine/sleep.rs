@@ -14,7 +14,7 @@ impl Machine {
         self.bus.write_back()?;
         self.bus.catch_up();
         let warnings = self.part_warnings();
-        self.kept.lose_power();
+        self.kept.lose_power()?;
         let new = Self::with_parts(self.kept.clone());
         let mut old = std::mem::replace(self, new);
         self.bus.memory.take_main_ram(&mut old.bus.memory);

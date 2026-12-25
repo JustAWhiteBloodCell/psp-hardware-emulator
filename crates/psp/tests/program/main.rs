@@ -376,11 +376,15 @@ const WRITE_NAND: [u32; 9] = [
 ];
 
 /// Sends the first byte of page 0 as debug text.
-const READ_NAND: [u32; 11] = [
+const READ_NAND: [u32; 15] = [
     0x3C08_BD10, // lui t0, 0xBD10
     0x3C09_BFF0, // lui t1, 0xBFF0
     0x240A_0301, // li t2, 0x301
     0xAD0A_1024, // sw t2, 0x1024(t0), the read
+    0x8D0B_1024, // lw t3, 0x1024(t0)
+    0x316B_0001, // andi t3, t3, 1, the transfer is active
+    0x1560_FFFD, // bnez t3, the lw instruction
+    0,
     0x8D2B_0000, // lw t3, 0(t1)
     0x3C08_BE4C, // lui t0, 0xBE4C
     0xAD0A_0030, // sw t2, 0x30(t0), the UART
@@ -396,8 +400,8 @@ fn boot_keeps_the_nand_changes_for_the_next_run() {
     let file = Temporary::new("nand-changes");
     let options = ["--nand-changes", file.text()];
     let first = boot_with("nand-1", &WRITE_NAND, "20", &options);
-    let second = boot_with("nand-2", &READ_NAND, "20", &options);
-    let alone = boot_with("nand-3", &READ_NAND, "20", &[]);
+    let second = boot_with("nand-2", &READ_NAND, "10000", &options);
+    let alone = boot_with("nand-3", &READ_NAND, "10000", &[]);
     let text = String::from_utf8_lossy(&first.stderr);
     assert!(text.contains("0x4fffffff"), "{text}");
     let text = String::from_utf8_lossy(&second.stderr);

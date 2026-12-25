@@ -23,6 +23,7 @@ const START_ERASE: u32 = 0xD0;
 
 const PAGE: u32 = 0x1234;
 const BLOCK: u32 = 0x2340;
+const LONGER_THAN_AN_ERASE: u32 = 1_000_000;
 
 struct Board {
     bus: Bus,
@@ -40,6 +41,12 @@ impl Board {
 
     fn write(&mut self, at: u32, value: u32) {
         self.bus.write32(PhysAddr(at), value).unwrap();
+    }
+
+    /// Starts an operation of the chip, and waits for its end.
+    fn run(&mut self, at: u32, value: u32) {
+        self.write(at, value);
+        self.bus.advance(LONGER_THAN_AN_ERASE);
     }
 
     fn read(&mut self, at: u32) -> u32 {
@@ -60,7 +67,7 @@ impl Board {
             (COMMAND, ERASE),
             (ADDRESS, BLOCK << 10),
         ] {
-            board.write(at, value);
+            board.run(at, value);
         }
         board
     }
@@ -100,25 +107,55 @@ fn the_nand_continues() {
     assert_eq!(loaded.visible(), visible);
     // The erase starts in one process and ends in the other one.
     for board in [&mut board, &mut loaded] {
-        board.write(COMMAND, START_ERASE);
-        board.write(DMA_CONTROL, READ_PAGE);
+        board.run(COMMAND, START_ERASE);
+        board.run(DMA_CONTROL, READ_PAGE);
     }
     assert_eq!(board.nand.changes().len(), 33);
     assert_eq!(loaded.nand.changes(), board.nand.changes());
     assert_eq!(loaded.visible(), board.visible());
 }
 
+/// The state is from the middle of the operation, and its end comes at the same cycle.
+#[test]
+fn an_active_operation_continues() {
+    for (at, value) in [
+        (DMA_CONTROL, READ_PAGE),
+        (DMA_CONTROL, WRITE_PAGE),
+        (COMMAND, START_ERASE),
+    ] {
+        let mut board = Board::changed();
+        board.write(REGISTERS + 0x38, 0x303);
+        board.write(at, value);
+        board.bus.advance(5000);
+        let mut loaded = Board::new().load(&board.save()).unwrap();
+        assert_eq!(loaded.visible(), board.visible());
+        assert_eq!(loaded.read(STATUS) & 1, 0, "{value:#x}");
+        let cycles = [&mut board, &mut loaded].map(|board| {
+            (0..LONGER_THAN_AN_ERASE)
+                .step_by(10)
+                .find(|_| {
+                    board.bus.advance(10);
+                    board.bus.interrupts() != 0
+                })
+                .unwrap()
+        });
+        assert_eq!(cycles[0], cycles[1]);
+        assert_eq!(loaded.visible(), board.visible());
+        assert_eq!(loaded.nand.changes(), board.nand.changes());
+    }
+}
+
 /// A page can get its first contents back. It is then equal to the file of the user.
 #[test]
 fn a_page_with_its_old_contents_does_not_change_the_state() {
     let mut board = Board::changed();
-    board.write(COMMAND, START_ERASE);
+    board.run(COMMAND, START_ERASE);
     board.write(DMA_ADDRESS, BLOCK << 10);
     for at in (0..0x200).step_by(4).chain([0x800, 0x900, 0x904, 0x908]) {
         board.write(PAGE_BUFFER + at, 0x5A5A_5A5A);
     }
     board.write(REGISTERS, 0);
-    board.write(DMA_CONTROL, WRITE_PAGE);
+    board.run(DMA_CONTROL, WRITE_PAGE);
     let bytes = board.save();
     assert_eq!(Board::new().load(&bytes).unwrap().save(), bytes);
 }

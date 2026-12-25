@@ -7,6 +7,7 @@ use super::{
 use psp_core::{
     access::Access,
     address::PhysAddr,
+    cpu::StopCause,
     fault::Fault,
     graphics_engine::{
         renderer::{Draw, Renderer},
@@ -85,6 +86,7 @@ fn the_parts_with_power_keep_their_data() {
     let scratchpad = board.ask(0x24, &[0x0E]);
     let parameter = board.ask(0x26, &[]);
     write_nand_page(&mut board, ERASED_PAGE);
+    board.run(NAND_WRITE_STEPS);
     let changes = board.0.nand.changes();
     assert_eq!(changes.len(), 1);
     board.fall_asleep();
@@ -109,11 +111,60 @@ fn the_port_of_syscon_loses_its_data() {
     }
 }
 
+/// More than the time of a write. See docs/hardware/nand.md#timing
+const NAND_WRITE_STEPS: u32 = 50_000;
+
 /// The buffers have only zeros, so the write changes the empty page.
 fn write_nand_page(board: &mut Board, page: u32) {
     for (offset, value) in [(0x04, 1 << 7), (0x20, page << 10), (0x24, 0x303)] {
         board.write(0x1D10_1000 + offset, value);
     }
+}
+
+/// The contents of the block are then not known. See docs/hardware/nand.md#loss-of-the-power
+#[test]
+fn a_sleep_during_a_change_of_the_nand_is_a_fault() {
+    const PAGE: u32 = 64;
+    let write = |board: &mut Board| write_nand_page(board, PAGE);
+    let erase = |board: &mut Board| {
+        for (offset, value) in [
+            (0x04, 1 << 7),
+            (0x08, 0x60),
+            (0x0C, PAGE << 10),
+            (0x08, 0xD0),
+        ] {
+            board.write(0x1D10_1000 + offset, value);
+        }
+    };
+    let fault = Fault::Unsupported {
+        device: "NAND",
+        what: "a loss of the power during a change that starts at page",
+        value: PAGE,
+    };
+    for start in [&write as &dyn Fn(&mut Board), &erase] {
+        let mut board = Board::new();
+        start(&mut board);
+        let bytes = board.save(0);
+        let loaded = Board::new().0.load_state(&origin(), &bytes).unwrap();
+        for mut board in [board, Board(loaded.machine)] {
+            let stop = board.try_to_sleep().unwrap_err();
+            assert_eq!(stop.cause, StopCause::Fault(fault));
+        }
+    }
+}
+
+#[test]
+fn a_sleep_ends_a_read_of_the_nand() {
+    const NAND: u32 = 0x1D10_1000;
+    let mut board = Board::new();
+    board.write(NAND + 0x24, 0x301);
+    assert_eq!(board.read(NAND + 0x04), 0, "busy");
+    board.fall_asleep();
+    board.press_power();
+    assert_eq!(board.read(NAND + 0x04), 1, "ready");
+    board.run(NAND_WRITE_STEPS);
+    assert_eq!(board.read(NAND + 0x38), 0, "no event");
+    assert_eq!(board.read(0x1FF0_0000), 0, "no data");
 }
 
 #[test]

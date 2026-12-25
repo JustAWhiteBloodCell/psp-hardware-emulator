@@ -37,6 +37,12 @@ impl Machine {
         self.bus.write32(PhysAddr(at), value).unwrap();
     }
 
+    /// Starts an operation of the chip, and waits for its end.
+    fn run(&mut self, at: u32, value: u32) {
+        self.write(at, value);
+        self.bus.advance(1_000_000);
+    }
+
     fn write_page(&mut self, page: u32, first: u32, spare: u32) {
         for at in (0..512).step_by(4) {
             self.write(PAGE_BUFFER + at, u32::MAX);
@@ -44,18 +50,18 @@ impl Machine {
         self.write(PAGE_BUFFER, first);
         self.write(SPARE, spare);
         self.write(DMA_ADDRESS, page << 10);
-        self.write(DMA_CONTROL, 0x303);
+        self.run(DMA_CONTROL, 0x303);
     }
 
     fn erase(&mut self, block_page: u32) {
         self.write(COMMAND, 0x60);
         self.write(ADDRESS, block_page << 10);
-        self.write(COMMAND, 0xD0);
+        self.run(COMMAND, 0xD0);
     }
 
     fn first_word(&mut self, page: u32) -> u32 {
         self.write(DMA_ADDRESS, page << 10);
-        self.write(DMA_CONTROL, 0x301);
+        self.run(DMA_CONTROL, 0x301);
         self.bus.read32(PhysAddr(PAGE_BUFFER)).unwrap()
     }
 

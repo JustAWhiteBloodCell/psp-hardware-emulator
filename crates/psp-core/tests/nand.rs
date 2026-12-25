@@ -24,6 +24,7 @@ const PAGE_ECC: u32 = 0x1FF0_0800;
 const SPARE: u32 = 0x1FF0_0900;
 const READ_PAGE: u32 = 0x301;
 const PAGE: usize = 129;
+const LONGER_THAN_AN_ERASE: u32 = 1_000_000;
 
 /// Byte N of the test page contains N, and all other bytes are 0xFF.
 struct Machine(Bus);
@@ -53,6 +54,13 @@ impl Machine {
     fn write_fault(&mut self, at: u32, value: u32) -> Fault {
         self.0.write32(PhysAddr(at), value).unwrap_err()
     }
+
+    /// Starts an operation of the chip, and waits for its end.
+    fn run(&mut self, at: u32, value: u32) {
+        self.write(at, value);
+        self.0.advance(LONGER_THAN_AN_ERASE);
+        assert_eq!(self.read(STATUS) & 1, 1);
+    }
 }
 
 fn unsupported(what: &'static str, value: u32) -> Fault {
@@ -74,7 +82,7 @@ fn a_dma_read_puts_the_page_in_the_buffers() {
     let mut nand = Machine::new();
     assert_eq!(nand.read(STATUS) & 1, 1);
     nand.write(DMA_ADDRESS, (PAGE as u32) << 10);
-    nand.write(DMA_CONTROL, READ_PAGE);
+    nand.run(DMA_CONTROL, READ_PAGE);
     assert_eq!(nand.read(DMA_CONTROL) & 1, 0);
     assert_eq!(nand.read(DMA_STATUS), 0);
     assert_eq!(nand.read(PAGE_BUFFER), 0x0302_0100);
@@ -88,7 +96,7 @@ fn a_dma_read_puts_the_page_in_the_buffers() {
 fn a_dma_read_after_the_last_page_is_a_fault() {
     let mut nand = Machine::new();
     nand.write(DMA_ADDRESS, 65535 << 10);
-    nand.write(DMA_CONTROL, READ_PAGE);
+    nand.run(DMA_CONTROL, READ_PAGE);
     assert_eq!(nand.read(PAGE_BUFFER), u32::MAX);
     for address in [65536 << 10, 1] {
         let fault = nand.write_fault(DMA_ADDRESS, address);
@@ -101,7 +109,7 @@ fn a_dma_read_after_the_last_page_is_a_fault() {
 fn the_end_of_a_transfer_sets_the_event_next_to_its_enable_bit() {
     let mut nand = Machine::new();
     nand.write(INTERRUPT, 0x200);
-    nand.write(DMA_CONTROL, READ_PAGE);
+    nand.run(DMA_CONTROL, READ_PAGE);
     assert_eq!(nand.read(INTERRUPT), 0x202);
     assert_eq!(nand.0.interrupts(), 1 << 20);
 }
@@ -109,7 +117,7 @@ fn the_end_of_a_transfer_sets_the_event_next_to_its_enable_bit() {
 #[test]
 fn a_1_clears_an_event_and_a_0_keeps_it() {
     let mut nand = Machine::new();
-    nand.write(DMA_CONTROL, READ_PAGE);
+    nand.run(DMA_CONTROL, READ_PAGE);
     nand.write(INTERRUPT, 0x300);
     assert_eq!(nand.read(INTERRUPT), 0x302);
     nand.write(INTERRUPT, 0x302);
@@ -121,7 +129,7 @@ fn a_1_clears_an_event_and_a_0_keeps_it() {
 fn an_event_with_no_enable_bit_does_not_use_the_line() {
     let mut nand = Machine::new();
     nand.write(INTERRUPT, 0x100);
-    nand.write(DMA_CONTROL, READ_PAGE);
+    nand.run(DMA_CONTROL, READ_PAGE);
     assert_eq!(nand.read(INTERRUPT), 0x102);
     assert_eq!(nand.0.interrupts(), 0);
 }
@@ -129,7 +137,7 @@ fn an_event_with_no_enable_bit_does_not_use_the_line() {
 #[test]
 fn direct_commands_give_serial_data() {
     let mut nand = Machine::new();
-    nand.write(COMMAND, 0xFF);
+    nand.run(COMMAND, 0xFF);
     nand.write(COMMAND, 0x70);
     assert_eq!(nand.read(SERIAL_DATA), 0x40);
 
@@ -218,12 +226,12 @@ fn an_erase_sets_all_bytes_of_one_block() {
     nand.write(STATUS, WRITES_PERMITTED);
     nand.write(COMMAND, 0x60);
     nand.write(ADDRESS, BLOCK_PAGE << 10);
-    nand.write(COMMAND, 0xD0);
+    nand.run(COMMAND, 0xD0);
     nand.write(COMMAND, 0x70);
     assert_eq!(nand.read(SERIAL_DATA), 0xC0);
 
     nand.write(DMA_ADDRESS, (PAGE as u32) << 10);
-    nand.write(DMA_CONTROL, READ_PAGE);
+    nand.run(DMA_CONTROL, READ_PAGE);
     assert_eq!(nand.read(PAGE_BUFFER), u32::MAX);
     assert_eq!(nand.read(SPARE + 8), u32::MAX);
 }
@@ -235,10 +243,10 @@ fn an_erase_keeps_the_other_blocks() {
     for block_page in [BLOCK_PAGE - 32, BLOCK_PAGE + 32] {
         nand.write(COMMAND, 0x60);
         nand.write(ADDRESS, block_page << 10);
-        nand.write(COMMAND, 0xD0);
+        nand.run(COMMAND, 0xD0);
     }
     nand.write(DMA_ADDRESS, (PAGE as u32) << 10);
-    nand.write(DMA_CONTROL, READ_PAGE);
+    nand.run(DMA_CONTROL, READ_PAGE);
     assert_eq!(nand.read(PAGE_BUFFER), 0x0302_0100);
 }
 
@@ -271,12 +279,12 @@ fn write_page(nand: &mut Machine, page: u32, data: u32, spare: [u32; 3]) {
         nand.write(at, value);
     }
     nand.write(DMA_ADDRESS, page << 10);
-    nand.write(DMA_CONTROL, WRITE_PAGE);
+    nand.run(DMA_CONTROL, WRITE_PAGE);
 }
 
 fn read_page(nand: &mut Machine, page: u32) {
     nand.write(DMA_ADDRESS, page << 10);
-    nand.write(DMA_CONTROL, READ_PAGE);
+    nand.run(DMA_CONTROL, READ_PAGE);
 }
 
 #[test]

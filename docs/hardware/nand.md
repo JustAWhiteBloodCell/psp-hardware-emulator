@@ -257,7 +257,11 @@ The first start of firmware 1.52 needs a NAND that is not too fast. `inferred` f
 2. The updater of 1.52 also installs `change_flash_attr.prx`, which runs only in the first start. It removes this mount, and mounts `flash0` again for writes.
 3. If a read takes no time, step 2 comes approximately 5,200,000 CPU cycles (24 ms) before the end of step 1. The mount then does not exist, so it is not removed. All writes give the error `0x8001001E`, and the module tries again with no end.
 
-A temporary copy of the emulator had the typical times for writes and erases. With 4, 25, 37 or 60 µs for a page read, the first start ended correctly. With 0 or 2 µs, it did not end. This does not give the real time, but it shows that the time is important.
+Before the emulator had these times, a temporary copy of it had the typical times for writes and erases. With 4, 25, 37 or 60 µs for a page read, the first start ended correctly. With 0 or 2 µs, it did not end. This does not give the real time, but it shows that the time is important.
+
+### Loss of the power
+
+A [sleep](../design.md#sleep) removes the power of the controller and of the chip. The chip keeps its pages. If this occurs during a write or an erase, the contents of the page or the block are not known. In the emulator, this is a fault. A read stops, and gives no data and no event. This is a `guess`.
 
 ## Differences between models
 
@@ -272,7 +276,9 @@ The module is `crates/psp-core/src/nand`. Its input is a dump of 34,603,008 byte
 - **Writes.** A write or an erase changes only the copy in the emulator, not the file of the user. The changes do not stay after the end of the program. A write with write protection is a fault. On a console, it possibly gives an error in the DMA status.
 - **Erase.** An erase sets all bytes of the block to `0xFF`, also the spare data. An erase with write protection, or with an address that is not the first page of a block, is a fault.
 - **Page ECC.** We do not know the algorithm, so the device does not examine it. If control bit 17 is 1, a write puts `0xFF` in spare bytes 0 to 3, in place of the ECC. This is a `guess` that a program can see only if it reads these bytes. The DMA status is always 0, also when control bit 16 is 1.
-- **Time.** Each operation ends immediately. The chip is never busy, so there is no event for the change to ready. Thus the first start of 1.52 does not end. See [Time in the drivers](#time-in-the-drivers).
+- **Time.** The device uses the [typical times](#timing) of a similar chip. A page read uses the maximum time for the cells, because the data sheet gives no typical time.
+- **Spare read.** After the command `0x50`, the first read of the serial data must hold the CPU for 10 µs. A device in the emulator cannot do this, so this time is absent and the data comes immediately. The first 330 frames of 1.50 have approximately 4,000 such reads, thus 40 ms.
+- **Work while the chip is busy.** A command, an address, a transfer or a controller reset is a fault. Only the command `0x70` is permitted. On a console, the command `0xFF` stops the operation, and the block or page then has incorrect data. `documented` [6]
 - **Bad blocks.** Blocks do not fail. A dump supplies its own bad blocks.
 - **Other registers and commands.** They are faults. The unknown register `0x1D101200` keeps only the value `0x0B040205`, which has no effect. All other values for it are faults. The device has the commands `0x50`, `0x60`, `0x70`, `0x90`, `0xD0` and `0xFF`.
 
@@ -280,7 +286,11 @@ The device uses these values, which a console can disprove:
 
 - The chip ID is `0xEC`, `0x75`. It is one of the known IDs for 2048 blocks.
 - `0x1FF00800` gives the ECC from the dump, as uOFW uses it.
-- Command `0x70` gives bit 6 as 1 and bit 0 as 0, because the chip is always ready and has no errors. Bit 7 follows bit 7 of the status register.
+- The chip is busy from the start to the end of a DMA transfer. This is a `guess`. A real chip is possibly ready while the controller moves the data.
+- A transfer ends after the chip programmed the page. The driver examines the DMA status for a write error immediately after the end, so this is `inferred` from `emc_sm.prx` 1.50.
+- The end of a DMA transfer gives no event for the change to ready. The driver would find an old event before its next operation. `inferred` from `emc_sm.prx` 1.50
+- A DMA read changes the buffers at the end of the transfer. This is a `guess`.
+- Command `0x70` gives bit 0 as 0, because the chip has no errors. Bit 6 is 0 while the chip is busy, and bit 7 follows bit 7 of the status register. The byte shows the time of the command, also if the program reads it later.
 - After power-on, the control register is 0, writes are not permitted and the two interrupts are not enabled. This is a `guess`.
 
 ## Open questions
@@ -294,6 +304,7 @@ The device uses these values, which a console can disprove:
 - **What is in blocks 0 to 3?** Examine a dump from the console of the owner. Do not commit it.
 - **How many block tables does a real chip have, and where?** The same dump answers this.
 - **What does `0x1D101200` do?** Change it on a console and measure the time of a transfer.
+- **Is the chip ready during a DMA transfer?** Part 3 of [Measurement of the NAND time](nand-time.md) answers this.
 - **How long does a page read take?** Do the test in [Measurement of the NAND time](nand-time.md).
 
 ### Where the sources disagree

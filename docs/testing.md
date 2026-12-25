@@ -91,7 +91,7 @@ The suite makes the NAND image from the updater each time, so it also tests our 
 | `saved-state` | Continues from a state in the middle of `menu`. The state at the end must be equal to that of `menu`, byte for byte |
 | `disc` | Starts with an invented region table and an [invented disc](formats/invented-disc.md). The menu shows the title |
 
-`first-start` and `disc` run first. The suite makes new states in each run, and it starts a maximum of three programs at the same time. All cases together need 3 to 5 minutes.
+`first-start` and `disc` run first. The suite makes new states in each run, and it starts a maximum of three programs at the same time. All cases together need 5 to 7 minutes, and more if the computer is busy.
 
 A case passes only if all these results are correct:
 

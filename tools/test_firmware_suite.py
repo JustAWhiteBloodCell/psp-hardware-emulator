@@ -136,7 +136,7 @@ class ResultTest(SuiteTest):
         self.program["stops"] = "first-start"
         self.assertEqual(self.run_suite(), 1)
         self.assertIn("unknown instruction", self.text)
-        self.assertEqual(self.kept_files(), {"output.txt", "frame-00001500.ppm"})
+        self.assertEqual(self.kept_files(), {"output.txt", f"frame-{suite_cases.FIRST_FRAMES:08}.ppm"})
         self.assertIn("SKIP menu: it needs first-start", self.text)
         self.assertIn("PASS disc", self.text)
 

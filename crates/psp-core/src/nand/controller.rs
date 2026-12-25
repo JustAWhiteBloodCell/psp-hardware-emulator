@@ -1,6 +1,7 @@
 use super::{
     image::{BLOCK_PAGES, NandImage, PAGE_DATA_SIZE, PAGE_SIZE, PAGES},
     word,
+    work::{End, Work},
 };
 use crate::{
     device::Device,
@@ -33,7 +34,6 @@ const PAGE_SHIFT: u32 = 10;
 const DMA_START: u32 = 1 << 0;
 const DMA_READ: u32 = 0x301;
 const DMA_WRITE: u32 = 0x303;
-const TRANSFER_END: u32 = 1 << 1;
 const INTERRUPT_LINE: u64 = 1 << 20;
 
 /// The IPL and the driver of 1.50 write this value. Its function is not known.
@@ -50,7 +50,6 @@ const COMMAND_RESET: u32 = 0xFF;
 const CHIP_READY: u32 = 1 << 6;
 const CHIP_ID: [u32; 2] = [0xEC, 0x75];
 
-/// Each operation ends immediately.
 pub struct Controller {
     pub image: NandImage,
     /// The page buffer, the page ECC and the spare buffer.
@@ -65,6 +64,7 @@ pub struct Controller {
     interrupt_enable: u32,
     interrupt_events: u32,
     unknown_200: u32,
+    work: Work,
 }
 
 impl Controller {
@@ -82,10 +82,16 @@ impl Controller {
             interrupt_enable: 0,
             interrupt_events: 0,
             unknown_200: 0,
+            work: Work::default(),
         }
     }
 
-    pub fn lose_power(&mut self) {
+    /// See docs/hardware/nand.md#loss-of-the-power
+    pub fn lose_power(&mut self) -> Result<(), Fault> {
+        if let Some(page) = self.work.page_to_change() {
+            let what = "a loss of the power during a change that starts at page";
+            return Err(unsupported(what, page));
+        }
         let Self {
             image: _,
             page,
@@ -99,7 +105,9 @@ impl Controller {
             interrupt_enable,
             interrupt_events,
             unknown_200,
+            work,
         } = self;
+        *work = Work::default();
         *page = [0; PAGE_SIZE];
         serial_data.clear();
         *erase_page = None;
@@ -115,22 +123,36 @@ impl Controller {
         ] {
             *register = 0;
         }
+        Ok(())
     }
 
     fn start_command(&mut self, command: u32) -> Result<(), Fault> {
+        if command != COMMAND_READ_STATUS {
+            self.examine_ready("this command while the chip is busy:", command)?;
+        }
         self.serial_data.clear();
         let erase_page = self.erase_page.take();
         match (command, erase_page) {
             (COMMAND_START_ERASE, Some(page)) => self.erase(page)?,
-            (COMMAND_READ_STATUS, _) => self.serial_data.push_back(CHIP_READY | self.write_enable),
-            (COMMAND_READ_SPARE | COMMAND_READ_ID | COMMAND_RESET | COMMAND_ERASE, _) => {}
+            (COMMAND_READ_STATUS, _) => self.serial_data.push_back(self.chip_status()),
+            (COMMAND_RESET, _) => self.work = Work::reset(),
+            (COMMAND_READ_SPARE | COMMAND_READ_ID | COMMAND_ERASE, _) => {}
             _ => return Err(unsupported("command", command)),
         }
         self.command = command;
         Ok(())
     }
 
+    fn chip_status(&self) -> u32 {
+        if self.work.is_active() {
+            self.write_enable
+        } else {
+            CHIP_READY | self.write_enable
+        }
+    }
+
     fn set_address(&mut self, address: u32) -> Result<(), Fault> {
+        self.examine_ready("an address while the chip is busy:", address)?;
         match (self.command, address) {
             (COMMAND_READ_ID, 0) => self.serial_data.extend(CHIP_ID),
             (COMMAND_ERASE, _) => self.erase_page = Some(first_page_of_block(address)?),
@@ -138,6 +160,7 @@ impl Controller {
                 let spare = self.image.spare(page_number(address)?);
                 self.serial_data
                     .extend((0..spare.len()).step_by(4).map(|at| word(spare, at)));
+                self.work = Work::read_spare();
             }
             _ => return Err(unsupported("this address after the command", address)),
         }
@@ -147,18 +170,36 @@ impl Controller {
     fn erase(&mut self, page: u32) -> Result<(), Fault> {
         self.examine_protection("an erase with write protection at page", page)?;
         self.image.erase_block(page);
+        self.work = Work::erase_block(page);
         Ok(())
     }
 
     fn start_transfer(&mut self, value: u32) -> Result<(), Fault> {
+        self.examine_ready("a transfer while the chip is busy:", value)?;
         match value {
-            DMA_READ => self.page.copy_from_slice(self.image.page(self.dma_page)),
+            DMA_READ => self.work = Work::read_page(self.dma_page),
             DMA_WRITE => self.write_page()?,
             _ => return Err(unsupported("the DMA operation", value)),
         }
-        self.dma_control = value & !DMA_START;
-        self.interrupt_events |= TRANSFER_END;
+        self.dma_control = value;
         Ok(())
+    }
+
+    fn finish(&mut self, end: &End) {
+        if let Some(page) = end.page_to_read {
+            self.page.copy_from_slice(self.image.page(page));
+        }
+        self.dma_control &= !DMA_START;
+        self.interrupt_events |= end.events;
+    }
+
+    /// The hardware holds the CPU until the spare data is ready. A device cannot do this, so
+    /// the time is absent. See docs/hardware/nand.md#what-we-do-not-emulate
+    fn read_serial_data(&mut self) -> Result<u32, Fault> {
+        self.work.end_spare_read();
+        self.serial_data
+            .pop_front()
+            .ok_or(unsupported("more serial data after command", self.command))
     }
 
     fn write_page(&mut self) -> Result<(), Fault> {
@@ -168,7 +209,16 @@ impl Controller {
             self.page[PAGE_DATA_SIZE..][..4].fill(0xFF);
         }
         self.image.program(self.dma_page, &self.page);
+        self.work = Work::program_page(self.dma_page);
         Ok(())
+    }
+
+    fn examine_ready(&self, what: &'static str, value: u32) -> Result<(), Fault> {
+        if self.work.is_active() {
+            Err(unsupported(what, value))
+        } else {
+            Ok(())
+        }
     }
 
     fn examine_protection(&self, what: &'static str, page: u32) -> Result<(), Fault> {
@@ -189,6 +239,7 @@ impl Device for Controller {
     fn read(&mut self, offset: u32) -> Result<u32, Fault> {
         match offset {
             CONTROL => Ok(self.control),
+            STATUS if self.work.is_active() => Ok(self.write_enable),
             STATUS => Ok(READY | self.write_enable),
             DMA_ADDRESS => Ok(self.dma_page << PAGE_SHIFT),
             DMA_CONTROL => Ok(self.dma_control),
@@ -196,10 +247,7 @@ impl Device for Controller {
             DMA_STATUS => Ok(0),
             INTERRUPT => Ok(self.interrupt_enable << 8 | self.interrupt_events),
             UNKNOWN_200 => Ok(self.unknown_200),
-            SERIAL_DATA => self
-                .serial_data
-                .pop_front()
-                .ok_or(unsupported("more serial data after command", self.command)),
+            SERIAL_DATA => self.read_serial_data(),
             _ => Err(unknown_register(offset)),
         }
     }
@@ -213,7 +261,10 @@ impl Device for Controller {
             }
             COMMAND => self.start_command(value)?,
             ADDRESS => self.set_address(value)?,
-            RESET if value == 1 => self.serial_data.clear(),
+            RESET if value == 1 => {
+                self.examine_ready("a controller reset while the chip is busy:", value)?;
+                self.serial_data.clear();
+            }
             RESET => return Err(unsupported("the reset value", value)),
             DMA_ADDRESS => self.dma_page = page_number(value)?,
             DMA_CONTROL => self.start_transfer(value)?,
@@ -223,6 +274,16 @@ impl Device for Controller {
             _ => return Err(unknown_register(offset)),
         }
         Ok(())
+    }
+
+    fn advance(&mut self, cycles: u32) {
+        if let Some(end) = self.work.advance(cycles) {
+            self.finish(&end);
+        }
+    }
+
+    fn cycles_to_event(&self) -> Option<u64> {
+        self.work.cycles_to_end()
     }
 
     fn interrupts(&self) -> u64 {
@@ -236,7 +297,7 @@ impl Device for Controller {
     fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
         let id = SectionId {
             name: DEVICE,
-            version: 1,
+            version: 2,
         };
         let Self {
             image,
@@ -251,6 +312,7 @@ impl Device for Controller {
             interrupt_enable,
             interrupt_events,
             unknown_200,
+            work,
         } = self;
         file.section(id, |section| {
             section.value(image)?;
@@ -269,7 +331,8 @@ impl Device for Controller {
             section.value(dma_control)?;
             section.value(interrupt_enable)?;
             section.value(interrupt_events)?;
-            section.value(unknown_200)
+            section.value(unknown_200)?;
+            section.value(work)
         })
     }
 }
