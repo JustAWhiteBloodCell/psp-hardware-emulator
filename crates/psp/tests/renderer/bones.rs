@@ -16,13 +16,13 @@ const BONE: u32 = 0x2A;
 const DIVISIONS: u32 = 0x3600_0303;
 
 /// The vertex type with a normal and weights in floating point.
-fn weighted(count: u32) -> u32 {
+pub fn weighted(count: u32) -> u32 {
     TYPE_WITH_NORMAL | 3 << 9 | (count - 1) << 14
 }
 
 /// Eight matrices that turn and move. If there are four bones, two of them move far
 /// away and back.
-fn bones(random: &mut Random, count: u32) -> Vec<u32> {
+pub fn bones(random: &mut Random, count: u32) -> Vec<u32> {
     let mut values = Vec::new();
     for bone in 0..8 {
         let far = match (count, bone) {
@@ -37,7 +37,7 @@ fn bones(random: &mut Random, count: u32) -> Vec<u32> {
 }
 
 /// The sum of the weights is near 1, and one of them can be 0.
-fn set_weights(vertices: &mut [Vertex], random: &mut Random, count: u32) {
+pub fn set_weights(vertices: &mut [Vertex], random: &mut Random, count: u32) {
     let share = 1.0 / f32::from(count as u16);
     for vertex in vertices {
         let weights = vertex.weights.iter_mut().take(count as usize);

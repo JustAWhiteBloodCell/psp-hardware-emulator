@@ -292,6 +292,8 @@ Compute shaders on the GPU calculate the positions. The GE removes a full triang
 3. `transform.comp` calculates the clip coordinates, the colors, the fog and the texture coordinates of each vertex. `light.glsl` has the light, and `light.rs` gives it the lights that are on. An environment texture uses the normal and the directions to two lights.
 4. `clip.comp` clips each shape and calculates the screen coordinates. It writes two triangles for each one, also for a point, a line or a rectangle. With fog, a rectangle is two shapes. A triangle that does not exist has no area.
 
+**One call for all draws.** Each call of a compute shader has a cost, also for few vertices. Thus steps 3 and 4 have one call each for all [waiting draws](#waiting-draws). A buffer has the settings of each draw, so a draw does not see the settings of a later one. For the vertices, a second buffer has the draw and the first vertex of each group of 64. A group has only one draw. For the shapes, each entry of the list has its draw. A shader thus uses 4 storage buffers or less, and each Vulkan driver permits [this number](https://docs.vulkan.org/spec/latest/chapters/limits.html) (`documented`). Steps 1 and 2 are not frequent, and they have one call for each draw that needs them.
+
 The CPU makes only the list of the corners of each triangle. The vertex shader `shape.vert` and `pixel.frag` then draw the result. W is 1 there, so all values change in a linear way on the screen. The shaders divide the texture coordinates by W, and `pixel.frag` divides S and T by Q.
 
 Curved surfaces in through mode also use steps 2 to 4. Then `transform.comp` changes no values, and `clip.comp` only rounds the positions. The CPU makes the triangles of all other draws in through mode.
@@ -325,6 +327,25 @@ These rules are also for groups of one draw. A depth test, a stencil test or a w
 - If the CPU does not know the triangles, the group has all pixels of its drawing area. This is also the rule for the parts of a wide area that move to a different line.
 - On a page of a game with 224 draws in each frame, 118 passes replace 318. The time of the CPU includes the software driver. It was 131 ms for each frame, and it is now 92 ms. The search needs 0.03 ms of it.
 - The copy is the smallest rectangle around all groups of the pass that read the old colors. It can also contain pixels that no shader reads. This has a low cost, because the passes are more expensive than the [copied pixels](#positions-from-the-gpu).
+
+### Times of a frame
+
+These are the mean times for one frame of the console at the start of a mission of a game (`inferred`). A frame has 857 draws and 29,000 vertices. The conditions of the run:
+
+- The software driver of Mesa draws on the CPU of the host, with the release profile and no window. Other programs used the computer, with a load of 1.4 to 2.7.
+- The program waited for the GPU after the compute shaders, so that it can measure the two parts. The usual run has no such wait.
+- The mean is for 30 frames and two runs. A real GPU can have very different times.
+
+| Part | Many calls | One call |
+|---|---|---|
+| Compute shaders | 108 ms | 17 ms |
+| Render passes and copies | 158 ms | 162 ms |
+| Commands for the GPU | 12 ms | 12 ms |
+| Full frame | 364 ms | 278 ms |
+
+**A possible later step: a new sequence of the draws.** The software driver needs approximately 84 µs for each render pass, and this frame has approximately 1,300 passes. Two draws without a common pixel can change their sequence, so draws from different places in the list can share a pass. An experiment put each draw into the first layer after all draws that it touches. One frame then needs 359 passes. The gain can be 60 to 80 ms for each frame, minus the time of the search (`guess`).
+
+The simple search compares each draw with all draws before it, and it needs 145 ms. The search must need less than 10 ms. An idea is a number for each tile: the last layer that changed the tile. A draw then examines only its own tiles, and not the other draws. First, measure the cost of a render pass on a real GPU, because it can be very different there.
 
 ### Pixel shader
 

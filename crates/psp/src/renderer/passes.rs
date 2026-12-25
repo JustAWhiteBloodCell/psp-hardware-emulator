@@ -58,6 +58,7 @@ pub struct Passes {
     /// See `read_back::FEWEST_TO_READ`.
     pub fewest_to_read: usize,
     waits: u64,
+    compute_calls: u64,
 }
 
 impl Job {
@@ -98,6 +99,7 @@ impl Passes {
             count: 0,
             fewest_to_read: FEWEST_TO_READ,
             waits: 0,
+            compute_calls: 0,
         })
     }
 
@@ -107,6 +109,10 @@ impl Passes {
 
     pub fn waits(&self) -> u64 {
         self.waits
+    }
+
+    pub fn compute_calls(&self) -> u64 {
+        self.compute_calls
     }
 
     /// Draws all jobs in their sequence.
@@ -158,7 +164,7 @@ impl Passes {
 
     /// The vertices of all flat triangles, and then those of all models.
     fn vertices(
-        &self,
+        &mut self,
         device: &Device,
         command: &CommandBuffer,
         jobs: &[Job],
@@ -179,7 +185,8 @@ impl Passes {
         let count: usize = shapes().map(Shapes::count).sum();
         let buffer = gpu::new_buffer(device, usage, &bytes, count as u32 * 3 * VERTEX_SIZE)?;
         let flat = bytes.len() as u32 / (3 * VERTEX_SIZE);
-        self.geometry
+        self.compute_calls += self
+            .geometry
             .record(device, command, &models, &buffer, flat)?;
         Ok(buffer)
     }

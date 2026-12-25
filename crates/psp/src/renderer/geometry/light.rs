@@ -9,7 +9,6 @@ pub const DIFFUSE_AND_SPECULAR: u32 = 1;
 const LARGEST_POWER: f32 = 496.0;
 
 /// The block in the shader has the same sequence.
-#[repr(C)]
 #[derive(Clone, Copy, Default)]
 pub struct Lighting {
     /// Only the first `count` lights are on.
@@ -26,11 +25,8 @@ pub struct Lighting {
     count: u32,
     is_on: u32,
     has_second_color: u32,
-    /// The block ends at a multiple of 16 bytes.
-    unused: [u32; 3],
 }
 
-#[repr(C)]
 #[derive(Clone, Copy, Default)]
 struct LightBlock {
     /// A directional light has a direction with the length 1.
@@ -47,6 +43,33 @@ struct LightBlock {
 }
 
 impl Lighting {
+    /// The structure in the shader has the same sequence. It ends at a multiple of 16 bytes.
+    pub fn words(&self) -> impl Iterator<Item = u32> {
+        let [x, y, z] = self.viewer.map(f32::to_bits);
+        let numbers = [
+            x,
+            y,
+            z,
+            self.power.to_bits(),
+            self.emissive,
+            self.ambient,
+            self.diffuse,
+            self.specular,
+            self.vertex_colors,
+            self.ambient_light,
+            self.count,
+            self.is_on,
+            self.has_second_color,
+            0,
+            0,
+            0,
+        ];
+        self.lights
+            .iter()
+            .flat_map(LightBlock::words)
+            .chain(numbers)
+    }
+
     pub fn new(state: &State) -> Self {
         if !state.is_lighting_on() {
             return Self::default();
@@ -76,12 +99,37 @@ impl Lighting {
             count,
             is_on: 1,
             has_second_color: state.has_separate_specular().into(),
-            unused: [0; 3],
         }
     }
 }
 
 impl LightBlock {
+    /// The structure `Light` in the shader has the same sequence.
+    fn words(&self) -> impl Iterator<Item = u32> {
+        let [x, y, z] = self.position;
+        let [turned_x, turned_y, turned_z] = self.direction;
+        let [constant, linear, quadratic] = self.attenuation;
+        [
+            x.to_bits(),
+            y.to_bits(),
+            z.to_bits(),
+            self.kind,
+            turned_x.to_bits(),
+            turned_y.to_bits(),
+            turned_z.to_bits(),
+            self.spot_limit.to_bits(),
+            constant.to_bits(),
+            linear.to_bits(),
+            quadratic.to_bits(),
+            self.spot_power.to_bits(),
+            self.ambient,
+            self.diffuse,
+            self.specular,
+            self.components,
+        ]
+        .into_iter()
+    }
+
     fn new(light: &Light) -> Self {
         Self {
             position: if is_directional(light) {

@@ -17,8 +17,8 @@ layout(std430, set = 1, binding = 0) writeonly buffer Results {
     ClipVertex results[];
 };
 
-// The structure Transformation in geometry/model.rs has the same sequence.
-layout(set = 2, binding = 0) uniform Transformation {
+// The words of Transformation in geometry/model.rs have the same sequence.
+struct Transformation {
     // The columns of the matrices.
     vec4 world[4];
     // From model coordinates to clip coordinates.
@@ -46,6 +46,15 @@ layout(set = 2, binding = 0) uniform Transformation {
     uint first_result;
     uint count;
 };
+layout(std430, set = 0, binding = 1) readonly buffer Draws {
+    Transformation draws[];
+};
+layout(std430, set = 0, binding = 2) readonly buffer Groups {
+    Group groups[];
+};
+
+// The settings of the draw that has this vertex.
+Transformation draw;
 
 // The keyword "precise" keeps the sequence of the calculation. Thus each GPU gives the same pixels.
 vec4 multiply(vec4 matrix[4], vec3 vector) {
@@ -89,11 +98,11 @@ vec4 move_point(vec4 matrix[4], vec3 vector) {
 // The first 8 bits after the point. A value that is not a number has the level of its sign.
 // See docs/hardware/graphics-engine.md#fog
 int fog_level(vec3 position) {
-    if (!has_fog) {
+    if (!draw.has_fog) {
         return 255;
     }
-    float depth = sum_products(floatBitsToInt(vec4(position, 1.0)), floatBitsToInt(view_depth));
-    float value = multiply(add(depth, fog_end), fog_slope);
+    float depth = sum_products(floatBitsToInt(vec4(position, 1.0)), floatBitsToInt(draw.view_depth));
+    float value = multiply(add(depth, draw.fog_end), draw.fog_slope);
     if (floatBitsToInt(value) < 0) {
         return 0;
     }
@@ -102,21 +111,21 @@ int fog_level(vec3 position) {
 
 vec3 model_normal(Point point) {
     vec3 normal = to_vector(point.normal);
-    return has_reversed_normals ? -normal : normal;
+    return draw.has_reversed_normals ? -normal : normal;
 }
 
 // The normal in world coordinates, with the length 1.
 vec3 world_normal(vec3 normal) {
-    precise vec3 turned = world[0].xyz * normal.x;
-    turned += world[1].xyz * normal.y;
-    turned += world[2].xyz * normal.z;
+    precise vec3 turned = draw.world[0].xyz * normal.x;
+    turned += draw.world[1].xyz * normal.y;
+    turned += draw.world[2].xyz * normal.z;
     return to_direction(turned);
 }
 
 // S or T of an environment texture. The position and the normal are in world coordinates.
 float environment_coordinate(uint index, vec3 position, vec3 normal) {
-    vec4 light = lights[index];
-    vec3 viewer = viewers[index].xyz;
+    vec4 light = draw.lights[index];
+    vec3 viewer = draw.viewers[index].xyz;
     precise vec3 to_light = light.xyz - position * light.w;
     vec3 direction = to_direction(to_light);
     if (viewer != vec3(0.0)) {
@@ -128,7 +137,7 @@ float environment_coordinate(uint index, vec3 position, vec3 normal) {
 }
 
 vec3 texture_input(Point point) {
-    switch (matrix_input) {
+    switch (draw.matrix_input) {
         case 0:
             return to_vector(point.position);
         case 1:
@@ -142,16 +151,16 @@ vec3 texture_input(Point point) {
 
 // S, T and Q. See docs/hardware/graphics-engine.md#texture-coordinates
 vec3 texture_coordinates(Point point, vec3 world_position, vec3 normal) {
-    if (texture_mode == TEXTURE_MATRIX) {
-        return move_point(texture_matrix, texture_input(point)).xyz;
+    if (draw.texture_mode == TEXTURE_MATRIX) {
+        return move_point(draw.texture_matrix, texture_input(point)).xyz;
     }
     precise vec2 coordinates;
-    if (texture_mode == ENVIRONMENT) {
+    if (draw.texture_mode == ENVIRONMENT) {
         coordinates.x = environment_coordinate(0, world_position, normal);
         coordinates.y = environment_coordinate(1, world_position, normal);
     } else {
-        coordinates = vec2(point.texture_position[0], point.texture_position[1]) * texture_scale;
-        coordinates += texture_offset;
+        coordinates = vec2(point.texture_position[0], point.texture_position[1]) * draw.texture_scale;
+        coordinates += draw.texture_offset;
     }
     return vec3(coordinates, 1.0);
 }
@@ -167,24 +176,27 @@ ClipVertex through_vertex(Point point) {
 }
 
 void main() {
-    if (gl_GlobalInvocationID.x >= count) {
+    Group group = groups[gl_WorkGroupID.x];
+    draw = draws[group.draw];
+    uint number = group.first + gl_LocalInvocationID.x;
+    if (number >= draw.count) {
         return;
     }
-    uint index = first_result + gl_GlobalInvocationID.x;
-    Point point = points[first_point + gl_GlobalInvocationID.x];
-    if (is_through) {
+    uint index = draw.first_result + number;
+    Point point = points[draw.first_point + number];
+    if (draw.is_through) {
         results[index] = through_vertex(point);
         return;
     }
     vec3 position = to_vector(point.position);
-    vec3 world_position = multiply(world, position).xyz;
+    vec3 world_position = multiply(draw.world, position).xyz;
     vec3 normal = world_normal(model_normal(point));
     vec3 texture_position = texture_coordinates(point, world_position, normal);
     Colors colors = Colors(to_channels(point.color), ivec3(0));
-    if (lighting.is_on) {
-        colors = lit_colors(lighting, point.color, world_position, normal);
+    if (draw.lighting.is_on) {
+        colors = lit_colors(draw.lighting, point.color, world_position, normal);
     }
-    results[index].position = move_point(clip, position);
+    results[index].position = move_point(draw.clip, position);
     results[index].color = vec4(colors.first);
     results[index].second_color = vec3(colors.second);
     results[index].fog = float(fog_level(position));

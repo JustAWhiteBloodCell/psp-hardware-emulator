@@ -11,6 +11,14 @@ struct Point {
     float position[3];
 };
 
+// The vertices of one group. They all have the same draw. The function `group_list` in
+// geometry/mod.rs has the same sequence.
+struct Group {
+    uint draw;
+    // The number of the first one in its draw.
+    uint first;
+};
+
 vec3 to_vector(float values[3]) {
     return vec3(values[0], values[1], values[2]);
 }

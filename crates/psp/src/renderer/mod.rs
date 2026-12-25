@@ -108,6 +108,11 @@ impl GpuRenderer {
         self.passes.fewest_to_read = shapes;
     }
 
+    /// All calls of the compute shaders. Each one has a cost, also for few vertices.
+    pub fn compute_calls(&self) -> u64 {
+        self.passes.compute_calls()
+    }
+
     fn draw_shapes(
         &mut self,
         draw: &Draw<'_>,

@@ -26,9 +26,7 @@ pub struct Model {
     pub clipping: Clipping,
 }
 
-/// The block in the shader has the same sequence. The last three numbers are 0 until the renderer
-/// knows the place of the draw in the buffers.
-#[repr(C)]
+/// The last three numbers are 0 until the renderer knows the place of the draw in the buffers.
 #[derive(Clone, Copy)]
 pub struct Transformation {
     world: Matrix,
@@ -55,9 +53,7 @@ pub struct Transformation {
     count: u32,
 }
 
-/// The block in the shader has the same sequence. A switch is 1 or 0. The last three numbers are 0
-/// until the renderer knows the place of the draw in the buffers.
-#[repr(C)]
+/// A switch is 1 or 0.
 #[derive(Clone, Copy)]
 pub struct Clipping {
     viewport_scale: [f32; 3],
@@ -67,9 +63,6 @@ pub struct Clipping {
     screen_offset: [f32; 2],
     kind: Kind,
     is_through: u32,
-    first: u32,
-    first_result: u32,
-    count: u32,
 }
 
 /// The shape of three vertices. The shader has the same numbers.
@@ -156,6 +149,31 @@ fn corners(primitive: Primitive, vertices: &[u32], state: &State) -> (Kind, Vec<
 }
 
 impl Transformation {
+    /// The structure in the shader has the same sequence. It ends at a multiple of 16 bytes.
+    pub fn words(&self) -> impl Iterator<Item = u32> {
+        let matrices = [&self.world, &self.clip, &self.texture_matrix].into_iter();
+        let vectors = matrices.flatten().chain(&self.lights).chain(&self.viewers);
+        let vectors = vectors.chain([&self.view_depth]).flatten();
+        let mapping = self.texture_scale.iter().chain(&self.texture_offset);
+        let switches = [
+            self.texture_mode,
+            self.matrix_input,
+            self.has_reversed_normals,
+            self.has_fog,
+            self.fog_end.to_bits(),
+            self.fog_slope.to_bits(),
+            self.is_through,
+            self.first_point,
+            self.first_result,
+            self.count,
+            0,
+            0,
+        ];
+        let bits = |number: &f32| number.to_bits();
+        let numbers = vectors.map(bits).chain(self.lighting.words());
+        numbers.chain(mapping.map(bits)).chain(switches)
+    }
+
     /// The place of the vertices in the buffers.
     pub fn at(self, first_point: u32, first_result: u32, count: u32) -> Self {
         Self {
@@ -168,14 +186,30 @@ impl Transformation {
 }
 
 impl Clipping {
-    /// The place of the triangles in the buffers.
-    pub fn at(self, first: u32, first_result: u32, count: u32) -> Self {
-        Self {
-            first,
+    /// The structure in the shader has the same sequence. It ends at a multiple of 16 bytes.
+    pub fn words(&self, first_result: u32) -> impl Iterator<Item = u32> + use<> {
+        let [scale_x, scale_y, scale_z] = self.viewport_scale.map(f32::to_bits);
+        let [center_x, center_y, center_z] = self.viewport_center.map(f32::to_bits);
+        let [offset_x, offset_y] = self.screen_offset.map(f32::to_bits);
+        [
+            scale_x,
+            scale_y,
+            scale_z,
+            self.is_depth_clamped,
+            center_x,
+            center_y,
+            center_z,
+            self.is_smooth,
+            offset_x,
+            offset_y,
+            self.kind as u32,
+            self.is_through,
             first_result,
-            count,
-            ..self
-        }
+            0,
+            0,
+            0,
+        ]
+        .into_iter()
     }
 }
 
@@ -253,9 +287,6 @@ fn clipping(kind: Kind, state: &State) -> Clipping {
         screen_offset: state.screen_offset().into(),
         kind,
         is_through: state.vertex_type().is_through.into(),
-        first: 0,
-        first_result: 0,
-        count: 0,
     }
 }
 
