@@ -8,7 +8,7 @@ use sdl3::{
 };
 
 /// The keys are positions on a US keyboard, so a different layout does not move them.
-pub const KEYS: [(Scancode, Button); 17] = [
+pub const KEYS: [(Scancode, Button); 18] = [
     (Scancode::Up, Button::Up),
     (Scancode::Right, Button::Right),
     (Scancode::Down, Button::Down),
@@ -26,6 +26,7 @@ pub const KEYS: [(Scancode, Button); 17] = [
     (Scancode::PageDown, Button::VolumeDown),
     (Scancode::D, Button::Display),
     (Scancode::M, Button::Sound),
+    (Scancode::P, Button::Power),
 ];
 
 /// The names of SDL give the position of a button, not its label.

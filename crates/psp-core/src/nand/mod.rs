@@ -36,6 +36,11 @@ impl Nand {
         Self(Rc::new(RefCell::new(Controller::new(image))))
     }
 
+    /// The chip keeps its pages, but the controller keeps nothing.
+    pub(crate) fn lose_power(&self) {
+        self.0.borrow_mut().lose_power();
+    }
+
     /// Put the registers and the buffers of the controller on the bus.
     pub(crate) fn attach_to(&self, bus: &mut Bus) {
         let Self(controller) = self;

@@ -4,6 +4,7 @@ mod dma;
 mod idle;
 mod parts;
 mod saved_state;
+mod sleep;
 
 use parts::Kept;
 pub use saved_state::Loaded;
@@ -22,7 +23,7 @@ use crate::{
     interrupt_controller::InterruptController,
     kirk::keys::Keys,
     media_engine::MediaEngine,
-    memory::{BOOT_ROM_SIZE, Memory},
+    memory::BOOT_ROM_SIZE,
     memory_stick,
     nand::{Nand, NandImage},
     processor::Processor,
@@ -30,7 +31,7 @@ use crate::{
     syscon::KeptState,
     system_registers::SystemRegisters,
     uart::Uart,
-    warning::Warning,
+    warning::{Warning, Warnings},
 };
 use std::{cell::RefCell, rc::Rc};
 
@@ -56,6 +57,10 @@ pub struct Machine {
     /// The last step had no change, so the interrupt controller and its signal are correct.
     /// See docs/design.md#events
     is_settled: bool,
+    /// Syscon also has it. This copy is for the speed.
+    is_asleep: bool,
+    /// The warnings of the parts that a sleep replaced.
+    earlier_warnings: Warnings,
 }
 
 impl Machine {
@@ -66,15 +71,16 @@ impl Machine {
         keys: Keys,
         graphics_engine: GraphicsEngine,
     ) -> Self {
-        Self::with_parts(
-            Memory::new(boot_rom),
-            Kept::new(nand, keys, graphics_engine),
-        )
+        Self::with_parts(Kept::new(boot_rom.into(), nand, keys, graphics_engine))
     }
 
     /// Runs one instruction of each CPU, and then moves the time of all devices forward.
     pub fn step(&mut self) -> Result<(), Stop> {
         if !self.is_settled {
+            if self.is_asleep {
+                self.sleep(1);
+                return Ok(());
+            }
             self.cpu.set_interrupt(self.is_interrupt_active());
         }
         self.cpu.step(&mut self.bus)?;
@@ -82,6 +88,11 @@ impl Machine {
         self.bus.advance(CYCLES_PER_STEP);
         let has_change = self.bus.take_change();
         if has_change {
+            if self.kept.syscon.borrow().is_asleep() {
+                return self
+                    .fall_asleep()
+                    .map_err(|fault| self.cpu.stop(StopCause::Fault(fault)));
+            }
             self.move_dma_word()
                 .and_then(|()| self.send_to_media_engine())
                 .map_err(|fault| self.cpu.stop(StopCause::Fault(fault)))?;
@@ -165,9 +176,11 @@ impl Machine {
         self.kept.syscon.borrow_mut().set_stick(stick);
     }
 
-    /// The firmware gets the buttons when it asks syscon for them.
+    /// The firmware gets the buttons when it asks syscon for them. The power switch ends a sleep.
     pub fn set_buttons(&mut self, buttons: Buttons) {
-        self.kept.syscon.borrow_mut().set_buttons(buttons);
+        let mut syscon = self.kept.syscon.borrow_mut();
+        syscon.set_buttons(buttons);
+        self.is_asleep = syscon.is_asleep();
     }
 
     /// The data that syscon keeps for the next run. See docs/formats/syscon-state.md
@@ -188,6 +201,12 @@ impl Machine {
 
     /// The work that the emulator did not do since the start.
     pub fn warnings(&self) -> Vec<Warning> {
+        let mut warnings = self.part_warnings();
+        warnings.extend_from_slice(self.earlier_warnings.list());
+        warnings
+    }
+
+    fn part_warnings(&self) -> Vec<Warning> {
         let mut warnings = self.bus.warnings();
         warnings.extend(self.media_engine.warnings());
         warnings

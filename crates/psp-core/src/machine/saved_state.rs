@@ -1,7 +1,10 @@
 //! See docs/design.md#saved-states
 
-use super::Machine;
-use crate::saved_state::{Origin, SectionId, StateError, StateFile};
+use super::{Machine, parts::earlier_warnings};
+use crate::{
+    saved_state::{Origin, SectionId, StateError, StateFile},
+    warning::Warnings,
+};
 
 const CPU: SectionId = SectionId {
     name: "CPU",
@@ -9,7 +12,7 @@ const CPU: SectionId = SectionId {
 };
 const RUN: SectionId = SectionId {
     name: "run",
-    version: 1,
+    version: 2,
 };
 
 /// A machine that continues from a saved state.
@@ -36,7 +39,7 @@ impl Machine {
         let mut file = StateFile::load(bytes)?;
         Origin::new(&[], &[]).state(&mut file)?;
         let mut step = 0;
-        file.section(RUN, |section| section.value(&mut step))?;
+        run_state(&mut file, &mut step, &mut earlier_warnings())?;
         Ok(step)
     }
 
@@ -71,13 +74,27 @@ impl Machine {
             dma_to_media_engine: _,
             debug_uart: _,
             pins: _,
-            kept: _,
+            kept,
             // It is false in a new machine, so the next step examines all lines.
             is_settled: _,
+            is_asleep,
+            earlier_warnings,
         } = self;
-        file.section(RUN, |section| section.value(step))?;
+        run_state(file, step, earlier_warnings)?;
         file.section(CPU, |section| cpu.state(section))?;
         bus.state(file)?;
+        *is_asleep = kept.syscon.borrow().is_asleep();
         file.scope("Media Engine ", |file| media_engine.saved_state(file))
     }
+}
+
+fn run_state(
+    file: &mut StateFile<'_>,
+    step: &mut u64,
+    earlier_warnings: &mut Warnings,
+) -> Result<(), StateError> {
+    file.section(RUN, |section| {
+        section.value(step)?;
+        section.value(earlier_warnings)
+    })
 }

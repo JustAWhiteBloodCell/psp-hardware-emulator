@@ -57,6 +57,11 @@ impl Uart {
         std::mem::take(&mut self.output)
     }
 
+    /// Puts bytes back that nobody took.
+    pub(crate) fn put_output(&mut self, output: Vec<u8>) {
+        self.output = output;
+    }
+
     fn send(&mut self, value: u32) -> Result<(), Fault> {
         if self.control & TRANSMITTER_ON != TRANSMITTER_ON {
             let what = "a write while the control value is";

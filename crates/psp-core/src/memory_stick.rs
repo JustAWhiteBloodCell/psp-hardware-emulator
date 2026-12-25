@@ -109,6 +109,15 @@ impl MemoryStick {
         self.stick.is_some()
     }
 
+    /// The stick stays in the console, but it has no power also.
+    pub(crate) fn lose_power(&mut self) {
+        self.switch_off();
+        *self = Self {
+            stick: self.stick.take(),
+            ..Self::default()
+        };
+    }
+
     /// Starts the power of the stick.
     pub fn switch_on(&mut self) {
         self.has_power = true;

@@ -102,6 +102,7 @@ Add `--accept-certificates` to let KIRK accept each certificate of the console a
 | HOME | Home | Guide |
 | Volume up, volume down | Page Up, Page Down | |
 | Display, sound | D, M | |
+| Power switch, which starts or ends the sleep | P | |
 | Analog stick | | The left stick |
 
 A letter is a position on a US keyboard. The keyboard has no keys for the analog stick. The table of the keys is in [`crates/psp/src/input.rs`](crates/psp/src/input.rs).

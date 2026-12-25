@@ -51,7 +51,7 @@ impl Memory {
             writable: false,
         };
         Self {
-            // Main RAM is first because the CPU uses it most.
+            // Main RAM is first because the CPU uses it most. `take_main_ram` needs this also.
             regions: vec![
                 Region::ram("main RAM", 0x0800_0000, 32 << 20),
                 Region::ram("scratchpad", 0x0001_0000, 16 << 10),
@@ -167,6 +167,14 @@ impl Memory {
             file.section(id, |section| section.bytes(data))?;
         }
         Ok(())
+    }
+
+    /// Exchanges the main RAM, which is the first region.
+    pub(crate) fn take_main_ram(&mut self, old: &mut Self) {
+        let regions = self.regions.iter_mut().zip(&mut old.regions);
+        for (new, old) in regions.take(1) {
+            std::mem::swap(new, old);
+        }
     }
 
     /// A CPU reset removes the boot ROM. See docs/hardware/memory.md

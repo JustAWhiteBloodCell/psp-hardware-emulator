@@ -45,19 +45,34 @@ impl Warnings {
 
     /// Equal warnings use one entry. If the list is full, one last entry counts all others.
     pub fn add(&mut self, what: &'static str, value: u32) {
+        self.add_number(what.into(), value, 1);
+    }
+
+    /// Keeps the warning of a part that does not exist now.
+    pub(crate) fn add_earlier(&mut self, warning: &Warning) {
+        let Warning {
+            device,
+            what,
+            value,
+            count,
+        } = warning;
+        self.add_number(format!("{device}: {what}").into(), *value, *count);
+    }
+
+    fn add_number(&mut self, what: Cow<'static, str>, value: u32, count: u64) {
         let is_equal = |old: &&mut Warning| old.what == what && old.value == value;
         if let Some(old) = self.list.iter_mut().find(is_equal) {
-            old.count += 1;
+            old.count += count;
         } else if let Some(last) = self.list.get_mut(MAXIMUM) {
             last.value = value;
-            last.count += 1;
+            last.count += count;
         } else {
             let is_full = self.list.len() == MAXIMUM;
             self.list.push(Warning {
                 device: self.device,
-                what: if is_full { FULL } else { what }.into(),
+                what: if is_full { FULL.into() } else { what },
                 value,
-                count: 1,
+                count,
             });
         }
     }

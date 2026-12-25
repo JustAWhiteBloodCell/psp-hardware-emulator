@@ -25,7 +25,7 @@ use crate::{
     kirk::{Kirk, keys::Keys},
     lcd_controller::LcdController,
     media_engine::MediaEngine,
-    memory::Memory,
+    memory::{BOOT_ROM_SIZE, Memory},
     memory_controller::MemoryController,
     memory_protection::MemoryProtection,
     memory_stick::{MemoryStick, interface_1::Interface1},
@@ -38,6 +38,7 @@ use crate::{
     system_timers::SystemTimers,
     uart::Uart,
     umd::Umd,
+    warning::Warnings,
 };
 use std::{cell::RefCell, rc::Rc};
 
@@ -57,9 +58,12 @@ const CLOCK_REGISTERS: [u8; 3] = [8, 0, 0];
 /// Each run gives the same result. See docs/hardware/kirk.md#emulation
 const RANDOM_SEED: [u8; 32] = [0; 32];
 
-/// The parts that the machine makes only one time.
+/// The parts that a sleep does not make again. Each one has a function that removes the data
+/// that needs power. See docs/design.md#sleep
 #[derive(Clone)]
 pub(super) struct Kept {
+    /// The CPU can read it again after a sleep.
+    boot_rom: Rc<[u8; BOOT_ROM_SIZE]>,
     nand: Nand,
     kirk: Rc<RefCell<Kirk>>,
     graphics_engine: Rc<RefCell<GraphicsEngine>>,
@@ -69,13 +73,19 @@ pub(super) struct Kept {
 }
 
 impl Kept {
-    pub fn new(nand: NandImage, keys: Keys, graphics_engine: GraphicsEngine) -> Self {
+    pub fn new(
+        boot_rom: Rc<[u8; BOOT_ROM_SIZE]>,
+        nand: NandImage,
+        keys: Keys,
+        graphics_engine: GraphicsEngine,
+    ) -> Self {
         let syscon = shared(syscon::Port::new(SYSCON));
         let memory_stick = shared(MemoryStick::default());
         syscon
             .borrow_mut()
             .connect_memory_stick(memory_stick.clone());
         Self {
+            boot_rom,
             nand: Nand::new(nand),
             kirk: shared(Kirk::new(keys, RANDOM_SEED)),
             graphics_engine: shared(graphics_engine),
@@ -84,13 +94,32 @@ impl Kept {
             memory_stick,
         }
     }
+
+    /// Only syscon, the NAND, the disc and the stick keep data.
+    pub fn lose_power(&self) {
+        let Self {
+            boot_rom: _,
+            nand,
+            kirk,
+            graphics_engine,
+            syscon,
+            umd_drive,
+            memory_stick,
+        } = self;
+        nand.lose_power();
+        kirk.borrow_mut().lose_power();
+        graphics_engine.borrow_mut().lose_power();
+        syscon.borrow_mut().lose_power();
+        umd_drive.borrow_mut().lose_power();
+        memory_stick.borrow_mut().lose_power();
+    }
 }
 
 impl Machine {
     /// All other parts are new.
-    pub(super) fn with_parts(memory: Memory, kept: Kept) -> Self {
+    pub(super) fn with_parts(kept: Kept) -> Self {
         let system_registers = shared(SystemRegisters::new(CHIP_VERSION));
-        let mut bus = Bus::new(memory);
+        let mut bus = Bus::new(Memory::new(*kept.boot_rom));
         let pins = shared(Gpio::new(GPIO_INPUTS));
         syscon::connect(&kept.syscon, pins.clone(), &mut bus);
         kept.nand.attach_to(&mut bus);
@@ -111,9 +140,23 @@ impl Machine {
             dma_to_media_engine,
             debug_uart: shared(Uart::new("debug UART")),
             is_settled: false,
+            is_asleep: false,
+            earlier_warnings: earlier_warnings(),
         };
         machine.attach_devices();
+        machine.connect_media();
         machine
+    }
+
+    /// Two parts show if there is a disc and a stick.
+    fn connect_media(&mut self) {
+        if self.kept.umd_drive.borrow().has_disc() {
+            self.pins.borrow_mut().insert_disc();
+        }
+        if self.kept.memory_stick.borrow().has_stick() {
+            self.system_registers.borrow_mut().insert_memory_stick();
+        }
+        self.bus.find_next_event();
     }
 
     fn attach_devices(&mut self) {
@@ -196,4 +239,8 @@ fn attach_memory_dma(bus: &mut Bus) -> Rc<RefCell<dma_to_media_engine::Channel>>
 
 fn shared<T>(device: T) -> Rc<RefCell<T>> {
     Rc::new(RefCell::new(device))
+}
+
+pub(super) fn earlier_warnings() -> Warnings {
+    Warnings::new("before a sleep")
 }

@@ -49,6 +49,27 @@ pub struct Kirk {
 }
 
 impl Kirk {
+    /// The keys are not state, and the warnings are for the report of the run.
+    pub(crate) fn lose_power(&mut self) {
+        let Self {
+            keys: _,
+            random_seed: _,
+            random,
+            command,
+            result,
+            status,
+            pending,
+            enabled,
+            source,
+            target,
+            warnings: _,
+        } = self;
+        *random = None;
+        for register in [command, result, status, pending, enabled, source, target] {
+            *register = 0;
+        }
+    }
+
     /// The seed replaces the random hardware, so that each run gives the same result.
     pub fn new(keys: Keys, random_seed: [u8; 32]) -> Self {
         Self {

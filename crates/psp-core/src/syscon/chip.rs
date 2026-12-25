@@ -29,6 +29,7 @@ const SET_WATCHDOG: u8 = 0x31;
 const RESET_DEVICE: u8 = 0x32;
 const SET_STICK_POLLING: u8 = 0x33;
 const SET_REMOTE_POWER: u8 = 0x34;
+const SLEEP: u8 = 0x36;
 const SET_VOLTAGE: u8 = 0x42;
 const SET_POWER: u8 = 0x45;
 const GET_POWER_STATUS: u8 = 0x46;
@@ -56,7 +57,9 @@ const POWER_SWITCH_ON: u8 = 1 << 4;
 const NO_BUTTONS: u32 = 0x020F_7FFF;
 /// The bit is 1 if there is a stick.
 const HAS_MEMORY_STICK: u32 = 1 << 21;
-const COLD_START: u16 = 0;
+const RESUME: u16 = 1 << 7;
+/// The only one that the driver sends. We do not know its function.
+const SLEEP_CONDITION: u8 = 0x20;
 const NO_POWER_STATUS: u32 = 0;
 const NO_TEMPERATURE: u16 = 0;
 const NO_START_REQUEST: u8 = 0xFF;
@@ -73,9 +76,31 @@ pub(crate) struct Connections {
     pub umd_has_power: bool,
     pub(super) memory_stick: Rc<RefCell<MemoryStick>>,
     pub(super) clock: Clock,
+    /// Syscon switched the power of the other parts off.
+    is_asleep: bool,
+    /// The user still holds the switch that ended the sleep. The main CPU does not see it.
+    hides_switch: bool,
+    /// 0 is a cold start.
+    start_reason: u16,
 }
 
 impl Connections {
+    pub fn is_asleep(&self) -> bool {
+        self.is_asleep
+    }
+
+    /// Only a new press of the power switch ends the sleep.
+    pub fn set_buttons(&mut self, buttons: Buttons) {
+        let is_press = buttons.has(Button::Power) && !self.buttons.has(Button::Power);
+        self.buttons = buttons;
+        self.hides_switch &= buttons.has(Button::Power);
+        if self.is_asleep && is_press {
+            self.is_asleep = false;
+            self.hides_switch = true;
+            self.start_reason = RESUME;
+        }
+    }
+
     fn buttons(&self) -> [u8; 4] {
         let memory_stick = if self.memory_stick.borrow().has_stick() {
             HAS_MEMORY_STICK
@@ -87,7 +112,7 @@ impl Connections {
 
     /// The first byte of each answer.
     fn status(&self) -> u8 {
-        if self.buttons.has(Button::Power) {
+        if self.buttons.has(Button::Power) && !self.hides_switch {
             POWER_SWITCH_ON
         } else {
             0
@@ -100,6 +125,7 @@ impl Connections {
             (SET_UMD_POWER, &[value]) => self.umd_has_power = value != 0,
             (SET_MEMORY_STICK_POWER, &[0]) => self.memory_stick.borrow_mut().switch_off(),
             (SET_MEMORY_STICK_POWER, _) => self.memory_stick.borrow_mut().switch_on(),
+            (SLEEP, _) => self.is_asleep = true,
             _ => {}
         }
     }
@@ -142,7 +168,7 @@ impl Syscon {
                 let Stick { x, y } = connections.stick;
                 Ok([&connections.buttons()[..], &[x, y]].concat())
             }
-            (GET_START_REASON, []) => Ok(COLD_START.to_le_bytes().to_vec()),
+            (GET_START_REASON, []) => Ok(connections.start_reason.to_le_bytes().to_vec()),
             (GET_START_REQUEST, []) => Ok(vec![NO_START_REQUEST]),
             (GET_BUILD_TIME, []) => Ok(self.build_time.to_vec()),
             (GET_TEMPERATURE, []) => Ok(NO_TEMPERATURE.to_le_bytes().to_vec()),
@@ -179,6 +205,7 @@ impl Syscon {
                 | RESET_DEVICE
                 | SET_STICK_POLLING
                 | SET_REMOTE_POWER
+                | SLEEP
                 | SET_LEDS
                 | SET_UMD_POWER
                 | SET_MEMORY_STICK_POWER,
@@ -207,6 +234,7 @@ impl Syscon {
                 | RESET_DEVICE
                 | SET_STICK_POLLING
                 | SET_REMOTE_POWER
+                | SLEEP
                 | SET_VOLTAGE
                 | SET_POWER
                 | GET_POWER_STATUS
@@ -246,6 +274,7 @@ fn accept_switch(command: u8, value: u8) -> Result<Vec<u8>, Fault> {
         RESET_DEVICE => value & !RESET_MODE == RESET_UMD,
         SET_WATCHDOG => value == WATCHDOG_OFF || value > WATCHDOG_ON,
         SET_LEDS => value & !LED_BITS == 0,
+        SLEEP => value == SLEEP_CONDITION,
         _ => value <= 1,
     };
     if is_known {
@@ -329,10 +358,16 @@ impl Value for Connections {
             // The slot on the bus saves it.
             memory_stick: _,
             clock,
+            is_asleep,
+            hides_switch,
+            start_reason,
         } = self;
         section.value(buttons)?;
         section.value(stick)?;
         section.value(umd_has_power)?;
-        section.value(clock)
+        section.value(clock)?;
+        section.value(is_asleep)?;
+        section.value(hides_switch)?;
+        section.value(start_reason)
     }
 }

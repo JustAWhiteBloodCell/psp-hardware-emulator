@@ -96,6 +96,16 @@ impl GraphicsEngine {
         Self { stalls, ..self }
     }
 
+    /// The renderer must have no pixels that the memory does not have.
+    pub(crate) fn lose_power(&mut self) {
+        self.drawing.lose_power();
+        *self = Self {
+            drawing: std::mem::take(&mut self.drawing),
+            stalls: self.stalls,
+            ..Self::default()
+        };
+    }
+
     pub fn state(&self) -> &State {
         &self.state
     }

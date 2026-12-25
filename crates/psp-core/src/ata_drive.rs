@@ -117,6 +117,19 @@ impl AtaDrive {
         self.disc = Some(disc);
     }
 
+    pub(crate) fn has_disc(&self) -> bool {
+        self.disc.is_some()
+    }
+
+    /// The disc stays in the drive.
+    pub(crate) fn lose_power(&mut self) {
+        *self = Self {
+            disc: self.disc.take(),
+            refuses_discs: self.refuses_discs,
+            ..Self::default()
+        };
+    }
+
     /// Without power, the drive finds no disc. See docs/hardware/umd.md#disc-power
     pub fn set_disc_power(&mut self, disc_has_power: bool) {
         self.disc_has_power = disc_has_power;

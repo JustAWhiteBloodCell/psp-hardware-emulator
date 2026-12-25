@@ -64,7 +64,7 @@ impl Port {
 
     /// The firmware gets the buttons with its next command.
     pub fn set_buttons(&mut self, buttons: Buttons) {
-        self.connections.buttons = buttons;
+        self.connections.set_buttons(buttons);
     }
 
     /// The firmware gets the position with its next command.
@@ -75,6 +75,34 @@ impl Port {
     /// Syscon controls the power of the stick, and it sees if there is one.
     pub fn connect_memory_stick(&mut self, controller: Rc<RefCell<MemoryStick>>) {
         self.connections.memory_stick = controller;
+    }
+
+    /// Syscon keeps its data, but the port is a part of the main chip.
+    pub(crate) fn lose_power(&mut self) {
+        let Self {
+            chip: _,
+            connections,
+            control_0,
+            control_1,
+            transmit,
+            receive,
+            overrun,
+        } = self;
+        connections.umd_has_power = false;
+        *control_0 = 0;
+        *control_1 = 0;
+        transmit.clear();
+        receive.clear();
+        *overrun = false;
+    }
+
+    pub(crate) fn is_asleep(&self) -> bool {
+        self.connections.is_asleep()
+    }
+
+    /// The bus does not operate during a sleep, but the clock does.
+    pub(crate) fn advance_clock(&mut self, cycles: u32) {
+        self.connections.clock.advance(cycles);
     }
 
     /// The data that syscon keeps while the console is off.
@@ -173,7 +201,7 @@ impl Device for Port {
     }
 
     fn advance(&mut self, cycles: u32) {
-        self.connections.clock.advance(cycles);
+        self.advance_clock(cycles);
     }
 
     fn warnings(&self) -> Vec<Warning> {
@@ -183,7 +211,7 @@ impl Device for Port {
     fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
         let id = SectionId {
             name: DEVICE,
-            version: 2,
+            version: 3,
         };
         let Self {
             chip,

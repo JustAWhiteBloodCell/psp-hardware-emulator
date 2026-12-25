@@ -83,6 +83,38 @@ impl Controller {
         }
     }
 
+    pub fn lose_power(&mut self) {
+        let Self {
+            image: _,
+            page,
+            control,
+            write_enable,
+            command,
+            serial_data,
+            erase_page,
+            dma_page,
+            dma_control,
+            interrupt_enable,
+            interrupt_events,
+            unknown_200,
+        } = self;
+        *page = [0; PAGE_SIZE];
+        serial_data.clear();
+        *erase_page = None;
+        for register in [
+            control,
+            write_enable,
+            command,
+            dma_page,
+            dma_control,
+            interrupt_enable,
+            interrupt_events,
+            unknown_200,
+        ] {
+            *register = 0;
+        }
+    }
+
     fn start_command(&mut self, command: u32) -> Result<(), Fault> {
         self.serial_data.clear();
         let erase_page = self.erase_page.take();

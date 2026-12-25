@@ -17,6 +17,12 @@ cargo run --profile fast -p psp -- --boot BOOT_ROM firmware/nand/NAME.bin firmwa
 - **Equal runs stay equal.** The clock moves only with the CPU cycles of the emulator. Two runs with a copy of the same file give the same result. Only the time of the host in the new files is different.
 - **`--add-closed-time`** adds the time of the host that passed after the end of the last run, as on a real console that is off. Then two runs are not equal. If the time of the host went back, the program adds nothing and gives a warning.
 
+## What the file does not have
+
+The [battery parameter](../hardware/syscon.md#battery-parameter) and the reason of the start are not in the file, because the file is for a console that starts again from its boot ROM with an empty main RAM. The 1.50 IPL writes the parameter at each such start, before a program reads it. `inferred` from our run We did not examine this for the other versions. If a program reads the parameter first, it gets 0.
+
+A run that ends during a [sleep](../design.md#sleep) thus continues with a cold start. Use a [saved state](../design.md#saved-states) to continue the sleep itself.
+
 ## Layout
 
 All numbers are little-endian.

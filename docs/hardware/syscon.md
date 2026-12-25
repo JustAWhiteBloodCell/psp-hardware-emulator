@@ -123,6 +123,7 @@ These are the commands that the 1.50 IPL, the 1.50 kernel and the 1.50 VSH send.
 | `0x32` | Reset a device | No data. See [Switches](#switches) |
 | `0x33` | Set the polling of the analog stick | No data |
 | `0x34` | Set the power of the headphone remote | No data |
+| `0x36` | Start the sleep | See [Sleep](#sleep). The driver does not read the answer |
 | `0x42` | Set a voltage | No data. The command has a selection byte and a value of 16 bits |
 | `0x45` | Set the power of parts of the console | No data. See [Power of the parts](#power-of-the-parts) |
 | `0x46` | Read the power status | 4 bytes. In the PSP-1000, the bits show which parts have power |
@@ -146,6 +147,14 @@ Bytes 0 and 1 of parameter 0 are a capacity of the battery, with the low byte fi
 Before a sleep, `power.prx` 1.50 reads the parameter with `0x26`. It changes only bytes 0 and 1, and sends the 8 bytes again with `0x25`. After the wake-up, it does the same with a different capacity. `inferred` from `power.prx` at `0x2164` and from our run
 
 A new syscon also permits `0x26` with a byte for the parameter number. `documented` [3]
+
+### Sleep
+
+Command `0x36` switches the power of the main chip off, but not that of the main RAM. The name is `documented` [3]. It has one data byte, a condition for the wake-up. The syscon program of [4] uses only bits 3 to 5 of it. `documented` [4] `syscon.prx` 1.50 sent `0x20` in our run. We do not know the function of this bit.
+
+After the command, the driver waits in an endless loop. `inferred` from `syscon.prx` 1.50 at `0x31E8`
+
+The power switch and the alarm can end the sleep. `documented` [10] Then the CPU starts at the boot ROM as at a cold start, and bit 7 of the start reason is 1. `documented` [3] The IPL examines this bit and continues the firmware from the main RAM. `inferred` from the 1.50 IPL, part 2, at `0x4000494`
 
 ### Buttons
 
@@ -234,7 +243,8 @@ The modules are in `crates/psp-core/src/syscon/`.
 - Syscon answers immediately. On a console, it needs time. This is a `guess` that no program needs the delay.
 - Pin 4 becomes high with the answer, and low when pin 3 becomes low. This is `inferred` from the edge mode that [5] selects. The time of the low edge is a `guess`.
 - Bit 4 of the status byte shows the power switch. The other bits are always 0. This is a `guess`.
-- The start reason is 0, a cold start. This is a `guess`.
+- The start reason is 0 at a cold start and `0x80` after a sleep. This is a `guess` for the other bits, which can tell what ended the sleep.
+- The sleep accepts only the condition `0x20`. Only a new press of the power switch ends it: a switch that the user still holds does not. This is a `guess`. The main CPU does not see this press until the user releases the switch. This is also a `guess`: if 1.50 sees it, it starts the next sleep at the release, and a console does not do this after a usual short press. The alarm does not end the sleep, and gives the warning that it does not ring. For the other parts, see [design.md](../design.md#sleep).
 - The power status is 0: no optional part has power. This is a `guess`.
 - The program gives the buttons to the machine. The switches of bits 13 and 14 are off, and there is no remote and no disc. Bit 21 is 1 while the machine has a Memory Stick.
 - The stick stays in the center until the program moves it. The polling command `0x33` has no effect on it, which is a `guess`.
@@ -257,6 +267,9 @@ These conditions are faults, so that we see them: an unknown command, an unknown
 - **What does syscon answer on our console?** Record the answers to the commands of this page.
 - **Does the firmware use our machine as a development unit?** The sources disagree. [6] gives the type 0 to the retail board TA-079 v1, but [3] uses this type for a development unit. Find the code of the firmware that reads the type, and read the version on a console.
 - **What does syscon answer to `0x61` and `0x67` without a battery?** Remove the battery of a console, use the power adapter, and record the result code and the data.
+- **What is the start reason after a sleep?** Let a console sleep. Wake it with the switch and with the alarm, and read command `0x0E`.
+- **Does the main CPU see the press that ends the sleep?** Wake a console, hold the switch for two seconds, and release it. If the console sleeps again or switches off, the main CPU sees the press.
+- **Does a switch that the user holds end the sleep?** Hold the power switch for one second, and look if the console sleeps.
 - **How long does an answer take?** Measure the time between pin 3 and pin 4.
 - **When does pin 4 become low?** Read the pin after each step of an exchange.
 
@@ -271,3 +284,4 @@ These conditions are faults, so that we see them: an unknown command, an unknown
 7. PSPSDK, [`pspctrl.h`](https://github.com/pspdev/pspsdk/blob/master/src/ctrl/pspctrl.h)
 8. uOFW, [`include/ctrl.h`](https://github.com/uofw/uofw/blob/f7b0623168842f02cddbdbf9437ac0c2380c51c8/include/ctrl.h)
 9. uOFW, [`src/kd/power/power.c`](https://github.com/uofw/uofw/blob/f7b0623168842f02cddbdbf9437ac0c2380c51c8/src/kd/power/power.c), `_scePowerChangeSuspendCap`
+10. uOFW, [`src/kd/power/powerSwitch.c`](https://github.com/uofw/uofw/blob/f7b0623168842f02cddbdbf9437ac0c2380c51c8/src/kd/power/powerSwitch.c)

@@ -57,6 +57,13 @@ impl Drawing {
         }
     }
 
+    pub fn lose_power(&mut self) {
+        *self = Self {
+            renderer: self.renderer.take(),
+            ..Self::default()
+        };
+    }
+
     pub fn warnings(&self) -> &[Warning] {
         self.warnings.list()
     }

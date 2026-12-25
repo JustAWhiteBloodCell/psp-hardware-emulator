@@ -326,6 +326,16 @@ fn syscon_gives_the_last_battery_parameter() {
     assert_eq!(machine.exchange(&[0x26, 2]), expected);
 }
 
+/// The driver of 1.50 sends only the condition 0x20.
+#[test]
+fn a_sleep_with_an_unknown_condition_is_a_fault() {
+    for condition in [0x00, 0x08, 0x30] {
+        let fault = Machine::new().request_fault(&with_checksum(&[0x36, 3, condition]));
+        let value = 0x3600 | u32::from(condition);
+        assert_eq!(fault, unsupported("the switch command and value", value));
+    }
+}
+
 /// The IPL sends these commands after a sleep. The values are guesses.
 #[test]
 fn the_commands_after_a_sleep_show_no_battery() {
