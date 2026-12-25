@@ -13,6 +13,7 @@ fn the_registers_after_a_reset() {
     assert_eq!(machine.cop0(cop0::CONFIG), 2 << 9 | 2 << 6);
     assert_eq!(machine.cop0(cop0::CPU_ID), 0, "the main CPU");
     assert_eq!(machine.cop0(24), 0, "no second-level cache");
+    assert_eq!(machine.cop0(15), 0, "a guess for the version of the CPU");
 }
 
 #[test]
@@ -42,8 +43,13 @@ fn a_program_can_only_write_the_software_interrupts_in_the_cause() {
 
 #[test]
 fn an_unknown_register_stops_the_machine() {
-    // Register 15 has the version of the CPU, and we do not know its value.
-    for instruction in [mfc0(1, 15), mfc0(1, 0), mtc0(1, 7), mtc0(1, 16)] {
+    for instruction in [
+        mfc0(1, 0),
+        mfc0(1, 10),
+        mtc0(1, 7),
+        mtc0(1, 16),
+        mtc0(1, 15),
+    ] {
         let unknown = StopCause::Unknown(Instruction(instruction));
         assert_eq!(Machine::new(&[instruction]).stop(), unknown);
     }

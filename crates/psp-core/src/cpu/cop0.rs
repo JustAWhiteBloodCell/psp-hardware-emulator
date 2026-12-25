@@ -29,6 +29,7 @@ mod number {
     pub const STATUS: usize = 12;
     pub const CAUSE: usize = 13;
     pub const EPC: usize = 14;
+    pub const VERSION: usize = 15;
     pub const CONFIG: usize = 16;
     pub const SYSCALL_CODE: usize = 21;
     pub const CPU_ID: usize = 22;
@@ -87,6 +88,8 @@ impl Cop0 {
             number::STATUS => self.status,
             number::CAUSE => self.cause(),
             number::EPC => self.epc,
+            // A guess. See docs/hardware/cpu.md#cop0-registers
+            number::VERSION => 0,
             number::CONFIG => CACHE_SIZES,
             number::SYSCALL_CODE => self.syscall_code,
             number::CPU_ID => self.cpu_id,

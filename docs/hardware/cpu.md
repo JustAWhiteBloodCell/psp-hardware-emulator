@@ -120,6 +120,7 @@ The MIPS manual does not permit this, but the CPU has a fixed behavior. All rule
 | 12 | Status | See the subsequent table | `documented` [3] |
 | 13 | Cause | The exception code, the active interrupts and the delay slot bit | `documented` [3] |
 | 14 | EPC | The return address of an exception | `documented` [3] |
+| 15 | PRId | The version of the CPU. Read-only. We do not know its value, so the emulator gives 0, which is a `guess` | `documented` [3] |
 | 16 | Config | Bits 6 to 8 give the size of the data cache, and bits 9 to 11 that of the instruction cache. The size is 4 KiB, and it doubles for each step | `inferred` from `cache.S` in [5] |
 | 21 | SCCode | The code of the last `syscall`, times 4 | `inferred` from `syscallExcepHandler` in [5] |
 | 22 | CPUId | 0 on the main CPU and 1 on the Media Engine | `documented` [5] |
@@ -127,6 +128,8 @@ The MIPS manual does not permit this, but the CPU has a fixed behavior. All rule
 | 25 | EBase | The address of the exception handler | `inferred` from `excep.S` in [5] |
 | 28, 29 | TagLo, TagHi | The tags of the two ways of a cache line | `inferred` from `start.S` of sysmem in [5] |
 | 30 | ErrorEPC | The return address of an error | `documented` [3] |
+
+`sysmem.prx` 1.50 reads PRId when it saves the registers of the CPU before a sleep. It does not write it back or compare it after the wake-up, so our value has no effect there. `inferred` from `sysmem.prx` at `0x8674` and `0x8868`
 
 Each cache has 16 KiB. `documented` [1] Thus our Config value is `0x480`. The value of the other bits is a `guess`.
 
@@ -225,7 +228,7 @@ Each instruction uses one cycle. This is a `guess`, and it is not correct for a 
 - **What are the values of Config and Status after a reset?** Read them in the first instructions of an IPL.
 - **Is Count as fast as the CPU clock?** Compare it with the system timer.
 - **Does `halt` end if IE is 0?** Set IE to 0, start a timer interrupt, and then run `halt`.
-- **What is the value of COP0 register 15?** Read it on each model.
+- **What is the value of COP0 register 15?** Read it with `mfc0` in kernel mode, on each model and on the two CPUs. No source on this page gives the value for the CPU of the PSP.
 - **Does `sc` fail after an interrupt?** Run `ll` and `sc` in a loop with a timer interrupt.
 
 ## Sources
