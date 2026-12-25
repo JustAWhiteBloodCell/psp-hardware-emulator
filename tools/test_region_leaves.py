@@ -44,7 +44,7 @@ class LeavesTest(unittest.TestCase):
     def test_the_bytes_before_the_table_are_not_a_certificate(self):
         self.assertEqual(tool.make_leaves([0x0F])[0x102][:TABLE], bytes(TABLE))
 
-    def test_the_usual_codes_are_the_codes_of_a_disc_image(self):
+    def test_the_usual_codes_have_the_sixteen_codes_of_three_groups(self):
         self.assertEqual(len(tool.CODES), 16)
         self.assertEqual({code >> 28 for code in tool.CODES}, {0, 1, 2})
 
