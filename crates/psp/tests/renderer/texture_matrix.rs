@@ -72,6 +72,14 @@ fn a_texture_matrix_has_the_pixels_of_the_reference() {
     );
 }
 
+/// Texel N of a line has the red N. The filter uses 4 bits for the location between two centers.
+fn linear_red(coordinate: f64) -> u32 {
+    let sixteenths = ((coordinate - 0.5) * 16.0).floor() as i32;
+    let red = |texel: i32| texel.rem_euclid(16);
+    let (texel, part) = (sixteenths.div_euclid(16), sixteenths.rem_euclid(16));
+    ((red(texel) * (16 - part) + red(texel + 1) * part) / 16) as u32
+}
+
 /// Q is 0.5 - X, so it is 0 at the column 12 and negative after it.
 #[test]
 fn each_pixel_divides_by_its_own_q() {
@@ -81,9 +89,20 @@ fn each_pixel_divides_by_its_own_q() {
             for magnify in [0, 1] {
                 let mut bench = Bench::new(device);
                 let texture = textured(&mut bench);
-                // S is always the same, and T is 0.53125 * Q.
+                // S is always the same, and T is 69 / 128 * Q.
                 let q_matrix = [
-                    0.0, -0.53125, -1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, S, 0.265_625, 0.5,
+                    0.0,
+                    -0.539_062_5,
+                    -1.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    S,
+                    0.269_531_25,
+                    0.5,
                 ];
                 let commands = [
                     &identity()[..],
@@ -97,17 +116,18 @@ fn each_pixel_divides_by_its_own_q() {
                     &large_triangle(0.0),
                     TRIANGLES | 3,
                 );
-                bench.assert_pixels(&format!("filter {magnify}"), |x, y| {
+                bench.assert_pixels(&format!("filter {magnify}"), |x, _| {
                     if x >= 12 {
                         // The last texel, also with the linear filter and without the clamp.
                         return OLD & 0xFF00_0000 | 0x0F0F;
                     }
-                    if magnify == 1 {
-                        return bench.pixel(x, y);
-                    }
                     let q = 0.5 - ((f64::from(x) + 0.5) / 8.0 - 1.0);
-                    let column = (f64::from(S) / q * 16.0) as u32 % 16;
-                    OLD & 0xFF00_0000 | column | 8 << 8
+                    let coordinate = f64::from(S) / q * 16.0;
+                    let red = match magnify {
+                        0 => coordinate as u32,
+                        _ => linear_red(coordinate),
+                    };
+                    OLD & 0xFF00_0000 | red | 8 << 8
                 });
             }
         },
