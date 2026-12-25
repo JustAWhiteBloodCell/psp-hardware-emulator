@@ -73,7 +73,8 @@ We put the unchanged blocks into a NAND image that has only an IPL, and started 
 - Our boot ROM accepted all 45 blocks. The last block started the reset in the emulator, and the code of ARK-4 then ran. It writes to the stack immediately, so it needs `$sp` from before the reset. The [reset](cpu.md#reset) keeps the CPU registers.
 - The code then started the official IPL. The second part of the IPL was decrypted and decompressed correctly, and ran at `0x04000000`. Thus this way does not need the bytes of the real boot ROM until this point.
 - The second part reads the version of the power chip with [syscon command `0x40`](syscon.md#commands).
-- After 37,590,267 steps, the CPU stopped at `0x040051A4`. The IPL starts KIRK command 15, and reads the start register `0x1DE0000C` until bit 0 is 0. Our KIRK does not support a read of this register.
+- It then starts KIRK command 15, and reads the start register `0x1DE0000C` until bit 0 is 0. Our KIRK [gives 0](kirk.md#emulation).
+- After 37,590,278 steps, the CPU stopped at `0x040051D0`. The IPL reads the KIRK register `0x1DE00020`, and writes the bits that are 1 in this value and in the status to `0x1DE00028`. Our KIRK does not support a read of `0x1DE00020`.
 - The image has no files, so the start cannot get to the kernel.
 
 ## In the emulator
