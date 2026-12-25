@@ -97,6 +97,15 @@ We recorded the writes of 1.50 in the emulator. All facts are `inferred` from th
 - A press of the sound button for approximately one second writes the level 0. The next short press writes the old level.
 - A new start of the kernel first switches off all outputs.
 
+### Start in 6.61
+
+The driver `codec_01g.prx` of 6.61 switches on output 1 at its start, before it knows which output it needs. The emulator then gives the warning "ignored the start of a different output: 0x60". The sound of 6.61 does not need this step. All facts are `inferred` from `codec_01g.prx` and from a run of 6.61, if a line has no other label.
+
+1. After the reset, the driver writes the values of a table in its data. The value for register 26 is `0x060`. This switches on the two sides of output 1, but no converter, so output 1 has no signal. It is a `guess` that this prepares the output, to prevent a noise in the headphones.
+2. Then `impose_01g.prx` selects the outputs with one function of the driver. It has one argument for output 1 and one for output 2. The function writes `0x1E0` for output 1 and `0x19A` for output 2. The two values contain the two converters. `documented` for the bits in the function `sceCodecOutputEnable` of [7]
+
+In the run, the chip had `0x19A` in register 26 during the start logo and at the first page of the settings. Thus output 2 was on, with the level `0x6E` as in 1.50. The value also has bit 1, which the [table](#registers-for-the-sound) does not have. The emulator ignores this bit without a warning.
+
 ## Emulation
 
 The modules are `crates/psp-core/src/i2c.rs`, `crates/psp-core/src/clock_generator.rs` and `crates/psp-core/src/audio_codec.rs`.
@@ -130,3 +139,4 @@ The modules are `crates/psp-core/src/i2c.rs`, `crates/psp-core/src/clock_generat
 4. uOFW, [`src/kd/clockgen/clockgen.c`](https://github.com/uofw/uofw/blob/f7b0623168842f02cddbdbf9437ac0c2380c51c8/src/kd/clockgen/clockgen.c)
 5. The 2.50 IPL, part 2, function at `0x04008500`
 6. Wolfson, [WM8750L data sheet](https://dtsheet.com/doc/1791637/wolfson-wm8750l), Rev 4.2, August 2005: "Analogue outputs", "Power management" and "Register map"
+7. uOFW, [`src/kd/codec/codec.c`](https://github.com/uofw/uofw/blob/f7b0623168842f02cddbdbf9437ac0c2380c51c8/src/kd/codec/codec.c)
