@@ -275,6 +275,19 @@ python3 -I tools/nand_image.py IPL_BLOCKS FLASH0_FOLDER firmware/nand/NAME.bin -
 
 The table then has all [region codes](../hardware/umd.md#region-codes). Write one or more codes after the option to select them, for example `--invented-regions 0x0F`. All other bytes of the leaves are 0, so there is no certificate and no value of a console. The emulator does not use the values of 16 bytes.
 
+### Invented certificate
+
+Leaf `0x100` has a [certificate](../hardware/kirk.md#effects-of-command-18-in-150) at the offset `0x38`, and leaf `0x120` is its backup. `chkreg` takes the code of the console from it. All numbers have the high byte first.
+
+| Offset in the certificate | Contents | Our value | Evidence |
+|---|---|---|---|
+| 2 | Company | 1 | `documented` [4] |
+| 4 | Product. `update_plugin` subtracts 3 and gets the region: 0 is Japan, and 1 is North America | 4 | The position is `inferred` from `chkreg.prx` 1.50, and the regions are `documented` [4] |
+| 6 | Mainboard. 1 is TA-079 or TA-081 | 1 | The position is `inferred` from `chkreg.prx` 1.50, and the value is `documented` [4] |
+| 8 | Factory, in bits 2 to 7 | 0 | `inferred` from `chkreg.prx` 1.50. The value is a `guess` |
+
+The option `--invented-certificate` writes this code, together with `--invented-regions`. All other bytes are 0: there is no serial number, no key and no signature. No console accepts this certificate, so the emulator needs its option `--accept-certificates`.
+
 ### Leaves that the IPL reads
 
 The IPL reads leaves 4, 5 and 6, with 512 bytes each. We found no use of the ID storage in part 3. `inferred` from the 1.50 IPL
@@ -325,3 +338,4 @@ This data is different in each console. Examples are the MAC address, the region
 1. uOFW, [`src/kd/idstorage/idstorage.c`](https://github.com/uofw/uofw/blob/f7b0623168842f02cddbdbf9437ac0c2380c51c8/src/kd/idstorage/idstorage.c)
 2. iplsdk, [`src/lflash/lflash.c`](https://github.com/DaveeFTW/iplsdk/blob/ca02f07c4e068fff84d3336d63d2db7b220e4bd5/src/lflash/lflash.c)
 3. PSP Developer wiki, [NAND Flash Memory](https://psdevwiki.com/psp/NAND_Flash_Memory)
+4. uOFW, [`include/chkreg.h`](https://github.com/uofw/uofw/blob/f7b0623168842f02cddbdbf9437ac0c2380c51c8/include/chkreg.h) and [`include/openpsid_kernel.h`](https://github.com/uofw/uofw/blob/f7b0623168842f02cddbdbf9437ac0c2380c51c8/include/openpsid_kernel.h)

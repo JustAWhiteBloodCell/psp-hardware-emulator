@@ -12,6 +12,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import id_storage
+import certificate_leaf
 import region_leaves
 import ipl_image
 import nand_image as tool
@@ -182,6 +183,19 @@ class CommandTest(unittest.TestCase):
                              region_leaves.make_leaves(codes))
             self.assertIn("invented", self.text.getvalue())
             self.assertNotIn("identifies a console", self.text.getvalue())
+
+    def test_adds_an_invented_certificate(self):
+        out = self.root / "nand/certificate.bin"
+        options = ["--invented-regions", "0x1F", "--invented-certificate"]
+        self.assertEqual(self.run_tool(out, *options), 0)
+        self.assertEqual(id_storage.read_storage(out.read_bytes()),
+                         region_leaves.make_leaves([0x1F]) | certificate_leaf.make_leaves())
+        self.assertIn("--accept-certificates", self.text.getvalue())
+
+    def test_refuses_an_invented_certificate_without_invented_regions(self):
+        for options in ([], ["--id-storage", "x"]):
+            with self.assertRaises(SystemExit):
+                self.run_tool(self.root / "nand/a.bin", "--invented-certificate", *options)
 
     def test_refuses_regions_together_with_a_dump(self):
         with self.assertRaises(SystemExit):

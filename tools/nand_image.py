@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import certificate_leaf
 import console_layer
 import id_storage
 import ipl_image
@@ -168,7 +169,8 @@ def read_leaves(args):
     if args.id_storage:
         return id_storage.read_dump(args.id_storage.read_bytes())
     if args.invented_regions is not None:
-        return region_leaves.make_leaves(args.invented_regions or region_leaves.CODES)
+        leaves = region_leaves.make_leaves(args.invented_regions or region_leaves.CODES)
+        return leaves | (certificate_leaf.make_leaves() if args.invented_certificate else {})
     return {}
 
 
@@ -182,7 +184,11 @@ def main(argv):
                               help="leaves 0 to 0x13F from a console, 512 bytes each")
     leaf_options.add_argument("--invented-regions", type=lambda text: int(text, 0), nargs="*",
                               metavar="CODE", help="a region table with these codes, or with all")
+    parser.add_argument("--invented-certificate", action="store_true",
+                        help="the code of a PSP-1000, only together with --invented-regions")
     args = parser.parse_args(argv)
+    if args.invented_certificate and args.invented_regions is None:
+        parser.error("--invented-certificate needs --invented-regions")
     try:
         ipl = args.ipl.read_bytes()
         updater_files = read_folder(args.flash0)
@@ -198,6 +204,8 @@ def main(argv):
         print("the modules have the layer of the emulated console")
     if args.invented_regions is not None:
         print("the ID storage has only an invented region table")
+        if args.invented_certificate:
+            print("and an invented certificate. Use the option --accept-certificates of psp")
     elif leaves:
         print(f"the ID storage has {len(leaves)} {'leaf' if len(leaves) == 1 else 'leaves'}. "
               "This image identifies a console, so do not share it")
