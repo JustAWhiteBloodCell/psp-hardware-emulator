@@ -19,7 +19,7 @@ It is a mask ROM in the CPU, so no updater contains it. We recreate its behavior
 **The 2.60 IPL uses 640 bytes of the boot ROM, from `0xBFC00040`, to decrypt its own second stage.** `documented` [3] A recreated boot ROM has different bytes, so this IPL cannot start with it.
 
 - Firmware before 2.60: a recreated boot ROM is probably sufficient. This is `inferred` from [4], which says that Sony started to use the bytes in 2.60. Decrypt the 1.00 and 1.50 IPLs to make sure.
-- Firmware from 2.60: a dump of the real boot ROM is necessary. `documented` [4] We did not examine each later version.
+- Firmware from 2.60: a dump of the real boot ROM is necessary. `documented` [4] We examined only one later version, [6.61](cfw-start.md#first-part-of-the-661-ipl), and it uses the same 640 bytes.
 - Do not patch the IPL to prevent this problem. The firmware must stay unchanged.
 
 A software reset removes the boot ROM from the memory map. The SRAM at `0xBFD00000` then shows at the reset vector. The address `0xBFD00000` is then not valid. `documented` [4] The 1.50 IPL does this reset at its start.
