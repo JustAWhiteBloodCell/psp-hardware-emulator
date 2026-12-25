@@ -2,7 +2,7 @@
 
 The feature suite tells a person which features operate on a firmware image. The person can be the developer of a custom firmware (CFW) who wants to know if games will load.
 
-**A part of this page is a design.** The [command](#command) and the programs `module`, `threads`, `clock`, `exit`, `save-data`, `sound`, `memory`, `files-stick`, `files-disc` and `graphics` exist now. The other programs do not. The label `guess` shows which parts need a trial first.
+**A part of this page is a design.** The [command](#command) and the programs `module`, `threads`, `clock`, `exit`, `save-data`, `sound`, `memory`, `files-stick`, `files-disc`, `graphics` and `display` exist now. The other programs do not. The label `guess` shows which parts need a trial first.
 
 The suite has small programs of our own. Each program examines one feature and writes its result. The same programs run in the emulator and on a console.
 
@@ -197,7 +197,7 @@ The sequence is the sequence of the work. The first group has what the first gam
 | `files-stick` | Create, read, write, seek, rename, delete and folders, also asynchronous | `guest/suite/files-stick` | See [Files on the stick](#files-on-the-stick) |
 | `files-disc` | Read by path and by sector number, seek, folders, also asynchronous | `guest/suite/files-disc` | See [Files on the disc](#files-on-the-disc) |
 | `graphics` | Areas of the [page](hardware/graphics-engine.md): lists, shapes, transformation, textures, blending, pixel tests and copies | `guest/suite/graphics` | It reads the pixels from the graphics memory. See [Graphics](#graphics) |
-| `display` | Vertical blank, pixel formats, change of the buffer, and the frame time | To write | `colors` shows a picture, but it examines nothing |
+| `display` | Vertical blank, pixel formats, change of the buffer, and the frame time | `guest/suite/display` | See [Display](#display) |
 | `buttons` | Each button and the analog stick | To write | `colors` shows the buttons. The suite presses all buttons again and again, and the program waits for each one. `--move-stick` moves the analog stick |
 | `sound` | Output 0 with its channels and volumes, and output 1 with other sample rates | `guest/suite/sound` | See [Sound](#sound). `tones` plays, but examines nothing. Emulator: write the words of the output to a file |
 | `save-data` | Save and load with the functions of the firmware, two saves, damaged data and the necessary space | `guest/suite/save-data` | See [Save data](#save-data) |
@@ -443,6 +443,17 @@ The program has 63 checks:
 On 1.50, all 63 checks passed from the disc and from the stick. With the deliberate error, the result was `FAIL`. `inferred` from three runs in the emulator, with the software driver for the GPU of the host. The expected values are `documented` on the page of the graphics engine, and no console verified them with this program.
 
 It only measures the number of pixels of a line and of a triangle with centers on its side. It does not examine light, fog, curved surfaces, bones, morphing, levels, linear filters, compressed textures, dithering and smooth colors. Each of them is a later program or a later check.
+
+### Display
+
+The program has 25 checks. Its times come from the [timing of the LCD](hardware/display.md#timing-of-the-lcd): 9 MHz, 525 pixels in a line, 286 lines in a frame, and 14 of them without a picture.
+
+- The tolerance of a time is two lines, 117 microseconds. The timer counts complete lines, so each end of a measurement can be one line late.
+- 60 frames must have 1,001,000 microseconds. The program measured 1,001,000.
+- A new buffer for the next frame waits for the vertical blank. A new buffer for the next line is active two lines later.
+- On 1.50, all 25 checks passed from the disc and from the stick. `inferred` from the runs in the emulator
+
+It reads the state of the driver. It does not know which picture the screen shows, so it does not examine the colors of the four formats. It also does not examine the change of the format without a wait.
 
 ## Expected results
 

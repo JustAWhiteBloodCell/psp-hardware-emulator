@@ -9,6 +9,8 @@
 #define CELL_REFUSED 0xFF00C0E0u
 
 void show_cells(int count);
+/* Shows the cells again after a program showed a different picture. */
+void show_picture(void);
 void draw_cell(int number, u32 color);
 void draw_border(u32 color);
 

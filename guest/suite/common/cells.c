@@ -49,6 +49,11 @@ void show_cells(int count)
 	fill(0, 0, WIDTH, HEIGHT, BLACK);
 	for (int i = 0; i < count; i++)
 		draw_cell(i, GRAY);
+	show_picture();
+}
+
+void show_picture(void)
+{
 	sceDisplaySetMode(0, WIDTH, HEIGHT);
 	sceDisplaySetFrameBuf(PICTURE, STRIDE, PSP_DISPLAY_PIXEL_FORMAT_8888,
 			      PSP_DISPLAY_SETBUF_NEXTFRAME);
