@@ -2,6 +2,8 @@
 
 mod attributes;
 mod command;
+mod fat_volume;
+mod format;
 mod interface;
 pub mod interface_1;
 mod link;

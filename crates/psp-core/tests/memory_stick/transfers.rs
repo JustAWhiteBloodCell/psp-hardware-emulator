@@ -196,7 +196,7 @@ fn a_storage_is_protected_if_it_does_not_tell_differently() {
 
 #[test]
 fn an_unknown_command_is_a_fault() {
-    for code in [0x00, 0x10, 0x26, 0xFF] {
+    for code in [0x00, 0x12, 0x26, 0xFF] {
         let mut controller = with_storage(Sectors::new(8));
         let fault = unsupported("the command of the stick", code.into());
         let short = send(&mut controller, SET_COMMAND, &[code]);

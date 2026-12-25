@@ -3,6 +3,7 @@
 
 use super::{
     attributes::{self, Geometry},
+    format::{self, FormatError},
     storage::{SECTOR_SIZE, Sector, Storage, StorageError},
     unsupported,
 };
@@ -11,6 +12,7 @@ use crate::{
     saved_state::{Section, StateError, Value},
 };
 
+const FORMAT: u8 = 0x10;
 const SLEEP: u8 = 0x11;
 const READ_DATA: u8 = 0x20;
 const WRITE_DATA: u8 = 0x21;
@@ -84,6 +86,7 @@ impl Commands {
         }
         self.phase = Phase::Idle;
         let area = match command {
+            FORMAT => return self.format(count),
             SLEEP => {
                 self.phase = Phase::Sleep;
                 return Ok(COMPLETE);
@@ -105,6 +108,24 @@ impl Commands {
         } else {
             self.phase = Phase::Write(rest);
             Ok(NEEDS_PACKET)
+        }
+    }
+
+    /// The driver of 1.50 always gives 0 as the count.
+    fn format(&mut self, count: u16) -> Result<u8, Fault> {
+        if count != 0 {
+            return Err(unsupported("a format with the data count", count.into()));
+        }
+        if self.is_protected() {
+            return Ok(COMPLETE | ERROR | REFUSED);
+        }
+        match format::format(self.storage.as_mut()) {
+            Ok(()) => Ok(COMPLETE),
+            Err(FormatError::Storage) => Ok(COMPLETE | ERROR),
+            Err(FormatError::NoVolume) => Err(unsupported(
+                "a format of a stick with no FAT volume in the partition",
+                0,
+            )),
         }
     }
 

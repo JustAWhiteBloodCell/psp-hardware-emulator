@@ -27,6 +27,7 @@ The contents of the folder become the root of the stick. For example, a program 
 - **Size.** The image has the smallest size that is sufficient: 128 MB, or a larger power of two up to 32,768 MB. `--megabytes 4096` selects a size. The file is sparse, so it uses only the space of its contents if your file system permits this.
 - **Partition.** An MBR has one active partition, which starts at sector 2048.
 - **File system.** Up to 2048 MB it is FAT16 (type 6), and above this it is FAT32 (type `0x0C`). A cluster has 32 KiB, or 16 KiB for 128 MB. With 32 KiB, a 128 MB stick has less than 4086 clusters, and [the driver](../hardware/memory-stick-media.md#file-system) then reads FAT12.
+- **No evidence from 1.50 for these sizes.** We selected them. The firmware does not make a volume, because [the stick does this](../hardware/memory-stick-media.md#format). "Format Memory Stick" keeps the partition and the cluster size of the image.
 - **Dates.** All files have the date 1980-01-01, so equal folders give equal images.
 - **The tool refuses** links, special files, files of 4 GiB or more, and names that FAT cannot have. Two names in a folder that are different only in upper and lower case are also an error. For FAT16, the root can have 512 entries of 32 bytes, and a long name uses more than one.
 - **An existing file stays.** The tool does not replace an image. After an error, it removes the incomplete one.

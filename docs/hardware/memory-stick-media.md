@@ -68,6 +68,18 @@ In parallel mode, the stick shows these four bits on its data lines. Thus the dr
 
 For a read, the stick gives an INT with BREQ before each sector. After the last sector, it gives an INT with CED. A write operates in the same way, but the host sends the sectors.
 
+### Format
+
+The stick makes the empty volume, and not the firmware. `inferred` from `msstor` at `0x101C` and from a run of 1.50
+
+1. `msstor` writes 0 to the packet parameter and reads status 0. If the stick sleeps, the driver waits 3.5 s and not 3 s.
+2. It sends FORMAT with the data address 0. In our run, the data count was also 0.
+3. If the INT has BREQ, the driver reads 32 bytes with READ_SHORT_DATA and waits again. These bytes have two numbers of 32 bits, probably the progress and its end, which is a `guess`. If the INT has only CED, the format is complete.
+4. The driver writes no sector after this. It reads the attributes, the MBR and the boot sector again.
+5. The menu makes the folders `PSP`, `PSP/GAME`, `PSP/MUSIC`, `PSP/PHOTO` and `PSP/SAVEDATA`. If `PSP` exists, the menu shows the error `80010011`. Thus the root folder must be empty after step 2.
+
+The stick must know which volume to make. The attributes have the partition entry and the start of the boot sector, so it probably uses these. This is a `guess`.
+
 ### Attributes
 
 The attribute area describes the stick. Numbers of more than one byte have the high byte first. The structure is `documented` [2], and `msstor` agrees with it.
@@ -150,7 +162,10 @@ The module is `crates/psp-core/src/memory_stick/stick.rs`.
 - The host can write only the registers `0x10` to `0x17`. The other writes, and a read of a register that is not in the table, are faults.
 - READ_LONG_DATA and WRITE_LONG_DATA operate only while the INT register has BREQ. Without BREQ, they are faults. All other packets are also faults.
 - SLEEP is complete immediately, and it sets bit 1 of status 0. The next command wakes the stick, also STOP. SLEEP needs no data count. That registers and packets do not wake the stick is a `guess`.
-- The commands are SLEEP, READ_DATA, WRITE_DATA, READ_ATRB and STOP. The code is `command.rs`. All other commands are faults.
+- FORMAT keeps the MBR and the boot sector, and makes the FATs and the root folder empty. It does not erase the other clusters. It is complete immediately, with no progress. This is a `guess`.
+- For FAT32, FORMAT keeps one cluster for the root folder. It writes `0xFFFFFFFF` as the two numbers of free clusters in the information sector, because this value tells that they are not known.
+- A FORMAT with a data count is a fault. If the partition has no FAT volume with correct numbers, FORMAT is also a fault, because we do not know which volume a real stick makes. The code is `format.rs`.
+- The commands are FORMAT, SLEEP, READ_DATA, WRITE_DATA, READ_ATRB and STOP. The code is `command.rs`. All other commands are faults.
 - Each command and each sector is complete immediately. After READ_LONG_DATA, the INT register has the value for the next sector before the CPU reads the data. This is a `guess`.
 - EX_SET_CMD writes its count and address to the registers `0x11` to `0x16`. SET_CMD uses the values that are there. This is a `guess`.
 - STOP ends a read or a write, and gives CED. Without a transfer, it does the same. This is a `guess`.
@@ -190,15 +205,17 @@ We started 1.50 with two [images](../formats/stick-image.md) that have only inve
 - The Game menu showed the free space: 126 MB for a FAT16 image of 128 MB, and 4093 MB for a FAT32 image of 4096 MB.
 - It showed the title and the icon of an invented program in `PSP/GAME/`.
 - "Delete" removed the program. Four sectors changed: one in each FAT and two in folders. The two FATs stayed equal. The next run showed no program.
+- "Format Memory Stick" gave "Format completed." for the two images. The next run showed the same free space and no games. The two FATs were equal.
 - Without a stick, the pictures, the warnings and the changes to the NAND were the same as before this device existed.
 
-We did not start a program from the stick, format a stick, or remove one while the firmware runs.
+We did not remove a stick while the firmware runs. For the start of a program, see [our own programs](../guest-programs.md).
 
 ## Open questions
 
 - **What is the interface mode of a real stick?** Read register `0x05` on a console, with some sticks.
 - **Does a read of the INT register clear it?** Send GET_INT two times on a console after a command.
-
+- **Which volume does a stick make for FORMAT?** Change the partition of a stick on a computer, format it on a console, and compare the sectors.
+- **Does a stick erase the data for FORMAT?** Read an old data cluster after a format.
 - **Which programs read the serial number?** Give the emulator a stick with 0 in these bytes, and look for a read of the attributes by a different program.
 - **How long is each operation?** Measure the time from the command to the INT on a console, for a read and a write.
 - **What does the console do if an attribute is different from the MBR?** Change the partition of a stick on a computer, and put it in a console.

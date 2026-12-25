@@ -26,6 +26,17 @@ impl Sectors {
         }
     }
 
+    /// All bytes have this value.
+    pub fn filled(count: usize, value: u8) -> Self {
+        let sectors = Self::new(0);
+        sectors.data.borrow_mut().resize(count, [value; 512]);
+        sectors
+    }
+
+    pub fn set(&self, number: usize, at: usize, bytes: &[u8]) {
+        self.data.borrow_mut()[number][at..at + bytes.len()].copy_from_slice(bytes);
+    }
+
     pub fn sector(&self, number: usize) -> Sector {
         self.data.borrow()[number]
     }
