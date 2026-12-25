@@ -55,6 +55,7 @@ fn a_file_that_becomes_shorter_is_an_error() {
     File::create(&image.0).unwrap();
     let result = disc.read_sector(0, &mut [0; SECTOR_SIZE]);
     assert_eq!(result, Err(SectorError::Unreadable));
+    assert_eq!(disc.reads().to_string(), "no sector");
 }
 
 #[test]

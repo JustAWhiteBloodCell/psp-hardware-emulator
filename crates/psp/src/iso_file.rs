@@ -51,9 +51,10 @@ impl Disc for IsoFile {
         if number >= sectors.count() {
             return Err(SectorError::Missing);
         }
-        self.reads.borrow_mut().mark(number);
         sectors
             .read(number, bytes)
-            .map_err(|_| SectorError::Unreadable)
+            .map_err(|_| SectorError::Unreadable)?;
+        self.reads.borrow_mut().mark(number);
+        Ok(())
     }
 }
