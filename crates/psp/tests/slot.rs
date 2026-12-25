@@ -5,8 +5,8 @@ mod temporary;
 
 use psp::{
     menu::Place,
+    slot::{Removals, Slot},
     stick_image::StickImage,
-    stick_slot::{Removals, StickSlot},
 };
 use psp_core::{
     access::Access,
@@ -31,13 +31,13 @@ fn has_stick(machine: &mut Machine) -> bool {
 }
 
 /// The option keeps the stick outside from the frame 3 to the frame 5.
-fn slot(name: &str) -> StickSlot {
+fn slot(name: &str) -> Slot<StickImage> {
     let file = Temporary::new(name);
     fs::write(file.path(), vec![1; 32 * 512]).unwrap();
     let image = StickImage::open(file.text()).unwrap();
     let mut removals = Removals::default();
     removals.add("3", "5").unwrap();
-    StickSlot::new(Some(image), removals)
+    Slot::new(Some(image), removals)
 }
 
 /// Gives the place of the stick in the frames 1 to 7.
@@ -83,7 +83,7 @@ fn the_user_and_the_option_can_do_the_same_change_in_one_frame() {
 #[test]
 fn a_slot_without_an_image_stays_empty() {
     let mut machine = machine();
-    let mut slot = StickSlot::new(None, Removals::default());
+    let mut slot = Slot::<StickImage>::new(None, Removals::default());
     slot.start_frame(&mut machine, 1);
     slot.change(&mut machine);
     assert_eq!(slot.place(), None);

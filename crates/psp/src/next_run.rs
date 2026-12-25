@@ -2,9 +2,9 @@
 
 use crate::{
     nand_changes::NandChanges,
+    slot::{Removals, Slot},
     stick_changes::StickChanges,
     stick_image::StickImage,
-    stick_slot::{Removals, StickSlot},
     syscon_state::{LastRun, SysconState},
 };
 use psp_core::{machine::Machine, syscon::KeptState};
@@ -33,7 +33,7 @@ pub struct NextRun {
     syscon_state: Option<SysconState>,
     stick_changes: Option<StickChanges>,
     /// The caller starts each frame, also the first one.
-    pub stick_slot: StickSlot,
+    pub stick_slot: Slot<StickImage>,
 }
 
 impl Options<'_> {
@@ -88,7 +88,7 @@ impl Options<'_> {
             nand_changes,
             syscon_state,
             stick_changes,
-            stick_slot: StickSlot::new(image, self.removals.clone()),
+            stick_slot: Slot::new(image, self.removals.clone()),
         })
     }
 
