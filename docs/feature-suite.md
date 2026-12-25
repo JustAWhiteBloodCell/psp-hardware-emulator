@@ -2,7 +2,7 @@
 
 The feature suite tells a person which features operate on a firmware image. The person can be the developer of a custom firmware (CFW) who wants to know if games will load.
 
-**A part of this page is a design.** The [command](#command) and the programs `module` and `threads` exist now. The other programs do not. The label `guess` shows which parts need a trial first.
+**A part of this page is a design.** The [command](#command) and the programs `module`, `threads`, `files-stick` and `files-disc` exist now. The other programs do not. The label `guess` shows which parts need a trial first.
 
 The suite has small programs of our own. Each program examines one feature and writes its result. The same programs run in the emulator and on a console.
 
@@ -194,8 +194,8 @@ The sequence is the sequence of the work. The first group has what the first gam
 | `module` | Load, relocation, start with arguments, stop and unload of a second module | `guest/suite/module` | See [Modules](#modules) |
 | `threads` | Priorities, sleep and wake-up, semaphores, event flags, message pipes, callbacks and alarms | `guest/suite/threads` | See [Threads](#threads). Lightweight mutexes are not in 1.50, so they need a firmware check first |
 | `memory` | Size and start of the user partition, blocks from the two ends, alignment, fixed and variable pools | To write | |
-| `files-stick` | Create, read, write, seek, rename, delete, folders and free space, also asynchronous | To write | |
-| `files-disc` | Read by path and by sector number, seek, folders, also asynchronous | To write | The disc has a file with a known pattern. The way `stick` puts the disc into the drive too |
+| `files-stick` | Create, read, write, seek, rename, delete and folders, also asynchronous | `guest/suite/files-stick` | See [Files on the stick](#files-on-the-stick) |
+| `files-disc` | Read by path and by sector number, seek, folders, also asynchronous | `guest/suite/files-disc` | See [Files on the disc](#files-on-the-disc) |
 | `graphics` | One program for each area of the [page](hardware/graphics-engine.md): lists, shapes, transformation, light, textures, blending, pixel tests, surfaces | To write | It reads the pixels from the graphics memory. See [Graphics](#graphics) |
 | `display` | Vertical blank, pixel formats, change of the buffer, and the frame time | To write | `colors` shows a picture, but it examines nothing |
 | `buttons` | Each button and the analog stick | To write | `colors` shows the buttons. The suite presses all buttons again and again, and the program waits for each one. `--move-stick` moves the analog stick |
@@ -253,6 +253,34 @@ The program has 20 checks. The expected values are `documented` in the headers o
 On 1.50, all 20 checks passed from the disc and from the stick. With the deliberate error, the first check failed and the last line was `FAIL`. `inferred` from three runs in the emulator. We did not run the program on a console or with a different firmware.
 
 It does not examine the virtual timers, the mailboxes, a change of the priority of a different thread, and the memory pools.
+
+### Files on the stick
+
+The program has 35 checks. It makes a folder in `ms0:/SUITE` and removes it at the end. The file has a known pattern and is longer than one cluster. The checks compare the contents, also at the limit of a cluster.
+
+On 1.50, all 35 checks passed from the disc and from the stick. `inferred` from the runs in the emulator
+
+It does not examine the free space, a full stick, two open files and a removal of the stick. The command for the free space has no `documented` source yet.
+
+### Files on the disc
+
+The program has 26 checks. The disc has the file `PATTERN.BIN` with a known pattern. The program waits a maximum of 10 seconds for a disc, connects it, and then reads it.
+
+For the way `stick`, the suite puts the disc into the drive 150 frames after the last button. A disc that is inside at the start could start by itself. This also examines the insertion.
+
+On 1.50, all 26 checks passed from the disc and from the stick. `inferred` from the runs in the emulator. These are the limits that 1.50 showed, and the program only measures them:
+
+| Action | Result |
+|---|---|
+| Read to an address that is not a multiple of four, for 10 bytes across two sectors | Error `8001000e` |
+| Open `disc0:/sce_lbn0x1f_size0x1388`, which is a range of sectors | The file opens, and its data is correct |
+| Open a range with eight digits in each number, so the name has 32 characters | Error `80010016` |
+| Open a range with eight digits in only one number, so the name has 27 or 28 characters | The file opens |
+| Open a file of the disc to write | Error `8001b004` |
+
+The limit is thus between 28 and 32 characters. We did not find the exact number.
+
+The field `st_private[0]` of the status had the first sector of the file. The program uses it to make the range.
 
 ### Graphics
 
@@ -324,4 +352,4 @@ The first complete way has three programs on 1.50, as `EBOOT.PBP` and as ISO: `m
 2. The common code writes the result file and the cells. This is complete.
 3. The table and the option `--results`, with tests that use invented result files. A developer without our emulator can use this part. This is complete.
 4. `tools/feature_suite.py` starts the programs in the emulator. This is complete.
-5. The three programs, one in each change. `module` and `threads` are complete.
+5. The three programs, one in each change. Only `graphics` is not complete.

@@ -7,7 +7,7 @@ if [ -x "$PSPDEV/bin/psp-gcc" ]; then
     for program in colors tones; do
         make -s -C "$program" stick >/dev/null
     done
-    for program in suite/module suite/threads; do
+    for program in suite/module suite/threads suite/files-stick suite/files-disc; do
         make -s -C "$program" stick iso >/dev/null
     done
     python3 -I check_stick.py
