@@ -9,6 +9,7 @@ mod morph;
 mod number;
 mod open_shape;
 pub mod renderer;
+mod single_vertex;
 pub mod state;
 pub mod texture_memory;
 mod vertex_layout;
@@ -29,7 +30,7 @@ use state::State;
 
 const SECTION: SectionId = SectionId {
     name: DEVICE,
-    version: 2,
+    version: 3,
 };
 
 const DEVICE: &str = "graphics engine";

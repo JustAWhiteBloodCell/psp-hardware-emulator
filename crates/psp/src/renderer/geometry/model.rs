@@ -90,7 +90,7 @@ enum Kind {
 impl Model {
     pub fn new(draw: &Draw<'_>, state: &State) -> Result<Self, Fault> {
         let (grid, (kind, corners)) = match draw.shape {
-            Shape::Primitive(primitive) => {
+            Shape::Primitive(primitive) | Shape::Screen(primitive) => {
                 let vertices: Vec<u32> = (0..draw.vertices.len() as u32).collect();
                 (None, corners(primitive, &vertices, state))
             }

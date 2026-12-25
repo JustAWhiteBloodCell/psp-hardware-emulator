@@ -102,24 +102,30 @@ impl GpuRenderer {
     ) -> Result<(), Error> {
         switches::examine(draw, state)?;
         switches::examine_surface(draw, state)?;
+        let is_through = state.vertex_type().is_through;
+        let is_flat = is_through || matches!(draw.shape, Shape::Screen(_));
         let (shapes, shape_size) = match draw.shape {
-            Shape::Primitive(primitive) if state.vertex_type().is_through => {
+            Shape::Primitive(primitive) | Shape::Screen(primitive) if is_flat => {
                 let is_smooth = state.has_smooth_shading();
                 let triangles = shapes::triangles(primitive, draw.vertices, is_smooth);
                 (Shapes::Flat(triangles), shapes::size(primitive))
             }
-            Shape::Primitive(_) | Shape::Surface(_) => {
+            Shape::Primitive(_) | Shape::Screen(_) | Shape::Surface(_) => {
                 let model = Model::new(draw, state)?;
                 let size = model.shape_size();
                 (Shapes::Model(Box::new(model)), size)
             }
         };
+        // An incomplete shape does not need its texture.
+        if shapes.is_empty() {
+            return Ok(());
+        }
         let sampling = Sampling::read(&self.device, state, memory)?;
         let steps = self.steps(steps::steps(switches::primitive(draw, state), state))?;
         let Some(area) = switches::drawing_area(state)? else {
             return Ok(());
         };
-        if shapes.is_empty() || steps.is_empty() {
+        if steps.is_empty() {
             return Ok(());
         }
         self.read_targets(state, area, memory)?;

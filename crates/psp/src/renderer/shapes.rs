@@ -13,6 +13,8 @@ pub struct Corner {
     /// 255 is the full color.
     pub color: [f32; 4],
     pub texture: [f32; 2],
+    /// The second color and the fog. 255 is no fog.
+    pub effects: [f32; 4],
     /// The two ends of the line. They are equal if the shape is not a line.
     pub line: [[f32; 2]; 2],
 }
@@ -26,6 +28,12 @@ impl Corner {
             ..*self
         }
     }
+
+    /// For flat shading. The fog still changes from corner to corner.
+    pub fn take_colors(&mut self, last: &Self) {
+        self.color = last.color;
+        self.effects[..3].copy_from_slice(&last.effects[..3]);
+    }
 }
 
 /// The GE keeps 1/16 pixel, and it goes toward 0.
@@ -33,11 +41,13 @@ impl Corner {
 impl From<Vertex> for Corner {
     fn from(vertex: Vertex) -> Self {
         let [x, y, depth] = vertex.position;
+        let [red, green, blue] = vertex.effects.second_color;
         let step = |value: f32| (value * 16.0).trunc() / 16.0;
         Self {
             position: [step(x), step(y), depth],
             color: vertex.color.map(f32::from),
             texture: vertex.texture,
+            effects: [red, green, blue, vertex.effects.fog].map(f32::from),
             line: [[0.0; 2]; 2],
         }
     }
@@ -78,9 +88,9 @@ pub fn triangles(primitive: Primitive, vertices: &[Vertex], is_smooth: bool) -> 
     };
     if !is_smooth {
         for triangle in &mut triangles {
-            let color = triangle[2].color;
+            let last = triangle[2];
             for vertex in triangle {
-                vertex.color = color;
+                vertex.take_colors(&last);
             }
         }
     }
@@ -138,7 +148,7 @@ fn rectangle(corners: &[Vertex; 2]) -> [Triangle; 2] {
     [[corner(first, first), top, bottom], [bottom, top, second]]
 }
 
-/// The data for the vertex shader. Through mode has no second color and no fog.
+/// The data for the vertex shader.
 pub fn bytes<'a>(triangles: impl Iterator<Item = &'a Triangle>) -> Vec<u8> {
     triangles
         .flatten()
@@ -146,9 +156,11 @@ pub fn bytes<'a>(triangles: impl Iterator<Item = &'a Triangle>) -> Vec<u8> {
             let [x, y, depth] = corner.position;
             let [red, green, blue, alpha] = corner.color.map(|part| part / 255.0);
             let [u, v] = corner.texture;
+            let [red_2, green_2, blue_2, fog] = corner.effects.map(|part| part / 255.0);
             let [[x0, y0], [x1, y1]] = corner.line;
             [
-                x, y, depth, red, green, blue, alpha, u, v, 1.0, 0.0, 0.0, 0.0, 1.0, x0, y0, x1, y1,
+                x, y, depth, red, green, blue, alpha, u, v, 1.0, red_2, green_2, blue_2, fog, x0,
+                y0, x1, y1,
             ]
         })
         .flat_map(f32::to_ne_bytes)

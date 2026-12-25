@@ -76,7 +76,7 @@ pub fn examine_surface(draw: &Draw<'_>, state: &State) -> Result<(), Fault> {
 /// See docs/hardware/graphics-engine.md#lines-and-points-of-a-surface
 pub fn primitive(draw: &Draw<'_>, state: &State) -> Primitive {
     match draw.shape {
-        Shape::Primitive(primitive) => primitive,
+        Shape::Primitive(primitive) | Shape::Screen(primitive) => primitive,
         Shape::Surface(_) => match state.patch().primitive {
             0 => Primitive::Triangles,
             1 => Primitive::Lines,

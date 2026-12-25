@@ -9,12 +9,13 @@ use psp_core::{
     fault::Fault,
     graphics_engine::{
         GraphicsEngine, Stalls,
-        renderer::{Draw, Renderer},
+        renderer::{Draw, Renderer, Vertex},
         state::State,
     },
     memory::Memory,
     saved_state::{StateError, StateFile},
 };
+use std::{cell::RefCell, rc::Rc};
 
 const RUN: u32 = 0x100;
 const LIST: u32 = 0x108;
@@ -181,36 +182,64 @@ fn a_save_needs_the_pixels_of_the_gpu() {
     assert_eq!(bus.state(&mut StateFile::save()), Ok(()));
 }
 
+/// Runs the list up to its last command and saves the state. Then the engine and the loaded one run
+/// the last command, and the renderer of the loaded one gets the same draw.
+fn finish_after_a_load(list: &[u32], is_correct: bool) {
+    let mut memory = Memory::new([0; 0x1000]);
+    for (at, command) in (0x0800_1000..).step_by(4).zip(list) {
+        memory.write(PhysAddr(at), command.to_le_bytes()).unwrap();
+    }
+    memory.write(PhysAddr(0x0800_2000), [1; 16]).unwrap();
+    let new = |draws: &Draws| GraphicsEngine::with_renderer(Box::new(Record(draws.clone())));
+    let (draws, loaded_draws) = (Draws::default(), Draws::default());
+    let mut engine = new(&draws);
+    let end = 0x0800_1000 + list.len() as u32 * 4;
+    for (offset, value) in [(LIST, 0x0800_1000), (STALL, end - 4), (RUN, 1)] {
+        write(&mut engine, offset, value, &mut memory);
+    }
+    let bytes = save(&mut engine);
+    let mut loaded = load(new(&loaded_draws), &bytes).unwrap();
+    assert_eq!(save(&mut loaded), bytes);
+    draws.take();
+    for engine in [&mut engine, &mut loaded] {
+        let result = engine.write(STALL, end, &mut memory);
+        assert_eq!(result.is_ok(), is_correct, "{result:?}");
+    }
+    assert_eq!(save(&mut loaded), save(&mut engine));
+    assert_eq!(loaded_draws.take(), draws.take());
+}
+
+type Draws = Rc<RefCell<Vec<(Vec<Vertex>, bool)>>>;
+
+/// Keeps the vertices of each draw, and if it has smooth shading.
+struct Record(Draws);
+
+impl Renderer for Record {
+    fn draw(&mut self, draw: &Draw<'_>, state: &State, _: &mut Memory) -> Result<(), Fault> {
+        let draw = (draw.vertices.to_vec(), state.has_smooth_shading());
+        self.0.borrow_mut().push(draw);
+        Ok(())
+    }
+
+    fn write_back(&mut self, _: &mut Memory) -> Result<(), Fault> {
+        Ok(())
+    }
+}
+
 /// The list waits before the second triangle of a strip. After a change of the state, the GE does not
 /// know how to draw it.
 #[test]
 fn an_incomplete_shape_is_in_the_state() {
     for (command, is_correct) in [(0x5000_0000, true), (0x5000_0001, false)] {
-        let mut memory = Memory::new([0; 0x1000]);
-        let list: [u32; 6] = [
-            0x1008_0000,
-            0x0100_2000,
-            0x1280_0100,
-            0x0404_0003,
-            command,
-            0x0407_0001,
-        ];
-        for (at, command) in (0x0800_1000..).step_by(4).zip(list) {
-            memory.write(PhysAddr(at), command.to_le_bytes()).unwrap();
-        }
-        memory.write(PhysAddr(0x0800_2000), [1; 16]).unwrap();
-        let new = || GraphicsEngine::with_renderer(Box::new(Gpu));
-        let mut engine = new();
-        for (offset, value) in [(LIST, 0x0800_1000), (STALL, 0x0800_1014), (RUN, 1)] {
-            write(&mut engine, offset, value, &mut memory);
-        }
-        let bytes = save(&mut engine);
-        let mut loaded = load(new(), &bytes).unwrap();
-        assert_eq!(save(&mut loaded), bytes);
-        for engine in [&mut engine, &mut loaded] {
-            let result = engine.write(STALL, 0x0800_1018, &mut memory);
-            assert_eq!(result.is_ok(), is_correct, "{command:#x}: {result:?}");
-        }
-        assert_eq!(save(&mut loaded), save(&mut engine));
+        let start = [0x1008_0000, 0x0100_2000, 0x1280_0100, 0x0404_0003];
+        finish_after_a_load(&[&start[..], &[command, 0x0407_0001]].concat(), is_correct);
     }
+}
+
+/// The first vertex has a color, a fog and a switch, and the second vertex completes the line.
+#[test]
+fn an_incomplete_shape_of_single_vertices_is_in_the_state() {
+    let first = [0xF033_1234, 0xF612_3456, 0xF800_0078, 0xF704_0199];
+    let second = [0xF033_2345, 0xF800_0009, 0xF700_0711];
+    finish_after_a_load(&[&first[..], &second].concat(), true);
 }

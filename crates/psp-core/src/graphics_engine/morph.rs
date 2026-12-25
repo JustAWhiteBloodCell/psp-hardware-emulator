@@ -2,7 +2,7 @@
 
 use super::{
     number::{add, multiply},
-    renderer::Vertex,
+    renderer::{Effects, Vertex},
 };
 
 /// There is one weight for each vertex.
@@ -15,6 +15,7 @@ pub fn mix(vertices: &[Vertex], weights: &[f32]) -> Vertex {
         color: sum(vertices, weights, |vertex| vertex.color.map(f32::from))
             .map(|value| value as u8),
         weights: sum(vertices, weights, |vertex| vertex.weights),
+        effects: Effects::NONE,
     }
 }
 

@@ -97,6 +97,7 @@ impl Value for Vertex {
             texture,
             color,
             weights,
+            effects,
         } = self;
         for number in position
             .iter_mut()
@@ -108,6 +109,8 @@ impl Value for Vertex {
             section.value(&mut bits)?;
             *number = f32::from_bits(bits);
         }
-        section.value(color)
+        section.value(color)?;
+        section.value(&mut effects.second_color)?;
+        section.value(&mut effects.fog)
     }
 }

@@ -12,6 +12,7 @@ const VERTEX: Vertex = Vertex {
     texture: [0.0, 0.0],
     color: [10, 20, 30, 40],
     weights: [0.0; 8],
+    effects: Effects::NONE,
 };
 
 fn clip_vertex(position: [f32; 4]) -> ClipVertex {

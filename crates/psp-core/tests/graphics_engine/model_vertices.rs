@@ -1,7 +1,7 @@
 //! Vertices without through mode. See docs/hardware/graphics-engine.md#vertex-type
 
 use super::vertices::{INDEX_DATA, Points, TEXTURE_ON, VERTEX_DATA, VERTICES};
-use psp_core::graphics_engine::renderer::Vertex;
+use psp_core::graphics_engine::renderer::{Effects, Vertex};
 
 const BITS_8: u32 = 1;
 const BITS_16: u32 = 2;
@@ -41,6 +41,7 @@ fn numbers_of_8_bits_are_parts_of_128() {
         texture: [1.9921875, 0.0078125],
         color: [0; 4],
         weights: [0.5, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+        effects: Effects::NONE,
     };
     assert_eq!(vertex, expected);
 }
@@ -61,6 +62,7 @@ fn numbers_of_16_bits_are_parts_of_32768() {
         texture: [1.5, 0.5],
         color: [0; 4],
         weights: [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+        effects: Effects::NONE,
     };
     assert_eq!(draw(&data, kind, &[]), expected);
 }
@@ -76,6 +78,7 @@ fn floating_point_numbers_do_not_change() {
         texture: [0.5, 1.5],
         color: [0; 4],
         weights: [-7.5, -6.5, -5.5, -4.5, -3.5, -2.5, -1.5, -0.5],
+        effects: Effects::NONE,
     };
     assert_eq!(draw(&numbers.map(f32::to_bits), kind, &[]), expected);
 }
@@ -170,6 +173,7 @@ fn morphing_changes_all_parts_and_the_weights_of_the_bones() {
         color: [16, 223, 239, 255],
         // 1 + 0.5 * 0.75
         weights: [1.375, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+        effects: Effects::NONE,
     };
     assert_eq!(draw(&data, kind, &weights), expected);
 }

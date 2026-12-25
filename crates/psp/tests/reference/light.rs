@@ -43,6 +43,7 @@ const VERTEX: Vertex = Vertex {
     texture: [0.0; 2],
     color: [128, 64, 0, 200],
     weights: [0.0; 8],
+    effects: Effects::NONE,
 };
 
 fn result(vertex: &Vertex, commands: &Commands) -> ClipVertex {

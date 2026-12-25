@@ -14,7 +14,7 @@ const REACH: f32 = 0.5 + MARGIN;
 pub fn line(ends: &[Vertex; 2], is_smooth: bool) -> Option<[Triangle; 2]> {
     let [mut start, end] = ends.map(Corner::from);
     if !is_smooth {
-        start.color = end.color;
+        start.take_colors(&end);
     }
     let size = [0, 1].map(|axis| end.position[axis] - start.position[axis]);
     let (long, short) = if size[0].abs() > size[1].abs() {
@@ -30,7 +30,9 @@ pub fn line(ends: &[Vertex; 2], is_smooth: bool) -> Option<[Triangle; 2]> {
     let corner = |part: f32, side: f32| {
         let mut corner = start.mix(&end, part);
         // The vertex shader needs the colors of the ends.
-        corner.color = if part < 0.5 { start.color } else { end.color };
+        let nearest = if part < 0.5 { &start } else { &end };
+        corner.color = nearest.color;
+        corner.effects = nearest.effects;
         corner.position[short] += side;
         corner.line = line;
         corner

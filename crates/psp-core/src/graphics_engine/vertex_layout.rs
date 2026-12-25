@@ -2,7 +2,7 @@
 
 use super::{
     command, morph,
-    renderer::Vertex,
+    renderer::{Effects, Vertex},
     state::{State, VertexType},
     vertex_number::Number,
     vertices::unknown_type,
@@ -102,6 +102,7 @@ impl Layout {
                 format.rgba(&bytes[offset..])
             }),
             weights: self.weights(bytes),
+            effects: Effects::NONE,
         }
     }
 

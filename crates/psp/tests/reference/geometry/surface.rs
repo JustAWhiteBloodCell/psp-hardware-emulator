@@ -7,7 +7,7 @@ use super::{
     vector::{cross, normalize},
 };
 use psp_core::graphics_engine::{
-    renderer::{Surface, SurfaceKind},
+    renderer::{Effects, Surface, SurfaceKind},
     state::State,
 };
 
@@ -109,6 +109,7 @@ impl Points<'_> {
                 self.color(u, v)
             },
             weights: [0.0; 8],
+            effects: Effects::NONE,
         }
     }
 

@@ -143,17 +143,39 @@ The numbers that are not in these tables are unknown.
 
 ### Single vertex
 
-`documented` [5]
+`documented` [5] and [54], if there is no different label
 
 A list can draw a shape without vertices in the memory. Each command `0xF7` adds one vertex to the shape.
 
 | Number | Part |
 |---|---|
-| `0xF0`, `0xF1`, `0xF2` | X, Y and depth. X and Y are in 1/16 pixel |
-| `0xF3`, `0xF4`, `0xF5` | Texture coordinates U, V and Q |
+| `0xF0`, `0xF1`, `0xF2` | X, Y and depth, each with 16 bits. X and Y are in 1/16 pixel |
+| `0xF3`, `0xF4`, `0xF5` | Texture coordinates U, V and Q. U and V are 1 at the end of the texture |
 | `0xF6` | Color |
 | `0xF7` | Bits 0 to 7: alpha. Bits 8 to 10: primitive, or 7 for the next vertex of the same shape. Bits 11 to 23: switches |
-| `0xF8`, `0xF9` | Fog, and the second color |
+| `0xF8`, `0xF9` | Bits 0 to 7: the level of the fog, and 0 is only fog. The second color |
+
+The vertex has no transformation and no light. The through mode bit of command `0x12` still has an effect:
+
+| | Through mode | No through mode |
+|---|---|---|
+| Start of X and Y | 2048, 2048 | The screen offset of the commands `0x4C` and `0x4D` |
+| Second color | None | Added if command `0x5E` is 1 |
+| Fog | None. [5] | If the switch is on |
+
+The switches of the first vertex are for the full shape. They replace the commands in this table, and these commands then have no effect.
+
+| Bit | Switch | Command |
+|---|---|---|
+| 11 | Smooth edges. [5], not tested on a console | `0x25` |
+| 12 to 17 | Unknown | |
+| 18 | Smooth shading | `0x50` |
+| 19, 20 | Culling, and its direction | `0x1D`, `0x9B` |
+| 21 | Texture | `0x1E` |
+| 22 | Fog | `0x1F` |
+| 23 | Dithering | `0x20` |
+
+All other settings, such as clear mode, blending and the depth test, are those of the usual shapes. The result of the fog is also the same: the 259 values of [55] agree with [Fog](#fog).
 
 Thus `0xF7` with the argument 0 starts a new shape, and this shape is a point with alpha 0. Many programs set all commands to 0 at their start. Source [5] then gets a point with only zeros by accident, and it does not draw this point.
 
@@ -844,6 +866,7 @@ The modules are in `crates/psp-core/src/graphics_engine`.
 - `changes.rs` finds the memory that the renderer changed.
 - `copy.rs` copies rectangles. It does not use the renderer.
 - `open_shape.rs` keeps the vertices for the [next part of a shape](#next-part-of-a-shape).
+- `single_vertex.rs` makes the shapes of the commands `0xF0` to `0xF9`.
 - `drawing.rs` gives the work to the renderer. See [Renderer](#renderer).
 
 The calculations of the triangles of [Curved surfaces](#curved-surfaces), [Bones](#bones), [Transformation](#transformation), [Clipping](#clipping), [Light](#light), [Texture coordinates](#texture-coordinates) and [Fog](#fog) are in a small reference in `crates/psp/tests/reference`. It is only for tests. See [testing.md](../testing.md#calculations-on-the-gpu). It does not clip lines, and it does not make the lines or points of a surface. If W is 0, the reference draws nothing. This is a `guess`.
@@ -865,7 +888,10 @@ These commands stop the machine: `0x07`, and `0xF7` if one of the commands `0xF0
 - A vertex address must be a multiple of the largest element of the vertex. A different address is a fault.
 - The palette is 0 at the start. This is a `guess`. A palette address outside the memory is a fault.
 - These copies are faults: a stride of more than 1024, an area outside the memory, and a line that changes pixels of its own source before it reads them.
-- A single vertex with only zeros gives a warning and draws nothing. This is a `guess`. We do not draw other single vertices yet.
+- A [single vertex](#single-vertex) with only zeros gives a warning and draws nothing. This is a `guess`.
+- These parts of a single vertex are faults: the switches 11 to 17, a texture in through mode, and a texture with a Q that is not 1.
+- A single vertex and a usual shape do not continue each other. A change of the state in an incomplete shape of single vertices is a fault, as for the usual shapes. This is a `guess`.
+- With flat shading, the last single vertex gives the color and the second color, and the fog is smooth. This is `inferred` from the usual shapes.
 
 ### Renderer
 
@@ -900,6 +926,9 @@ That programs do not do this is a `guess`. Firmware 1.50 gives the same pictures
 - **Does the GE have a limit for the size of a surface?** Draw a spline with 255 x 255 control points and 127 x 127 divisions. Read the last rows, and see if the list ends.
 - **How many times, and in which sequence, does the GE draw the points of a surface?** Draw a surface of points with an addition to the old color, and read the colors. Then draw one with points of different colors at the same position.
 - **Does a single vertex with only zeros draw a point?** Fill the color buffer with a known color. Set the commands `0xF0` to `0xF9` to 0, with and without through mode and with different offsets, and look for a changed pixel. Then set `0xF6` to a color and do it again.
+- **What do the other switches of a single vertex do?** Draw a line and a triangle with each of the bits 11 to 17 of `0xF7`. Do it with corners outside the screen and with a depth outside the range.
+- **Which texture does a single vertex have in through mode, or with a Q that is not 1?** Draw a fan with different values of Q for its corners, and read the texels.
+- **What occurs between two single vertices?** Change the state, or draw a usual shape, before the last vertex of a line. Then read the pixels.
 - **How does a copy move a line onto itself?** Copy a line with known pixels one pixel to the right, and read it.
 - **Which normal does a vertex without a normal have?** Source [5] uses the last normal of an earlier vertex, and we use 0, 0, 0. Draw a vertex with a normal and then one without it, with a light.
 - **Which numbers does the GE use for 1 / area?** Draw smooth lines with each length, and smooth triangles with many different areas. Compare them with the steps of [Smooth colors](#smooth-colors), and make a table of the differences.
@@ -987,3 +1016,5 @@ That programs do not do this is a `guess`. Firmware 1.50 gives the same pictures
 51. pspautotests, the program and the picture [`triangle`](https://github.com/hrydgard/pspautotests/blob/master/tests/gpu/triangle/triangle.c)
 52. pspautotests, the [exact](https://github.com/hrydgard/pspautotests/tree/46f66ae/tests/gpu/exact) tests of 2026. See [Console checksums](../testing.md#console-checksums)
 53. pspautotests, the program and the picture [`continue`](https://github.com/hrydgard/pspautotests/blob/master/tests/gpu/primitives/continue.cpp)
+54. pspautotests, the program and the picture [`immediate`](https://github.com/hrydgard/pspautotests/blob/master/tests/gpu/primitives/immediate.cpp)
+55. pspautotests, the program and the values [`fog`](https://github.com/hrydgard/pspautotests/blob/master/tests/gpu/commands/fog.cpp)

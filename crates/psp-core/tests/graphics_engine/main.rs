@@ -9,6 +9,7 @@ mod open_shape;
 mod palette;
 mod recorder;
 mod registers;
+mod single_vertex;
 mod state;
 mod surfaces;
 mod texture_memory;

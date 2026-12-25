@@ -16,6 +16,7 @@ const VERTEX: Vertex = Vertex {
     texture: [0.5, 0.25],
     color: [0; 4],
     weights: [0.0; 8],
+    effects: Effects::NONE,
 };
 
 fn texture(commands: &Commands) -> [f32; 3] {

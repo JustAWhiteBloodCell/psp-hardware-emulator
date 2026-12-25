@@ -159,8 +159,7 @@ impl List {
                 drawing.draw_surface(command, &mut self.addresses, state, memory)?;
             }
             command::DRAW_VERTEX => {
-                drawing.set_new_state();
-                drawing.draw_single_vertex(command, state)?;
+                drawing.draw_single_vertex(command, state, memory)?;
             }
             command::START_COPY => {
                 drawing.set_new_state();

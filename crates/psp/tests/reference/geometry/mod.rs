@@ -31,7 +31,7 @@ pub use shape::{Flat, line, point, rectangle, triangle};
 pub use surface::{surface_lines, surface_points, surface_triangles};
 pub use texture::divide_by_q;
 
-pub use psp_core::graphics_engine::renderer::Vertex;
+pub use psp_core::graphics_engine::renderer::{Effects, Vertex};
 use psp_core::graphics_engine::state::State;
 
 /// A vertex after the transformation. A color is 0 to 255.

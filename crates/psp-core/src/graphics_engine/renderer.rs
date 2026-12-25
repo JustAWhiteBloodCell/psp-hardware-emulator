@@ -22,6 +22,9 @@ pub struct Draw<'a> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Shape {
     Primitive(Primitive),
+    /// The vertices are in screen coordinates after all calculations. Without through mode, U and V
+    /// are 1 at the end of the texture. See docs/hardware/graphics-engine.md#single-vertex.
+    Screen(Primitive),
     Surface(Surface),
 }
 
@@ -84,4 +87,28 @@ pub struct Vertex {
     pub color: [u8; 4],
     /// For the bone matrices.
     pub weights: [f32; 8],
+    /// Only for `Shape::Screen`. For the other shapes, the renderer calculates it.
+    pub effects: Effects,
+}
+
+/// These change the color after the texture.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Effects {
+    /// Red, green and blue.
+    pub second_color: [u8; 3],
+    /// 255 is no fog, and 0 is only fog.
+    pub fog: u8,
+}
+
+impl Effects {
+    pub const NONE: Self = Self {
+        second_color: [0; 3],
+        fog: 255,
+    };
+}
+
+impl Default for Effects {
+    fn default() -> Self {
+        Self::NONE
+    }
 }

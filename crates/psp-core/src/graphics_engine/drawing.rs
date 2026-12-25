@@ -6,6 +6,7 @@ use super::{
     command::{self, Command},
     open_shape::OpenShape,
     renderer::{Draw, Primitive, Renderer, Shape, Surface, SurfaceKind},
+    single_vertex::{SingleDraw, SingleShape},
     state::{State, palette_load_size},
     unsupported,
     vertices::Addresses,
@@ -38,6 +39,7 @@ pub struct Drawing {
     /// The renderer has pixels that the memory does not have.
     changes: Changes,
     open_shape: OpenShape,
+    single_shape: SingleShape,
     warnings: Warnings,
 }
 
@@ -47,6 +49,7 @@ impl Default for Drawing {
             renderer: None,
             changes: Changes::default(),
             open_shape: OpenShape::default(),
+            single_shape: SingleShape::default(),
             warnings: Warnings::new(DEVICE),
         }
     }
@@ -122,13 +125,8 @@ impl Drawing {
         state: &State,
         memory: &mut Memory,
     ) -> Result<(), Fault> {
-        if self.changes.are_in_texture(state) {
-            self.write_back(memory)?;
-        }
-        let renderer = self
-            .renderer
-            .as_mut()
-            .ok_or_else(|| unsupported("the draw command", work.command.0))?;
+        self.renderer(work.command)?;
+        self.single_shape.set_new_state();
         let shape = work.shape;
         if matches!(shape, Shape::Primitive(_)) && lacks_coordinates(state) {
             let bits = state.bits(command::VERTEX_TYPE, 0, 24);
@@ -142,29 +140,66 @@ impl Drawing {
             shape,
             vertices: &vertices,
         };
+        self.render(work.command, &draw, state, memory)
+    }
+
+    fn renderer(&mut self, command: Command) -> Result<&mut Box<dyn Renderer>, Fault> {
+        let renderer = self.renderer.as_mut();
+        renderer.ok_or_else(|| unsupported("the draw command", command.0))
+    }
+
+    fn render(
+        &mut self,
+        command: Command,
+        draw: &Draw<'_>,
+        state: &State,
+        memory: &mut Memory,
+    ) -> Result<(), Fault> {
+        if self.changes.are_in_texture(state) {
+            self.write_back(memory)?;
+        }
         self.changes.add_draw(state);
-        renderer.draw(&draw, state, memory)
+        self.renderer(command)?.draw(draw, state, memory)
     }
 
     /// The next command cannot continue the shape.
     pub fn end_shape(&mut self) {
         self.open_shape = OpenShape::default();
+        self.single_shape = SingleShape::default();
     }
 
     /// Call this if a command changes the state.
     pub fn set_new_state(&mut self) {
         self.open_shape.set_new_state();
+        self.single_shape.set_new_state();
     }
 
     /// A list that sets all commands to 0 draws a point by accident. This does not draw it.
     /// See docs/hardware/graphics-engine.md#single-vertex
-    pub fn draw_single_vertex(&mut self, command: Command, state: &State) -> Result<(), Fault> {
-        if !state.has_empty_single_vertex() {
-            return Err(unsupported("the draw command", command.0));
+    pub fn draw_single_vertex(
+        &mut self,
+        command: Command,
+        state: &State,
+        memory: &mut Memory,
+    ) -> Result<(), Fault> {
+        self.open_shape.set_new_state();
+        if state.has_empty_single_vertex() {
+            self.single_shape = SingleShape::default();
+            self.warnings
+                .add("did not draw the single vertex", command.0);
+            return Ok(());
         }
-        self.warnings
-            .add("did not draw the single vertex", command.0);
-        Ok(())
+        self.renderer(command)?;
+        let SingleDraw {
+            primitive,
+            vertices,
+            state,
+        } = self.single_shape.add(command, state)?;
+        let draw = Draw {
+            shape: Shape::Screen(primitive),
+            vertices: &vertices,
+        };
+        self.render(command, &draw, &state, memory)
     }
 
     /// The palette can be in a buffer that the renderer changed.
@@ -226,10 +261,12 @@ impl Value for Drawing {
             renderer: _,
             changes,
             open_shape,
+            single_shape,
             warnings,
         } = self;
         section.check(changes.is_empty(), "pixels that are not in the memory")?;
         section.value(open_shape)?;
+        section.value(single_shape)?;
         section.value(warnings)
     }
 }

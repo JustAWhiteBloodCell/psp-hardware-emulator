@@ -28,6 +28,11 @@ impl Command {
                 | 0xEB | 0xEC | 0xEE | 0xF0..=0xF6 | 0xF8 | 0xF9
         )
     }
+
+    /// Not a state, but the data of the next command `0xF7`.
+    pub fn is_part_of_single_vertex(self) -> bool {
+        matches!(self.number(), 0xF0..=0xF6 | 0xF8 | 0xF9)
+    }
 }
 
 pub const NOP: u8 = 0x00;
@@ -161,6 +166,10 @@ pub const COPY_DESTINATION_START: u8 = 0xEC;
 pub const COPY_SIZE: u8 = 0xEE;
 /// The first and the last command of a single vertex. `DRAW_VERTEX` is between them.
 pub const VERTEX_X: u8 = 0xF0;
+/// U, V and Q.
+pub const VERTEX_U: u8 = 0xF3;
+pub const VERTEX_COLOR: u8 = 0xF6;
 pub const DRAW_VERTEX: u8 = 0xF7;
+pub const VERTEX_FOG: u8 = 0xF8;
 pub const VERTEX_SECOND_COLOR: u8 = 0xF9;
 pub const SECOND_NOP: u8 = 0xFF;

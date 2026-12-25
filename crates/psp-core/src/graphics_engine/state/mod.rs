@@ -6,6 +6,7 @@ mod copy;
 mod geometry;
 mod light;
 mod pixel;
+mod single_vertex;
 mod texture;
 
 pub use copy::{Copy, CopyArea};
@@ -53,6 +54,7 @@ const fn matrix(select: u8, first: usize, count: u32) -> Matrix {
 }
 
 /// The last command of each number, and the matrices.
+#[derive(Clone)]
 pub struct State {
     commands: [u32; 256],
     matrices: [u32; MATRIX_VALUES],
@@ -75,7 +77,7 @@ impl State {
         let old = std::mem::replace(&mut self.commands[usize::from(command.number())], command.0);
         let has_vertex_type = command.number() == command::VERTEX_TYPE;
         let stays_through = has_vertex_type && old & command.0 & command::THROUGH != 0;
-        old != command.0 && !stays_through
+        old != command.0 && !stays_through && !command.is_part_of_single_vertex()
     }
 
     /// Returns false if this is not a command for a matrix.
