@@ -25,6 +25,7 @@ pub mod color_conversion;
 pub mod cpu;
 pub mod cpu_link;
 pub mod crypto;
+pub mod debug_chip;
 pub mod device;
 pub mod disc;
 pub mod display_timer;

@@ -12,6 +12,7 @@ use crate::{
     clock_ratio::ClockRatio,
     color_conversion::ColorConversion,
     cpu::Cpu,
+    debug_chip::DebugChip,
     display_timer::DisplayTimer,
     dma_controller::DmaController,
     dma_copy,
@@ -172,6 +173,8 @@ impl Machine {
 
     fn attach_devices(&mut self) {
         let bus = &mut self.bus;
+        let debug_chip = Box::new(DebugChip::default());
+        bus.attach(PhysAddr(0x1180_0000), 4, debug_chip);
         let protection = Box::new(MemoryProtection::default());
         bus.attach(PhysAddr(0x1C00_0000), 0x54, protection);
         let registers = Box::new(self.system_registers.clone());

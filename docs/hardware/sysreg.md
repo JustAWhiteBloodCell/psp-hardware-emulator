@@ -218,7 +218,7 @@ The emulator always has 32 MiB. It accepts only the size 1, and all other sizes 
 Part 3 of the 6.61 IPL uses bits 2 and 3 in this sequence. `inferred` from its code at `0x88603C2C` to `0x88603CC8`
 
 1. It sets bit 1 of `0x1C100078` and bit 13 of `0x1C100050`. It writes 2 to the bits 2 and 3 of `0x1C100040`, and keeps the memory size.
-2. It reads 16 bits at `0x11800000`, and compares them with `0x4B54`, `0x4644` and `0x4654`. For the last two, it selects 115,200 baud for the UART at `0x1E4C0000`, and 250,000 baud for all other values.
+2. It reads 16 bits [at `0x11800000`](#the-chip-at-0x11800000), and compares them with `0x4B54`, `0x4644` and `0x4654`. For the last two, it selects 115,200 baud for the UART at `0x1E4C0000`, and 250,000 baud for all other values.
 3. It writes the old values back to the three registers.
 
 Thus the field has no effect on the memory size. Possibly it controls access to a chip on a debug unit, but this is a `guess`. The emulator accepts only 0 and 2, gives the value back for a read, and shows a warning. This is a `guess`.
@@ -237,6 +237,12 @@ PSPTEK gives `0x40` in this field for a PSP-1001. `documented` [1] Our own conso
 iplsdk identifies the model from this version and two versions from syscon. `inferred` from [3] Thus the emulator must use values from the same board.
 
 The emulator uses `0x14`, for the board TA-079 v1. The syscon versions are from the same board, see [syscon.md](syscon.md#emulation). The choice of this board is a `guess`, because we do not know the board of our console. The table of iplsdk has no board with the version 0. `documented` [3], `src/model`
+
+#### The chip at 0x11800000
+
+The IPL of 6.61 is the only program that we know that reads this address. In the memory, the three values that it compares are the ASCII letters `TK`, `DF` and `TF`. They are possibly names of debug units. This is a `guess`.
+
+The emulator gives 0 for this read, and shows a warning. This is a `guess`, because no source gives the value of a normal console. The IPL then selects 250,000 baud for its debug UART, and the value has no other effect. `inferred` from the code at `0x88603C78` to `0x88603CC8`. Each other access to this address is a fault. The module is `crates/psp-core/src/debug_chip.rs`.
 
 ### Fuse ID
 
@@ -340,6 +346,7 @@ The emulator must not contain a real fuse ID.
 - **What do the upper 16 bits of `0x1C100068` mean?** The boot ROM examines them. Read the register on a console and after a change of the frequency.
 - **Which event causes each NMI?** Enable one NMI at a time on a console.
 - **What do bits 2 and 3 of `0x1C100040` do?** Read the register after power-on. Then write 2 to the field, with the clock and the pins of the 6.61 IPL, and compare a read of `0x11800000` before and after it.
+- **What does a normal console give at `0x11800000`?** Do the sequence of the 6.61 IPL on a console, and read 16 bits there.
 - **What is the version of our PSP-1001?** Read bits 24 to 31 of `0x1C100040`.
 - **What do `0x1C10005C` and `0x1C100074` do?** The 1.50 IPL also contains code for `0x5C`. Log the values that the firmware writes, and read the registers on a console.
 

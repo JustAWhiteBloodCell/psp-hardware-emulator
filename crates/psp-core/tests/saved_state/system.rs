@@ -3,6 +3,7 @@
 use crate::device::{check, load, save, write};
 use psp_core::{
     address::PhysAddr,
+    debug_chip::DebugChip,
     device::{Device, Narrow},
     kirk::{Kirk, keys::Keys},
     memory::Memory,
@@ -390,6 +391,14 @@ fn kirk_keeps_its_result_and_no_keys() {
     let bytes = save(&mut kirk);
     assert!(!bytes.windows(16).any(|window| window == KEY.to_be_bytes()));
     check(0x34, self::kirk, kirk);
+}
+
+#[test]
+fn the_chip_of_the_debug_units_keeps_its_warning() {
+    let mut chip = DebugChip::default();
+    assert_eq!(chip.read_narrow(0, Narrow::Bits16), Some(Ok(0)));
+    assert_eq!(chip.warnings().len(), 1);
+    check(4, DebugChip::default, chip);
 }
 
 /// Command 15 makes the seed, and command 14 makes the next number.
