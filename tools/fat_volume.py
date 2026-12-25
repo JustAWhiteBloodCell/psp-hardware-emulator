@@ -16,7 +16,6 @@ BOOT = struct.Struct("<3s8sHBHBHHBHHHII")
 FAT32 = struct.Struct("<IHHIHH12x")
 BOOT_END = struct.Struct("<BBBI11s8s")
 
-
 ROOT_CLUSTER = 2
 INFORMATION, BOOT_COPY = 1, 6
 
@@ -168,7 +167,6 @@ class Writer:
         fat = packed(self.fat, self.layout.bits)
         for number in range(FATS):
             self.put(self.layout.reserved + number * self.layout.fat_sectors, fat)
-
 
     def write_boot_sectors(self):
         self.put(0, boot_sector(self.layout))
