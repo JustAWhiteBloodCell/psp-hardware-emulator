@@ -4,7 +4,7 @@ use super::{RED_PIXEL, temporary::Temporary, with_files};
 use std::{
     fs,
     path::Path,
-    process::{Command, Output, Stdio},
+    process::{Child, Command, Output, Stdio},
     thread,
     time::Duration,
 };
@@ -33,15 +33,15 @@ fn make_place(name: &str, [rom, nand, keys]: [&str; 3]) -> Temporary {
     place
 }
 
-/// Sends SIGTERM after the first picture, as the end of a session of the computer does.
-fn run_one_frame(place: &Temporary) -> Output {
-    let options = ["--pictures", "pictures", "1"];
+/// Starts the program and waits for its first picture, or for its end after an error.
+fn start(place: &Temporary, pictures: &str) -> Child {
+    let options = ["--pictures", pictures, "1"];
     let mut child = command(place.path(), &options)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
-    let picture = place.path().join("pictures/frame-00000001.ppm");
+    let picture = place.path().join(pictures).join("frame-00000001.ppm");
     // The time only limits a test that fails.
     for _ in 0..30_000 {
         if picture.exists() || child.try_wait().unwrap().is_some() {
@@ -49,6 +49,12 @@ fn run_one_frame(place: &Temporary) -> Output {
         }
         thread::sleep(Duration::from_millis(10));
     }
+    child
+}
+
+/// Sends SIGTERM after the first picture, as the end of a session of the computer does.
+fn run_one_frame(place: &Temporary, pictures: &str) -> Output {
+    let mut child = start(place, pictures);
     if child.try_wait().unwrap().is_some() {
         return child.wait_with_output().unwrap();
     }
@@ -61,12 +67,33 @@ fn run_one_frame(place: &Temporary) -> Output {
 #[test]
 fn a_console_keeps_all_its_data_in_its_folder() {
     let place = with_files("console", &RED_PIXEL, |files| make_place("place", files));
-    let output = run_one_frame(&place);
+    let output = run_one_frame(&place, "pictures");
     let text = String::from_utf8_lossy(&output.stderr);
     assert!(output.status.success(), "{text}");
     for name in ["nand.changes", "syscon", "stick.changes"] {
         assert!(place.path().join("my-psp").join(name).exists(), "{name}");
     }
+}
+
+#[test]
+fn a_second_start_with_the_same_console_fails_only_while_the_first_program_runs() {
+    let place = with_files("console-lock", &RED_PIXEL, |files| {
+        make_place("lock-place", files)
+    });
+    let mut first = start(&place, "first");
+    let second = run_one_frame(&place, "second");
+    first.kill().unwrap(); // SIGKILL
+    first.wait().unwrap();
+    let text = String::from_utf8(second.stderr).unwrap();
+    assert!(!second.status.success());
+    assert!(
+        text.contains("my-psp is in use by a different program"),
+        "{text}"
+    );
+
+    let after = run_one_frame(&place, "after");
+    let text = String::from_utf8_lossy(&after.stderr);
+    assert!(after.status.success(), "{text}");
 }
 
 #[test]

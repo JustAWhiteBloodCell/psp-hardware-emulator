@@ -69,6 +69,20 @@ fn changes_of_a_stick_without_its_image_are_an_error() {
     );
 }
 
+/// Two programs with one folder write over the data of each other.
+#[test]
+fn a_folder_in_use_is_an_error_until_the_first_program_ends() {
+    let place = make("console-in-use", &["nand.bin"]);
+    let first = open(&place).unwrap();
+    let error = refuse(&place);
+    assert!(
+        error.contains("console is in use by a different program"),
+        "{error}"
+    );
+    drop(first);
+    assert!(open(&place).is_ok());
+}
+
 #[test]
 fn an_absent_file_is_an_error_that_names_it_and_the_page() {
     for file in [

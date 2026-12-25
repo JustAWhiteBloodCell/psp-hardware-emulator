@@ -96,8 +96,10 @@ The folder of a console has these files. Copy the complete folder to make a back
 | `syscon` | The clock | The program |
 | `stick.changes` | The data that the game saved on the Memory Stick | The program |
 | `menu.state` | The state of `Save` on the menu bar | The program |
+| `lock` | Nothing. It shows that a program uses the folder | The program |
 
 - The program never changes `nand.bin` and `stick.img`.
+- Only one program can use a folder at the same time. A second start gives an error and changes nothing. The system removes this lock when the first program ends, also after a crash, so you never have to delete the file `lock`. A run with `--boot` does not look at the lock.
 - A different folder is a different console, for example with a different firmware.
 - The keys and the boot ROM are the same for all consoles. The program reads them from `firmware/keys.txt` and `bootrom/build/bootrom.bin`.
 - `--console` opens the window and also moves the clock by the time that passed after the last run. You can add each option of [`--boot`](../README.md#start-a-firmware).
@@ -156,6 +158,7 @@ We tried only one game: its title, its player name, the pages of its menus and t
 | "The game could not be started. (80020148)" | The program is not from Sony, or the package on the stick is not correct |
 | "Corrupted Data" in the list of the Memory Stick | The folder contains no correct package |
 | "... does not exist. See docs/playing.md" | You did not do a step of the [preparation](#preparation), or the name of the file is wrong |
+| "... is in use by a different program" | The emulator already runs with this folder. End that program first |
 | "File exists" | The file is from an earlier trial. Use it, or give a new name in all commands |
 | "a disc image must have sectors of 2048 bytes" | The disc is not an ISO file. A CSO file is compressed, so decompress it first |
 | "these changes are for a different NAND image" | You made a new image. Use the old image again, or make a new folder and do the first setup again |
