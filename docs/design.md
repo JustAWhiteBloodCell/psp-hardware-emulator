@@ -335,16 +335,16 @@ These rules are also for groups of one draw. A depth test, a stencil test or a w
 
 These are the mean times for one frame of the console at the start of a mission of a game (`inferred`). A frame has 857 draws and 29,000 vertices. The conditions of the run:
 
-- The software driver of Mesa draws on the CPU of the host, with the release profile and no window. Other programs used the computer, with a load of 1.4 to 2.7.
+- The software driver of Mesa draws on the CPU of the host, with the release profile and no window. Other programs used the computer, with a load of 1.9 to 3.5.
 - The program waited for the GPU after the compute shaders, so that it can measure the two parts. The usual run has no such wait.
 - The mean is for 30 frames and two runs. A real GPU can have very different times.
 
 | Part | Many calls | One call |
 |---|---|---|
-| Compute shaders | 108 ms | 17 ms |
-| Render passes and copies | 158 ms | 162 ms |
+| Compute shaders | 106 ms | 15 ms |
+| Render passes and copies | 158 ms | 159 ms |
 | Commands for the GPU | 12 ms | 12 ms |
-| Full frame | 364 ms | 278 ms |
+| Full frame | 362 ms | 272 ms |
 
 **A possible later step: a new sequence of the draws.** The software driver needs approximately 84 µs for each render pass, and this frame has approximately 1,300 passes. Two draws without a common pixel can change their sequence, so draws from different places in the list can share a pass. An experiment put each draw into the first layer after all draws that it touches. One frame then needs 359 passes. The gain can be 60 to 80 ms for each frame, minus the time of the search (`guess`).
 
