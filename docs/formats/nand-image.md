@@ -37,10 +37,7 @@ The IPL has three parts:
 
 The updater program of 1.00 contains only the modules `scePSAR_Driver` and `sceLflashFatfmt`. We looked for blocks with a correct header CMAC in this program, in its modules and in all files of the archive. There are none. Thus the 1.00 updater cannot give a full NAND image.
 
-These are the possible sources of an IPL for 1.00:
-
-- A dump of a console with firmware 1.00.
-- The IPL of 1.50 with the files of 1.00. We do not know if this combination operates. A test in the emulator can answer this.
+The only known source of an IPL for 1.00 is a dump of a console with that firmware. [The IPL of 1.50 refuses the files of 1.00](#the-ipl-of-150-refuses-the-files-of-100).
 
 This tool gets the encrypted blocks:
 
@@ -48,7 +45,18 @@ This tool gets the encrypted blocks:
 python3 -I tools/updater_ipl.py firmware/updaters/NAME.PBP firmware/IPL_BLOCKS
 ```
 
-It looks for the first correct block in the module `IplUpdater`, and stops after the block with an entry point. It refuses an IPL with a block that is not correct. It has the same limits for its output as the tool for the [modules](psp-module.md#tool). We used it only with the updater of 1.50.
+It looks for the first correct block in the module `IplUpdater`, and stops after the block with an entry point. It refuses an IPL with a block that is not correct. It has the same limits for its output as the tool for the [modules](psp-module.md#tool). We used it with the updaters of 1.50, 1.51 and 1.52. In the updaters of 2.00, 2.01 and 2.50, it finds no IPL.
+
+### The IPL of 1.50 refuses the files of 1.00
+
+All facts here are `inferred` from the 1.50 IPL, and from runs in the emulator.
+
+- Part 3 of the IPL has a list of eight modules that it refuses. Each entry has two values of 16 bytes. The IPL compares them with the bytes at `0xD4` and `0x140` of the header of a `~PSP` module.
+- The eight modules are all from our 1.00 updater: `sysmem`, `loadcore`, `loadcorei`, `modulemgr`, `reboot`, `rebooti`, `sysreg` and `threadman`. No module of 1.50 is in the list.
+- With the files of 1.00, the IPL refuses the first module, `sysmem.prx`. It does not relocate the module, but it jumps to its entry point `0x90EC`. There is no memory at this address, so the emulator stops.
+- The IPL of 1.51 is equal to the IPL of 1.50. The IPL of 1.52 is different, but it stops at the same address. We did not examine its list.
+
+Thus this combination does not operate, and a change of the list is a patch of the firmware. Do not do this.
 
 ### Image with only the IPL
 
