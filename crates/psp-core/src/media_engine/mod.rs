@@ -153,9 +153,10 @@ impl MediaEngine {
     }
 
     /// The reset can stay for many steps, but its work is necessary only one time.
+    /// The CPU is then as after power-on. See docs/hardware/media-engine.md#emulation
     fn reset(&mut self) {
         if !self.is_in_reset {
-            self.cpu.reset();
+            self.cpu = Cpu::new(Processor::MediaEngine);
             self.is_in_reset = true;
         }
     }

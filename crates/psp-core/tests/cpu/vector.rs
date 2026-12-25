@@ -75,7 +75,7 @@ fn stored(store: u32) -> [u32; 4] {
     std::array::from_fn(|word| machine.load(DATA + word as u32 * 4))
 }
 
-/// The registers contain 0x7F800001 after a reset.
+/// The registers contain 0x7F800001 after power-on.
 const OLD: u32 = 0x7F80_0001;
 
 #[test]
@@ -203,12 +203,12 @@ fn each_vfpu_opcode_gives_an_exception_if_the_vfpu_is_off() {
 }
 
 #[test]
-fn a_cpu_reset_also_resets_the_vfpu() {
-    let mut machine = machine(&[mtv(2, 0), mfv(0)]).run(1);
+fn a_cpu_reset_keeps_the_vfpu() {
+    let mut machine = machine(&[mtv(2, 0), mfv(0)]).with(&[(2, 3)]).run(1);
     machine.cpu.reset();
     machine = machine.with_status(VFPU_ON);
     machine.cpu.set_pc(VirtAddr(CODE + 4));
-    assert_eq!(machine.run(1).cpu.register(1), OLD);
+    assert_eq!(machine.run(1).cpu.register(1), 3);
 }
 
 /// Runs `mtvc $3, $131`, `<branch> +2` and three instructions that each set a bit in `$4`.

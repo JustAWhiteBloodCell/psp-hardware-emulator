@@ -172,6 +172,7 @@ The module is `crates/psp-core/src/media_engine/`.
 
 - The two CPUs have the same speed: each one runs one instruction in each step. This is a `guess`.
 - A reset changes only the CPU. The local RAM and the private registers keep their values. This is a `guess`.
+- After the reset, all registers of this CPU are as after power-on, thus usually 0. This is a `guess`. It is different from the [reset of the main CPU](cpu.md#reset), for which we have evidence.
 - The registers with "Probably not" in the [table](#registers) are private. The main CPU cannot see them.
 - `0x1C200000` is also private, and it is 0 at the start. This is a `guess`. It has two fields, bits 0 to 8 and 16 to 24, because the program compares these fields. The clocks have no effect on the speed.
 - The reset of the VME is complete immediately. This is a `guess`.

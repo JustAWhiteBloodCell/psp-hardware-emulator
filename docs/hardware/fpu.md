@@ -8,7 +8,7 @@ We did not measure these facts on our console. The label `documented` [1] means 
 
 There are 32 registers of 32 bits, `$f0` to `$f31`. A register holds a number or an integer. The moves do not change the bits. `documented` [2]
 
-The contents after a reset are a `guess`. We use 0 for all registers and for the status register. A test on a console that reads them first can give the answer.
+The contents after power-on are a `guess`. A [reset of the CPU](cpu.md#reset) keeps them. We use 0 for all registers and for the status register. A test on a console that reads them first can give the answer.
 
 ## Control registers
 

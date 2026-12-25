@@ -23,7 +23,7 @@ The number of a register has 7 bits:
 
 If a matrix uses rows as its lines, it is the transposed matrix. The assembler writes it as `E`, and not as `M`.
 
-The contents after a reset are a `guess`. We use `0x7F800001` for all registers. `threadman.prx` of firmware 1.50 gives this value to the registers of a new thread.
+The contents after power-on are a `guess`. A [reset of the CPU](cpu.md#reset) keeps them. We use `0x7F800001` for all registers. `threadman.prx` of firmware 1.50 gives this value to the registers of a new thread.
 
 ## Control registers
 
@@ -45,7 +45,7 @@ The console results for the registers that read as 0 come from `vmfvc`. We use t
 
 The kernel of firmware 1.50 saves and loads the registers 128 to 132 and 136 to 143 when it changes the thread. For a new thread, it uses 0 for register 132. Thus we accept a write of 0 to register 132. All other writes to 132, 133, 134, 135 and from 144 stop the machine.
 
-After a reset, the prefixes have no effect. The condition bits are 1, and the state of the random numbers is 1, 2, 4, 8, 0, 0, 0 and 0. These values are a `guess`. `threadman.prx` gives them to a new thread.
+After power-on, the prefixes have no effect. The condition bits are 1, and the state of the random numbers is 1, 2, 4, 8, 0, 0, 0 and 0. These values are a `guess`. `threadman.prx` gives them to a new thread.
 
 ## Prefixes
 
@@ -457,7 +457,7 @@ On a PSP-1000, `lvl.q` and `lvr.q` also change a register of the FPU. The low 5 
 
 Each question needs a test program on a console. The [VFPU recorder](../../tools/vfpu_record/README.md) can answer many of them. We have a recording from a PSP-1001 with the devkit version `0x06060010`. It answered the questions that are not in this list.
 
-- What are the contents of the registers after a reset? Read them in the first instructions of an IPL.
+- What are the contents of the registers after power-on? Read them in the first instructions of an IPL.
 - Which bits of register 132 can a program write, and what is its function? Write `0xFFFFFFFF` and read it.
 - Which bits of register 131 exist? Write `0xFFFFFFFF` and read it.
 - Which value does `lvl.q` write to the FPU register on a PSP-1000? Use `mtc1` with a known value directly before it.

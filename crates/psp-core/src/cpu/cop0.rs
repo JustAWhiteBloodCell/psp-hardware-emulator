@@ -11,6 +11,8 @@ const EXCEPTION_LEVEL: u32 = 1 << 1;
 const ERROR_LEVEL: u32 = 1 << 2;
 const MODE: u32 = 3 << 3;
 const INTERRUPT_BITS: u32 = 0xFF00;
+const SOFT_RESET: u32 = 1 << 20;
+const TLB_SHUTDOWN: u32 = 1 << 21;
 const BOOT_VECTORS: u32 = 1 << 22;
 const FIRST_COPROCESSOR: u32 = 28;
 
@@ -77,6 +79,12 @@ impl Cop0 {
             error_epc: 0,
             ebase: 0,
         }
+    }
+
+    /// `new` is a power-on. See docs/hardware/cpu.md#reset
+    pub fn reset(&mut self, pc: VirtAddr, is_in_slot: bool) {
+        self.error_epc = restart_address(pc, is_in_slot);
+        self.status = self.status & !TLB_SHUTDOWN | BOOT_VECTORS | SOFT_RESET | ERROR_LEVEL;
     }
 
     /// Gives no value for a register that we do not know.
@@ -185,7 +193,7 @@ impl Cop0 {
         let mut slot_bit = self.cause & IN_DELAY_SLOT;
         if self.status & EXCEPTION_LEVEL == 0 {
             slot_bit = if is_in_slot { IN_DELAY_SLOT } else { 0 };
-            self.epc = pc.0.wrapping_sub(if is_in_slot { 4 } else { 0 });
+            self.epc = restart_address(pc, is_in_slot);
         }
         self.cause = slot_bit | kept | exception.cause_bits();
         if let Exception::AddressLoad(at) | Exception::AddressStore(at) = exception {
@@ -211,6 +219,11 @@ impl Cop0 {
             | signal(self.controller_signal, CONTROLLER_INTERRUPT)
             | signal(self.timer_signal, TIMER_INTERRUPT)
     }
+}
+
+/// The branch, if the instruction is in its delay slot.
+fn restart_address(pc: VirtAddr, is_in_slot: bool) -> u32 {
+    pc.0.wrapping_sub(if is_in_slot { 4 } else { 0 })
 }
 
 impl Exception {

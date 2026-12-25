@@ -61,8 +61,12 @@ impl Cpu {
         }
     }
 
+    /// The registers keep their values. See docs/hardware/cpu.md#reset
     pub fn reset(&mut self) {
-        *self = Self::new(self.processor);
+        self.cop0.reset(self.pc, self.is_in_slot());
+        self.linked = false;
+        self.halted = false;
+        self.set_pc(RESET_VECTOR);
     }
 
     pub fn pc(&self) -> VirtAddr {
@@ -133,14 +137,17 @@ impl Cpu {
     }
 
     fn enter(&mut self, exception: Exception) -> Result<(), Stop> {
-        let is_in_slot = self.slot != Control::Next;
-        match self.cop0.enter(exception, self.pc, is_in_slot) {
+        match self.cop0.enter(exception, self.pc, self.is_in_slot()) {
             Some(handler) => {
                 self.set_pc(handler);
                 Ok(())
             }
             None => Err(self.stop(StopCause::Exception(exception))),
         }
+    }
+
+    fn is_in_slot(&self) -> bool {
+        self.slot != Control::Next
     }
 
     pub(crate) fn stop(&self, cause: StopCause) -> Stop {

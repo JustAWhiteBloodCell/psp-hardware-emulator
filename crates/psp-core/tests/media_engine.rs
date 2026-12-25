@@ -143,8 +143,10 @@ fn the_engine_runs_only_with_a_clock_and_without_a_reset() {
     chip.bus.write32(CLOCK, 0).unwrap();
     assert_eq!(chip.pc_after_a_step(), VirtAddr(0xBFC0_0004), "stopped");
     chip.bus.write32(CLOCK, CLOCK_ON).unwrap();
+    chip.engine.cpu.set_register(29, 1);
     chip.bus.write32(RESET, IN_RESET).unwrap();
     assert_eq!(chip.pc_after_a_step(), RESET_VECTOR, "in reset");
+    assert_eq!(chip.engine.cpu.register(29), 0, "as after power-on");
     assert_eq!(chip.pc_after_a_step(), RESET_VECTOR, "in reset");
     chip.bus.write32(RESET, 0).unwrap();
     assert_eq!(chip.pc_after_a_step(), VirtAddr(0xBFC0_0004));

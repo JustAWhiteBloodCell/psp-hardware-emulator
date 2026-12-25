@@ -6,13 +6,33 @@ We did not measure these facts on our console. The project pspautotests [2] has 
 
 ## Registers
 
-| Register | Contents at reset | Label |
+| Register | Contents after power-on | Label |
 |---|---|---|
 | `$1` to `$31` | We use 0. A console probably has random values | `guess` |
 | HI and LO | We use 0 | `guess` |
-| Program counter | `0xBFC00000` | `documented` [3] |
+| Program counter | `0xBFC00000`, also after a [reset](#reset) | `documented` [3] |
 
 `$0` always gives 0. `documented` [3]
+
+## Reset
+
+A program can reset its own CPU with bit 1 of the [reset register](sysreg.md#cpu-reset). The MIPS manual has two types of reset: a cold reset, after which almost all registers are not known, and a soft reset, which keeps them. `documented` [3], pages 124 to 126
+
+We use the rules of the soft reset for this bit. The new cIPL of ARK-4 supports this: after the reset, it uses the stack of the boot ROM and does not set `$sp`. `inferred` from [its code](cfw-start.md#new-cipl-of-ark-4) Sleep and power-on are different: they give the values of the table in [Registers](#registers).
+
+| Part | After the reset | Label |
+|---|---|---|
+| `$sp` | Keeps its value | `inferred` from the cIPL of ARK-4 |
+| Scratchpad | Keeps its contents | `inferred` from the cIPL of ARK-4, which has its stack there |
+| Other registers of `$1` to `$31`, HI and LO | Keep their values | `guess` from the rule in [3] |
+| FPU and VFPU | Keep all registers | `guess` from the rule in [3]. The manual does not have the VFPU |
+| Status | ERL, BEV and SR become 1, and TS becomes 0. The other bits stay | `guess` from the rule in [3] |
+| ErrorEPC | The address of the instruction that did not run. In a delay slot, the address of the branch | `guess` from the rule in [3] |
+| Other COP0 registers, also Count and Compare | Keep their values | `guess` from the rule in [3] |
+| `halt` and `ll` | The reset ends them | `guess` |
+| Caches | We have no cache, so no data is lost. On a console, data that is only in the cache is lost. See [CPU reset](sysreg.md#cpu-reset) | |
+
+The Media Engine has a different reset bit. See [media-engine.md](media-engine.md#emulation).
 
 ## Address segments
 
@@ -139,10 +159,12 @@ Bits of the Status register:
 |---|---|---|
 | 0 | IE: permit interrupts | `documented` [3] |
 | 1 | EXL: an exception is active | `documented` [3] |
-| 2 | ERL: an error is active. It is 1 after a reset | `documented` [3] |
+| 2 | ERL: an error is active. It is 1 after power-on and after a reset | `documented` [3] |
 | 3 and 4 | The mode. 0 is kernel mode. EXL and ERL also select kernel mode | `documented` [3] |
 | 8 to 15 | Permit each interrupt | `documented` [3] |
-| 22 | BEV: use the exception handlers in the boot ROM. It is 1 after a reset | `documented` [3] |
+| 20 | SR: 1 after a soft reset, and 0 after a cold reset | `documented` [3] |
+| 21 | TS: an error of the TLB. The PSP has no TLB, so we only keep the bit | `documented` [3] |
+| 22 | BEV: use the exception handlers in the boot ROM. It is 1 after power-on and after a reset | `documented` [3] |
 | 28 to 30 | Turn on COP0 for user mode, the FPU and the VFPU | `documented` [3] |
 
 `cfc0` and `ctc0` use 32 more registers. The kernel keeps its own values there, for example the return address and the stack of an exception. `documented` [5] We found no function of the hardware in them.
@@ -225,7 +247,8 @@ Each instruction uses one cycle. This is a `guess`, and it is not correct for a 
 - **What do `ext` and `ins` do with a field after bit 31?** Run them with data words, because the assembler refuses them.
 - **What do the segments at `0x20000000`, `0x60000000`, `0xC0000000` and `0xE0000000` contain?** Load one word from each segment, and record the exception.
 - **Does `mtic` write IE?** Run `mtic` with 0 and with 1, and read Status after each.
-- **What are the values of Config and Status after a reset?** Read them in the first instructions of an IPL.
+- **Which registers does the reset keep?** Write a different value to each register of the CPU, the FPU, the VFPU and COP0. Do the reset, and store all of them first. Do not use the stack.
+- **What are the values of Config and Status after power-on?** Read them in the first instructions of an IPL.
 - **Is Count as fast as the CPU clock?** Compare it with the system timer.
 - **Does `halt` end if IE is 0?** Set IE to 0, start a timer interrupt, and then run `halt`.
 - **What is the value of COP0 register 15?** Read it with `mfc0` in kernel mode, on each model and on the two CPUs. No source on this page gives the value for the CPU of the PSP.

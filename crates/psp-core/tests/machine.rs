@@ -297,9 +297,14 @@ fn a_cpu_reset_starts_the_program_in_the_shared_ram() {
         (SHARED_RAM + 4, 0),
         (0x1C10_004C, 1 << 1),
     ]);
+    machine.cpu.set_register(29, 0x8001_3F00);
+    machine.bus.write32(PhysAddr(0x0001_3F00), 1).unwrap();
     run(&mut machine, 14);
     assert_eq!(machine.cpu.pc(), VirtAddr(0xBFC0_0000));
     assert_eq!(machine.bus.read32(PhysAddr(0x1FC0_0000)), Ok(IDLE));
+    // The cIPL of ARK-4 needs the stack. See docs/hardware/cpu.md#reset
+    assert_eq!(machine.cpu.register(29), 0x8001_3F00);
+    assert_eq!(machine.bus.read32(PhysAddr(0x0001_3F00)), Ok(1));
 }
 
 #[test]

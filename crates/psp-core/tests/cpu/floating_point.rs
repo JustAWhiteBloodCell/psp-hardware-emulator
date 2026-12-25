@@ -114,7 +114,7 @@ fn an_unknown_fpu_instruction_stops_the_machine() {
 }
 
 #[test]
-fn a_cpu_reset_also_resets_the_fpu() {
+fn a_cpu_reset_keeps_the_fpu() {
     let read_status = transfer(2, 1, 31);
     let program = [transfer(6, 2, 31), read_status, read_status];
     let mut machine = machine(&program).with(&[(2, 3)]).run(2);
@@ -122,5 +122,6 @@ fn a_cpu_reset_also_resets_the_fpu() {
     machine.cpu.reset();
     machine = machine.with_status(FPU_ON);
     machine.cpu.set_pc(VirtAddr(CODE + 8));
-    assert_eq!(machine.run(1).cpu.register(1), 0);
+    machine.cpu.set_register(1, 0);
+    assert_eq!(machine.run(1).cpu.register(1), 3);
 }

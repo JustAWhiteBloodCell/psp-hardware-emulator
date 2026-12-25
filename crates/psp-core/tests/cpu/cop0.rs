@@ -1,12 +1,15 @@
-use psp_core::cpu::{Instruction, StopCause};
+use psp_core::{
+    address::VirtAddr,
+    cpu::{Instruction, StopCause},
+};
 
 use crate::{
-    encode::{NOP, immediate, mfc0, mfic, mtc0, mtic},
-    machine::{DATA, Machine, cop0},
+    encode::{HALT, NOP, immediate, mfc0, mfic, mtc0, mtic},
+    machine::{CODE, DATA, Machine, cop0},
 };
 
 #[test]
-fn the_registers_after_a_reset() {
+fn the_registers_after_power_on() {
     let mut machine = Machine::new(&[NOP]);
     assert_eq!(machine.cop0(cop0::STATUS), 0x0040_0004, "BEV and ERL");
     // Each cache has 16 KiB.
@@ -14,6 +17,56 @@ fn the_registers_after_a_reset() {
     assert_eq!(machine.cop0(cop0::CPU_ID), 0, "the main CPU");
     assert_eq!(machine.cop0(24), 0, "no second-level cache");
     assert_eq!(machine.cop0(15), 0, "a guess for the version of the CPU");
+}
+
+/// See docs/hardware/cpu.md#reset
+#[test]
+fn a_reset_keeps_the_registers() {
+    let registers: Vec<_> = (1..32).map(|number| (number, number as u32 * 3)).collect();
+    // mthi $5; mtlo $6; mfhi $7; mflo $8
+    let program = [0x00A0_0011, 0x00C0_0013, 0x0000_3810, 0x0000_4012];
+    let mut machine = Machine::new(&program).with(&registers).run(2);
+    machine.cpu.reset();
+    for (number, value) in registers {
+        assert_eq!(machine.cpu.register(number), value, "{number}");
+    }
+    machine.cpu.set_pc(VirtAddr(CODE + 8));
+    let machine = machine.run(2);
+    assert_eq!((machine.cpu.register(7), machine.cpu.register(8)), (15, 18));
+}
+
+#[test]
+fn a_reset_changes_only_two_registers_of_cop0() {
+    let kept = [
+        cop0::COMPARE,
+        cop0::EPC,
+        cop0::EBASE,
+        cop0::TAG_LOW,
+        cop0::TAG_HIGH,
+    ];
+    // A branch and its delay slot.
+    let mut machine = Machine::new(&[NOP, 0x1000_0005, NOP]);
+    for register in kept {
+        machine.set_cop0(register, 0x6000_0000);
+    }
+    machine.set_cop0(cop0::STATUS, 0x3020_FF13);
+    let mut machine = machine.run(2);
+    machine.cpu.reset();
+    for register in kept {
+        assert_eq!(machine.cop0(register), 0x6000_0000, "{register}");
+    }
+    // BEV, SR and ERL are 1, and TS is 0.
+    assert_eq!(machine.cop0(cop0::STATUS), 0x3050_FF17);
+    assert_eq!(machine.cop0(cop0::ERROR_EPC), CODE + 4, "the branch");
+}
+
+#[test]
+fn a_reset_ends_a_halt() {
+    let mut machine = Machine::new(&[HALT]).run(2);
+    assert_eq!(machine.cpu.pc(), VirtAddr(CODE + 4));
+    machine.cpu.reset();
+    machine.cpu.set_pc(VirtAddr(CODE + 4));
+    assert_eq!(machine.run(1).cpu.pc(), VirtAddr(CODE + 8));
 }
 
 #[test]
