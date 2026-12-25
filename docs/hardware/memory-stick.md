@@ -50,6 +50,17 @@ All addresses are physical. The names are ours. The registers have 16 bits, if t
 | 14 | 1 is serial mode, 0 is parallel mode with four data lines | `inferred` from the order of the mode change |
 | 15 | Reset | `inferred`, and Jpcsp [1] |
 
+### Interface 1
+
+The WLAN chip has a second interface of this type, at `0x1D300000`. `wlan.prx` 1.50 has the addresses of its registers, and the offsets are the same as for the stick. `inferred` from `wlan.prx` at `0x69B0`
+
+After a sleep, the driver sets these bits. `inferred` from `wlan.prx` at `0x7038` We do not know the function of bit 5 in the two registers.
+
+| Address | Bits |
+|---|---|
+| `0x1D30003C` | 5 and 13 |
+| `0x1D300040` | 5, 10 and 16 |
+
 ## Behavior
 
 ### Packets
@@ -214,6 +225,10 @@ We ran the read and write programs of 1.50 on this code, with a test storage. Th
 - Port A keeps a maximum of 8 bytes. This is a `guess`.
 - These are also faults: a program that continues after word 127, and 65,536 instructions without a stop or a wait. While a program runs, a write to its registers or to the packet register is a fault.
 - A packet from the stick through port A is a fault, because only the programs for an old stick use it.
+
+### Interface 1 in the emulator
+
+The module is `interface_1.rs`. There is no WLAN chip, so the chip gives no interrupt. The two registers keep the bits of the table in [Interface 1](#interface-1), and they are 0 at the start, which is a `guess`. All other bits and registers are faults, thus a program that starts to use the WLAN stops the machine.
 
 ## Open questions
 

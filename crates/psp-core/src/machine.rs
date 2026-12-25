@@ -36,7 +36,7 @@ use crate::{
     memory::{BOOT_ROM_SIZE, Memory},
     memory_controller::MemoryController,
     memory_protection::MemoryProtection,
-    memory_stick::{self, MemoryStick},
+    memory_stick::{self, MemoryStick, interface_1::Interface1},
     nand::{self, Nand, NandImage},
     processor::Processor,
     pwm::Pwm,
@@ -163,6 +163,8 @@ impl Machine {
             0x44,
             Box::new(self.memory_stick.clone()),
         );
+        let interface_1 = Box::new(Interface1::default());
+        bus.attach(PhysAddr(0x1D30_0000), 0x44, interface_1);
         bus.attach(PhysAddr(0x1D60_0000), 0x48, Box::new(Ata::default()));
         bus.attach(
             PhysAddr(0x1D70_0000),
