@@ -23,8 +23,13 @@ const RESET: u32 = 0x4C;
 const BUS_CLOCK: u32 = 0x50;
 const PLL_FREQUENCY: u32 = 0x68;
 const MEMORY_STICK_STATE: u32 = 0x80;
+const FUSE_ID_LOW: u32 = 0x90;
+const FUSE_ID_HIGH: u32 = 0x94;
 const FUSE_CONFIGURATION: u32 = 0x98;
 const PLL_MULTIPLIER: u32 = 0xFC;
+
+/// An invented number, and not the number of a console. See docs/hardware/sysreg.md#fuse-id
+const ARTIFICIAL_FUSE_ID: u64 = 0x0000_1234_5678_9ABC;
 
 const RESET_CPU: u32 = 1 << 1;
 const RESET_MEDIA_ENGINE: u32 = 1 << 2;
@@ -153,6 +158,16 @@ impl SystemRegisters {
         Ok(())
     }
 
+    fn read_fuse_id(&mut self, offset: u32) -> u32 {
+        self.warnings
+            .add("gave an artificial fuse ID for the register", offset);
+        if offset == FUSE_ID_LOW {
+            ARTIFICIAL_FUSE_ID as u32
+        } else {
+            (ARTIFICIAL_FUSE_ID >> 32) as u32
+        }
+    }
+
     fn change_pll(&mut self, index: u32) -> Result<(), Fault> {
         self.store(PLL_FREQUENCY, index)?;
         if index != PLL_222_MHZ {
@@ -209,6 +224,7 @@ impl Device for SystemRegisters {
         match offset {
             NMI_STATE => Ok(0),
             CPU_SEMAPHORE => Ok(self.link.semaphore()),
+            FUSE_ID_LOW | FUSE_ID_HIGH => Ok(self.read_fuse_id(offset)),
             // A guess. See docs/hardware/sysreg.md#fuse-configuration
             FUSE_CONFIGURATION => Ok(0),
             MEMORY_STICK_STATE => Ok(self.memory_stick.register()),

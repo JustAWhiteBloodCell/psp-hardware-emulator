@@ -33,7 +33,7 @@ All addresses are physical. Each register has 32 bits. Access is R/W for all row
 | `0x1C10007C` | GPIO enable | One bit for each pin | `documented` [1] |
 | `0x1C100080` | Memory Stick state, and unknown bits | Bits 0 to 4 are the [USB connection](usb.md#connection). PSPTEK has a different function for bits 0 to 2: 7 possibly stops the exceptions of the memory protection. For the other bits, see [Memory Stick connection](#memory-stick-connection) | `inferred` from `usb.prx` of 1.50, and `documented` [1] for the text of PSPTEK |
 | `0x1C100088`, `0x1C1000A0`, `0x1C1000A4`, `0x1C1000E0`, `0x1C1000E4` | NMI control | See [NMI](#nmi) | `documented` [1] |
-| `0x1C100090`, `0x1C100094` | Fuse ID | A number that identifies the console. Never commit it | `documented` [6] |
+| `0x1C100090`, `0x1C100094` | Fuse ID | See [Fuse ID](#fuse-id) | `documented` [6] |
 | `0x1C100098` | Fuse configuration | See [Fuse configuration](#fuse-configuration) | `documented` [3] |
 | `0x1C1000FC` | PLL multiplier | Bits 8 to 15. See [PLL multiplier](#pll-multiplier) | `inferred` from `sysreg.prx` of 1.00 and 1.50 |
 
@@ -229,6 +229,15 @@ iplsdk identifies the model from this version and two versions from syscon. `inf
 
 The emulator uses `0x14`, for the board TA-079 v1. The syscon versions are from the same board, see [syscon.md](syscon.md#emulation). The choice of this board is a `guess`, because we do not know the board of our console. The table of iplsdk has no board with the version 0. `documented` [3], `src/model`
 
+### Fuse ID
+
+`0x1C100090` has the low 32 bits, and `0x1C100094` has the high 32 bits. `inferred` from `sysreg.prx` 1.50 at `0x2F0` The number identifies the console, so never commit it. `documented` [6]
+
+The emulator always gives `0x0000123456789ABC`. This number is invented, and it is not the number of a console. The first read gives a warning. The registers are read-only.
+
+- **Sleep.** `power.prx` 1.50 hides the address for the wake-up with the fuse ID, and the IPL calculates the address again. Each value is correct if the two programs read the same one. `inferred` from `power.prx` at `0x1074` and from the 1.50 IPL, part 2, at `0x4000774`
+- **Data of a real console.** In the kernel modules of 1.50 that we unpacked, only `power.prx` uses the number. `inferred` from their imports and their code Thus our `guess` is that it has no other effect in 1.50. But other firmware or an image with the data of a real console can need the real number, for example if the firmware encrypts or examines data with it. There is no option for the real number yet.
+
 ### Fuse configuration
 
 `0x1C100098`. The programs use two fields to select voltages:
@@ -305,11 +314,11 @@ The module is `crates/psp-core/src/system_registers.rs`.
 - There are no NMIs. `0x1C100000` reads as 0, and a write to `0x1C100004` has no effect. The NMI control registers are faults.
 - `0x1C100044` and `0x1C100048` operate as [Two CPUs](#two-cpus) describes. The module is `crates/psp-core/src/cpu_link.rs`. A read of `0x1C100044`, and a different value in one of the two registers, are faults.
 - A write of 0 to the semaphore also has no effect if the other CPU has the lock. This is a `guess`.
-- The fuse ID registers are faults.
+- The fuse ID is artificial. See [Fuse ID](#fuse-id).
 - All registers are 0 after power-on, except the PLL index, the memory size and the version. This is a `guess`. It does not agree with our `guess` that some devices start in reset, but the boot ROM sets the bits that it needs.
 - The machine supplies the chip version. See [Memory size and version](#memory-size-and-version).
 
-The emulator must not contain a real fuse ID. The user supplies the value, or the emulator uses a value that is clearly artificial.
+The emulator must not contain a real fuse ID.
 
 ## Open questions
 

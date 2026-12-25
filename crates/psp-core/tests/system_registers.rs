@@ -131,15 +131,42 @@ fn there_is_no_active_nmi() {
 }
 
 #[test]
-fn the_fuse_id_and_unknown_registers_are_faults() {
+fn an_unknown_register_is_a_fault() {
     let mut chip = Chip::new();
-    for offset in [0x90, 0x94, 0x84] {
+    for offset in [0x84, 0x8C] {
         let fault = Fault::Register {
             device: DEVICE,
             offset,
         };
         assert_eq!(chip.registers.read(offset), Err(fault));
         assert_eq!(chip.write(offset, 0), Err(fault));
+    }
+}
+
+/// No real console has this number. See docs/hardware/sysreg.md#fuse-id
+#[test]
+fn the_fuse_id_is_artificial_and_each_run_tells_it() {
+    let mut chip = Chip::new();
+    assert_eq!(chip.registers.warnings(), []);
+    assert_eq!(chip.registers.read(0x90), Ok(0x5678_9ABC));
+    assert_eq!(chip.registers.read(0x94), Ok(0x0000_1234));
+    let warning = |value| Warning {
+        device: DEVICE,
+        what: "gave an artificial fuse ID for the register".into(),
+        value,
+        count: 1,
+    };
+    assert_eq!(chip.registers.warnings(), [warning(0x90), warning(0x94)]);
+}
+
+#[test]
+fn the_fuse_id_is_read_only() {
+    for offset in [0x90, 0x94] {
+        let fault = Fault::Register {
+            device: DEVICE,
+            offset,
+        };
+        assert_eq!(Chip::new().write(offset, 0), Err(fault));
     }
 }
 
