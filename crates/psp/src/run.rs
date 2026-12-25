@@ -150,7 +150,8 @@ impl<'a> Request<'a> {
                 else {
                     return Err("--watch-pixel needs X, Y and a frame".into());
                 };
-                self.graphics.watch = Some(Rc::new(PixelWatch::new(x, y, frame)?));
+                let watch = PixelWatch::new(x, y, frame)?;
+                self.graphics.watches.push(Rc::new(watch));
             }
             _ => return Err(format!("unknown option of --boot: {option}").into()),
         }
@@ -190,7 +191,7 @@ impl<'a> Request<'a> {
             series: self.series_after(first / STEPS_PER_FRAME),
             power_notice: PowerNotice::default(),
             menu_state,
-            watch: self.graphics.watch.as_deref(),
+            watches: &self.graphics.watches,
             new_machine: &|| self.new_machine(graphics::engine_with_renderer(&self.graphics)?),
             loaded_step: None,
         };
@@ -226,7 +227,7 @@ impl<'a> Request<'a> {
         kept: Vec<Result<()>>,
     ) -> Result<ExitCode> {
         show_texts(machine)?;
-        if let Some(watch) = &self.graphics.watch {
+        for watch in &self.graphics.watches {
             println!("{watch}");
         }
         let saved = match self.picture {

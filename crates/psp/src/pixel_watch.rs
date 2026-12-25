@@ -1,62 +1,51 @@
 //! Finds the draws that change one pixel in one frame. See docs/design.md#draws-of-a-pixel
 
-use crate::presses;
+use crate::{
+    draw_watch::{DrawWatch, Record},
+    presses,
+};
 use psp_core::{
     address::PhysAddr,
-    fault::Fault,
     graphics_engine::{
-        renderer::{Draw, Renderer, Shape},
+        renderer::{Draw, Shape},
         state::{ColorBuffer, State},
     },
     memory::Memory,
 };
-use std::{
-    cell::{Cell, RefCell},
-    fmt,
-    rc::Rc,
-};
+use std::fmt;
 
 /// The GE has 10 bits for a position on the screen.
 const POSITIONS: u32 = 1024;
 
-/// The run tells the frame, and the renderer tells the draws.
 pub struct PixelWatch {
     x: u32,
     y: u32,
-    frame: u64,
-    is_on: Cell<bool>,
-    /// Nothing if the frame did not run.
-    result: RefCell<Option<Record>>,
-}
-
-#[derive(Default)]
-struct Record {
-    draws: u64,
-    changes: Vec<String>,
+    /// One text for each change.
+    changes: Record<Vec<String>>,
 }
 
 impl PixelWatch {
-    /// The first frame of a run has the number 1.
     pub fn new(x: &str, y: &str, frame: &str) -> Result<Self, String> {
         Ok(Self {
             x: position("X", x)?,
             y: position("Y", y)?,
-            frame: presses::frame("FRAME", frame)?,
-            is_on: Cell::new(false),
-            result: RefCell::default(),
+            changes: Record::new(presses::frame("FRAME", frame)?),
         })
     }
+}
 
-    /// If the frame runs again, the new result replaces the old one.
-    pub fn start_frame(&self, frame: u64) {
-        self.is_on.set(frame == self.frame);
-        if self.is_on.get() {
-            self.result.replace(Some(Record::default()));
-        }
+impl DrawWatch for PixelWatch {
+    fn start_frame(&self, frame: u64) {
+        self.changes.start_frame(frame);
+    }
+
+    fn is_on(&self) -> bool {
+        self.changes.is_on()
     }
 
     /// The bytes of the pixel. A buffer that does not have the pixel gives nothing.
-    fn read(&self, buffer: ColorBuffer, memory: &Memory) -> Option<Vec<u8>> {
+    fn read(&self, state: &State, memory: &Memory) -> Option<Vec<u8>> {
+        let buffer = state.color_buffer();
         if self.x >= buffer.stride {
             return None;
         }
@@ -66,70 +55,29 @@ impl PixelWatch {
         bytes.ok().map(<[u8]>::to_vec)
     }
 
-    fn add_draw(&self, text: impl FnOnce() -> Option<String>) {
-        let mut result = self.result.borrow_mut();
-        let record = result.get_or_insert_default();
-        record.draws += 1;
-        if let Some(text) = text() {
-            record
-                .changes
-                .push(format!("draw {}: {text}", record.draws));
-        }
+    fn add_draw(&self, draw: &Draw<'_>, state: &State, bytes: Option<[Vec<u8>; 2]>) {
+        self.changes.add_draw(|draw_number, changes| {
+            let Some([old, new]) = bytes.filter(|[old, new]| old != new) else {
+                return;
+            };
+            let colors = format!("{} -> {}", number(&old), number(&new));
+            let parts = describe(draw, state);
+            changes.push(format!("draw {draw_number}: {colors}, {parts}"));
+        });
     }
 }
 
 impl fmt::Display for PixelWatch {
     fn fmt(&self, text: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let result = self.result.borrow();
-        for change in result.iter().flat_map(|record| &record.changes) {
-            writeln!(text, "{change}")?;
-        }
-        let Self { x, y, frame, .. } = self;
-        write!(text, "pixel ({x}, {y}) in frame {frame}: ")?;
-        match &*result {
-            None => write!(text, "this frame did not run"),
-            Some(Record { draws: 0, .. }) => write!(text, "there was no draw"),
-            Some(Record { draws, changes }) => {
-                write!(text, "{} of {draws} draws changed it", changes.len())
-            }
-        }
-    }
-}
-
-/// Gives all work to a different renderer. In the frame of the user, the memory has the pixels after
-/// each draw.
-pub struct WatchingRenderer<R> {
-    renderer: R,
-    watch: Rc<PixelWatch>,
-}
-
-impl<R> WatchingRenderer<R> {
-    pub fn new(renderer: R, watch: Rc<PixelWatch>) -> Self {
-        Self { renderer, watch }
-    }
-}
-
-impl<R: Renderer> Renderer for WatchingRenderer<R> {
-    fn draw(&mut self, draw: &Draw<'_>, state: &State, memory: &mut Memory) -> Result<(), Fault> {
-        if !self.watch.is_on.get() {
-            return self.renderer.draw(draw, state, memory);
-        }
-        let buffer = state.color_buffer();
-        self.renderer.write_back(memory)?;
-        let old = self.watch.read(buffer, memory);
-        self.renderer.draw(draw, state, memory)?;
-        self.renderer.write_back(memory)?;
-        let new = self.watch.read(buffer, memory);
-        self.watch.add_draw(|| {
-            let (old, new) = (old?, new?);
-            let colors = format!("{} -> {}", number(&old), number(&new));
-            (old != new).then(|| format!("{colors}, {}", describe(draw, state)))
-        });
-        Ok(())
-    }
-
-    fn write_back(&mut self, memory: &mut Memory) -> Result<(), Fault> {
-        self.renderer.write_back(memory)
+        let Self { x, y, changes } = self;
+        changes.look(|changes| {
+            let mut changes = changes.iter();
+            changes.try_for_each(|change| writeln!(text, "{change}"))
+        })?;
+        let name = format!("pixel ({x}, {y})");
+        changes.write(text, &name, |text, draws, changes| {
+            write!(text, "{} of {draws} draws changed it", changes.len())
+        })
     }
 }
 

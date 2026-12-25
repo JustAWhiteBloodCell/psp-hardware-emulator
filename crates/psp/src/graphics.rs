@@ -1,7 +1,7 @@
 //! Gives the machine the GPU of the host. See docs/design.md#renderer.
 
 use crate::{
-    pixel_watch::{PixelWatch, WatchingRenderer},
+    draw_watch::{DrawWatch, WatchingRenderer},
     renderer::GpuRenderer,
 };
 use psp_core::graphics_engine::{GraphicsEngine, Stalls, renderer::Renderer};
@@ -12,7 +12,7 @@ use std::{error::Error, rc::Rc};
 #[derive(Default)]
 pub struct Options {
     pub stalls: Stalls,
-    pub watch: Option<Rc<PixelWatch>>,
+    pub watches: Vec<Rc<dyn DrawWatch>>,
 }
 
 /// A program with no draw commands does not need a GPU, so an error is only a message here.
@@ -26,10 +26,10 @@ pub fn engine(options: &Options) -> GraphicsEngine {
 
 pub fn engine_with_renderer(options: &Options) -> Result<GraphicsEngine, Box<dyn Error>> {
     let renderer = renderer().map_err(|error| format!("there is no renderer: {error}"))?;
-    let renderer: Box<dyn Renderer> = match &options.watch {
-        Some(watch) => Box::new(WatchingRenderer::new(renderer, watch.clone())),
-        None => Box::new(renderer),
-    };
+    let mut renderer: Box<dyn Renderer> = Box::new(renderer);
+    for watch in &options.watches {
+        renderer = Box::new(WatchingRenderer::new(renderer, watch.clone()));
+    }
     Ok(GraphicsEngine::with_renderer(renderer).with_stalls(options.stalls))
 }
 

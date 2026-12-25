@@ -2,10 +2,10 @@
 
 use crate::{
     boot,
+    draw_watch::DrawWatch,
     host::Host,
     menu::{Item, Status},
     menu_state::MenuState,
-    pixel_watch::PixelWatch,
     power_notice::PowerNotice,
     presses::Presses,
     series::Series,
@@ -20,6 +20,7 @@ use std::{
     error::Error,
     io::{self, Write},
     ops::{ControlFlow, Range},
+    rc::Rc,
 };
 
 /// 525 x 286 pixels at 9 MHz, with a CPU of 222 MHz. See docs/hardware/display.md.
@@ -35,7 +36,7 @@ pub struct Session<'a> {
     pub host: Host,
     pub power_notice: PowerNotice,
     pub menu_state: Option<MenuState>,
-    pub watch: Option<&'a PixelWatch>,
+    pub watches: &'a [Rc<dyn DrawWatch>],
     /// Makes a machine with the options of the run and with no media.
     pub new_machine: &'a dyn Fn() -> Result<Machine>,
     /// The step of the state that the user loaded in this frame.
@@ -70,7 +71,7 @@ impl Session<'_> {
             }
             let flow = self.end_frame(machine, step)?;
             if step != last_step {
-                self.start_watch(step);
+                self.start_watches(step);
             }
             Ok(flow)
         })
@@ -81,11 +82,11 @@ impl Session<'_> {
         machine.set_stick(Stick::default());
         machine.set_buttons(self.presses.join(frame(step), Buttons::default()));
         self.slots.start_frame(machine, frame(step));
-        self.start_watch(step);
+        self.start_watches(step);
     }
 
-    fn start_watch(&self, step: u64) {
-        if let Some(watch) = self.watch {
+    fn start_watches(&self, step: u64) {
+        for watch in self.watches {
             watch.start_frame(frame(step));
         }
     }
