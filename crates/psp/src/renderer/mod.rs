@@ -6,6 +6,7 @@ mod geometry;
 mod groups;
 mod lines;
 mod passes;
+mod pieces;
 mod pipeline;
 mod rules;
 mod sampling;

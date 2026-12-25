@@ -8,11 +8,10 @@ use psp_core::graphics_engine::state::Area;
 use std::ops::Range;
 
 type Point = [f64; 2];
-type Corners = [Point; 3];
+pub type Corners = [Point; 3];
 
 /// The groups have the sequence of the triangles.
-pub fn groups(triangles: &[Triangle]) -> Vec<Range<usize>> {
-    let shapes: Vec<Corners> = triangles.iter().map(corners).collect();
+pub fn groups(shapes: &[Corners]) -> Vec<Range<usize>> {
     let mut groups = Vec::new();
     let mut start = 0;
     for (index, shape) in shapes.iter().enumerate() {
@@ -31,14 +30,13 @@ pub fn groups(triangles: &[Triangle]) -> Vec<Range<usize>> {
 }
 
 /// The pixels that the triangles can change. Returns nothing if there are none.
-pub fn covered_area(triangles: &[Triangle], area: Area) -> Option<Area> {
+pub fn covered_area(triangles: &[Corners], area: Area) -> Option<Area> {
     let positions = triangles.as_flattened().iter();
-    let positions = positions.map(|vertex| vertex.position);
     let range = |axis: usize, start: u32, end: u32| {
         let values = positions.clone().map(|position| position[axis]);
         // The conversion changes a negative number into 0.
-        let first = values.clone().fold(f32::INFINITY, f32::min).floor() as u32;
-        let after = values.fold(0.0, f32::max).ceil() as u32;
+        let first = values.clone().fold(f64::INFINITY, f64::min).floor() as u32;
+        let after = values.fold(0.0, f64::max).ceil() as u32;
         let last = after.checked_sub(1)?.min(end);
         let first = first.max(start);
         (first <= last).then_some((first, last))
@@ -51,7 +49,7 @@ pub fn covered_area(triangles: &[Triangle], area: Area) -> Option<Area> {
     })
 }
 
-fn corners(triangle: &Triangle) -> Corners {
+pub fn corners(triangle: &Triangle) -> Corners {
     triangle.map(|vertex| [vertex.position[0], vertex.position[1]].map(f64::from))
 }
 

@@ -4,7 +4,7 @@
 use super::{
     Error,
     geometry::{Geometry, Model, RESULTS},
-    groups,
+    pieces::{Piece, pieces},
     rules::Rules,
     sampling::Sampling,
     shapes::{self, Triangle, VERTEX_SIZE},
@@ -19,7 +19,6 @@ use sdl3::{
     },
     rect::Rect,
 };
-use std::{iter, ops::Range};
 
 /// The range of the screen coordinates. The vertex shader has the same number.
 const VIEWPORT: f32 = 1024.0;
@@ -41,15 +40,6 @@ pub enum Shapes {
     Model(Box<Model>),
 }
 
-/// Triangles of a job that the GPU can draw without a new copy of the colors.
-struct Piece<'a> {
-    job: &'a Job,
-    /// The position in the triangles of all jobs.
-    triangles: Range<usize>,
-    /// The shader reads the colors of this area from before the piece.
-    copy: Option<Area>,
-}
-
 pub struct Passes {
     geometry: Geometry,
     /// The shader reads single texels, so the settings of the sampler have no effect.
@@ -65,7 +55,7 @@ impl Shapes {
     }
 
     /// The number of triangles in the buffer of the GPU.
-    fn count(&self) -> usize {
+    pub fn count(&self) -> usize {
         match self {
             Self::Flat(triangles) => triangles.len(),
             Self::Model(model) => model.corners.len() * RESULTS as usize,
@@ -202,59 +192,6 @@ impl Passes {
 /// A copy is not possible in a render pass, and a pass always has the same images.
 fn share_a_pass(first: &Piece<'_>, second: &Piece<'_>) -> bool {
     second.copy.is_none() && first.job.has_depth == second.job.has_depth
-}
-
-/// The buffer has the flat triangles first and then the models.
-fn pieces(jobs: &[Job]) -> Vec<Piece<'_>> {
-    let flat = jobs.iter().filter_map(|job| match &job.shapes {
-        Shapes::Flat(triangles) => Some(triangles.len()),
-        Shapes::Model(_) => None,
-    });
-    let (mut next_flat, mut next_model) = (0, flat.sum());
-    let mut pieces = Vec::new();
-    for job in jobs {
-        let (start, groups) = match &job.shapes {
-            Shapes::Flat(triangles) => (&mut next_flat, flat_groups(job, triangles)),
-            Shapes::Model(_) => (&mut next_model, model_groups(job)),
-        };
-        pieces.extend(groups.into_iter().map(|(group, area)| Piece {
-            job,
-            triangles: *start + group.start..*start + group.end,
-            copy: job.reads_old_colors.then_some(area),
-        }));
-        *start += job.shapes.count();
-    }
-    pieces
-}
-
-/// The groups with pixels, and the area of each one.
-fn flat_groups(job: &Job, triangles: &[Triangle]) -> Vec<(Range<usize>, Area)> {
-    let groups = if job.reads_old_colors {
-        groups::groups(triangles)
-    } else {
-        iter::once(0..triangles.len()).collect()
-    };
-    let groups = groups.into_iter();
-    groups
-        .filter_map(|group| {
-            let area = groups::covered_area(&triangles[group.clone()], job.area)?;
-            Some((group, area))
-        })
-        .collect()
-}
-
-/// The CPU does not know the positions, so each triangle of the model is a group with the full
-/// area. See docs/design.md#old-colors
-fn model_groups(job: &Job) -> Vec<(Range<usize>, Area)> {
-    let size = if job.reads_old_colors {
-        RESULTS as usize
-    } else {
-        job.shapes.count().max(1)
-    };
-    let starts = (0..job.shapes.count()).step_by(size);
-    starts
-        .map(|start| (start..start + size, job.area))
-        .collect()
 }
 
 fn scissor(area: Area) -> Rect {
