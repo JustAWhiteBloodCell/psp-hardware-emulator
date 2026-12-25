@@ -19,7 +19,8 @@ TITLES = {"colors": b"Invented colors\0", "tones": b"Invented tones\0",
           "suite/clock": b"Suite: clock\0",
           "suite/exit": b"Suite: exit\0",
           "suite/display": b"Suite: display\0",
-          "suite/buttons": b"Suite: buttons\0"}
+          "suite/buttons": b"Suite: buttons\0",
+          "suite/shading": b"Suite: shading\0"}
 ELF_HEADER, SECTION, IMPORT_SIZE = "<16sHHIIIIIHHHHHH", "<10I", 20
 EXECUTABLE, MIPS = 2, 8
 MODULE_INFO = ".rodata.sceModuleInfo"

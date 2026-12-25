@@ -2,7 +2,7 @@
 
 The feature suite tells a person which features operate on a firmware image. The person can be the developer of a custom firmware (CFW) who wants to know if games will load.
 
-**A part of this page is a design.** The [command](#command) and the programs `module`, `threads`, `clock`, `exit`, `save-data`, `sound`, `memory`, `files-stick`, `files-disc`, `graphics`, `display` and `buttons` exist now. The other programs do not. The label `guess` shows which parts need a trial first.
+**A part of this page is a design.** The [command](#command) and the programs `module`, `threads`, `clock`, `exit`, `save-data`, `sound`, `memory`, `files-stick`, `files-disc`, `graphics`, `display`, `buttons` and `shading` exist now. The other programs do not. The label `guess` shows which parts need a trial first.
 
 The suite has small programs of our own. Each program examines one feature and writes its result. The same programs run in the emulator and on a console.
 
@@ -197,6 +197,7 @@ The sequence is the sequence of the work. The first group has what the first gam
 | `files-stick` | Create, read, write, seek, rename, delete and folders, also asynchronous | `guest/suite/files-stick` | See [Files on the stick](#files-on-the-stick) |
 | `files-disc` | Read by path and by sector number, seek, folders, also asynchronous | `guest/suite/files-disc` | See [Files on the disc](#files-on-the-disc) |
 | `graphics` | Areas of the [page](hardware/graphics-engine.md): lists, shapes, transformation, textures, blending, pixel tests and copies | `guest/suite/graphics` | It reads the pixels from the graphics memory. See [Graphics](#graphics) |
+| `shading` | Light, fog, smooth colors and linear filters | `guest/suite/shading` | See [Shading](#shading) |
 | `display` | Vertical blank, pixel formats, change of the buffer, and the frame time | `guest/suite/display` | See [Display](#display) |
 | `buttons` | Each button and the analog stick | `guest/suite/buttons` | See [Buttons](#buttons) |
 | `sound` | Output 0 with its channels and volumes, and output 1 with other sample rates | `guest/suite/sound` | See [Sound](#sound). `tones` plays, but examines nothing. Emulator: write the words of the output to a file |
@@ -442,7 +443,7 @@ The program has 63 checks:
 
 On 1.50, all 63 checks passed from the disc and from the stick. With the deliberate error, the result was `FAIL`. `inferred` from three runs in the emulator, with the software driver for the GPU of the host. The expected values are `documented` on the page of the graphics engine, and no console verified them with this program.
 
-It only measures the number of pixels of a line and of a triangle with centers on its side. It does not examine light, fog, curved surfaces, bones, morphing, levels, linear filters, compressed textures, dithering and smooth colors. Each of them is a later program or a later check.
+It only measures the number of pixels of a line and of a triangle with centers on its side. [Shading](#shading) has light, fog, smooth colors and linear filters. No program examines curved surfaces, bones, morphing, levels, compressed textures and dithering. Each of them is a later program or a later check.
 
 ### Display
 
@@ -466,6 +467,22 @@ The program has 23 checks. It waits for 12 buttons and for four directions of th
 
 If a button never comes, the program waits for the full minute. The run ends before that, and the result is `NO RESULT`.
 
+### Shading
+
+The program has 21 checks. It uses the code of `graphics` for its lists.
+
+| Area | Checks |
+|---|---|
+| Light | Emission, ambient, diffuse and specular light, the angle, a light behind the surface, the color of the vertex, the distance and the spot |
+| Fog | Four levels, and one of them comes from the depth |
+| Smooth colors | All pixels in a triangle, but not the ones with a center on its side |
+| Filters | The nearest and the linear filter for a larger picture |
+
+- The expected values are `documented` on the page of the graphics engine. The program calculates them with integers, as the page tells.
+- All lengths, areas and scales are powers of 2 or simple ratios. Thus the open questions of the page about the precision have no effect.
+- On 1.50, all 21 checks passed from the disc and from the stick. `inferred` from the runs in the emulator, with the software driver
+- It does not examine a power of the specular light or of a spot, more than one light, the second color, lines, levels and a smaller picture.
+
 ## Expected results
 
 A program compares each result with a value in its source. **No expected value comes from the output of our emulator.**
@@ -478,7 +495,7 @@ A program compares each result with a value in its source. **No expected value c
 - The source gives a link to the page with the fact and its label, next to the value.
 - A later run on the console of the owner gives the `measure` values. They then become `verified`, and the lines become `ok` or `fail`. The owner must permit each run on the console.
 - A result that is different between two firmware versions is a fact about the firmware. Write it on the page, and do not add an exception to the program without evidence.
-- Each program can show that it can fail. `make DELIBERATE_ERROR=1` changes the expected value of its first check, and the result must then be `FAIL`. A person can repeat this at any time. `threads`, `files-stick` and `files-disc` gave `FAIL` in this trial on 1.50.
+- Each program can show that it can fail. `make DELIBERATE_ERROR=1` changes the expected value of its first check, and the result must then be `FAIL`. A person can repeat this at any time. All programs gave `FAIL` in this trial on 1.50, except `module`, for which we did not do it.
 
 We do not copy programs, data or expected results of pspautotests, because it has no license.
 
