@@ -1,10 +1,9 @@
-"""Read the files of a FAT12 volume. It uses only the values in the volume."""
+"""Read the files of a FAT volume. It uses only the values in the volume."""
 import struct
 
 from fat_names import ENTRY, FOLDER, LAST_PART, LONG, LONG_NAME, FatError, checksum
 
-FIELDS = struct.Struct("<HBHBHHBH")
-FIRST_END_MARK = 0xFF8
+FIELDS = struct.Struct("<HBHBHHBH8xI")
 VOLUME_LABEL = 0x08
 DELETED = 0xE5
 
@@ -13,20 +12,33 @@ class Volume:
     def __init__(self, data):
         if len(data) < 512 or data[510:512] != b"\x55\xaa":
             raise FatError("the volume has no boot sector")
-        sector, cluster, reserved, fats, entries, _, _, fat = FIELDS.unpack_from(data, 11)
+        sector, cluster, reserved, fats, entries, small, _, fat, large = FIELDS.unpack_from(data, 11)
+        fat = fat or struct.unpack_from("<I", data, 0x24)[0]
         self.data = memoryview(data)
         self.fat = reserved * sector
         self.root = self.fat + fats * fat * sector
         self.first = self.root + entries * 32
         self.cluster = cluster * sector
+        clusters = ((small or large) * sector - self.first) // self.cluster
+        self.bits = 12 if clusters < 4085 else 16 if clusters < 65_525 else 32
+        self.end_mark = (1 << min(self.bits, 28)) - 8
+
+    def root_entries(self):
+        if self.bits == 32:
+            return self.chain(struct.unpack_from("<I", self.data, 0x2C)[0])
+        return self.data[self.root:self.first]
 
     def next_cluster(self, number):
+        if self.bits == 16:
+            return struct.unpack_from("<H", self.data, self.fat + number * 2)[0]
+        if self.bits == 32:
+            return struct.unpack_from("<I", self.data, self.fat + number * 4)[0] & 0xFFF_FFFF
         pair, = struct.unpack_from("<H", self.data, self.fat + number * 3 // 2)
         return pair >> 4 if number % 2 else pair & 0xFFF
 
     def chain(self, number):
         content, seen = [], set()
-        while number < FIRST_END_MARK:
+        while number < self.end_mark:
             at = self.first + (number - 2) * self.cluster
             if number < 2 or number in seen or at + self.cluster > len(self.data):
                 raise FatError(f"a chain has an incorrect cluster {number}")
@@ -54,9 +66,9 @@ def list_folder(entries):
         elif entry[11] == LONG_NAME:
             parts.append(LONG.unpack(entry))
         else:
-            short, attributes, _, _, cluster, size = ENTRY.unpack(entry)
+            short, attributes, high, _, low, size = ENTRY.unpack(entry)
             if not attributes & VOLUME_LABEL and entry[0] != ord("."):
-                yield full_name(short, parts), attributes, cluster, size
+                yield full_name(short, parts), attributes, high << 16 | low, size
             parts = []
 
 
@@ -84,4 +96,4 @@ def read_folder(volume, entries, prefix):
 
 def read_volume(data):
     volume = Volume(data)
-    return read_folder(volume, volume.data[volume.root:volume.first], "")
+    return read_folder(volume, volume.root_entries(), "")

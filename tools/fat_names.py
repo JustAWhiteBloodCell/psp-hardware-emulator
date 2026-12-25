@@ -63,7 +63,8 @@ def pad(base, extension):
 
 def numbered_name(name, used):
     base, _, extension = name.rpartition(".") if "." in name else (name, "", "")
-    base = base.replace(".", "")
+    base, extension = (re.sub("[^A-Z0-9_-]", "_", re.sub("[ .]", "", part))
+                       for part in (base, extension))
     for number in range(1, 1_000_000):
         tail = f"~{number}"
         short = pad(base[:min(6, 8 - len(tail))] + tail, extension[:3])

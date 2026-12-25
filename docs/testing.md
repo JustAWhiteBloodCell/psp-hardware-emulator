@@ -175,5 +175,6 @@ It needs Rust, the SDL3 development files and a Vulkan driver, but no file of th
 | `python3 -I tools/fw_inventory.py` | Lists the files that the suite can use |
 | `python3 -I tools/pbp.py` | Lists, extracts, builds and verifies [PBP packages](formats/pbp.md) |
 | `python3 -I tools/invented_disc.py` | Makes a [disc image with invented contents](formats/invented-disc.md) |
+| `python3 -I tools/stick_image.py` | Makes a [Memory Stick image](formats/stick-image.md#make-an-image-from-a-folder) from a folder |
 | `python3 -I tools/vfpu_record/recording.py` | Examines a file from the [VFPU recorder](../tools/vfpu_record/README.md) |
 | `git config core.hooksPath .githooks` | Starts the commit hooks. Do this one time for each clone |
