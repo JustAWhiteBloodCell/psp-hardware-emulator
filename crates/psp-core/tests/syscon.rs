@@ -541,3 +541,13 @@ fn the_alarm_is_off_until_a_program_sets_it() {
     };
     assert_eq!(machine.0.warnings(), [warning]);
 }
+
+/// See docs/hardware/syscon.md#power-of-the-parts
+#[test]
+fn syscon_accepts_the_power_command_with_three_bytes() {
+    let mut machine = Machine::new();
+    assert_eq!(machine.exchange(&[0x45, 5, 2, 0, 0x80]), answer(&[]));
+    assert_eq!(machine.exchange(&[0x45, 5, 2, 0, 0]), answer(&[]));
+    let fault = Machine::new().request_fault(&with_checksum(&[0x45, 3, 1]));
+    assert_eq!(fault, unsupported("this data length for command", 0x45));
+}

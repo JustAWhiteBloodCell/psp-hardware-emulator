@@ -111,6 +111,7 @@ These are the commands that the 1.50 IPL, the 1.50 kernel and the 1.50 VSH send.
 | `0x33` | Set the polling of the analog stick | No data |
 | `0x34` | Set the power of the headphone remote | No data |
 | `0x42` | Set a voltage | No data. The command has a selection byte and a value of 16 bits |
+| `0x45` | Set the power of parts of the console | No data. See [Power of the parts](#power-of-the-parts) |
 | `0x46` | Read the power status | 4 bytes. In the PSP-1000, the bits show which parts have power |
 | `0x47` | Set the LEDs | No data |
 | `0x4B` | Set the power of the UMD controller, Lepton | No data |
@@ -175,6 +176,12 @@ Each of these commands has one data byte.
 | `0x32` | Bit 0 resets the CPU. Bit 1 resets a different device. Bit 7 selects the mode of the reset. `documented` [3] [4] The kernel uses bit 1 before it starts the UMD module, so the device is probably the UMD controller. This is a `guess` |
 | `0x33`, `0x34` and `0x4B` | 0 is off and 1 is on. `documented` [3] For `0x33`, bit 2 has a function that we do not know. `documented` [4] |
 | `0x47` | Bit 7 selects the WLAN LED, bit 6 the Memory Stick LED, and bit 5 the power LED. Bit 4 switches the LED on. For a different type of syscon, bit 4 selects the Bluetooth LED, and bit 0 is the switch. `documented` [3] |
+
+### Power of the parts
+
+Command `0x45` has 3 bytes with the low byte first. Bits 0 to 21 select the parts, and bit 23 is 1 to switch them on. `inferred` from `syscon.prx` 1.50. This driver has functions for the bits 1, 2, 3 and 19. We do not know which part each bit selects.
+
+The firmware 1.50 sends this command when its menu shows a UMD with a game. The emulator accepts it, but it has no effect. Command `0x46` continues to give 0. This is a `guess`, and the firmware continued with it.
 
 ### Watchdog
 

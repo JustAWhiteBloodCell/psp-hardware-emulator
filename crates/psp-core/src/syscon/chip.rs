@@ -26,6 +26,7 @@ const RESET_DEVICE: u8 = 0x32;
 const SET_STICK_POLLING: u8 = 0x33;
 const SET_REMOTE_POWER: u8 = 0x34;
 const SET_VOLTAGE: u8 = 0x42;
+const SET_POWER: u8 = 0x45;
 const GET_POWER_STATUS: u8 = 0x46;
 const SET_LEDS: u8 = 0x47;
 const SET_UMD_POWER: u8 = 0x4B;
@@ -124,6 +125,8 @@ impl Syscon {
             (SET_PARAMETER, [_, _, _, _, _, _, _, _]) => Ok(Vec::new()),
             // The voltage has no effect on the emulator.
             (SET_VOLTAGE, [_, _, _]) => Ok(Vec::new()),
+            // The parts always have power. See docs/hardware/syscon.md#power-of-the-parts
+            (SET_POWER, [_, _, _]) => Ok(Vec::new()),
             (
                 SET_WATCHDOG | RESET_DEVICE | SET_STICK_POLLING | SET_REMOTE_POWER | SET_LEDS
                 | SET_UMD_POWER,
@@ -149,6 +152,7 @@ impl Syscon {
                 | SET_STICK_POLLING
                 | SET_REMOTE_POWER
                 | SET_VOLTAGE
+                | SET_POWER
                 | GET_POWER_STATUS
                 | SET_LEDS
                 | SET_UMD_POWER,
