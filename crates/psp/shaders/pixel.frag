@@ -8,8 +8,8 @@ ivec4 to_integers(vec4 color) {
 
 #include "rules.glsl"
 #include "place.glsl"
-#include "lines.glsl"
 #include "plane.glsl"
+#include "lines.glsl"
 #include "texture.glsl"
 #include "pixel_tests.glsl"
 #include "blending.glsl"

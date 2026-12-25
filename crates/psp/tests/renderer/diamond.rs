@@ -54,8 +54,13 @@ pub fn alpha([start, end]: [Point; 2], x: u32, y: u32) -> u32 {
         (1, 0)
     };
     let to_center = minus(center, start);
-    // The distance is this product divided by the length.
-    let product = to_center[short] * size[long] - to_center[long] * size[short];
-    let distance = (16 * product * size[long].signum()).div_euclid(size[long].abs());
+    let length = size[long].abs();
+    // 1 / length with 16 bits after its first bit.
+    let shift = length.ilog2() + 16;
+    let reciprocal = (1 << shift) / length;
+    // The change for 1/16 pixel has 14 bits after the point.
+    let change = (-16 * size[short] * reciprocal) >> (shift - 14);
+    let steps = to_center[long] * size[long].signum();
+    let distance = (((16 * to_center[short]) << 14) + change * steps) >> 14;
     128 - distance.unsigned_abs() as u32
 }

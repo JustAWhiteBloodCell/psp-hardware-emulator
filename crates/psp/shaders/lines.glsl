@@ -59,11 +59,10 @@ bool is_in_line(Line line) {
     return line.steps < line.size && -half_pixel <= location && location < half_pixel;
 }
 
-// The alpha is 128 for a distance of 0. The distance is a multiple of 1/256 pixel, and it goes to the
-// next smaller number, also below 0.
+// The alpha is 128 for a distance of 0. The distance is a multiple of 1/256 pixel. Its change along the
+// line has the steps of a smooth color.
 int smooth_alpha(Line line) {
-    int product = -find_location(line) * PIXEL;
-    int distance = product / line.size;
-    distance -= int(distance * line.size > product);
+    int change = divide((line.start.y - line.end.y) * PIXEL, divisor(uint(line.size)));
+    int distance = (-line.start.y * PIXEL << FRACTION_BITS) + change * line.steps >> FRACTION_BITS;
     return 128 - abs(distance);
 }

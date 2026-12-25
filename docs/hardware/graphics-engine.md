@@ -561,7 +561,7 @@ The GE calculates the color of a pixel with integers. The color, the second colo
 - The start is usually the corner on the left. It is the corner on the right if the longest side along Y is on the right, and no side is horizontal. If two corners have the same X, the higher one is the start.
 - A line uses its length along the longer axis in place of the area. It starts at its first vertex.
 
-Step 2 is `inferred` from three pictures of a console, [48] and [51]. Source [5] uses a table there, and we do not use it. These are the results:
+Step 2 is `inferred` from three pictures of a console, [48] and [51], and from the checksums of [52]. Source [5] uses a table there, and we do not use it. These are the results:
 
 | Method | Surfaces: 36,506 pixels | Triangle: 4,995 pixels |
 |---|---|---|
@@ -570,7 +570,8 @@ Step 2 is `inferred` from three pictures of a console, [48] and [51]. Source [5]
 | These steps | 0 different | 0 different |
 
 - The surfaces have triangles, lines and points in through mode. The triangle is one primitive with a transformation.
-- For the surfaces, 15 bits or less in step 2 give different pixels. 17 to 32 bits give the same pixels as 16 bits. Thus the correct number is possibly larger. We use 16, because source [5] has a result of this size.
+- For the surfaces, 15 bits or less in step 2 give different pixels. 17 to 32 bits give the same pixels as 16 bits. The checksums of [52] show that it is 16: 14, 15, 17, 18, 20 and 24 bits give different checksums for seven jobs with lines, and 16 bits give equal ones.
+- The result is not complete. Four jobs of [52] with smooth triangles are different (`exp109`, `exp110` and `exp111`). Source [5] uses its table there, and one of the jobs is for one part of that table. Thus the GE does not have the exact division for all areas.
 - With the corner on the left as the only start, 399 pixels of the triangle are different.
 - No picture has the fog or a second color.
 - We did not make these pictures, and we did not measure this. See [Open questions](#open-questions).
@@ -608,9 +609,9 @@ Bit 0 of command `0x25` starts smooth lines. `documented` [6], which gives it th
 - A smooth line has the same pixels as a usual [line](#lines). `documented` [44]
 - Its alpha replaces the alpha of the vertices. It is 128 - the distance from the line to the center of the pixel, along the shorter axis. The distance is in 1/256 pixel. It goes to the next smaller number, also below 0. `documented` [44]
 - Thus the blending of the program makes the line smooth.
-- The GE finds the distance with a table for the division. `documented` [45]. We use an exact division, so the alpha of some pixels is different. In the pictures of the author, 101 pixels were different before the table and 23 with it. The table was not the only change.
+- The GE finds the distance with the steps of [Smooth colors](#smooth-colors): the distance of the first vertex, and a change for 1/16 pixel with 14 bits after the point. `documented` [5] and [52]. An exact division gives different checksums.
 - Smooth lines have no effect in clear mode. This is a `guess`.
-- We do not know what a texture does with a smooth line. Source [5] has a method for it and tells that it is wrong. Thus such a line is a fault.
+- We do not know what a texture does with a smooth line. Source [5] has a method for it and tells that it is wrong. The tests of [52] have only smooth lines without a texture, and no other smooth shapes. Thus such a line is a fault.
 
 ### Clear mode
 
@@ -882,7 +883,7 @@ That programs do not do this is a `guess`. Firmware 1.50 gives the same pictures
 - **Does a single vertex with only zeros draw a point?** Fill the color buffer with a known color. Set the commands `0xF0` to `0xF9` to 0, with and without through mode and with different offsets, and look for a changed pixel. Then set `0xF6` to a color and do it again.
 - **How does a copy move a line onto itself?** Copy a line with known pixels one pixel to the right, and read it.
 - **Which normal does a vertex without a normal have?** Source [5] uses the last normal of an earlier vertex, and we use 0, 0, 0. Draw a vertex with a normal and then one without it, with a light.
-- **How many bits does 1 / area have?** Draw smooth triangles with many different areas, and compare them with the steps of [Smooth colors](#smooth-colors) for 16 bits and more.
+- **Which numbers does the GE use for 1 / area?** Draw smooth lines with each length, and smooth triangles with many different areas. Compare them with the steps of [Smooth colors](#smooth-colors), and make a table of the differences.
 - **Does the vertex address move after a surface with less than 4 control points?** Draw one with 3 x 4 points, and read the address.
 - **Which color does a vertex without a color have?** Draw a point in through mode with different colors of the material.
 - **What does a texture do without texture coordinates?** Draw a rectangle with a texture and a vertex type without coordinates.
