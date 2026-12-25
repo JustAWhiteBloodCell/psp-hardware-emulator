@@ -144,7 +144,7 @@ The MIPS manual does not permit this, but the CPU has a fixed behavior. All rule
 | 16 | Config | Bits 6 to 8 give the size of the data cache, and bits 9 to 11 that of the instruction cache. The size is 4 KiB, and it doubles for each step | `inferred` from `cache.S` in [5] |
 | 21 | SCCode | The code of the last `syscall`, times 4 | `inferred` from `syscallExcepHandler` in [5] |
 | 22 | CPUId | 0 on the main CPU and 1 on the Media Engine | `documented` [5] |
-| 24 | | Bit 0 tells if there is a second-level cache. We use 0 for the PSP-1000 | `inferred` from `start.S` of sysmem in [5] |
+| 24 | | Bit 0 tells if there is a second-level cache that is on. We use 0 for the PSP-1000. A write of 0 switches the cache off. All other writes stop the machine | `inferred` from `start.S` of sysmem in [5], and from the restart code of 6.61 at `0x880015E8` in the RAM |
 | 25 | EBase | The address of the exception handler | `inferred` from `excep.S` in [5] |
 | 28, 29 | TagLo, TagHi | The tags of the two ways of a cache line | `inferred` from `start.S` of sysmem in [5] |
 | 30 | ErrorEPC | The return address of an error | `documented` [3] |

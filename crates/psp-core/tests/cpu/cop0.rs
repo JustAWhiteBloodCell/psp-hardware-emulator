@@ -19,6 +19,18 @@ fn the_registers_after_power_on() {
     assert_eq!(machine.cop0(15), 0, "a guess for the version of the CPU");
 }
 
+/// The kernel of 6.61 does this before it starts again.
+#[test]
+fn a_program_can_switch_off_the_absent_second_level_cache() {
+    let mut machine = Machine::new(&[mtc0(0, 24)]).run(1);
+    assert_eq!(machine.cop0(24), 0);
+
+    let instruction = mtc0(2, 24);
+    let unknown = StopCause::Unknown(Instruction(instruction));
+    let mut machine = Machine::new(&[instruction]).with(&[(2, 1)]);
+    assert_eq!(machine.stop(), unknown, "we have no such cache");
+}
+
 /// See docs/hardware/cpu.md#reset
 #[test]
 fn a_reset_keeps_the_registers() {

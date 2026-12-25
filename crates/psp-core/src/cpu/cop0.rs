@@ -123,6 +123,8 @@ impl Cop0 {
                 self.cause = self.cause & !SOFTWARE_INTERRUPTS | value & SOFTWARE_INTERRUPTS;
             }
             number::EPC => self.epc = value,
+            // It is always off.
+            number::SECOND_CACHE if value == 0 => {}
             number::EBASE => self.ebase = value,
             number::TAG_LOW => self.tags[0] = value,
             number::TAG_HIGH => self.tags[1] = value,
