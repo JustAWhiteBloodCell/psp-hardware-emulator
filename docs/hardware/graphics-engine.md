@@ -378,11 +378,24 @@ For a triangle, the GE does these steps in this sequence:
 1. It draws nothing if a vertex is outside the screen coordinates. See [Transformation](#transformation). With the clamp of the depth, a vertex with Z < -W does not count, because step 4 removes it. A vertex with Z = -W counts. `documented` [13]
 2. With the clamp of the depth, it draws nothing if W is below 0 for all three vertices. Without the clamp, one vertex with a W of 0 or less is sufficient to draw nothing. `documented` [13]
 3. It compares X, Y and Z with W and with -W. It draws nothing if all vertices are outside the same one of these six limits. A vertex at a limit is inside. The clamp of the depth has no effect on this. `documented` [12]
-4. With the clamp of the depth, the GE clips a triangle at the plane Z = -W if a vertex has Z < -W. Without the clamp, it draws the full triangle, also the part before this plane. `documented` [13] The viewport has no effect on this. The new vertices are on the sides of the triangle. Their values change in a linear way in clip coordinates.
-   Our positions of a new vertex do not have the exact bits of the GE. For the colors and the fog, the GE rounds the part of the side to 1/256 `documented` [25], and we do not round it.
+4. With the clamp of the depth, the GE clips a triangle at the plane Z = -W if a vertex has Z < -W. Without the clamp, it draws the full triangle, also the part before this plane. `documented` [13] The viewport has no effect on this. See [New vertices](#new-vertices).
 5. It does not draw a new triangle with a vertex outside the screen coordinates.
 
 Without smooth shading, all new triangles have the color of the last vertex of the first triangle.
+
+#### New vertices
+
+`documented` [29] and [25]. A new vertex is on a side with one vertex inside and one vertex outside the plane.
+
+- The distance of a vertex to the plane is Z + W. The part of the side is distance / (distance - distance of the vertex outside), and it starts at the vertex inside.
+- X, Y, Z and W use the numbers with 16 bits and the table for the [division](#division-by-w).
+- For the colors and the fog, the GE rounds the part to the nearest 1/256. A color loses its fraction, but the fog keeps it.
+- For the texture coordinates, we use the part without this step. We do not know the exact bits.
+- If one vertex is outside, there are four corners. The vertex before it is in the two triangles. In a strip, this is the sequence after the change of the direction of each second triangle.
+
+For a curved surface, the direction of the triangles is a `guess`. A test on a console with a cut surface can give the answer.
+
+#### Other shapes
 
 A rectangle follows steps 1 and 3, with its two vertices. The GE does not clip it. With and without the clamp, the GE does not draw it if a vertex has a W of 0 or less. `documented` [13]
 
@@ -786,3 +799,4 @@ That programs do not do this is a `guess`. Firmware 1.50 gives the same pictures
 26. PPSSPP, the change for the [texture matrix](https://github.com/hrydgard/ppsspp/commit/abd4c21b9b55f6d19e9a2de1618c7dc48964d2e9) of 2026-09-30
 27. PPSSPP, the change for a [Q of 0 or less](https://github.com/hrydgard/ppsspp/commit/763bcde73e73b3f0b2cb0ee0466ffbd2bcdbcf5a) of 2026-10-09
 28. PPSSPP, the change for the [bones and the morphing](https://github.com/hrydgard/ppsspp/commit/0f0e31e373d4069e4566cc6df513ef3d24821a91) of 2026-10-01
+29. PPSSPP, the change for the [clipping at the near plane](https://github.com/hrydgard/ppsspp/commit/524fac1c32c9c66a94232ded7a0b7e8d11f52ef7) of 2026-09-30

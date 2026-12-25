@@ -182,6 +182,28 @@ fn positions_near_a_small_center_have_the_pixels_of_the_reference() {
     );
 }
 
+/// One or two vertices are before the near plane. Black and white show the rounding of the new
+/// colors.
+#[test]
+fn a_cut_triangle_has_the_colors_of_the_reference() {
+    software_gpu::run(
+        "transformation::a_cut_triangle_has_the_colors_of_the_reference",
+        |device| {
+            for seed in 1..=60 {
+                let mut random = Random(seed);
+                let mut corners = large_triangle(0.0);
+                for (index, vertex) in corners.iter_mut().enumerate() {
+                    let is_outside = (seed % 6 + 1) >> index & 1 != 0;
+                    vertex.position[2] = if is_outside { -2.5 } else { 0.0 } + random.float(1.0);
+                    vertex.color = if is_outside { [0; 4] } else { [255; 4] };
+                }
+                let commands = [&identity()[..], &[DEPTH_CLAMP, FORMAT_8888, SMOOTH]].concat();
+                compare(device, &format!("seed {seed}"), &commands, &corners, 0);
+            }
+        },
+    );
+}
+
 /// The viewport is a small part of the picture, so a shape outside the limits could be visible.
 #[test]
 fn the_limits_of_a_shape_follow_the_reference() {

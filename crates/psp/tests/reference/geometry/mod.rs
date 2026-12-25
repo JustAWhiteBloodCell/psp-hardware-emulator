@@ -22,6 +22,7 @@ mod vector;
 pub use clip::{clip, is_rectangle_visible};
 pub use fog::{add_fog, fog_level};
 pub use light::add_second_color;
+pub use number::{add, multiply, reciprocal, shorten};
 pub use screen::{ScreenVertex, is_in_depth_range, to_screen};
 pub use surface::surface_triangles;
 pub use texture::divide_by_q;

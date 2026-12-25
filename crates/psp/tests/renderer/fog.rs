@@ -82,11 +82,11 @@ fn far_fog_has_the_precision_of_the_reference() {
     );
 }
 
-/// The reference rounds the colors and the fog of the new corners.
+/// The fog of a new corner has a fraction, and the picture of the reference has only whole levels.
 #[test]
 fn fog_changes_in_a_cut_triangle() {
     software_gpu::run("fog::fog_changes_in_a_cut_triangle", |device| {
-        compare_scenes(device, DEPTH_CLAMP, 2);
+        compare_scenes(device, DEPTH_CLAMP, 1);
     });
 }
 

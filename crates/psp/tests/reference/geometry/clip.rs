@@ -1,6 +1,11 @@
 //! See docs/hardware/graphics-engine.md#clipping
 
-use super::{ClipVertex, to_screen, vector::mix};
+use super::{
+    ClipVertex,
+    number::{add, multiply, reciprocal, shorten},
+    to_screen,
+    vector::mix,
+};
 use psp_core::graphics_engine::state::State;
 
 pub type Triangle = [ClipVertex; 3];
@@ -68,31 +73,46 @@ fn near_distance(vertex: &ClipVertex) -> f32 {
     vertex.position[2] + vertex.position[3]
 }
 
-/// The corners of the part that is not before the plane Z = -W.
+/// The corners of the part that is not before the plane Z = -W. The first one is a vertex with the
+/// removed part after it.
 fn cut(triangle: &Triangle) -> Vec<ClipVertex> {
+    let is_inside = |index: usize| near_distance(&triangle[index % 3]) >= 0.0;
+    let first = (0..3).find(|&index| is_inside(index) && !is_inside(index + 1));
     let mut corners = Vec::new();
-    for (index, vertex) in triangle.iter().enumerate() {
-        let next = &triangle[(index + 1) % 3];
-        let (start, end) = (near_distance(vertex), near_distance(next));
-        if start >= 0.0 {
-            corners.push(*vertex);
-        }
-        if (start < 0.0) != (end < 0.0) {
-            corners.push(between(vertex, next, start / (start - end)));
+    for index in (0..3).map(|step| first.unwrap_or(0) + step) {
+        let (vertex, next) = (&triangle[index % 3], &triangle[(index + 1) % 3]);
+        match (is_inside(index), is_inside(index + 1)) {
+            (true, true) => corners.push(*vertex),
+            (true, false) => corners.extend([*vertex, new_vertex(vertex, next)]),
+            (false, true) => corners.push(new_vertex(next, vertex)),
+            (false, false) => {}
         }
     }
     corners
 }
 
-/// The part is 0 at the first vertex and 1 at the second one.
-fn between(first: &ClipVertex, second: &ClipVertex, part: f32) -> ClipVertex {
+/// The vertex on the plane Z = -W. All numbers have the precision of the GE.
+fn new_vertex(inside: &ClipVertex, outside: &ClipVertex) -> ClipVertex {
+    let distance = |vertex: &ClipVertex| add(vertex.position[2], vertex.position[3]);
+    let length = shorten(add(distance(inside), -distance(outside)));
+    let part = multiply(distance(inside), reciprocal(length));
+    let steps = (part * 256.0 + 0.5).floor();
     ClipVertex {
-        position: mix(first.position, second.position, part),
-        color: mix(first.color, second.color, part),
-        second_color: mix(first.second_color, second.second_color, part),
-        texture: mix(first.texture, second.texture, part),
-        fog: mix([first.fog], [second.fog], part)[0],
+        position: std::array::from_fn(|axis| {
+            let (start, end) = (inside.position[axis], outside.position[axis]);
+            let difference = shorten(add(end, -start));
+            shorten(add(multiply(part, difference), start))
+        }),
+        color: mix_steps(inside.color, outside.color, steps).map(f32::floor),
+        second_color: mix_steps(inside.second_color, outside.second_color, steps).map(f32::floor),
+        texture: mix(inside.texture, outside.texture, part),
+        fog: mix_steps([inside.fog], [outside.fog], steps)[0],
     }
+}
+
+/// There are 256 steps from the first to the second one.
+fn mix_steps<const N: usize>(first: [f32; N], second: [f32; N], steps: f32) -> [f32; N] {
+    std::array::from_fn(|lane| (first[lane] * (256.0 - steps) + second[lane] * steps) / 256.0)
 }
 
 /// The triangles of a shape with 3 or 4 corners. All of them contain the first corner.
