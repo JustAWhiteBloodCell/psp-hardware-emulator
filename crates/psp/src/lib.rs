@@ -2,6 +2,7 @@
 
 pub mod boot;
 pub mod controls;
+mod disc_options;
 mod graphics;
 mod host;
 pub mod input;

@@ -1,9 +1,8 @@
 //! Runs the machine and shows what it did.
 
 use crate::{
-    boot, graphics,
+    boot, disc_options, graphics,
     host::Host,
-    iso_file::IsoFile,
     menu::{Item, Status},
     next_run,
     power_notice::PowerNotice,
@@ -43,10 +42,7 @@ pub struct Request<'a> {
     next_run: next_run::Options<'a>,
     states: states::Options<'a>,
     presses: Presses,
-    disc: Option<&'a str>,
-    /// The disc has all codes of a game if this is empty.
-    region_codes: Vec<u32>,
-    refuses_disc: bool,
+    disc: disc_options::Options<'a>,
     has_window: bool,
     accepts_each_certificate: bool,
     stalls: Stalls,
@@ -66,9 +62,7 @@ impl<'a> Request<'a> {
             next_run: next_run::Options::default(),
             states: states::Options::default(),
             presses: Presses::default(),
-            disc: None,
-            region_codes: Vec::new(),
-            refuses_disc: false,
+            disc: disc_options::Options::default(),
             has_window: false,
             accepts_each_certificate: false,
             stalls: Stalls::default(),
@@ -78,9 +72,7 @@ impl<'a> Request<'a> {
             request.add_option(option, &mut options)?;
         }
         request.next_run.examine()?;
-        if request.disc.is_none() && !request.region_codes.is_empty() {
-            return Err("--disc-region needs --disc".into());
-        }
+        request.disc.examine()?;
         Ok(request)
     }
 
@@ -143,28 +135,20 @@ impl<'a> Request<'a> {
             }
             "--disc" => {
                 let file = values.next().ok_or("--disc needs a file")?;
-                self.disc = Some(file);
+                self.disc.file = Some(file);
             }
             "--add-closed-time" => self.next_run.adds_closed_time = true,
             "--disc-region" => {
                 let code = values.next().ok_or("--disc-region needs a code")?;
-                self.region_codes.push(parse_region_code(code)?);
+                self.disc.add_region_code(code)?;
             }
-            "--refuse-disc" => self.refuses_disc = true,
+            "--refuse-disc" => self.disc.refuses = true,
             "--accept-certificates" => self.accepts_each_certificate = true,
             "--window" => self.has_window = true,
             "--fast-stalls" => self.stalls = Stalls::Fast,
             _ => return Err(format!("unknown option of --boot: {option}").into()),
         }
         Ok(())
-    }
-
-    fn open_disc(&self, file: &str) -> Result<IsoFile> {
-        let mut disc = IsoFile::open(file)?;
-        if !self.region_codes.is_empty() {
-            disc.set_region_codes(&self.region_codes);
-        }
-        Ok(disc)
     }
 
     /// Shows each error of the run itself, because the window can stay open after it.
@@ -181,11 +165,11 @@ impl<'a> Request<'a> {
         let mut next_run = self
             .next_run
             .continue_last_run(self.files[1], &mut machine)?;
-        if self.refuses_disc {
+        if self.disc.refuses {
             machine.refuse_discs();
         }
-        if let Some(file) = self.disc {
-            machine.insert_disc(Box::new(self.open_disc(file)?));
+        if let Some(disc) = self.disc.open()? {
+            machine.insert_disc(Box::new(disc));
         }
         // The state is from the end of a frame, before the slot started the next one.
         let last_step = states.first_step()?.saturating_sub(1);
@@ -273,16 +257,6 @@ impl<'a> Request<'a> {
 /// The number of the frame after this step. The first frame of the machine has the number 1.
 fn frame(step: u64) -> u64 {
     step / STEPS_PER_FRAME + 1
-}
-
-/// Each disc has code 1 already.
-fn parse_region_code(text: &str) -> Result<u32> {
-    text.strip_prefix("0x")
-        .and_then(|digits| u32::from_str_radix(digits, 16).ok())
-        .filter(|code| *code > 1)
-        .ok_or_else(|| {
-            format!("the region code is {text}, but it must be from 0x2 to 0xFFFFFFFF").into()
-        })
 }
 
 /// The text helps most after a stop, so show it before the reason.
