@@ -2,7 +2,7 @@
 
 The feature suite tells a person which features operate on a firmware image. The person can be the developer of a custom firmware (CFW) who wants to know if games will load.
 
-**This page is a design.** The suite does not exist yet. The label `guess` shows which parts need a trial first.
+**This page is a design.** Only the option [`--results`](#file-on-the-stick) exists now. The label `guess` shows which parts need a trial first.
 
 The suite has small programs of our own. Each program examines one feature and writes its result. The same programs run in the emulator and on a console.
 
@@ -43,6 +43,8 @@ iso-on-stick: this needs a custom firmware and --presses
 
 The exit code is `0` if each line is `PASS`. It is `1` for a failure. It is `2` if no program failed, but a program did not run or the firmware refused it. A refusal is not a pass.
 
+`--ways stick,disc` selects the columns, for example for a firmware that cannot start an ISO from the stick. Without it, the table has all three.
+
 `--only NAME` runs one program. The exit code is then never `0`, as in the [firmware suite](testing.md#tier-3-firmware-suite).
 
 ## Programs
@@ -81,11 +83,13 @@ FAIL
 - The program opens, writes and closes the file for each line. Thus the lines before a stop stay on the stick.
 - The program replaces an old file at its start. An old result can thus not look like a new one.
 
-The script reads the file from the stick image and its [changes](formats/stick-image.md). A person with a console copies the folder `SUITE` to the computer. This command then shows the same table:
+The script reads the file from the stick image and its [changes](formats/stick-image.md). A person with a console copies the folder `SUITE` to the computer. This command then shows the same table. It needs no emulator:
 
 ```bash
 python3 -I tools/feature_suite.py --results FOLDER
 ```
+
+The tool refuses a folder with files of two firmware versions, or with a file that is not a result. Thus an old result cannot get into the table of a different firmware.
 
 ### Picture
 
@@ -284,6 +288,6 @@ The first complete way has three programs on 1.50, as `EBOOT.PBP` and as ISO: `m
 
 1. `invented_disc.py` accepts a program and more files. This is complete.
 2. The common code writes the result file and the cells.
-3. The table and the option `--results`, with tests that use invented result files. A developer without our emulator can use this part.
+3. The table and the option `--results`, with tests that use invented result files. A developer without our emulator can use this part. This is complete.
 4. `tools/feature_suite.py` starts the programs in the emulator.
 5. The three programs, one in each change.

@@ -1,0 +1,120 @@
+#!/usr/bin/env python3
+"""Tests for feature_suite.py and feature_results.py. All result files are invented."""
+import contextlib
+import io
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import feature_results as results
+import feature_suite as tool
+from feature_results import Kind, Outcome
+
+GOOD = "start threads disc 01050001\nchecks 2\nok one\nmeasure time 11\nok two\nPASS\n"
+
+
+def read(text):
+    return results.read(text, "threads", "disc")
+
+
+class ReadTest(unittest.TestCase):
+    def test_a_complete_file_is_a_pass_with_its_firmware(self):
+        self.assertEqual(read(GOOD), Outcome(Kind.PASS, "", "01050001"))
+
+    def test_a_failure_gives_the_first_wrong_check(self):
+        text = GOOD.replace("ok one", "fail one expected 1 got 2").replace("ok two", "fail two")
+        outcome = read(text.replace("PASS", "FAIL"))
+        self.assertEqual((outcome.kind, outcome.reason), (Kind.FAIL, "one expected 1 got 2"))
+
+    def test_a_wrong_check_is_a_failure_also_if_the_last_line_is_pass(self):
+        self.assertEqual(read(GOOD.replace("ok two", "fail two")).kind, Kind.FAIL)
+
+    def test_a_last_line_fail_is_a_failure_also_with_no_wrong_check(self):
+        self.assertEqual(read(GOOD.replace("PASS", "FAIL")).kind, Kind.FAIL)
+
+    def test_a_program_that_stopped_gives_its_last_line(self):
+        outcome = read(GOOD.removesuffix("ok two\nPASS\n"))
+        self.assertEqual(outcome.kind, Kind.NO_RESULT)
+        self.assertIn('the last line is "measure time 11"', outcome.reason)
+
+    def test_a_wrong_number_of_checks_is_no_result(self):
+        outcome = read(GOOD.replace("ok two\n", ""))
+        self.assertEqual(outcome.kind, Kind.NO_RESULT)
+        self.assertIn("1 of 2 checks", outcome.reason)
+
+    def test_each_file_with_a_different_form_is_no_result(self):
+        for text in ["", "PASS\n", GOOD.replace("threads", "sound"), GOOD.replace(" disc", " stick"),
+                     GOOD.replace("checks 2", "checks two"), GOOD.replace("checks 2\n", ""),
+                     GOOD.replace("ok one", "yes one"), GOOD.replace("ok one", "ok"),
+                     GOOD.replace("ok one", "PASS"), GOOD.replace(" 01050001", ""),
+                     "start threads disc 01050001\nchecks 0\nPASS\n"]:
+            self.assertEqual(read(text).kind, Kind.NO_RESULT, text)
+
+
+class ExitCodeTest(unittest.TestCase):
+    def test_only_passes_give_zero_and_a_failure_is_more_important_than_a_skip(self):
+        for kinds, code in [("PASS PASS", 0), ("PASS FAIL", 1), ("NO_RESULT", 1), ("NOT_STARTED", 1),
+                            ("PASS REFUSED", 2), ("PASS NOT_RUN", 2), ("NOT_RUN FAIL", 1), ("", 2)]:
+            outcomes = [Outcome(Kind[kind]) for kind in kinds.split()]
+            self.assertEqual(results.exit_code(outcomes), code, kinds)
+
+
+class TableTest(unittest.TestCase):
+    def test_has_one_column_for_each_way_and_the_reasons_below(self):
+        rows = {"module": [Outcome(Kind.PASS), Outcome(Kind.FAIL, "start got 1")],
+                "threads": [Outcome(Kind.NO_RESULT, "the file is empty"), Outcome(Kind.PASS)]}
+        self.assertEqual(results.table(rows, ["stick", "disc"]).splitlines(), [
+            "feature  stick      disc",
+            "module   PASS       FAIL",
+            "threads  NO RESULT  PASS",
+            "",
+            "module, disc: start got 1",
+            "threads, stick: the file is empty"])
+
+
+class CommandTest(unittest.TestCase):
+    def run_tool(self, files, *options):
+        with tempfile.TemporaryDirectory() as folder:
+            for name, text in files.items():
+                Path(folder, name).write_bytes(text)
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
+                code = tool.main(["--results", folder, *options])
+            return code, output.getvalue()
+
+    def test_shows_the_files_of_a_folder(self):
+        code, text = self.run_tool({"threads-DISC.TXT": GOOD.encode()}, "--ways", "disc")
+        self.assertEqual(code, 2)
+        self.assertIn("firmware: devkit version 01050001", text)
+        self.assertRegex(text, r"(?m)^threads +PASS$")
+        self.assertRegex(text, r"(?m)^module +NOT RUN$")
+        self.assertIn("module, disc: there is no file MODULE-DISC.TXT", text)
+
+    def test_files_of_two_firmwares_are_an_error(self):
+        other = GOOD.replace("threads", "module").replace("01050001", "06060110")
+        files = {"THREADS-DISC.TXT": GOOD.encode(), "MODULE-DISC.TXT": other.encode()}
+        code, text = self.run_tool(files)
+        self.assertEqual(code, 1)
+        self.assertIn("the files are from different firmware versions: 01050001, 06060110", text)
+
+    def test_a_file_that_no_feature_has_is_an_error(self):
+        code, text = self.run_tool({"THREADS-DISK.TXT": GOOD.encode()})
+        self.assertEqual(code, 1)
+        self.assertIn("THREADS-DISK.TXT is not a result file", text)
+
+    def test_a_file_that_is_not_text_has_no_result(self):
+        _, text = self.run_tool({"THREADS-DISC.TXT": b"\xff\x1b[2J\0"}, "--ways", "disc")
+        self.assertRegex(text, r"(?m)^threads +NO RESULT$")
+        self.assertNotIn("\x1b", text)
+
+    def test_an_absent_folder_or_an_unknown_way_is_an_error(self):
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(tool.main(["--results", "/absent-folder"]), 1)
+            with self.assertRaises(SystemExit):
+                tool.main(["--results", ".", "--ways", "usb"])
+
+
+if __name__ == "__main__":
+    unittest.main()

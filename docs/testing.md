@@ -185,6 +185,7 @@ It needs Rust, the SDL3 development files and a Vulkan driver, but no file of th
 | `tools/shaders.sh check` | Finds a compiled shader that does not agree with its source. It does not need `glslc` |
 | `guest/test.sh` | Builds [our own programs for the PSP](guest-programs.md) and examines their form |
 | `python3 -I tools/firmware_suite.py` | Runs the [firmware suite](#tier-3-firmware-suite) |
+| `python3 -I tools/feature_suite.py --results FOLDER` | Shows the results of the [feature suite](feature-suite.md) from a Memory Stick |
 | `python3 -I tools/fw_inventory.py` | Lists the files that the suite can use |
 | `python3 -I tools/pbp.py` | Lists, extracts, builds and verifies [PBP packages](formats/pbp.md) |
 | `python3 -I tools/invented_disc.py` | Makes a [disc image with invented contents](formats/invented-disc.md) |
