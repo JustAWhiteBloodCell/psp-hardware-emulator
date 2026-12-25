@@ -85,22 +85,25 @@ fn the_private_devices_keep_their_values() {
     }
 }
 
-/// The copy has some steps. A program can save the state between all of them.
+/// A program can save the state between all steps of a transfer.
 #[test]
 fn the_dma_of_the_vme_continues_after_each_step() {
     let mut chip = Chip::new();
     for (offset, value) in [
         (0x10, 0x4000_0000),
         (0x08, 0x1D),
+        (0x18, 0),
         (0x14, 0x7FF),
         (0x08, 0x21),
     ] {
         chip = chip.reload();
         chip.write(VME_DMA + offset, value);
+        chip = chip.reload();
+        chip.engine.step(&mut chip.bus).unwrap();
     }
     let mut loaded = chip.reload();
     assert_eq!(loaded.engine.warnings(), chip.engine.warnings());
-    assert_eq!(chip.engine.warnings().len(), 2);
+    assert_eq!(chip.engine.warnings().len(), 1);
     loaded.engine.step(&mut loaded.bus).unwrap();
     assert_ne!(loaded.read(FLAGS) & 1 << 5, 0, "no interrupt");
 }

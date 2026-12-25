@@ -1,6 +1,10 @@
 //! See docs/hardware/media-engine.md#private-registers
 
-use super::{vme::VmeControl, vme_dma::VmeDma};
+use super::{
+    vme::VmeControl,
+    vme_dma::VmeDma,
+    vme_memory::{self, VmeMemory},
+};
 use crate::{
     address::PhysAddr,
     bus::Bus,
@@ -23,6 +27,7 @@ pub(super) fn attach(
     bus: &mut Bus,
     interrupts: &Rc<RefCell<InterruptController>>,
     registers: &Rc<RefCell<SystemRegisters>>,
+    vme: (&Rc<RefCell<VmeDma>>, &Rc<RefCell<VmeMemory>>),
 ) {
     let protection = Box::new(MemoryProtection::new(Processor::MediaEngine));
     bus.attach(PhysAddr(0x1C00_0000), 0x48, protection);
@@ -33,9 +38,12 @@ pub(super) fn attach(
     let frequency = Box::new(Register::new("the clock frequency", 0x01FF_01FF));
     bus.attach(PhysAddr(0x1C20_0000), 4, frequency);
     bus.attach(PhysAddr(0x1C30_0000), 0x30, Box::new(interrupts.clone()));
-    bus.attach(PhysAddr(0x040F_F000), 0x1000, Box::<VmeDma>::default());
-    let vme = Box::<VmeControl>::default();
-    bus.attach(PhysAddr(0x1CC0_0000), 0x100, vme);
+    let (dma, memory) = vme;
+    let size = vme_memory::SIZE;
+    bus.attach(PhysAddr(0x0400_0000), size, Box::new(memory.clone()));
+    bus.attach(PhysAddr(0x040F_F000), 0x1000, Box::new(dma.clone()));
+    let control = Box::<VmeControl>::default();
+    bus.attach(PhysAddr(0x1CC0_0000), 0x100, control);
 }
 
 /// The interrupt and the semaphore are shared, but they must know who writes.

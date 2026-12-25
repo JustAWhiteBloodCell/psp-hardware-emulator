@@ -21,6 +21,8 @@ impl MediaEngine {
             // A slot of each bus saves these parts.
             interrupt_controller: _,
             system_registers: _,
+            vme_dma: _,
+            vme_memory: _,
             is_in_reset,
             // They are 0 and false in a new machine, so the next step examines all parts again.
             quiet_steps: _,

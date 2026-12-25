@@ -22,7 +22,7 @@ The facts have these sources, if they give no other label:
 | `0x04100000` | [Unit for variable lengths](media-engine.md#unit-for-variable-lengths) |
 
 - Each buffer has 8 KiB, and there are 4 + 4 of them. A word has 24 bits of data. `documented` [2]
-- The DMA uses different addresses. The program copies to `0x0000` and higher, and to `0x8000` and higher. How these addresses and the buffers agree is unknown.
+- The DMA uses the addresses of words. See [Media Engine](media-engine.md#memory-of-the-vme).
 
 ## DMA commands
 
@@ -40,7 +40,7 @@ A write to offset `0x08` of the DMA starts one of these operations. One sound fr
 | `0x50`, `0x58`, `0x5A` | `0x10` to `0x18`, and `0x20` to `0x28` | Copy with lines and strides. One of them probably copies from the VME | `guess` |
 | `0x03`, `0x08` | None | Unknown | |
 
-The program writes `0x00`, `0x0E` or `0xE0` to offset `0x1C` before and after some operations. The function is unknown.
+The program writes `0x0E` or `0xE0` to offset `0x1C` before a fill, and 0 after it. See [Media Engine](media-engine.md#dma-of-the-vme).
 
 ## Configurations
 

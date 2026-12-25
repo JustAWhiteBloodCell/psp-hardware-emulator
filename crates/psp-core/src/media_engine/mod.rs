@@ -5,13 +5,15 @@ mod saved_state;
 mod view;
 mod vme;
 mod vme_dma;
+mod vme_memory;
+mod vme_transfer;
 
 pub use view::View;
 
 use crate::{
     address::PhysAddr,
     bus::Bus,
-    cpu::{Cpu, Stop},
+    cpu::{Cpu, Stop, StopCause},
     fault::Fault,
     interrupt_controller::InterruptController,
     memory::Memory,
@@ -20,6 +22,8 @@ use crate::{
     warning::Warning,
 };
 use std::{cell::RefCell, rc::Rc};
+use vme_dma::VmeDma;
+use vme_memory::VmeMemory;
 
 /// The interrupt that the main CPU sends.
 const FROM_MAIN_CPU: u32 = 31;
@@ -32,6 +36,8 @@ pub struct MediaEngine {
     private: Bus,
     interrupt_controller: Rc<RefCell<InterruptController>>,
     system_registers: Rc<RefCell<SystemRegisters>>,
+    vme_dma: Rc<RefCell<VmeDma>>,
+    vme_memory: Rc<RefCell<VmeMemory>>,
     is_in_reset: bool,
     /// The steps that only count, if the main CPU uses no device.
     quiet_steps: u32,
@@ -43,12 +49,20 @@ impl MediaEngine {
     pub fn new(system_registers: Rc<RefCell<SystemRegisters>>) -> Self {
         let interrupt_controller = Rc::default();
         let mut private = Bus::new(Memory::local_ram());
-        private_devices::attach(&mut private, &interrupt_controller, &system_registers);
+        let (vme_dma, vme_memory) = Default::default();
+        private_devices::attach(
+            &mut private,
+            &interrupt_controller,
+            &system_registers,
+            (&vme_dma, &vme_memory),
+        );
         Self {
             cpu: Cpu::new(Processor::MediaEngine),
             private,
             interrupt_controller,
             system_registers,
+            vme_dma,
+            vme_memory,
             is_in_reset: false,
             quiet_steps: 0,
             is_running: false,
@@ -173,7 +187,17 @@ impl MediaEngine {
         controller.set_lines(lines);
         self.cpu.set_interrupt(controller.is_active());
         drop(controller);
-        self.cpu.step(&mut View::new(&mut self.private, shared))
+        self.cpu.step(&mut View::new(&mut self.private, shared))?;
+        self.run_private_devices(shared)
+    }
+
+    /// The work that a device cannot do in an access.
+    fn run_private_devices(&mut self, shared: &mut Bus) -> Result<(), Stop> {
+        if !self.private.take_change() {
+            return Ok(());
+        }
+        self.run_vme_dma(&mut shared.memory)
+            .map_err(|fault| self.cpu.stop(StopCause::Fault(fault)))
     }
 
     fn interrupt_lines(&self) -> u64 {

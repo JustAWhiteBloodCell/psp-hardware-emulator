@@ -53,20 +53,30 @@ The Media Engine writes values to these registers that stop the main CPU, if the
 
 Thus we think that each CPU has its own registers at these addresses. `inferred` from the program. A second possibility for `0x1C100050` is that a CPU can change only some bits.
 
+### Memory of the VME
+
+[VME](vme.md#memory) has the addresses of the buffers. The CPU reads and writes each word with 32 bits.
+
+- The address of a word in the DMA is its offset from `0x04000000`, divided by 4. Thus `0x0000` to `0x1FFF` are the first four buffers, and `0x8000` to `0x9FFF` are the other four. `inferred` from the program: its copies use steps of `0x800` for the same data that the CPU then reads in steps of `0x2000` bytes
+- The bits 24 to 31 of a read are the sign of the word. `guess` The tables of the program have this form, but no code shows the result of a read. Write `0x00800000` on a console, and read it
+
 ### DMA of the VME
 
-The base address is `0x040FF000`. The program uses it through `0x440FF000`, with no cache. [VME](vme.md#dma-commands) has the commands that the sound decoder uses. This table has the values from the start of the program.
+The base address is `0x040FF000`. The program uses it through `0x440FF000`, with no cache. [VME](vme.md#dma-commands) has the commands that the sound decoder uses. This table has the values from the start of the program and from the sound decoder.
 
 | Offset | Access | Values in the run | Function |
 |---|---|---|---|
 | `0x00` | R/W | `0x9B` | Control. The program waits until bit 9, 11 or 12 is 0 |
 | `0x04` | W | `0x0001031B` | Unknown |
-| `0x08` | W | `0x1D`, `0x21` | Command. A write starts a transfer |
-| `0x10` | W | `0x40177430` | An address in the local RAM |
-| `0x14` | W | `0x7FF` | The number of units, minus 1 |
-| `0x18` | W | 0 to `0x1800`, and `0x8000` to `0x9800`, in steps of `0x800` | An address in the VME |
+| `0x08` | W | `0x1D`, `0x21`. [VME](vme.md#dma-commands) has the other ones | Command. A write starts a transfer |
+| `0x10` | W | `0x40177430` | An address in the local RAM or in the main RAM. The program sets bits 29 to 31 to 2, so the access has no cache |
+| `0x14` | W | `0x7FF` | The number of words, minus 1 |
+| `0x18` | W | 0 to `0x1800`, and `0x8000` to `0x9800`, in steps of `0x800` | The address of a [word](#memory-of-the-vme) in the VME |
+| `0x1C` | W | 0, `0x0E`, `0xE0` | More buffers for a fill |
+| `0x20` to `0x28` | W | See [VME](vme.md#dma-commands) | Lines and strides of a copy |
+| `0x2C` | W | `0x4000` | The value of a fill |
 
-The trial of the sound decoder also wrote the offsets `0x1C` to `0x2C`.
+Offset `0x1C` has a value other than 0 only during a fill. Bits 1 to 3 are for the buffers 1 to 3 of the first group, and bits 5 to 7 for the ones of the second group. A fill then writes the same block in each selected buffer. `guess` In all 188 fills of the trial, the block was in buffer 0 of the group that the bits select. Do such a fill on a console, and read all buffers.
 
 The end of a transfer sets bit 5 of `0x1C300004`. The program reads this bit in a loop.
 
@@ -177,9 +187,10 @@ The module is `crates/psp-core/src/media_engine/`.
 - `0x1C200000` is also private, and it is 0 at the start. This is a `guess`. It has two fields, bits 0 to 8 and 16 to 24, because the program compares these fields. The clocks have no effect on the speed.
 - The reset of the VME is complete immediately. This is a `guess`.
 - `0x1CC00030`, `0x1CC00040` and `0x1CC00070` accept only the value of the start code. A read of them is a fault.
-- The [DMA of the VME](#dma-of-the-vme) accepts only the values from the start of the program. All other values are a fault. The address in the local RAM can be different, because each version of the program can have a different one.
-- A transfer ends immediately, and it copies nothing. The bits 9, 11 and 12 of the control register stay 0, and interrupt 5 stays active. This is a `guess`. Each transfer gives a warning, and the program `psp` shows it at the end of the run.
-- The graphics memory is a fault, because we do not know if the Media Engine can use it.
+- The [DMA of the VME](#dma-of-the-vme) does the fills and the copy `0x40`. All other commands are a fault, and also each word outside the buffers.
+- Command `0x1D` does nothing, because we do not have the configurations. It gives a warning, and the program `psp` shows it at the end of the run.
+- The Media Engine does a transfer at the end of the instruction that starts it, because a device cannot see the main RAM. The bits 9, 11 and 12 of the control register stay 0, and interrupt 5 stays active. This is a `guess`.
+- The buffers of the VME have the first addresses of the graphics memory. The other addresses of the graphics memory are a fault, because we do not know if the Media Engine can use them.
 - The video unit does no work. `mtvme` accepts only 0 and 1 for number 0, with no effect. All other numbers, and each `mfvme`, are a fault.
 - All other addresses go to the devices of the main CPU.
 - A fault of the Media Engine stops the machine.
@@ -197,8 +208,8 @@ The state -4 needs only the first answer. The answer for the DMA is necessary fo
 ## Open questions
 
 - **Which registers are private?** Start a program on the Media Engine of a console. Write a register on one CPU, and read it on the other one.
-- **What does the DMA of the VME do?** Do a transfer on a console, and compare the local RAM before and after it.
-- **Does the Media Engine see the graphics memory or other devices?** Read `0x04000000` on a console from the Media Engine.
+- **What does the DMA of the VME do?** Do each command on a console, and compare the local RAM before and after it.
+- **Does the Media Engine see the graphics memory or other devices?** Read `0x04008000` on a console from the Media Engine.
 - **What is the speed of the two CPUs?** Read the Count register of each CPU at the same time.
 - **What do the video registers do?** Read them on a console before and after command 2, with a known video.
 - **Do bits 16 to 20 of `mtvme` select a CPU register or a bank?** Write two different values from two CPU registers to one number on a console, and read them.

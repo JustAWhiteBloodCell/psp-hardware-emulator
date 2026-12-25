@@ -91,11 +91,11 @@ fn the_local_ram_accepts_each_width() {
     assert_eq!(view.read32(PhysAddr(4)), Ok(0x3322_0011));
 }
 
-/// We do not know if this CPU can use it.
+/// We do not know if this CPU can use it. The first addresses are the memory of the VME.
 #[test]
 fn the_graphics_memory_is_a_fault() {
     let mut chip = Chip::new();
-    for at in [PhysAddr(0x0400_0000), PhysAddr(0x041F_FFFC)] {
+    for at in [PhysAddr(0x0402_8000), PhysAddr(0x041F_FFFC)] {
         assert_eq!(chip.read(at), Err(Fault::Unmapped(at)));
         assert_eq!(chip.write(at, 0), Err(Fault::Unmapped(at)));
     }

@@ -375,10 +375,10 @@ fn the_media_engine_can_interrupt_the_main_cpu() {
     assert!(machine.is_interrupt_active());
 }
 
-/// Only the main CPU can use the graphics memory.
+/// The main CPU has graphics memory at this address, and the Media Engine has nothing.
 #[test]
 fn a_fault_of_the_media_engine_stops_the_machine() {
-    let mut machine = machine(&[(0x1C10_0050, 1), (0x0400_0000, 1)]);
+    let mut machine = machine(&[(0x1C10_0050, 1), (0x0400_8000, 1)]);
     let stop = (0..30).find_map(|_| machine.step().err()).unwrap();
     assert_eq!(stop.processor, Processor::MediaEngine);
 }
