@@ -106,6 +106,7 @@ The exit code is `0` if all cases passed, and `1` if a case failed. It is `2` if
 
 - **A hash is not evidence.** It comes from our emulator. It shows that a picture changed, and not that a console draws the same picture.
 - **Only the software driver.** Each GPU can round differently. The suite selects the software Vulkan driver of Mesa, and refuses each other driver.
+- **Time changes a picture.** The menu has animations. If a change makes the emulated hardware faster or slower, the same frame shows a different moment, and its hash changes. Compare the two pictures before you update a hash.
 - **Different versions.** Another version of Mesa can possibly give other hashes. This is a `guess`. The case then fails, and the suite shows the two versions.
 - **Equal runs.** The suite gives the program no clock and no variable of the host. The kept files are new in each run.
 
@@ -117,7 +118,7 @@ If a change of the emulator correctly changes the results, do these steps:
 2. Look at each new picture.
 3. Commit `150.txt` together with the change. Give the reason in the commit message.
 
-The suite does not write the file if a case is not complete.
+The suite does not write the file if a case is not complete. To stop the suite, press Ctrl+C. It then stops its programs and removes their files.
 
 ### Rules for more versions
 
