@@ -1,7 +1,11 @@
 //! Compressed textures. A block has 4 x 4 texels.
 //! See docs/hardware/graphics-engine.md#compressed-textures.
 
-use psp_core::{fault::Fault, graphics_engine::state::TextureLevel, memory::Memory};
+use psp_core::{
+    fault::Fault,
+    graphics_engine::{state::TextureLevel, texture_memory},
+    memory::Memory,
+};
 
 #[derive(Clone, Copy)]
 pub enum BlockKind {
@@ -47,7 +51,7 @@ pub fn read(
     let blocks_in_line = stride / 4;
     let number = |x: u32, y: u32| (y / 4 * blocks_in_line + x / 4) as usize;
     let size = (number(width - 1, height - 1) + 1) * kind.size();
-    let bytes = memory.slice(level.address, size)?;
+    let bytes = texture_memory::read(memory, level.address, size)?;
     let texels = (0..height).flat_map(|y| (0..width).map(move |x| (x, y)));
     Ok(texels
         .flat_map(|(x, y)| {

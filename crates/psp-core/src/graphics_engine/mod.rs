@@ -9,6 +9,7 @@ mod morph;
 mod number;
 pub mod renderer;
 pub mod state;
+pub mod texture_memory;
 mod vertex_layout;
 mod vertex_number;
 mod vertices;

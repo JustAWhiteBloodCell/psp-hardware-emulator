@@ -8,7 +8,10 @@ use blocks::BlockKind;
 use layout::Layout;
 use psp_core::{
     fault::Fault,
-    graphics_engine::state::{Palette, TextureLevel},
+    graphics_engine::{
+        state::{Palette, TextureLevel},
+        texture_memory,
+    },
     memory::Memory,
     screen::PixelFormat,
 };
@@ -76,7 +79,8 @@ impl Source<'_> {
         color: impl Fn(u32, &[u8]) -> [u8; 4],
     ) -> Result<Vec<u8>, Fault> {
         let layout = Layout::new(bits, self.level.stride, self.is_swizzled);
-        let bytes = memory.slice(self.level.address, layout.size(width, height))?;
+        let size = layout.size(width, height);
+        let bytes = texture_memory::read(memory, self.level.address, size)?;
         let texels = (0..height).flat_map(|y| (0..width).map(move |x| (x, y)));
         Ok(texels
             .flat_map(|(x, y)| color(x, &bytes[layout.offset(x, y)..]))

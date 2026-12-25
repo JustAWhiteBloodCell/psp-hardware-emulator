@@ -19,6 +19,18 @@ All addresses are physical.
 | `0x1D500080` | Translation value | R/W | The line width for the address translation | `inferred` from [2] |
 | `0x1D500090` | Unknown | R/W | The driver writes 3 at the start | `inferred` from [2] |
 
+## Second range
+
+The addresses from `0x04200000` show the same 2 MiB again, with a different sequence of the bytes. `documented` [3] It was measured with depth buffers, not with other data.
+
+- If the address translation is off, the address bits 9 and 10 change their value: an access to `0x04200000 + N` uses the byte at `0x04000000 + (N XOR 0x600)`. `documented` [3]
+- If it is on, other bits change also. The kernel of 1.50 switches it off at the start.
+- `0x04400000` shows the memory with no change, and `0x04600000` has a third sequence. `documented` [3]
+
+The GE reads a texture in blocks of 16 bytes and 8 lines, and only the blocks that a pixel needs. `documented` [4] Thus a picture can be smaller than its texture. The menu of 1.50 does this for the preview of a disc: a picture of 480 x 272 is in a texture of 512 x 512 at `0x0417DF00`. The picture ends before `0x04200000`, but the texture does not. `inferred` from the list of this draw
+
+That a texture continues from the first range into the second one is `inferred` from the two facts.
+
 ## Emulation
 
 The module is `crates/psp-core/src/graphics_memory.rs`. It emulates the registers that the boot ROM uses, those that `ge.prx` of firmware 1.50 uses when it starts, and those for a change of the refresh.
@@ -48,8 +60,11 @@ The driver of firmware 1.50 uses more registers and values after its start. `inf
 
 To change the refresh, the driver writes `0x00`, `0x30` and `0x20`. Then it reads `0x40`. For mode 0, it writes 1 to `0x40` if bit 1 is 1. For mode 1, it writes 3 if bit 1 is 0. `inferred` from `ge.prx`
 
+Only a texture that starts in the first range can use the [second range](#second-range). The code is `texture_memory.rs` in `crates/psp-core/src/graphics_engine/`. All other accesses after the end are a fault. We keep a depth buffer with no changed bits, so a texture that shows a depth buffer through the second range has the wrong sequence.
+
 ## Open questions
 
+- **Does a texture continue in the second range?** On a console, fill the first and the last 4 KiB of the graphics memory with different patterns. Draw a texture that starts 1 KiB before the end, and read the pixels.
 - **What is the value of `0x1D500000` at the start?** Read it on a console before the kernel changes it.
 - **What does the memory contain after the reset?** Write a pattern on a console, start the reset and read the memory.
 
@@ -57,3 +72,5 @@ To change the refresh, the driver writes `0x00`, `0x30` and `0x20`. Then it read
 
 1. [PSPTEK](https://uofw.github.io/upspd/docs/hardware/PSPTEK.htm), "PSP GraphicsEngine 3D Video"
 2. uOFW, [`src/kd/ge/ge.c`](https://github.com/uofw/uofw/blob/f7b0623168842f02cddbdbf9437ac0c2380c51c8/src/kd/ge/ge.c)
+3. PPSSPP documentation, [image formats](https://www.ppsspp.org/docs/psp-hardware/gpu/image-formats). The author measured this on a console
+4. PPSSPP documentation, [texture cache](https://www.ppsspp.org/docs/psp-hardware/gpu/texture-cache/). The author measured this on a console

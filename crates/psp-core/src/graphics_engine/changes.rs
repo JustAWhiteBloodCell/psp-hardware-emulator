@@ -1,6 +1,9 @@
 //! The memory that the renderer changed. See docs/hardware/graphics-engine.md#renderer.
 
-use super::state::{State, TextureLevel};
+use super::{
+    state::{State, TextureLevel},
+    texture_memory::in_second_range,
+};
 use std::ops::Range;
 
 const DEPTH_SIZE: u64 = 2;
@@ -34,7 +37,10 @@ impl Changes {
         };
         (0..=texture.last_level as u8)
             .map(|index| level(&state.texture_level(index), texture.format))
-            .any(|read| self.overlap(&read))
+            .any(|read| {
+                self.overlap(&read)
+                    || in_second_range(&read).is_some_and(|area| self.overlap(&area))
+            })
     }
 
     /// Tells if a palette load of this size reads from the changed areas.

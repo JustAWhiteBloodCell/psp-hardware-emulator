@@ -66,6 +66,9 @@ fn a_texture_sees_the_color_buffer() {
         (0x0400_0000, 5, false),
         (0x0400_0000, 6, true),
         (0x0810_0000, 3, false),
+        // The second range shows 0x04001000 at 0x04201600. This texture ends before it or after it.
+        (0x041F_F000, 6, false),
+        (0x041F_F000, 7, true),
     ];
     for (address, height, expected) in cases {
         let actual = writes_back(&[], &texture(0, address, 5, height));

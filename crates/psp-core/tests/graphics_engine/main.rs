@@ -10,6 +10,7 @@ mod recorder;
 mod registers;
 mod state;
 mod surfaces;
+mod texture_memory;
 mod vertices;
 
 use psp_core::{

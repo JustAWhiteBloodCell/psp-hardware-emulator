@@ -314,7 +314,7 @@ fn an_unknown_format_and_an_address_outside_the_memory_are_faults() {
         value: 11,
     };
     assert_eq!(read(11, level(1, 1, 16)), Some(unknown));
-    let address = PhysAddr(0x0420_0000 - 16);
+    let address = PhysAddr(0x0A00_0000 - 16);
     let outside = TextureLevel {
         address,
         ..level(16, 2, 16)
@@ -336,5 +336,31 @@ fn a_compressed_texture_without_a_stride_has_16_bytes_in_a_line() {
         bytes[blocks * block_size + 5] = 0x40;
         let texels = read(format, level(4, 8, 0), &bytes);
         assert_eq!(indexes(&texels)[16], 0x40, "{format}");
+    }
+}
+
+/// A picture can be smaller than its texture. See docs/hardware/graphics-memory.md#second-range
+#[test]
+fn a_texture_continues_after_the_end_of_the_graphics_memory() {
+    let mut memory = Memory::new([0; 0x1000]);
+    let mut fill = |address, value| memory.slice_mut(PhysAddr(address), 64).unwrap().fill(value);
+    fill(0x0420_0000 - 64, 1);
+    fill(0x0400_0600, 2);
+    // The end is in the middle of a block of 8 lines.
+    for is_swizzled in [false, true] {
+        let source = Source {
+            format: 5,
+            is_swizzled,
+            level: TextureLevel {
+                address: PhysAddr(0x0420_0000 - 64),
+                ..level(16, 8, 16)
+            },
+            palette: PALETTE,
+            palette_level: 0,
+            colors: &colors(),
+        };
+        let texels = source.read(&memory).unwrap();
+        let expected = [[1; 64], [2; 64]].concat();
+        assert_eq!(indexes(texels.rgba.as_chunks().0), expected);
     }
 }
