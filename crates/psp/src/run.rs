@@ -197,6 +197,7 @@ impl<'a> Request<'a> {
             let stick_slot = &mut next_run.stick_slot;
             let status = Status {
                 stick: stick_slot.place(),
+                disc: disc_slot.place(),
             };
             let wishes = host.end_frame(machine, status)?;
             power_notice.examine(machine.power());
@@ -204,6 +205,7 @@ impl<'a> Request<'a> {
             power_notice.examine(machine.power());
             match wishes.item {
                 Some(Item::Stick) => stick_slot.change(machine),
+                Some(Item::Disc) => disc_slot.change(machine),
                 // The window ends the run itself.
                 Some(Item::End) | None => {}
             }

@@ -320,7 +320,7 @@ The owner has no UMD disc. Thus we cannot measure the facts about a drive with a
 
 The modules are `umd.rs`, `ata.rs` and `ata_drive.rs` in `crates/psp-core/src/`.
 
-- GPIO pin 26 is 1 after the program inserts a disc. `--disc` inserts it before the first step. `--remove-disc FIRST LAST` keeps it outside from the frame `FIRST` to the frame `LAST`, and pin 26 is then 0. The program inserts the disc again at the start of the next frame.
+- GPIO pin 26 is 1 after the program inserts a disc. `--disc` inserts it before the first step. `--remove-disc FIRST LAST` keeps it outside from the frame `FIRST` to the frame `LAST`, and pin 26 is then 0. The program inserts the disc again at the start of the next frame. The [menu bar](../menu-bar.md) of the window can also do this.
 - A removal during a transfer gives a warning. The drive then still sends the sectors that it read before, and each later packet for a disc has the error for "no disc". If the controller did not get the data of packet `0xF1` yet, command 8 is a fault. This is a `guess`.
 - The drive finds the disc only while pin 25 is 1. It is ready immediately. On a console, the disc must first turn, so this is a `guess`.
 - Pin 24 is 1 while syscon gives power to Lepton and the drive does not sleep. On a console, the chip probably needs some time first. This is a `guess`.

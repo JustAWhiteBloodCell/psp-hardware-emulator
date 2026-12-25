@@ -14,6 +14,7 @@ You cannot select a gray item, because it cannot operate now. After the last ste
 | Item | Function |
 |---|---|
 | `Remove stick`, `Insert stick` | Removes the Memory Stick or inserts it again, with its changes. It needs `--memory-stick`. The label tells what the item does now |
+| `Remove disc`, `Insert disc` | Removes the UMD disc or inserts it again. It needs `--disc` |
 | `End` | Ends the run and closes the window. The program writes the same files as after the last step |
 
 ## Rules
@@ -21,7 +22,7 @@ You cannot select a gray item, because it cannot operate now. After the last ste
 - **The picture stays exact.** The bar has 12 lines of 480 pixels. The picture is below it and has its usual 480 x 272 pixels.
 - **Files do not contain the bar.** `--picture` and `--pictures` read the picture from the machine. `--capture` removes the bar, and `--capture-window` keeps it.
 - **Between two frames.** An item operates at the end of a frame, as the buttons do. If you start more than one item in one frame, only the last one operates. If you use the menu, two runs can be different.
-- **The last change wins.** `--remove-memory-stick` moves the stick only at the start of its first frame and after its last frame. Between these frames, the menu can move the stick. If the two do the same change for one frame, the change occurs one time.
+- **The last change wins.** `--remove-memory-stick` and `--remove-disc` move the stick or the disc only at the start of the first frame and after the last frame. Between these frames, the menu can move it. If the two do the same change for one frame, the change occurs one time.
 - **Text.** SDL draws it with its debug font, which has 8 x 8 pixels for each character. Thus the bar has space for 60 characters, and we have no font file. SDL has this function from version 3.2.0.
 
 ## Code

@@ -27,7 +27,7 @@ fn a_click_in_the_window_starts_the_item_below_the_mouse() -> Result<(), Box<dyn
     assert!(sdl3::hint::set("SDL_VIDEO_DRIVER", "dummy"));
     let mut window = Window::open()?;
     let stick = Some(Place::Inside);
-    window.show_status(Status { stick });
+    window.show_status(Status { stick, disc: stick });
 
     click(&window, 100.0)?;
     assert!(window.show(None)?.is_continue());
@@ -35,6 +35,10 @@ fn a_click_in_the_window_starts_the_item_below_the_mouse() -> Result<(), Box<dyn
     assert_eq!(window.take_item(), None);
 
     click(&window, 250.0)?;
+    assert!(window.show(None)?.is_continue());
+    assert_eq!(window.take_item(), Some(Item::Disc));
+
+    click(&window, 460.0)?;
     assert!(window.show(None)?.is_break());
     Ok(())
 }

@@ -6,6 +6,7 @@ const GAP: usize = 2;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Item {
     Stick,
+    Disc,
     End,
 }
 
@@ -14,6 +15,7 @@ pub enum Item {
 pub struct Status {
     /// `None` if there is no image, or if the run is complete.
     pub stick: Option<Place>,
+    pub disc: Option<Place>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -127,21 +129,18 @@ impl Menu {
         }
     }
 
-    fn entries(&self) -> [Entry; 2] {
-        let stick = Entry {
-            item: Item::Stick,
-            label: match self.status.stick {
-                Some(Place::Inside) => "Remove stick",
-                Some(Place::Outside) | None => "Insert stick",
-            },
-            can_operate: self.status.stick.is_some(),
-        };
+    fn entries(&self) -> [Entry; 3] {
+        let Status { stick, disc } = self.status;
         let end = Entry {
             item: Item::End,
             label: "End",
             can_operate: true,
         };
-        [stick, end]
+        [
+            medium(Item::Stick, stick, ["Insert stick", "Remove stick"]),
+            medium(Item::Disc, disc, ["Insert disc", "Remove disc"]),
+            end,
+        ]
     }
 
     /// The items that can operate now.
@@ -153,6 +152,17 @@ impl Menu {
 
     fn can_operate(&self, item: Item) -> bool {
         self.items().contains(&item)
+    }
+}
+
+fn medium(item: Item, place: Option<Place>, [insert, remove]: [&'static str; 2]) -> Entry {
+    Entry {
+        item,
+        label: match place {
+            Some(Place::Inside) => remove,
+            Some(Place::Outside) | None => insert,
+        },
+        can_operate: place.is_some(),
     }
 }
 

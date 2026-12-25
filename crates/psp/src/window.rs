@@ -148,7 +148,7 @@ impl Window {
             }
             match self.controls.handle(&event) {
                 Some(Item::End) => self.is_closed = true,
-                Some(item @ Item::Stick) => self.item = Some(item),
+                Some(item @ (Item::Stick | Item::Disc)) => self.item = Some(item),
                 None => {}
             }
             if let Event::Quit { .. } = event {
