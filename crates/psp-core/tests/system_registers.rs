@@ -89,7 +89,7 @@ fn a_program_can_select_32_mib_but_not_change_the_version() {
 #[test]
 fn a_different_memory_size_is_a_fault() {
     let mut chip = Chip::new();
-    for value in [0x2000_0000, 0x2000_0002, 0x2000_0005] {
+    for value in [0x2000_0000, 0x2000_0002, 0x2000_0005, 0x2000_000A] {
         let fault = Fault::Unsupported {
             device: "system registers",
             what: "the memory size",
@@ -97,6 +97,24 @@ fn a_different_memory_size_is_a_fault() {
         };
         assert_eq!(chip.write(0x40, value), Err(fault));
     }
+}
+
+/// The IPL of 6.61 does this. See docs/hardware/sysreg.md#memory-size-and-version
+#[test]
+fn the_unknown_field_beside_the_memory_size_keeps_its_value() {
+    let mut chip = Chip::new();
+    assert_eq!(chip.write(0x40, 0x2000_0009), Ok(()));
+    assert_eq!(chip.registers.read(0x40), Ok(0x2000_0009));
+    let warning = Warning {
+        device: DEVICE,
+        what: "does not know the field beside the memory size, with the value".into(),
+        value: 2,
+        count: 1,
+    };
+    assert_eq!(chip.registers.warnings(), [warning]);
+
+    assert_eq!(chip.write(0x40, 0x2000_0001), Ok(()));
+    assert_eq!(chip.registers.read(0x40), Ok(0x2000_0001));
 }
 
 #[test]

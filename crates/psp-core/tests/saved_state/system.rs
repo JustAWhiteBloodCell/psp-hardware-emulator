@@ -28,6 +28,7 @@ fn the_system_registers_keep_their_values() {
     ];
     let other = [
         (0x3C, 1),
+        (0x40, 9),
         (0x70, 4),
         (0x74, 1),
         (0x78, 2),
@@ -37,7 +38,7 @@ fn the_system_registers_keep_their_values() {
     write(&mut registers, &clocks);
     write(&mut registers, &other);
     write(&mut registers, &[(0x48, 1)]);
-    assert_eq!(registers.warnings().len(), 1);
+    assert_eq!(registers.warnings().len(), 2);
     check(0x100, self::registers, registers);
 }
 

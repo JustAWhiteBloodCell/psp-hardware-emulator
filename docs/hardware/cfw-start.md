@@ -75,7 +75,8 @@ We put the unchanged blocks into a NAND image that has only an IPL, and started 
 - The second part reads the version of the power chip with [syscon command `0x40`](syscon.md#commands).
 - It then starts KIRK command 15, and reads the start register `0x1DE0000C` until bit 0 is 0. Our KIRK [gives 0](kirk.md#emulation).
 - It reads the KIRK register `0x1DE00020`, and writes the bits that are 1 in this value and in the status to `0x1DE00028`. Our KIRK gives the [enabled interrupts](kirk.md#interrupt).
-- After 73,258,210 steps, the CPU stopped at `0x88603C70`. A later part of the IPL writes `0x14000009` to `0x1C100040`. This is the value of our register with bit 3 set to 1. We do not know the function of [this bit](sysreg.md#memory-size-and-version).
+- Part 3 writes 2 to an [unknown field](sysreg.md#memory-size-and-version) of `0x1C100040`. The emulator keeps it.
+- After 73,258,212 steps, the CPU stopped at `0x88603C78`. The IPL reads 16 bits at `0x11800000`, and the emulator has no device there. The value selects only the speed of a UART.
 - The image has no files, so the start cannot get to the kernel.
 
 ## In the emulator

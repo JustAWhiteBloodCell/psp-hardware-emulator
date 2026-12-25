@@ -207,12 +207,21 @@ The emulator returns 9 in bits 8 to 15. All other bits are 0, which is a `guess`
 | Bits | Function | Evidence |
 |---|---|---|
 | 0 and 1 | Main memory size. 0 is 16 MiB, 1 is 32 MiB, 2 is 64 MiB and 3 is 128 MiB | `documented` [1] |
+| 2 and 3 | Unknown. The IPL of 6.61 writes 2 for a short time | `inferred` from that IPL at `0x88603C50` |
 | 11 | Unknown. Read-only | `documented` [1] |
 | 24 to 31 | Version of the CPU chip. Read-only | `documented` [1] |
 
 The 1.50 kernel writes the size at its start, and keeps the other bits. It selects 1 or 2. `inferred` from the kernel code that the 1.50 IPL starts
 
 The emulator always has 32 MiB. It accepts only the size 1, and all other sizes are faults. The size is 1 after power-on, which is a `guess`. A write does not change the version.
+
+Part 3 of the 6.61 IPL uses bits 2 and 3 in this sequence. `inferred` from its code at `0x88603C2C` to `0x88603CC8`
+
+1. It sets bit 1 of `0x1C100078` and bit 13 of `0x1C100050`. It writes 2 to the bits 2 and 3 of `0x1C100040`, and keeps the memory size.
+2. It reads 16 bits at `0x11800000`, and compares them with `0x4B54`, `0x4644` and `0x4654`. For the last two, it selects 115,200 baud for the UART at `0x1E4C0000`, and 250,000 baud for all other values.
+3. It writes the old values back to the three registers.
+
+Thus the field has no effect on the memory size. Possibly it controls access to a chip on a debug unit, but this is a `guess`. The emulator accepts only 0 and 2, gives the value back for a read, and shows a warning. This is a `guess`.
 
 Drivers call the version the Tachyon version. They move the field right by 8 bits. If the field is 0, they use `0x00100000`. `documented` [3]
 
@@ -330,6 +339,7 @@ The emulator must not contain a real fuse ID.
 - **What is the PLL index after power-on?** In our run, firmware 1.50 does not write it before the VSH starts the system again. Read `0x1C100068` on a console with firmware 1.50.
 - **What do the upper 16 bits of `0x1C100068` mean?** The boot ROM examines them. Read the register on a console and after a change of the frequency.
 - **Which event causes each NMI?** Enable one NMI at a time on a console.
+- **What do bits 2 and 3 of `0x1C100040` do?** Read the register after power-on. Then write 2 to the field, with the clock and the pins of the 6.61 IPL, and compare a read of `0x11800000` before and after it.
 - **What is the version of our PSP-1001?** Read bits 24 to 31 of `0x1C100040`.
 - **What do `0x1C10005C` and `0x1C100074` do?** The 1.50 IPL also contains code for `0x5C`. Log the values that the firmware writes, and read the registers on a console.
 

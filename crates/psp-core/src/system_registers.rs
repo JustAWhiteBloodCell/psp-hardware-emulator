@@ -41,6 +41,9 @@ const PLL_222_MHZ: u32 = 3;
 const MULTIPLIER_9: u32 = 9 << 8;
 const MEMORY_32_MIB: u32 = 1;
 const VERSION_BITS: u32 = 0xFF00_0000;
+/// See docs/hardware/sysreg.md#memory-size-and-version
+const UNKNOWN_FIELD: u32 = 0xC;
+const UNKNOWN_FIELD_2: u32 = 0x8;
 
 /// A register that keeps its value. A write to a bit that is not in `bits` is a fault.
 struct Stored {
@@ -73,6 +76,8 @@ pub struct SystemRegisters {
     /// The interrupts and the semaphore between the two CPUs.
     pub link: CpuLink,
     media_engine_state: MediaEngineState,
+    /// The field beside the memory size.
+    unknown_field: u32,
     stored: [Stored; 13],
     memory_stick: MemoryStickConnection,
     warnings: Warnings,
@@ -86,6 +91,7 @@ impl SystemRegisters {
             cpu_reset: false,
             link: CpuLink::default(),
             media_engine_state: MediaEngineState::NoClock,
+            unknown_field: 0,
             stored: [
                 stored(0x3C, "the display timer bits", 0x0000_0001),
                 stored(RESET, "the reset bits", 0x0000_3FFC),
@@ -139,7 +145,7 @@ impl SystemRegisters {
                 Ok(())
             }
             PLL_FREQUENCY => self.change_pll(value & !PLL_CHANGE),
-            MEMORY_SIZE_AND_VERSION => examine_memory_size(value),
+            MEMORY_SIZE_AND_VERSION => self.write_memory_size(value),
             MEMORY_STICK_STATE => self.clear_memory_stick_changes(value),
             _ => self.store(offset, value),
         }
@@ -166,6 +172,30 @@ impl SystemRegisters {
         } else {
             (ARTIFICIAL_FUSE_ID >> 32) as u32
         }
+    }
+
+    fn memory_size_and_version(&self) -> u32 {
+        u32::from(self.chip_version) << 24 | self.unknown_field | MEMORY_32_MIB
+    }
+
+    fn write_memory_size(&mut self, value: u32) -> Result<(), Fault> {
+        let field = value & UNKNOWN_FIELD;
+        let size = value & !(VERSION_BITS | UNKNOWN_FIELD);
+        if size != MEMORY_32_MIB || !matches!(field, 0 | UNKNOWN_FIELD_2) {
+            return Err(Fault::Unsupported {
+                device: DEVICE,
+                what: "the memory size",
+                value,
+            });
+        }
+        if field != 0 {
+            self.warnings.add(
+                "does not know the field beside the memory size, with the value",
+                field >> 2,
+            );
+        }
+        self.unknown_field = field;
+        Ok(())
     }
 
     fn change_pll(&mut self, index: u32) -> Result<(), Fault> {
@@ -229,7 +259,7 @@ impl Device for SystemRegisters {
             FUSE_CONFIGURATION => Ok(0),
             MEMORY_STICK_STATE => Ok(self.memory_stick.register()),
             PLL_MULTIPLIER => Ok(MULTIPLIER_9),
-            MEMORY_SIZE_AND_VERSION => Ok(u32::from(self.chip_version) << 24 | MEMORY_32_MIB),
+            MEMORY_SIZE_AND_VERSION => Ok(self.memory_size_and_version()),
             _ => self
                 .stored
                 .iter()
@@ -254,7 +284,7 @@ impl Device for SystemRegisters {
     fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
         let id = SectionId {
             name: DEVICE,
-            version: 2,
+            version: 3,
         };
         let Self {
             // The construction of the machine gives it.
@@ -263,6 +293,7 @@ impl Device for SystemRegisters {
             link,
             // It follows from the registers.
             media_engine_state: _,
+            unknown_field,
             stored,
             memory_stick,
             warnings,
@@ -270,24 +301,13 @@ impl Device for SystemRegisters {
         file.section(id, |section| {
             section.value(cpu_reset)?;
             section.value(link)?;
+            section.value(unknown_field)?;
             section.value(stored)?;
             section.value(memory_stick)?;
             section.value(warnings)
         })?;
         self.media_engine_state = self.find_media_engine_state();
         Ok(())
-    }
-}
-
-fn examine_memory_size(value: u32) -> Result<(), Fault> {
-    if value & !VERSION_BITS == MEMORY_32_MIB {
-        Ok(())
-    } else {
-        Err(Fault::Unsupported {
-            device: DEVICE,
-            what: "the memory size",
-            value,
-        })
     }
 }
 
