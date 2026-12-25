@@ -10,6 +10,7 @@ use crate::{
 
 pub const FIND_PART: u32 = 0;
 pub const READ_HEADER: u32 = 1;
+pub const DECODE_SLICE: u32 = 2;
 const MAXIMUM_BITS: u32 = 32;
 const ADDITIONAL: u8 = 3;
 
@@ -64,13 +65,14 @@ impl BitReader {
             ..Self::default()
         };
         while let Some(byte) = input.look(bus)? {
-            input.advance();
+            input.advance(byte)?;
             let is_start = self.zeros == 2 && byte == 1;
             self.count_zeros(byte);
             if is_start {
+                input.mark_part();
                 self.first = input.look(bus)?;
-                if self.first.is_some() {
-                    input.advance();
+                if let Some(first) = self.first {
+                    input.advance(first)?;
                 }
                 return Ok(());
             }
@@ -94,6 +96,13 @@ impl BitReader {
         Ok(())
     }
 
+    /// Uses all bytes to the end of the part. The decoder needs them.
+    pub fn finish_part(&mut self, input: &mut Input, bus: &mut impl Access) -> Result<(), Fault> {
+        while self.next_byte(input, bus)?.is_some() {}
+        self.left = 0;
+        Ok(())
+    }
+
     fn bit(&mut self, input: &mut Input, bus: &mut impl Access) -> Result<u32, Fault> {
         if self.left == 0 {
             let Some(byte) = self.next_byte(input, bus)? else {
@@ -111,14 +120,14 @@ impl BitReader {
     fn next_byte(&mut self, input: &mut Input, bus: &mut impl Access) -> Result<Option<u8>, Fault> {
         let mut byte = input.look(bus)?;
         if self.zeros == 2 && byte == Some(ADDITIONAL) {
-            input.advance();
+            input.advance(ADDITIONAL)?;
             self.zeros = 0;
             byte = input.look(bus)?;
         }
         let Some(byte) = byte.filter(|&byte| self.zeros < 2 || byte > ADDITIONAL) else {
             return Ok(None);
         };
-        input.advance();
+        input.advance(byte)?;
         self.count_zeros(byte);
         Ok(Some(byte))
     }

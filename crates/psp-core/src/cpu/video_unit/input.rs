@@ -16,6 +16,8 @@ const ADDRESS_BITS: u32 = (IN_WINDOW << 1) - 1;
 const MAXIMUM_BLOCKS: u32 = 1 << 18;
 const WINDOW_BITS: u32 = 0x007F_0000;
 const WINDOW_SHIFT: u32 = 6;
+/// A picture of 480 x 272 pixels without compression has 191 KiB. This is our limit for one.
+const MAXIMUM_USED: usize = 1 << 20;
 
 /// The unit reads each byte when it needs it. We do not know how much the hardware reads earlier.
 #[derive(Default)]
@@ -26,9 +28,15 @@ pub struct Input {
     memory_mode: u32,
     address: u32,
     blocks: u32,
+    /// The address at the start. The registers can already have the next one.
+    base: u32,
     /// The offset of the next byte.
     next: u32,
     end: u32,
+    /// All bytes that the unit used after the last picture. The decoder gets them.
+    used: Vec<u8>,
+    /// The place of the first byte of the last part in `used`.
+    part: u32,
 }
 
 impl Input {
@@ -58,24 +66,46 @@ impl Input {
     }
 
     pub fn start(&mut self) {
+        self.base = self.first_address();
         self.next = 0;
         self.end = self.blocks << BLOCK_SHIFT;
     }
 
     /// The next byte, or nothing at the end.
     pub fn look(&self, bus: &mut impl Access) -> Result<Option<u8>, Fault> {
-        if self.next == self.end {
+        self.look_at(0, bus)
+    }
+
+    /// The byte that comes `offset` bytes after the next one.
+    pub fn look_at(&self, offset: u32, bus: &mut impl Access) -> Result<Option<u8>, Fault> {
+        let place = self.next + offset;
+        if place >= self.end {
             return Ok(None);
         }
-        bus.read8(PhysAddr(self.base() + self.next)).map(Some)
+        bus.read8(PhysAddr(self.base.wrapping_add(place))).map(Some)
     }
 
-    /// Only after `look` gave a byte.
-    pub fn advance(&mut self) {
+    /// The byte must come from `look`.
+    pub fn advance(&mut self, byte: u8) -> Result<(), Fault> {
         self.next += 1;
+        self.used.push(byte);
+        known(
+            self.used.len() <= MAXIMUM_USED,
+            "a picture with the number of bytes",
+            self.used.len() as u32,
+        )
     }
 
-    fn base(&self) -> u32 {
+    /// The next byte is the first one of a part.
+    pub fn mark_part(&mut self) {
+        self.part = self.used.len() as u32;
+    }
+
+    pub fn last_part(&self) -> &[u8] {
+        self.used.get(self.part as usize..).unwrap_or(&[])
+    }
+
+    fn first_address(&self) -> u32 {
         // The bits of the register are not in the sequence of the address.
         let blocks =
             self.address & 0x3_001F | self.address >> 1 & 0x7FE0 | (self.address & 1 << 5) << 10;
@@ -103,15 +133,22 @@ impl Value for Input {
             memory_mode,
             address,
             blocks,
+            base,
             next,
             end,
+            used,
+            part,
         } = self;
         section.value(window)?;
         section.value(memory_mode)?;
         section.value(address)?;
         section.value(blocks)?;
+        section.value(base)?;
         section.value(next)?;
         section.value(end)?;
+        section.list(used, MAXIMUM_USED)?;
+        section.value(part)?;
+        section.check(*part as usize <= used.len(), "a part of the video data")?;
         section.check(*memory_mode <= 1, "a memory mode of the video unit")?;
         section.check(*window & !WINDOW_BITS == 0, "a window of the video unit")?;
         section.check(*address <= ADDRESS_BITS, "an address of the video unit")?;

@@ -40,6 +40,7 @@ use crate::{
     system_timers::SystemTimers,
     uart::Uart,
     umd::Umd,
+    video_decoder::SharedDecoder,
     warning::Warnings,
 };
 use std::{cell::RefCell, rc::Rc};
@@ -75,6 +76,7 @@ pub(super) struct Kept {
     pub memory_stick: Rc<RefCell<MemoryStick>>,
     /// An option of the user.
     pub has_busy_video_unit: bool,
+    pub video_decoder: Option<SharedDecoder>,
 }
 
 impl Kept {
@@ -98,6 +100,7 @@ impl Kept {
             umd_drive: shared(AtaDrive::default()),
             memory_stick,
             has_busy_video_unit: false,
+            video_decoder: None,
         }
     }
 
@@ -112,6 +115,8 @@ impl Kept {
             umd_drive,
             memory_stick,
             has_busy_video_unit: _,
+            // The unit is new after a sleep, and it then resets the decoder.
+            video_decoder: _,
         } = self;
         nand.lose_power()?;
         kirk.borrow_mut().reset();
@@ -157,6 +162,9 @@ impl Machine {
         machine.connect_media();
         if machine.kept.has_busy_video_unit {
             machine.media_engine.cpu.video_unit.keep_busy();
+        }
+        if let Some(decoder) = machine.kept.video_decoder.clone() {
+            machine.media_engine.cpu.video_unit.connect(decoder);
         }
         machine
     }

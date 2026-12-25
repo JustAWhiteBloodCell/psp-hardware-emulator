@@ -192,8 +192,26 @@ JPCSP also has 4 buffers for the brightness and 4 for the color. In its descript
 - After the headers of the first picture, the program reads number 400. This is a fault, and it stops the machine. All other numbers are also a fault.
 - With the [option](media-engine.md#option-for-the-video-unit), the unit does no work.
 
+## Decoder of the host
+
+`P` controls the unit one macroblock at a time. But it uses only a small number of the values that it reads, and the bytes of the stream are in the memory. Thus a decoder for complete pictures can do the work. `psp-core` has no decoder, and it only has the interface `VideoDecoder`.
+
+- The decoder gets the bytes of one picture with all its headers. It gives the brightness and the two colors of this picture immediately.
+- A decoder that gives its pictures later, or in the order of the display, must solve this itself. If it cannot, it tells the unit, and the machine stops.
+- An error in the stream is not a stop. The unit gives it to `P`.
+
+### Emulation with a decoder
+
+When `P` starts the data of a slice, the unit takes all bytes from the end of the last picture to the end of this slice.
+
+- **No decoder.** The first picture stops the machine.
+- **One slice.** `P` permits only one slice for each picture. `inferred` from `0x87090` A slice that does not start at macroblock 0, and a later slice behind the first one, stop the machine.
+- **Old data.** The end of an older and larger picture can be behind the slice, in the same data. The unit does not use it. `inferred` from our run of a game on 2.50
+- The limit of 1 MiB for one picture is our own.
+
 ## Open questions
 
+- **What is behind the last byte of a slice?** The size of the data is a multiple of 128 bytes, so there can be old bytes with no start code. The decoder gets them as a part of the slice. Compare the size of the stream with the size in 201.
 - **What does a write of 0 to 360 do?** Read a header on a console with it and without it, and compare the results and number 363.
 - **What does 363 contain at the end of the data?** Read more bits than a part has on a console.
 - **What does 112 change?** Decode the same picture with 0 and 1 on a console, and compare the memory.

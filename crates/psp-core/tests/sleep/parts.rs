@@ -14,6 +14,7 @@ use psp_core::{
         state::State,
     },
     memory::Memory,
+    video_decoder::{DecodeError, Picture, VideoDecoder},
 };
 
 /// The sections that a sleep does not make new. A section that is not in this list must be equal
@@ -57,6 +58,30 @@ fn the_option_of_the_video_unit_stays() {
     board.fall_asleep();
     let video_unit = &mut board.0.media_engine.cpu.video_unit;
     assert_eq!(video_unit.read(0x200), Ok(0));
+}
+
+struct NoPicture;
+
+impl VideoDecoder for NoPicture {
+    fn decode(&mut self, _: &[u8], _: &mut Picture) -> Result<(), DecodeError> {
+        Err(DecodeError::Data)
+    }
+
+    fn reset(&mut self) {}
+}
+
+/// With a decoder, the unit looks for the slice. This one has no data.
+#[test]
+fn the_video_decoder_stays() {
+    let mut board = Board::new();
+    board.0.connect_video_decoder(NoPicture);
+    for _ in 0..2 {
+        let machine = &mut board.0;
+        let unit = &mut machine.media_engine.cpu.video_unit;
+        let fault = unit.write(0x350, 2, &mut machine.bus).unwrap_err();
+        assert!(fault.to_string().contains("a slice"), "{fault}");
+        board.fall_asleep();
+    }
 }
 
 pub fn change_each_part(board: &mut Board) {

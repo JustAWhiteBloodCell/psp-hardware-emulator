@@ -64,4 +64,5 @@ pub mod system_timers;
 pub mod uart;
 pub mod umd;
 pub mod vfpu;
+pub mod video_decoder;
 pub mod warning;

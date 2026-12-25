@@ -99,10 +99,8 @@ fn an_unknown_number_is_a_fault() {
     let mut unit = header(&[1]);
     let fault = unit.try_write(0x360, 33).unwrap_err();
     assert_eq!(fault, unsupported("the number of bits", 33));
-    for mode in [2, 3] {
-        let fault = unit.try_write(0x350, mode).unwrap_err();
-        assert_eq!(fault, unsupported("the mode of the bit reader", mode));
-    }
+    let fault = unit.try_write(0x350, 3).unwrap_err();
+    assert_eq!(fault, unsupported("the mode of the bit reader", 3));
 }
 
 #[test]

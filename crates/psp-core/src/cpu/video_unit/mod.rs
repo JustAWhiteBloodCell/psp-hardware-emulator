@@ -2,11 +2,13 @@
 
 mod bit_reader;
 mod input;
+mod slice;
 
 use crate::{
     access::Access,
     fault::Fault,
     saved_state::{Section, StateError},
+    video_decoder::SharedDecoder,
     warning::{Warning, Warnings},
 };
 use bit_reader::BitReader;
@@ -40,6 +42,8 @@ pub struct VideoUnit {
     input: Input,
     reader: BitReader,
     warnings: Warnings,
+    /// It is outside the console, so it is not in the state.
+    decoder: Option<SharedDecoder>,
 }
 
 impl Default for VideoUnit {
@@ -49,6 +53,7 @@ impl Default for VideoUnit {
             input: Input::default(),
             reader: BitReader::default(),
             warnings: Warnings::new(DEVICE),
+            decoder: None,
         }
     }
 }
@@ -57,6 +62,10 @@ impl VideoUnit {
     /// The firmware then gives its own error for each picture.
     pub fn keep_busy(&mut self) {
         self.is_never_ready = true;
+    }
+
+    pub fn connect(&mut self, decoder: SharedDecoder) {
+        self.decoder = Some(decoder);
     }
 
     pub fn warnings(&self) -> &[Warning] {
@@ -93,6 +102,7 @@ impl VideoUnit {
             register::INPUT_MODE => only(1, "the mode of the data", value),
             register::INPUT_START => {
                 only(0, "the start of the data", value)?;
+                self.reader.finish_part(&mut self.input, bus)?;
                 self.input.start();
                 self.reader = BitReader::default();
                 Ok(())
@@ -104,12 +114,26 @@ impl VideoUnit {
     }
 
     fn set_reader_mode(&mut self, mode: u32, bus: &mut impl Access) -> Result<(), Fault> {
+        if mode == bit_reader::DECODE_SLICE {
+            return self.start_slice(bus);
+        }
         self.reader.set_mode(mode, &mut self.input, bus)?;
         if mode == bit_reader::FIND_PART && self.reader.first().is_none() {
             self.warnings
                 .add("found no more data for the register", register::READER_MODE);
         }
         Ok(())
+    }
+
+    fn start_slice(&mut self, bus: &mut impl Access) -> Result<(), Fault> {
+        if self.decoder.is_none() {
+            let first = self.reader.first().unwrap_or(0);
+            return Err(unsupported(
+                "a picture without a decoder, with the first byte",
+                first.into(),
+            ));
+        }
+        slice::finish(&mut self.reader, &mut self.input, bus)
     }
 
     fn read_bits(&mut self, count: u32, bus: &mut impl Access) -> Result<(), Fault> {
@@ -169,6 +193,7 @@ impl VideoUnit {
             input,
             reader,
             warnings,
+            decoder: _,
         } = self;
         section.value(input)?;
         section.value(reader)?;

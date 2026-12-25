@@ -34,6 +34,7 @@ use crate::{
     syscon::{KeptState, Power},
     system_registers::SystemRegisters,
     uart::Uart,
+    video_decoder::{SharedDecoder, VideoDecoder},
     warning::{Warning, Warnings},
 };
 use std::{cell::RefCell, rc::Rc};
@@ -202,6 +203,13 @@ impl Machine {
     pub fn keep_video_unit_busy(&mut self) {
         self.kept.has_busy_video_unit = true;
         self.media_engine.cpu.video_unit.keep_busy();
+    }
+
+    /// Without a call of this function, the first picture of a video stops the machine.
+    pub fn connect_video_decoder(&mut self, decoder: impl VideoDecoder + 'static) {
+        let decoder: SharedDecoder = Rc::new(RefCell::new(decoder));
+        self.kept.video_decoder = Some(decoder.clone());
+        self.media_engine.cpu.video_unit.connect(decoder);
     }
 
     /// The firmware gets the position when it asks syscon for it.
