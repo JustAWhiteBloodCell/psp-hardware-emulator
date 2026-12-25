@@ -384,16 +384,27 @@ const DECODE_PICTURE: [u32; 11] = [
 
 #[test]
 fn boot_continues_with_a_video_unit_that_is_never_ready() {
-    for (name, options, succeeds, text) in [
-        ("no-video", &[][..], false, "unknown video unit register"),
+    let mut unknown = DECODE_PICTURE;
+    for word in unknown.iter_mut().filter(|word| **word == 0xB0E2_0112) {
+        *word = 0xB0E2_0400; // mtvme v0, 0x400
+    }
+    for (name, program, options, succeeds, text) in [
+        (
+            "no-video",
+            unknown,
+            &[][..],
+            false,
+            "unknown video unit register",
+        ),
         (
             "busy-video",
+            DECODE_PICTURE,
             &["--video-never-ready"],
             true,
             "warning: video unit: is never ready, so it ignored register 0x112",
         ),
     ] {
-        let output = boot_with(name, &DECODE_PICTURE, "30", options);
+        let output = boot_with(name, &program, "30", options);
         let errors = String::from_utf8(output.stderr).unwrap();
         assert_eq!(output.status.success(), succeeds, "{errors}");
         assert!(errors.contains(text), "{errors}");

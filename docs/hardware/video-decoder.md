@@ -17,7 +17,7 @@ All numbers are hexadecimal.
 | 0 | [Reset](media-engine.md#video-registers) | `inferred` |
 | 2 | Position of the last complete macroblock. X is in bits 0 to 7, and Y is in bits 8 to 15 | `inferred` |
 | EC to EF, FC | End of the picture, and the position that goes to the unit | `inferred` |
-| 111, 112, 200 to 203 | Address and size of the input data | `guess` |
+| 111, 112, 200 to 203 | [Address and size of the input data](#input-data) | `inferred` |
 | 300 to 32F | [Entropy decoding](#entropy-decoding) | `inferred` |
 | 330 to 33F | [Coefficients](#coefficients) | `inferred` |
 | 350, 360 to 371 | [Bit reader](#bit-reader) | `inferred` |
@@ -47,18 +47,50 @@ The other errors do not come from a ready bit:
 - 19: a value in a header is out of its range.
 - 21: the number of macroblocks does not agree with the size of the picture.
 
+### Input data
+
+The unit reads the stream from the memory itself. The program sends an address and a size, and the unit finds the parts of the stream in it.
+
+| Number | Contents | Label |
+|---|---|---|
+| 111 | Bits 16 to 22 are bits 22 to 28 of the address of a memory window. The window has 4 MiB | `inferred` from `0x841B0` and `0x83FFC` |
+| 112 | 1.50 writes 1, and 2.50 writes 0. The program uses the same value to calculate the addresses of pictures, but not the address of the stream | `inferred` from `0x84098` |
+| 200 | Address of the stream. A read gives the ready bit | `inferred` from `0x841C4` |
+| 201 | Number of blocks of 16 bytes. The program adds 8 to it, and then makes it a multiple of 8 | `inferred` from `0x83784` |
+| 202 | Always 1 | `inferred` from `0x8379C` |
+| 203 | Always 0. We think that this write starts the unit | `guess` |
+
+The register for the address has its bits in a different sequence. `inferred` from the calculation at `0x8404C`
+
+| Bits of register 200 | Bits of the address |
+|---|---|
+| 0 to 4 | 4 to 8 |
+| 5 | 19 |
+| 6 to 15 | 9 to 18 |
+| 16, 17 | 20, 21 |
+| 18 | 1 for the window, 0 for the local RAM of 2 MiB |
+
+A real stream shows that this is correct: with these rules, all fields of the headers of a game on 2.50 have usual values. `inferred` from our run
+
 ### Bit reader
 
 | Number | Access | Function |
 |---|---|---|
-| 350 | R/W | Mode: 1 to read headers, 2 for the data of a slice, 0 for the end |
-| 360 | R/W | Write N to read N bits |
+| 350 | R/W | Mode: 0 finds the next part of the stream, 1 reads its header, 2 is for the data of a slice |
+| 360 | R/W | Write N to read N bits. The program writes 0 after each header. We do not know why |
 | 361 | R | Bit 0 is 1 when the result is ready |
 | 362 | R | The bits |
 | 363 | R | An error, or the end of the data. We do not know which one |
-| 370, 371 | R | Read one byte |
+| 370 | R | Bit 0 is 1 when the unit found a part |
+| 371 | R | The first byte of this part. Its low 5 bits are the type |
 
 The program reads all headers with it. It calculates the values with a variable length itself.
+
+- **Start of a part.** The program never looks for it. Thus the unit finds it. `inferred` from `0x84678` Each part in the stream of the game starts after the bytes 0, 0 and 1. `inferred` from our run
+- **Additional bytes.** The unit removes a byte with the value 3 after two bytes with the value 0. The program has no code for this. The headers of the game contain one such byte. Without it, all fields have usual values. `inferred` from our run
+- **End of a part.** Two bytes with the value 0 and then a byte below 3 are not in a part, so the emulator stops there. The next bits are 0, 363 gives 1, and there is a warning. This is a `guess`.
+
+The first video of the game has these values: profile 77, level 21, 480 x 272 pixels, one reference picture, and no pairs of macroblocks. The bit for the type of entropy decoding is 1. `inferred` from our run
 
 ### Entropy decoding
 
@@ -152,12 +184,19 @@ JPCSP also has 4 buffers for the brightness and 4 for the color. In its descript
 3. The function of the movie library that decodes a picture gives this error to its caller with no change. It does not convert the picture, and does not write the number of pictures. Thus the old pixels stay on the screen. `inferred` from `mpeg_vsh.prx` 2.50
 4. The menu of 1.50 continues after such errors. `inferred` from a run of the emulator with the [option](media-engine.md#option-for-the-video-unit)
 
-## What we do not emulate
+## What we emulate
 
-The unit does no work. See the [option](media-engine.md#option-for-the-video-unit).
+- The input data and the bit reader for headers. All parts are ready immediately.
+- A reset removes the data. This is a `guess`.
+- The unit reads each byte of the stream when it needs it. The hardware possibly reads more bytes earlier. This is important only if a program changes the stream at that time.
+- After the headers of the first picture, the program reads number 400. This is a fault, and it stops the machine. All other numbers are also a fault.
+- With the [option](media-engine.md#option-for-the-video-unit), the unit does no work.
 
 ## Open questions
 
+- **What does a write of 0 to 360 do?** Read a header on a console with it and without it, and compare the results and number 363.
+- **What does 363 contain at the end of the data?** Read more bits than a part has on a console.
+- **What does 112 change?** Decode the same picture with 0 and 1 on a console, and compare the memory.
 - **Are the names of the fields correct?** Read clauses 7 to 9 of the standard [1], and compare them with this page.
 - **What do the registers contain after a macroblock?** Decode a video of our own on a console, and read all numbers after each start.
 - **What are the addresses in 403 to 41A?** Decode two pictures of our own on a console. Change one register, and find the change in the memory.

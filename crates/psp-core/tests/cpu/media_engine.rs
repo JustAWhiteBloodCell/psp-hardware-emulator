@@ -78,8 +78,8 @@ fn an_unknown_video_register_stops_the_media_engine() {
     for (word, fault) in [
         (TO_VIDEO, value),
         (TO_VIDEO | 0x400, register(0x400)),
-        (TO_VIDEO | 0x112, register(0x112)),
-        (FROM_VIDEO | 0x200, register(0x200)),
+        (TO_VIDEO | 0x110, register(0x110)),
+        (FROM_VIDEO | 0x201, register(0x201)),
         (FROM_VIDEO, register(0)),
         (FROM_VIDEO | 2, register(2)),
     ] {

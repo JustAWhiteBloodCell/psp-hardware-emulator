@@ -32,7 +32,7 @@ use cop0::Cop0;
 use names::opcode;
 use registers::Registers;
 use stop::Trap;
-use video_unit::VideoUnit;
+pub use video_unit::VideoUnit;
 
 const RESET_VECTOR: VirtAddr = VirtAddr(0xBFC0_0000);
 
@@ -65,7 +65,7 @@ impl Cpu {
             cop0: Cop0::new(processor.id()),
             fpu: Fpu::new(),
             vfpu: Vfpu::new(),
-            video_unit: VideoUnit::new(),
+            video_unit: VideoUnit::default(),
         }
     }
 
@@ -187,7 +187,7 @@ impl Cpu {
             opcode::COP0 => self.system(instruction),
             opcode::SPECIAL2 => self.special2(instruction),
             opcode::SPECIAL3 => self.special3(instruction),
-            opcode::MFVME | opcode::MTVME => self.video(instruction),
+            opcode::MFVME | opcode::MTVME => self.video(instruction, bus),
             opcode::LB..=opcode::SWR | opcode::LL | opcode::SC => {
                 self.access_data(instruction, bus)
             }

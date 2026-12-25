@@ -113,9 +113,56 @@ fn the_dma_of_the_vme_continues_after_each_step() {
 fn the_warnings_of_the_video_unit_stay() {
     let mut chip = Chip::new();
     chip.engine.cpu.video_unit.keep_busy();
-    chip.engine.cpu.video_unit.write(0x112, 5).unwrap();
+    chip.engine
+        .cpu
+        .video_unit
+        .write(0x112, 5, &mut chip.bus)
+        .unwrap();
     assert_eq!(chip.engine.warnings().len(), 1);
     assert_eq!(chip.reload().engine.warnings(), chip.engine.warnings());
+}
+
+impl Chip {
+    fn write_video(&mut self, number: u32, value: u32) {
+        let unit = &mut self.engine.cpu.video_unit;
+        unit.write(number, value, &mut self.bus).unwrap();
+    }
+
+    fn read_video(&mut self, number: u32) -> u32 {
+        self.engine.cpu.video_unit.read(number).unwrap()
+    }
+}
+
+/// A program can save the state between all accesses to the video unit.
+#[test]
+fn the_video_unit_continues_after_each_write() {
+    let mut chip = Chip::new();
+    let stream = [0u8, 0, 1, 0x67, 0x12, 0x34, 0, 0, 3, 1, 0x5A];
+    for (at, byte) in (0x0800_0100..).zip(stream) {
+        chip.bus.write8(PhysAddr(at), byte).unwrap();
+    }
+    // The register has bit 18 for the main RAM, and the number of the block.
+    for (number, value) in [
+        (0x112, 0),
+        (0x111, 0x20_0000),
+        (0x200, 1 << 18 | 0x10),
+        (0x201, 8),
+        (0x202, 1),
+        (0x203, 0),
+        (0x350, 0),
+        (0x350, 1),
+    ] {
+        chip.write_video(number, value);
+        // The main RAM is not a part of this state.
+        chip.engine = chip.reload().engine;
+    }
+    assert_eq!(chip.read_video(0x371), 0x67);
+    for (count, bits) in [(4, 1), (12, 0x234), (16, 0), (4, 0), (12, 0x15A), (1, 0)] {
+        chip.write_video(0x360, count);
+        chip.engine = chip.reload().engine;
+        assert_eq!(chip.read_video(0x362), bits, "{count} bits");
+    }
+    assert_eq!(chip.read_video(0x363), 0, "the memory after the data is 0");
 }
 
 #[test]

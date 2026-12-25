@@ -229,13 +229,13 @@ The module is `crates/psp-core/src/media_engine/`.
 - The unit for variable lengths is ready immediately. This is a `guess`.
 - The Media Engine does the work of these two units at the end of the instruction that starts them, because a device cannot see the main RAM. The bits 9, 11 and 12 of the control register stay 0, and interrupt 5 stays active. This is a `guess`.
 - The buffers of the VME have the first addresses of the graphics memory. The other addresses of the graphics memory are a fault, because we do not know if the Media Engine can use them.
-- The video unit does no work. `mtvme` accepts only 0 and 1 for number 0, with no effect. All other numbers, and each `mfvme`, are a fault. An [option](#option-for-the-video-unit) changes this.
+- The video unit reads only the headers of a video. Then the machine stops at an unknown number. See [Video decoder](video-decoder.md#what-we-emulate). An [option](#option-for-the-video-unit) changes this.
 - All other addresses go to the devices of the main CPU.
 - A fault of the Media Engine stops the machine.
 
 ### Option for the video unit
 
-We have no decoder for video. With `--video-never-ready`, the firmware continues without its videos. The option is off if the user does not give it. No console does this.
+The decoder is not complete. With `--video-never-ready`, the firmware continues without its videos. The option is off if the user does not give it. No console does this.
 
 - Bit 0 of number `0x200` stays 0, so the unit is never ready. The program of 1.50 then makes its own error, and command 2 gives -8. The emulator invents no picture and no result.
 - `mfvme` gives 0 for number `0x200`. `mtvme` accepts the numbers `0x111`, `0x112` and `0x200` to `0x203`, with no effect. Command 2 uses only these numbers until its error. `inferred` from a run with the firmware 1.50
@@ -243,7 +243,7 @@ We have no decoder for video. With `--video-never-ready`, the firmware continues
 - Each use is a warning, and the program `psp` shows it at the end of the run.
 - The option stays after a reset and after a sleep. It is not in a saved state, so give it again with `--load-state`.
 
-We tried it with 1.50 and the preview of a disc in the menu. Without the option, the first picture stops the machine at number `0x112`. With it, the program sent two pictures and read number `0x200` 4,096 times for each one. Then the sound of the preview stopped the machine, at register `0x1C` of the [DMA of the VME](#dma-of-the-vme). Thus a disc also needs the sound decoder.
+We tried it with 1.50 and the preview of a disc in the menu. Without the option, the first picture stops the machine. With it, the program sent two pictures and read number `0x200` 4,096 times for each one. Then the sound of the preview stopped the machine, at register `0x1C` of the [DMA of the VME](#dma-of-the-vme). Thus a disc also needs the sound decoder.
 
 With the sound decoder and this option, the animation at the start of a disc continues to its end. Some of its pictures have lines with colored noise. The firmware shows its picture buffers in turn, and one of them contains old data of its heap, because no decoder filled it. `inferred` from a run with the firmware 1.50
 

@@ -13,7 +13,13 @@ const RESET: SectionId = SectionId {
 };
 const VIDEO_UNIT: SectionId = SectionId {
     name: "video unit",
+    version: 2,
+};
+
+/// The unit did no work then.
+const IDLE_VIDEO_UNIT: SectionId = SectionId {
     version: 1,
+    ..VIDEO_UNIT
 };
 
 impl MediaEngine {
@@ -33,7 +39,13 @@ impl MediaEngine {
         } = self;
         file.section(RESET, |section| section.value(is_in_reset))?;
         file.section(CPU, |section| cpu.state(section))?;
-        file.section(VIDEO_UNIT, |section| cpu.video_unit.state(section))?;
+        if file.has_version(IDLE_VIDEO_UNIT) {
+            file.section(IDLE_VIDEO_UNIT, |section| {
+                cpu.video_unit.idle_state(section)
+            })?;
+        } else {
+            file.section(VIDEO_UNIT, |section| cpu.video_unit.state(section))?;
+        }
         private.state(file)
     }
 }
