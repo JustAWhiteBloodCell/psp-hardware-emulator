@@ -2,6 +2,7 @@
 
 mod address;
 mod bit_reader;
+mod history;
 mod host;
 mod input;
 mod macroblocks;
@@ -34,7 +35,6 @@ pub struct VideoUnit {
     macroblocks: Macroblocks,
     output: Output,
     warnings: Warnings,
-    /// It is outside the console, so it is not in the state.
     host: Host,
 }
 
@@ -186,6 +186,12 @@ impl VideoUnit {
             Err(DecodeError::Unsupported(what)) => return Err(unsupported(what, size)),
         }
         self.input.remove_picture(zeros);
+        if self.host.has_long_history() {
+            self.warnings.add(
+                "cannot continue the video from a saved state now, for a picture with the size",
+                size,
+            );
+        }
         Ok(())
     }
 
@@ -253,13 +259,14 @@ impl VideoUnit {
             macroblocks,
             output,
             warnings,
-            host: _,
+            host,
         } = self;
         section.value(input)?;
         section.value(reader)?;
         section.value(macroblocks)?;
         section.value(output)?;
-        section.value(warnings)
+        section.value(warnings)?;
+        section.value(host)
     }
 }
 

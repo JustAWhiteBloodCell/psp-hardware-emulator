@@ -18,7 +18,10 @@ fn the_decoder_gets_the_bytes_of_each_picture_once() {
     let calls = player.decoder.calls.take();
     // Zeros can be before each start code, and the decoder ignores them.
     let second = [vec![0; 2], usual_picture()].concat();
-    assert_eq!(calls, [key_picture(), second].map(Call::Decode));
+    let [Call::Reset, pictures @ ..] = &calls[..] else {
+        panic!("a new unit must first remove all pictures of the decoder");
+    };
+    assert_eq!(pictures, [key_picture(), second].map(Call::Decode));
 }
 
 /// The program can write the next picture to the same place.
@@ -29,7 +32,7 @@ fn the_unit_does_not_read_the_old_data_again_after_a_picture() {
         player.play(&stream).unwrap();
     }
     let third = [vec![0; 2], key_picture()].concat();
-    assert_eq!(player.decoder.calls.borrow()[2], Call::Decode(third));
+    assert_eq!(player.decoder.calls.borrow()[3], Call::Decode(third));
 }
 
 #[test]

@@ -2,6 +2,7 @@
 
 mod bit_reader;
 mod decoder;
+mod history;
 mod input;
 mod output;
 mod picture;

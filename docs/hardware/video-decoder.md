@@ -253,7 +253,18 @@ The program then starts each macroblock with a write to 33F, and the unit counts
 - The unit ignores the numbers that `P` calculates from them.
 - There is one warning for each picture. A different program that uses the values does not operate correctly.
 
+### Saved state of a video
+
+A decoder of the host has its own state, and a [saved state](../design.md#saved-states) cannot contain it. Thus the unit keeps the bytes of all pictures since the last key picture (type 5), and the state contains them. A key picture refers to no earlier picture.
+
+- After a load, the decoder forgets all pictures. At the next picture, it decodes the kept ones again, and then the new one. In a trial with a video of a game, this needed 32 ms at most, for 17 pictures and 137 KiB.
+- The unit also keeps the parameters (types 7 and 8) that came before the key picture, because a stream can have them only once.
+- The limit is 4 MiB. After that, the video continues with a warning. A state of this time stops the machine at the next picture that is not a key picture.
+- A reset of the unit does not change these bytes. After a sleep of the console, the unit is new, and it has no pictures.
+
 ## Open questions
+
+- **Can a program decode two videos at the same time?** The unit gives all pictures to one decoder, so the two videos would use the wrong older pictures. Look for a program that changes between two streams, and compare the addresses in 403 to 416 for each picture.
 
 - **What is behind the last byte of a slice?** The size of the data is a multiple of 128 bytes, so there can be old bytes with no start code. The decoder gets them as a part of the slice. Compare the size of the stream with the size in 201.
 - **What does a write of 0 to 360 do?** Read a header on a console with it and without it, and compare the results and number 363.
