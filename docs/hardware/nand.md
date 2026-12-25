@@ -215,6 +215,14 @@ Thus the blocks of the IPL can be in any sequence, and a bad block is not a prob
 
 No source gives the time of a read, a write or an erase. As a `guess`, a transfer that ends immediately is sufficient to start the firmware. A trace of the DMA control register on a console gives the real time.
 
+The time can change the result of a start. Firmware 1.52 shows this, `inferred` from its modules and a run in the emulator:
+
+1. `lfatfs.prx` mounts `flash0` as read-only. A thread with a low priority does this work.
+2. The updater of 1.52 also installs `change_flash_attr.prx`, which runs only in the first start. It removes this mount, and mounts `flash0` again for writes.
+3. In the emulator, step 2 comes approximately 5,200,000 CPU cycles (24 ms) before the end of step 1. The mount then does not exist, so it is not removed. All writes give the error `0x8001001E`, and the module tries again with no end.
+
+The low-priority thread gets its time when other threads wait for a device. We do not know which device must be slower. It is possibly not the NAND.
+
 ## Differences between models
 
 - The PSP-2000 and the PSP-3000 have 64 MiB. `documented` [1]

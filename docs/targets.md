@@ -17,7 +17,7 @@ The modules of 1.00 and 1.50 have no symbol tables and no debug sections. The up
 
 ## Boot ROM
 
-Firmware from 2.60 needs the exact bytes of the real boot ROM. Thus a dump is necessary for 6.61, and probably also for 2.71, 3.52 and 5.50. See [hardware/boot.md](hardware/boot.md#why-the-boot-rom-is-important).
+Firmware from 2.60 needs the exact bytes of the real boot ROM. Thus a dump is necessary for 2.71 and 6.61, and probably also for 3.52 and 5.50. See [hardware/boot.md](hardware/boot.md#why-the-boot-rom-is-important).
 
 ## Custom firmware
 
@@ -65,7 +65,7 @@ Games also need the first four steps.
 
 - **How does syscon tell the boot ROM about a service battery?** Read the serial number of the battery and GPIO pin 4 on a console, with the two types of battery.
 - Does the boot ROM of our console agree with [2]? Start a classic cIPL on a PSP-1001.
-- Which IPLs use the boot ROM as key material? The IPL of 6.61 does. See [start of custom firmware](hardware/cfw-start.md#first-part-of-the-661-ipl). Decrypt the first stage of each other IPL to answer this.
+- Which IPLs use the boot ROM as key material? The IPLs of [2.71](hardware/boot.md#why-the-boot-rom-is-important) and [6.61](hardware/cfw-start.md#first-part-of-the-661-ipl) do. Decrypt the first stage of each other IPL to answer this.
 
 ## Sources
 

@@ -10,7 +10,7 @@ The facts with the label `documented` come from PPSSPP, [PSARUnpack.cpp](https:/
 |---|---|---|---|
 | 1 | 1.00 | Full paths | Yes |
 | 2 | 1.50 | Full paths | Yes |
-| 3 | 2.71, 3.52, 5.50 and 6.61 | See [Version 3](#version-3) | No |
+| 3 | 2.71, 3.52, 5.50 and 6.61 | See [Version 3](#version-3). Full paths in 2.71 | No |
 
 ## Layout
 
@@ -70,10 +70,11 @@ The content is a zlib stream in all files of 1.00 and 1.50. `inferred`
 
 ## Version 3
 
-We did not examine this version. All facts here are `documented`.
+Our tool does not support this version. A temporary script read the archives of 2.71 and 6.61. The facts with no other label are `documented`.
 
 - The blocks have the same encryption as version 2.
-- Most names are numbers. Special files in the archive contain lists of the real names, one list for each model.
+- The archive of 2.71 has 291 files with full paths. The IPL is one of them, with the name `ipl:/psp_ipl.bin`. `inferred` from the 2.71 archive
+- In later versions, most names are numbers. Special files in the archive contain lists of the real names, one list for each model.
 - These lists have DES encryption, and the key depends on the firmware version.
 - Other types of compression can occur.
 
