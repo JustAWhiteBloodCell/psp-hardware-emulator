@@ -1,11 +1,13 @@
-//! The run of a configuration. See docs/hardware/vme.md#run
+//! The run of a configuration with loops. See docs/hardware/vme.md#run
 
 use super::{
     addresses::Generator,
-    arithmetic::Accumulator,
-    fields::DEVICE,
+    arithmetic::{Accumulator, join},
+    element::{Element, Operation},
+    fields::{DEVICE, ELEMENTS},
     memory::{BUFFER, GROUP, VmeMemory},
-    program::{ELEMENTS, Element, Program},
+    program::Loops,
+    sums::Terms,
 };
 use crate::fault::Fault;
 
@@ -13,29 +15,43 @@ use crate::fault::Fault;
 type Turn = [u32; 3];
 
 /// Runs all elements at the same time, one turn after the other.
-pub(super) fn run(program: &Program, memory: &mut VmeMemory) -> Result<(), Fault> {
+pub(super) fn run(loops: &Loops, memory: &mut VmeMemory) -> Result<(), Fault> {
+    let outputs = Output::all(loops);
     let mut lanes = Vec::with_capacity(ELEMENTS);
     for index in 0..ELEMENTS {
-        lanes.extend(Lane::new(program, index)?);
-    }
-    let first = lanes.first().ok_or(unsupported("a run with outputs", 0))?;
-    let shape = first.output.generator.shape();
-    if !lanes.iter().all(|lane| lane.has_shape(shape)) {
-        let what = "different loops and an inner count of";
-        return Err(unsupported(what, shape[0]));
+        if outputs.iter().any(|output| output.terms[index] != 0) {
+            lanes.push((index, Lane::new(loops, index)?));
+        }
     }
     let mut written = Written::default();
-    for turn in turns(shape) {
-        let mut results = [(0, 0); ELEMENTS];
-        for (lane, result) in lanes.iter_mut().zip(&mut results) {
-            *result = lane.turn(turn, memory, &written)?;
+    for turn in turns(shape(&lanes, &outputs)?) {
+        let mut results = [0; ELEMENTS];
+        for (index, lane) in &mut lanes {
+            results[*index] = lane.turn(turn, memory, &written)?;
         }
-        for &(address, value) in &results[..lanes.len()] {
-            memory.set_word(address, value).ok_or(absent(address))?;
+        for output in &outputs {
+            let address = output.port.address(turn)?;
+            memory.set_number(address, join(output.terms, results))?;
             written.add(address);
         }
     }
     Ok(())
+}
+
+/// The counts of the loops, which must be the same for all inputs and outputs.
+fn shape(lanes: &[(usize, Lane)], outputs: &[Output]) -> Result<[u32; 3], Fault> {
+    let first = outputs
+        .first()
+        .ok_or(unsupported("a run with outputs", 0))?;
+    let shape = first.port.generator.shape();
+    let inputs = lanes.iter().flat_map(|(_, lane)| lane.ports());
+    let mut ports = inputs.chain(outputs.iter().map(|output| &output.port));
+    if ports.all(|port| port.generator.shape() == shape) {
+        Ok(shape)
+    } else {
+        let what = "different loops and an inner count of";
+        Err(unsupported(what, shape[0]))
+    }
 }
 
 fn turns([inner, middle, outer]: [u32; 3]) -> impl Iterator<Item = Turn> {
@@ -43,27 +59,42 @@ fn turns([inner, middle, outer]: [u32; 3]) -> impl Iterator<Item = Turn> {
     turns.flat_map(move |(middle, outer)| (0..inner).map(move |inner| [inner, middle, outer]))
 }
 
-/// One element with its inputs and its output.
+struct Output {
+    port: Port,
+    terms: Terms,
+}
+
+impl Output {
+    fn all(loops: &Loops) -> Vec<Self> {
+        let outputs = loops.outputs.iter().enumerate();
+        let outputs = outputs.filter_map(|(buffer, generator)| {
+            Some(Self {
+                port: Port::new(0, buffer, (*generator)?),
+                terms: loops.sums.terms(buffer),
+            })
+        });
+        outputs.collect()
+    }
+}
+
+/// One element with its inputs.
 struct Lane {
     element: Element,
     front: Option<Port>,
     back: Port,
-    output: Port,
     accumulator: Accumulator,
 }
 
 impl Lane {
-    /// Returns nothing for an element without an output.
-    fn new(program: &Program, index: usize) -> Result<Option<Self>, Fault> {
-        let element = program.elements[index];
-        let Some(generator) = program.outputs[index] else {
-            return Ok(None);
-        };
-        let output = Port::new(0, index, generator);
+    fn new(loops: &Loops, index: usize) -> Result<Self, Fault> {
+        let element = loops.elements[index];
         let absent = |kind| unsupported(kind, index as u32);
-        let back = program.backs[element.back].ok_or(absent("no back input for the element"))?;
+        if element.operation == Operation::Nothing {
+            return Err(absent("an output of an element without an operation"));
+        }
+        let back = loops.backs[element.back].ok_or(absent("no back input for the element"))?;
         let front = if element.operation.has_front() {
-            let front = program.fronts[element.front];
+            let front = loops.fronts[element.front];
             Some(front.ok_or(absent("no front input for the element"))?)
         } else {
             None
@@ -71,41 +102,30 @@ impl Lane {
         if element.operation.accumulates() && !back.restarts {
             return Err(absent("an accumulator without a start in the element"));
         }
-        Ok(Some(Self {
+        Ok(Self {
             element,
             front: front.map(|generator| Port::new(GROUP, element.front, generator)),
             back: Port::new(0, element.back, back),
-            output,
             accumulator: Accumulator::default(),
-        }))
+        })
     }
 
-    fn has_shape(&self, shape: [u32; 3]) -> bool {
-        let ports = [Some(&self.back), Some(&self.output), self.front.as_ref()];
-        let mut ports = ports.into_iter().flatten();
-        ports.all(|port| port.generator.shape() == shape)
+    fn ports(&self) -> impl Iterator<Item = &Port> {
+        self.front.iter().chain([&self.back])
     }
 
-    /// The address and the value of the result.
-    fn turn(
-        &mut self,
-        turn: Turn,
-        memory: &VmeMemory,
-        written: &Written,
-    ) -> Result<(u32, u32), Fault> {
+    fn turn(&mut self, turn: Turn, memory: &VmeMemory, written: &Written) -> Result<i32, Fault> {
         let read = |port: &Port| {
             let address = port.address(turn)?;
             written.check(address)?;
-            let word = memory.word(address).ok_or(absent(address))??;
-            Ok(word.cast_signed())
+            memory.number(address)
         };
         let front = self.front.as_ref().map_or(Ok(0), read)?;
         let back = read(&self.back)?;
         if turn[0] == 0 {
             self.accumulator.clear();
         }
-        let value = self.accumulator.turn(&self.element, front, back);
-        Ok((self.output.address(turn)?, value.cast_unsigned()))
+        Ok(self.accumulator.turn(&self.element, front, back))
     }
 }
 
@@ -156,10 +176,6 @@ impl Written {
             Some(false) | None => Ok(()),
         }
     }
-}
-
-fn absent(address: u32) -> Fault {
-    unsupported("a word at the address", address)
 }
 
 fn unsupported(what: &'static str, value: u32) -> Fault {

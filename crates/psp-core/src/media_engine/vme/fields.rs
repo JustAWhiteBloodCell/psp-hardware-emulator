@@ -1,8 +1,12 @@
-//! The fields of one word of the configuration. See docs/hardware/vme.md#fields
+//! The words of a configuration and their fields. See docs/hardware/vme.md#fields
 
+use super::element::Element;
 use crate::fault::Fault;
 
 pub(super) const DEVICE: &str = "VME configuration";
+/// The VME has four elements. Element N has buffer N for its output.
+pub(super) const ELEMENTS: usize = 4;
+const GENERATORS: u32 = 0x84;
 
 /// A word that knows its place, so that a fault can tell it.
 #[derive(Clone, Copy)]
@@ -40,5 +44,29 @@ impl Word {
             offset: self.offset,
             value: self.value,
         }
+    }
+}
+
+/// All words of a configuration.
+pub(super) struct Words<'a>(pub(super) &'a [u32]);
+
+impl Words<'_> {
+    pub(super) fn get(&self, offset: u32) -> Word {
+        Word {
+            offset,
+            // The configuration has all offsets of this module.
+            value: self.0.get(offset as usize / 4).copied().unwrap_or(0),
+        }
+    }
+
+    /// The words of the generator for the front input, the back input or the output.
+    pub(super) fn generator(&self, buffer: u32, kind: u32) -> [Word; 6] {
+        let first = GENERATORS + 24 * (3 * buffer + kind);
+        std::array::from_fn(|index| self.get(first + 4 * index as u32))
+    }
+
+    pub(super) fn elements(&self) -> Result<[Element; ELEMENTS], Fault> {
+        let [a, b, c, d] = [0, 4, 8, 12].map(|offset| Element::new(self.get(offset)));
+        Ok([a?, b?, c?, d?])
     }
 }

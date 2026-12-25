@@ -47,6 +47,22 @@ impl VmeMemory {
         self.words.fill(None);
     }
 
+    pub(super) fn forget_word(&mut self, address: u32) {
+        if let Some(index) = index(address) {
+            self.words[index] = None;
+        }
+    }
+
+    pub(super) fn number(&self, address: u32) -> Result<i32, Fault> {
+        let word = self.word(address).ok_or(absent(4 * address))??;
+        Ok(word.cast_signed())
+    }
+
+    pub(super) fn set_number(&mut self, address: u32, value: i32) -> Result<(), Fault> {
+        let written = self.set_word(address, value.cast_unsigned());
+        written.ok_or(absent(4 * address))
+    }
+
     /// Returns nothing if no buffer has this address.
     pub(super) fn set_word(&mut self, address: u32, value: u32) -> Option<()> {
         self.words[index(address)?] = Some(extend(value));

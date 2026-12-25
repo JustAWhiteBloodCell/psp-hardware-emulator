@@ -8,11 +8,14 @@ mod control;
 mod copy;
 mod decode;
 mod dma;
+mod element;
 mod fields;
 mod memory;
 mod program;
 mod run;
+mod sums;
 mod transfer;
+mod transform;
 
 use crate::{address::PhysAddr, bus::Bus};
 use codes::VmeCodes;

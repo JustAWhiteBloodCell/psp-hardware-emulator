@@ -2,6 +2,7 @@
 
 mod configuration;
 mod lines;
+mod rotation;
 mod run;
 
 use psp_core::{

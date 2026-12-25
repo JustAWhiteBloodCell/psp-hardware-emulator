@@ -7,6 +7,8 @@ pub(super) const WORDS: usize = 6;
 /// The words of a generator that has no work.
 const NO_WORK: [u32; WORDS] = [0, 0, 0x8000, 0xC000, 0x0002_0000, 0x0003_0000];
 const LEVELS: usize = 3;
+const REVERSED: u32 = 0x2003_0006;
+const REVERSED_BITS: u32 = 6;
 
 /// One loop. Level 0 is the innermost one.
 #[derive(Clone, Copy)]
@@ -16,12 +18,22 @@ struct Level {
     step: u32,
 }
 
+/// The order of the addresses in the inner loop.
+#[derive(Clone, Copy)]
+enum Order {
+    Forward,
+    Backward,
+    /// The index has its bits in the reversed order.
+    ReversedBits,
+}
+
 #[derive(Clone, Copy)]
 pub(super) struct Generator {
     start: u32,
     levels: [Level; LEVELS],
     /// The accumulator starts again after each innermost loop.
     pub(super) restarts: bool,
+    order: Order,
 }
 
 impl Generator {
@@ -34,8 +46,8 @@ impl Generator {
         // Bit 31 is the permission, and bits 24 to 26 permit the steps.
         mode.require(0xF8F0_F800, 0x8000_0000)?;
         mode.check(mode.bits(16, 4) == data, "the data of a generator")?;
-        format.require(0xFBFF_F800, 0x0002_0000)?;
-        place.require(0xFFC7_FFFF, 0x0003_0000)?;
+        format.require(0xEBFF_F800, 0x0002_0000)?;
+        let order = Order::new(format, place)?;
         let offset = format.bits(0, 11);
         let levels_with_offset = place.bits(19, 3).count_ones();
         let is_known = levels_with_offset == 1 || levels_with_offset == 0 && offset == 0;
@@ -48,12 +60,19 @@ impl Generator {
                 Level::new(outer, 0xC000, mode.bit(24))?,
             ],
             restarts: format.bit(26),
+            order,
         }))
     }
 
     /// The address in the buffer for the index of each loop.
     pub(super) fn address(&self, turn: [u32; LEVELS]) -> u32 {
-        let steps = self.levels.iter().zip(turn);
+        let [inner, middle, outer] = turn;
+        let inner = match self.order {
+            Order::Forward => inner,
+            Order::Backward => self.levels[0].count - 1 - inner,
+            Order::ReversedBits => inner.reverse_bits() >> (u32::BITS - REVERSED_BITS),
+        };
+        let steps = self.levels.iter().zip([inner, middle, outer]);
         let moved: u32 = steps.map(|(level, index)| level.step * index).sum();
         self.start + moved
     }
@@ -61,6 +80,23 @@ impl Generator {
     /// The generators of a run must have the same loops.
     pub(super) fn shape(&self) -> [u32; LEVELS] {
         self.levels.map(|level| level.count)
+    }
+}
+
+impl Order {
+    fn new(format: Word, place: Word) -> Result<Self, Fault> {
+        if place.bits(0, 19) != 0x3_0000 || place.bits(22, 10) != 0 {
+            place.check(
+                place.value == REVERSED && !format.bit(28),
+                "the order of the addresses",
+            )?;
+            return Ok(Self::ReversedBits);
+        }
+        Ok(if format.bit(28) {
+            Self::Backward
+        } else {
+            Self::Forward
+        })
     }
 }
 

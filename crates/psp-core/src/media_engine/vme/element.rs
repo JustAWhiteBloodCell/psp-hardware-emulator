@@ -1,0 +1,73 @@
+//! What one element does with its inputs. See docs/hardware/vme.md#fields
+
+use super::fields::Word;
+use crate::fault::Fault;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Operation {
+    Nothing,
+    /// The back input with no change.
+    Pass,
+    /// The largest magnitude of the back input.
+    LargestMagnitude,
+    Product,
+    NegatedProduct,
+    SumOfProducts,
+}
+
+impl Operation {
+    pub(super) fn has_front(self) -> bool {
+        match self {
+            Self::Nothing | Self::Pass | Self::LargestMagnitude => false,
+            Self::Product | Self::NegatedProduct | Self::SumOfProducts => true,
+        }
+    }
+
+    pub(super) fn accumulates(self) -> bool {
+        match self {
+            Self::Nothing | Self::Pass | Self::Product | Self::NegatedProduct => false,
+            Self::LargestMagnitude | Self::SumOfProducts => true,
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct Element {
+    pub(super) operation: Operation,
+    /// The buffer of each input.
+    pub(super) front: usize,
+    pub(super) back: usize,
+    pub(super) saturates: bool,
+    pub(super) rounds: bool,
+    pub(super) shift: u32,
+}
+
+impl Element {
+    pub(super) fn has_arithmetic_of(&self, other: &Self) -> bool {
+        let arithmetic = |element: &Self| (element.saturates, element.rounds, element.shift);
+        arithmetic(self) == arithmetic(other)
+    }
+
+    pub(super) fn new(word: Word) -> Result<Self, Fault> {
+        word.require(0xCE40_0000, 0x0200_0000)?;
+        let limit = word.bits(7, 5);
+        word.check(matches!(limit, 0 | 24), "the limit of a result")?;
+        let operation = match word.bits(12, 10) {
+            0x000 => Operation::Nothing,
+            0x008 => Operation::Pass,
+            0x10C => Operation::LargestMagnitude,
+            0x200 => Operation::Product,
+            0x208 => Operation::NegatedProduct,
+            0x240 => Operation::SumOfProducts,
+            _ => return Err(word.fault("the operation")),
+        };
+        Ok(Self {
+            operation,
+            front: word.bits(28, 2) as usize,
+            back: word.bits(23, 2) as usize,
+            saturates: limit != 0,
+            rounds: word.bit(6),
+            shift: word.bits(0, 6),
+        })
+    }
+}

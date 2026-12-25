@@ -4,7 +4,6 @@ use super::{
     copy::{Copy, absent},
     dma::require,
     memory::{BUFFER, GROUP, VmeMemory},
-    run::run,
 };
 use crate::{address::PhysAddr, fault::Fault, media_engine::MediaEngine, memory::Memory};
 
@@ -46,7 +45,7 @@ impl MediaEngine {
             }
             Transfer::Run => {
                 let program = self.vme.configuration.borrow().program()?;
-                run(&program, &mut self.vme.memory.borrow_mut())?;
+                program.run(&mut self.vme.memory.borrow_mut())?;
             }
             Transfer::Nothing { .. } => {}
             Transfer::Fill {

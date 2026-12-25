@@ -5,15 +5,15 @@ use psp_core::fault::Fault;
 
 const RUN: u32 = 0x18;
 const CONFIGURATION: u32 = 0x040F_8000;
-const TABLES: u32 = 0x8000;
+pub(super) const TABLES: u32 = 0x8000;
 const DEVICE: &str = "VME configuration";
 /// The first word of each generator of buffer 0.
-const FRONT: u32 = 0x84;
-const BACK: u32 = 0x9C;
-const OUTPUT: u32 = 0xB4;
+pub(super) const FRONT: u32 = 0x84;
+pub(super) const BACK: u32 = 0x9C;
+pub(super) const OUTPUT: u32 = 0xB4;
 
 /// Element 0 with these operation bits. The other elements are the same, with their own buffers.
-fn elements(bits: u32) -> [(u32, u32); 4] {
+pub(super) fn elements(bits: u32) -> [(u32, u32); 4] {
     [0, 1, 2, 3].map(|index| (4 * index, 0x0200_0000 | index << 23 | bits))
 }
 
@@ -27,7 +27,7 @@ const COPY: [(u32, u32); 4] = [
 
 impl Chip {
     /// Writes a configuration in which no generator has work, and then these words.
-    fn configure(&mut self, words: &[(u32, u32)]) {
+    pub(super) fn configure(&mut self, words: &[(u32, u32)]) {
         let nothing = [0, 0, 0x8000, 0xC000, 0x0002_0000, 0x0003_0000];
         for (index, offset) in (0x84..0x1A4).step_by(4).enumerate() {
             self.set(offset, nothing[index % 6]);
@@ -42,27 +42,27 @@ impl Chip {
         }
     }
 
-    fn set(&mut self, offset: u32, value: u32) {
+    pub(super) fn set(&mut self, offset: u32, value: u32) {
         self.store(CONFIGURATION + offset, value).unwrap();
     }
 
-    fn put(&mut self, address: u32, words: &[i32]) {
+    pub(super) fn put(&mut self, address: u32, words: &[i32]) {
         for (at, word) in (address..).zip(words) {
             self.store(0x0400_0000 + 4 * at, word.cast_unsigned())
                 .unwrap();
         }
     }
 
-    fn words<const N: usize>(&mut self, address: u32) -> [i32; N] {
+    pub(super) fn words<const N: usize>(&mut self, address: u32) -> [i32; N] {
         std::array::from_fn(|index| self.word(address + index as u32).cast_signed())
     }
 
-    fn run_configuration(&mut self) -> Result<(), Fault> {
+    pub(super) fn run_configuration(&mut self) -> Result<(), Fault> {
         self.run(&[(COMMAND, RUN)])
     }
 }
 
-fn field(what: &'static str, offset: u32, value: u32) -> Result<(), Fault> {
+pub(super) fn field(what: &'static str, offset: u32, value: u32) -> Result<(), Fault> {
     Err(Fault::Field {
         device: DEVICE,
         what,
@@ -71,7 +71,7 @@ fn field(what: &'static str, offset: u32, value: u32) -> Result<(), Fault> {
     })
 }
 
-fn unsupported(what: &'static str, value: u32) -> Result<(), Fault> {
+pub(super) fn unsupported(what: &'static str, value: u32) -> Result<(), Fault> {
     Err(Fault::Unsupported {
         device: DEVICE,
         what,
@@ -204,7 +204,7 @@ fn an_unknown_field_is_a_fault() {
         (0x08, 0x0000_8000, "a bit"),
         (0x0C, 0x0380_8800, "the limit of a result"),
         (0x20, 1, "a bit"),
-        (0x60, 0x0060_0100, "a bit"),
+        (0x60, 0x0060_0100, "the sums of the elements"),
         (0x74, 0x4, "a bit"),
         (0x7C, 1, "a bit"),
         (0x80, 0x0688_0689, "a bit"),
@@ -215,8 +215,8 @@ fn an_unknown_field_is_a_fault() {
         (BACK + 4, 0x0000_0003, "the step of a loop"),
         (BACK + 8, 0x0001_0003, "a bit"),
         (BACK + 12, 0x0001_8003, "a bit"),
-        (BACK + 16, 0x1002_0000, "a bit"),
-        (BACK + 20, 0x8003_0000, "a bit"),
+        (BACK + 16, 0x0802_0000, "a bit"),
+        (BACK + 20, 0x8003_0000, "the order of the addresses"),
         (BACK + 20, 0x0033_0000, "the level of an offset"),
         (OUTPUT, 0x8407_0040, "the data of a generator"),
         (OUTPUT + 16, 0x0002_0001, "the level of an offset"),

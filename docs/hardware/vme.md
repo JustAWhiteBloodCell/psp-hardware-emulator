@@ -70,7 +70,8 @@ The offsets start at `0x040F8000`. We read the 40 configurations of the program 
 | Offset | Function | Label |
 |---|---|---|
 | `0x00` to `0x0C` | One word for each element | `inferred` |
-| `0x10` to `0x6C` | Unknown. The operations that we do now have 0 here | |
+| `0x10` to `0x5C`, `0x6C` | Unknown. The configurations that we do now have 0 here | |
+| `0x60` to `0x68` | [Sums of the elements](#sums-of-the-elements) | `inferred` |
 | `0x70`, `0x74`, `0x78` | The generator for each front input, back input and output. There are 4 bits for each buffer: 0 selects the generator of buffer 0, and `3210` selects the one of the same buffer | `inferred` |
 | `0x7C`, `0x80` | Unknown. All 40 configurations have 0 and `0x06880688` | |
 | `0x84` to `0x1A0` | 12 address generators, with 6 words each. Each buffer has one for its front input, one for its back input and one for its output | `inferred` |
@@ -93,10 +94,10 @@ This is the word of an element:
 
 | Word | Contents |
 |---|---|
-| 0 | Bit 31: the generator operates. Bits 24, 25 and 26: the outer, middle and inner loop change the address. Bits 16 to 19: the data, which is 0 for the front, 1 for the back and 6 for the output. Bits 0 to 10: the first address |
+| 0 | Bit 31: the generator operates. Bits 24, 25 and 26: the outer, middle and inner loop change the address. Bits 16 to 19: the data. They are 0 for the front and 1 for the back. For an output they are 6 for an element or a sum of two elements, and 7 for the sum of all. Bits 0 to 10: the first address |
 | 1, 2, 3 | The inner, middle and outer loop. The high half is the step, and bits 0 to 13 are the last offset. Bits 14 and 15 are 0, 2 and 3 |
-| 4 | Bits 0 to 10: an offset for the address. Bit 26: the accumulator starts again after the inner loop |
-| 5 | Bits 19 to 21: one bit that the program sets together with an offset. Its function is unknown |
+| 4 | Bits 0 to 10: an offset for the address. Bit 26: the accumulator starts again after the inner loop. Bit 28: the inner loop goes backward |
+| 5 | Bits 19 to 21: one bit that the program sets together with an offset. Its function is unknown. The value `0x20030006` reverses the 6 bits of the index of the inner loop |
 
 The label of this table is `inferred` from the configurations and from the tables that they read. Bit 26 of word 4 is a `guess`: only the configurations with an accumulator have it.
 
@@ -104,10 +105,34 @@ The label of this table is `inferred` from the configurations and from the table
 
 | Code | Function | Label |
 |---|---|---|
+| `0x000` | None. The element has no output | `inferred` |
 | `0x008` | The back input | `documented` [2] |
 | `0x10C` | The largest magnitude of the back input in the inner loop | `guess`. [2] tells only that this group finds extreme values |
 | `0x200` | Front input multiplied by the back input | `documented` [2] |
+| `0x208` | The same product with the other sign | `documented` [2] |
 | `0x240` | Sum of these products in the inner loop | `documented` [2] |
+
+### Sums of the elements
+
+An output can have the sum of the results A to D of the elements 0 to 3. We know only these full values of the three words. We do not know their fields.
+
+| `0x60` | `0x64` | `0x68` | Buffers 0 and 1 | Buffers 2 and 3 |
+|---|---|---|---|---|
+| 0 | 0 | 0 | The own element | The own element |
+| `0x00600844` | `0x00600100` | 0 | A - B | C + D |
+| `0x00600811` | `0x00600100` | 0 | A + B | C - D |
+| `0x00600188` | `0x00600100` | `0x00600100` | A + B + C + D | A + B + C + D |
+| `0x20600155` | `0x20600100` | `0x30600450` | [Transform](#transform) | [Transform](#transform) |
+
+The label is `inferred`. We calculated the configurations 21, 23, 25, 26 and 27 with the tables of the program and with each possible combination of signs. Only this combination gives the inverse MDCT of [4], and its largest error is 3 × 10^-6. The next one has an error of 4.8.
+
+### Transform
+
+Configuration 25 makes a Fourier transform with 64 complex values and 6 stages. The label is `inferred` from the same calculation.
+
+- The input has the order of the reversed bits. The real parts are in the buffers 0 and 1, and the imaginary parts are in the buffers 2 and 3. The buffers 0 and 2 have the even addresses, and the buffers 1 and 3 have the odd ones.
+- The elements multiply the second value of each pair by its factor: A - B is the real part, and C + D is the imaginary part. The outputs are the sum and the difference of the pair.
+- The result is in the same words, in the usual order. The program reads no other words. We do not know if the VME changes them, so they become unknown.
 
 ## Run
 
@@ -120,6 +145,7 @@ All of these rules are a `guess`. They are in one file, `arithmetic.rs`, so that
 
 - Rounding adds half of the last bit before the shift. The shift goes to the smaller value.
 - A result with a limit stays between -2^23 and 2^23 - 1. A result without a limit loses its high bits.
+- Each element shifts and limits its result before a sum of elements. The sum has a limit of 24 bits.
 - The accumulator has 64 bits. The shift and the limit change only the output, and not the accumulator.
 
 ## Sequence of a sound frame
@@ -136,7 +162,7 @@ Command 20 (hexadecimal) decodes one frame. Slot 0 is the configuration at `0x00
 | D | 19, 20 | Only in the second frame, with 32 runs for each channel | Not clear, as C |
 | E | 31 to 36 | The last group for each channel | The filter that joins the subbands |
 
-We compared the sequence with a public description of ATRAC3plus. It has 16 subbands, 2,048 samples in a frame, and an MDCT of 128 points. `documented` [4] Group B is the best match, because it reads and writes 128 words for each subband. We did not follow the data in a configuration.
+We compared the sequence with a public description of ATRAC3plus. It has 16 subbands, 2,048 samples in a frame, and an MDCT of 128 points. `documented` [4] Group B is its inverse MDCT: configurations 21 to 24 do the first rotation, 25 does the transform, and 26 and 27 do the second rotation. See [Sums of the elements](#sums-of-the-elements).
 
 ## Differences between models
 
@@ -157,6 +183,9 @@ For each test, use a PSP-1001 and invented data. Load an invented configuration 
 - **When does the accumulator start again?** Run a sum of products with two inner loops, with and without bit 26 of word 4 of the back generator.
 - **What is the function of bits 19 to 21 of word 5 of a generator?** Use an offset with each of the bits, and with none of them.
 - **What does operation `0x10C` give?** Use inputs of the two signs, and also -2^23.
+- **What are the fields of the words `0x60` to `0x68`?** Use one turn with the results 1, 10, 100 and 1000, and change one bit at a time.
+- **Which words does the transform change?** Fill all buffers with a pattern before it.
+- **Does a sum of elements round one time or four times?** Use four products with a half of the last bit each.
 - **How does the VME round?** Multiply values whose exact product is half of the last bit, with positive and negative signs.
 - **When does a result saturate?** Use inputs immediately below and above each limit.
 - **How many bits does the accumulator have?** Add the largest product again and again, until the result is incorrect.

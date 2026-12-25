@@ -1,6 +1,6 @@
 //! The words that tell the VME what a run does. See docs/hardware/vme.md#configurations
 
-use super::program::Program;
+use super::{fields::Words, program::Program};
 use crate::{
     address::PhysAddr,
     device::Device,
@@ -43,7 +43,7 @@ impl MediaEngine {
 
 impl Configuration {
     pub(super) fn program(&self) -> Result<Program, Fault> {
-        Program::new(&self.words)
+        Program::new(&Words(&self.words))
     }
 }
 
