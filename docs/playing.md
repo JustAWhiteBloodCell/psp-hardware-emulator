@@ -79,7 +79,7 @@ target/fast/psp --console firmware/consoles/my-psp
 Use this command each time, also on the next day:
 
 ```bash
-target/fast/psp --console firmware/consoles/my-psp --disc firmware/games/my-game.iso --video-never-ready
+target/fast/psp --console firmware/consoles/my-psp --disc firmware/games/my-game.iso
 ```
 
 The game starts without a button. The window has sound. Click `End` when you want to stop.
@@ -134,14 +134,15 @@ See [Menu bar](menu-bar.md#save-and-load).
 
 ## What does not operate now
 
-- **Videos.** There is no video decoder. The option `--video-never-ready` lets the firmware continue without the pictures at the start. A game with a video before its first level does not continue now.
+- **Videos.** A video plays, also before the first level of a game. We tried the videos of one game only. A video that the emulator does not support stops it with a message.
+- **The first level.** It starts, but it is slow and needs much memory. With a software renderer, a computer drew approximately one frame in a second.
 - **Network.** There is no WLAN and no USB. Do not start a game with more than one player.
 - **Speed.** The emulator can be slower than a console, and the sound then has gaps. With a software renderer and a busy computer, the first 2450 frames of a game took 116 seconds, and a console needs 41. We did not test a real GPU.
 - **Sleep.** Do not press the power switch in a game. Use `Save` and `End`.
 - **Newer firmware.** This page is for 2.50. A game that needs a newer version does not start. See [Firmware versions](targets.md).
 - **Programs that Sony did not sign.** Firmware 2.50 refuses them.
 
-We tried only one game, up to its main menu.
+We tried only one game, up to the start of its first level.
 
 ## Errors
 
@@ -159,7 +160,7 @@ We tried only one game, up to its main menu.
 | "the key file does not contain ..." | `firmware/keys.txt` is not complete. See [Keys](../firmware/README.md#keys) |
 | "no load: ... No such file or directory" | There is no state. Click `Save` first |
 | "no load: the stick has different data ..." | The game saved after the `Save` of the menu bar. Load the data in the game |
-| "unknown video unit register at offset 0x112" | The option `--video-never-ready` is absent |
+| "video unit does not support ..." | The emulator cannot show this video. Add the option `--video-never-ready` to continue without videos |
 | "the data of the Memory Stick is not saved", or of the NAND or the clock | The program cannot write the file, for example because the disk is full. The terminal shows the reason. Correct it, and the program then writes the file |
 | "the CPU stopped at ..." | The emulator does not have this function of the hardware. Send us the complete text of the terminal, but no state and no files of Sony |
 

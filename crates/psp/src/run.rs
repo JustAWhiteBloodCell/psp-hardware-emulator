@@ -15,6 +15,7 @@ use crate::{
     session::{STEPS_PER_FRAME, Session, frame, show_texts},
     slot::{Removals, Slots},
     states::{self, States},
+    video_library::HostDecoder,
 };
 use psp_core::{
     graphics_engine::{GraphicsEngine, Stalls},
@@ -225,6 +226,7 @@ impl<'a> Request<'a> {
         if self.has_busy_video_unit {
             machine.keep_video_unit_busy();
         }
+        machine.connect_video_decoder(<HostDecoder>::default());
         Ok(machine)
     }
 

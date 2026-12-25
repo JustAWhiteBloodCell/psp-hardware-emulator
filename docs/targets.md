@@ -32,7 +32,7 @@ These versions are not targets, and the firmware suite does not start them. No v
 - An image of 2.00 or later needs the [layer of the console](formats/psp-module.md#layer-of-the-console). The [image tool](formats/nand-image.md#full-image) adds it.
 - 2.00 to 2.50 use KIRK command 8 with the [key of the emulated console](hardware/kirk.md#key-of-the-console), which gives a warning.
 - The ID storage had only an invented region table.
-- 2.50 also starts a real game from an image, with the options `--disc` and `--video-never-ready`. The game shows its loading picture, its question about the Memory Stick, its title and its page for a player name, and it accepts the buttons. Without a stick, it continues. We did not play a level.
+- 2.50 also starts a real game from an image, with the option `--disc`. The game shows its loading picture, its question about the Memory Stick, its title and its page for a player name, and it accepts the buttons. Without a stick, it continues. Its video plays, and its first level starts. We did not play the level.
 - We did not test a disc, a Memory Stick, a saved state or the sleep with 1.51, 1.52, 2.00 and 2.01. For 2.50, see [the next section](#tests-with-250). We looked at the pictures, but we have no hashes for them.
 
 ### Updater 6.61 on 1.50
@@ -60,7 +60,7 @@ With an [invented certificate](formats/nand-image.md#invented-certificate) and t
 | `Save` and `Load` in a game | With 11 pairs in two runs, all pictures and the changes to the stick are equal to those of the runs without them. Four saves were during a command of the disc drive, and one during a write to the stick |
 
 - The first five tests used `2c7b3a3` with the change for the write without a count. The tests of pictures and of the sound of a game used `3b25485`, and the test of music used `6a09a55`. The other tests used `54b4b67`.
-- The runs with the game had the option `--video-never-ready`. The usual stick had FAT16 and 128 MB.
+- The runs with the game had the option `--video-never-ready`. A later start without it also showed the logo of the firmware and the game. The usual stick had FAT16 and 128 MB.
 - The pictures and the WAV files came from our own script. The pictures had 480 x 272 pixels.
 - We did not try JPEG, MP3 and videos on the stick, saved data from a real console, a sleep in the game, or a load of a game state in a later run.
 

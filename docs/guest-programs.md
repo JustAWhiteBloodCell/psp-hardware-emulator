@@ -71,7 +71,7 @@ We think that the menu examines the package, and that a later part of the firmwa
 
 ### Firmware 2.50 refuses the programs
 
-We tried `colors` with firmware 2.50 and the option `--video-never-ready`. Without the option, the animation stops the machine. These results are `inferred` from the runs:
+We tried `colors` with firmware 2.50 and the option `--video-never-ready`. The emulator had no video decoder at that time. These results are `inferred` from the runs:
 
 | Form | Result |
 |---|---|
@@ -89,9 +89,9 @@ Thus our programs run only on 1.50. We do not go around the check.
 
 ## Animation before the start
 
-Before each start, 1.50 plays an animation with sound. The Media Engine must decode it. The emulator decodes the sound, but it has no video decoder. Thus use the option `--video-never-ready`. Without it, the emulator stops before our program starts. See [Media Engine](hardware/media-engine.md#commands-at-the-start-of-a-disc).
+Before each start, 1.50 plays an animation with sound. The Media Engine must decode it. The emulator decodes the sound and the 76 pictures. `inferred` from a run with an invented disc. See [Media Engine](hardware/media-engine.md#commands-at-the-start-of-a-disc).
 
-We started the program from the menu of 1.50, with the sound decoder and this option. The results are `inferred` from the run:
+We started the program from the menu of 1.50, with the sound decoder and the option `--video-never-ready`. The results are `inferred` from the run:
 
 - The menu shows "Corrupted Data" first, and our title below it. The entry with our title starts the program.
 - The animation plays to its end, and then the program shows its colors. This is approximately 9 seconds after the press of the button.

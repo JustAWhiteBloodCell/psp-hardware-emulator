@@ -8,6 +8,7 @@ rust-version.workspace = true
 [dependencies]
 gpu = { path = "../gpu" }
 psp-core = { path = "../psp-core" }
+rust_h264 = "=0.6.1"
 sdl3 = { version = "0.24", features = ["use-pkg-config"] }
 
 [[example]]

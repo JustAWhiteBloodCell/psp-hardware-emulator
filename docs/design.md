@@ -25,7 +25,7 @@ This page gives the parts of the emulator and the interfaces between them.
 - **Width of an access.** `read` and `write` of a `Device` are for 32 bits. An access of 8 or 16 bits goes to `read_narrow` or `write_narrow` with its width, because hardware can do different work for each width. The bus does not divide or join accesses. A device without these functions gives a `Fault`.
 - **Faults.** An access that we do not emulate returns a `Fault` with the address. The machine stops and shows it. A device never invents a value.
 - **Warnings.** If a device continues but does not do all the work of the hardware, it adds a warning to its `Warnings`. The bus joins the warnings of all devices, and the program shows them at the end of the run. Use a warning only for an operation that a page in `docs/hardware/` describes with its label. All other unknown operations are a `Fault`.
-- **Video.** The [video unit](hardware/video-decoder.md#what-we-emulate) needs a [decoder of the host](hardware/video-decoder.md#decoder-of-the-host). The program does not have one, so a video stops the machine. With `--video-never-ready`, the video unit is never ready, and the firmware makes its own error for each picture. See [the option](hardware/media-engine.md#option-for-the-video-unit).
+- **Video.** The [video unit](hardware/video-decoder.md#what-we-emulate) needs a [decoder of the host](hardware/video-decoder.md#decoder-of-the-host), and `psp` gives it a [library](#video-library). With `--video-never-ready`, the unit is never ready, and the firmware makes its own error for each picture. See [the option](hardware/media-engine.md#option-for-the-video-unit).
 - **NAND changes.** The owner decided that the emulator never changes the image. With `--nand-changes`, a separate file keeps the changed pages. `psp-core` gives and accepts the pages through `Machine::nand`, and `psp` has the [file](formats/nand-changes.md).
 - **Memory Stick.** The owner decided to use one image file, and a tool that makes it from a folder. The emulator never changes the image. With `--memory-stick-changes`, a separate [file](formats/stick-image.md#changes) keeps the changed sectors.
 - **Clock of the console.** The owner decided that the clock continues from the last run, and that equal runs stay equal. With `--syscon-state`, a [file](formats/syscon-state.md) keeps the clock and the memory of syscon. `Machine::syscon_state` gives them, and first gives all cycles to the devices. Only the option `--add-closed-time` lets the time of the host change a run.
@@ -197,6 +197,26 @@ The [VME](hardware/vme.md) decodes the sound. The video unit gives the pictures 
 
 **Other possibility.** `Bus` can keep a flag that tells which CPU uses it. This needs less code, but each access of the main CPU must examine the flag, and a wrong flag is difficult to find.
 
+## Video library
+
+`psp` decodes the pictures of a video with the library [`rust_h264`](https://crates.io/crates/rust_h264), version 0.6.1. The owner selected it on 2026-12-25. The file `video_library.rs` connects it to the [video unit](hardware/video-decoder.md#decoder-of-the-host).
+
+- **Reason.** H.264 is a large standard, and the video unit of the console makes complete pictures from it. A library that exists has more tests than a new decoder of our own.
+- **One picture at a time.** The library gives a picture when the next one starts. Thus we call its function `flush` after each picture. The older pictures stay in the library.
+- **Panics.** The library has approximately 40 places that can panic. `catch_unwind` keeps the emulator safe. After a panic, we make a new decoder, and the unit gives it the older pictures again.
+- **Other possibilities.** FFmpeg has more users and tests, but it needs a C library on each computer, `unsafe` code and the rules of the LGPL.
+
+**Trials.** We decoded a video with 643 pictures of 480 x 272 pixels. All bytes were equal to those of FFmpeg 7.1. One picture needed 1.2 ms (median) and 8.3 ms at most. In 27,000 trials with damaged data, there was no panic.
+
+**Weak points.**
+
+- The library often gives no error for damaged data. In a trial, one changed bit gave a different picture without an error in 68 % of the cases. The library has no other sign for this. The video unit of a console can behave differently. `guess`
+- If a stream ends too early, the rest of the picture can be incorrect without an error.
+- A picture that repeats an absent older one is black, without an error. Thus the unit refuses each picture before the first key picture.
+- If a stream hides a part of its pictures, the library gives a smaller picture. The size is then different, and the machine stops.
+
+**Tests.** They make a small stream from pixels without compression. FFmpeg gives the same two pictures for it.
+
 ## Renderer
 
 The renderer is in `crates/psp/src/renderer`. It implements the trait [`Renderer`](hardware/graphics-engine.md#renderer). It is not complete. The program gives it to the machine at the start. If the host has no GPU that SDL can use, the program shows a warning, and the first draw stops the machine.
@@ -356,4 +376,5 @@ The shader blends with integers and then does the logic operation. The blending 
 - The CPU is a simple interpreter. We measure before we make it faster.
 - All devices run in one thread and in a fixed sequence, so each run gives the same result. The pixels that the GPU draws, and a program that reads them, are the exceptions.
 - `psp-core` has no dependencies. Ask the owner before you add one.
+- A library decodes the videos. The owner selected this on 2026-12-25. See [Video library](#video-library).
 - The main CPU comes first. The second CPU (Media Engine) comes when a firmware needs it.

@@ -203,7 +203,7 @@ When the user starts a disc in the menu of 1.50, the firmware plays an animation
 | 20 | Decodes one ATRAC3plus frame | DMA of the VME, and a unit at `0x04100000` |
 | 2 | Decodes one H.264 picture. The parameters have the address in the local RAM and the number of bytes | Video registers |
 
-- The sound is first. The [VME](vme.md) does the commands 27 and 20 for the complete animation. Command 2 is a fault, or an error with the [option](#option-for-the-video-unit).
+- The sound is first. The [VME](vme.md) does the commands 27 and 20 for the complete animation. Command 2 decodes a [video](video-decoder.md), or gives an error with the [option](#option-for-the-video-unit).
 - The copy gave an error for each command 20 and 2, without any work. The firmware then showed a still logo and continued. It returned to the menu, because the disc had no program. Thus the decoders are not necessary to continue.
 - A different copy gave an error for the commands 2, 20 and 27, and did not send them to the Media Engine. [Our own program](../guest-programs.md) then started from the Memory Stick.
 - If the video unit is never ready, command 2 gives an error with no invented value: 34 pictures of the animation gave -8. The sound has no such simple error. With an error of the unit for variable lengths and a VME that does no work, 3 of 26 frames were "correct", 23 gave `0x80004005`, and then the Media Engine jumped to data.
@@ -229,13 +229,13 @@ The module is `crates/psp-core/src/media_engine/`.
 - The unit for variable lengths is ready immediately. This is a `guess`.
 - The Media Engine does the work of these two units at the end of the instruction that starts them, because a device cannot see the main RAM. The bits 9, 11 and 12 of the control register stay 0, and interrupt 5 stays active. This is a `guess`.
 - The buffers of the VME have the first addresses of the graphics memory. The other addresses of the graphics memory are a fault, because we do not know if the Media Engine can use them.
-- The video unit reads only the headers of a video. Then the machine stops at an unknown number. See [Video decoder](video-decoder.md#what-we-emulate). An [option](#option-for-the-video-unit) changes this.
+- The video unit decodes complete pictures with a decoder of the host. See [Video decoder](video-decoder.md#what-we-emulate). An [option](#option-for-the-video-unit) changes this.
 - All other addresses go to the devices of the main CPU.
 - A fault of the Media Engine stops the machine.
 
 ### Option for the video unit
 
-The decoder is not complete. With `--video-never-ready`, the firmware continues without its videos. The option is off if the user does not give it. No console does this.
+With `--video-never-ready`, the firmware continues without its videos. This is only for a video that the emulator [does not support](video-decoder.md#what-we-emulate). The option is off if the user does not give it. No console does this.
 
 - Bit 0 of number `0x200` stays 0, so the unit is never ready. The program of 1.50 then makes its own error, and command 2 gives -8. The emulator invents no picture and no result.
 - `mfvme` gives 0 for number `0x200`. `mtvme` accepts the numbers `0x111`, `0x112` and `0x200` to `0x203`, with no effect. Command 2 uses only these numbers until its error. `inferred` from a run with the firmware 1.50

@@ -411,6 +411,20 @@ fn boot_continues_with_a_video_unit_that_is_never_ready() {
     }
 }
 
+/// The video unit has a decoder, so it looks for the data of the picture.
+#[test]
+fn the_machine_has_a_video_decoder() {
+    let mut start_slice = DECODE_PICTURE;
+    start_slice[8] = 0x2402_0002; // li v0, 2
+    start_slice[9] = 0xB0E2_0350; // mtvme v0, 0x350
+    let output = boot_with("video-decoder", &start_slice, "30", &[]);
+    let errors = String::from_utf8(output.stderr).unwrap();
+    assert!(
+        errors.contains("a slice with the number of bytes"),
+        "{errors}"
+    );
+}
+
 /// Writes the empty page buffer to page 0, but the first word is 0x59.
 const WRITE_NAND: [u32; 9] = [
     0x3C08_BD10, // lui t0, 0xBD10

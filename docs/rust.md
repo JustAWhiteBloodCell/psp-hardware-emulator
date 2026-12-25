@@ -130,3 +130,17 @@ Only `crates/gpu` can have `unsafe` code. The owner permitted it on 2026-12-24. 
 ## Dependencies
 
 Each new dependency needs the permission of the owner. Give the reason, the license, the size of its own dependencies and the alternative without it. `Cargo.lock` is in git, and the checks use `--locked`.
+
+| Package | Used by | Reason | License |
+|---|---|---|---|
+| `sdl3` | `gpu`, `psp` | Window, GPU, sound and controller | MIT |
+| `rust_h264` =0.6.1 | `psp` | [Pictures of a video](design.md#video-library) | MIT or Apache-2.0. We use MIT, with the text in `licenses/` |
+
+`rust_h264` needs no other package. Its version is exact, because we examined only this one. Before you change it, do the [trials](design.md#video-library) again.
+
+**`unsafe` in `rust_h264`.** Our rule for `unsafe` is only for our own code. The library has 60 lines with this word:
+
+- 29 lines in `simd/x86.rs`, for a computer with an x86-64 CPU
+- 20 lines in `simd/neon.rs`, for a computer with an ARM CPU of 64 bits
+- 8 lines in `picture_sync.rs` and `dpb.rs`, which share a picture between threads. They are always there, but we use no threads of the library
+- 3 lines in `once.rs`, which we do not build, because we use the standard library

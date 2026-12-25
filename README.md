@@ -19,7 +19,7 @@ This repo contains no firmware, no games and no keys. You supply your own files.
 
 What does not operate now:
 
-- **Videos.** The [video decoder](docs/hardware/video-decoder.md) is the next large part. A game can wait with no end for a video before its first level.
+- **Some videos.** A [library](docs/design.md#video-library) decodes the videos. We tried only the videos of one game. The emulator stops at an interlaced video, and at a picture with more than one slice.
 - **Custom firmware.** The new cIPL of ARK-4 starts, but it [stops in the IPL of 6.61](docs/hardware/cfw-start.md).
 - **The network.** The emulator has no Wi-Fi.
 - **The speed.** Some pages of a game are slower than on a console. We did not test a computer with a real GPU.
@@ -104,7 +104,7 @@ Add `--fast-stalls` to copy less pixels from the GPU. This can be faster. The ri
 
 Add `--accept-certificates` to let KIRK accept each certificate of the console and not examine it. No console does this. See [KIRK](docs/hardware/kirk.md#emulation).
 
-Add `--video-never-ready` to let the firmware continue without its videos, because the emulator has no video decoder. No console does this. See [the option for the video unit](docs/hardware/media-engine.md#option-for-the-video-unit).
+Add `--video-never-ready` to let the firmware continue without its videos, for example if the emulator does not support one. No console does this. See [the option for the video unit](docs/hardware/media-engine.md#option-for-the-video-unit).
 
 ### Buttons
 

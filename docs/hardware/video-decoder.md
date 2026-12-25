@@ -218,11 +218,13 @@ The program writes four addresses for each picture, in the [form of the unit](#i
 
 ## Decoder of the host
 
-`P` is the program of the Media Engine. It controls the unit one macroblock at a time. But it uses only a small number of the values that it reads, and the bytes of the stream are in the memory. Thus a decoder for complete pictures can do the work. `psp-core` has no decoder, and it only has the interface `VideoDecoder`.
+`P` is the program of the Media Engine. It controls the unit one macroblock at a time. But it uses only a small number of the values that it reads, and the bytes of the stream are in the memory. Thus a decoder for complete pictures can do the work. `psp-core` has no decoder, and it only has the interface `VideoDecoder`. The program `psp` uses a [library](../design.md#video-library).
 
 - The decoder gets the bytes of one picture with all its headers. It gives the brightness and the two colors of this picture immediately.
 - A decoder that gives its pictures later, or in the order of the display, must solve this itself. If it cannot, it tells the unit, and the machine stops.
 - An error in the stream is not a stop. The unit gives it to `P`.
+- **No key picture.** A picture before the first key picture is an error, because it refers to older pictures that nobody has. A stream that starts with a different picture has errors until its first key picture. We do not know what the hardware does. `guess`
+- **Hidden errors.** The library does not find each error in a damaged stream, and the unit then tells `P` that the picture is good. This is probably different from the hardware. `guess`
 
 ### Emulation with a decoder
 
@@ -257,13 +259,14 @@ The program then starts each macroblock with a write to 33F, and the unit counts
 
 A decoder of the host has its own state, and a [saved state](../design.md#saved-states) cannot contain it. Thus the unit keeps the bytes of all pictures since the last key picture (type 5), and the state contains them. A key picture refers to no earlier picture.
 
-- After a load, the decoder forgets all pictures. At the next picture, it decodes the kept ones again, and then the new one. In a trial with a video of a game, this needed 32 ms at most, for 17 pictures and 137 KiB.
+- After a load, or after a failure of the decoder, the decoder forgets all pictures. At the next picture, it decodes the kept ones again, and then the new one. In a trial with a video of a game, this needed 32 ms at most, for 17 pictures and 137 KiB.
 - The unit also keeps the parameters (types 7 and 8) that came before the key picture, because a stream can have them only once.
 - The limit is 4 MiB. After that, the video continues with a warning. A state of this time stops the machine at the next picture that is not a key picture.
 - A reset of the unit does not change these bytes. After a sleep of the console, the unit is new, and it has no pictures.
 
 ## Open questions
 
+- **Which errors does the hardware find in a damaged stream?** Change one byte of a stream of our own on a console, and read number 337 after each macroblock.
 - **Can a program decode two videos at the same time?** The unit gives all pictures to one decoder, so the two videos would use the wrong older pictures. Look for a program that changes between two streams, and compare the addresses in 403 to 416 for each picture.
 
 - **What is behind the last byte of a slice?** The size of the data is a multiple of 128 bytes, so there can be old bytes with no start code. The decoder gets them as a part of the slice. Compare the size of the stream with the size in 201.
