@@ -20,6 +20,7 @@ use crate::{
     fault::Fault,
     gpio::Gpio,
     graphics_engine::GraphicsEngine,
+    i2c::I2c,
     interrupt_controller::InterruptController,
     kirk::keys::Keys,
     media_engine::MediaEngine,
@@ -51,6 +52,7 @@ pub struct Machine {
     kept: Kept,
     scanout: Rc<RefCell<Scanout>>,
     audio: Rc<RefCell<Audio>>,
+    i2c: Rc<RefCell<I2c>>,
     dma_controller: Rc<RefCell<DmaController>>,
     dma_to_media_engine: Rc<RefCell<dma_to_media_engine::Channel>>,
     debug_uart: Rc<RefCell<Uart>>,
@@ -219,6 +221,12 @@ impl Machine {
     /// The sound after the last call. It is not a part of the saved state.
     pub fn take_sound(&mut self) -> Sound {
         self.audio.borrow_mut().take_sound()
+    }
+
+    /// The level code of the left and the right speaker. Nothing is silence.
+    /// See docs/hardware/i2c.md#audio-codec
+    pub fn sound_levels(&self) -> [Option<u8>; 2] {
+        self.i2c.borrow().sound_levels()
     }
 
     /// The work that the emulator did not do since the start.

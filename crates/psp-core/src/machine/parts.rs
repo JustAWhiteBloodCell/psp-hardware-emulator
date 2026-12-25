@@ -143,6 +143,7 @@ impl Machine {
             kept,
             scanout: shared(Scanout::default()),
             audio: shared(Audio::default()),
+            i2c: shared(I2c::new(ClockGenerator::new(CLOCK_REGISTERS))),
             dma_controller: shared(DmaController::default()),
             dma_to_media_engine,
             debug_uart: shared(Uart::new("debug UART")),
@@ -216,8 +217,7 @@ impl Machine {
         bus.attach(PhysAddr(0x1E00_0000), 0x100, Box::new(self.audio.clone()));
         let dma_controller = Box::new(self.dma_controller.clone());
         bus.attach(PhysAddr(0x1C90_0000), 0x200, dma_controller);
-        let i2c = Box::new(I2c::new(ClockGenerator::new(CLOCK_REGISTERS)));
-        bus.attach(PhysAddr(0x1E20_0000), 0x100, i2c);
+        bus.attach(PhysAddr(0x1E20_0000), 0x100, Box::new(self.i2c.clone()));
         bus.attach(PhysAddr(0x1E30_0000), 0x60, Box::new(Pwm::default()));
         let lcd = shared(LcdController::default());
         bus.attach(PhysAddr(0x1E14_0000), 0x74, Box::new(lcd.clone()));

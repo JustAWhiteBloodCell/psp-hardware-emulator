@@ -60,7 +60,42 @@ The write address is `0x34`. `codec.prx` 1.50 sends two data bytes to it: `infer
 
 Each register has 9 bits. The driver uses registers 0 to 42. It writes 1 to register 15 first, which is probably a reset, and then it writes the registers that have a start value. It never reads the chip. It keeps a copy of all values in memory.
 
-Our `guess` is that the chip is a Wolfson WM8750, or a chip with the same registers. We did not compare the values with its data sheet.
+The chip is a Wolfson WM8750L, or a chip with the same registers. `inferred`: `codec.prx` 1.50 uses the address, the form of a write, the reset register and the last register of the data sheet [6].
+
+### Registers for the sound
+
+All facts in this table are `documented` [6]. "Start" is the value after a reset.
+
+| Register | Start | Contents |
+|---|---|---|
+| 5 | `0x008` | Bit 3 makes the sound silent (soft mute) |
+| 15 | | Each write resets all registers |
+| 26 | `0x000` | The switches. Bits 8 and 7 are the left and right converter, 6 and 5 are output 1, and 4 and 3 are output 2 |
+| 34, 37 | `0x050` | Bit 8 connects the converter to the mixer of its side: 34 is left, and 37 is right |
+| 2, 3 | `0x079` | The volume of output 1, left and right |
+| 40, 41 | `0x079` | The volume of output 2, left and right |
+
+A volume has these bits:
+
+| Bits | Contents |
+|---|---|
+| 0 to 6 | The level. `0x7F` is +6 dB, `0x79` is 0 dB, and `0x30` is -67 dB. A level below `0x30` is silent |
+| 7 | The change waits until the signal is zero |
+| 8 | 1 changes the left and the right level together. With 0, the chip only keeps the value until a write to one of the two sides has 1 |
+
+We use 1 dB for each step. This is a `guess`, because the data sheet does not give the step. The two highest values in the table agree with 1 dB. The lowest one does not: with 1 dB, `0x30` is -73 dB. To examine this, play one tone on a console and measure the output at each level.
+
+Output 1 is probably the headphones, and output 2 the speakers. This is a `guess`: the data sheet tells that output 2 can drive a speaker, and the start of 1.50 uses only output 2. To examine this, connect headphones to a console and read the writes.
+
+### Volume buttons and sound button
+
+We recorded the writes of 1.50 in the emulator. All facts are `inferred` from these runs.
+
+- The start sets output 2 to the level `0x6E`, and switches on the two converters and output 2.
+- One step of the volume writes the four volumes. The left side has bit 8 = 0, and the right side has 1.
+- Output 2 has 30 levels, from `0x5B` to `0x78`. Below them, the level is 0.
+- A press of the sound button for approximately one second writes the level 0. The next short press writes the old level.
+- A new start of the kernel first switches off all outputs.
 
 ## Emulation
 
@@ -72,7 +107,11 @@ The modules are `crates/psp-core/src/i2c.rs`, `crates/psp-core/src/clock_generat
 - After a command byte of `0x80` + N, a read gives only register N. A read of more than 1 byte is then a fault. A write to a register does not change the selection. This is a `guess`.
 - A write changes the clock control or the spread spectrum. The new values have no effect on other devices.
 - A write to the revision, or to a register that is not in the table, is a fault.
-- A write to the audio codec has no effect, because we make no sound yet. Thus the volume has no effect. A register after 42 is a fault.
+- `Machine::sound_levels` gives the level of each side of output 2, or nothing if the side is silent. The [host](audio.md#sound-for-the-host) uses the levels.
+- The audio codec changes a level immediately. It does not wait for a zero of the signal.
+- Output 1 makes no sound.
+- A setting that changes the sound of output 2 in a different way gives a warning. Examples are bass, treble, the digital volume and more signals in a mixer.
+- A register after 42 is a fault. The other registers of the audio codec have no effect.
 - The device does not need the enable register for a transfer.
 - These are faults: a different chip address, a different command of the port or of the clock generator, an incorrect length, and a read of an empty queue.
 
@@ -81,6 +120,7 @@ The modules are `crates/psp-core/src/i2c.rs`, `crates/psp-core/src/clock_generat
 - **What does the clock generator answer on our console?** Do the read sequence of the IPL.
 - **What occurs if no chip has the address?** Send an address that no chip uses, and read the status.
 - **Which chip is the audio codec?** Read the text on the chip of a PSP-1001.
+- **Which output has the speakers, and what is one step of the volume?** See [Registers for the sound](#registers-for-the-sound).
 
 ## Sources
 
@@ -89,3 +129,4 @@ The modules are `crates/psp-core/src/i2c.rs`, `crates/psp-core/src/clock_generat
 3. [PSPTEK](https://uofw.github.io/upspd/docs/hardware/PSPTEK.htm), "PSP Interrupt Management Controller"
 4. uOFW, [`src/kd/clockgen/clockgen.c`](https://github.com/uofw/uofw/blob/f7b0623168842f02cddbdbf9437ac0c2380c51c8/src/kd/clockgen/clockgen.c)
 5. The 2.50 IPL, part 2, function at `0x04008500`
+6. Wolfson, [WM8750L data sheet](https://dtsheet.com/doc/1791637/wolfson-wm8750l), Rev 4.2, August 2005: "Analogue outputs", "Power management" and "Register map"

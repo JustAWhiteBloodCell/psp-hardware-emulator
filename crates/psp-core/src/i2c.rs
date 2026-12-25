@@ -1,12 +1,13 @@
 //! The I2C port. See docs/hardware/i2c.md.
 
 use crate::{
-    audio_codec,
+    audio_codec::AudioCodec,
     clock_generator::ClockGenerator,
     device::Device,
     fault::Fault,
     memory::Memory,
     saved_state::{SectionId, StateError, StateFile},
+    warning::Warning,
 };
 use std::collections::VecDeque;
 
@@ -35,6 +36,7 @@ const QUEUE_SIZE: usize = MAX_LENGTH as usize + 1;
 
 pub struct I2c {
     clock: ClockGenerator,
+    codec: AudioCodec,
     /// The last address byte asked the clock generator for data.
     is_reading_clock: bool,
     transmit: Vec<u8>,
@@ -52,6 +54,7 @@ impl I2c {
     pub fn new(clock: ClockGenerator) -> Self {
         Self {
             clock,
+            codec: AudioCodec::default(),
             is_reading_clock: false,
             transmit: Vec::new(),
             receive: VecDeque::new(),
@@ -62,6 +65,12 @@ impl I2c {
             interrupt_state: 0,
             interrupt_enable: 0,
         }
+    }
+
+    /// The level code of each side of the speakers, or nothing if the side is silent.
+    /// See docs/hardware/i2c.md#audio-codec
+    pub fn sound_levels(&self) -> [Option<u8>; 2] {
+        self.codec.sound_levels()
     }
 
     fn start(&mut self, command: u32) -> Result<(), Fault> {
@@ -86,7 +95,7 @@ impl I2c {
         self.is_reading_clock = bytes[0] == CLOCK_READ;
         match bytes[0] {
             CLOCK_WRITE => self.clock.write(&bytes[1..]),
-            CODEC_WRITE => audio_codec::write(&bytes[1..]),
+            CODEC_WRITE => self.codec.write(&bytes[1..]),
             CLOCK_READ if bytes.len() == 1 => Ok(()),
             address => Err(unsupported("the chip address", address.into())),
         }
@@ -135,6 +144,10 @@ impl Device for I2c {
         Ok(())
     }
 
+    fn warnings(&self) -> Vec<Warning> {
+        self.codec.warnings().to_vec()
+    }
+
     fn interrupts(&self) -> u64 {
         if self.interrupt_state & self.interrupt_enable != 0 {
             INTERRUPT_LINE
@@ -146,10 +159,11 @@ impl Device for I2c {
     fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
         let id = SectionId {
             name: DEVICE,
-            version: 2,
+            version: 3,
         };
         let Self {
             clock,
+            codec,
             is_reading_clock,
             transmit,
             receive,
@@ -162,6 +176,7 @@ impl Device for I2c {
         } = self;
         file.section(id, |section| {
             section.value(clock)?;
+            section.value(codec)?;
             section.value(is_reading_clock)?;
             section.list(transmit, QUEUE_SIZE)?;
             section.queue(receive, QUEUE_SIZE)?;

@@ -351,6 +351,24 @@ fn the_vertical_blank_gets_to_the_cpu() {
     assert!(machine.is_interrupt_active());
 }
 
+/// The program switches the right speaker on, but not the left one.
+#[test]
+fn the_machine_gives_the_levels_of_the_speakers() {
+    let writes = [(5, 0), (26, 0x088), (37, 0x150), (41, 0x16E)].map(|(register, value)| {
+        [
+            (0x1E20_0008, 2),
+            (0x1E20_000C, 0x34),
+            (0x1E20_000C, register << 1 | value >> 8),
+            (0x1E20_000C, value & 0xFF),
+            (0x1E20_0004, 0x87),
+        ]
+    });
+    let mut machine = machine(writes.as_flattened());
+    assert_eq!(machine.sound_levels(), [None; 2]);
+    run(&mut machine, 5 * writes.as_flattened().len());
+    assert_eq!(machine.sound_levels(), [None, Some(0x6E)]);
+}
+
 #[test]
 fn the_machine_gives_the_debug_text() {
     let mut machine = machine(&[(0x1E4C_0030, 0x301), (0x1E4C_0000, 0x41)]);

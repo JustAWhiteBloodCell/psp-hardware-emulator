@@ -70,6 +70,7 @@ impl Machine {
             interrupt_controller: _,
             scanout: _,
             audio: _,
+            i2c: _,
             dma_controller: _,
             dma_to_media_engine: _,
             debug_uart: _,
