@@ -74,6 +74,7 @@ Give each register, timing or unusual behavior one of these labels. Put the fact
 | `docs/rust.md` | The rules for Rust, and which tool enforces each one |
 | `docs/documents.md` | How we write pages for the wiki |
 | `docs/review.md` | How we review changes |
+| `docs/feature-suite.md` | The design of the programs that examine each feature |
 | `docs/targets.md` | The firmware versions that we test |
 | `docs/hardware/` | Hardware facts with evidence labels |
 | `docs/formats/` | File formats |

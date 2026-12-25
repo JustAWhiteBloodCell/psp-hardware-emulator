@@ -1,0 +1,282 @@
+# Feature suite
+
+The feature suite tells a person which features operate on a firmware image. The person can be the developer of a custom firmware (CFW) who wants to know if games will load.
+
+**This page is a design.** The suite does not exist yet. The label `guess` shows which parts need a trial first.
+
+The suite has small programs of our own. Each program examines one feature and writes its result. The same programs run in the emulator and on a console.
+
+## Command
+
+```bash
+python3 -I tools/feature_suite.py --console firmware/consoles/my-psp
+```
+
+The folder is a [console folder](playing.md#files-of-a-console) with any firmware. The suite copies the files that it needs, and does not change the folder. Each program gets a new Memory Stick image, so the stick of the user is not in use.
+
+The result is a table with one line for each program, and one column for each way to start it:
+
+```
+firmware: devkit version 01050001, NAND image SHA-256 8d0c...
+
+feature        stick        disc
+module         PASS         PASS
+threads        PASS         FAIL: sema-timeout expected 800201a8 got 00000000
+files-stick    PASS         NO RESULT: the last line is "ok rename"
+sound          REFUSED      REFUSED
+video          NOT RUN      NOT RUN: no program exists
+```
+
+| Result | Meaning |
+|---|---|
+| `PASS` | All checks of the program ran, and all are correct |
+| `FAIL` | A check is not correct. The table shows the first one, and the file has all of them |
+| `NO RESULT` | The program started, but its last line is absent. This is a failure |
+| `NOT STARTED` | No start line exists, and we do not know the reason. This is a failure |
+| `REFUSED` | The firmware read the program and did not accept it. See [Refusal](#refusal) |
+| `NOT RUN` | The suite did not start the program. The table gives the reason |
+
+The exit code is `0` if each line is `PASS`. It is `1` for a failure. It is `2` if no program failed, but a program did not run or the firmware refused it. A refusal is not a pass.
+
+`--only NAME` runs one program. The exit code is then never `0`, as in the [firmware suite](testing.md#tier-3-firmware-suite).
+
+## Programs
+
+Each program is in `guest/suite/NAME/`, and `guest/suite/common/` has the code that all of them use. Git has only the source, as for [our other programs](guest-programs.md).
+
+One source gives two forms:
+
+| Form | How we make it | Evidence that 1.50 starts it |
+|---|---|---|
+| `EBOOT.PBP` for the stick | The [two folders](guest-programs.md#form-for-150) for 1.50, and one folder with a usual package for CFW | A run of `colors`, for the two folders. The usual package on a CFW is a `guess` |
+| ISO for the disc drive | `tools/invented_disc.py` gets an option for a program, which becomes `PSP_GAME/SYSDIR/EBOOT.BIN` | A run of `colors`. See [Trials](#trials) |
+
+Each program has its own disc and its own run. Thus a program that stops the machine does not prevent the others.
+
+## Result of a program
+
+### File on the stick
+
+The program writes `ms0:/SUITE/NAME-WAY.TXT`. `WAY` is `stick` or `disc`. This is the only way that operates in the emulator and also on a console with no computer.
+
+```
+start threads disc 01050001
+checks 3
+ok sema-signal
+fail sema-timeout expected 800201a8 got 00000000
+measure switch-time 00000011
+ok event-flag
+FAIL
+```
+
+- The first line has the name, the way and the devkit version. It has no data that identifies the console.
+- The second line has the number of `ok` and `fail` lines. If the number is different, the result is `NO RESULT`.
+- Each check has one line with its name. The last line is `PASS` or `FAIL`.
+- `measure` shows a value that has no evidence yet. It has no effect on the result. See [Expected results](#expected-results).
+- The program opens, writes and closes the file for each line. Thus the lines before a stop stay on the stick.
+- The program replaces an old file at its start. An old result can thus not look like a new one.
+
+The script reads the file from the stick image and its [changes](formats/stick-image.md). A person with a console copies the folder `SUITE` to the computer. This command then shows the same table:
+
+```bash
+python3 -I tools/feature_suite.py --results FOLDER
+```
+
+### Picture
+
+The second way is the screen, for a firmware that cannot write to the stick. At its end, the program draws one cell for each check: green for `ok`, red for `fail` and gray for a check that did not run. The border is green for `PASS` and red for `FAIL`.
+
+The script reads the cells from a picture of the emulator. A person can see them on a console. The picture has no values, so the file stays the primary result.
+
+### Serial port
+
+The [debug port](hardware/uart.md) is not a good way for these programs:
+
+- We do not know if a console has the signal on its board. This is an open question of that page.
+- A program in user mode cannot use the registers of the port. On 1.50, it wrote a line to its standard output. The function told no error, but the line did not come to the debug port. `inferred` from a [run](#trials)
+
+The programs of tier 2 have no firmware below them, so they still use this port.
+
+## Start on any firmware
+
+The suite must not know the menu of a firmware. The positions, the buttons and the times are different in each version.
+
+### Disc
+
+A console with completed settings starts a disc by itself, without a button. We saw this on 1.50 with our own program, and on 2.50 with a game. `inferred` from the runs
+
+1. The suite puts the disc into the drive before the start.
+2. It runs a fixed number of frames. On 1.50, `colors` showed its picture before frame 900.
+3. It reads the result from the stick.
+
+If the console has no settings, the firmware first asks its questions, and the disc does not start by itself. Thus the user must do the [first start](playing.md) with a window. The suite does not press buttons that it does not know. For a plain image of 1.50, it uses the known buttons of the [firmware suite](testing.md#cases).
+
+### Stick
+
+No way that we know is correct for each firmware:
+
+- A disc program that starts the program of the stick does not operate. We tried it on 1.50, and the menu showed "The game could not be started. (80020146)". See [Trials](#trials).
+- On 1.50, the suite knows the buttons of the menu, as the [firmware suite](testing.md#cases) does. It uses a stick with only one program.
+
+For each other firmware, the way is a list of buttons from the user: `--presses FILE`, with one button and one frame in each line. The developer of a CFW knows its menu, and the suite does not. Without this file, the column `stick` shows `NOT RUN`, and the column `disc` still has its results.
+
+### ISO on the stick
+
+A CFW starts a game from an ISO file on the stick, with its own disc driver. This is a third way to start the same ISO, and it examines the CFW and not our drive. It needs the menu of the CFW, so it needs `--presses`. We add this column when the first CFW gets to its menu.
+
+### Console
+
+- Each program is in the menu, and a person starts it. Official firmware shows 80020148 or a different error if it refuses the program.
+- A console has no way to read our ISO from a disc. The ISO operates there only with a CFW.
+
+## What runs where
+
+| Firmware | Stick | Disc | Evidence |
+|---|---|---|---|
+| Official 1.50 | Yes, with two folders | Yes | `inferred` from our runs |
+| Official 2.50 | `REFUSED` (80020148) | `REFUSED` (80020148) | `inferred` from our runs |
+| Other official versions from 2.00 | Probably `REFUSED` | Probably `REFUSED` | `guess` |
+| PRO and ARK-4 | Probably yes | Probably yes | `guess`. We have no CFW that gets to its menu |
+
+### Refusal
+
+We do not go around the check of a firmware. The suite tells `REFUSED` only if these three facts are true:
+
+1. The firmware read the complete program from the disc or the stick.
+2. The program wrote no start line and drew no picture.
+3. The machine did not stop, and the firmware still draws new pictures.
+
+If only one of them is not true, the result is `NOT STARTED`. The emulator must tell the first fact, so it needs a small new output: the number of sectors that the guest read from the program. The suite keeps the last picture, because the code of the error is only on the screen.
+
+### Question for the owner: signed programs
+
+Official firmware from 2.00 refuses our programs. Thus the suite can examine only 1.50 and custom firmware. **Do we want signed programs for the official versions?**
+
+These are the facts that we have:
+
+- 2.50 gives 80020148 for our ELF file, which has no header and no signature. See [Firmware 2.50](guest-programs.md#firmware-250-refuses-the-programs).
+- A module of Sony has a [header with signatures and encrypted keys](formats/psp-module.md). To make a valid one, a person needs secrets that this repo does not have and must not contain.
+- The folder of the toolchain contains a program with the name `PrxEncrypter`. We did not run it and did not read its source.
+- We did not look for keys or methods.
+
+| Answer | Effect |
+|---|---|
+| No (our recommendation) | Official versions from 2.00 show `REFUSED`. For them we have the firmware suite, and a real game of the user |
+| Yes | A new task starts with its own rules: where the keys come from, and that they never go into git |
+
+The design is the same for the two answers. The work on the programs can start before the owner decides.
+
+## Features
+
+The sequence is the sequence of the work. The first group has what the first game used on its way to its menu, its save data and its first level.
+
+"Emulator" in the last column tells that the check needs a new output of the emulator.
+
+### First group
+
+| Name | What it examines | Program | Notes |
+|---|---|---|---|
+| `module` | Load, relocation, start with arguments, exports, stop and unload of a second module | To write | The second module is our own file. That 1.50 accepts it from the disc and the stick is a `guess` |
+| `threads` | Priorities, sleep and wake-up, semaphores, event flags, message pipes, callbacks and timers | To write | Lightweight mutexes are not in 1.50, so they need a firmware check first |
+| `memory` | Size and start of the user partition, blocks from the two ends, alignment, fixed and variable pools | To write | |
+| `files-stick` | Create, read, write, seek, rename, delete, folders and free space, also asynchronous | To write | |
+| `files-disc` | Read by path and by sector number, seek, folders, also asynchronous | To write | The disc has a file with a known pattern. The way `stick` puts the disc into the drive too |
+| `graphics` | One program for each area of the [page](hardware/graphics-engine.md): lists, shapes, transformation, light, textures, blending, pixel tests, surfaces | To write | It reads the pixels from the graphics memory. See [Graphics](#graphics) |
+| `display` | Vertical blank, pixel formats, change of the buffer, and the frame time | To write | `colors` shows a picture, but it examines nothing |
+| `buttons` | Each button and the analog stick | To write | `colors` shows the buttons. The suite presses all buttons again and again, and the program waits for each one. The emulator has no option for the analog stick now |
+| `sound` | Output 0 with its channels and volumes, and output 1 with other sample rates | `tones` plays, but examines nothing | The program examines the time of each output and the number of samples. Emulator: write the words of the output to a file |
+| `save-data` | Save, load, list and delete with the functions of the firmware, with and without encryption | To write | It uses the modes with no dialog. Only the emulated console has invented keys |
+| `video` | A video with sound from the disc | To write, later | It needs a video of our own, and thus an encoder. An installation needs the permission of the owner |
+| `atrac` | ATRAC3plus from memory and as a stream | None | We know no free encoder that makes such a file. A file of a game or of Sony is not permitted. The animation of the firmware and a game of the user use this decoder |
+
+### Second group
+
+| Name | What it examines | Program | Notes |
+|---|---|---|---|
+| `vfpu` | Selected lines of our recording from a console | [Recorder](../tools/vfpu_record/README.md), and a smaller program to write | The values are `verified` on a PSP-1001 |
+| `sound-synthesis` | The voices, envelopes and effects of the library `sceSas` | To write | Many games mix their sound with it. This is a `guess` |
+| `clock` | Real-time clock, system time, time zone and calendar calculations | To write | It compares the clocks with each other, because the correct time is not known |
+| `sleep` | The callback before a sleep, the wake-up, and open files after it | To write | The suite presses the power switch. On a console, a person does this |
+| `exit` | HOME, the callback for the exit, and the start of a second program | To write | The second program writes the last line. HOME shows a message of the firmware, so its button needs `--presses` |
+| `dialogs` | Messages of the system and the keyboard on the screen | To write | A person or `--presses` must close them. The button for "yes" is different in some regions |
+| `fonts` | The font library with the fonts of the firmware | To write, later | It compares sizes, and not pixels, because the fonts are data of Sony |
+
+### Not in the suite
+
+| Feature | Reason |
+|---|---|
+| Network and USB | The emulator does not have them |
+| The instructions of the CPU and the FPU | Tier 1 examines them. A program of the suite cannot run if they are wrong |
+| MP3, JPEG and other later libraries | 1.50 does not have all of them. We add them when a game needs them |
+
+### Graphics
+
+- The program draws with display lists, waits for the end, and reads the pixels with the CPU.
+- It uses the functions of the firmware for the graphics engine, and makes the lists itself. Thus a fault of a library cannot hide a fault of the firmware.
+- It examines values that the page gives with evidence: a filled rectangle, a corner, the winner of a depth test. A calculation with an open question of the page is only a `measure`.
+- The renderer of the host must write the pixels back to the memory of the guest. This examines that way too.
+
+## Expected results
+
+A program compares each result with a value in its source. **No expected value comes from the output of our emulator.**
+
+| Evidence of the value | Line in the result |
+|---|---|
+| `verified`, `documented` or `inferred` | `ok` or `fail` |
+| `guess`, or no value | `measure` |
+
+- The source gives a link to the page with the fact and its label, next to the value.
+- A later run on the console of the owner gives the `measure` values. They then become `verified`, and the lines become `ok` or `fail`. The owner must permit each run on the console.
+- A result that is different between two firmware versions is a fact about the firmware. Write it on the page, and do not add an exception to the program without evidence.
+- Each program gets one trial with a deliberate error, to show that it can fail.
+
+We do not copy programs, data or expected results of pspautotests, because it has no license.
+
+## When a feature is complete
+
+This is the text for [testing.md](testing.md) and [review.md](review.md). We add it when the first three programs operate.
+
+- A feature is complete only if a program of the suite examines it, in each way that its line permits.
+- If no program is possible, the table of features gives the reason.
+- A bug that a game finds gets a check in the suite, if a program can show it. It also gets its test in the lowest tier that can show it.
+
+The suite does not run on each change. A person starts it at these times:
+
+| Time | What runs |
+|---|---|
+| A change completes a feature | The program of this feature on 1.50 |
+| Before we tell that a firmware is supported | All programs on that firmware |
+| Before a release | All programs on each supported firmware |
+
+## Place in the tiers
+
+The programs need a firmware, so they are not [tier 2](testing.md#tiers). Tier 2 runs from the reset vector, needs no file of the user, and runs on each change. It stays a separate design.
+
+- In the emulator, the feature suite is a second part of tier 3.
+- On a console, the same programs are tier 4.
+
+## Trials
+
+We made a disc with `colors` as `EBOOT.BIN`, without a signature, and with `REGION` `0x8000`. The ELF file was the same as that of the stick. The emulator was that of `62770b8`, without the option `--video-never-ready`. All results are `inferred` from the runs.
+
+| Trial | Result |
+|---|---|
+| 1.50, first start, then the cross button on the title | The animation plays, and `colors` shows its picture |
+| 1.50 with completed settings, no button | The same, by itself. The picture was there at frame 840 |
+| 1.50 with a stick: a disc program reads its own file, writes a file to the stick and writes a line to its standard output | The file on the stick is correct. The debug port did not get the line |
+| 1.50: the same program starts `colors` from the stick with `sceKernelLoadExec` | The menu shows "The game could not be started. (80020146)" |
+| 2.50 with completed settings, no button | The firmware reads the disc, and then shows "The game could not be started. (80020148)" |
+
+The programs of the disc trials are not in git, because `tools/invented_disc.py` has no option for a program yet.
+
+The NAND image had the [invented region table](hardware/umd.md#region-codes).
+
+## First work
+
+The first complete way has three programs on 1.50, as `EBOOT.PBP` and as ISO: `module` together with `threads`, the files on the stick and the disc, and `graphics`. The steps are:
+
+1. `invented_disc.py` accepts a program and more files.
+2. The common code writes the result file and the cells.
+3. `tools/feature_suite.py` starts one program and reads its result. It has tests with invented result files.
+4. The three programs, one in each change.
+5. The table for all results, and the option `--results`.
