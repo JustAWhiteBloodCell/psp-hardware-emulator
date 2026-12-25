@@ -15,6 +15,7 @@ mod reciprocals;
 mod rules;
 mod sampling;
 mod shapes;
+mod sharing;
 mod steps;
 mod switches;
 pub mod target;

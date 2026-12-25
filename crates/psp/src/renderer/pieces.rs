@@ -20,44 +20,56 @@ pub struct Piece<'a> {
     pub area: Area,
     /// The shader reads the colors of this area from before the piece.
     pub copy: Option<Area>,
+    /// The triangles in the image, if the CPU knows them.
+    pub corners: Option<&'a [Corners]>,
 }
 
-/// The number of flat triangles. In the buffer, they are before those of the models.
-pub fn flat_count(jobs: &[Job]) -> usize {
-    let flat = jobs.iter().map(|job| match &job.shapes {
-        Shapes::Flat(triangles) => triangles.len(),
-        Shapes::Model(_) => 0,
+/// The flat triangles. In the buffer, they are before those of the models.
+pub fn flat_corners(jobs: &[Job]) -> Vec<Corners> {
+    let flat = jobs.iter().filter_map(|job| match &job.shapes {
+        Shapes::Flat(triangles) => Some(triangles),
+        Shapes::Model(_) => None,
     });
-    flat.sum()
+    flat.flatten().map(groups::corners).collect()
 }
 
-/// `positions` has the triangles from `read_back.rs`, if the renderer reads them.
-pub fn pieces<'a>(jobs: &'a [Job], positions: Option<&[Corners]>) -> Vec<Piece<'a>> {
-    let (mut next_flat, mut next_model) = (0, flat_count(jobs));
-    let mut positions = positions;
+/// `flat` has the triangles from `flat_corners`. `positions` has those from `read_back.rs`, if the
+/// renderer reads them.
+pub fn pieces<'a>(
+    jobs: &'a [Job],
+    flat: &'a [Corners],
+    mut positions: Option<&'a [Corners]>,
+) -> Vec<Piece<'a>> {
+    let (mut next_flat, mut next_model) = (0, flat.len());
     let mut pieces = Vec::new();
     for job in jobs {
-        let (start, groups) = match &job.shapes {
+        let (start, known) = match &job.shapes {
             Shapes::Flat(triangles) => {
-                let triangles: Vec<Corners> = triangles.iter().map(groups::corners).collect();
-                (&mut next_flat, known_groups(job, &triangles))
+                let known = &flat[next_flat..next_flat + triangles.len()];
+                (&mut next_flat, Some(known))
             }
             Shapes::Model(_) => {
                 let known = positions.as_mut().filter(|_| needs_positions(job));
                 let known = known.and_then(|rest| rest.split_off(..job.shapes.count()));
-                let groups = match known {
-                    Some(triangles) => known_groups(job, triangles),
-                    None => unknown_groups(job),
-                };
-                (&mut next_model, groups)
+                (&mut next_model, known)
             }
         };
-        pieces.extend(groups.into_iter().map(|group| Piece {
-            job,
-            triangles: *start + group.triangles.start..*start + group.triangles.end,
-            band: group.band,
-            area: group.area,
-            copy: job.reads_old_colors.then_some(group.area),
+        let groups = match known {
+            Some(triangles) => known_groups(job, triangles),
+            None => unknown_groups(job),
+        };
+        pieces.extend(groups.into_iter().map(|group| {
+            Piece {
+                job,
+                triangles: *start + group.triangles.start..*start + group.triangles.end,
+                band: group.band,
+                area: group.area,
+                copy: job.reads_old_colors.then_some(group.area),
+                // The triangles of the other bands move to a different place in the image.
+                corners: known
+                    .filter(|_| group.band.number == 0)
+                    .map(|triangles| &triangles[group.triangles]),
+            }
         }));
         *start += job.shapes.count();
     }

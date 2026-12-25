@@ -299,9 +299,23 @@ The waiting draws go to the GPU in these conditions:
 - A draw needs a buffer that the GPU does not have.
 - 256 draws wait. Each one can keep a texture on the GPU, so more draws can fill its memory.
 
-Draws after each other share a render pass. A new pass starts if a group needs a copy of the [old colors](#old-colors), or if only one of two draws uses the depth buffer. `GpuRenderer::render_passes` counts the passes.
+Draws after each other share a render pass. `GpuRenderer::render_passes` counts the passes, and the next section tells when a new one starts.
 
 A possible later step makes [fast stalls](hardware/graphics-engine.md#fast-stalls) exact. The bus writes the pixels back before the CPU or a device reads or writes the graphics memory. A color buffer in the main memory keeps the write-back at each stall, so an access to the main memory has no new cost.
+
+### Shared passes
+
+A copy of the [old colors](#old-colors) is not possible in a render pass. Thus `sharing.rs` finds the groups that can have one pass and one copy. A group starts a new pass in these conditions:
+
+- It reads the old colors, and it has a pixel in common with a group before it in the pass. The group before it can also be one that reads no old colors.
+- Only one of the two draws uses the depth buffer, because a pass always has the same images.
+
+These rules are also for groups of one draw. A depth test, a stencil test or a write mask can keep a pixel, but the search does not examine this. Then there can be a pass that is not necessary, and the pixels are correct.
+
+- The search uses the triangles and the tiles of `groups.rs`. It also uses the drawing area of each group, so two shapes in different scissor areas are apart.
+- If the CPU does not know the triangles, the group has all pixels of its drawing area. This is also the rule for the parts of a wide area that move to a different line.
+- On a page of a game with 224 draws in each frame, 118 passes replace 318. The time of the CPU includes the software driver. It was 131 ms for each frame, and it is now 92 ms. The search needs 0.03 ms of it.
+- The copy is the smallest rectangle around all groups of the pass that read the old colors. It can also contain pixels that no shader reads. This has a low cost, because the passes are more expensive than the [copied pixels](#positions-from-the-gpu).
 
 ### Pixel shader
 
@@ -311,14 +325,14 @@ A possible later step makes [fast stalls](hardware/graphics-engine.md#fast-stall
 
 Blending, the logic operations, the stencil test and a write mask for single bits need the present pixel. A shader cannot read the image that it draws on, so it reads a copy.
 
-- Shapes that cover the same pixels must see each other. `groups.rs` divides a draw into groups of triangles that do not overlap, and the renderer makes a new copy before each group.
+- Shapes that cover the same pixels must see each other. `groups.rs` divides a draw into groups of triangles that do not overlap, and each group needs the colors from after the group before it.
 - `tiles.rs` divides the screen into tiles of 32 x 32 pixels. Thus `groups.rs` compares a triangle only with those near it. For a net of 4,958 triangles, this needs 0.4 ms. A comparison of all pairs needs 16 ms.
 - Two triangles with only an edge in common can be in the same group, because the GPU draws a pixel on the edge one time.
 - With the transformation, only the GPU knows the positions. Thus the CPU [reads them back](#positions-from-the-gpu) for the groups.
 - One type of blending needs no copy: the GE adds the new color to the old color, and the factor of the old color is 255. With this factor, the [formula](hardware/graphics-engine.md#blending) gives exactly the old color. Thus the shader calculates only the new part, and the GPU adds it. An invented surface with 4,864 triangles then needs 5 ms.
 - The buffer must have 32 bits for each pixel, because the GE drops the low bits of a shorter color after each shape. Logic operations, the stencil test and a write mask for single bits also need the copy. Dithering also needs it, because its value can be negative.
 - A draw that does not need the present pixels makes no copy and has one group.
-- The renderer copies only the pixels that the group can change. `GpuRenderer::copied_pixels` counts them, so a test can find a copy that is not necessary.
+- The renderer copies only the rectangle around the pixels that the groups of a [pass](#shared-passes) can change. `GpuRenderer::copied_pixels` counts them, so a test can find a copy that is not necessary.
 
 #### Positions from the GPU
 

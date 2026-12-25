@@ -64,7 +64,7 @@ pub fn corners(triangle: &Triangle) -> Corners {
 
 /// Two triangles are apart if all corners of one are behind an edge of the other. Triangles with
 /// only an edge in common are also apart, because the GPU draws a pixel on it one time.
-fn overlap(first: &Corners, second: &Corners) -> bool {
+pub fn overlap(first: &Corners, second: &Corners) -> bool {
     !(is_apart_by_box(first, second)
         || has_edge_between(first, second)
         || has_edge_between(second, first))

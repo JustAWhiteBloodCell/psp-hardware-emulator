@@ -164,6 +164,74 @@ fn a_net_with_blending_needs_one_render_pass() {
     );
 }
 
+/// If the CPU does not know the positions, each draw can have pixels in the full area.
+#[test]
+fn models_share_a_render_pass_if_the_cpu_knows_that_they_are_apart() {
+    software_gpu::run(
+        "read_back::models_share_a_render_pass_if_the_cpu_knows_that_they_are_apart",
+        |device| {
+            let triangle = |x: f32| {
+                [[x, 0.0], [x + 0.5, 0.0], [x, 0.5]].map(|[x, y]| Vertex {
+                    position: [x, y, 0.0],
+                    ..Vertex::default()
+                })
+            };
+            let one = [0x0120_0000, TRIANGLES | 3];
+            let next = [TRIANGLES | 3];
+            for (second, passes) in [(-0.75, [1, 2]), (0.25, [2, 2])] {
+                let vertices = [triangle(0.0), triangle(second)].concat();
+                let benches = benches(device).map(|mut bench| {
+                    bench.store(VERTICES, &words(&vertices, 0, false));
+                    bench.run(&crate::model::identity()).unwrap();
+                    let before = render_passes(&bench);
+                    let commands = [&[0x1008_0000][..], &ALPHA_BLENDING, &one, &next].concat();
+                    bench.run(&commands).unwrap();
+                    (render_passes(&bench) - before, bench)
+                });
+                assert_eq!([0, 1].map(|it| benches[it].0), passes, "at {second}");
+                assert_same(&format!("at {second}"), &benches[0].1, &benches[1].1, 0);
+            }
+        },
+    );
+}
+
+/// The CPU knows the pixels of the rectangle, but not those of the model before it.
+#[test]
+fn a_flat_draw_sees_a_model_with_unknown_positions() {
+    software_gpu::run(
+        "read_back::a_flat_draw_sees_a_model_with_unknown_positions",
+        |device| {
+            // A triangle in each of the four quarters, and a rectangle of two pixels in it.
+            for (x, y) in [(-1.0, -1.0), (0.0, -1.0), (-1.0, 0.0), (0.0, 0.0)] {
+                let corners = [[x, y], [x + 1.0, y], [x, y + 1.0]];
+                let triangle = corners.map(|[x, y]| Vertex {
+                    position: [x, y, 0.0],
+                    ..Vertex::default()
+                });
+                let [read, slow] = benches(device).map(|mut bench| {
+                    bench.store(VERTICES, &words(&triangle, 0, false));
+                    let place = |at: f32| (at * 8.0 + 10.0) as u32;
+                    let [left, top] = [place(x), place(y)];
+                    let rectangle = [
+                        [0, 0x80FF_FFFF, left | top << 16, 0],
+                        [0, 0x80FF_FFFF, (left + 2) | (top + 2) << 16, 0],
+                    ];
+                    bench.store(0x0802_0000, rectangle.as_flattened());
+                    bench.run(&crate::model::identity()).unwrap();
+                    let model = [0x1008_0000, 0x0120_0000, TRIANGLES | 3];
+                    let flat = [0x1280_011E, 0x0102_0000, RECTANGLES | 2];
+                    let before = render_passes(&bench);
+                    let commands = [&ALPHA_BLENDING[..], &model, &flat].concat();
+                    bench.run(&commands).unwrap();
+                    assert_eq!(render_passes(&bench) - before, 2, "at {x}, {y}");
+                    bench
+                });
+                assert_same(&format!("at {x}, {y}"), &read, &slow, 0);
+            }
+        },
+    );
+}
+
 /// A wait has a cost, so the renderer waits only for many triangles that need a copy.
 #[test]
 fn draws_without_a_need_do_not_wait() {

@@ -4,12 +4,13 @@
 use super::{
     Error,
     geometry::{Geometry, Model, RESULTS},
-    pieces::{Piece, flat_count, pieces},
+    pieces::{Piece, flat_corners, pieces},
     read_back::{self, FEWEST_TO_READ},
     reciprocals::{self, Table},
     rules::Rules,
     sampling::Sampling,
     shapes::{self, Triangle, VERTEX_SIZE},
+    sharing::{Share, shares},
     targets::Targets,
 };
 use gpu::{Image, Kind};
@@ -118,16 +119,23 @@ impl Passes {
         if jobs.is_empty() {
             return Ok(());
         }
+        let flat = flat_corners(jobs);
         if read_back::unknown_shapes(jobs) < self.fewest_to_read {
             return submit(device, |command| {
                 let vertices = self.vertices(device, command, jobs)?;
-                self.record_all(device, command, &pieces(jobs, None), &vertices, targets)
+                self.record_all(
+                    device,
+                    command,
+                    &pieces(jobs, &flat, None),
+                    &vertices,
+                    targets,
+                )
             });
         }
         let vertices = submit(device, |command| self.vertices(device, command, jobs))?;
-        let positions = read_back::read(device, jobs, &vertices, flat_count(jobs))?;
+        let positions = read_back::read(device, jobs, &vertices, flat.len())?;
         self.waits += 1;
-        let pieces = pieces(jobs, Some(&positions));
+        let pieces = pieces(jobs, &flat, Some(&positions));
         submit(device, |command| {
             self.record_all(device, command, &pieces, &vertices, targets)
         })
@@ -142,8 +150,8 @@ impl Passes {
         targets: &mut Targets,
     ) -> Result<(), Error> {
         command.push_fragment_uniform_data(3, &self.reciprocals);
-        for pieces in pieces.chunk_by(share_a_pass) {
-            self.record(device, command, pieces, vertices, targets)?;
+        for share in shares(pieces) {
+            self.record(device, command, &share, vertices, targets)?;
         }
         Ok(())
     }
@@ -176,22 +184,22 @@ impl Passes {
         Ok(buffer)
     }
 
-    /// Only the first piece can need a copy.
     fn record(
         &mut self,
         device: &Device,
         command: &CommandBuffer,
-        pieces: &[Piece<'_>],
+        share: &Share<'_>,
         vertices: &Buffer,
         targets: &mut Targets,
     ) -> Result<(), Error> {
-        if let Some(area) = pieces[0].copy {
+        // A copy is not possible in a render pass.
+        if let Some(area) = share.copy {
             targets.copy_colors(device, command, area)?;
         }
         self.count += 1;
-        targets.render(device, command, pieces[0].job.has_depth, |pass| {
+        targets.render(device, command, share.pieces[0].job.has_depth, |pass| {
             pass.bind_vertex_storage_buffers(0, std::slice::from_ref(vertices));
-            for piece in pieces {
+            for piece in share.pieces {
                 let old_colors = targets.old_colors().filter(|_| piece.copy.is_some());
                 self.draw_piece(device, command, pass, piece, old_colors);
             }
@@ -246,11 +254,6 @@ fn submit<T>(
             Err(error)
         }
     }
-}
-
-/// A copy is not possible in a render pass, and a pass always has the same images.
-fn share_a_pass(first: &Piece<'_>, second: &Piece<'_>) -> bool {
-    second.copy.is_none() && first.job.has_depth == second.job.has_depth
 }
 
 fn scissor(area: Area) -> Rect {
