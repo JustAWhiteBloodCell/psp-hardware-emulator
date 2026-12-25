@@ -34,6 +34,7 @@ python3 -I tools/fw_inventory.py
 | `kirk7-NN` | 16 | Key number `NN` of KIRK command 4 and command 7 |
 | `kirk18` | 16 | Optional. The key of one console for [KIRK command 18](../docs/hardware/kirk.md#data-layout-of-command-18). No command of this project makes it |
 | `module-TTTTTTTT-NN` | 144 | The table for `~PSP` modules with tag `TTTTTTTT`. It uses the key `kirk7-NN` |
+| `module-console-1`, `module-console-2` | 16 | The two constants of the [layer of the console](../docs/formats/psp-module.md#layer-of-the-console). An image of 2.00 or later needs them |
 
 `NN` and `TTTTTTTT` are hexadecimal. The page [~PSP module](../docs/formats/psp-module.md) tells how a tool uses them.
 

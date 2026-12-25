@@ -140,6 +140,25 @@ class CommandTest(unittest.TestCase):
         self.assertEqual(out.read_bytes(), tool.make_image(IPL, FILES))
         self.assertIn("compared 2 files", self.text.getvalue())
 
+    def test_a_new_version_gets_the_layer_of_the_console(self):
+        module = b"~PSP" + bytes(0x200)
+        files = {"vsh/etc/version.txt": b"release:2.50:", "kd/a.prx": module}
+        for name, content in files.items():
+            path = self.dir / "flash0" / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(content)
+        out = self.root / "nand/new.bin"
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(self.run_tool(out), 1)
+        self.assertFalse(out.exists())
+        lines = (f"module-console-{number} = {number:032x}\n" for number in (1, 2))
+        (self.root / "keys.txt").write_text("".join(lines))
+        self.assertEqual(self.run_tool(out), 0)
+        self.assertIn("layer of the emulated console", self.text.getvalue())
+        found = tool.read_image(out.read_bytes(), len(IPL))[1]
+        self.assertNotEqual(found["kd/a.prx"], module)
+        self.assertEqual(found["kd/pspbtcnf.txt"], FILES["kd/pspbtcnf.txt"])
+
     def test_adds_an_id_storage(self):
         leaves = {7: b"\x5a" * 512}
         dump = self.dir / "ids.bin"

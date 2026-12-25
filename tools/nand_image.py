@@ -6,9 +6,11 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import console_layer
 import id_storage
 import ipl_image
 import region_leaves
+from decrypt_psp import ModuleError, open_firmware
 from fat_image import FatError, make_volume
 from fat_read import read_volume
 from ipl_image import (NAND_BLOCKS, PAGE, PAGES_PER_BLOCK, SPARE, ImageError, spare_data,
@@ -182,14 +184,18 @@ def main(argv):
                               metavar="CODE", help="a region table with these codes, or with all")
     args = parser.parse_args(argv)
     try:
-        ipl, files = args.ipl.read_bytes(), read_folder(args.flash0)
+        ipl = args.ipl.read_bytes()
+        updater_files = read_folder(args.flash0)
+        files = console_layer.add_to_files(updater_files, open_firmware)
         leaves = read_leaves(args)
         ipl_image.write_image(make_image(ipl, files, leaves), args.out)
         compare(args.out.read_bytes(), ipl, files, leaves)
-    except (ImageError, FatError, OSError) as error:
+    except (ImageError, FatError, ModuleError, OSError) as error:
         print(f"nand_image: {error}", file=sys.stderr)
         return 1
     print(f"wrote {args.out} and compared {len(files)} files")
+    if files != updater_files:
+        print("the modules have the layer of the emulated console")
     if args.invented_regions is not None:
         print("the ID storage has only an invented region table")
     elif leaves:

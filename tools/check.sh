@@ -29,6 +29,7 @@ python3 tools/test_stick_image.py
 python3 tools/test_id_storage.py
 python3 tools/test_region_leaves.py
 python3 tools/test_invented_disc.py
+python3 tools/test_console_layer.py
 python3 tools/test_nand_image.py
 python3 tools/vfpu_record/test_recording.py
 python3 tools/vfpu_record/test_find_tables.py

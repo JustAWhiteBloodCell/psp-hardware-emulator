@@ -66,7 +66,7 @@ To remove the layer:
 3. XOR the result with the second constant.
 4. Put the first `0x40` bytes at `0x110`, and the other `0x90` bytes at `0x80`.
 
-The modules in an updater do not have this layer.
+The modules in an updater do not have this layer. `tools/nand_image.py` adds it for the [emulated console](../hardware/kirk.md#key-of-the-console).
 
 ## Second layer
 

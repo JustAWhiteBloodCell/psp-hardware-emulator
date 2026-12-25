@@ -117,6 +117,12 @@ class KeysTest(unittest.TestCase):
                 tool.read_keys("#\n" + line)
             self.assertNotIn("c0ffee", str(caught.exception))
 
+    def test_reads_a_constant_for_the_layer_of_the_console(self):
+        self.assertEqual(tool.read_keys("module-console-2 = " + "ab" * 16),
+                         {"module-console-2": b"\xab" * 16})
+        with self.assertRaisesRegex(tool.ModuleError, "line 1"):
+            tool.read_keys("module-console-2 = " + "ab" * 144)
+
     def test_refuses_a_key_that_occurs_twice(self):
         with self.assertRaisesRegex(tool.ModuleError, "line 2"):
             tool.read_keys(("kirk1 = " + "01" * 16 + "\n") * 2)
