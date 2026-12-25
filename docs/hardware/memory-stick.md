@@ -174,22 +174,25 @@ The VSH can start the system again. For example, it does this after it repairs t
 
 ## Emulation
 
-The module is `crates/psp-core/src/memory_stick.rs`.
+The module is `crates/psp-core/src/memory_stick.rs`. Its parts are in `crates/psp-core/src/memory_stick/`.
 
 - There is no stick, so the state in the system registers is always 0.
-- A reset is complete immediately, and makes its register 0. This is a `guess`.
-- The two registers only keep the known bits of the start. No other part of the emulator uses these values.
-- Each register is 0 at the start of the machine. This is a `guess`.
-- No transfer can start, so `0x1D200000` and `0x1D200038` are always 0. For bits 5 and 12 of `0x1D200038`, this is a `guess`: a console with no stick possibly has different values. A driver that waits for them gets its time limit.
-- A write to these two registers is a fault. `0x1D200040` accepts only 0.
-- An unknown register, an unknown bit or an access that does not have the width of its register is a fault.
-- The controller gives no interrupt.
+- A reset is complete immediately, and makes its register 0. A reset of the interface also ends the packet and its interrupt. This is a `guess`.
+- The other bits of `0x1D200004` and bits 0 to 2 of `0x1D20003C` only keep their values.
+- Each register is 0 at the start of the machine, but bits 5 and 12 of the status are 1. This is a `guess`.
+- Bit 5 of the status is always 1, because we do not know its function.
+- A packet needs no time. Without a stick, a packet ends with bit 8 of the status. A packet to the stick first waits for all its data. This is a `guess`.
+- The end of a packet sets the interrupt. Bit 13 of `0x1D20003C` lets it go to line 7. The interrupt also waits while this bit is 0, which is a `guess`.
+- Bit 11 of `0x1D20003C` is always 0 for a read. This is a `guess`.
+- No program can start, so `0x1D200000` is always 0. `0x1D200040` accepts only 0.
+- These are faults: an unknown register or bit, an unknown packet code, a packet with no data, a packet during a different one, and data that no packet needs. An access that does not have the width of its register is also a fault.
 
-A stick needs the packets, the program unit, DMA, the interrupts and a source of data. These parts do not exist yet.
+A stick needs the program unit, DMA and a source of data. These parts do not exist yet.
 
 ## Open questions
 
 - **What is `0x1D200038` with no stick?** Read it on a console after the start, with and without a stick.
+- **How does a packet end with no stick?** Send one packet in each direction on a console. Read the status until it does not change.
 - **What does a reset do to the other bits?** Read `0x1D200004` and `0x1D20003C` on a console, before and after each reset.
 - **How long is a reset?** Measure the time on a console until the bit is 0.
 - **Are the instructions of the program unit correct?** Run small programs on a console. Read the result, the counters and the program address after each one.

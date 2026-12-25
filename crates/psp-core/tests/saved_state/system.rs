@@ -64,10 +64,29 @@ fn a_request_between_the_cpus_waits() {
 fn the_memory_stick_controller_keeps_its_registers() {
     let mut stick = MemoryStick::default();
     let memory = &mut Memory::local_ram();
-    for (offset, value) in [(0x04, 0x0204), (0x3C, 0x2005)] {
+    for (offset, value) in [(0x04, 0x0204), (0x3C, 0x2005), (0x30, 0x4004)] {
         let result = stick.write_narrow(offset, Narrow::Bits16, value, memory);
         assert_eq!(result, Some(Ok(())));
     }
+    assert_ne!(stick.interrupts(), 0);
+    check(0x44, MemoryStick::default, stick);
+}
+
+#[test]
+fn a_memory_stick_packet_continues_after_a_load() {
+    let mut stick = MemoryStick::default();
+    let memory = &mut Memory::local_ram();
+    let result = stick.write_narrow(0x30, Narrow::Bits16, 0x8009, memory);
+    assert_eq!(result, Some(Ok(())));
+    stick.write(0x34, 0x0403_0201, memory).unwrap();
+    let mut loaded = load(MemoryStick::default(), &save(&mut stick)).unwrap();
+    for _ in 0..3 {
+        let status = loaded.read_narrow(0x38, Narrow::Bits16);
+        assert_eq!(status, Some(Ok(0x4020)));
+        loaded.write(0x34, 0, memory).unwrap();
+    }
+    let status = loaded.read_narrow(0x38, Narrow::Bits16);
+    assert_eq!(status, Some(Ok(0x1120)));
     check(0x44, MemoryStick::default, stick);
 }
 
