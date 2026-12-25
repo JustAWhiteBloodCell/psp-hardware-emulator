@@ -23,9 +23,14 @@ These versions are not targets, and the firmware suite does not start them. No v
 |---|---|---|---|
 | 1.51 | Gets to the menu | Gets to the menu | `efea209` |
 | 1.52 | Gets to the menu | Gets to the menu | `efea209` |
+| 2.00 | Gets to the menu | Gets to the menu | `0dfdbca` |
+| 2.01 | Gets to the menu | Gets to the menu | `0dfdbca` |
+| 2.50 | Gets to the menu | Gets to the menu | `0dfdbca` |
 
-- The first start had 1740 frames, with six button presses for the questions of the firmware. The second start had 600 frames, and it used the NAND and the syscon state of the first one.
-- In the first start, the two versions gave the same warnings as 1.50, with the same numbers. There was one more warning: they send packet `0x12` to the ATA drive when there is no disc. The emulator invents the answer.
+- For 1.51 and 1.52, the first start had 1740 frames, with six button presses for the questions of the firmware, and the second start had 600 frames. For 2.00 to 2.50, they had 1890 and 810 frames. The second start used the NAND and the syscon state of the first one.
+- In the first start, 1.51 and 1.52 gave the same warnings as 1.50, with the same numbers. There was one more warning: they send packet `0x12` to the ATA drive when there is no disc. The emulator invents the answer.
+- An image of 2.00 or later needs the [layer of the console](formats/psp-module.md#layer-of-the-console). The [image tool](formats/nand-image.md#full-image) adds it.
+- 2.00 to 2.50 use KIRK command 8 with the [key of the emulated console](hardware/kirk.md#key-of-the-console), which gives a warning.
 - The ID storage had only an invented region table.
 - We did not test a disc, a Memory Stick, a saved state or the sleep with these versions. We looked at the pictures, but we have no hashes for them.
 
@@ -51,12 +56,12 @@ A person can install a CFW in different ways:
 
 | Need | Reason | Evidence | What we have now |
 |---|---|---|---|
-| The Sony firmware for that CFW | The new cIPL of ARK-4 needs 6.60 or 6.61 | `documented` [2] | 1.50, 1.51 and 1.52 get to the menu. We have no complete image of 6.60 or 6.61 |
+| The Sony firmware for that CFW | The new cIPL of ARK-4 needs 6.60 or 6.61 | `documented` [2] | 1.50 to 2.50 get to the menu. We have no complete image of 6.60 or 6.61 |
 | The exact bytes of the boot ROM, for versions from 2.60 | The IPL decrypts its second stage with them. See [Boot ROM](#boot-rom) | `documented` in [boot.md](hardware/boot.md#why-the-boot-rom-is-important) | A user can supply a dump. We do not have one, and we did not test one |
-| A Memory Stick | The installation programs and the plugins are on it. The CFW reads games from it | `documented` [1] | The controller, but no stick. See [memory-stick.md](hardware/memory-stick.md) |
-| A NAND that keeps its changes after the emulator stops | The installation writes modules to the flash. A cIPL is also in the NAND | `documented` [1] [2] | The device can erase and write pages. The changes stay in memory, and the emulator loses them when it stops |
+| A Memory Stick | The installation programs and the plugins are on it. The CFW reads games from it | `documented` [1] | The controller and a stick with an image file of the user. See [memory-stick.md](hardware/memory-stick.md) |
+| A NAND that keeps its changes after the emulator stops | The installation writes modules to the flash. A cIPL is also in the NAND | `documented` [1] [2] | The device can erase and write pages. The option `--nand-changes` keeps the changes in a different file. See [nand-changes.md](formats/nand-changes.md) |
 | A boot ROM that accepts a classic cIPL | This cIPL contains a false block, and the boot ROM of old models accepts it | `documented` [2] | We did not test this. A dump of the boot ROM does the same as the console, if our KIRK is correct |
-| The correct effect of a reset on the boot ROM | The new cIPL uses an error in the reset, and the boot ROM is then not in the memory map | `documented` [2] | A reset hides the boot ROM. We did not compare the details |
+| The correct effect of a reset on the boot ROM | The new cIPL uses an error in the reset, and the boot ROM is then not in the memory map | `documented` [2] | A reset hides the boot ROM and keeps the CPU registers. The new cIPL then [starts the IPL of 6.61](hardware/cfw-start.md#trial-of-the-new-cipl) |
 | The start from the Memory Stick | The boot ROM reads GPIO pin 4. If it is 1, the boot ROM loads the IPL from the Memory Stick. The position of the IPL is possibly sector 16 | `documented` in [boot.md](hardware/boot.md#sequence) for the pin. The sector is a `guess` | Our boot ROM stops if the pin is 1 |
 | The signal of the service battery | A service battery makes the console start from the Memory Stick. Syscon possibly knows it by the serial number `0xFFFFFFFF`, and then possibly sets GPIO pin 4 | `documented` [1] for the start. The serial number and the work of syscon are a `guess` | Syscon has no battery, and no function changes the pin |
 
@@ -68,10 +73,10 @@ The guesses about sector 16 and the serial number come from a search result. We 
 
 Games also need the first four steps.
 
-1. Get a picture from 1.50.
-2. Add the buttons and the analog stick. This is complete, but we did not test it with firmware.
-3. Add the Memory Stick, with an image file of the user.
-4. Keep the changes of the NAND between runs. The owner must decide how: in the image file, or in a different file.
+1. Get a picture from 1.50. This is complete.
+2. Add the buttons and the analog stick. This is complete.
+3. Add the Memory Stick, with an image file of the user. This is complete.
+4. Keep the changes of the NAND between runs. This is complete. The changes are in a different file.
 5. Get a [dump of the boot ROM](hardware/boot-rom-dump.md) from a console, and start 6.61 with it. Games for new firmware versions need this step too.
 6. Start PRO on 6.61 as a live CFW. It does not need a cIPL or a service battery.
 7. Start a CFW from the NAND with a cIPL.
