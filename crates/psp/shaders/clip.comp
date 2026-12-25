@@ -192,7 +192,7 @@ Corner corner_of(ClipVertex vertex, ClipVertex last) {
     to_screen(vertex.position, screen);
     return Corner(
         screen, source.color / 255.0, vertex.texture_position.xyz / vertex.position.w,
-        vec4(source.second_color, vertex.fog) / 255.0, vec4(0.0)
+        vec4(source.second_color, floor(vertex.fog)) / 255.0, vec4(0.0)
     );
 }
 
@@ -259,14 +259,15 @@ void write_point(uint result, ClipVertex vertex) {
     ));
 }
 
-// The part is 0 at the start and 1 at the end. The values continue outside the line.
+// The part is 0 at the start and 1 at the end. The values continue outside the line. The vertex shader
+// needs the colors and the fog of the ends.
 Corner line_corner(Corner start, Corner end, float part, vec2 side) {
     precise Corner corner;
     corner.screen = start.screen + (end.screen - start.screen) * part + vec3(side, 0.0);
-    corner.color = start.color + (end.color - start.color) * part;
+    corner.color = part < 0.5 ? start.color : end.color;
     corner.texture_position =
         start.texture_position + (end.texture_position - start.texture_position) * part;
-    corner.effects = start.effects + (end.effects - start.effects) * part;
+    corner.effects = part < 0.5 ? start.effects : end.effects;
     corner.line = vec4(start.screen.xy, end.screen.xy);
     return corner;
 }

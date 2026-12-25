@@ -5,7 +5,7 @@ use crate::{
         Bench, Corner, LINE_STRIP, LINES, OLD, POINTS, SIDE, SMOOTH, TARGET, drawn, scissor_end,
     },
     diamond::{Point, has_pixel},
-    geometry::Vertex,
+    geometry::{Vertex, line_color},
     model::{DEPTHS, Random, THROUGH_TYPE, deep_bench, draw},
     software_gpu,
 };
@@ -95,7 +95,7 @@ fn a_line_between_two_steps_has_the_pixels_of_its_diamonds() {
 }
 
 /// A pixel has the values of its center, also if the center is before the start of the line. The
-/// tolerance is 1, because the host rounds in a different way.
+/// tolerance of the depth is 1, because the host rounds in a different way.
 #[test]
 fn the_values_of_a_line_continue_outside_its_ends() {
     software_gpu::run(
@@ -127,11 +127,9 @@ fn the_values_of_a_line_continue_outside_its_ends() {
                     };
                     let name = format!("{seed}: {start:?} to {end:?}, ({x}, {y})");
                     let found = bench.pixel(x, y) as u8;
-                    let expected = value(red.into(), last_red.into(), 255);
-                    assert!(
-                        (i64::from(found) - expected).abs() <= 1,
-                        "{name}: {found}, {expected}"
-                    );
+                    let center = [x, y].map(|at| i64::from(at) * 16 + 8);
+                    let color = line_color([(start, red), (end, last_red)], center);
+                    assert_eq!(i64::from(found), color.clamp(0, 255), "{name}");
                     let at = DEPTHS + (y * SIDE + x) * 2;
                     let found = u16::from_le_bytes(bench.memory.read(PhysAddr(at)).unwrap());
                     let expected = value(depth.into(), last_depth.into(), 65535);
@@ -193,7 +191,6 @@ fn separate_lines_use_two_vertices() {
     });
 }
 
-/// The tolerance is 1, because the host can round a color between two vertices up or down.
 #[test]
 fn a_line_has_the_colors_between_its_vertices() {
     software_gpu::run(
@@ -208,15 +205,9 @@ fn a_line_has_the_colors_between_its_vertices() {
                     let y = if start.1 == end.1 { 3 } else { step };
                     let [red, green, ..] = bench.pixel(x, y).to_le_bytes();
                     let expected = (2 * step + 1) * 255 / 32;
-                    assert!(
-                        u32::from(red).abs_diff(expected) <= 1,
-                        "{end:?}, {step}: {red}"
-                    );
-                    let expected = 255 - expected;
-                    assert!(
-                        u32::from(green).abs_diff(expected) <= 1,
-                        "{end:?}, {step}: {green}"
-                    );
+                    assert_eq!(u32::from(red), expected, "{end:?}, {step}");
+                    let expected = (31 - 2 * step) * 255 / 32;
+                    assert_eq!(u32::from(green), expected, "{end:?}, {step}");
                 }
             }
         },

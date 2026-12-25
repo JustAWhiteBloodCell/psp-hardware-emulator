@@ -15,8 +15,8 @@ use gpu::{Image, Kind};
 use psp_core::graphics_engine::state::Area;
 use sdl3::{
     gpu::{
-        Buffer, BufferBinding, BufferUsageFlags, CommandBuffer, Device, GraphicsPipeline,
-        RenderPass, Sampler, SamplerCreateInfo, TextureSamplerBinding, Viewport,
+        Buffer, BufferUsageFlags, CommandBuffer, Device, GraphicsPipeline, RenderPass, Sampler,
+        SamplerCreateInfo, TextureSamplerBinding, Viewport,
     },
     rect::Rect,
 };
@@ -146,7 +146,8 @@ impl Passes {
         });
         let models: Vec<&Model> = models.collect();
         let bytes = shapes::bytes(flat.flatten());
-        let usage = BufferUsageFlags::VERTEX | BufferUsageFlags::COMPUTE_STORAGE_WRITE;
+        let usage =
+            BufferUsageFlags::GRAPHICS_STORAGE_READ | BufferUsageFlags::COMPUTE_STORAGE_WRITE;
         let count: usize = shapes().map(Shapes::count).sum();
         let buffer = gpu::new_buffer(device, usage, &bytes, count as u32 * 3 * VERTEX_SIZE)?;
         let flat = bytes.len() as u32 / (3 * VERTEX_SIZE);
@@ -170,7 +171,7 @@ impl Passes {
         self.count += 1;
         targets.render(device, command, pieces[0].job.has_depth, |pass| {
             device.set_viewport(pass, Viewport::new(0.0, 0.0, VIEWPORT, VIEWPORT, 0.0, 1.0));
-            pass.bind_vertex_buffers(0, &[BufferBinding::new().with_buffer(vertices)]);
+            pass.bind_vertex_storage_buffers(0, std::slice::from_ref(vertices));
             for piece in pieces {
                 let old_colors = targets.old_colors().filter(|_| piece.copy.is_some());
                 self.draw_piece(command, pass, piece, old_colors);

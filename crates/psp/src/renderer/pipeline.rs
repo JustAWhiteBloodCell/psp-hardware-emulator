@@ -1,13 +1,13 @@
 //! The programs and fixed settings of the GPU for a draw.
 
-use super::{Error, shapes};
+use super::Error;
 use psp_core::graphics_engine::state::Comparison;
 use sdl3::{
     gpu::{
         BlendFactor, BlendOp, ColorComponentFlags, ColorTargetBlendState, ColorTargetDescription,
         CompareOp, CullMode, DepthStencilState, Device, FrontFace, GraphicsPipeline,
         GraphicsPipelineTargetInfo, PrimitiveType, RasterizerState, Shader, ShaderFormat,
-        ShaderStage, TextureFormat, VertexInputState,
+        ShaderStage, TextureFormat,
     },
     sys::gpu::SDL_GPUColorComponentFlags,
 };
@@ -49,8 +49,8 @@ impl Pipelines {
         let vertex = include_bytes!("../../shaders/shape.vert.spv");
         let pixel = include_bytes!("../../shaders/pixel.frag.spv");
         Ok(Self {
-            vertex: shader(device, vertex, ShaderStage::Vertex, 0)?,
-            pixel: shader(device, pixel, ShaderStage::Fragment, 2)?,
+            vertex: shader(device, vertex, ShaderStage::Vertex)?,
+            pixel: shader(device, pixel, ShaderStage::Fragment)?,
             made: HashMap::new(),
         })
     }
@@ -74,11 +74,6 @@ impl Pipelines {
             .with_vertex_shader(&self.vertex)
             .with_fragment_shader(&self.pixel)
             .with_primitive_type(PrimitiveType::TriangleList)
-            .with_vertex_input_state(
-                VertexInputState::new()
-                    .with_vertex_buffer_descriptions(&[shapes::vertex_buffer()])
-                    .with_vertex_attributes(&shapes::vertex_attributes()),
-            )
             .with_rasterizer_state(
                 RasterizerState::new()
                     .with_front_face(FrontFace::Clockwise)
@@ -91,12 +86,18 @@ impl Pipelines {
     }
 }
 
-/// The pixel shader has two images and two blocks of settings.
-fn shader(device: &Device, code: &[u8], stage: ShaderStage, inputs: u32) -> Result<Shader, Error> {
+/// The vertex shader reads the vertices from a buffer. The pixel shader has two images and two blocks of
+/// settings.
+fn shader(device: &Device, code: &[u8], stage: ShaderStage) -> Result<Shader, Error> {
+    let (buffers, inputs) = match stage {
+        ShaderStage::Vertex => (1, 0),
+        ShaderStage::Fragment => (0, 2),
+    };
     let shader = device
         .create_shader()
         .with_code(ShaderFormat::SPIRV, code, stage)
         .with_entrypoint(c"main")
+        .with_storage_buffers(buffers)
         .with_samplers(inputs)
         .with_uniform_buffers(inputs)
         .build()?;

@@ -6,22 +6,18 @@ ivec4 to_integers(vec4 color) {
     return ivec4(round(color * 255.0));
 }
 
-// The GE drops the fraction of a color between the vertices. The small part keeps a color without
-// a fraction. A pixel at the end of a line can be outside the limits.
-ivec4 drop_fractions(vec4 color) {
-    return clamp(ivec4(floor(color * 255.0 + 1.0 / 64.0)), 0, 255);
-}
-
 #include "rules.glsl"
 #include "lines.glsl"
+#include "plane.glsl"
 #include "texture.glsl"
 #include "pixel_tests.glsl"
 #include "blending.glsl"
 
-layout(location = 0) in vec4 in_color;
-layout(location = 1) in vec3 in_texture;
+layout(location = 0) in vec3 in_texture;
+// The three parts of a plane.
+layout(location = 2) flat in ivec4 in_color[3];
 // The second color and the fog.
-layout(location = 2) in vec4 in_effects;
+layout(location = 5) flat in ivec4 in_effects[3];
 
 layout(location = 0) out vec4 out_color;
 
@@ -52,6 +48,12 @@ ivec3 add_fog(ivec3 color, int level) {
     return has_fog ? (color * level + fog_color * (255 - level) + 255) / 256 : color;
 }
 
+// A pixel at the end of a line can be outside the limits.
+ivec4 smooth_color(ivec4 parts[3]) {
+    Plane plane = Plane(parts[0], parts[1], parts[2]);
+    return clamp(value_at(plane, pixel_center()), 0, 255);
+}
+
 bool is_in_depth_range() {
     // A pixel at the end of a line can be outside the limits.
     int depth = clamp(int(round(gl_FragCoord.z * 65535.0)), 0, 65535);
@@ -59,7 +61,7 @@ bool is_in_depth_range() {
 }
 
 void main() {
-    ivec4 color = drop_fractions(in_color);
+    ivec4 color = smooth_color(in_color);
     Line line = find_line();
     if (has_smooth_lines && line.size != 0) {
         color.a = smooth_alpha(line);
@@ -69,7 +71,7 @@ void main() {
     if (!is_in_line(line) || !is_in_depth_range()) {
         discard;
     }
-    ivec4 effects = drop_fractions(in_effects);
+    ivec4 effects = smooth_color(in_effects);
     color.rgb = add_fog(add_second_color(color.rgb, effects.rgb), effects.a);
     if (!passes_alpha_test(color.a) || !passes_color_test(color.rgb)) {
         discard;

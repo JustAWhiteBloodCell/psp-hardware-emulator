@@ -332,8 +332,7 @@ In through mode, the control points are screen coordinates, and their texture co
 We compared our renderer with the two pictures of source [48]. They show 48 surfaces with 4 or more control points in each direction. Two of them have indices of 32 bits. We did not make these pictures.
 
 - Triangles, lines and points have the same pixels as on the console, and the texture has the same texels.
-- The colors are equal without smooth shading, and for points. With smooth shading, 802 of 36,506 pixels are different. There, one or more of red, green and blue are 1 more than on the console.
-- A possible cause is the rule for the color of a pixel in [Shapes](#shapes), because we use the numbers of the host there. We did not examine this.
+- All colors are equal. See [Smooth colors](#smooth-colors).
 
 #### Points of a surface
 
@@ -532,7 +531,7 @@ These facts are `documented` [5]. We examined only through mode.
 - The GE draws a pixel if its center is in the shape. Thus the right and bottom sides of a rectangle are not in it. For a triangle, a center on the left or top side is in the shape. A rectangle with a transformation also contains a center that is 1/16 pixel to the left of its left side. If it goes from the bottom left to the top right, this rule is also for its top side. `documented` [16] and [31]
 - The drawing area starts at the scissor start. It ends at the smaller value of the scissor end and the region end, for X and for Y. The end is the last pixel in the area.
 - Without smooth shading, a triangle has the color of its last vertex.
-- In a triangle, a pixel has the color and the depth of its center. The GE drops the fractions. It calculates the change for each 1/16 pixel with 14 bits after the point, and we use the numbers of the host. `documented` [17]
+- In a triangle, a pixel has the color and the depth of its center. The GE drops the fractions. `documented` [17] See [Smooth colors](#smooth-colors). For the depth, we use the numbers of the host.
 - A rectangle has the color and the depth of its second corner, also with smooth shading.
 - With fog, the half of a rectangle with the first corner has the fog of the second corner. The other half has the fog of the first corner. Source [5] did not examine the exact middle.
 - In a rectangle with a transformation, S / W changes with X, T / W changes with Y, and 1 / W changes with X. Thus the picture is not a usual perspective if the two corners have a different W. If the texture is turned, S / W changes with Y, and T / W changes with X. `documented` [31]
@@ -541,6 +540,34 @@ These facts are `documented` [5]. We examined only through mode.
 - All triangles of a strip or a fan have the direction of the first one.
 - Culling has no effect on points, lines, rectangles and in clear mode.
 - A draw changes alpha in the color buffer only with the stencil test or in clear mode.
+
+### Smooth colors
+
+The GE calculates the color of a pixel with integers. The color, the second color and the fog use the same steps. `documented` [17], and [41] for a line
+
+1. The corners have locations in 1/16 pixel. The area of the triangle is the cross product of two sides.
+2. The GE calculates 1 / area with 16 bits, from the first bit that is 1. It drops the other bits.
+3. It calculates the change of each value for 1/16 pixel along X and along Y. This is the change for the full area × (1 / area). The result has 14 bits after the point, and it goes to the next smaller number, also below 0.
+4. The calculation starts at one corner, with its exact color. The value of a pixel is this color + the changes to the center of the pixel. The GE drops the fraction, and the color stays between 0 and 255.
+
+- The start is usually the corner on the left. It is the corner on the right if the longest side along Y is on the right, and no side is horizontal. If two corners have the same X, the higher one is the start.
+- A line uses its length along the longer axis in place of the area. It starts at its first vertex.
+
+Step 2 is `inferred` from three pictures of a console, [48] and [51]. Source [5] uses a table there, and we do not use it. These are the results:
+
+| Method | Surfaces: 36,506 pixels | Triangle: 4,995 pixels |
+|---|---|---|
+| Numbers of the host | 802 different | 139 different |
+| These steps with an exact division | 104 different | 0 different |
+| These steps | 0 different | 0 different |
+
+- The surfaces have triangles, lines and points in through mode. The triangle is one primitive with a transformation.
+- For the surfaces, 15 bits or less in step 2 give different pixels. 17 to 32 bits give the same pixels as 16 bits. Thus the correct number is possibly larger. We use 16, because source [5] has a result of this size.
+- With the corner on the left as the only start, 399 pixels of the triangle are different.
+- No picture has the fog or a second color.
+- We did not make these pictures, and we did not measure this. See [Open questions](#open-questions).
+
+For a triangle with a side of 4096 pixels or more, we use the floating-point numbers of the host. We do not know what the GE does.
 
 ### Points
 
@@ -562,8 +589,7 @@ The sources give two rules for the pixels of a line. We use the diamond rule, in
 The values of a pixel come from its center:
 
 - The color, the depth and the texture coordinates change along the longer axis. The center can be before the start of the line or after its end. Then the values continue outside those of the vertices, up to their limits. `documented` [41], [42] and [43]
-- The GE calculates the change for each 1/16 pixel with 14 bits after the point, and we use the numbers of the host.
-- We do the same for the fog, and for the texture coordinates of through mode. This is a `guess`.
+- The color has the steps of [Smooth colors](#smooth-colors). For the depth and the texture coordinates, we use the numbers of the host. That the texture coordinates of through mode change in this way is a `guess`.
 - A line without smooth shading has the color of its last vertex. `documented` [5]
 - A line without a length has no pixels.
 
@@ -848,6 +874,7 @@ That programs do not do this is a `guess`. Firmware 1.50 gives the same pictures
 - **Does a single vertex with only zeros draw a point?** Fill the color buffer with a known color. Set the commands `0xF0` to `0xF9` to 0, with and without through mode and with different offsets, and look for a changed pixel. Then set `0xF6` to a color and do it again.
 - **How does a copy move a line onto itself?** Copy a line with known pixels one pixel to the right, and read it.
 - **Which normal does a vertex without a normal have?** Source [5] uses the last normal of an earlier vertex, and we use 0, 0, 0. Draw a vertex with a normal and then one without it, with a light.
+- **How many bits does 1 / area have?** Draw smooth triangles with many different areas, and compare them with the steps of [Smooth colors](#smooth-colors) for 16 bits and more.
 - **Does the vertex address move after a surface with less than 4 control points?** Draw one with 3 x 4 points, and read the address.
 - **Which color does a vertex without a color have?** Draw a point in through mode with different colors of the material.
 - **What does a texture do without texture coordinates?** Draw a rectangle with a texture and a vertex type without coordinates.
@@ -928,3 +955,4 @@ That programs do not do this is a `guess`. Firmware 1.50 gives the same pictures
 48. pspautotests, the programs and the pictures [`bezier`](https://github.com/hrydgard/pspautotests/blob/master/tests/gpu/primitives/bezier.cpp) and [`spline`](https://github.com/hrydgard/pspautotests/blob/master/tests/gpu/primitives/spline.cpp)
 49. pspautotests, the program and the picture [`indices`](https://github.com/hrydgard/pspautotests/blob/master/tests/gpu/primitives/indices.cpp)
 50. PPSSPP, the change for the [size of an index](https://github.com/hrydgard/ppsspp/commit/16ea2cbf88e48646c66a0621aa8cc0e89c6c2322) of 2026-09-28
+51. pspautotests, the program and the picture [`triangle`](https://github.com/hrydgard/pspautotests/blob/master/tests/gpu/triangle/triangle.c)

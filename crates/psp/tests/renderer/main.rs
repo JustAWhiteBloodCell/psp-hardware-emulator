@@ -17,6 +17,7 @@ mod pixel_tests;
 mod read_back;
 mod render_passes;
 mod shapes;
+mod smooth_colors;
 mod smooth_lines;
 #[path = "../../../gpu/tests/images/software_gpu.rs"]
 mod software_gpu;

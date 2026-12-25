@@ -29,6 +29,8 @@ pub fn line(ends: &[Vertex; 2], is_smooth: bool) -> Option<[Triangle; 2]> {
     let line = [start.position, end.position].map(|[x, y, _]| [x, y]);
     let corner = |part: f32, side: f32| {
         let mut corner = start.mix(&end, part);
+        // The vertex shader needs the colors of the ends.
+        corner.color = if part < 0.5 { start.color } else { end.color };
         corner.position[short] += side;
         corner.line = line;
         corner

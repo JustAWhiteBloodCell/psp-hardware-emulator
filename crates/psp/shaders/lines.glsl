@@ -1,11 +1,15 @@
 // Finds if a line has this pixel. See docs/hardware/graphics-engine.md#lines
 
 // The start and the end of the line in pixels. The two are equal if the shape is not a line.
-layout(location = 3) flat in vec4 in_line;
+layout(location = 1) flat in vec4 in_line;
 
 // Numbers of 1/16 pixel.
 const int PIXEL = 16;
 const int HALF_PIXEL = 8;
+
+ivec2 pixel_center() {
+    return ivec2(gl_FragCoord.xy) * PIXEL + HALF_PIXEL;
+}
 
 // The offset is from the center of the pixel. X is along the longer axis of the line.
 bool is_in_diamond(ivec2 offset) {
@@ -24,8 +28,7 @@ struct Line {
 
 // The size is 0 if the shape is not a line.
 Line find_line() {
-    ivec2 center = ivec2(gl_FragCoord.xy) * PIXEL + HALF_PIXEL;
-    ivec4 ends = ivec4(floor(in_line * PIXEL)) - center.xyxy;
+    ivec4 ends = ivec4(floor(in_line * PIXEL)) - pixel_center().xyxy;
     ivec2 size = ends.zw - ends.xy;
     if (abs(size.x) <= abs(size.y)) {
         ends = ends.yxwz;

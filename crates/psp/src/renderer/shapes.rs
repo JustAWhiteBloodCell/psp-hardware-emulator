@@ -2,7 +2,6 @@
 
 use super::lines;
 use psp_core::graphics_engine::renderer::{Primitive, Vertex};
-use sdl3::gpu::{VertexAttribute, VertexBufferDescription, VertexElementFormat, VertexInputRate};
 
 pub type Triangle = [Corner; 3];
 
@@ -23,7 +22,6 @@ impl Corner {
     pub fn mix(&self, end: &Self, part: f32) -> Self {
         Self {
             position: mix(self.position, end.position, part),
-            color: mix(self.color, end.color, part),
             texture: mix(self.texture, end.texture, part),
             ..*self
         }
@@ -45,13 +43,8 @@ fn mix<const N: usize>(start: [f32; N], end: [f32; N], part: f32) -> [f32; N] {
     std::array::from_fn(|at| start[at] + (end[at] - start[at]) * part)
 }
 
-const COLOR_START: u32 = 12;
-const TEXTURE_START: u32 = COLOR_START + 16;
-/// The second color and the fog.
-const EFFECTS_START: u32 = TEXTURE_START + 12;
-const LINE_START: u32 = EFFECTS_START + 16;
-/// The shader `clip.comp` writes vertices with the same size.
-pub const VERTEX_SIZE: u32 = LINE_START + 16;
+/// In bytes. The shader `clip.comp` writes vertices with the same size, and `shape.vert` reads them.
+pub const VERTEX_SIZE: u32 = 18 * 4;
 
 /// All triangles of a strip or a fan have the direction of the first one.
 pub fn triangles(primitive: Primitive, vertices: &[Vertex], is_smooth: bool) -> Vec<Triangle> {
@@ -148,35 +141,4 @@ pub fn bytes<'a>(triangles: impl Iterator<Item = &'a Triangle>) -> Vec<u8> {
         })
         .flat_map(f32::to_ne_bytes)
         .collect()
-}
-
-pub fn vertex_buffer() -> VertexBufferDescription {
-    VertexBufferDescription::new()
-        .with_slot(0)
-        .with_pitch(VERTEX_SIZE)
-        .with_input_rate(VertexInputRate::Vertex)
-}
-
-pub fn vertex_attributes() -> [VertexAttribute; 5] {
-    [
-        VertexAttribute::new()
-            .with_location(0)
-            .with_format(VertexElementFormat::Float3),
-        VertexAttribute::new()
-            .with_location(1)
-            .with_format(VertexElementFormat::Float4)
-            .with_offset(COLOR_START),
-        VertexAttribute::new()
-            .with_location(2)
-            .with_format(VertexElementFormat::Float3)
-            .with_offset(TEXTURE_START),
-        VertexAttribute::new()
-            .with_location(3)
-            .with_format(VertexElementFormat::Float4)
-            .with_offset(EFFECTS_START),
-        VertexAttribute::new()
-            .with_location(4)
-            .with_format(VertexElementFormat::Float4)
-            .with_offset(LINE_START),
-    ]
 }

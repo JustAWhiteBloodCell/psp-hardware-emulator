@@ -203,7 +203,7 @@ fn draw_layer(
     let vertices = vertices(bench.state()).into_iter();
     let vertices = vertices.map(|vertex| Vertex {
         position: vertex.position,
-        color: color(&vertex).map(|value| value.round() as u8),
+        color: color(&vertex).map(|value| value as u8),
         texture: divide_by_q(vertex.texture, GRADIENT_SIDE.into())
             .map(|at| at * f32::from(GRADIENT_SIDE)),
         ..Vertex::default()
