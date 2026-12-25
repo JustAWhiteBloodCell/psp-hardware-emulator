@@ -11,6 +11,7 @@ use crate::{
     saved_state::{Section, StateError, Value},
 };
 
+const SLEEP: u8 = 0x11;
 const READ_DATA: u8 = 0x20;
 const WRITE_DATA: u8 = 0x21;
 const READ_ATTRIBUTES: u8 = 0x24;
@@ -41,6 +42,8 @@ enum Phase {
     /// The stick already has the data of the first sector.
     Read(Rest, Box<Sector>),
     Write(Rest),
+    /// The next command ends it.
+    Sleep,
 }
 
 pub(super) struct Commands {
@@ -64,19 +67,31 @@ impl Commands {
         self.storage.is_protected()
     }
 
+    pub(super) fn is_asleep(&self) -> bool {
+        match self.phase {
+            Phase::Sleep => true,
+            Phase::Idle | Phase::Read(..) | Phase::Write(_) => false,
+        }
+    }
+
     pub(super) fn start(&mut self, command: u8, count: u16, first: u32) -> Result<u8, Fault> {
         if command == STOP {
             self.phase = Phase::Idle;
             return Ok(COMPLETE);
         }
+        if self.phase.is_transfer() {
+            return Err(unsupported("a command during the transfer", command.into()));
+        }
+        self.phase = Phase::Idle;
         let area = match command {
+            SLEEP => {
+                self.phase = Phase::Sleep;
+                return Ok(COMPLETE);
+            }
             READ_DATA | WRITE_DATA => Area::User,
             READ_ATTRIBUTES => Area::Attributes,
             _ => return Err(unsupported("the command of the stick", command.into())),
         };
-        if !self.phase.is_idle() {
-            return Err(unsupported("a command during the transfer", command.into()));
-        }
         if count == 0 {
             return Err(unsupported("a command with the data count", 0));
         }
@@ -184,7 +199,7 @@ impl Value for Commands {
         )?;
         section.value(phase)?;
         let is_inside = match phase {
-            Phase::Idle => true,
+            Phase::Idle | Phase::Sleep => true,
             Phase::Read(rest, _) => {
                 let rest = *rest;
                 rest.count > 0 && self.has(rest)
@@ -199,10 +214,10 @@ impl Value for Commands {
 }
 
 impl Phase {
-    fn is_idle(&self) -> bool {
+    fn is_transfer(&self) -> bool {
         match self {
-            Self::Idle => true,
-            Self::Read(..) | Self::Write(_) => false,
+            Self::Idle | Self::Sleep => false,
+            Self::Read(..) | Self::Write(_) => true,
         }
     }
 
@@ -212,6 +227,7 @@ impl Phase {
             Self::Idle => 0,
             Self::Read(..) => 1,
             Self::Write(_) => 2,
+            Self::Sleep => 3,
         }
     }
 }
@@ -220,7 +236,7 @@ impl Value for Phase {
     fn transfer(&mut self, section: &mut Section<'_>) -> Result<(), StateError> {
         let mut number = self.number();
         section.value(&mut number)?;
-        section.check(number <= 2, "the command of the stick")?;
+        section.check(number <= 3, "the command of the stick")?;
         if number != self.number() {
             let rest = Rest {
                 area: Area::User,
@@ -230,11 +246,12 @@ impl Value for Phase {
             *self = match number {
                 1 => Self::Read(rest, Box::new([0; SECTOR_SIZE])),
                 2 => Self::Write(rest),
+                3 => Self::Sleep,
                 _ => Self::Idle,
             };
         }
         match self {
-            Self::Idle => Ok(()),
+            Self::Idle | Self::Sleep => Ok(()),
             Self::Read(rest, sector) => {
                 section.value(rest)?;
                 section.bytes(sector.as_mut())

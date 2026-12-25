@@ -33,6 +33,15 @@ fn a_new_stick_tells_that_it_is_ready() {
     assert_eq!(bytes[..3], [COMPLETE, 0, 0]);
 }
 
+/// The driver of 1.50 reads them in one packet, and it selects 15 registers for writes.
+#[test]
+fn the_driver_can_read_all_registers_of_the_state_together() {
+    let mut controller = with_stick();
+    send(&mut controller, SELECT_REGISTERS, &[0, 8, 0x10, 15]).unwrap();
+    let bytes = receive(&mut controller, READ_REGISTERS, 8);
+    assert_eq!(bytes, Ok(vec![0, 0x80, 0, 0, 1, 1, 0, 0]));
+}
+
 #[test]
 fn the_stick_keeps_the_registers_of_a_command() {
     let mut controller = with_stick();
@@ -93,7 +102,6 @@ fn the_two_sides_must_have_the_same_mode() {
 #[test]
 fn an_unknown_register_of_the_stick_is_a_fault() {
     for (window, first_bad) in [
-        ([0x00, 1, 0x10, 1], 0x00),
         ([0x07, 2, 0x10, 1], 0x08),
         ([0x10, 9, 0x10, 1], 0x18),
         ([0xFF, 2, 0x10, 1], 0xFF),

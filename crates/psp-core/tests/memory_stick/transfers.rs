@@ -17,6 +17,7 @@ const SET_COMMAND: u32 = 14;
 const READ_DATA: u8 = 0x20;
 const WRITE_DATA: u8 = 0x21;
 const STOP: u8 = 0x25;
+const SLEEP: u8 = 0x11;
 
 const REFUSED: u8 = 1 << 0;
 const NEEDS_DATA: u8 = 1 << 5;
@@ -131,7 +132,7 @@ fn a_sector_that_the_host_cannot_write_gives_an_error() {
     assert_eq!(interrupt(&mut controller), COMPLETE | ERROR);
 }
 
-fn protection(controller: &mut MemoryStick) -> u8 {
+fn status_0(controller: &mut MemoryStick) -> u8 {
     send(controller, SELECT_REGISTERS, &[2, 1, 0, 0]).unwrap();
     receive(controller, READ_REGISTERS, 1).unwrap()[0]
 }
@@ -139,13 +140,39 @@ fn protection(controller: &mut MemoryStick) -> u8 {
 #[test]
 fn a_protected_stick_refuses_a_write() {
     let mut sectors = Sectors::new(8);
-    assert_eq!(protection(&mut with_storage(sectors.clone())), 0);
+    assert_eq!(status_0(&mut with_storage(sectors.clone())), 0);
     sectors.is_protected = true;
     let mut controller = with_storage(sectors);
-    assert_eq!(protection(&mut controller), 1);
+    assert_eq!(status_0(&mut controller), 1);
     let refused = COMPLETE | ERROR | REFUSED;
     assert_eq!(command(&mut controller, WRITE_DATA, 1, 0), refused);
     assert_eq!(command(&mut controller, READ_DATA, 1, 0), NEEDS_DATA);
+}
+
+#[test]
+fn a_stick_sleeps_until_the_next_command() {
+    for code in [READ_DATA, WRITE_DATA] {
+        let mut controller = with_storage(Sectors::new(8));
+        assert_eq!(command(&mut controller, SLEEP, 0, 0), COMPLETE);
+        assert_eq!(status_0(&mut controller), 0b10);
+        assert_eq!(command(&mut controller, SLEEP, 0, 0), COMPLETE);
+        assert_eq!(status_0(&mut controller), 0b10);
+        assert_eq!(command(&mut controller, code, 1, 2), NEEDS_DATA);
+        assert_eq!(status_0(&mut controller), 0);
+    }
+    let mut controller = with_storage(Sectors::new(8));
+    command(&mut controller, SLEEP, 0, 0);
+    assert_eq!(command(&mut controller, STOP, 0, 0), COMPLETE);
+    assert_eq!(status_0(&mut controller), 0);
+}
+
+#[test]
+fn a_stick_without_power_does_not_sleep_after_it() {
+    let mut controller = with_storage(Sectors::new(8));
+    command(&mut controller, SLEEP, 0, 0);
+    controller.switch_off();
+    controller.switch_on();
+    assert_eq!(status_0(&mut controller), 0);
 }
 
 /// It has no function for a write, so it cannot change a file.
@@ -169,7 +196,7 @@ fn a_storage_is_protected_if_it_does_not_tell_differently() {
 
 #[test]
 fn an_unknown_command_is_a_fault() {
-    for code in [0x00, 0x10, 0x11, 0x26, 0xFF] {
+    for code in [0x00, 0x10, 0x26, 0xFF] {
         let mut controller = with_storage(Sectors::new(8));
         let fault = unsupported("the command of the stick", code.into());
         let short = send(&mut controller, SET_COMMAND, &[code]);
@@ -191,12 +218,14 @@ fn a_command_without_sectors_is_a_fault() {
 
 #[test]
 fn a_command_during_a_transfer_is_a_fault() {
-    let mut controller = with_storage(Sectors::new(8));
-    command(&mut controller, READ_DATA, 2, 0);
-    let fault = unsupported("a command during the transfer", WRITE_DATA.into());
-    let data = [WRITE_DATA, 0, 1, 0, 0, 0, 0];
-    let result = send(&mut controller, SET_LONG_COMMAND, &data);
-    assert_eq!(result, Err(fault));
+    for code in [WRITE_DATA, SLEEP] {
+        let mut controller = with_storage(Sectors::new(8));
+        command(&mut controller, READ_DATA, 2, 0);
+        let fault = unsupported("a command during the transfer", code.into());
+        let data = [code, 0, 1, 0, 0, 0, 0];
+        let result = send(&mut controller, SET_LONG_COMMAND, &data);
+        assert_eq!(result, Err(fault));
+    }
 }
 
 #[test]

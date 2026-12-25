@@ -12,6 +12,7 @@ The stick has 8-bit registers. The packet SET_RW_REG_ADRS selects which ones the
 
 | Address | Name | Function |
 |---|---|---|
+| `0x00` | | Reserved. `msstor` reads it at `0x2E0`, but it does not use the value |
 | `0x01` | INT | See [INT](#int) |
 | `0x02` | Status 0 | Bit 0 is the write protection. Bit 1 is 1 while the stick sleeps |
 | `0x03` | Status 1 | Errors of an old stick |
@@ -141,14 +142,15 @@ The system information of a real stick has a serial number and an identifier for
 
 The module is `crates/psp-core/src/memory_stick/stick.rs`.
 
-- The stick is a Memory Stick PRO for storage: type 1, category 0 and class 0. It does not sleep.
+- The stick is a Memory Stick PRO for storage: type 1, category 0 and class 0. Its reserved register is 0, which is a `guess`.
 - The interface mode is 1, which is a `guess`. Linux [1] gives no value for it. `mscm` reads it at `0x1F88`, but it does not examine it.
 - After the start of its power, the stick has serial mode, and its INT register has only CED. It is ready immediately. A real stick needs some time.
 - A read does not change the INT register. This is a `guess`.
 - SET_RW_REG_ADRS must have 4 bytes, and GET_INT must have 1 byte. READ_REG and WRITE_REG must have the size that SET_RW_REG_ADRS selected. All other sizes are faults.
 - The host can write only the registers `0x10` to `0x17`. The other writes, and a read of a register that is not in the table, are faults.
 - READ_LONG_DATA and WRITE_LONG_DATA operate only while the INT register has BREQ. Without BREQ, they are faults. All other packets are also faults.
-- The commands are READ_DATA, WRITE_DATA, READ_ATRB and STOP. The code is `command.rs`. All other commands are faults.
+- SLEEP is complete immediately, and it sets bit 1 of status 0. The next command wakes the stick, also STOP. SLEEP needs no data count. That registers and packets do not wake the stick is a `guess`.
+- The commands are SLEEP, READ_DATA, WRITE_DATA, READ_ATRB and STOP. The code is `command.rs`. All other commands are faults.
 - Each command and each sector is complete immediately. After READ_LONG_DATA, the INT register has the value for the next sector before the CPU reads the data. This is a `guess`.
 - EX_SET_CMD writes its count and address to the registers `0x11` to `0x16`. SET_CMD uses the values that are there. This is a `guess`.
 - STOP ends a read or a write, and gives CED. Without a transfer, it does the same. This is a `guess`.

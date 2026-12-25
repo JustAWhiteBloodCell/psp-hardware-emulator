@@ -212,6 +212,17 @@ fn a_read_of_sectors_continues_after_a_load() {
 }
 
 #[test]
+fn a_stick_sleeps_after_a_load() {
+    let mut controller = with_stick();
+    // Sleep, and then select status 0.
+    let packets = [(0x9007, 0x11), (0x8004, 0x0102)];
+    send_packets(&mut controller, &packets);
+    let mut loaded = load(with_stick(), &save(&mut controller)).unwrap();
+    assert_eq!(read_words(&mut loaded, 0x4001)[0], 0b10);
+    check(0x44, with_stick, controller);
+}
+
+#[test]
 fn a_read_of_attributes_continues_after_a_load() {
     let mut controller = with_stick();
     let memory = &mut Memory::local_ram();

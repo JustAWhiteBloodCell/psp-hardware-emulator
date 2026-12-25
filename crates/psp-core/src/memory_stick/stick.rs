@@ -12,6 +12,8 @@ use crate::{
     saved_state::{Section, StateError, Value},
 };
 
+/// The driver reads it together with the other registers, but it does not use the value.
+const RESERVED: u32 = 0x00;
 const INTERRUPT: u32 = 0x01;
 const STATUS_0: u32 = 0x02;
 const STATUS_1: u32 = 0x03;
@@ -32,8 +34,9 @@ const SERIAL: u8 = 0x80;
 const PARALLEL: u8 = 0x00;
 const FIRST_PARAMETERS: [u8; 8] = [SERIAL, 0, 0, 0, 0, 0, 0, 0];
 
-/// The register of status 0.
+/// The bits of status 0.
 const PROTECTED: u8 = 1 << 0;
+const SLEEPS: u8 = 1 << 1;
 
 /// The registers of the next read or write.
 #[derive(Clone, Copy, Default)]
@@ -187,10 +190,9 @@ impl Stick {
 
     fn read(&self, at: u32) -> Result<u8, Fault> {
         match at {
+            RESERVED => Ok(0),
             INTERRUPT => Ok(self.interrupt),
-            // The stick never sleeps.
-            STATUS_0 if self.commands.is_protected() => Ok(PROTECTED),
-            STATUS_0 => Ok(0),
+            STATUS_0 => Ok(self.status_0()),
             // An old stick tells about its errors here.
             STATUS_1 => Ok(0),
             TYPE => Ok(MEMORY_STICK_PRO),
@@ -202,6 +204,16 @@ impl Stick {
                 .and_then(|index| self.parameters.get(index as usize).copied())
                 .ok_or(unsupported("a read of the stick register", at)),
         }
+    }
+
+    fn status_0(&self) -> u8 {
+        let protection = if self.commands.is_protected() {
+            PROTECTED
+        } else {
+            0
+        };
+        let sleep = if self.commands.is_asleep() { SLEEPS } else { 0 };
+        protection | sleep
     }
 
     fn write(&mut self, at: u32, value: u8) -> Result<(), Fault> {
