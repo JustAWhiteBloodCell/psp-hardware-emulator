@@ -182,6 +182,16 @@ The option `--watch-pixel X Y FRAME` shows each draw that changes one pixel in o
 
 **Limits.** A write after each draw changes the groups of [waiting draws](#waiting-draws), so a fault of the groups does not occur in `FRAME`. Compare the picture of the run with a picture without the option. If only the picture without the option is wrong, the fault is in the groups. The option does not show a change by a copy or by the CPU.
 
+### Pictures of draws
+
+The option `--draw-pictures FOLDER FRAME` writes the color buffer to a PPM file after each draw of one frame. It is for a fault with no known pixel. The code is `draw_pictures.rs`, and the limits of [Draws of a pixel](#draws-of-a-pixel) are also for this option.
+
+- The name of the file has the number of the draw, which is the same as for `--watch-pixel`. You can use the two options together.
+- A draw that did not change the buffer has no file. A change of only the alpha gives a file with the same colors.
+- The picture is as wide as the stride, and it has 272 lines or more. For a small buffer, it also shows the memory after the buffer.
+- The program writes a maximum of 500 files, which is approximately 200 MB. It does not replace a file. After an error, it writes no more files, and the run continues.
+- The pictures show the firmware or the game, so do not commit them.
+
 ### Transformation
 
 Compute shaders on the GPU calculate the positions. The GE removes a full triangle if one corner is outside the screen, and a usual vertex shader sees only one corner.

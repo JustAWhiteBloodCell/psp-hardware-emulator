@@ -1,7 +1,9 @@
 //! Runs the machine and shows what it did.
 
 use crate::{
-    boot, disc_options, graphics,
+    boot, disc_options,
+    draw_pictures::DrawPictures,
+    graphics,
     host::Host,
     menu_state::MenuState,
     next_run,
@@ -22,6 +24,9 @@ use psp_core::{
 use std::{error::Error, fs, num::NonZeroU64, process::ExitCode, rc::Rc, slice::Iter};
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
+
+/// They have approximately 200 MB.
+const MOST_DRAW_PICTURES: usize = 500;
 
 /// The arguments after `--boot`.
 pub struct Request<'a> {
@@ -145,6 +150,13 @@ impl<'a> Request<'a> {
             "--accept-certificates" => self.accepts_each_certificate = true,
             "--window" => self.has_window = true,
             "--fast-stalls" => self.graphics.stalls = Stalls::Fast,
+            "--draw-pictures" => {
+                let (Some(folder), Some(frame)) = (values.next(), values.next()) else {
+                    return Err("--draw-pictures needs a folder and a frame".into());
+                };
+                let pictures = DrawPictures::new(folder.into(), frame, MOST_DRAW_PICTURES)?;
+                self.graphics.watches.push(Rc::new(pictures));
+            }
             "--watch-pixel" => {
                 let (Some(x), Some(y), Some(frame)) = (values.next(), values.next(), values.next())
                 else {

@@ -18,6 +18,7 @@ const USAGE: &str = "usage: psp [OPTION]
          [--accept-certificates] [--video-never-ready]
          [--fast-stalls] [--save-state FILE STEP]... [--load-state FILE]
          [--menu-state FILE] [--watch-pixel X Y FRAME]
+         [--draw-pictures FOLDER FRAME]
                   start the machine and stop it after STEPS. --picture writes
                   the last picture of the firmware to a PPM file. --pictures writes one PPM file
                   for each FRAMES frames. --press presses a button from
@@ -56,7 +57,10 @@ const USAGE: &str = "usage: psp [OPTION]
                   its color buffer in FRAME, at the end of the run. It does not
                   show a change by a copy or by the CPU. The renderer then
                   works after each draw, and not in groups. Thus a fault of the
-                  groups does not occur in FRAME";
+                  groups does not occur in FRAME.
+                  --draw-pictures writes the color buffer to a PPM file after
+                  each draw in FRAME that changes it. It has the same limits,
+                  and it writes a maximum of 500 files";
 
 fn main() -> ExitCode {
     match run() {

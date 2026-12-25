@@ -37,7 +37,8 @@ struct Painter {
 }
 
 impl Renderer for Painter {
-    fn draw(&mut self, draw: &Draw<'_>, _: &State, _: &mut Memory) -> Result<(), Fault> {
+    fn draw(&mut self, draw: &Draw<'_>, state: &State, _: &mut Memory) -> Result<(), Fault> {
+        let start = state.color_buffer().address.0;
         let [first, last] = draw.vertices else {
             panic!("a rectangle has two vertices");
         };
@@ -45,7 +46,7 @@ impl Renderer for Painter {
         let [right, bottom, _] = last.position.map(|number| number as u32);
         let color = u32::from_le_bytes(last.color);
         for (x, y) in (top..bottom).flat_map(|y| (left..right).map(move |x| (x, y))) {
-            self.pixels.push((COLORS + (y * STRIDE + x) * 4, color));
+            self.pixels.push((start + (y * STRIDE + x) * 4, color));
         }
         Ok(())
     }
@@ -63,6 +64,8 @@ pub struct Bench {
     engine: GraphicsEngine,
     memory: Memory,
     pub watch: Rc<dyn DrawWatch>,
+    /// The address of the color buffer.
+    pub colors: u32,
     /// How many times the renderer wrote its pixels.
     pub writes: Rc<Cell<u32>>,
 }
@@ -77,6 +80,7 @@ impl Bench {
             engine: GraphicsEngine::with_renderer(Box::new(renderer)),
             memory: Memory::new([0; 0x1000]),
             watch,
+            colors: COLORS,
             writes,
         }
     }
@@ -99,7 +103,7 @@ impl Bench {
         let mut list = vec![
             0x1008_0000,
             0x1280_011C, // through mode, a color of 32 bits and positions of 16 bits
-            0x9C00_0000,
+            0x9C00_0000 | self.colors & 0xFF_FFFF,
             0x9D04_0000 | STRIDE,
             0xD200_0003,
             0xD500_0000 | 271 << 10 | 479,

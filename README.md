@@ -91,6 +91,8 @@ See [Saved states](docs/design.md#saved-states).
 
 Add `--watch-pixel X Y FRAME` to show each draw that changes this pixel in this frame. This helps to find a wrong pixel. See [Draws of a pixel](docs/design.md#draws-of-a-pixel).
 
+Add `--draw-pictures FOLDER FRAME` to write a picture after each draw of this frame. See [Pictures of draws](docs/design.md#pictures-of-draws).
+
 Add `--menu-state firmware/states/NAME.state` to give a file to `Save` and `Load` on the [menu bar](docs/menu-bar.md#save-and-load). It needs `--window`.
 
 Add `--accept-certificates` to let KIRK accept each certificate of the console and not examine it. No console does this. See [KIRK](docs/hardware/kirk.md#emulation).

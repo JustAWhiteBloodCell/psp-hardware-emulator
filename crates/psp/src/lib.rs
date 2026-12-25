@@ -3,6 +3,7 @@
 pub mod boot;
 pub mod controls;
 mod disc_options;
+pub mod draw_pictures;
 pub mod draw_watch;
 mod graphics;
 mod host;
