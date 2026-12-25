@@ -32,7 +32,7 @@ These versions are not targets, and the firmware suite does not start them. No v
 - An image of 2.00 or later needs the [layer of the console](formats/psp-module.md#layer-of-the-console). The [image tool](formats/nand-image.md#full-image) adds it.
 - 2.00 to 2.50 use KIRK command 8 with the [key of the emulated console](hardware/kirk.md#key-of-the-console), which gives a warning.
 - The ID storage had only an invented region table.
-- 2.50 also starts a real game from an image, with the option `--disc`. The game shows its loading picture, its question about the Memory Stick, its title and its page for a player name, and it accepts the buttons. Without a stick, it continues. Its video plays, and its first level starts. We did not play the level.
+- 2.50 also starts a real game from an image, with the option `--disc`. The game shows its loading picture, its question about the Memory Stick, its title and its page for a player name, and it accepts the buttons. Without a stick, it continues. Its video plays, and we played a part of its first level.
 - We did not test a disc, a Memory Stick, a saved state or the sleep with 1.51, 1.52, 2.00 and 2.01. For 2.50, see [the next section](#tests-with-250). We looked at the pictures, but we have no hashes for them.
 
 ### Updater 6.61 on 1.50
@@ -62,10 +62,15 @@ With an [invented certificate](formats/nand-image.md#invented-certificate) and t
 | Sleep in a game | The console sleeps in the menu of a game. After the wake-up, the game shows the same page, accepts the buttons and continues. We tried this two times, with a disc and a stick |
 | Menu pages of a game | The settings, the profile, the extras and the texts of the tutorials show with no fault that we saw. The next run has the changed settings |
 | Video and first level of a game | The first video of a campaign plays, and START ends it. The first level then shows. We looked at one of each 50 pictures for 1350 frames, and did not play |
+| Complete video of a game | A video with 3,220 pictures plays to its end, with no error of the decoder. Then the game shows its next page. The sound has a value in each frame of the video |
+| Play in the first level | The help texts show, and cross closes them. The player walks and turns with the stick, fires, reloads, and locks on an enemy. An enemy comes, shoots, and the health goes down. The player then gets to a village, and the game shows its messages. There was no stop in 5,700 frames, up to frame 15,100. The level has no end yet, because we did not play it further |
+| Sound of the first level | The sound has no gap. While a help text was open, 58 frames were almost silent, and all other frames had sound. The shots of a machine gun get to the limit of the values, which is possibly correct. We measured it, but did not listen to it |
 
-- The first five tests used `2c7b3a3` with the change for the write without a count. The tests of pictures and of the sound of a game used `3b25485`, and the test of music used `6a09a55`. The sleep in a game and the menu pages used `43217fc`. The video and the first level used `62770b8`, without the option `--video-never-ready`. The other tests used `54b4b67`.
+- The first five tests used `2c7b3a3` with the change for the write without a count. The tests of pictures and of the sound of a game used `3b25485`, and the test of music used `6a09a55`. The sleep in a game and the menu pages used `43217fc`. The video and the first level used `62770b8`, without the option `--video-never-ready`. The complete video used `94d546b`, and the play in the level used `e2fa260` with a change that writes the sound to a file. The other tests used `54b4b67`.
 - The runs with the game had the option `--video-never-ready`. A later start without it also showed the logo of the firmware and the game. The usual stick had FAT16 and 128 MB.
 - The pictures and the WAV files came from our own script. The pictures had 480 x 272 pixels.
+- In the level, many layers of smoke make the picture dark. This is an [open question](hardware/graphics-engine.md#open-questions).
+- The play in the level is a chain of runs. Each one loaded the state of an earlier one. In some places, two runs used the same state, so the enemy hit the player in only one of them.
 - We did not try JPEG, MP3 and videos on the stick, saved data from a real console, or a sleep in a game without a stick.
 
 ## Boot ROM
