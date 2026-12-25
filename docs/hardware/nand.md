@@ -259,6 +259,8 @@ The first start of firmware 1.52 needs a NAND that is not too fast. `inferred` f
 
 Before the emulator had these times, a temporary copy of it had the typical times for writes and erases. With 4, 25, 37 or 60 µs for a page read, the first start ended correctly. With 0 or 2 µs, it did not end. This does not give the real time, but it shows that the time is important.
 
+With the [times that the emulator has now](nand-time.md), an unchanged emulator completes the first start of 1.52. See [the other versions](../targets.md#other-versions-that-we-tried).
+
 ### Loss of the power
 
 A [sleep](../design.md#sleep) or a [power-off](../design.md#power-off) removes the power of the controller and of the chip. The chip keeps its pages. If this occurs during a write or an erase, the contents of the page or the block are not known. In the emulator, this is a fault. A read stops, and gives no data and no event. This is a `guess`.

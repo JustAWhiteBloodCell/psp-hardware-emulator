@@ -15,6 +15,20 @@ We calculated these hashes from our own files. We did not compare them with an o
 
 The modules of 1.00 and 1.50 have no symbol tables and no debug sections. The updater program of 1.00 has log messages.
 
+## Other versions that we tried
+
+These versions are not targets, and the firmware suite does not start them. No version has special code.
+
+| Version | First start | Second start | Build |
+|---|---|---|---|
+| 1.51 | Gets to the menu | Gets to the menu | `efea209` |
+| 1.52 | Gets to the menu | Gets to the menu | `efea209` |
+
+- The first start had 1740 frames, with six button presses for the questions of the firmware. The second start had 600 frames, and it used the NAND and the syscon state of the first one.
+- In the first start, the two versions gave the same warnings as 1.50, with the same numbers. There was one more warning: they send packet `0x12` to the ATA drive when there is no disc. The emulator invents the answer.
+- The ID storage had only an invented region table.
+- We did not test a disc, a Memory Stick, a saved state or the sleep with these versions. We looked at the pictures, but we have no hashes for them.
+
 ## Boot ROM
 
 Firmware from 2.60 needs the exact bytes of the real boot ROM. Thus a dump is necessary for 2.71 and 6.61, and probably also for 3.52 and 5.50. See [hardware/boot.md](hardware/boot.md#why-the-boot-rom-is-important).
@@ -37,7 +51,7 @@ A person can install a CFW in different ways:
 
 | Need | Reason | Evidence | What we have now |
 |---|---|---|---|
-| The Sony firmware for that CFW | The new cIPL of ARK-4 needs 6.60 or 6.61 | `documented` [2] | Only 1.50 starts, and it does not show a picture yet |
+| The Sony firmware for that CFW | The new cIPL of ARK-4 needs 6.60 or 6.61 | `documented` [2] | 1.50, 1.51 and 1.52 get to the menu. We have no complete image of 6.60 or 6.61 |
 | The exact bytes of the boot ROM, for versions from 2.60 | The IPL decrypts its second stage with them. See [Boot ROM](#boot-rom) | `documented` in [boot.md](hardware/boot.md#why-the-boot-rom-is-important) | A user can supply a dump. We do not have one, and we did not test one |
 | A Memory Stick | The installation programs and the plugins are on it. The CFW reads games from it | `documented` [1] | The controller, but no stick. See [memory-stick.md](hardware/memory-stick.md) |
 | A NAND that keeps its changes after the emulator stops | The installation writes modules to the flash. A cIPL is also in the NAND | `documented` [1] [2] | The device can erase and write pages. The changes stay in memory, and the emulator loses them when it stops |
