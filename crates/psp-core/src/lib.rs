@@ -21,6 +21,7 @@ pub mod buttons;
 pub mod clock;
 pub mod clock_generator;
 pub mod clock_ratio;
+pub mod closed_memory;
 pub mod color_conversion;
 pub mod cpu;
 pub mod cpu_link;

@@ -1,6 +1,7 @@
 //! Compares a machine that keeps decoded instructions with one that reads each instruction
 //! again. See docs/design.md#decoded-code
 
+mod closed;
 mod coprocessors;
 #[path = "../cpu/encode.rs"]
 mod encode;

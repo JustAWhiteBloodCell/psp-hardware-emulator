@@ -317,6 +317,16 @@ Draws after each other share a render pass. `GpuRenderer::render_passes` counts 
 
 A possible later step makes [fast stalls](hardware/graphics-engine.md#fast-stalls) exact. The bus writes the pixels back before the CPU or a device reads or writes the graphics memory. A color buffer in the main memory keeps the write-back at each stall, so an access to the main memory has no new cost.
 
+### Closed graphics memory
+
+A write-back needs a wait for the GPU, but often nothing reads the pixels. Thus a part with newer data can close the graphics memory. `closed_memory.rs` then keeps the old bytes, and the memory has no bytes for these addresses.
+
+- The first access opens the memory. The part writes its data back, and then the access occurs. This is the same for the CPU, for each device and for the picture. An access goes through `Memory`, so a device cannot get old bytes, and it needs no code for this.
+- The usual path of the CPU does not find the region, so it has no new test. Only the slow path examines the closed memory.
+- The mirrors of the graphics memory do not exist in the emulator, and an access there stays a fault.
+- "Closed" is not state of the console. A save opens the memory first.
+- The part has newer data only for the graphics memory. It must write data for the main RAM back immediately, because the main RAM is never closed.
+
 ### Shared passes
 
 A copy of the [old colors](#old-colors) is not possible in a render pass. Thus `sharing.rs` finds the groups that can have one pass and one copy. A group starts a new pass in these conditions:

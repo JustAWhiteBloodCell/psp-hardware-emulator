@@ -223,6 +223,26 @@ impl Bus {
         result
     }
 
+    /// Gives nothing if there is no memory at this address.
+    #[inline]
+    fn load<const N: usize>(&mut self, at: PhysAddr) -> Result<Option<[u8; N]>, Fault> {
+        let bytes = self.memory.load(at);
+        if bytes.is_none() && self.memory.open_at(at)? {
+            return Ok(self.memory.load(at));
+        }
+        Ok(bytes)
+    }
+
+    /// Tells if there is memory at this address.
+    #[inline]
+    fn store<const N: usize>(&mut self, at: PhysAddr, data: [u8; N]) -> Result<bool, Fault> {
+        let mut result = self.memory.store(at, data);
+        if result.is_none() && self.memory.open_at(at)? {
+            result = self.memory.store(at, data);
+        }
+        result.transpose().map(|stored| stored.is_some())
+    }
+
     fn read_narrow(&mut self, at: PhysAddr, width: Narrow) -> Result<u32, Fault> {
         self.use_device(at, |device, offset, _| {
             device
@@ -242,7 +262,7 @@ impl Bus {
 
 impl Access for Bus {
     fn read8(&mut self, at: PhysAddr) -> Result<u8, Fault> {
-        if let Some(bytes) = self.memory.load(at) {
+        if let Some(bytes) = self.load(at)? {
             return Ok(u8::from_le_bytes(bytes));
         }
         self.read_narrow(at, Narrow::Bits8).map(|value| value as u8)
@@ -250,7 +270,7 @@ impl Access for Bus {
 
     fn read16(&mut self, at: PhysAddr) -> Result<u16, Fault> {
         check_alignment(at, 2)?;
-        if let Some(bytes) = self.memory.load(at) {
+        if let Some(bytes) = self.load(at)? {
             return Ok(u16::from_le_bytes(bytes));
         }
         self.read_narrow(at, Narrow::Bits16)
@@ -259,31 +279,31 @@ impl Access for Bus {
 
     fn read32(&mut self, at: PhysAddr) -> Result<u32, Fault> {
         check_alignment(at, 4)?;
-        if let Some(bytes) = self.memory.load(at) {
+        if let Some(bytes) = self.load(at)? {
             return Ok(u32::from_le_bytes(bytes));
         }
         self.use_device(at, |device, offset, _| device.read(offset))
     }
 
     fn write8(&mut self, at: PhysAddr, value: u8) -> Result<(), Fault> {
-        if let Some(result) = self.memory.store(at, value.to_le_bytes()) {
-            return result;
+        if self.store(at, value.to_le_bytes())? {
+            return Ok(());
         }
         self.write_narrow(at, Narrow::Bits8, value.into())
     }
 
     fn write16(&mut self, at: PhysAddr, value: u16) -> Result<(), Fault> {
         check_alignment(at, 2)?;
-        if let Some(result) = self.memory.store(at, value.to_le_bytes()) {
-            return result;
+        if self.store(at, value.to_le_bytes())? {
+            return Ok(());
         }
         self.write_narrow(at, Narrow::Bits16, value.into())
     }
 
     fn write32(&mut self, at: PhysAddr, value: u32) -> Result<(), Fault> {
         check_alignment(at, 4)?;
-        if let Some(result) = self.memory.store(at, value.to_le_bytes()) {
-            return result;
+        if self.store(at, value.to_le_bytes())? {
+            return Ok(());
         }
         self.use_device(at, |device, offset, memory| {
             device.write(offset, value, memory)
