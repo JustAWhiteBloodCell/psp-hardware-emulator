@@ -360,6 +360,25 @@ fn the_commands_after_a_sleep_show_no_battery() {
     assert_eq!(machine.exchange(&[0x67, 2]), answer(&[0; 2]));
 }
 
+/// The error is a guess. See docs/hardware/syscon.md#battery-memory
+#[test]
+fn the_memory_of_an_absent_battery_gives_an_error() {
+    let mut machine = Machine::new();
+    for address in [7, 9] {
+        assert_eq!(
+            machine.exchange(&[0x74, 3, address]),
+            with_checksum(&[0, 3, 0x83])
+        );
+    }
+    let warning = |address| Warning {
+        device: "syscon",
+        what: "gave an error for the memory of an absent battery, at".into(),
+        value: address,
+        count: 1,
+    };
+    assert_eq!(machine.0.warnings(), [warning(7), warning(9)]);
+}
+
 /// The forms with the parameter number are for a different syscon.
 #[test]
 fn a_parameter_number_is_a_fault() {

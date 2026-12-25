@@ -39,6 +39,8 @@ const SET_LEDS: u8 = 0x47;
 const SET_UMD_POWER: u8 = 0x4B;
 const SET_MEMORY_STICK_POWER: u8 = 0x4C;
 const GET_BATTERY_CAPACITY: u8 = 0x61;
+/// See docs/hardware/syscon.md#battery-memory
+const READ_BATTERY_MEMORY: u8 = 0x74;
 const GET_FULL_CAPACITY: u8 = 0x67;
 
 const RESET_UMD: u8 = 1 << 1;
@@ -50,6 +52,7 @@ const WATCHDOG_ON: u8 = 1 << 7;
 const HEADER_SIZE: usize = 2;
 const ANSWER_HEADER_SIZE: u8 = 3;
 const SUCCESS: u8 = 0x82;
+const ERROR: u8 = 0x83;
 const PADDING: u8 = 0xFF;
 
 /// This bit of the status byte is 1 while the user holds the power switch.
@@ -181,9 +184,14 @@ impl Syscon {
         connections: &mut Connections,
     ) -> Result<Vec<u8>, Fault> {
         let (command, data) = parse(request)?;
+        if let (READ_BATTERY_MEMORY, &[address]) = (command, data) {
+            let what = "gave an error for the memory of an absent battery, at";
+            connections.clock.warn(what, address.into());
+            return Ok(pack(connections.status(), ERROR, &[]));
+        }
         let answer = self.execute(command, data, connections)?;
         connections.switch(command, data);
-        Ok(pack(connections.status(), &answer))
+        Ok(pack(connections.status(), SUCCESS, &answer))
     }
 
     fn execute(
@@ -343,9 +351,9 @@ fn parse(request: &[u8]) -> Result<(u8, &[u8]), Fault> {
     }
 }
 
-fn pack(status: u8, data: &[u8]) -> Vec<u8> {
+fn pack(status: u8, result: u8, data: &[u8]) -> Vec<u8> {
     let length = ANSWER_HEADER_SIZE + data.len() as u8;
-    let mut answer = vec![status, length, SUCCESS];
+    let mut answer = vec![status, length, result];
     answer.extend(data);
     answer.push(checksum(&answer));
     if answer.len() % 2 == 1 {

@@ -135,6 +135,13 @@ These are the commands that the 1.50 IPL, the 1.50 kernel and the 1.50 VSH send.
 | `0x4D` | Set the power for interface 1 of the Memory Stick controller | The same source, at `0x24D8` |
 | `0x61` | Read the status and the capacity of the battery | See [Battery after a sleep](#battery-after-a-sleep) |
 | `0x67` | Read the full capacity of the battery | See [Battery after a sleep](#battery-after-a-sleep) |
+| `0x74` | Probably read the memory of the battery | See [Battery memory](#battery-memory) |
+
+### Battery memory
+
+The menu of ARK-4 sends command `0x74` with one data byte, first 7 and then 9. It expects 2 bytes, with the low byte first, and makes one number of 32 bits from the two answers. After an error of the driver, it uses no number. `inferred` from that program in the RAM of 6.61
+
+Its menu can change the kind of the battery. Thus the command probably reads the memory of the battery, and the data byte is an address. This is a `guess`.
 
 ### Battery after a sleep
 
@@ -273,6 +280,7 @@ The modules are in `crates/psp-core/src/syscon/`.
 - The alarm keeps its value, but it does not ring. Each value that is not `0xFFFFFFFF` gives a warning.
 - With no kept state, the scratchpad contains only zeros at the start. This is a `guess`.
 - The temperature is 0, and there is no battery. Commands `0x61` and `0x67` give 3 and 2 bytes that are 0, and command `0x0F` gives `0xFF`. This is a `guess`.
+- Command `0x74` gives the result code `0x83` and no data, because there is no battery. This is a `guess`, and each use gives a warning.
 - The switch of the UMD controller changes GPIO pin 24. See [umd.md](umd.md#emulation). The switch `0x4C` controls the power of the [Memory Stick](memory-stick.md#emulation). Command `0x4D` is a fault. The other switches have no effect, because we do not emulate their devices yet.
 - The battery parameter has no effect, because there is no battery. Syscon keeps it for command `0x26`. Before the first `0x25`, it is 0, which is a `guess`. The two forms with the parameter number are faults.
 - The watchdog has no effect. The device examines the data byte and does not start a timer. Thus a CPU that does not operate gets no reset.
@@ -291,6 +299,7 @@ These conditions are faults, so that we see them: an unknown command, an unknown
 - **What does syscon answer on our console?** Record the answers to the commands of this page.
 - **Does the firmware use our machine as a development unit?** The sources disagree. [6] gives the type 0 to the retail board TA-079 v1, but [3] uses this type for a development unit. Find the code of the firmware that reads the type, and read the version on a console.
 - **What does syscon answer to `0x61` and `0x67` without a battery?** Remove the battery of a console, use the power adapter, and record the result code and the data.
+- **What does syscon answer to `0x74` without a battery?** Remove the battery of a console, and use the power adapter. Send the command with 7 and with 9, and record the result code and the data. Do this again with a battery.
 - **What is the difference between the sleep conditions `0x08` and `0x20`?** Let a console sleep with each value, and try each event that can wake it: the power switch, the alarm, the remote control and a power adapter.
 - **What is the start reason after a sleep?** Let a console sleep. Wake it with the switch and with the alarm, and read command `0x0E`.
 - **Does the main CPU see the press that ends the sleep?** Wake a console, hold the switch for two seconds, and release it. If the console sleeps again or switches off, the main CPU sees the press.

@@ -72,6 +72,11 @@ impl Clock {
         self.cycles = (cycles % period) as u32;
     }
 
+    /// The clock keeps the warnings of the full chip.
+    pub(super) fn warn(&mut self, what: &'static str, value: u32) {
+        self.warnings.add(what, value);
+    }
+
     pub(super) fn warnings(&self) -> Vec<Warning> {
         self.warnings.list().to_vec()
     }
