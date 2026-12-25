@@ -37,7 +37,9 @@ These versions are not targets, and the firmware suite does not start them. No v
 
 ### Updater 6.61 on 1.50
 
-The updater of 6.61 ran on 1.50 from an emulated Memory Stick, with the option `--video-never-ready`. The menu showed its title. The updater then showed its own screen with the text "The update cannot be started" and the code `80000025`, because the console has [no certificate](hardware/kirk.md#effects-of-command-18-in-150). It wrote nothing to the NAND that we know.
+The updater of 6.61 ran on 1.50 from an emulated Memory Stick, with the option `--video-never-ready`. The menu showed its title. The updater then showed its own screen with the text "The update cannot be started" and the code `80000025`, because the console has [no certificate](hardware/kirk.md#effects-of-command-18-in-150).
+
+With an [invented certificate](formats/nand-image.md#invented-certificate) and the option `--accept-certificates`, the updater continued to a different check. It then showed "The system configuration of this PSP system does not appear to be correct" and the code `DRNFFFFFFD8`. The emulator gave no warning about absent hardware, so the check is probably about the data of the console. This is a `guess`. We did not examine it. Thus this way gives no files of 6.61 now.
 
 ### Tests with 2.50
 
