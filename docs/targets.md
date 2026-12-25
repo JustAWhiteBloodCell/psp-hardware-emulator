@@ -35,6 +35,10 @@ These versions are not targets, and the firmware suite does not start them. No v
 - 2.50 also starts a real game from an image, with the options `--disc` and `--video-never-ready`. The game shows its loading picture, its question about the Memory Stick, its title and its page for a player name, and it accepts the buttons. Without a stick, it continues. We did not play a level.
 - We did not test a disc, a Memory Stick, a saved state or the sleep with 1.51, 1.52, 2.00 and 2.01. For 2.50, see [the next section](#tests-with-250). We looked at the pictures, but we have no hashes for them.
 
+### Updater 6.61 on 1.50
+
+The updater of 6.61 ran on 1.50 from an emulated Memory Stick, with the option `--video-never-ready`. The menu showed its title. The updater then showed its own screen with the text "The update cannot be started" and the code `80000025`, because the console has [no certificate](hardware/kirk.md#effects-of-command-18-in-150). It wrote nothing to the NAND that we know.
+
 ### Tests with 2.50
 
 | Test | Result |
