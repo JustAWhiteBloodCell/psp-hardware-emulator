@@ -118,11 +118,14 @@ The module is `crates/psp-core/src/audio.rs`. The two outputs use their samples 
 
 ### Sound for the host
 
-`Machine::take_sound` gives the words that a program or the DMA wrote to the queue of output 0 since the last call. This is maximally 24 words before the output uses them, thus less than 1 ms.
+`Machine::take_sound` gives the sum of the words that a program or the DMA wrote to the queues of the two outputs since the last call. The sum has the rate of output 0, and a sample that is too large becomes the limit of 16 bits. This is maximally 24 words before the output uses them, thus less than 1 ms.
 
 - Bits 0 to 15 of a word are the left channel, and bits 16 to 31 are the right one. `inferred` from the function `audioMixerThread` in [2]: it uses the left volume for the low half of a word, and sends the words with no more change. Our [program with two tones](../guest-programs.md#invented-tones) gives the same result on 1.50.
-- The list is not hardware. It is not in a saved state, and it does not change the run.
-- The list holds 8,192 words. If nobody takes them, the machine loses the subsequent words.
+- Output 1 can have a different rate. We make a straight line between two of its words, with a delay of one word. This is a `guess`, and the start of such a sound gives a warning.
+- The [volume of output 1](#output-1) changes only its words.
+- If only one output is on, the host gets its words immediately. If the two are on, the words of one output wait for the same time of the other one. An output that starts later gets silence before its first word.
+- The lists of the two outputs are not hardware. They are not in a saved state, and they do not change the run.
+- Each list holds 8,192 words. If nobody takes them, the machine loses the subsequent words.
 - `Machine::sound_levels` gives the levels of the speakers from the [audio codec](i2c.md#registers-for-the-sound). The host changes each level to a factor and multiplies the samples of its side. 0 dB is the factor 1, and each step is 1 dB.
 - The host reads the levels at the end of a frame and uses them for all words of this frame. On a console, a change can come in the middle of a frame.
 
@@ -130,6 +133,7 @@ The module is `crates/psp-core/src/audio.rs`. The two outputs use their samples 
 
 - **How many words can a queue hold?** Write to it on a console while the channel is off, until its bit is 0.
 - **How long is a change of the volume or of the rate?** Read the bit in a loop and count the CPU cycles.
+- **How does a console convert the rate of output 1, and which delay does it have?** Play one pulse and then a sine wave at 8,000 Hz, and record the headphones.
 - **What are the values at the start?** Read all registers on a console before the driver uses them.
 - **What do `0x1E000010`, `0x1E000014` and `0x1E000018` do?** Change them during an output, and listen to the result.
 

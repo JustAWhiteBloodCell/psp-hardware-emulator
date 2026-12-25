@@ -1,13 +1,15 @@
 //! The audio outputs. See docs/hardware/audio.md.
 
+mod mixer;
 mod output;
 
-use self::output::Output;
+use self::{mixer::Mixer, output::Output};
 use crate::{
     device::Device,
     fault::Fault,
     memory::Memory,
     saved_state::{SectionId, StateError, StateFile},
+    warning::{Warning, Warnings},
 };
 
 const DEVICE: &str = "audio";
@@ -57,7 +59,7 @@ const OUTPUTS: u32 = 3;
 /// More than the words of 10 frames. The machine loses the subsequent words.
 pub const LARGEST_SOUND: usize = 8192;
 
-/// What a program sent to output 0. See docs/hardware/audio.md#sound-for-the-host
+/// The sum of the two outputs. See docs/hardware/audio.md#sound-for-the-host
 pub struct Sound {
     /// The words in one second.
     pub rate: u32,
@@ -70,8 +72,8 @@ pub struct Audio {
     registers: [u32; REGISTERS],
     outputs: [Output; 2],
     interrupt_state: u32,
-    /// The words for the host. The hardware does not have this list.
-    sound: Vec<u32>,
+    warnings: Warnings,
+    mixer: Mixer,
 }
 
 impl Default for Audio {
@@ -80,7 +82,8 @@ impl Default for Audio {
             registers: [0; REGISTERS],
             outputs: Default::default(),
             interrupt_state: 0,
-            sound: Vec::new(),
+            warnings: Warnings::new(DEVICE),
+            mixer: Mixer::default(),
         }
     }
 }
@@ -90,7 +93,7 @@ impl Audio {
     pub fn take_sound(&mut self) -> Sound {
         Sound {
             rate: self.output_0_rate(),
-            words: std::mem::take(&mut self.sound),
+            words: self.mixer.take(self.is_on(0) && self.is_on(1)),
         }
     }
 
@@ -136,16 +139,48 @@ impl Audio {
     }
 
     fn add_word(&mut self, output: usize, word: u32) -> Result<(), Fault> {
-        let queue = &mut self.outputs[output];
+        let queue = &self.outputs[output];
         if !queue.has_space() {
             let offset = [OUTPUT_QUEUE, CONVERTED_QUEUE][output];
             return Err(unsupported("a sample in a full queue at offset", offset));
         }
-        queue.add_word();
-        if output == 0 && self.sound.len() < LARGEST_SOUND {
-            self.sound.push(word);
+        let is_start = queue.queued_words() == 0 && !self.is_on(output);
+        self.outputs[output].add_word();
+        if is_start {
+            self.mixer.begin(output, self.waiting_words(1 - output));
         }
+        self.send_to_host(output, word);
         Ok(())
+    }
+
+    /// The words in the queue, at the rate of the sound for the host.
+    fn waiting_words(&self, output: usize) -> usize {
+        let words = self.outputs[output].queued_words();
+        let from = match output {
+            0 => self.output_0_rate(),
+            _ => self.output_1_rate().unwrap_or(self.output_0_rate()),
+        };
+        (words * self.output_0_rate() / from) as usize
+    }
+
+    fn send_to_host(&mut self, output: usize, word: u32) {
+        let to = self.output_0_rate();
+        if output == 0 {
+            self.mixer.add(word);
+        } else if let Some(from) = self.output_1_rate() {
+            let volume = self.register(VOLUME);
+            self.mixer.add_converted(word, volume, from, to);
+        }
+    }
+
+    /// Output 1 has a different rate, and we do not know how a console converts it.
+    fn warn_about_conversion(&mut self) {
+        if let Some(rate) = self.output_1_rate()
+            && rate != self.output_0_rate()
+        {
+            let what = "the conversion of the sample rate for the host is a guess, from";
+            self.warnings.add(what, rate);
+        }
     }
 
     /// Refuses a value that is correct alone, but not with the other registers.
@@ -225,9 +260,17 @@ impl Device for Audio {
             return Err(unsupported("the value of a register", value));
         }
         self.check(offset, value)?;
+        let starts_output_1 = offset == RUN && value & 2 != 0 && !self.is_on(1);
         self.registers[offset as usize / 4] = value;
+        if starts_output_1 {
+            self.warn_about_conversion();
+        }
         self.apply(offset, value);
         Ok(())
+    }
+
+    fn warnings(&self) -> Vec<Warning> {
+        self.warnings.list().to_vec()
     }
 
     fn interrupts(&self) -> u64 {
@@ -250,8 +293,17 @@ impl Device for Audio {
 
     fn advance(&mut self, cycles: u32) {
         for index in 0..self.outputs.len() {
-            if self.is_on(index) && self.outputs[index].advance(cycles) != 0 {
-                self.interrupt_state |= 1 << index;
+            if !self.is_on(index) {
+                continue;
+            }
+            let absent = self.outputs[index].advance(cycles);
+            if absent == 0 {
+                continue;
+            }
+            self.interrupt_state |= 1 << index;
+            // The other output continues, so the sum needs the silent time.
+            if self.is_on(1 - index) {
+                (0..absent).for_each(|_| self.send_to_host(index, 0));
             }
         }
     }
@@ -265,12 +317,14 @@ impl Device for Audio {
             registers,
             outputs,
             interrupt_state,
-            sound: _,
+            warnings,
+            mixer: _,
         } = self;
         file.section(id, |section| {
             section.value(registers)?;
             section.value(outputs)?;
-            section.value(interrupt_state)
+            section.value(interrupt_state)?;
+            section.value(warnings)
         })
     }
 }

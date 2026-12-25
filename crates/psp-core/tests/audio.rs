@@ -239,6 +239,131 @@ fn the_host_gets_each_word_one_time() {
     assert_eq!(audio.0.warnings().len(), 0);
 }
 
+fn word(left: i16, right: i16) -> u32 {
+    u32::from(right as u16) << 16 | u32::from(left as u16)
+}
+
+/// Resets the queue of output 1 and sends these words.
+fn send_converted(audio: &mut Bench, volume: u32, words: &[u32]) {
+    audio.write(VOLUME, volume).unwrap();
+    audio.write(QUEUE_RESET, 2).unwrap();
+    for word in words {
+        audio.write(CONVERTED_QUEUE, *word).unwrap();
+    }
+}
+
+#[test]
+fn the_host_gets_the_sum_of_the_two_outputs_with_a_limit() {
+    let mut audio = Bench::new();
+    audio.write(0x38, 0x80).unwrap();
+    audio.write(RATE_CONVERSION, 5).unwrap();
+    send_converted(&mut audio, 0x8000, &[word(5, -7), word(30_000, -30_000)]);
+    for word in [word(100, 200), word(10_000, -10_000)] {
+        audio.write(OUTPUT_QUEUE, word).unwrap();
+    }
+    audio.write(RUN, 3).unwrap();
+    let sound = audio.0.take_sound();
+    assert_eq!(sound.words, [word(105, 193), word(i16::MAX, i16::MIN)]);
+    assert_eq!(audio.0.warnings(), []);
+}
+
+/// See docs/hardware/audio.md#output-1
+#[test]
+fn the_volume_changes_only_output_1() {
+    for (volume, expected) in [
+        (0, word(0, 0)),
+        (0x200, word(500, -1000)),
+        (0x400, word(1000, -2000)),
+        (0x8000, word(1000, -2000)),
+        (0x7FFF, word(31_999, i16::MIN)),
+    ] {
+        let mut audio = Bench::new();
+        audio.write(0x38, 0x80).unwrap();
+        audio.write(RATE_CONVERSION, 5).unwrap();
+        send_converted(&mut audio, volume, &[word(1000, -2000)]);
+        assert_eq!(audio.0.take_sound().words, [expected], "{volume:#x}");
+    }
+}
+
+/// 12,000 Hz becomes 48,000 Hz: four words from each one, on a line between two words.
+#[test]
+fn the_conversion_makes_a_line_between_two_words() {
+    let mut audio = Bench::new();
+    audio.write(0x38, 0x100).unwrap();
+    audio.write(RATE_CONVERSION, 4).unwrap();
+    audio.write(CONVERTED_RATE, 4).unwrap();
+    send_converted(&mut audio, 0x400, &[word(400, -400), word(0, 0)]);
+    let sound = audio.0.take_sound();
+    assert_eq!(sound.rate, 48_000);
+    let left: Vec<_> = sound.words.iter().map(|word| *word as i16).collect();
+    assert_eq!(left, [0, 100, 200, 300, 400, 300, 200, 100]);
+    let right: Vec<_> = sound
+        .words
+        .iter()
+        .map(|word| (*word >> 16) as i16)
+        .collect();
+    assert_eq!(right, [0, -100, -200, -300, -400, -300, -200, -100]);
+}
+
+#[test]
+fn a_conversion_keeps_the_time() {
+    let mut audio = Bench::new();
+    start_converted(&mut audio, 4, Some(0x10));
+    let mut words = 0;
+    for _ in 0..22_050 - QUEUE_SIZE {
+        audio.0.advance(10_069);
+        audio.write(CONVERTED_QUEUE, 0).unwrap();
+        words += audio.0.take_sound().words.len();
+    }
+    assert_eq!(words, 44_100);
+}
+
+#[test]
+fn the_start_of_a_conversion_gives_a_warning() {
+    let mut audio = Bench::new();
+    start_converted(&mut audio, 4, Some(1));
+    let warnings = audio.0.warnings();
+    assert_eq!(warnings.len(), 1);
+    assert_eq!(warnings[0].value, 8_000);
+    assert!(warnings[0].what.contains("conversion"), "{}", warnings[0]);
+}
+
+/// Output 1 starts in the middle of a frame. The sum must have it at this time.
+#[test]
+fn an_output_that_starts_later_is_later_in_the_sound() {
+    let mut audio = Bench::new();
+    fill_and_start(&mut audio);
+    for _ in 0..10 {
+        audio.0.advance(5035);
+        audio.write(OUTPUT_QUEUE, 0x1234_5678).unwrap();
+    }
+    audio.write(RATE_CONVERSION, 5).unwrap();
+    send_converted(&mut audio, 0x400, &[1]);
+    audio.write(RUN, 3).unwrap();
+    // Output 0 used 10 words. Its other words wait for output 1.
+    let words = audio.0.take_sound().words;
+    assert_eq!(words[..10], [0x1234_5678; 10]);
+    assert_eq!(words[10..], [0x1234_5679]);
+    audio.write(RUN, 1).unwrap();
+    assert_eq!(audio.0.take_sound().words, [0x1234_5678; 23]);
+}
+
+/// The silent time of an output does not stop the sound of the other one.
+#[test]
+fn an_output_without_data_is_silent_in_the_sum() {
+    let mut audio = Bench::new();
+    start_converted(&mut audio, 5, None);
+    audio.write(OUTPUT_QUEUE, 1).unwrap();
+    audio.write(RUN, 3).unwrap();
+    audio.0.take_sound();
+    for _ in 0..100 {
+        audio.write(QUEUE_RESET, 1).unwrap();
+        audio.write(OUTPUT_QUEUE, 1).unwrap();
+        audio.0.advance(5035);
+    }
+    assert!(audio.0.take_sound().words.len() >= 76);
+}
+
 #[test]
 fn the_sound_has_the_rate_of_the_output() {
     let mut audio = Bench::new();
@@ -267,7 +392,9 @@ fn the_sound_has_a_limit() {
 fn a_listener_does_not_change_the_state() {
     let states = [false, true].map(|has_listener| {
         let mut audio = Bench::new();
-        fill_and_start(&mut audio);
+        start_converted(&mut audio, 4, Some(1));
+        audio.write(OUTPUT_QUEUE, 1).unwrap();
+        audio.write(RUN, 3).unwrap();
         if has_listener {
             audio.0.take_sound();
         }

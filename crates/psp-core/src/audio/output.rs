@@ -21,6 +21,10 @@ impl Output {
         self.queued_words < QUEUE_SIZE
     }
 
+    pub(super) fn queued_words(&self) -> u32 {
+        self.queued_words
+    }
+
     /// The queue must have space.
     pub(super) fn add_word(&mut self) {
         self.queued_words += 1;
