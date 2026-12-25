@@ -282,7 +282,7 @@ The program opens the file of the user for reads only, and reads each sector fro
 
 ### Files that the menu needs
 
-We made an invented image to find what the menu of 1.50 needs. All facts of this section are from runs in the emulator, so they are `inferred`.
+We made an [invented image](../formats/invented-disc.md) to find what the menu of 1.50 needs. All facts of this section are from runs in the emulator, so they are `inferred`.
 
 - The menu reads `UMD_DATA.BIN` first, and then `PSP_GAME/PARAM.SFO`. A small image with these files and the folder `PSP_GAME/SYSDIR` shows its title in the menu.
 - Each entry of a folder needs the 14 bytes of CD-XA data after its name. Without them, the driver found `UMD_DATA.BIN` but not `PARAM.SFO`, and the menu showed "The disc could not be read." We added the text `CD-XA001` at byte 1024 of the volume descriptor at the same time, so we do not know if one of the two is sufficient.
