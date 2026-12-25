@@ -238,6 +238,23 @@ fn a_saved_state_has_the_words_and_the_command() {
     assert!(chip.save() == loaded.save());
 }
 
+/// The program of 6.61 writes the bit of the transfer after its end.
+#[test]
+fn the_control_register_accepts_the_end_of_a_transfer() {
+    let mut chip = Chip::new();
+    chip.run(&[(UNITS, 0), (VME_ADDRESS, 0), (COMMAND, CLEAR)])
+        .unwrap();
+    for value in [0x82, 0x88, 0x90] {
+        assert_eq!(chip.write(CONTROL, value), Ok(()), "{value:#x}");
+        assert_eq!(chip.read(0x040F_F000), value, "no busy bit");
+        assert!(chip.is_line_active());
+    }
+    for value in [0x02, 0x80, 0x81, 0x8A, 0x182] {
+        let expected = unsupported("the control value", value);
+        assert_eq!(chip.write(CONTROL, value), expected);
+    }
+}
+
 /// The program selects one of them from the clocks.
 #[test]
 fn the_setting_has_two_known_values() {

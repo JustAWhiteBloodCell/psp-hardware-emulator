@@ -66,7 +66,8 @@ impl Cpu {
             | cache::STORE_TAG_D0
             | cache::STORE_TAG_D1
             | cache::WRITE_BACK_INVALIDATE_D
-            | cache::CREATE_DIRTY_D..=cache::HIT_WRITE_BACK_INVALIDATE_D => {}
+            | cache::CREATE_DIRTY_D..=cache::HIT_WRITE_BACK_INVALIDATE_D
+            | cache::FILL_D => {}
             _ => return Err(Trap::unknown(instruction)),
         }
         Ok(Control::Next)

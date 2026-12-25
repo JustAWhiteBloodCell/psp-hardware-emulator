@@ -133,6 +133,12 @@ The two encrypted keys use the fixed key of KIRK command 1. The hashes start at 
 
 ECDSA uses a curve of 160 bits and SHA-1. Each signature is `r` and then `s`, with the high byte first.
 
+## Images of the Media Engine
+
+The files `meimg.img`, `me_sdimg.img` and `me_blimg.img` in `kd/resource` are programs for the [Media Engine](../hardware/media-engine.md#start-of-661). They have the same encryption as a module, but the text `~PSP` is absent: the first `0x80` bytes are 0. The tag is `0x862648D1`. All header checks of the files of 2.50, 2.71 and 6.61 are correct with our tool. `inferred` from these files
+
+The decrypted data has no ELF header. It is one or two compressed parts. 2.50 uses gzip. In 6.61, each part starts with the text `KL4E`, and `sysmem.prx` has the function that unpacks it. 65 modules of 6.61 also have this compression. We did not write a tool for it. For our examination, the emulator ran this function of the firmware on the files.
+
 ## Results
 
 The updater program is an ELF file for each target. The size agrees with the header.

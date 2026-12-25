@@ -26,7 +26,9 @@ const ROW: u32 = 0x24;
 const STEPS: u32 = 0x28;
 const VALUE: u32 = 0x2C;
 
-const CONTROL_VALUE: u32 = 0x9B;
+/// The first one is for the start. The others come after the end of a transfer.
+/// See docs/hardware/media-engine.md#control-register
+const CONTROL_VALUES: [u32; 4] = [0x9B, 0x82, 0x88, 0x90];
 /// The program selects one of them from the clocks. See docs/hardware/media-engine.md
 const SETTING_VALUES: [u32; 2] = [0x0000_031B, 0x0001_031B];
 const HALF_WORD: u32 = 0xFFFF;
@@ -294,7 +296,7 @@ impl Device for VmeDma {
 fn check_register(offset: u32, value: u32) -> Result<(), Fault> {
     let is_within = |bits: u32| value & !bits == 0;
     let (is_known, what) = match offset {
-        CONTROL => (value == CONTROL_VALUE, "the control value"),
+        CONTROL => (CONTROL_VALUES.contains(&value), "the control value"),
         SETTING => (SETTING_VALUES.contains(&value), "the setting"),
         LOCAL_ADDRESS => {
             let is_known = value & !PHYSICAL_BITS == WITHOUT_CACHE && value.is_multiple_of(2);

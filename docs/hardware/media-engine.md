@@ -66,7 +66,7 @@ The base address is `0x040FF000`. The program uses it through `0x440FF000`, with
 
 | Offset | Access | Values in the run | Function |
 |---|---|---|---|
-| `0x00` | R/W | `0x9B` | Control. The program waits until bit 9, 11 or 12 is 0 |
+| `0x00` | R/W | `0x9B`, and in 6.61 also `0x82`, `0x88` and `0x90` | [Control](#control-register). The program waits until bit 9, 11 or 12 is 0 |
 | `0x04` | W | `0x0001031B`, `0x0000031B` | Bit 16 is probably a time setting for the clocks. After a change of a clock, the program compares the clock of the bus with the one of the CPU, and selects one of the two values. `inferred` from `meimg.img` of 2.50 at `0x88300504` The setting changes no transfer in the emulator |
 | `0x08` | W | `0x1D`, `0x21`. [VME](vme.md#dma-commands) has the other ones | Command. A write starts a transfer |
 | `0x10` | W | `0x40177430` | An address in the local RAM or in the main RAM. The program sets bits 29 to 31 to 2, so the access has no cache |
@@ -81,6 +81,16 @@ The base address is `0x040FF000`. The program uses it through `0x440FF000`, with
 Offset `0x1C` has a value other than 0 only during a fill. Bits 1 to 3 are for the buffers 1 to 3 of the first group, and bits 5 to 7 for the ones of the second group. A fill then writes the same block in each selected buffer. `inferred` for `0x0E` from the [result of the unit for variable lengths](#unit-for-variable-lengths), and `guess` for the other values. In all 188 fills of the trial, the block was in buffer 0 of the group that the bits select. Do such a fill on a console, and read all buffers.
 
 The end of a transfer sets bit 5 of `0x1C300004`. The program reads this bit in a loop.
+
+#### Control register
+
+The program of 1.50 writes only `0x9B`, at its start. The program of 6.61 also writes to this register after the end of a transfer. `inferred` from `meimg.img` of 6.61 at `0x88312A88`:
+
+1. It switches interrupt 5 on in the mask, and stops the CPU with `halt` until the interrupt.
+2. It waits until bit 9, 11 or 12 is 0. The type of the transfer selects the bit.
+3. It writes `0x80` and the same bit, moved down by 8: `0x82`, `0x88` or `0x90`.
+
+`0x9B` is `0x80` with the bits 0, 1, 3 and 4. Thus bits 1, 3 and 4 have a relation to the busy bits 9, 11 and 12. It is a `guess` that the last write tells the DMA that the program saw the end.
 
 #### Copies with lines
 
@@ -164,6 +174,16 @@ The program has no time limit for bit 0. After an error it gives -1, but the dec
 
 In the run, the Media Engine wrote -4 approximately 747,600 steps after its start, with one instruction in each step. The two CPUs had the same speed.
 
+### Start of 6.61
+
+These facts are `inferred` from `me_wrapper.prx` and the three images of 6.61, and from a run of each image in a temporary copy of the emulator. The differences from 1.50 are:
+
+- The program is in a file of its own. `me_wrapper.prx` selects it with a mode. For a PSP-1000, mode 1 is `me_sdimg.img`, mode 4 is `me_blimg.img`, and the modes 2 and 3 are `meimg.img`. The start of `me_wrapper.prx` uses mode 2.
+- The [images](../formats/psp-module.md#images-of-the-media-engine) are compressed. The Media Engine unpacks its program to `0x08300000`, with code of the kernel in the main RAM. `meimg.img` and `me_blimg.img` have a second compressed part, with the data for the local RAM. The program unpacks it to `0x00101000`.
+- The Media Engine first runs code of `me_wrapper.prx`. This code writes -4 to the word at `0x1FC00700`, and then unpacks the program. The main CPU waits only for the -4. If the program or its data cannot be unpacked, the Media Engine writes -5 and stops.
+- The command loop uses the `cache` operations [`0x0A` and `0x1E`](cpu.md#cache) before each `halt`.
+- After each transfer of the start, the program writes to the [control register](#control-register) of the DMA.
+
 ### Reset and clock
 
 The Media Engine runs only if the two conditions are correct:
@@ -227,6 +247,7 @@ The module is `crates/psp-core/src/media_engine/`.
 - The [unit for variable lengths](#unit-for-variable-lengths) accepts only the values that the tables of the program use. All other values are a fault.
 - A symbol without a length, or with one that is longer than the longest code, gives the error bit and a warning. The position does not change. This is a `guess`, because no table of the program has such a symbol.
 - The unit for variable lengths is ready immediately. This is a `guess`.
+- The control register of the DMA accepts only the four values in the [table](#dma-of-the-vme). `0x82`, `0x88` and `0x90` have no effect, and interrupt 5 stays active after them. This is a `guess`.
 - The Media Engine does the work of these two units at the end of the instruction that starts them, because a device cannot see the main RAM. The bits 9, 11 and 12 of the control register stay 0, and interrupt 5 stays active. This is a `guess`.
 - The buffers of the VME have the first addresses of the graphics memory. The other addresses of the graphics memory are a fault, because we do not know if the Media Engine can use them.
 - The video unit decodes complete pictures with a decoder of the host. See [Video decoder](video-decoder.md#what-we-emulate). An [option](#option-for-the-video-unit) changes this.
@@ -267,6 +288,7 @@ The state -4 needs only the first answer. The answer for the DMA is necessary fo
 - **What does the DMA of the VME do?** Do each command on a console, and compare the local RAM before and after it.
 - **Does the Media Engine see the graphics memory or other devices?** Read `0x04008000` on a console from the Media Engine.
 - **When does the unit for variable lengths give an error?** Use an invented table on a console that has a symbol with the length 0. Read the error bit and the position.
+- **What does a write of `0x82` to the control register of the DMA change?** Start a transfer, and read `0x1C300004` and the control register before and after the write.
 - **What is the speed of the two CPUs?** Read the Count register of each CPU at the same time.
 - **What do the video registers do?** See the questions of [Video decoder](video-decoder.md#open-questions).
 - **Do bits 16 to 20 of `mtvme` select a CPU register or a bank?** Write two different values from two CPU registers to one number on a console, and read them.

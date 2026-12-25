@@ -228,7 +228,8 @@ We have no cache, so a program always sees the newest data. `cache` operates as 
 - The operations that read a tag give 0, so each line is not valid.
 - The other operations that the kernel uses have no effect.
 - Operation `0x0A` probably loads a line into the instruction cache. The idle thread of `threadman.prx` 1.50 uses it on the address in EBase, immediately before `halt`. Thus the exception handler is in the cache when an interrupt occurs. `inferred`
-- An operation that we did not see in the kernel stops the machine.
+- Operation `0x1E` probably loads a line into the data cache. The Media Engine program of 6.61 uses it on an address, and loads a word from this address in the next instruction. Then it uses `0x0A` and `halt`. `inferred` from `meimg.img` of 6.61 at `0x883003F8`
+- An operation that we did not see in the start of a firmware stops the machine.
 
 This is different from a console in three cases:
 

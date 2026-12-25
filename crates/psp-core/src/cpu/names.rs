@@ -143,4 +143,5 @@ pub mod cache {
     pub const WRITE_BACK_INVALIDATE_D: u32 = 0x14;
     pub const CREATE_DIRTY_D: u32 = 0x18;
     pub const HIT_WRITE_BACK_INVALIDATE_D: u32 = 0x1B;
+    pub const FILL_D: u32 = 0x1E;
 }

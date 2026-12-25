@@ -161,7 +161,9 @@ fn count_increases_with_each_instruction() {
 
 #[test]
 fn sync_and_the_known_cache_operations_have_no_effect() {
-    let operations = [1, 3, 4, 8, 0x0A, 0x11, 0x13, 0x14, 0x18, 0x19, 0x1A, 0x1B];
+    let operations = [
+        1, 3, 4, 8, 0x0A, 0x11, 0x13, 0x14, 0x18, 0x19, 0x1A, 0x1B, 0x1E,
+    ];
     for operation in operations {
         let program = [immediate(0x2F, operation, 2, 0), 0x0F];
         let mut machine = Machine::new(&program).with(&[(2, DATA)]);
