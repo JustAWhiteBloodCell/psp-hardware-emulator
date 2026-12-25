@@ -31,6 +31,8 @@ pub struct Source<'a> {
 }
 
 /// The bytes of one level, and all settings that change its texels. The addresses have no effect.
+/// The comparison examines the settings first, because they are short.
+#[derive(PartialEq, Eq)]
 pub struct Contents<'a> {
     format: Format<'a>,
     is_swizzled: bool,
@@ -41,6 +43,7 @@ pub struct Contents<'a> {
 }
 
 /// The palette of a level.
+#[derive(PartialEq, Eq)]
 struct Colors<'a> {
     format: PixelFormat,
     shift: u32,
@@ -58,6 +61,7 @@ pub struct Texels {
     pub rgba: Vec<u8>,
 }
 
+#[derive(PartialEq, Eq)]
 enum Format<'a> {
     Color(PixelFormat),
     /// An index of 4, 8, 16 or 32 bits.
@@ -136,6 +140,28 @@ impl Contents<'_> {
         }
     }
 
+    /// The number of bytes in the memory of the host.
+    pub fn size(&self) -> usize {
+        let colors = match &self.format {
+            Format::Index(_, colors) => colors.data.len(),
+            Format::Color(_) | Format::Blocks(_) => 0,
+        };
+        self.bytes.len() + colors
+    }
+
+    pub fn into_owned(self) -> Contents<'static> {
+        let format = match self.format {
+            Format::Color(format) => Format::Color(format),
+            Format::Index(bits, colors) => Format::Index(bits, colors.into_owned()),
+            Format::Blocks(kind) => Format::Blocks(kind),
+        };
+        Contents {
+            format,
+            bytes: Cow::Owned(self.bytes.into_owned()),
+            ..self
+        }
+    }
+
     /// `color` gets the X coordinate and the bytes from the start of the texel.
     fn texels(&self, bits: u32, color: impl Fn(u32, &[u8]) -> [u8; 4]) -> Vec<u8> {
         let layout = Layout::new(bits, self.stride, self.is_swizzled);
@@ -147,6 +173,13 @@ impl Contents<'_> {
 }
 
 impl Colors<'_> {
+    fn into_owned(self) -> Colors<'static> {
+        Colors {
+            data: Cow::Owned(self.data.into_owned()),
+            ..self
+        }
+    }
+
     /// The GE does not add the start to the index. It uses the bits of both. The number of the level
     /// is above the bits of the index.
     fn color(&self, bits: u32, index: u32) -> [u8; 4] {

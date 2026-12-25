@@ -194,7 +194,17 @@ It draws all primitives and curved surfaces, in through mode and with the transf
 - `pipeline.rs` keeps one GPU pipeline for each set of write masks, culling and depth rules.
 - The viewport always has 1024 x 1024 pixels. Thus the positions of the PSP have no rounding errors, and the scissor area limits the pixels.
 
-The end of each list waits for the GPU, and each draw reads its texture again. This is slow, but simple. Measure it before you change it. Only `targets.rs` and the two targets know when the pixels move, so a faster version can keep the buffers on the GPU.
+The end of each list waits for the GPU. This is slow, but simple. Measure it before you change it. Only `targets.rs` and the two targets know when the pixels move, so a faster version can keep the buffers on the GPU.
+
+### Decoded textures
+
+`decoded_textures.rs` keeps the decoded textures for the next draws. It is a cache of the host, and it has no effect on the pixels. It is not the [texture cache](hardware/graphics-engine.md#texture-cache) of the GE, which we do not emulate.
+
+- A draw uses a kept texture only if all bytes of its levels are the same. The palette and all settings that change the decoded colors must also be the same. The comparison does not use an address, a flush or a hash. Thus a draw cannot get old colors.
+- The limit is 64 MiB for the bytes, the palettes and the decoded colors. The texture with the oldest use goes away first.
+- One level has a maximum of 512 x 512 texels, which is 1 MiB after the decoding. Its bytes can need 4 MiB, because the stride can be larger than the width. The 8 levels of the largest texture thus need less than 41 MiB, so the limit permits each texture. We selected 64 MiB without a measurement of games with many textures.
+- The cache is not state of the machine, so a saved state does not contain it.
+- `GpuRenderer::decoded_textures` counts the textures that the renderer decoded.
 
 ### Draws of a pixel
 

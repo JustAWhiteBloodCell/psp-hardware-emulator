@@ -1,7 +1,7 @@
 //! Compressed textures. A block has 4 x 4 texels.
 //! See docs/hardware/graphics-engine.md#compressed-textures.
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub enum BlockKind {
     Dxt1,
     Dxt3,

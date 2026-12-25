@@ -3,6 +3,7 @@
 mod bench;
 mod blending;
 mod bones;
+mod decoded_textures;
 mod depth;
 mod diamond;
 mod dithering;

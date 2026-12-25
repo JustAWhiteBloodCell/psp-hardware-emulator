@@ -2,7 +2,8 @@
 
 use super::{
     Error,
-    texture::{Source, Texels},
+    decoded_textures::DecodedTextures,
+    texture::{Contents, Source, Texels},
 };
 use gpu::{Image, Kind};
 use psp_core::{
@@ -55,14 +56,19 @@ struct Place {
 }
 
 impl Sampling {
-    pub fn read(device: &Device, state: &State, memory: &Memory) -> Result<Self, Error> {
+    pub fn read(
+        device: &Device,
+        state: &State,
+        memory: &Memory,
+        textures: &mut DecodedTextures,
+    ) -> Result<Self, Error> {
         let Some(texture) = state.texture().filter(|_| state.clear().is_none()) else {
             return Ok(Self {
                 image: None,
                 settings: Settings::default(),
             });
         };
-        let levels = read_levels(&texture, state, memory)?;
+        let levels = textures.get(read_levels(&texture, state, memory)?);
         let settings = Settings {
             has_perspective: (!state.vertex_type().is_through).into(),
             levels: places(&levels),
@@ -84,9 +90,13 @@ fn last_level(texture: &Texture) -> u32 {
     }
 }
 
-fn read_levels(texture: &Texture, state: &State, memory: &Memory) -> Result<Vec<Texels>, Fault> {
+fn read_levels<'a>(
+    texture: &Texture,
+    state: &'a State,
+    memory: &'a Memory,
+) -> Result<Vec<Contents<'a>>, Fault> {
     let levels = 0..=last_level(texture);
-    let texels = levels.map(|number| {
+    let contents = levels.map(|number| {
         let source = Source {
             format: texture.format,
             is_swizzled: texture.is_swizzled,
@@ -99,9 +109,9 @@ fn read_levels(texture: &Texture, state: &State, memory: &Memory) -> Result<Vec<
             },
             colors: state.palette_data(),
         };
-        Ok(source.read(memory)?.decode())
+        source.read(memory)
     });
-    texels.collect()
+    contents.collect()
 }
 
 fn places(levels: &[Texels]) -> [Place; MOST_LEVELS] {

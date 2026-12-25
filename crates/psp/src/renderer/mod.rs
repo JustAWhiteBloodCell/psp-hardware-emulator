@@ -1,6 +1,7 @@
 //! Draws the graphics of the PSP with the GPU of the host. See docs/design.md#renderer.
 
 mod bands;
+pub mod decoded_textures;
 mod depth_target;
 mod error;
 mod geometry;
@@ -24,6 +25,7 @@ mod tiles;
 pub use error::Error;
 pub use geometry::Geometry;
 
+use decoded_textures::DecodedTextures;
 use error::report;
 use geometry::Model;
 use passes::{Job, Passes, Shapes};
@@ -47,11 +49,15 @@ use targets::Targets;
 /// Each waiting draw keeps its texture on the GPU, so a long list must not collect all its draws.
 const MOST_WAITING: usize = 256;
 
+/// In bytes. See docs/design.md#decoded-textures.
+const MOST_DECODED: usize = 64 << 20;
+
 pub struct GpuRenderer {
     device: Device,
     pipelines: Pipelines,
     passes: Passes,
     targets: Targets,
+    textures: DecodedTextures,
     /// The GPU does not have these draws. All of them use the present targets.
     waiting: Vec<Job>,
 }
@@ -69,6 +75,7 @@ impl GpuRenderer {
             pipelines: Pipelines::new(&device)?,
             passes: Passes::new(&device, geometry)?,
             targets: Targets::default(),
+            textures: DecodedTextures::new(MOST_DECODED),
             waiting: Vec::new(),
             device,
         })
@@ -82,6 +89,11 @@ impl GpuRenderer {
     /// All render passes on the GPU. Each one has a cost, so a test can find too many of them.
     pub fn render_passes(&self) -> u64 {
         self.passes.count()
+    }
+
+    /// All textures that the renderer decoded. A draw with the same texture must not add one.
+    pub fn decoded_textures(&self) -> u64 {
+        self.textures.count()
     }
 
     /// How many times the CPU waited for the positions of triangles.
@@ -121,7 +133,7 @@ impl GpuRenderer {
         if shapes.is_empty() {
             return Ok(());
         }
-        let sampling = Sampling::read(&self.device, state, memory)?;
+        let sampling = Sampling::read(&self.device, state, memory, &mut self.textures)?;
         let steps = self.steps(steps::steps(switches::primitive(draw, state), state))?;
         let Some(area) = switches::drawing_area(state)? else {
             return Ok(());
