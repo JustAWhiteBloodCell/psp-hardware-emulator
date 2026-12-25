@@ -118,6 +118,8 @@ impl Device for Kirk {
         match offset {
             // The reset is complete. See docs/hardware/kirk.md#error-register
             ERROR => Ok(0),
+            // A command ends immediately. See docs/hardware/kirk.md#emulation
+            START => Ok(0),
             COMMAND => Ok(self.command),
             RESULT => Ok(self.result),
             STATUS => Ok(self.status),

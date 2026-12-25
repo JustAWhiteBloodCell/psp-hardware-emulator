@@ -454,6 +454,15 @@ fn an_interrupt_needs_the_status_bit_that_is_set() {
     assert_eq!(bench.kirk.interrupts(), 0);
 }
 
+/// The IPL of 6.61 waits for this.
+#[test]
+fn the_start_register_is_0_before_and_after_a_command() {
+    let mut bench = Bench::new(&signed_block());
+    assert_eq!(bench.kirk.read(START), Ok(0));
+    assert_eq!(bench.run(1), 0);
+    assert_eq!(bench.kirk.read(START), Ok(0));
+}
+
 #[test]
 fn unknown_operations_are_faults() {
     let unsupported = |what, value| {

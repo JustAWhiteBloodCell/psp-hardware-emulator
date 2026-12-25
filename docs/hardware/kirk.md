@@ -367,7 +367,7 @@ No source gives the time of a command. As a `guess`, a command that ends immedia
 The module is `crates/psp-core/src/kirk`. It has the commands 1, 4, 5, 7, 8, 11, 14, 15 and 18.
 
 - A write of 1 to the [error register](#error-register) clears all registers and the random numbers immediately, and the register always gives 0. This is a `guess`. Each other value is a fault.
-- A command ends immediately. This is a `guess`. See [Timing](#timing).
+- A command ends immediately. This is a `guess`. See [Timing](#timing). Thus the start register always gives 0. The IPL of 6.61 waits until bit 0 of it is 0. `inferred` from that IPL, part 2, at `0x040051A0`
 - The status is 1 after each command, also after an error result. This is a `guess`. The KIRK ROM sets internal state 1 in the two cases, and [Phase 2](#phase-2) gives the limits of this.
 - A write to the command end register does not change the status. The next start clears it. This is a `guess`. The write also stops the interrupt line. See [Interrupt](#interrupt).
 - Command 1 has the two signature modes. ECDSA uses the key `kirk1-ecdsa` from `firmware/keys.txt`. When the emulator reads that file, it examines if the seven numbers agree with each other. The code can only examine a signature and cannot make one.
