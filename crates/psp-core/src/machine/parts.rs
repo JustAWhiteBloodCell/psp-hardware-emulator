@@ -1,0 +1,199 @@
+//! Makes the parts of the machine and connects them.
+
+use super::Machine;
+use crate::{
+    address::PhysAddr,
+    ata::Ata,
+    ata_drive::AtaDrive,
+    audio::Audio,
+    bus::Bus,
+    clock::Clock,
+    clock_generator::ClockGenerator,
+    clock_ratio::ClockRatio,
+    color_conversion::ColorConversion,
+    cpu::Cpu,
+    display_timer::DisplayTimer,
+    dma_controller::DmaController,
+    dma_copy,
+    dma_idle::IdleChannel,
+    dma_to_media_engine,
+    gpio::Gpio,
+    graphics_engine::GraphicsEngine,
+    graphics_memory::GraphicsMemory,
+    i2c::I2c,
+    interrupt_controller::InterruptController,
+    kirk::{Kirk, keys::Keys},
+    lcd_controller::LcdController,
+    media_engine::MediaEngine,
+    memory::Memory,
+    memory_controller::MemoryController,
+    memory_protection::MemoryProtection,
+    memory_stick::{MemoryStick, interface_1::Interface1},
+    nand::{Nand, NandImage},
+    processor::Processor,
+    pwm::Pwm,
+    scanout::Scanout,
+    syscon::{self, Syscon},
+    system_registers::SystemRegisters,
+    system_timers::SystemTimers,
+    uart::Uart,
+    umd::Umd,
+};
+use std::{cell::RefCell, rc::Rc};
+
+/// The board of `SYSCON`. See docs/hardware/sysreg.md#memory-size-and-version
+const CHIP_VERSION: u8 = 0x14;
+/// Pin 4 is 0, so the boot ROM uses the NAND. See docs/hardware/gpio.md#pins
+const GPIO_INPUTS: u32 = 0;
+/// The first PSP-1000 board. See docs/hardware/syscon.md#emulation
+const SYSCON: Syscon = Syscon {
+    version: 0x0001_0600,
+    build_time: *b"200409230625",
+    scratchpad: [0; 32],
+    parameter: [0; 8],
+};
+/// Guesses. The IPL needs the revision 8 or 4. See docs/hardware/i2c.md#emulation
+const CLOCK_REGISTERS: [u8; 3] = [8, 0, 0];
+/// Each run gives the same result. See docs/hardware/kirk.md#emulation
+const RANDOM_SEED: [u8; 32] = [0; 32];
+
+/// The parts that the machine makes only one time.
+#[derive(Clone)]
+pub(super) struct Kept {
+    nand: Nand,
+    kirk: Rc<RefCell<Kirk>>,
+    graphics_engine: Rc<RefCell<GraphicsEngine>>,
+    pub syscon: Rc<RefCell<syscon::Port>>,
+    pub umd_drive: Rc<RefCell<AtaDrive>>,
+    pub memory_stick: Rc<RefCell<MemoryStick>>,
+}
+
+impl Kept {
+    pub fn new(nand: NandImage, keys: Keys, graphics_engine: GraphicsEngine) -> Self {
+        let syscon = shared(syscon::Port::new(SYSCON));
+        let memory_stick = shared(MemoryStick::default());
+        syscon
+            .borrow_mut()
+            .connect_memory_stick(memory_stick.clone());
+        Self {
+            nand: Nand::new(nand),
+            kirk: shared(Kirk::new(keys, RANDOM_SEED)),
+            graphics_engine: shared(graphics_engine),
+            syscon,
+            umd_drive: shared(AtaDrive::default()),
+            memory_stick,
+        }
+    }
+}
+
+impl Machine {
+    /// All other parts are new.
+    pub(super) fn with_parts(memory: Memory, kept: Kept) -> Self {
+        let system_registers = shared(SystemRegisters::new(CHIP_VERSION));
+        let mut bus = Bus::new(memory);
+        let pins = shared(Gpio::new(GPIO_INPUTS));
+        syscon::connect(&kept.syscon, pins.clone(), &mut bus);
+        kept.nand.attach_to(&mut bus);
+        pins.borrow_mut().connect_umd_drive(kept.umd_drive.clone());
+        let dma_to_media_engine = attach_memory_dma(&mut bus);
+        let mut machine = Self {
+            cpu: Cpu::new(Processor::Main),
+            bus,
+            nand: kept.nand.clone(),
+            media_engine: MediaEngine::new(system_registers.clone()),
+            system_registers,
+            interrupt_controller: shared(InterruptController::default()),
+            pins,
+            kept,
+            scanout: shared(Scanout::default()),
+            audio: shared(Audio::default()),
+            dma_controller: shared(DmaController::default()),
+            dma_to_media_engine,
+            debug_uart: shared(Uart::new("debug UART")),
+            is_settled: false,
+        };
+        machine.attach_devices();
+        machine
+    }
+
+    fn attach_devices(&mut self) {
+        let bus = &mut self.bus;
+        let protection = Box::new(MemoryProtection::default());
+        bus.attach(PhysAddr(0x1C00_0000), 0x54, protection);
+        let registers = Box::new(self.system_registers.clone());
+        bus.attach(PhysAddr(0x1C10_0000), 0x100, registers);
+        bus.attach(PhysAddr(0x1C20_0000), 8, Box::new(ClockRatio::default()));
+        let interrupts = Box::new(self.interrupt_controller.clone());
+        bus.attach(PhysAddr(0x1C30_0000), 0x30, interrupts);
+        let timers = Box::new(SystemTimers::default());
+        bus.attach(PhysAddr(0x1C50_0000), 0x140, timers);
+        bus.attach(PhysAddr(0x1C60_0000), 0x14, Box::new(Clock::default()));
+        let scanout = Box::new(self.scanout.clone());
+        bus.attach(PhysAddr(0x1C80_0100), 0x14, scanout);
+        let conversion = Box::new(ColorConversion::default());
+        bus.attach(PhysAddr(0x1C80_0150), 0x14, conversion);
+        let idle = Box::new(IdleChannel("DMA channel 3"));
+        bus.attach(PhysAddr(0x1C80_01A0), 0x14, idle);
+        let graphics_engine = Box::new(self.kept.graphics_engine.clone());
+        bus.attach(PhysAddr(0x1D40_0000), 0x1000, graphics_engine);
+        bus.attach(
+            PhysAddr(0x1D50_0000),
+            0x100,
+            Box::<GraphicsMemory>::default(),
+        );
+        bus.attach(
+            PhysAddr(0x1D20_0000),
+            0x44,
+            Box::new(self.kept.memory_stick.clone()),
+        );
+        let interface_1 = Box::new(Interface1::default());
+        bus.attach(PhysAddr(0x1D30_0000), 0x44, interface_1);
+        bus.attach(PhysAddr(0x1D60_0000), 0x48, Box::new(Ata::default()));
+        bus.attach(
+            PhysAddr(0x1D70_0000),
+            0x10,
+            Box::new(self.kept.umd_drive.clone()),
+        );
+        let umd = Box::new(Umd::new(self.kept.umd_drive.clone()));
+        bus.attach(PhysAddr(0x1DF0_0000), 0x98, umd);
+        let kirk = Box::new(self.kept.kirk.clone());
+        bus.attach(PhysAddr(0x1DE0_0000), 0x54, kirk);
+        let memory_controller = Box::new(MemoryController::default());
+        bus.attach(PhysAddr(0x1D00_0000), 0x100, memory_controller);
+        bus.attach(PhysAddr(0x1E00_0000), 0x100, Box::new(self.audio.clone()));
+        let dma_controller = Box::new(self.dma_controller.clone());
+        bus.attach(PhysAddr(0x1C90_0000), 0x200, dma_controller);
+        let i2c = Box::new(I2c::new(ClockGenerator::new(CLOCK_REGISTERS)));
+        bus.attach(PhysAddr(0x1E20_0000), 0x100, i2c);
+        bus.attach(PhysAddr(0x1E30_0000), 0x60, Box::new(Pwm::default()));
+        let lcd = shared(LcdController::default());
+        bus.attach(PhysAddr(0x1E14_0000), 0x74, Box::new(lcd.clone()));
+        bus.attach(
+            PhysAddr(0x1E74_0000),
+            0x28,
+            Box::new(DisplayTimer::new(lcd)),
+        );
+        let debug_uart = Box::new(self.debug_uart.clone());
+        bus.attach(PhysAddr(0x1E4C_0000), 0x4C, debug_uart);
+        let remote_uart = Box::new(Uart::new("remote control UART"));
+        bus.attach(PhysAddr(0x1E50_0000), 0x4C, remote_uart);
+    }
+}
+
+/// The two channels have the same interrupt registers.
+fn attach_memory_dma(bus: &mut Bus) -> Rc<RefCell<dma_to_media_engine::Channel>> {
+    let (copy, mut interrupts) = dma_copy::new();
+    let to_media_engine = shared(dma_to_media_engine::Channel::new(&mut interrupts));
+    bus.attach(PhysAddr(0x1C80_0000), 0x1C, Box::new(interrupts));
+    bus.attach(
+        PhysAddr(0x1C80_0180),
+        0x14,
+        Box::new(to_media_engine.clone()),
+    );
+    bus.attach(PhysAddr(0x1C80_01C0), 0x14, Box::new(copy));
+    to_media_engine
+}
+
+fn shared<T>(device: T) -> Rc<RefCell<T>> {
+    Rc::new(RefCell::new(device))
+}

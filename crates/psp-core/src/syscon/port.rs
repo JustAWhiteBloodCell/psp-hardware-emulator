@@ -50,7 +50,7 @@ pub struct Port {
 }
 
 impl Port {
-    pub(super) fn new(chip: Syscon) -> Self {
+    pub(crate) fn new(chip: Syscon) -> Self {
         Self {
             chip,
             connections: Connections::default(),

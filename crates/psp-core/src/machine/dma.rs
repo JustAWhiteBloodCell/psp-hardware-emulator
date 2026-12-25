@@ -7,7 +7,7 @@ impl Machine {
     /// Moves one word if a device requests it.
     pub(super) fn move_dma_word(&mut self) -> Result<(), Fault> {
         let requests =
-            self.audio.borrow().dma_requests() | self.memory_stick.borrow().dma_requests();
+            self.audio.borrow().dma_requests() | self.kept.memory_stick.borrow().dma_requests();
         if requests == 0 {
             return Ok(());
         }

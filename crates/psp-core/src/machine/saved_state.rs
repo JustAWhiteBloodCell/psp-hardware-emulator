@@ -65,15 +65,13 @@ impl Machine {
             nand: _,
             system_registers: _,
             interrupt_controller: _,
-            syscon: _,
             scanout: _,
             audio: _,
             dma_controller: _,
             dma_to_media_engine: _,
             debug_uart: _,
             pins: _,
-            umd_drive: _,
-            memory_stick: _,
+            kept: _,
             // It is false in a new machine, so the next step examines all lines.
             is_settled: _,
         } = self;

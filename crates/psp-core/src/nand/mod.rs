@@ -28,9 +28,22 @@ const SPARE: u32 = 0x900;
 const SPARE_END: u32 = 0x90C;
 
 /// The handle of the machine to the contents of the chip.
+#[derive(Clone)]
 pub struct Nand(Rc<RefCell<Controller>>);
 
 impl Nand {
+    pub(crate) fn new(image: NandImage) -> Self {
+        Self(Rc::new(RefCell::new(Controller::new(image))))
+    }
+
+    /// Put the registers and the buffers of the controller on the bus.
+    pub(crate) fn attach_to(&self, bus: &mut Bus) {
+        let Self(controller) = self;
+        let buffers = Box::new(Buffers(controller.clone()));
+        bus.attach(REGISTERS, REGISTERS_SIZE, Box::new(controller.clone()));
+        bus.attach(BUFFERS, BUFFERS_SIZE, buffers);
+    }
+
     /// The pages that are different from the image at the start, in the sequence of their numbers.
     pub fn changes(&self) -> Vec<ChangedPage> {
         self.0.borrow().image.changes()
@@ -42,13 +55,11 @@ impl Nand {
     }
 }
 
-/// Put the registers and the buffers of the controller on the bus.
+/// Makes the chip with its controller, and puts it on the bus.
 pub fn attach(image: NandImage, bus: &mut Bus) -> Nand {
-    let controller = Rc::new(RefCell::new(Controller::new(image)));
-    let buffers = Box::new(Buffers(controller.clone()));
-    bus.attach(REGISTERS, REGISTERS_SIZE, Box::new(controller.clone()));
-    bus.attach(BUFFERS, BUFFERS_SIZE, buffers);
-    Nand(controller)
+    let nand = Nand::new(image);
+    nand.attach_to(bus);
+    nand
 }
 
 /// A read fills the buffers, and a write uses them.
