@@ -1,4 +1,4 @@
-"""Scramble the pages of flash0. See docs/hardware/nand.md#scramble-of-the-page-data."""
+"""Scramble the pages of the flash partitions. See docs/hardware/nand.md#scramble-of-the-page-data."""
 import struct
 
 from console_layer import major_version
@@ -6,7 +6,9 @@ from console_layer import major_version
 # Invented, and equal to the fuse ID of the emulator. There is no option for a different one.
 FUSE_ID = 0x0000_1234_5678_9ABC
 FIRST_MAJOR_VERSION = 3
+SCRAMBLED_PARTITIONS = (0, 2, 3)
 AFTER_FIRST_BLOCK = 0x556D81FE
+FLASH3_AFTER_FIRST_BLOCK = 0x3C22812A
 GROUPS = 32
 GROUP = struct.Struct("<4I")
 PAGE = GROUPS * GROUP.size
@@ -17,14 +19,20 @@ def is_necessary(files):
     return major_version(files) >= FIRST_MAJOR_VERSION
 
 
-def flash0_seed(block):
-    """Give the seed for a block of the partition. The first block has its own seed."""
-    seed = (FUSE_ID ^ FUSE_ID >> 32) & MASK
-    return seed ^ AFTER_FIRST_BLOCK if block else seed
-
-
 def turn_right(value, count):
     return (value >> count | value << 32 - count) & MASK
+
+
+def page_seed(partition, block):
+    """Give the seed for a block of the partition. The first block has its own seed."""
+    if partition not in SCRAMBLED_PARTITIONS:
+        return 0
+    high, low = FUSE_ID >> 32, FUSE_ID & MASK
+    if not block:
+        return low ^ turn_right(high, 32 - 2 * partition)
+    if partition == 3:
+        return FLASH3_AFTER_FIRST_BLOCK
+    return low ^ turn_right(high, 3 * partition) ^ AFTER_FIRST_BLOCK
 
 
 def reverse_bits(value):

@@ -31,6 +31,10 @@ EMPTY = b"\xff"
 # Each partition follows its extended boot record: record block, number of blocks.
 FLASH0 = (0x002, 0x5FF)
 FLASH1 = (0x602, 0x0FF)
+FLASH2 = (0x702, 0x03F)
+FLASH3 = (0x742, 0x03D)
+OLD_PARTITIONS = (FLASH0, FLASH1)
+PARTITIONS = (FLASH0, FLASH1, FLASH2, FLASH3)
 FAT12, EXTENDED = 0x01, 0x05
 EXTENDED_TYPES = (0x05, 0x0F)
 RECORD = struct.Struct("<4xB3xII")
@@ -57,11 +61,16 @@ def physical_block(logical):
     return FLASH_BLOCK + segment * PHYSICAL_BLOCKS + number
 
 
-def change_flash0(area, change):
-    """Scramble the pages of flash0, or give the plain pages back."""
-    first, blocks = FLASH0[0] + 1, FLASH0[1]
+def change_pages(area, change):
+    """Scramble the pages of the partitions that need it, or give the plain pages back."""
+    for partition, (record, blocks) in enumerate(PARTITIONS):
+        if partition in page_scramble.SCRAMBLED_PARTITIONS:
+            change_partition(area, change, partition, record + 1, blocks)
+
+
+def change_partition(area, change, partition, first, blocks):
     for number in range(blocks):
-        seed = page_scramble.flash0_seed(number)
+        seed = page_scramble.page_seed(partition, number)
         page = physical_block(first + number) * PAGES_PER_BLOCK
         start = (first + number) * BLOCK
         for at in range(start, start + BLOCK, PAGE):
@@ -70,18 +79,22 @@ def change_flash0(area, change):
 
 
 def make_area(files, folders=()):
-    """Give the logical blocks. flash1 has a FAT and empty folders, but no files."""
+    """Give the logical blocks. Only flash0 has files, and only flash1 has empty folders."""
     area = bytearray(EMPTY * (AREA_BLOCKS * BLOCK))
 
     def put(block, content):
         area[block * BLOCK:block * BLOCK + len(content)] = content
 
-    (first, size0), (second, size1) = FLASH0, FLASH1
-    put(0, table((EXTENDED, first, AREA_BLOCKS - first)))
-    put(first, table((FAT12, 1, size0), (EXTENDED, second - first, 1 + size1)))
-    put(second, table((FAT12, 1, size1)))
-    for start, size, contents in ((first + 1, size0, files), (second + 1, size1, dict.fromkeys(folders, {}))):
-        put(start, make_volume(contents, size * PAGES_PER_BLOCK, start * PAGES_PER_BLOCK))
+    chain = FLASH0[0]
+    put(0, table((EXTENDED, chain, AREA_BLOCKS - chain)))
+    layout = PARTITIONS if page_scramble.is_necessary(files) else OLD_PARTITIONS
+    contents = (files, dict.fromkeys(folders, {}), {}, {})
+    for number, (record, size) in enumerate(layout):
+        following = [(EXTENDED, first - chain, 1 + blocks)
+                     for first, blocks in layout[number + 1:number + 2]]
+        put(record, table((FAT12, 1, size), *following))
+        start = record + 1
+        put(start, make_volume(contents[number], size * PAGES_PER_BLOCK, start * PAGES_PER_BLOCK))
     return area
 
 
@@ -91,7 +104,7 @@ def make_image(ipl, files, leaves=None, folders=()):
         id_storage.add_storage(image, leaves)
     area = make_area(files, folders)
     if page_scramble.is_necessary(files):
-        change_flash0(area, page_scramble.scramble)
+        change_pages(area, page_scramble.scramble)
     for logical in range(AREA_BLOCKS):
         block = physical_block(logical)
         spare = flash_spare(logical)
@@ -162,7 +175,7 @@ def read_image(image, ipl_size, is_scrambled=False):
     ipl = b"".join(block_data(image, block) for block in entries[:count])[:ipl_size]
     area = bytearray(read_area(image))
     if is_scrambled:
-        change_flash0(area, page_scramble.descramble)
+        change_pages(area, page_scramble.descramble)
     first, size = partitions(area)[0]
     return ipl, read_volume(area[first * PAGE:(first + size) * PAGE])
 

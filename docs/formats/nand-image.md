@@ -89,7 +89,7 @@ python3 -I tools/nand_image.py IPL_BLOCKS FLASH0_FOLDER firmware/nand/NAME.bin
 
 From version 2.00, the tool also puts the [layer of the console](psp-module.md#layer-of-the-console) on the modules that need it. It uses the invented key of the emulated console. The tool reads the version from `vsh/etc/version.txt`, which the updater supplies. Thus these modules in the image are different from those in the updater.
 
-From version 3.00, the tool also [scrambles the pages](../hardware/nand.md#scramble-of-the-page-data) of `flash0`.
+From version 3.00, the tool also [scrambles the pages](../hardware/nand.md#scramble-of-the-page-data) of `flash0`, `flash2` and `flash3`.
 
 The option `--flash1 FOLDER` puts the empty folders of `FOLDER` into `flash1`. The updater 6.61 gives these folders. A file there is an error.
 
@@ -101,10 +101,21 @@ The option `--flash1 FOLDER` puts the empty folders of `FOLDER` into `flash1`. T
 | Extended boot record of `flash1` | `0x602` | 1 |
 | `flash1`, FAT12 with no files | `0x603` | `0xFF` |
 
+From version 3.00, the image has two more partitions:
+
+| Contents | First logical block | Blocks |
+|---|---|---|
+| Extended boot record of `flash2` | `0x702` | 1 |
+| `flash2`, FAT12 with no files | `0x703` | `0x3F` |
+| Extended boot record of `flash3` | `0x742` | 1 |
+| `flash3`, FAT12 with no files | `0x743` | `0x3D` |
+
 We selected these values, because we have no dump:
 
 - The first blocks agree with the [partition table](#partition-table) of a console. The sizes leave one block for each extended boot record. This is a `guess`. With a third record at `0x702`, 125 blocks remain. That is 1.95 MiB, which agrees with the space for `flash2` and `flash3`.
-- The image has no `flash2` and no `flash3`.
+- `flash2` with its record has 1 MiB, and `flash3` has the remaining blocks. These sizes are a `guess`.
+- An image before version 3.00 has no `flash2` and no `flash3`. A console probably has them with each version, because the updater does not write the table. The versions that we tried start without them.
+- 6.61 needs `flash2`. A thread of `lfatfs.prx` opens `lflash0:0,2` and asks for its volume data. If the partition is absent, the open function of the driver ignores the error, and the driver then reads the address 4. `inferred` from `lfatfs.prx` 6.61 and from a run
 - `flash1` has the same [FAT parameters](#fat-parameters) as `flash0`. The updater does not format `flash1`, so a new console probably has a formatted one. This is a `guess`. The firmware [cannot repair](#repair-of-flash1) a `flash1` with no format.
 - Both partitions have type 1. This is a `guess`.
 - All 1920 logical blocks have a number in the spare data, also the empty ones. If a number is absent, the IPL [writes a block](#start-of-the-flash-driver).

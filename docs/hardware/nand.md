@@ -286,7 +286,7 @@ These facts are from `boot2` of 6.61 on the emulated PSP-1000. `inferred` from i
 |---|---|---|
 | First block | L xor (H turned left by 2n) | A constant |
 | Other blocks, n is not 3 | L xor (H turned right by 3n) xor `0x556D81FE` | `0x556D81FE` turned right by n |
-| Other blocks, n is 3 | A constant | |
+| Other blocks, n is 3 | `0x3C22812A` | |
 
 **Page.** The page has 32 groups of four words. The page number is the physical number in the NAND.
 
@@ -295,7 +295,7 @@ These facts are from `boot2` of 6.61 on the emulated PSP-1000. `inferred` from i
 3. For the plain words a, b, c and d, the scrambled words are a + S, b + S, c + S and d + S. After each word, S changes: S + a, S xor b, S - c, and S + d + T.
 4. After each group, the 32 bits of S are in the reverse sequence.
 
-`tools/nand_image.py` scrambles `flash0` from version 3.00, with the artificial fuse ID of the emulator. That 3.00 is the first version for the PSP-1000 is from [2], and we did not try it. 2.50 reads plain pages. With these pages, `boot2` of 6.61 accepts the boot sector, and opens and reads `/kd/pspbtcnf.bin`.
+`tools/nand_image.py` scrambles `flash0`, `flash2` and `flash3` from version 3.00, with the artificial fuse ID of the emulator. That 3.00 is the first version for the PSP-1000 is from [2], and we did not try it. 2.50 reads plain pages. With these pages, `boot2` of 6.61 accepts the boot sector, and opens and reads `/kd/pspbtcnf.bin`.
 
 ## What we do not emulate
 

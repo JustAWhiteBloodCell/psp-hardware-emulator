@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Tests for nand_image.py. The IPL and all files are invented."""
 import contextlib
+import functools
 import io
 import os
 import struct
@@ -96,7 +97,7 @@ def mark(data, seed, page):
 
 
 class ScrambleTest(unittest.TestCase):
-    def test_only_flash0_of_a_new_version_has_scrambled_pages(self):
+    def test_only_flash1_of_a_new_version_has_plain_pages(self):
         files = {**FILES, "vsh/etc/version.txt": b"release:6.61:"}
         plain = {**FILES, "vsh/etc/version.txt": b"release:2.50:"}
         with mock.patch.multiple(tool.page_scramble, scramble=mark, descramble=mark):
@@ -104,12 +105,44 @@ class ScrambleTest(unittest.TestCase):
             self.assertEqual(tool.read_image(image, len(IPL), is_scrambled=True), (IPL, files))
             old = tool.make_image(IPL, plain)
         self.assertEqual(tool.read_image(old, len(IPL)), (IPL, plain))
-        for number in (0, 2 * 32, 0x602 * 32, 0x603 * 32):
+        for number in (0, 2 * 32, 0x603 * 32):
             self.assertEqual(sector(image, number), sector(old, number))
-        seed = tool.page_scramble.flash0_seed
+        seed = functools.partial(tool.page_scramble.page_seed, 0)
         for number, page in ((3 * 32, 0x860), (4 * 32 + 1, 0x881), (0x601 * 32 + 31, 0xCE3F)):
             self.assertEqual(mark(sector(image, number), seed(number // 32 - 3), page),
                              sector(old, number))
+
+
+class NewPartitionsTest(unittest.TestCase):
+    """From version 3.00, the image also has flash2 and flash3."""
+
+    def setUp(self):
+        self.files = {**FILES, "vsh/etc/version.txt": b"release:6.61:"}
+        self.image = tool.make_image(IPL, self.files)
+        self.area = bytearray(tool.read_area(self.image))
+
+    def test_the_partition_table_leads_to_four_partitions(self):
+        self.assertEqual(tool.partitions(self.area),
+                         [(3 * 32, 0x5FF * 32), (0x603 * 32, 0xFF * 32),
+                          (0x703 * 32, 0x3F * 32), (0x743 * 32, 0x3D * 32)])
+        third = sector(self.image, 0x602 * 32)
+        self.assertEqual(partition(third, 1), (5, 0x700 * 32, 0x40 * 32))
+
+    def test_flash2_and_flash3_are_scrambled_fat_partitions_with_no_files(self):
+        for first, size in tool.partitions(self.area)[2:]:
+            self.assertNotEqual(self.area[first * 512 + 54:][:8], b"FAT12   ")
+        tool.change_pages(self.area, tool.page_scramble.descramble)
+        for first, size in tool.partitions(self.area)[2:]:
+            volume = self.area[first * 512:(first + size) * 512]
+            self.assertEqual(volume[54:62], b"FAT12   ")
+            self.assertEqual(struct.unpack_from("<I", volume, 28), (first,))
+            self.assertEqual(tool.read_volume(volume), {})
+
+    def test_an_older_version_has_two_partitions(self):
+        for version in (b"release:1.50:", b"release:2.82:"):
+            files = {**FILES, "vsh/etc/version.txt": version}
+            area = tool.read_area(tool.make_image(IPL, files))
+            self.assertEqual(len(tool.partitions(area)), 2)
 
 
 class Flash1Test(unittest.TestCase):

@@ -47,9 +47,19 @@ class ScrambleTest(unittest.TestCase):
 
 class SeedTest(unittest.TestCase):
     def test_the_first_block_has_a_different_seed(self):
-        self.assertEqual(tool.flash0_seed(0), 0x56788888)
-        self.assertEqual(tool.flash0_seed(1), tool.flash0_seed(0x5FE))
-        self.assertNotEqual(tool.flash0_seed(0), tool.flash0_seed(1))
+        self.assertEqual(tool.page_seed(0, 0), 0x56788888)
+        self.assertEqual(tool.page_seed(0, 1), tool.page_seed(0, 0x5FE))
+        self.assertNotEqual(tool.page_seed(0, 0), tool.page_seed(0, 1))
+
+    def test_each_partition_has_its_own_seeds(self):
+        # The high word of the fuse ID is 0x1234. It turns left by 4 or 6, or right by 6.
+        self.assertEqual(tool.page_seed(2, 0), 0x56789ABC ^ 0x12340)
+        self.assertEqual(tool.page_seed(3, 0), 0x56789ABC ^ 0x48D00)
+        self.assertEqual(tool.page_seed(2, 1), 0x56789ABC ^ 0xD0000048 ^ 0x556D81FE)
+        self.assertEqual(tool.page_seed(3, 1), 0x3C22812A)
+
+    def test_flash1_has_no_seed(self):
+        self.assertEqual((tool.page_seed(1, 0), tool.page_seed(1, 1)), (0, 0))
 
     def test_the_fuse_id_is_that_of_the_emulator(self):
         source = Path(__file__).resolve().parent.parent / "crates/psp-core/src/system_registers.rs"
