@@ -7,6 +7,8 @@ const FLAGS: u32 = 0x04;
 const MASK: u32 = 0x08;
 /// The second bank has interrupts 32 to 63.
 const BANK_2: u32 = 0x10;
+/// The third bank has the interrupts 38, 39, 46 and 47.
+const BANK_3: u32 = 0x20;
 
 const NAND: u64 = 1 << 20;
 const VERTICAL_BLANK: u64 = 1 << 30;
@@ -56,6 +58,33 @@ fn the_second_bank_has_the_interrupts_from_32() {
 }
 
 #[test]
+fn the_third_bank_has_four_interrupts() {
+    for (bit, interrupt) in [38, 39, 46, 47].into_iter().enumerate() {
+        let mut bench = Bench::new();
+        bench.0.set_lines(1 << interrupt);
+        assert_eq!(bench.read(BANK_3 + FLAGS), 1 << bit);
+        assert_eq!(bench.read(BANK_3 + ACTIVE), 0);
+        assert!(!bench.0.is_active());
+
+        bench.write(BANK_3 + MASK, 1 << bit).unwrap();
+        assert_eq!(bench.read(BANK_3 + ACTIVE), 1 << bit);
+        assert!(bench.0.is_active());
+    }
+}
+
+#[test]
+fn the_third_bank_has_its_own_mask() {
+    let mut bench = Bench::new();
+    bench.write(BANK_3 + MASK, 0xF).unwrap();
+    bench.write(BANK_2 + MASK, 0).unwrap();
+    assert_eq!(bench.read(BANK_3 + MASK), 0xF);
+    bench.write(BANK_3 + MASK, 0).unwrap();
+    bench.write(BANK_2 + MASK, u32::MAX).unwrap();
+    assert_eq!(bench.read(BANK_3 + MASK), 0);
+    assert_eq!(bench.read(BANK_2 + MASK), u32::MAX);
+}
+
+#[test]
 fn a_held_interrupt_stays_until_the_program_clears_it() {
     let mut bench = Bench::new();
     bench.write(MASK, 1 << 30).unwrap();
@@ -91,7 +120,14 @@ fn unknown_operations_are_faults() {
     };
     assert_eq!(bench.write(ACTIVE, 1 << 20), clear(1 << 20));
     assert_eq!(bench.write(BANK_2 + ACTIVE, 1), clear(1));
-    for offset in [0x0C, 0x20, 0x28] {
+    assert_eq!(bench.write(BANK_3 + ACTIVE, 1), clear(1));
+    let mask = Fault::Unsupported {
+        device: "interrupt controller",
+        what: "mask of the third bank",
+        value: 1 << 4,
+    };
+    assert_eq!(bench.write(BANK_3 + MASK, 1 << 4), Err(mask));
+    for offset in [0x0C, 0x2C, 0x30] {
         let fault = Fault::Register {
             device: "interrupt controller",
             offset,

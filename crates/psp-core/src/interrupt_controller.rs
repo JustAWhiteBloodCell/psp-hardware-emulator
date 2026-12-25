@@ -16,12 +16,16 @@ const BANK_SIZE: u32 = 0x10;
 /// The controller holds these interrupts until the program clears them.
 const HELD: u64 = 1 << 30 | 1 << 31;
 
-/// Bit N of each field is interrupt N.
+/// Bit N of the third bank is this interrupt.
+const THIRD_BANK: [u32; 4] = [38, 39, 46, 47];
+
+/// Bit N of each field of 64 bits is interrupt N.
 #[derive(Default)]
 pub struct InterruptController {
     lines: u64,
     held: u64,
     mask: u64,
+    third_mask: u32,
 }
 
 impl InterruptController {
@@ -38,7 +42,7 @@ impl InterruptController {
 
     /// The signal to the CPU.
     pub fn is_active(&self) -> bool {
-        self.active() != 0
+        self.active() != 0 || self.third_active() != 0
     }
 
     fn flags(&self) -> u64 {
@@ -47,6 +51,44 @@ impl InterruptController {
 
     fn active(&self) -> u64 {
         self.flags() & self.mask
+    }
+
+    fn third_flags(&self) -> u32 {
+        let bits = THIRD_BANK.into_iter().enumerate();
+        bits.fold(0, |flags, (bit, interrupt)| {
+            flags | ((self.lines >> interrupt & 1) as u32) << bit
+        })
+    }
+
+    fn third_active(&self) -> u32 {
+        self.third_flags() & self.third_mask
+    }
+
+    fn read_third(&self, offset: u32) -> Result<u32, Fault> {
+        match offset % BANK_SIZE {
+            ACTIVE => Ok(self.third_active()),
+            FLAGS => Ok(self.third_flags()),
+            MASK => Ok(self.third_mask),
+            _ => Err(unknown_register(offset)),
+        }
+    }
+
+    fn write_third(&mut self, offset: u32, value: u32) -> Result<(), Fault> {
+        let fault = |what| Fault::Unsupported {
+            device: DEVICE,
+            what,
+            value,
+        };
+        match offset % BANK_SIZE {
+            ACTIVE if value != 0 => Err(fault("clear value")),
+            ACTIVE => Ok(()),
+            MASK if value >> THIRD_BANK.len() != 0 => Err(fault("mask of the third bank")),
+            MASK => {
+                self.third_mask = value;
+                Ok(())
+            }
+            _ => Err(unknown_register(offset)),
+        }
     }
 
     fn clear(&mut self, bits: u64, value: u32) -> Result<(), Fault> {
@@ -64,6 +106,9 @@ impl InterruptController {
 
 impl Device for InterruptController {
     fn read(&mut self, offset: u32) -> Result<u32, Fault> {
+        if offset / BANK_SIZE == 2 {
+            return self.read_third(offset);
+        }
         let (shift, register) = bank(offset)?;
         let value = match register {
             ACTIVE => self.active(),
@@ -75,6 +120,9 @@ impl Device for InterruptController {
     }
 
     fn write(&mut self, offset: u32, value: u32, _: &mut Memory) -> Result<(), Fault> {
+        if offset / BANK_SIZE == 2 {
+            return self.write_third(offset, value);
+        }
         let (shift, register) = bank(offset)?;
         let bits = u64::from(value) << shift;
         match register {
@@ -88,18 +136,24 @@ impl Device for InterruptController {
     fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
         let id = SectionId {
             name: DEVICE,
-            version: 1,
+            version: 2,
         };
-        let Self { lines, held, mask } = self;
+        let Self {
+            lines,
+            held,
+            mask,
+            third_mask,
+        } = self;
         file.section(id, |section| {
             section.value(lines)?;
             section.value(held)?;
-            section.value(mask)
+            section.value(mask)?;
+            section.value(third_mask)
         })
     }
 }
 
-/// Returns the first interrupt of the bank, and the register in it.
+/// Returns the first interrupt of one of the first two banks, and the register in it.
 fn bank(offset: u32) -> Result<(u32, u32), Fault> {
     match offset / BANK_SIZE {
         number @ 0..=1 => Ok((number * 32, offset % BANK_SIZE)),
