@@ -205,7 +205,7 @@ When the user starts a disc in the menu of 1.50, the firmware plays an animation
 | 20 | Decodes one ATRAC3plus frame | DMA of the VME, and a unit at `0x04100000` |
 | 2 | Decodes one H.264 picture. The parameters have the address in the local RAM and the number of bytes | Video registers |
 
-- The sound is first. The emulator stops at command 27, at the unknown register `0x1C` of the DMA of the VME.
+- The sound is first. The [VME](vme.md) does the commands 27 and 20 for the complete animation. Command 2 is a fault, or an error with the [option](#option-for-the-video-unit).
 - The copy gave an error for each command 20 and 2, without any work. The firmware then showed a still logo and continued. It returned to the menu, because the disc had no program. Thus the decoders are not necessary to continue.
 - A different copy gave an error for the commands 2, 20 and 27, and did not send them to the Media Engine. [Our own program](../guest-programs.md) then started from the Memory Stick.
 - If the video unit is never ready, command 2 gives an error with no invented value: 34 pictures of the animation gave -8. The sound has no such simple error. With an error of the unit for variable lengths and a VME that does no work, 3 of 26 frames were "correct", 23 gave `0x80004005`, and then the Media Engine jumped to data.
@@ -246,6 +246,8 @@ We have no decoder for video. With `--video-never-ready`, the firmware continues
 - The option stays after a reset and after a sleep. It is not in a saved state, so give it again with `--load-state`.
 
 We tried it with 1.50 and the preview of a disc in the menu. Without the option, the first picture stops the machine at number `0x112`. With it, the program sent two pictures and read number `0x200` 4,096 times for each one. Then the sound of the preview stopped the machine, at register `0x1C` of the [DMA of the VME](#dma-of-the-vme). Thus a disc also needs the sound decoder.
+
+With the sound decoder and this option, the animation at the start of a disc continues to its end. Some of its pictures have lines with colored noise. The firmware shows its picture buffers in turn, and one of them contains old data of its heap, because no decoder filled it. `inferred` from a run with the firmware 1.50
 
 ## Invented answers in the run
 

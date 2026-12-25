@@ -51,7 +51,7 @@ We think that the menu examines the package, and that a later part of the firmwa
 
 ## Animation before the start
 
-Before each start, 1.50 plays an animation with sound. The Media Engine must decode it, and the emulator has no decoders. Thus the emulator stops before our program starts. See [Media Engine](hardware/media-engine.md#commands-at-the-start-of-a-disc).
+Before each start, 1.50 plays an animation with sound. The Media Engine must decode it. The emulator decodes the sound, but it has no video decoder. Thus use the option `--video-never-ready`. Without it, the emulator stops before our program starts. See [Media Engine](hardware/media-engine.md#commands-at-the-start-of-a-disc).
 
 In the temporary copy, the commands `0x2`, `0x20` and `0x27` of the Media Engine gave an error, with no other change. The firmware showed a still logo and then started our program. The program showed its colors and the buttons. START and HOME went back to the menu. The run had no other stop.
 

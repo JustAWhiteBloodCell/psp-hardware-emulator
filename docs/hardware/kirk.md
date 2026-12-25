@@ -322,6 +322,8 @@ The certificate of `openpsid` starts in the last 48 bytes of one leaf and contin
 - **`memab`** has the functions for `pspnet_adhoc_auth`, so the result is important for ad hoc connections between consoles. We did not examine this module more.
 - **`openpsid`** gives an ID of the console to programs. After an error, there is no ID. We do not know which games ask for it.
 
+`chkreg` gives the error `0x80000025` if it cannot read a leaf and its backup. This can be the certificate or a leaf of the region table. The updater 1.51 shows this code with an invented ID storage that has no certificate. We did not examine which read fails there.
+
 The result has no effect on the disc. `umdman` does not send a KIRK command, and the comparison of the regions in `chkreg` reads the leaves `0x102` to `0x106` without KIRK. See [UMD](umd.md#authentication).
 
 ### Result codes

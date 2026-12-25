@@ -48,7 +48,7 @@ Type `0x204` is a text with a zero at the end. Type `0x404` is a number of 4 byt
 
 ## Limit
 
-The disc has no program. After the user starts it, the firmware can continue only until it reads `EBOOT.BIN`. We do not know which message it then shows.
+The disc has no program. After the user starts it, the firmware can continue only until it reads `EBOOT.BIN`. The menu of 1.50 then shows "The game could not be started. (80020148)". `LoadModule` in `modulemgr` gives this code for a file that is not a program. `inferred` from a run with the firmware 1.50, and from `modulemgr`
 
 ## Sources
 
