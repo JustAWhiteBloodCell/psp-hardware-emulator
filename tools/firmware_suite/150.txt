@@ -1,0 +1,19 @@
+# Expected results of the firmware suite. See docs/testing.md#expected-results.
+updater 8c1510e901c0891cc761c546967540f7fd4a148144583e852fa9da218e505801
+bootrom 6435ea9904c3e4358b22bece61a833ae567c09ba5871ae3df1ced8bb63de697d
+driver Mesa 25.0.7-2+deb13u1 (LLVM 19.1.7), llvmpipe (LLVM 19.1.7, 256 bits)
+reason First results of the suite
+
+[first-start]
+steps 5555550000
+warning graphics engine: did not draw the single vertex 0xf7000000 (2 times)
+warning UMD controller: did no work for command 0x10b (3 times)
+warning UMD controller: did no work for command 0x101 (3 times)
+warning UMD controller: did no work for command 0x102 (3 times)
+warning audio: played no sound of output 0x0 (8 times)
+warning VME DMA: copied nothing for command 0x1d (5 times)
+warning VME DMA: copied nothing for command 0x21 (40 times)
+picture 420 ef89ad466bf10517ee51f4d5f34c87c996a0d9bbdc799098e91e51a7effe8368 repair message
+picture 900 fcf31fdae655a03a5b45394b7ad162de1cf09abd5bc5ec4e5fa864b1ba4f7152 language
+picture 1140 055b8cf97b45e44034135abe65f4134299bced1f4bed6454a906126896c616f8 list of the settings
+picture 1500 57095d2d52d8cf8a82815ef03186fa658da8cbc4282966e9cafedce5bed7aa41 menu, Game

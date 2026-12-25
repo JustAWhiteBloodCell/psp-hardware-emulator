@@ -61,10 +61,61 @@ This rule is for the transformation and the light, which only the shaders calcul
 
 ## Tier 3: firmware suite
 
-The default test run does not include this suite. [targets.md](targets.md) lists the versions that it uses.
+The default test run does not include this suite. A person starts it with this command:
 
-- **A skip is not a pass.** If a file is missing, the suite reports `SKIP` and the reason. If no test ran, the suite gives an error.
-- **Milestones.** The suite records the last milestone for each version:
+```bash
+python3 -I tools/firmware_suite.py
+```
+
+The suite operates with 1.50 only. [targets.md](targets.md) lists the other versions, which have no cases yet. Give the name of a case to run only that case.
+
+### Files that the suite needs
+
+| File | How to get it |
+|---|---|
+| The updater of 1.50, in `firmware/updaters/` | The owner supplies it. The suite finds it by its SHA-256 |
+| `firmware/keys.txt` | See [firmware/README.md](../firmware/README.md#keys) |
+| `bootrom/build/bootrom.bin` | `make -C bootrom build/bootrom.bin` |
+| The software Vulkan driver of Mesa | See [README.md](../README.md#build) |
+
+The suite makes the NAND image from the updater each time, so it also tests our tools. It uses no data of a console and no game. It writes only into `firmware/suite/`, which Git ignores.
+
+### Cases
+
+| Case | What it does |
+|---|---|
+| `first-start` | Starts with no settings. It presses the buttons for the repair and for the first questions, until the menu shows |
+
+A case passes only if all these results are correct:
+
+- The program gets to the last step and does not stop.
+- The warnings are the same. An absent warning is also a difference.
+- The selected pictures have the same SHA-256.
+
+The exit code is `0` if all cases passed, and `1` if a case failed. It is `2` if a file is absent or a case did not run, also if the other cases passed. **A skip is not a pass.**
+
+### Expected results
+
+`tools/firmware_suite/150.txt` has the expected results. It contains hashes, step numbers, warnings and our names for the screens. It does not contain data of the firmware.
+
+- **A hash is not evidence.** It comes from our emulator. It shows that a picture changed, and not that a console draws the same picture.
+- **Only the software driver.** Each GPU can round differently. The suite selects the software Vulkan driver of Mesa, and refuses each other driver.
+- **Different versions.** Another version of Mesa can possibly give other hashes. This is a `guess`. The case then fails, and the suite shows the two versions.
+- **Equal runs.** The suite gives the program no clock and no variable of the host. The kept files are new in each run.
+
+After a failure, the suite keeps the output of the program and the changed pictures. It shows their paths. Remove these files after you examine them. They show graphics of Sony, so do not commit them.
+
+If a change of the emulator correctly changes the results, do these steps:
+
+1. Run `python3 -I tools/firmware_suite.py --update "REASON"`. It shows the old and the new hash of each changed picture.
+2. Look at each new picture.
+3. Commit `150.txt` together with the change. Give the reason in the commit message.
+
+The suite does not write the file if a case is not complete.
+
+### Rules for more versions
+
+- **Milestones.** These are the points that a version must get to:
   1. The updater is parsed.
   2. The updater is unpacked.
   3. The NAND image is built.
@@ -73,12 +124,9 @@ The default test run does not include this suite. [targets.md](targets.md) lists
   6. The kernel starts.
   7. The first frame shows.
   8. The home menu operates.
-- **No steps back.** The last milestone for each version is in git. If a version stops before it, the suite fails. If a version gets further, increase the milestone.
+- **No steps back.** For 1.50, the cases replace the milestones. For a version that does not show the menu, put its last milestone in git. If the version stops before it, the suite must fail.
 - **Identify files by SHA-256.** Do not trust the version in the file. Our 3.80 updater says `9.99`, and our 1.00 updater gives no version.
-- **Repeatable.** Each run uses a fixed number of cycles, a fixed clock and a fixed random seed. The results give the emulator commit and the SHA-256 of the updater. They also tell if the boot ROM is real or recreated.
-- **Safe to share.** The results contain hashes, addresses and register names. They do not contain firmware bytes or data that identifies a console.
-
-Exit codes: `0` is a pass, `1` is a failure and `2` means that no test ran.
+- **Repeatable.** Each run uses a fixed number of steps, a fixed clock and a fixed random seed. The output gives the emulator commit and the SHA-256 of the updater. It also tells if the boot ROM is real or recreated.
 
 ## Recording of the VFPU
 
@@ -114,6 +162,7 @@ It needs Rust, the SDL3 development files and a Vulkan driver, but no file of th
 | `tools/check.sh` | Runs tier 0. It also runs the Rust checks when the workspace is in git |
 | `tools/shaders.sh build` | Compiles the shaders with `glslc`. Run it after you change a shader or a `.glsl` part, and commit the results |
 | `tools/shaders.sh check` | Finds a compiled shader that does not agree with its source. It does not need `glslc` |
+| `python3 -I tools/firmware_suite.py` | Runs the [firmware suite](#tier-3-firmware-suite) |
 | `python3 -I tools/fw_inventory.py` | Lists the files that the suite can use |
 | `python3 -I tools/pbp.py` | Lists, extracts, builds and verifies [PBP packages](formats/pbp.md) |
 | `python3 -I tools/invented_disc.py` | Makes a [disc image with invented contents](formats/invented-disc.md) |
