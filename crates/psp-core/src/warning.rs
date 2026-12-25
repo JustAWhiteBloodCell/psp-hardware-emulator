@@ -44,7 +44,7 @@ impl Warnings {
     }
 
     /// Equal warnings use one entry. If the list is full, one last entry counts all others.
-    pub fn add(&mut self, what: &'static str, value: u32) {
+    pub fn add(&mut self, what: impl Into<Cow<'static, str>>, value: u32) {
         self.add_number(what.into(), value, 1);
     }
 

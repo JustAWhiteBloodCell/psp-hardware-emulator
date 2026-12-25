@@ -1,8 +1,17 @@
 use crate::device::{check, load, save, write};
 use psp_core::{
-    ata::Ata, clock_generator::ClockGenerator, device::Device, fault::Fault, gpio::Gpio,
-    graphics_memory::GraphicsMemory, i2c::I2c, memory_controller::MemoryController,
-    memory_protection::MemoryProtection, processor::Processor, saved_state::StateError, uart::Uart,
+    ata::Ata,
+    clock_generator::ClockGenerator,
+    device::Device,
+    fault::Fault,
+    gpio::Gpio,
+    graphics_memory::GraphicsMemory,
+    i2c::I2c,
+    memory_controller::MemoryController,
+    memory_protection::MemoryProtection,
+    processor::Processor,
+    saved_state::{SectionId, StateError, StateFile},
+    uart::Uart,
 };
 
 #[test]
@@ -149,10 +158,26 @@ fn the_memory_protection_keeps_its_registers() {
             (0x0C, 4),
             (0x3C, 5),
             (0x44, 0x60),
+            (0x48, 3),
         ];
         write(&mut protection, &common);
         check(0x48, new, protection);
     }
+}
+
+/// Version 2 had no warnings.
+#[test]
+fn an_old_state_of_the_memory_protection_has_no_warning() {
+    let version_2 = SectionId {
+        name: "memory protection",
+        version: 2,
+    };
+    let mut file = StateFile::save();
+    file.section(version_2, |section| section.value(&mut [7u32; 21]))
+        .unwrap();
+    let mut loaded = load(MemoryProtection::default(), &file.into_bytes().unwrap()).unwrap();
+    assert_eq!(loaded.read(0x0C), Ok(7));
+    assert_eq!(loaded.warnings(), []);
 }
 
 #[test]

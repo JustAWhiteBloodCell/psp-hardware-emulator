@@ -185,7 +185,7 @@ impl Machine {
         let debug_chip = Box::new(DebugChip::default());
         bus.attach(PhysAddr(0x1180_0000), 4, debug_chip);
         let protection = Box::new(MemoryProtection::default());
-        bus.attach(PhysAddr(0x1C00_0000), 0x54, protection);
+        bus.attach(PhysAddr(0x1C00_0000), 0x80, protection);
         let registers = Box::new(self.system_registers.clone());
         bus.attach(PhysAddr(0x1C10_0000), 0x100, registers);
         bus.attach(PhysAddr(0x1C20_0000), 8, Box::new(ClockRatio::default()));

@@ -46,15 +46,7 @@ fn the_registers_keep_the_values_of_the_kernel() {
 #[test]
 fn a_bit_with_no_known_region_is_a_fault() {
     let mut block = Block::new();
-    for (offset, value) in [
-        (0x30, 1 << 14),
-        (0x34, 1 << 18),
-        (0x38, 1 << 4),
-        (0x40, 1 << 2),
-        (0x44, 1 << 9),
-        (0x48, 1 << 1),
-        (0x50, 1 << 16),
-    ] {
+    for (offset, value) in [(0x30, 1 << 14), (0x34, 1 << 18), (0x38, 1 << 4)] {
         let fault = Fault::Unsupported {
             device: DEVICE,
             what: "the protection bits",
@@ -68,12 +60,61 @@ fn a_bit_with_no_known_region_is_a_fault() {
 #[test]
 fn the_registers_of_other_memory_are_faults() {
     let mut block = Block::new();
-    for offset in [0x10, 0x2C, 0x4C] {
+    for offset in [0x10, 0x2C, 0x80] {
         let fault = Fault::Register {
             device: DEVICE,
             offset,
         };
         assert_eq!(block.registers.read(offset), Err(fault));
         assert_eq!(block.write(offset, 0), Err(fault));
+    }
+}
+
+/// See docs/hardware/memory-protection.md#registers-from-0x1c000040
+#[test]
+fn unknown_bits_of_the_last_registers_give_a_warning() {
+    let mut block = Block::new();
+    for offset in (0x40..0x80).step_by(4) {
+        assert_eq!(block.write(offset, u32::MAX), Ok(()), "{offset:#x}");
+    }
+    let known = [(0x40, 0x3F3), (0x44, 0x60), (0x48, 1), (0x50, 0x2_0000)];
+    for (offset, value) in known {
+        assert_eq!(block.registers.read(offset), Ok(value), "{offset:#x}");
+    }
+    let warnings = block.registers.warnings();
+    let warnings: Vec<_> = warnings.iter().map(ToString::to_string).collect();
+    let expected: Vec<_> = (0x40..0x80).step_by(4).map(warning).collect();
+    assert_eq!(warnings, expected);
+}
+
+fn warning(offset: u32) -> String {
+    format!(
+        "{DEVICE}: ignored the unknown bits of the register at offset {offset:#x} \
+         in the value 0xffffffff"
+    )
+}
+
+#[test]
+fn known_bits_give_no_warning_and_a_repeated_write_gives_one() {
+    let mut block = Block::new();
+    block.write(0x50, 0x2_0000).unwrap();
+    assert_eq!(block.registers.warnings(), []);
+    for _ in 0..3 {
+        block.write(0x50, u32::MAX).unwrap();
+    }
+    let warnings = block.registers.warnings();
+    assert_eq!((warnings.len(), warnings[0].count), (1, 3));
+}
+
+#[test]
+fn a_read_of_an_unknown_register_is_a_fault() {
+    let mut block = Block::new();
+    for offset in [0x4C, 0x54, 0x7C] {
+        block.write(offset, 0).unwrap();
+        let fault = Fault::Register {
+            device: DEVICE,
+            offset,
+        };
+        assert_eq!(block.registers.read(offset), Err(fault));
     }
 }

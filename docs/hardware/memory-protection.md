@@ -23,6 +23,12 @@ All addresses are physical. Each register has 32 bits.
 | `0x1C000048` | Unknown. The function of the 6.61 kernel that sets all permissions at its start also writes this register. It writes 0 if its second argument is not 0, and 1 if it is 0. The argument is the sum of three numbers from a table of the kernel. No older kernel that we started uses it, and no public page that we read describes it | `inferred` from the 6.61 kernel, at `0x8800A3C4` and `0x8800A4B4` |
 | `0x1C000050` | Unknown. `sysreg.prx` has a function that changes bits 0 to 2 or 4 to 6 as one number. `usb.prx` sets bit 17. See [usb.md](usb.md#start-of-the-driver) | `inferred` from the 1.50 drivers |
 
+### Registers from 0x1C000040
+
+The start program of ARK-4 writes `0xFFFFFFFF` to the 16 registers from `0x1C000040` to `0x1C00007C`. ARK-4 operates on consoles, so this write does not stop a console. `inferred` from ARK-4. That a console does not keep the unknown bits is a `guess`. We also do not know if there is a register at each address.
+
+The write also sets the known bits, for example bit 6 of `0x1C000044`, which `sysreg.prx` uses for `ge.prx`, and bit 17 of `0x1C000050`, which `usb.prx` uses. In the emulator this has no effect: no device that we emulate reads this block.
+
 ### Main memory
 
 Each register has 8 regions of 256 KiB, with 4 bits for each region. The lowest bits are for the lowest region. `documented` [1]
@@ -75,9 +81,11 @@ It does not write to `0x1C000010` to `0x1C00002C`. A different path of the code 
 The module is `crates/psp-core/src/memory_protection.rs`.
 
 - **The protection has no effect.** The registers keep their values, but the emulator does not examine the accesses of the CPU. A program that uses forbidden memory continues, but a console stops it. A firmware that uses this error does not operate correctly.
-- A write to a bit that has no region on this page is a fault. `0x1C000044` keeps only bits 5 and 6, `0x1C000048` only bit 0, and `0x1C000050` keeps only bit 17.
+- A write to a bit that has no region on this page is a fault below `0x1C000040`. From there to `0x1C00007C`, the emulator ignores such a bit and gives a warning. Thus `0x1C000044` keeps only bits 5 and 6, `0x1C000048` only bit 0, and `0x1C000050` keeps only bit 17.
 - The registers `0x1C000010` to `0x1C00002C` are faults for the main CPU, because we did not see it use them. The [Media Engine](media-engine.md#private-registers) has its own block, and there these registers keep all bits.
 - All registers are 0 at the start. This is a `guess`.
+
+- A read of a register without a function on this page is a fault, also after a write.
 
 ## Open questions
 
@@ -85,6 +93,7 @@ The module is `crates/psp-core/src/memory_protection.rs`.
 - **What occurs after a forbidden access?** Read kernel memory from a user program on a console, and record the exception.
 - **What does `0x1C000044` do?** Read it on a console before the kernel starts.
 - **What does `0x1C000048` do?** Read it on a console with 6.61. Change bit 0, and then read and write each permission register again.
+- **Which bits from `0x1C000040` to `0x1C00007C` does a console keep?** Write `0xFFFFFFFF` to each register on a console, and read it.
 - **What does `0x1C000050` do?** Copy data with USB on a console, and measure the speed with bit 17 set and clear. Read the register before the USB driver starts.
 - **What are the values after power-on?** Dump the block as early as possible.
 

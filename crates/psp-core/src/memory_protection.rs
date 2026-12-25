@@ -1,20 +1,37 @@
 //! The access permissions of the bus. See docs/hardware/memory-protection.md.
 
+use std::ops::Range;
+
 use crate::{
     device::Device,
     fault::Fault,
     memory::Memory,
     processor::Processor,
     saved_state::{SectionId, StateError, StateFile},
+    warning::{Warning, Warnings},
 };
 
 const DEVICE: &str = "memory protection";
 const REGISTERS: usize = 0x54 / 4;
+/// ARK-4 writes all bits from here to the end, and a console continues.
+/// See docs/hardware/memory-protection.md#registers-from-0x1c000040
+const PARTLY_KNOWN: Range<u32> = 0x40..0x80;
+
+const STATE: SectionId = SectionId {
+    name: DEVICE,
+    version: 3,
+};
+/// An emulator with this version had a fault in the place of each warning.
+const OLD_STATE: SectionId = SectionId {
+    version: 2,
+    ..STATE
+};
 
 /// The registers keep their values. We do not examine the accesses of the CPU.
 pub struct MemoryProtection {
     processor: Processor,
     registers: [u32; REGISTERS],
+    warnings: Warnings,
 }
 
 impl Default for MemoryProtection {
@@ -28,7 +45,14 @@ impl MemoryProtection {
         Self {
             processor,
             registers: [0; REGISTERS],
+            warnings: Warnings::new(DEVICE),
         }
+    }
+
+    fn ignore(&mut self, offset: u32, value: u32) {
+        let what =
+            format!("ignored the unknown bits of the register at offset {offset:#x} in the value");
+        self.warnings.add(what, value);
     }
 
     fn known_bits(&self, offset: u32) -> Result<u32, Fault> {
@@ -47,29 +71,48 @@ impl Device for MemoryProtection {
     }
 
     fn write(&mut self, offset: u32, value: u32, _: &mut Memory) -> Result<(), Fault> {
-        let unknown = value & !self.known_bits(offset)?;
-        if unknown != 0 {
+        let known = match self.known_bits(offset) {
+            Err(_) if PARTLY_KNOWN.contains(&offset) && offset.is_multiple_of(4) => {
+                self.ignore(offset, value);
+                return Ok(());
+            }
+            known => known?,
+        };
+        let unknown = value & !known;
+        if unknown != 0 && PARTLY_KNOWN.contains(&offset) {
+            self.ignore(offset, value);
+        } else if unknown != 0 {
             return Err(Fault::Unsupported {
                 device: DEVICE,
                 what: "the protection bits",
                 value: unknown,
             });
         }
-        self.registers[offset as usize / 4] = value;
+        self.registers[offset as usize / 4] = value & known;
         Ok(())
     }
 
+    fn warnings(&self) -> Vec<Warning> {
+        self.warnings.list().to_vec()
+    }
+
     fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
-        let id = SectionId {
-            name: DEVICE,
-            version: 2,
-        };
         let Self {
             // The construction of the machine gives it.
             processor: _,
             registers,
+            warnings,
         } = self;
-        file.section(id, |section| section.value(registers))
+        let without_warnings = file.has_version(OLD_STATE);
+        let id = if without_warnings { OLD_STATE } else { STATE };
+        file.section(id, |section| {
+            section.value(registers)?;
+            if without_warnings {
+                *warnings = Warnings::new(DEVICE);
+                return Ok(());
+            }
+            section.value(warnings)
+        })
     }
 }
 
