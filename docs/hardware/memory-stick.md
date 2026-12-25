@@ -189,7 +189,7 @@ The VSH can start the system again. For example, it does this after it repairs t
 
 The module is `crates/psp-core/src/memory_stick.rs`. Its parts are in `crates/psp-core/src/memory_stick/`.
 
-- The program inserts an [image of a stick](../formats/stick-image.md) before the first step. The function `remove_memory_stick` of the machine removes it, and only the tests call this function. For the stick, see [memory-stick-media.md](memory-stick-media.md#emulation).
+- The program inserts an [image of a stick](../formats/stick-image.md) before the first step. `--remove-memory-stick` removes it at the start of a frame and inserts it again. A stick that comes back has its first registers. The power switch of syscon does not change. For the stick, see [memory-stick-media.md](memory-stick-media.md#emulation).
 - A reset is complete immediately. It makes `0x1D200004` 0 and `0x1D20003C` `0x4000`, which is serial mode. A reset of the interface also ends the packet and its interrupt. The driver sets only bits 0 to 2 and 13 after the reset, and then talks to a new stick, which has serial mode. Thus the value of bit 14 is `inferred` from `mscm.prx` 1.50 at `0x42B0`. All other facts here are a `guess`.
 - The other bits of `0x1D200004` and bits 0 to 2 and 4 of `0x1D20003C` only keep their values.
 - At the start of the machine, each register has its value after a reset, and bits 5 and 12 of the status are 1. This is a `guess`.
@@ -219,7 +219,7 @@ We ran the read and write programs of 1.50 on this code, with a test storage. Th
 - `0x03NN` has no effect, because no operation needs time. Bits 4 to 7 of `0x1D200000` only keep their values.
 - A wait for an INT is a fault if the stick gives none. A console waits for a time that we do not know.
 - Without an answer from the stick, the program stops with bit 7 of the result and bit 8 of the status. Bit 6 and the four low bits are then 0. This is a `guess`.
-- If the stick goes away during a program, the present packet still takes or gives its words. Then the program stops in the same way as without an answer. If it waits for an INT, this is a fault.
+- If the stick goes away during a program, the present packet still takes or gives its words. Then the program stops in the same way as without an answer. If it waits for an INT, this is a fault. That a console ends a program in this way is a `guess`.
 - The end of a program sets the interrupt of the program unit, but not the interrupt of the interface. This is a `guess`.
 - A reset makes the memory, the counters and the ports 0. After word 127, the program address continues at 0. Each of these facts is a `guess`.
 - Port A keeps a maximum of 8 bytes. This is a `guess`.

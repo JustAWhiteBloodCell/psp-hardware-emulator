@@ -113,6 +113,13 @@ impl<'a> Request<'a> {
                 let file = values.next().ok_or("--memory-stick-changes needs a file")?;
                 self.next_run.memory_stick_changes = Some(file);
             }
+            "--remove-memory-stick" => {
+                let (Some(first), Some(last)) = (values.next(), values.next()) else {
+                    let reason = "needs a first frame and a last frame";
+                    return Err(format!("--remove-memory-stick {reason}").into());
+                };
+                self.next_run.removals.add(first, last)?;
+            }
             "--save-state" => {
                 let (Some(file), Some(step)) = (values.next(), values.next()) else {
                     return Err("--save-state needs a file and a step".into());
@@ -168,7 +175,7 @@ impl<'a> Request<'a> {
             self.accepts_each_certificate,
             graphics::engine(self.stalls),
         )?;
-        let next_run = self
+        let mut next_run = self
             .next_run
             .continue_last_run(self.files[1], &mut machine)?;
         if self.refuses_disc {
@@ -177,6 +184,11 @@ impl<'a> Request<'a> {
         if let Some(file) = self.disc {
             machine.insert_disc(Box::new(self.open_disc(file)?));
         }
+        // The state is from the end of a frame, before the slot started the next one.
+        let last_step = states.first_step()?.saturating_sub(1);
+        next_run
+            .stick_slot
+            .start_frame(&mut machine, frame(last_step));
         let (mut machine, first) = states.load(machine)?;
         let steps = first..self.steps;
         states.examine_steps(&steps)?;
@@ -187,6 +199,7 @@ impl<'a> Request<'a> {
         // The state has the input of the run before.
         machine.set_stick(Stick::default());
         machine.set_buttons(self.presses.join(frame(first), Buttons::default()));
+        next_run.stick_slot.start_frame(&mut machine, frame(first));
         let next_pause = |step| {
             let end = frame(step).saturating_mul(STEPS_PER_FRAME);
             states.next_after(step).map_or(end, |save| save.min(end))
@@ -201,6 +214,7 @@ impl<'a> Request<'a> {
             }
             let (flow, buttons) = host.end_frame(machine)?;
             machine.set_buttons(self.presses.join(frame(step), buttons));
+            next_run.stick_slot.start_frame(machine, frame(step));
             Ok(flow)
         });
         // Do this first, because the report can fail and the window can stay open.

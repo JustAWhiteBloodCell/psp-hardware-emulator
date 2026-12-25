@@ -43,6 +43,12 @@ pub struct States<'a> {
     options: &'a Options<'a>,
     /// Exists if there is an option, because the hash of the NAND image needs time.
     origin: Option<Origin>,
+    loaded: Option<LoadedFile<'a>>,
+}
+
+struct LoadedFile<'a> {
+    file: &'a str,
+    bytes: Vec<u8>,
 }
 
 impl<'a> States<'a> {
@@ -55,17 +61,29 @@ impl<'a> States<'a> {
         } else {
             Some(Origin::new(&fs::read(boot_rom)?, &fs::read(nand)?))
         };
-        Ok(Self { options, origin })
+        let loaded = options.load.map(LoadedFile::read).transpose()?;
+        Ok(Self {
+            options,
+            origin,
+            loaded,
+        })
+    }
+
+    /// The steps that the machine did before the save. Without a load, this is 0.
+    pub fn first_step(&self) -> Result<u64> {
+        self.loaded.as_ref().map_or(Ok(0), |loaded| {
+            let step = Machine::saved_step(&loaded.bytes);
+            Ok(step.map_err(|error| format!("{}: {error}", loaded.file))?)
+        })
     }
 
     /// Gives the machine and the steps that it did before.
     pub fn load(&self, machine: Machine) -> Result<(Machine, u64)> {
-        let (Some(file), Some(origin)) = (self.options.load, &self.origin) else {
+        let (Some(LoadedFile { file, bytes }), Some(origin)) = (&self.loaded, &self.origin) else {
             return Ok((machine, 0));
         };
-        let bytes = fs::read(file).map_err(|error| format!("{file}: {error}"))?;
         let loaded = machine
-            .load_state(origin, &bytes)
+            .load_state(origin, bytes)
             .map_err(|error| format!("{file}: {error}"))?;
         if loaded.has_different_boot_rom {
             eprintln!("warning: {file}: the state is from a run with a different boot ROM");
@@ -106,6 +124,13 @@ impl<'a> States<'a> {
             output::replace(Path::new(save.file), &bytes)?;
         }
         Ok(())
+    }
+}
+
+impl<'a> LoadedFile<'a> {
+    fn read(file: &'a str) -> Result<Self> {
+        let bytes = fs::read(file).map_err(|error| format!("{file}: {error}"))?;
+        Ok(Self { file, bytes })
     }
 }
 

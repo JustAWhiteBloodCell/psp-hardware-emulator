@@ -31,6 +31,15 @@ impl Machine {
         file.into_bytes()
     }
 
+    /// The step of a state, without a load. A program can prepare the new machine with it.
+    pub fn saved_step(bytes: &[u8]) -> Result<u64, StateError> {
+        let mut file = StateFile::load(bytes)?;
+        Origin::new(&[], &[]).state(&mut file)?;
+        let mut step = 0;
+        file.section(RUN, |section| section.value(&mut step))?;
+        Ok(step)
+    }
+
     /// Takes a new machine, so that nobody can use it after an error.
     pub fn load_state(mut self, origin: &Origin, bytes: &[u8]) -> Result<Loaded, StateError> {
         let mut file = StateFile::load(bytes)?;

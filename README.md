@@ -76,7 +76,7 @@ Add `--disc FILE.iso` to insert the image of a UMD before the start. The program
 
 Add `--disc-region 0x0F` to give the disc only this region code. You can use the option more than one time. Without it, the disc is a game for all regions. A disc with a video needs this option, for example `--disc-region 0x2F`. The firmware compares the codes with the region table of the console. See [Region codes](docs/hardware/umd.md#region-codes).
 
-Add `--memory-stick firmware/sticks/NAME.img` to insert the image of a Memory Stick before the start. The image does not change. Add `--memory-stick-changes firmware/sticks/NAME.changes` to keep the changes for the next run. Without it, they are lost at the end. The command `python3 -I tools/stick_image.py FOLDER firmware/sticks/NAME.img` makes an image from a folder. See [Memory Stick image](docs/formats/stick-image.md).
+Add `--memory-stick firmware/sticks/NAME.img` to insert the image of a Memory Stick before the start. The image does not change. Add `--memory-stick-changes firmware/sticks/NAME.changes` to keep the changes for the next run. Without it, they are lost at the end. Add `--remove-memory-stick 1300 1599` to keep the stick outside in these frames. The command `python3 -I tools/stick_image.py FOLDER firmware/sticks/NAME.img` makes an image from a folder. See [Memory Stick image](docs/formats/stick-image.md).
 
 Add `--refuse-disc` to let the drive refuse the disc as not genuine. Usually, the drive accepts each image. See [Refusal](docs/hardware/umd.md#refusal).
 

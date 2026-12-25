@@ -4,9 +4,10 @@ use crate::{
     nand_changes::NandChanges,
     stick_changes::StickChanges,
     stick_image::StickImage,
+    stick_slot::{Removals, StickSlot},
     syscon_state::{LastRun, SysconState},
 };
-use psp_core::{machine::Machine, memory_stick::Stick, syscon::KeptState};
+use psp_core::{machine::Machine, syscon::KeptState};
 use std::{error::Error, fs, time::SystemTime};
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
@@ -23,6 +24,7 @@ pub struct Options<'a> {
     pub memory_stick: Option<&'a str>,
     /// The file that keeps the changes to the stick.
     pub memory_stick_changes: Option<&'a str>,
+    pub removals: Removals,
 }
 
 /// The run writes these files at its end.
@@ -30,6 +32,8 @@ pub struct NextRun {
     nand_changes: Option<NandChanges>,
     syscon_state: Option<SysconState>,
     stick_changes: Option<StickChanges>,
+    /// The caller starts each frame, also the first one.
+    pub stick_slot: StickSlot,
 }
 
 impl Options<'_> {
@@ -39,6 +43,9 @@ impl Options<'_> {
         }
         if self.memory_stick_changes.is_some() && self.memory_stick.is_none() {
             return Err("--memory-stick-changes needs --memory-stick".into());
+        }
+        if !self.removals.is_empty() && self.memory_stick.is_none() {
+            return Err("--remove-memory-stick needs --memory-stick".into());
         }
         Ok(())
     }
@@ -72,22 +79,17 @@ impl Options<'_> {
         if let Some(last_run) = syscon_state.as_ref().and_then(SysconState::last_run) {
             machine.set_syscon_state(&self.state_at_start(last_run));
         }
+        let image = self.memory_stick.map(StickImage::open).transpose()?;
+        let stick_changes = match (&image, self.memory_stick_changes) {
+            (Some(image), Some(file)) => Some(StickChanges::open(file, image.clone())?),
+            _ => None,
+        };
         Ok(NextRun {
             nand_changes,
             syscon_state,
-            stick_changes: self.insert_memory_stick(machine)?,
+            stick_changes,
+            stick_slot: StickSlot::new(image, self.removals.clone()),
         })
-    }
-
-    fn insert_memory_stick(&self, machine: &mut Machine) -> Result<Option<StickChanges>> {
-        let Some(file) = self.memory_stick else {
-            return Ok(None);
-        };
-        let image = StickImage::open(file)?;
-        let open = |file| StickChanges::open(file, image.clone());
-        let changes = self.memory_stick_changes.map(open).transpose()?;
-        machine.insert_memory_stick(Stick::new(Box::new(image)));
-        Ok(changes)
     }
 
     /// The time of the host changes the run only with the option of the user.

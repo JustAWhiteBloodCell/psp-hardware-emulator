@@ -12,6 +12,7 @@ const USAGE: &str = "usage: psp [OPTION]
          [--add-closed-time] [--disc FILE] [--refuse-disc]
          [--disc-region CODE]...
          [--memory-stick FILE] [--memory-stick-changes FILE]
+         [--remove-memory-stick FIRST LAST]...
          [--accept-certificates]
          [--fast-stalls] [--save-state FILE STEP]... [--load-state FILE]
                   start the machine and stop it after STEPS. --picture writes
@@ -32,6 +33,9 @@ const USAGE: &str = "usage: psp [OPTION]
                   does not change, and the changes are lost at the end.
                   --memory-stick-changes keeps them in a different FILE and
                   continues with them in the next run.
+                  --remove-memory-stick keeps the stick outside from the frame
+                  FIRST to the frame LAST. With FIRST 1, the run starts
+                  without it.
                   --accept-certificates accepts each certificate of the console.
                   --fast-stalls can be faster, but a program that reads the
                   pixels of a list too early sees old pixels.

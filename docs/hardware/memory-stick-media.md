@@ -208,7 +208,10 @@ We started 1.50 with two [images](../formats/stick-image.md) that have only inve
 - "Format Memory Stick" gave "Format completed." for the two images. The next run showed the same free space and no games. The two FATs were equal.
 - Without a stick, the pictures, the warnings and the changes to the NAND were the same as before this device existed.
 
-We did not remove a stick while the firmware runs. For the start of a program, see [our own programs](../guest-programs.md).
+- With `--remove-memory-stick`, the Game menu showed the stick after an insertion, removed it after a removal, and showed it again after a second insertion. The driver thus reacts to the two [connection interrupts](sysreg.md#memory-stick-connection).
+- We removed the stick in 15 different frames between 851 and 880, while the menu opened the list of the programs. The firmware did not stop, and it showed the stick again after the insertion.
+
+We do not know if one of these removals came during a transfer, because a transfer needs almost no time in the emulator. For the start of a program, see [our own programs](../guest-programs.md).
 
 ## Open questions
 

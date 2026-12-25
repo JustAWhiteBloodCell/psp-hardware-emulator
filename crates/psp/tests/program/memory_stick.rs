@@ -22,6 +22,30 @@ const SEND_PRESENCE: [u32; 12] = [
     0,
 ];
 
+/// Sends bits 8 to 10 of 0x1C100080 as one byte after each change: the presence, an insertion and
+/// a removal. No program clears the last two, so they stay.
+const SEND_EACH_CHANGE: [u32; 16] = [
+    0x3C08_BC10, // lui t0, 0xBC10
+    0x3C0B_BE4C, // lui t3, 0xBE4C
+    0x3409_0301, // ori t1, zero, 0x301
+    0xAD69_0030, // sw t1, 0x30(t3)
+    0x340C_0008, // ori t4, zero, 8
+    0x8D0A_0080, // read: lw t2, 0x80(t0)
+    0,
+    0x000A_5202, // srl t2, t2, 8
+    0x314A_0007, // andi t2, t2, 7
+    0x114C_FFFB, // beq t2, t4, read
+    0,
+    0x000A_6021, // addu t4, zero, t2
+    0x254D_0041, // addiu t5, t2, 'A'
+    0xAD6D_0000, // sw t5, 0(t3)
+    0x1000_FFF6, // b read
+    0,
+];
+/// These frames are not complete, so the tests are short.
+const IN_FRAME_2: &str = "3800000";
+const IN_FRAME_3: &str = "7500000";
+
 /// An invented image, and a path for its changes.
 fn make_image(files: [&str; 3]) -> (String, String) {
     let image = near(files, "stick.img");
@@ -97,6 +121,63 @@ fn a_state_needs_the_same_stick_with_the_same_changes() {
         for options in [&[][..], &stick[..2]] {
             let error = refuse(files, "20", &[options, &load].concat());
             assert!(error.contains("Memory Stick"), "{error}");
+        }
+    });
+}
+
+#[test]
+fn the_user_can_remove_the_stick_and_insert_it_again() {
+    with_files("stick-removal", &SEND_EACH_CHANGE, |files| {
+        let (image, _) = make_image(files);
+        let stick = ["--memory-stick", &image, "--remove-memory-stick"];
+        let text = run(files, IN_FRAME_3, &[&stick[..], &["2", "2"]].concat());
+        assert!(text.starts_with("DGH\n"), "{text}");
+    });
+}
+
+#[test]
+fn a_run_can_start_without_the_stick() {
+    with_files("stick-insertion", &SEND_EACH_CHANGE, |files| {
+        let (image, _) = make_image(files);
+        let stick = ["--memory-stick", &image, "--remove-memory-stick"];
+        let text = run(files, IN_FRAME_2, &[&stick[..], &["1", "1"]].concat());
+        assert!(text.starts_with("AD\n"), "{text}");
+    });
+}
+
+/// The save at the end of frame 1 is before the change. The load must find the same stick.
+#[test]
+fn a_state_knows_if_the_stick_is_outside() {
+    with_files("stick-outside", &SEND_EACH_CHANGE, |files| {
+        let (image, _) = make_image(files);
+        let state = near(files, "stick.state");
+        let stick = ["--memory-stick", &image, "--remove-memory-stick"];
+        for (frames, expected) in [(["1", "1"], "AD\n"), (["2", "9"], "DG\n")] {
+            let options = [&stick[..], &frames[..]].concat();
+            let save = ["--save-state", &state, "3703700"];
+            let complete = run(files, IN_FRAME_2, &[&options[..], &save].concat());
+            assert!(complete.starts_with(expected), "{complete}");
+            let load = ["--load-state", &state];
+            let loaded = run(files, IN_FRAME_2, &[&options[..], &load].concat());
+            assert_eq!(loaded, complete);
+        }
+    });
+}
+
+#[test]
+fn a_removal_needs_a_stick_and_correct_frames() {
+    with_files("stick-frames", &SEND_PRESENCE, |files| {
+        let (image, _) = make_image(files);
+        let error = refuse(files, "1", &["--remove-memory-stick", "1", "2"]);
+        assert!(error.contains("needs --memory-stick"), "{error}");
+        let stick = ["--memory-stick", &image, "--remove-memory-stick"];
+        for (frames, expected) in [
+            (&["1"][..], "needs a first frame and a last frame"),
+            (&["0", "2"], "FIRST is 0"),
+            (&["3", "2"], "LAST is 2"),
+        ] {
+            let error = refuse(files, "1", &[&stick[..], frames].concat());
+            assert!(error.contains(expected), "{error}");
         }
     });
 }

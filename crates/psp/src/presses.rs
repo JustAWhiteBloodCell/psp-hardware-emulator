@@ -32,12 +32,8 @@ pub struct Presses(Vec<(Button, RangeInclusive<u64>)>);
 
 impl Presses {
     pub fn add(&mut self, button: &str, first: &str, last: &str) -> Result<()> {
-        let first = frame("FIRST", first)?;
-        let last = frame("LAST", last)?;
-        if last < first {
-            return Err(format!("LAST is {last}, but FIRST is {first}"));
-        }
-        self.0.push((find(button)?, first..=last));
+        let frames = frames(first, last)?;
+        self.0.push((find(button)?, frames));
         Ok(())
     }
 
@@ -48,6 +44,16 @@ impl Presses {
             .filter(|(_, frames)| frames.contains(&frame))
             .fold(buttons, |buttons, &(button, _)| buttons.with(button))
     }
+}
+
+/// The first frame of a run has the number 1.
+pub(crate) fn frames(first: &str, last: &str) -> Result<RangeInclusive<u64>> {
+    let first = frame("FIRST", first)?;
+    let last = frame("LAST", last)?;
+    if last < first {
+        return Err(format!("LAST is {last}, but FIRST is {first}"));
+    }
+    Ok(first..=last)
 }
 
 fn frame(name: &str, text: &str) -> Result<u64> {
