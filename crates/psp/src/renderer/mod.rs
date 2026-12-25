@@ -29,7 +29,7 @@ use pipeline::Pipelines;
 use psp_core::{
     fault::Fault,
     graphics_engine::{
-        renderer::{Draw, Renderer},
+        renderer::{Draw, Renderer, Shape},
         state::{Area, State},
     },
     memory::Memory,
@@ -100,13 +100,15 @@ impl GpuRenderer {
         memory: &mut Memory,
     ) -> Result<(), Error> {
         switches::examine(draw, state)?;
-        let shapes = if state.vertex_type().is_through {
-            let primitive = switches::flat_primitive(draw)?;
-            let is_smooth = state.has_smooth_shading();
-            Shapes::Flat(shapes::triangles(primitive, draw.vertices, is_smooth))
-        } else {
-            switches::examine_transformation(draw, state)?;
-            Shapes::Model(Box::new(Model::new(draw, state)?))
+        switches::examine_surface(draw, state)?;
+        let shapes = match draw.shape {
+            Shape::Primitive(primitive) if state.vertex_type().is_through => {
+                let is_smooth = state.has_smooth_shading();
+                Shapes::Flat(shapes::triangles(primitive, draw.vertices, is_smooth))
+            }
+            Shape::Primitive(_) | Shape::Surface(_) => {
+                Shapes::Model(Box::new(Model::new(draw, state)?))
+            }
         };
         let sampling = Sampling::read(&self.device, state, memory)?;
         let steps = self.steps(steps::steps(switches::primitive(draw, state), state))?;

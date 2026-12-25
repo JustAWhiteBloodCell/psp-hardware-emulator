@@ -281,7 +281,7 @@ Command `0x05` draws a Bezier surface, and command `0x06` draws a spline. `docum
 - The vertices are control points, with one row along U after the other. The normal vertex type is for them, with indices and morph vertices.
 - A Bezier surface has (points - 1) / 3 patches in each direction, and a spline has points - 3. `documented` [5]
 - In the bits for the edges of a spline, bit 0 is the first edge and bit 1 is the last one. Bits 16 and 17 are for U, and bits 18 and 19 are for V. `documented` [5] and [6]
-- With less than 4 points in one direction, the GE draws nothing, and the addresses do not move. `documented` [5], but source [5] is not sure.
+- With less than 4 points in one direction, the GE draws nothing, and the addresses do not move. `documented` [5], but source [5] is not sure. A picture of a console with 4 x 2 points agrees that it draws nothing. `documented` [48]
 - If not, the address moves after all control points, as for a primitive. `documented` [5]
 - Bits 0 and 1 of command `0x37` select triangles, lines or points. See [Lines and points of a surface](#lines-and-points-of-a-surface).
 
@@ -318,6 +318,21 @@ The GE changes the surface into triangles, lines or points. `documented` [5]
 - We do not know how many times the GE draws each point. Source [5] draws up to six points for one corner, but gives no test for this. The number has an effect only if a pixel uses the old color. Thus such a draw is a fault.
 - We draw each corner one time, in rows along U. If two corners are at the same pixel, the last one stays. This sequence is a `guess`.
 - The switch for [smooth lines](#smooth-lines) also operates on the lines of a surface. This is from source [5], which has no test for it.
+
+#### Surfaces in through mode
+
+In through mode, the control points are screen coordinates, and their texture coordinates are texels. The GE calculates the points of the surface as in the other mode. `documented` [48]
+
+- The GE keeps 1/16 pixel of a position and drops the other bits toward 0. `documented` [5]
+- There is no light and no fog, and the clamp of the depth has no effect. This is a `guess`, from the rules for primitives.
+- We do not know the texture coordinates if the vertices have none. Thus such a surface with a texture is a fault.
+
+We compared our renderer with the two pictures of source [48]. They show 48 surfaces with 4 or more control points in each direction. We did not make these pictures.
+
+- We compared 46 of the 48 surfaces. Triangles, lines and points have the same pixels as on the console, and the texture has the same texels.
+- The colors are equal without smooth shading, and for points. With smooth shading, 744 of 34,706 pixels are different. There, one or more of red, green and blue are 1 more than on the console.
+- A possible cause is the rule for the color of a pixel in [Shapes](#shapes), because we use the numbers of the host there. We did not examine this.
+- The two other surfaces have indices of 32 bits, and we have a fault for them. The console draws them. When we gave the same indices 16 bits, the shape was equal.
 
 #### Points of a surface
 
@@ -832,7 +847,7 @@ That programs do not do this is a `guess`. Firmware 1.50 gives the same pictures
 - **Does a single vertex with only zeros draw a point?** Fill the color buffer with a known color. Set the commands `0xF0` to `0xF9` to 0, with and without through mode and with different offsets, and look for a changed pixel. Then set `0xF6` to a color and do it again.
 - **How does a copy move a line onto itself?** Copy a line with known pixels one pixel to the right, and read it.
 - **Which normal does a vertex without a normal have?** Source [5] uses the last normal of an earlier vertex, and we use 0, 0, 0. Draw a vertex with a normal and then one without it, with a light.
-- **What does a surface with less than 4 control points do?** Draw one with 3 x 4 points, and read the vertex address.
+- **Does the vertex address move after a surface with less than 4 control points?** Draw one with 3 x 4 points, and read the address.
 - **Which color does a vertex without a color have?** Draw a point in through mode with different colors of the material.
 - **What does a texture do without texture coordinates?** Draw a rectangle with a texture and a vertex type without coordinates.
 - **Which weights do the bones use with morph vertices?** Draw a point with two bones and two morph vertices. Give the morph vertices different weights for the bones.

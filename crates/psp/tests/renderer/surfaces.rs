@@ -1,16 +1,17 @@
 use crate::{
-    bench::{Bench, LINES, OLD, POINTS, drawn},
+    bench::{Bench, LINES, OLD, POINTS, TRIANGLES, drawn},
     geometry::{
         Vertex, line, point, surface_lines, surface_points, surface_triangles,
         transform_after_bones,
     },
     light::lights,
     model::{
-        DEPTH_CLAMP, Random, TYPE_WITH_NORMAL, VERTEX_TYPE, VERTICES, assert_same, deep_bench,
-        draw, draw_flat, draw_reference, environment, float, gradient, identity, words,
+        DEPTH_CLAMP, Random, THROUGH_TYPE, TYPE_WITH_NORMAL, VERTEX_TYPE, VERTICES, assert_same,
+        deep_bench, draw, draw_flat, draw_reference, environment, float, gradient, identity, words,
     },
     smooth_lines::{SHOW_ALPHA, SMOOTH_LINES},
     software_gpu,
+    transformation::random_view,
 };
 use psp_core::{
     fault::Fault,
@@ -172,6 +173,87 @@ fn the_points_of_a_surface_have_the_pixels_of_the_reference() {
                 });
                 assert_same(&format!("seed {seed}"), &bench, &expected, 0);
             }
+        },
+    );
+}
+
+/// The vertices of a surface have fractions. The GE keeps 1/16 pixel, and it goes toward 0.
+fn on_a_step(vertex: &Vertex) -> Vertex {
+    let [x, y, depth] = vertex.position;
+    let step = |value: f32| (value * 16.0).trunc() / 16.0;
+    Vertex {
+        position: [step(x), step(y), depth.floor()],
+        ..*vertex
+    }
+}
+
+/// Without a transformation, the vertices of a surface are screen coordinates. The view, the light and
+/// the fog have no effect.
+#[test]
+fn a_surface_in_through_mode_has_the_pixels_of_its_shapes() {
+    software_gpu::run(
+        "surfaces::a_surface_in_through_mode_has_the_pixels_of_its_shapes",
+        |device| {
+            for seed in 1..=48 {
+                let mut random = Random(seed);
+                let (surface, mut net) = random_surface(&mut random, seed);
+                for point in &mut net {
+                    let [x, y, depth] = point.position;
+                    point.position = [(x + 1.0) * 8.0, (y + 1.0) * 8.0, depth.abs() * 40000.0];
+                    point.texture = point.texture.map(|_| random.float(50.0) + 60.0);
+                }
+                let mut bench = deep_bench(device);
+                let texture = gradient(&mut bench);
+                let has_texture = [0x1E00_0000 | (seed / 16 % 2)];
+                let shape = seed / 3 % 3;
+                let effects = [
+                    0x1700_0001, // light
+                    0x1F00_0001, // fog
+                    DEPTH_CLAMP & !1 | (seed / 2 % 2),
+                    0x1D00_0000 | (seed / 5 % 2), // culling
+                    0x9B00_0000 | (seed / 7 % 2),
+                    0x5000_0000 | (seed / 4 % 2), // smooth shading
+                ];
+                let divisions = random.below(4) << 8 | random.below(5);
+                let settings = [SHAPES | shape, DIVISIONS | divisions, THROUGH_TYPE];
+                let view = random_view(&mut random);
+                let commands = [&view[..], &texture, &has_texture, &effects, &settings].concat();
+                draw(&mut bench, &commands, &net, command(surface));
+
+                let mut expected = deep_bench(device);
+                gradient(&mut expected);
+                expected.run(&commands).unwrap();
+                let state = expected.state();
+                let (primitive, vertices) = match shape {
+                    0 => (TRIANGLES, surface_triangles(&surface, &net, state).concat()),
+                    1 => (LINES, surface_lines(&surface, &net, state).concat()),
+                    _ => (POINTS, surface_points(&surface, &net, state)),
+                };
+                let vertices: Vec<Vertex> = vertices.iter().map(on_a_step).collect();
+                let primitive = primitive | vertices.len() as u32;
+                draw(&mut expected, &commands, &vertices, primitive);
+                assert_same(&format!("seed {seed}"), &bench, &expected, 0);
+            }
+        },
+    );
+}
+
+/// No source tells which coordinates the GE makes.
+#[test]
+fn a_surface_in_through_mode_needs_the_coordinates_of_its_texture() {
+    software_gpu::run(
+        "surfaces::a_surface_in_through_mode_needs_the_coordinates_of_its_texture",
+        |device| {
+            let mut bench = deep_bench(device);
+            let texture = gradient(&mut bench);
+            let draw = [THROUGH_TYPE & !3, 0x0120_0000, SPLINE | 0x0404];
+            let result = bench.run(&[&texture[..], &draw].concat());
+            let what = "a surface in through mode that makes its texture coordinates";
+            let is_correct = matches!(
+                result,
+                Err(Fault::Unsupported { what: found, .. }) if found == what
+            );
+            assert!(is_correct, "{result:?}");
         },
     );
 }
@@ -384,7 +466,6 @@ fn a_part_of_a_surface_that_we_do_not_know_is_a_fault() {
             let cases = [
                 (0x2600_0001, "the culling of a surface"),
                 (DIVISIONS | 0x7F7F, "a surface with too many triangles"),
-                (0x1280_019F, "a curved surface in through mode"),
             ];
             for (command, what) in cases {
                 let mut bench = Bench::new(device);
@@ -427,7 +508,7 @@ fn one_list_gives_the_same_pixels_as_many_lists() {
                         [
                             SPLINE | 0xF << 16 | points.1 << 8 | points.0,
                             BEZIER | points.1 << 8 | points.0,
-                            crate::bench::TRIANGLES | 12,
+                            TRIANGLES | 12,
                         ][random.below(3) as usize],
                     ];
                     alone.run(&draw).unwrap();

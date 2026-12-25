@@ -1,4 +1,4 @@
-//! A draw in model coordinates, for the shaders `transform.comp` and `clip.comp`.
+//! A draw in model coordinates or a surface in through mode, for the shaders `transform.comp` and `clip.comp`.
 
 use super::{
     super::{shapes, switches},
@@ -49,6 +49,7 @@ pub struct Transformation {
     has_fog: u32,
     fog_end: f32,
     fog_slope: f32,
+    is_through: u32,
     first_point: u32,
     first_result: u32,
     count: u32,
@@ -65,6 +66,7 @@ pub struct Clipping {
     is_smooth: u32,
     screen_offset: [f32; 2],
     kind: Kind,
+    is_through: u32,
     first: u32,
     first_result: u32,
     count: u32,
@@ -191,6 +193,7 @@ fn transformation(state: &State) -> Transformation {
         has_fog: fog.is_some().into(),
         fog_end: fog.map_or(0.0, |fog| fog.end),
         fog_slope: fog.map_or(0.0, |fog| fog.slope),
+        is_through: state.vertex_type().is_through.into(),
         first_point: 0,
         first_result: 0,
         count: 0,
@@ -239,6 +242,7 @@ fn clipping(kind: Kind, state: &State) -> Clipping {
         is_smooth: state.has_smooth_shading().into(),
         screen_offset: state.screen_offset().into(),
         kind,
+        is_through: state.vertex_type().is_through.into(),
         first: 0,
         first_result: 0,
         count: 0,

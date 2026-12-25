@@ -26,6 +26,8 @@ layout(set = 2, binding = 0) uniform Clipping {
     bool is_smooth;
     vec2 screen_offset;
     uint kind;
+    // The positions are screen coordinates, and the GE does not clip.
+    bool is_through;
     // The first shape, and the place of its first result in the triangles of the results.
     uint first;
     uint first_result;
@@ -51,6 +53,10 @@ const float LAST_DEPTH = 65535.0;
 
 // Returns false if the position is outside the screen coordinates.
 bool to_screen(vec4 position, out vec3 screen) {
+    if (is_through) {
+        screen = vec3(trunc(position.xy / STEP) * STEP, floor(position.z));
+        return true;
+    }
     float inverse_w = reciprocal(position.w);
     vec3 coordinates;
     bool is_finite = position.w != 0.0;
@@ -87,6 +93,9 @@ bool can_be_clipped() {
 
 // A line has the last vertex two times, and a point has one vertex three times.
 bool is_visible(ClipVertex triangle[3]) {
+    if (is_through) {
+        return true;
+    }
     int before_camera = 0;
     // The vertices outside the limits W and -W of X, Y and Z.
     ivec3 above = ivec3(0);

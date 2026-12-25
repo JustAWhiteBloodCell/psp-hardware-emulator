@@ -41,6 +41,7 @@ layout(set = 2, binding = 0) uniform Transformation {
     bool has_fog;
     float fog_end;
     float fog_slope;
+    bool is_through;
     uint first_point;
     uint first_result;
     uint count;
@@ -155,12 +156,26 @@ vec3 texture_coordinates(Point point, vec3 world_position, vec3 normal) {
     return vec3(coordinates, 1.0);
 }
 
+// Through mode has no transformation, no light and no fog. See
+// docs/hardware/graphics-engine.md#surfaces-in-through-mode
+ClipVertex through_vertex(Point point) {
+    vec2 texels = vec2(point.texture_position[0], point.texture_position[1]);
+    return ClipVertex(
+        vec4(to_vector(point.position), 1.0), vec4(to_channels(point.color)),
+        vec4(texels, 1.0, 0.0), vec3(0.0), 255.0
+    );
+}
+
 void main() {
     if (gl_GlobalInvocationID.x >= count) {
         return;
     }
     uint index = first_result + gl_GlobalInvocationID.x;
     Point point = points[first_point + gl_GlobalInvocationID.x];
+    if (is_through) {
+        results[index] = through_vertex(point);
+        return;
+    }
     vec3 position = to_vector(point.position);
     vec3 world_position = multiply(world, position).xyz;
     vec3 normal = world_normal(model_normal(point));
