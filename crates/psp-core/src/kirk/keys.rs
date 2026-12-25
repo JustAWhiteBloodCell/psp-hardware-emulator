@@ -3,6 +3,9 @@ use std::{collections::BTreeMap, fmt};
 
 const SLOTS: u8 = 0x80;
 
+/// An invented key, and not the key of a real console. See docs/hardware/kirk.md#key-of-the-console
+pub const CONSOLE: Block = *b"INVENTED CONSOLE";
+
 /// The keys from the file of the user. See firmware/README.md.
 pub struct Keys {
     command_1: Block,

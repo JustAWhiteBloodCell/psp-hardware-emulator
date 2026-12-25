@@ -1,6 +1,7 @@
 //! The cryptographic device. See docs/hardware/kirk.md.
 
 mod commands;
+mod console;
 pub mod keys;
 mod signature;
 

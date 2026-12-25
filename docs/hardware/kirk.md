@@ -240,6 +240,16 @@ KIRK examines the header in this sequence. All steps are `documented` [4].
 
 The encryption is AES-128 in CBC mode, and the first IV is zero. `documented` [4]
 
+### Data layout of commands 5 and 8
+
+Command 5 encrypts data with the [key of the console](#key-of-the-console), and command 8 decrypts it. They use the header of [command 7](#data-layout-of-command-7) with these differences. All of them are `documented` [4].
+
+- For command 5, the mode is 4. For command 8, it is 5.
+- The key number at `0x0C` is `0x100`. With a different mode or key type, the result is 2.
+- Command 5 needs a seed. Without one, the result is `0xC`.
+- The output of command 5 has the header of the input, with the mode 5. Thus it is a correct input for command 8.
+- The encryption is AES-128 in CBC mode, and the first IV is zero.
+
 ### Data layout of command 11
 
 | Data | Offset | Size | Contents | Evidence |
@@ -337,7 +347,7 @@ No source gives the time of a command. As a `guess`, a command that ends immedia
 
 ## Emulation
 
-The module is `crates/psp-core/src/kirk`. It has the commands 1, 7, 11, 14, 15 and 18.
+The module is `crates/psp-core/src/kirk`. It has the commands 1, 5, 7, 8, 11, 14, 15 and 18.
 
 - A write of 1 to the [error register](#error-register) clears all registers and the random numbers immediately, and the register always gives 0. This is a `guess`. Each other value is a fault.
 - A command ends immediately. This is a `guess`. See [Timing](#timing).
@@ -345,9 +355,16 @@ The module is `crates/psp-core/src/kirk`. It has the commands 1, 7, 11, 14, 15 a
 - A write to the command end register does not change the status. The next start clears it. This is a `guess`. The write also stops the interrupt line. See [Interrupt](#interrupt).
 - Command 1 has the two signature modes. ECDSA uses the key `kirk1-ecdsa` from `firmware/keys.txt`. When the emulator reads that file, it examines if the seven numbers agree with each other. The code can only examine a signature and cannot make one.
 - Command 18 compares the CMAC with the optional key `kirk18` from `firmware/keys.txt`. Without this key, the result is 5, with a warning. The emulated console then has no value in its hardware, so no certificate is for it. With the option `--accept-certificates`, the result is always 0, with a warning, and the key has no effect. No console does this. In a test run of 1.50, the results 0 and 5 gave the same picture. See [Effects of command 18 in 1.50](#effects-of-command-18-in-150) for the other effects.
+- Commands 5 and 8 stop with a fault for each mode, key number and size that is not correct, so that we see it. Hardware gives the result 2 for an incorrect mode.
 - A fixed seed replaces the random hardware, so that each run gives the same result.
 - **Random numbers.** Command 14 uses our own algorithm, because no source gives the real one. The first number is the SHA-1 hash of the output seed of command 15, and each next number is the hash of the last one. Thus equal runs get equal numbers. Do not use them for a real secret.
 - The output seed of command 15 is only the XOR value. A console gives a different value. Firmware probably cannot find the difference, because the value is random. This is a `guess`.
+
+### Key of the console
+
+Each console has its own key for commands 5 and 8. `documented` [4] The emulated console is a console of its own, so it has its own key. This key is invented, and it is a `guess`. It is a readable text in `keys.rs`, and it is not from a real console. We do not calculate it from the [fuse ID](sysreg.md#fuse-id). Each use gives a warning.
+
+A program cannot see this difference if it uses the two commands only as a pair. But a NAND dump of a real console with 2.00 or later does not start, because its modules have a [layer](../formats/psp-module.md#layer-of-the-console) with the key of that console.
 
 ## Open questions
 

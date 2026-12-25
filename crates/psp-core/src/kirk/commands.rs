@@ -52,11 +52,12 @@ mod signed {
 }
 
 /// The header of command 7. See docs/hardware/kirk.md#data-layout-of-command-7
-mod slot {
+pub(super) mod slot {
     pub const MODE: u32 = 0x00;
     pub const KEY: u32 = 0x0C;
     pub const DATA_SIZE: u32 = 0x10;
     pub const HEADER_SIZE: u32 = 0x14;
+    pub const ENCRYPT: u32 = 4;
     pub const DECRYPT: u32 = 5;
 }
 
@@ -70,7 +71,9 @@ impl Job<'_> {
     pub fn run(&mut self, command: u32) -> Result<Outcome, Fault> {
         match command {
             1 => self.decrypt_signed(),
+            5 => self.encrypt_for_console(),
             7 => self.decrypt_with_slot(),
+            8 => self.decrypt_for_console(),
             11 => self.hash(),
             14 => self.random_number(),
             15 => self.seed(),
@@ -203,7 +206,7 @@ impl Job<'_> {
     }
 
     /// Work in blocks from the start, because the output can be on top of the input.
-    fn decrypt(&mut self, key: &Block, start: u32, size: u32) -> Result<Outcome, Fault> {
+    pub(super) fn decrypt(&mut self, key: &Block, start: u32, size: u32) -> Result<Outcome, Fault> {
         let mut cbc = Cbc::new(key);
         for at in (0..size).step_by(BLOCK_SIZE) {
             let plain = cbc.decrypt(self.block(start.wrapping_add(at))?);
@@ -213,7 +216,7 @@ impl Job<'_> {
         Ok(Outcome::Success)
     }
 
-    fn input(&self, offset: u32, size: u32) -> Result<&[u8], Fault> {
+    pub(super) fn input(&self, offset: u32, size: u32) -> Result<&[u8], Fault> {
         let at = PhysAddr(self.source.0.wrapping_add(offset));
         self.memory.slice(at, size as usize)
     }
@@ -224,15 +227,15 @@ impl Job<'_> {
         Ok(data)
     }
 
-    fn block(&self, offset: u32) -> Result<Block, Fault> {
+    pub(super) fn block(&self, offset: u32) -> Result<Block, Fault> {
         self.array(offset)
     }
 
-    fn word(&self, offset: u32) -> Result<u32, Fault> {
+    pub(super) fn word(&self, offset: u32) -> Result<u32, Fault> {
         self.array(offset).map(u32::from_le_bytes)
     }
 
-    fn output(&mut self, offset: u32, data: &[u8]) -> Result<(), Fault> {
+    pub(super) fn output(&mut self, offset: u32, data: &[u8]) -> Result<(), Fault> {
         let at = PhysAddr(self.target.0.wrapping_add(offset));
         self.memory.slice_mut(at, data.len())?.copy_from_slice(data);
         Ok(())

@@ -17,6 +17,8 @@ const SLOT_KEY: [u8; 16] = [0x22; 16];
 const DATA_KEY: [u8; 16] = [0x33; 16];
 const CMAC_KEY: [u8; 16] = [0x44; 16];
 const CERTIFICATE_KEY: [u8; 16] = [0x55; 16];
+/// See docs/hardware/kirk.md#key-of-the-console
+const CONSOLE_KEY: [u8; 16] = *b"INVENTED CONSOLE";
 const KEYS: &str = "# invented\n\
     kirk1 = 11111111111111111111111111111111\n\
     kirk7-21 = 22222222222222222222222222222222\n";
@@ -118,6 +120,16 @@ fn signed_block() -> Vec<u8> {
     block
 }
 
+/// Input for command 5 or 8.
+fn console_block(mode: u32, data: &[u8]) -> Vec<u8> {
+    let mut block = vec![0; 0x14];
+    put(&mut block, 0x00, mode);
+    put(&mut block, 0x0C, 0x100);
+    put(&mut block, 0x10, data.len() as u32);
+    block.extend(data);
+    block
+}
+
 /// Input for command 7.
 fn slot_block(slot: u32) -> Vec<u8> {
     let mut block = vec![0; 0x14];
@@ -197,6 +209,61 @@ fn command_7_reports_incorrect_input() {
         let mut block = slot_block(0x21);
         put(&mut block, offset, value);
         assert_eq!(Bench::new(&block).run(7), expected, "{value:#x}");
+    }
+}
+
+#[test]
+fn command_8_decrypts_with_the_key_of_the_console() {
+    let data = encrypt_cbc(&CONSOLE_KEY, &PLAIN[..32]);
+    let mut bench = Bench::new(&console_block(5, &data));
+    assert_eq!(bench.run(8), 0);
+    assert_eq!(bench.bytes(TARGET, 32), &PLAIN[..32]);
+}
+
+#[test]
+fn command_5_makes_the_input_of_command_8() {
+    let expected = console_block(5, &encrypt_cbc(&CONSOLE_KEY, &PLAIN[..32]));
+    for target in [TARGET, SOURCE] {
+        let mut bench = Bench::new(&[1; 0x1C]);
+        assert_eq!(bench.run(15), 0);
+        let input = console_block(4, &PLAIN[..32]);
+        let area = bench.memory.slice_mut(SOURCE, input.len()).unwrap();
+        area.copy_from_slice(&input);
+        bench.start(5, target).unwrap();
+        assert_eq!(bench.kirk.read(RESULT), Ok(0));
+        assert_eq!(bench.bytes(target, expected.len()), expected);
+    }
+}
+
+#[test]
+fn command_5_needs_a_seed() {
+    let mut bench = Bench::new(&console_block(4, &PLAIN[..32]));
+    assert_eq!(bench.run(5), 0x0C);
+}
+
+#[test]
+fn the_commands_for_the_console_report_that_there_is_no_data() {
+    assert_eq!(Bench::new(&console_block(5, &[])).run(8), 0x10);
+    let mut bench = Bench::new(&[0; 0x1C]);
+    assert_eq!(bench.run(15), 0);
+    let input = console_block(4, &[]);
+    let area = bench.memory.slice_mut(SOURCE, input.len()).unwrap();
+    area.copy_from_slice(&input);
+    assert_eq!(bench.run(5), 0x10);
+}
+
+/// The key number, the mode and the size.
+#[test]
+fn a_different_format_for_the_key_of_the_console_is_a_fault() {
+    for (command, mode) in [(5, 4), (8, 5)] {
+        for (offset, value) in [(0x0C, 0), (0x0C, 0x101), (0x0C, 0x200), (0x00, 9 - mode)] {
+            let mut input = console_block(mode, &PLAIN[..32]);
+            put(&mut input, offset, value);
+            let result = Bench::new(&input).start(command, TARGET);
+            assert!(result.is_err(), "{command} {offset:#x} {value:#x}");
+        }
+        let input = console_block(mode, PLAIN);
+        assert!(Bench::new(&input).start(command, TARGET).is_err());
     }
 }
 

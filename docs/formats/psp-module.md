@@ -55,6 +55,19 @@ Type 1 has one more step before the first layer. It uses the same table and the 
 
 The header does not show its type to us. The tool first examines the SHA-1 as type 0, and then as type 1.
 
+## Layer of the console
+
+In `flash0` of a console with 2.50, the modules have one more layer around the header. The loader of 2.50 always removes it from a module of `flash0`. `inferred` from the loader at `0x88401FFC` The bytes from `0x80` to `0x150` have it, and the program after the header does not.
+
+To remove the layer:
+
+1. XOR the `0xD0` bytes with the first constant. It has 16 bytes, and it repeats.
+2. Decrypt the result with [KIRK command 8](../hardware/kirk.md#data-layout-of-commands-5-and-8). The key is different for each console.
+3. XOR the result with the second constant.
+4. Put the first `0x40` bytes at `0x110`, and the other `0x90` bytes at `0x80`.
+
+The modules in an updater do not have this layer.
+
 ## Second layer
 
 KIRK command 1 gets the header from the first layer, the first `0x80` bytes of the module and the encrypted program. It ignores the `0x80` bytes when it decrypts, but the hashes include them.
