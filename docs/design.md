@@ -97,7 +97,7 @@ A saved state has all state of the machine between two steps. A new process can 
 
 ## Sleep
 
-The firmware saves its data to the main RAM and sends command [`0x36`](hardware/syscon.md#sleep) to syscon. Syscon then switches the power of the other parts off. A new press of the power switch ends the sleep, and the CPU starts at the boot ROM. The code is `crates/psp-core/src/machine/sleep.rs`.
+The firmware saves its data to the main RAM and sends command [`0x36`](hardware/syscon.md#sleep) to syscon. Syscon then switches the power of the other parts off. A new press of the power switch ends the sleep, and the CPU starts at the boot ROM. The code is `crates/psp-core/src/machine/power.rs`.
 
 - **What keeps its data.** The main RAM, syscon, the pages of the NAND, the disc and the sectors of the Memory Stick.
 - **What loses its data.** All other parts: the two CPUs, the other memories and all devices. The machine makes them again with `Machine::with_parts`, which also makes the first machine. Their data is then as at a cold start. For the contents of the memories, this is a `guess`.

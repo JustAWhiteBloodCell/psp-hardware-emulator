@@ -1,6 +1,7 @@
 //! Jumps over the steps in which both CPUs only wait. See docs/design.md#idle-steps
 
 use super::{CYCLES_PER_STEP, Machine};
+use crate::syscon::Power;
 
 impl Machine {
     /// Does a number of steps that only count, and returns this number. It is not more than
@@ -8,7 +9,7 @@ impl Machine {
     ///
     /// An event is never a part of these steps. `step` does it as usual.
     pub fn skip_idle(&mut self, limit: u64) -> u64 {
-        if self.is_asleep {
+        if self.power != Power::On {
             return self.sleep(limit);
         }
         let steps = u64::from(self.idle_steps()).min(limit) as u32;

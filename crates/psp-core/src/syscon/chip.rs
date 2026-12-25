@@ -1,6 +1,6 @@
 //! The commands of syscon. See docs/hardware/syscon.md#commands.
 
-use super::clock::Clock;
+use super::{Power, clock::Clock};
 use crate::{
     buttons::{Button, Buttons, Stick},
     fault::Fault,
@@ -76,8 +76,7 @@ pub(crate) struct Connections {
     pub umd_has_power: bool,
     pub(super) memory_stick: Rc<RefCell<MemoryStick>>,
     pub(super) clock: Clock,
-    /// Syscon switched the power of the other parts off.
-    is_asleep: bool,
+    power: Power,
     /// The user still holds the switch that ended the sleep. The main CPU does not see it.
     hides_switch: bool,
     /// 0 is a cold start.
@@ -85,8 +84,8 @@ pub(crate) struct Connections {
 }
 
 impl Connections {
-    pub fn is_asleep(&self) -> bool {
-        self.is_asleep
+    pub fn power(&self) -> Power {
+        self.power
     }
 
     /// Only a new press of the power switch ends the sleep.
@@ -94,8 +93,8 @@ impl Connections {
         let is_press = buttons.has(Button::Power) && !self.buttons.has(Button::Power);
         self.buttons = buttons;
         self.hides_switch &= buttons.has(Button::Power);
-        if self.is_asleep && is_press {
-            self.is_asleep = false;
+        if self.power == Power::Asleep && is_press {
+            self.power = Power::On;
             self.hides_switch = true;
             self.start_reason = RESUME;
         }
@@ -125,7 +124,7 @@ impl Connections {
             (SET_UMD_POWER, &[value]) => self.umd_has_power = value != 0,
             (SET_MEMORY_STICK_POWER, &[0]) => self.memory_stick.borrow_mut().switch_off(),
             (SET_MEMORY_STICK_POWER, _) => self.memory_stick.borrow_mut().switch_on(),
-            (SLEEP, _) => self.is_asleep = true,
+            (SLEEP, _) => self.power = Power::Asleep,
             _ => {}
         }
     }
@@ -358,7 +357,7 @@ impl Value for Connections {
             // The slot on the bus saves it.
             memory_stick: _,
             clock,
-            is_asleep,
+            power,
             hides_switch,
             start_reason,
         } = self;
@@ -366,7 +365,7 @@ impl Value for Connections {
         section.value(stick)?;
         section.value(umd_has_power)?;
         section.value(clock)?;
-        section.value(is_asleep)?;
+        section.value(power)?;
         section.value(hides_switch)?;
         section.value(start_reason)
     }

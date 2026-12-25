@@ -1,6 +1,6 @@
 //! The serial port between the CPU and syscon. See docs/hardware/syscon.md#serial-port.
 
-use super::{KeptState, Syscon, chip::Connections};
+use super::{KeptState, Power, Syscon, chip::Connections};
 use crate::{
     buttons::{Buttons, Stick},
     device::Device,
@@ -96,8 +96,8 @@ impl Port {
         *overrun = false;
     }
 
-    pub(crate) fn is_asleep(&self) -> bool {
-        self.connections.is_asleep()
+    pub(crate) fn power(&self) -> Power {
+        self.connections.power()
     }
 
     /// The bus does not operate during a sleep, but the clock does.

@@ -3,8 +3,8 @@
 mod dma;
 mod idle;
 mod parts;
+mod power;
 mod saved_state;
-mod sleep;
 
 use parts::Kept;
 pub use saved_state::Loaded;
@@ -28,7 +28,7 @@ use crate::{
     nand::{Nand, NandImage},
     processor::Processor,
     scanout::Scanout,
-    syscon::KeptState,
+    syscon::{KeptState, Power},
     system_registers::SystemRegisters,
     uart::Uart,
     warning::{Warning, Warnings},
@@ -58,7 +58,7 @@ pub struct Machine {
     /// See docs/design.md#events
     is_settled: bool,
     /// Syscon also has it. This copy is for the speed.
-    is_asleep: bool,
+    power: Power,
     /// The warnings of the parts that a sleep replaced.
     earlier_warnings: Warnings,
 }
@@ -77,7 +77,7 @@ impl Machine {
     /// Runs one instruction of each CPU, and then moves the time of all devices forward.
     pub fn step(&mut self) -> Result<(), Stop> {
         if !self.is_settled {
-            if self.is_asleep {
+            if self.power != Power::On {
                 self.sleep(1);
                 return Ok(());
             }
@@ -88,9 +88,9 @@ impl Machine {
         self.bus.advance(CYCLES_PER_STEP);
         let has_change = self.bus.take_change();
         if has_change {
-            if self.kept.syscon.borrow().is_asleep() {
+            if self.kept.syscon.borrow().power() != Power::On {
                 return self
-                    .fall_asleep()
+                    .lose_power()
                     .map_err(|fault| self.cpu.stop(StopCause::Fault(fault)));
             }
             self.move_dma_word()
@@ -180,7 +180,7 @@ impl Machine {
     pub fn set_buttons(&mut self, buttons: Buttons) {
         let mut syscon = self.kept.syscon.borrow_mut();
         syscon.set_buttons(buttons);
-        self.is_asleep = syscon.is_asleep();
+        self.power = syscon.power();
     }
 
     /// The data that syscon keeps for the next run. See docs/formats/syscon-state.md

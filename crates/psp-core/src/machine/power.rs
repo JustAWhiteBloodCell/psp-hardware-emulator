@@ -9,7 +9,7 @@ const LONGEST_JUMP: u64 = 1 << 24;
 
 impl Machine {
     /// Makes all parts new, but not the ones in `Kept`.
-    pub(super) fn fall_asleep(&mut self) -> Result<(), Fault> {
+    pub(super) fn lose_power(&mut self) -> Result<(), Fault> {
         // The renderer can have pixels of the main RAM.
         self.bus.write_back()?;
         self.bus.catch_up();
@@ -20,7 +20,7 @@ impl Machine {
         self.bus.memory.take_main_ram(&mut old.bus.memory);
         self.check_events(old.bus.checks_events());
         self.keep_report(old, &warnings);
-        self.is_asleep = true;
+        self.power = self.kept.syscon.borrow().power();
         Ok(())
     }
 

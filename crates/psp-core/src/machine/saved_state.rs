@@ -77,13 +77,13 @@ impl Machine {
             kept,
             // It is false in a new machine, so the next step examines all lines.
             is_settled: _,
-            is_asleep,
+            power,
             earlier_warnings,
         } = self;
         run_state(file, step, earlier_warnings)?;
         file.section(CPU, |section| cpu.state(section))?;
         bus.state(file)?;
-        *is_asleep = kept.syscon.borrow().is_asleep();
+        *power = kept.syscon.borrow().power();
         file.scope("Media Engine ", |file| media_engine.saved_state(file))
     }
 }

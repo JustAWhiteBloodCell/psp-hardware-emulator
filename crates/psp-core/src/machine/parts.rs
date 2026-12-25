@@ -34,7 +34,7 @@ use crate::{
     processor::Processor,
     pwm::Pwm,
     scanout::Scanout,
-    syscon::{self, Syscon},
+    syscon::{self, Power, Syscon},
     system_registers::SystemRegisters,
     system_timers::SystemTimers,
     uart::Uart,
@@ -142,7 +142,7 @@ impl Machine {
             dma_to_media_engine,
             debug_uart: shared(Uart::new("debug UART")),
             is_settled: false,
-            is_asleep: false,
+            power: Power::On,
             earlier_warnings: earlier_warnings(),
         };
         machine.attach_devices();

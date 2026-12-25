@@ -4,11 +4,13 @@ mod chip;
 mod clock;
 mod kept_state;
 pub(crate) mod port;
+mod power;
 
 use crate::{address::PhysAddr, bus::Bus, gpio::Gpio};
 pub use chip::Syscon;
 pub use kept_state::KeptState;
 pub use port::Port;
+pub use power::Power;
 use std::{cell::RefCell, rc::Rc};
 
 const PORT: PhysAddr = PhysAddr(0x1E58_0000);
