@@ -309,7 +309,7 @@ The controller ignores bits 0 and 1 of the address of an output buffer. If a pro
 
 The drive must not end the packet before command 10. In the test, the end of the packet came with the end of command 10. The other 16 bytes of each sector do not go to memory. Possibly the controller uses them for the authentication of the sector, which is a `guess`.
 
-With a disc image, the kernel read the sectors 16, 18, 22, 23 and 64. This is the usual sequence of an ISO 9660 file system. Then the start continued as with no disc. We did not start a game.
+With a disc image, the kernel read the sectors 16, 18, 22, 23 and 64. This is the usual sequence of an ISO 9660 file system. Then the start of 1.50 continued as with no disc. The firmware 2.50 starts a game from its image. See [Firmware targets](../targets.md).
 
 We also tested the drive of the emulator with an image that ends too early. After an error for sector 23, the start continued. After an error for sector 16, the kernel read this sector again until the end of the test, and the start continued also.
 

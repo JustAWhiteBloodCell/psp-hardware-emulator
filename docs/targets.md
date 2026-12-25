@@ -23,16 +23,17 @@ These versions are not targets, and the firmware suite does not start them. No v
 |---|---|---|---|
 | 1.51 | Gets to the menu | Gets to the menu | `efea209` |
 | 1.52 | Gets to the menu | Gets to the menu | `efea209` |
-| 2.00 | Gets to the menu | Gets to the menu | `0dfdbca` |
-| 2.01 | Gets to the menu | Gets to the menu | `0dfdbca` |
-| 2.50 | Gets to the menu | Gets to the menu | `0dfdbca` |
+| 2.00 | Gets to the menu | Gets to the menu | `53a613c` |
+| 2.01 | Gets to the menu | Gets to the menu | `53a613c` |
+| 2.50 | Gets to the menu | Gets to the menu | `53a613c` |
 
 - For 1.51 and 1.52, the first start had 1740 frames, with six button presses for the questions of the firmware, and the second start had 600 frames. For 2.00 to 2.50, they had 1890 and 810 frames. The second start used the NAND and the syscon state of the first one.
 - In the first start, 1.51 and 1.52 gave the same warnings as 1.50, with the same numbers. There was one more warning: they send packet `0x12` to the ATA drive when there is no disc. The emulator invents the answer.
 - An image of 2.00 or later needs the [layer of the console](formats/psp-module.md#layer-of-the-console). The [image tool](formats/nand-image.md#full-image) adds it.
 - 2.00 to 2.50 use KIRK command 8 with the [key of the emulated console](hardware/kirk.md#key-of-the-console), which gives a warning.
 - The ID storage had only an invented region table.
-- We did not test a disc, a Memory Stick, a saved state or the sleep with these versions. We looked at the pictures, but we have no hashes for them.
+- 2.50 also starts a real game from an image, with the options `--disc` and `--video-never-ready`. The game shows its loading picture, its question about the Memory Stick, its title and its page for a player name, and it accepts the buttons. Without a stick, it continues. We did not listen to the sound, and we did not play a level.
+- We did not test a disc with the other versions, or a Memory Stick, a saved state or the sleep with 1.51 to 2.50. We looked at the pictures, but we have no hashes for them.
 
 ## Boot ROM
 
