@@ -107,7 +107,7 @@ impl Kept {
             memory_stick,
         } = self;
         nand.lose_power();
-        kirk.borrow_mut().lose_power();
+        kirk.borrow_mut().reset();
         graphics_engine.borrow_mut().lose_power();
         syscon.borrow_mut().lose_power();
         umd_drive.borrow_mut().lose_power();

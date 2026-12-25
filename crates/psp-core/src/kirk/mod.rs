@@ -17,6 +17,7 @@ use keys::Keys;
 
 const DEVICE: &str = "KIRK";
 
+const ERROR: u32 = 0x08;
 const START: u32 = 0x0C;
 const COMMAND: u32 = 0x10;
 const RESULT: u32 = 0x14;
@@ -27,6 +28,7 @@ const COMMAND_END: u32 = 0x28;
 const SOURCE: u32 = 0x2C;
 const TARGET: u32 = 0x30;
 
+const RESET: u32 = 1;
 const START_PHASE_1: u32 = 1;
 const PHASE_1_COMPLETE: u32 = 1;
 const INTERRUPT: u64 = 1 << 24;
@@ -50,7 +52,7 @@ pub struct Kirk {
 
 impl Kirk {
     /// The keys are not state, and the warnings are for the report of the run.
-    pub(crate) fn lose_power(&mut self) {
+    pub(crate) fn reset(&mut self) {
         let Self {
             keys: _,
             random_seed: _,
@@ -112,6 +114,8 @@ impl Kirk {
 impl Device for Kirk {
     fn read(&mut self, offset: u32) -> Result<u32, Fault> {
         match offset {
+            // The reset is complete. See docs/hardware/kirk.md#error-register
+            ERROR => Ok(0),
             COMMAND => Ok(self.command),
             RESULT => Ok(self.result),
             STATUS => Ok(self.status),
@@ -123,6 +127,8 @@ impl Device for Kirk {
 
     fn write(&mut self, offset: u32, value: u32, memory: &mut Memory) -> Result<(), Fault> {
         match offset {
+            ERROR if value == RESET => self.reset(),
+            ERROR => return Err(unsupported("error register value", value)),
             START => self.start(value, memory)?,
             COMMAND => self.command = value,
             SOURCE => self.source = value,

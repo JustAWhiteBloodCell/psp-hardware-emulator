@@ -31,6 +31,7 @@ const PLAIN: &[u8; 40] = b"This is an invented program. 40 bytes!!!";
 
 const START: u32 = 0x0C;
 const COMMAND: u32 = 0x10;
+const ERROR: u32 = 0x08;
 const RESULT: u32 = 0x14;
 const STATUS: u32 = 0x1C;
 const INTERRUPT_ENABLE: u32 = 0x20;
@@ -402,10 +403,38 @@ fn unknown_operations_are_faults() {
 
     let register = Err(Fault::Register {
         device: "KIRK",
-        offset: 0x08,
+        offset: 0x04,
     });
-    assert_eq!(bench.write(0x08, 1), register);
-    assert_eq!(bench.kirk.read(0x08), register.map(|()| 0));
+    assert_eq!(bench.write(0x04, 1), register);
+    assert_eq!(bench.kirk.read(0x04), register.map(|()| 0));
+}
+
+/// The kernel driver does this when the console wakes up. It waits while the register is 1.
+#[test]
+fn the_error_register_resets_kirk() {
+    let mut bench = Bench::new(&slot_block(0x21));
+    bench.write(INTERRUPT_ENABLE, 1).unwrap();
+    bench.start(7, TARGET).unwrap();
+    assert_ne!(bench.kirk.interrupts(), 0);
+    bench.write(ERROR, 1).unwrap();
+    assert_eq!(bench.kirk.read(ERROR), Ok(0));
+    assert_eq!(bench.kirk.interrupts(), 0);
+    for register in [COMMAND, RESULT, STATUS, SOURCE_ADDRESS, TARGET_ADDRESS] {
+        assert_eq!(bench.kirk.read(register), Ok(0), "{register:#x}");
+    }
+    assert_eq!(bench.run(7), 0, "a new command operates");
+}
+
+#[test]
+fn other_values_for_the_error_register_are_faults() {
+    for value in [0, 2, 3] {
+        let fault = Fault::Unsupported {
+            device: "KIRK",
+            what: "error register value",
+            value,
+        };
+        assert_eq!(Bench::new(&[]).write(ERROR, value), Err(fault));
+    }
 }
 
 #[test]

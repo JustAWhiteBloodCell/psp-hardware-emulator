@@ -339,6 +339,7 @@ No source gives the time of a command. As a `guess`, a command that ends immedia
 
 The module is `crates/psp-core/src/kirk`. It has the commands 1, 7, 11, 14, 15 and 18.
 
+- A write of 1 to the [error register](#error-register) clears all registers and the random numbers immediately, and the register always gives 0. This is a `guess`. Each other value is a fault.
 - A command ends immediately. This is a `guess`. See [Timing](#timing).
 - The status is 1 after each command, also after an error result. This is a `guess`. The KIRK ROM sets internal state 1 in the two cases, and [Phase 2](#phase-2) gives the limits of this.
 - A write to the command end register does not change the status. The next start clears it. This is a `guess`. The write also stops the interrupt line. See [Interrupt](#interrupt).
@@ -353,6 +354,7 @@ The module is `crates/psp-core/src/kirk`. It has the commands 1, 7, 11, 14, 15 a
 - **How do the status bits agree with the internal states?** Send correct, incorrect and unknown commands on a console. Record the status after each one.
 - **When does KIRK need phase 2?** The same test answers this.
 - **Which value do the signature and version registers have?** Read them two times on a console: first with the bus clock on, then with it off.
+- **What does a write of 1 to `0x1DE00008` clear?** Write known values to all registers, write 1, and read them. Count how long the register gives 1.
 - **Does the write to `0x1DE00028` change the status?** Read the status before and after the write.
 - **What is the algorithm of the random number generator?** Record many outputs of command 14 with known seeds.
 - **What do `0x1DE00020` and `0x1DE00024` do?** Read them before and after a write, with different masks.
