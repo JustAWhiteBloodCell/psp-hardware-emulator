@@ -1,12 +1,6 @@
 //! Compressed textures. A block has 4 x 4 texels.
 //! See docs/hardware/graphics-engine.md#compressed-textures.
 
-use psp_core::{
-    fault::Fault,
-    graphics_engine::{state::TextureLevel, texture_memory},
-    memory::Memory,
-};
-
 #[derive(Clone, Copy)]
 pub enum BlockKind {
     Dxt1,
@@ -37,28 +31,29 @@ impl BlockKind {
     }
 }
 
-pub fn read(
-    kind: BlockKind,
-    level: &TextureLevel,
-    (width, height): (u32, u32),
-    memory: &Memory,
-) -> Result<Vec<u8>, Fault> {
-    let stride = match level.stride & 0x7FF {
+/// The bytes to the end of the last block.
+pub fn size(kind: BlockKind, stride: u32, (width, height): (u32, u32)) -> usize {
+    (number(kind, stride, width - 1, height - 1) + 1) * kind.size()
+}
+
+pub fn decode(kind: BlockKind, stride: u32, (width, height): (u32, u32), bytes: &[u8]) -> Vec<u8> {
+    let texels = (0..height).flat_map(|y| (0..width).map(move |x| (x, y)));
+    texels
+        .flat_map(|(x, y)| {
+            let block = &bytes[number(kind, stride, x, y) * kind.size()..][..kind.size()];
+            kind.texel(block, x % 4, y % 4)
+        })
+        .collect()
+}
+
+/// The number of the block with this texel.
+fn number(kind: BlockKind, stride: u32, x: u32, y: u32) -> usize {
+    let stride = match stride & 0x7FF {
         // A line of texels has 16 bytes or more.
         0 => 16 * 16 / kind.size() as u32,
         stride => stride,
     };
-    let blocks_in_line = stride / 4;
-    let number = |x: u32, y: u32| (y / 4 * blocks_in_line + x / 4) as usize;
-    let size = (number(width - 1, height - 1) + 1) * kind.size();
-    let bytes = texture_memory::read(memory, level.address, size)?;
-    let texels = (0..height).flat_map(|y| (0..width).map(move |x| (x, y)));
-    Ok(texels
-        .flat_map(|(x, y)| {
-            let block = &bytes[number(x, y) * kind.size()..][..kind.size()];
-            kind.texel(block, x % 4, y % 4)
-        })
-        .collect())
+    (y / 4 * (stride / 4) + x / 4) as usize
 }
 
 /// Each line has one byte with four numbers of 2 bits. Then there are two colors of 16 bits.

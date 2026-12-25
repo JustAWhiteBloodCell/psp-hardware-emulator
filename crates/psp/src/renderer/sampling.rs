@@ -99,7 +99,7 @@ fn read_levels(texture: &Texture, state: &State, memory: &Memory) -> Result<Vec<
             },
             colors: state.palette_data(),
         };
-        source.read(memory)
+        Ok(source.read(memory)?.decode())
     });
     texels.collect()
 }

@@ -65,7 +65,8 @@ fn read_with(
         palette_level: 0,
         colors: &colors(),
     };
-    let texels = source.read(&memory(bytes)).unwrap();
+    let memory = memory(bytes);
+    let texels = source.read(&memory).unwrap().decode();
     assert_eq!(texels.rgba.len() as u32, texels.width * texels.height * 4);
     texels.rgba.as_chunks().0.to_vec()
 }
@@ -212,7 +213,7 @@ fn a_texture_has_no_more_than_512_texels() {
         palette_level: 0,
         colors: &colors(),
     };
-    let texels = source.read(&memory(&[])).unwrap();
+    let texels = source.read(&memory(&[])).unwrap().decode();
     assert_eq!((texels.width, texels.height), (512, 512));
 }
 
@@ -359,7 +360,7 @@ fn a_texture_continues_after_the_end_of_the_graphics_memory() {
             palette_level: 0,
             colors: &colors(),
         };
-        let texels = source.read(&memory).unwrap();
+        let texels = source.read(&memory).unwrap().decode();
         let expected = [[1; 64], [2; 64]].concat();
         assert_eq!(indexes(texels.rgba.as_chunks().0), expected);
     }

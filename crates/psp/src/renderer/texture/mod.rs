@@ -15,6 +15,7 @@ use psp_core::{
     memory::Memory,
     screen::PixelFormat,
 };
+use std::borrow::Cow;
 
 /// The GE uses 9 bits of a texel coordinate.
 const LARGEST_SIDE: u32 = 512;
@@ -29,6 +30,26 @@ pub struct Source<'a> {
     pub colors: &'a [u8; 1024],
 }
 
+/// The bytes of one level, and all settings that change its texels. The addresses have no effect.
+pub struct Contents<'a> {
+    format: Format<'a>,
+    is_swizzled: bool,
+    width: u32,
+    height: u32,
+    stride: u32,
+    bytes: Cow<'a, [u8]>,
+}
+
+/// The palette of a level.
+struct Colors<'a> {
+    format: PixelFormat,
+    shift: u32,
+    mask: u32,
+    start: u32,
+    level: u32,
+    data: Cow<'a, [u8]>,
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub struct Texels {
     pub width: u32,
@@ -37,93 +58,104 @@ pub struct Texels {
     pub rgba: Vec<u8>,
 }
 
-enum Format {
+enum Format<'a> {
     Color(PixelFormat),
     /// An index of 4, 8, 16 or 32 bits.
-    Index(u32),
+    Index(u32, Colors<'a>),
     Blocks(BlockKind),
 }
 
-impl Source<'_> {
-    pub fn read(&self, memory: &Memory) -> Result<Texels, Fault> {
+impl<'a> Source<'a> {
+    pub fn read(&self, memory: &'a Memory) -> Result<Contents<'a>, Fault> {
         let width = self.level.width.min(LARGEST_SIDE);
         let height = self.level.height.min(LARGEST_SIDE);
-        let format = format(self.format)?;
-        let rgba = match format {
-            Format::Color(format) => self.read_texels(
-                format.size() as u32 * 8,
-                (width, height),
-                memory,
-                |_, bytes| format.rgba(bytes),
-            )?,
-            Format::Index(bits) => {
-                self.read_texels(bits, (width, height), memory, |x, bytes| {
-                    self.color(bits, index(bits, x, bytes))
-                })?
-            }
-            Format::Blocks(kind) => blocks::read(kind, &self.level, (width, height), memory)?,
+        let format = self.format()?;
+        let stride = self.level.stride;
+        let layout = |bits| Layout::new(bits, stride, self.is_swizzled);
+        let size = match &format {
+            Format::Color(format) => layout(format.size() as u32 * 8).size(width, height),
+            Format::Index(bits, _) => layout(*bits).size(width, height),
+            &Format::Blocks(kind) => blocks::size(kind, stride, (width, height)),
         };
-        Ok(Texels {
+        Ok(Contents {
+            format,
+            is_swizzled: self.is_swizzled,
             width,
             height,
-            rgba,
+            stride,
+            bytes: texture_memory::read(memory, self.level.address, size)?,
         })
     }
 
-    /// `color` gets the X coordinate and the bytes from the start of the texel.
-    fn read_texels(
-        &self,
-        bits: u32,
-        (width, height): (u32, u32),
-        memory: &Memory,
-        color: impl Fn(u32, &[u8]) -> [u8; 4],
-    ) -> Result<Vec<u8>, Fault> {
-        let layout = Layout::new(bits, self.level.stride, self.is_swizzled);
-        let size = layout.size(width, height);
-        let bytes = texture_memory::read(memory, self.level.address, size)?;
-        let texels = (0..height).flat_map(|y| (0..width).map(move |x| (x, y)));
-        Ok(texels
-            .flat_map(|(x, y)| color(x, &bytes[layout.offset(x, y)..]))
-            .collect())
+    fn format(&self) -> Result<Format<'a>, Fault> {
+        Ok(match self.format {
+            0 => Format::Color(PixelFormat::Rgb565),
+            1 => Format::Color(PixelFormat::Rgba5551),
+            2 => Format::Color(PixelFormat::Rgba4444),
+            3 => Format::Color(PixelFormat::Rgba8888),
+            4 => Format::Index(4, self.colors()),
+            5 => Format::Index(8, self.colors()),
+            6 => Format::Index(16, self.colors()),
+            7 => Format::Index(32, self.colors()),
+            8 => Format::Blocks(BlockKind::Dxt1),
+            9 => Format::Blocks(BlockKind::Dxt3),
+            10 => Format::Blocks(BlockKind::Dxt5),
+            number => return Err(unsupported("the texture format", number)),
+        })
     }
 
-    /// The GE does not add the start to the index. It uses the bits of both. The number of the level
-    /// is above the bits of the index.
-    fn color(&self, bits: u32, index: u32) -> [u8; 4] {
-        let Palette {
-            format,
-            shift,
-            mask,
-            start,
-            ..
-        } = self.palette;
-        let size = format.size();
-        let place = index.checked_shr(shift).unwrap_or(0) & mask | start;
-        let first = if bits <= 8 {
-            self.palette_level << bits
-        } else {
-            0
-        };
-        let at = (first + place) as usize * size % self.colors.len();
-        format.rgba(&self.colors[at..at + size])
+    fn colors(&self) -> Colors<'a> {
+        Colors {
+            format: self.palette.format,
+            shift: self.palette.shift,
+            mask: self.palette.mask,
+            start: self.palette.start,
+            level: self.palette_level,
+            data: Cow::Borrowed(self.colors),
+        }
     }
 }
 
-fn format(number: u32) -> Result<Format, Fault> {
-    Ok(match number {
-        0 => Format::Color(PixelFormat::Rgb565),
-        1 => Format::Color(PixelFormat::Rgba5551),
-        2 => Format::Color(PixelFormat::Rgba4444),
-        3 => Format::Color(PixelFormat::Rgba8888),
-        4 => Format::Index(4),
-        5 => Format::Index(8),
-        6 => Format::Index(16),
-        7 => Format::Index(32),
-        8 => Format::Blocks(BlockKind::Dxt1),
-        9 => Format::Blocks(BlockKind::Dxt3),
-        10 => Format::Blocks(BlockKind::Dxt5),
-        _ => return Err(unsupported("the texture format", number)),
-    })
+impl Contents<'_> {
+    pub fn decode(&self) -> Texels {
+        let rgba = match &self.format {
+            Format::Color(format) => {
+                self.texels(format.size() as u32 * 8, |_, bytes| format.rgba(bytes))
+            }
+            &Format::Index(bits, ref colors) => {
+                self.texels(bits, |x, bytes| colors.color(bits, index(bits, x, bytes)))
+            }
+            &Format::Blocks(kind) => {
+                blocks::decode(kind, self.stride, (self.width, self.height), &self.bytes)
+            }
+        };
+        Texels {
+            width: self.width,
+            height: self.height,
+            rgba,
+        }
+    }
+
+    /// `color` gets the X coordinate and the bytes from the start of the texel.
+    fn texels(&self, bits: u32, color: impl Fn(u32, &[u8]) -> [u8; 4]) -> Vec<u8> {
+        let layout = Layout::new(bits, self.stride, self.is_swizzled);
+        let texels = (0..self.height).flat_map(|y| (0..self.width).map(move |x| (x, y)));
+        texels
+            .flat_map(|(x, y)| color(x, &self.bytes[layout.offset(x, y)..]))
+            .collect()
+    }
+}
+
+impl Colors<'_> {
+    /// The GE does not add the start to the index. It uses the bits of both. The number of the level
+    /// is above the bits of the index.
+    fn color(&self, bits: u32, index: u32) -> [u8; 4] {
+        let size = self.format.size();
+        let place = index.checked_shr(self.shift).unwrap_or(0) & self.mask | self.start;
+        let first = if bits <= 8 { self.level << bits } else { 0 };
+        let at = (first + place) as usize * size % self.data.len();
+        self.format.rgba(&self.data[at..at + size])
+    }
 }
 
 fn index(bits: u32, x: u32, bytes: &[u8]) -> u32 {
