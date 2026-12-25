@@ -291,6 +291,25 @@ The input and the output have the same layout of `0x1C` bytes.
 
 All steps are `documented` [4]. The generator changes its seed when it runs. `inferred` from the self-test in [4] Thus the output seed is not only the XOR value of step 3. No source gives the algorithm of the generator.
 
+### Data layout of command 17
+
+This command examines an ECDSA signature. It has no output. The input has `0x64` bytes.
+
+| Offset | Size | Contents | Evidence |
+|---|---|---|---|
+| `0x00` | `0x28` | The public point: x, then y | `documented` [2] |
+| `0x28` | `0x14` | SHA-1 of the data | `documented` [2] |
+| `0x3C` | `0x28` | Signature: `r`, then `s` | `documented` [2] |
+
+- If the signature is correct, the result is 0. If not, it is 5. `documented` [2]
+- The curve has the same `p` and `a` as the curve of command 1. The number `b`, the order and the base point are different. `documented` [2] These numbers are in the hardware, and the input does not contain them.
+
+The emulator does not have this command. `boot2` of 6.61 uses it for the signature at `0x104` of a module of [type 9](../formats/psp-module.md#type-9). `inferred` from its code at `0x8860055C`
+
+1. It copies the signature, and writes 0 to its place in the header.
+2. It calculates a SHA-1 with command 11. The data starts at offset 4 of the module and goes to its end.
+3. It sends command 17 with a public point from its own data. If the result is not 0, it refuses the module.
+
 ### Data layout of command 18
 
 This command examines a certificate of the ID storage. It does not use ECDSA and has no public key. It has no output.
