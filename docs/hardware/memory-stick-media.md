@@ -1,0 +1,149 @@
+# Memory Stick media
+
+## Summary
+
+The PSP uses the Memory Stick PRO, which has its own controller. This page tells which packets and commands a stick knows. It also tells what firmware 1.50 needs before it accepts a stick. For the controller of the PSP, see [memory-stick.md](memory-stick.md).
+
+Facts about the protocol are `documented` in the Linux drivers [1] [2]. Facts about the firmware are `inferred` from `mscm.prx`, `msstor.prx` and `fatmsmod.prx` of 1.50.
+
+## Registers
+
+The stick has 8-bit registers. The packet SET_RW_REG_ADRS selects which ones the next READ_REG and WRITE_REG use.
+
+| Address | Name | Function |
+|---|---|---|
+| `0x01` | INT | See [INT](#int) |
+| `0x02` | Status 0 | Bit 0 is the write protection. Bit 1 is 1 while the stick sleeps |
+| `0x03` | Status 1 | Errors of an old stick |
+| `0x04` | Type | 1 for a Memory Stick PRO |
+| `0x05` | Interface mode | The interfaces that the stick has |
+| `0x06` | Category | 0 for storage |
+| `0x07` | Class | 0 for a stick that the driver can write. `msstor` never writes to classes 1 to 3 |
+| `0x10` | System | `0x80` is serial mode. `0x00` is parallel mode with four data lines |
+| `0x11` and `0x12` | Data count | The number of sectors. The high byte is first |
+| `0x13` to `0x16` | Data address | The first sector. The high byte is first |
+| `0x17` | Packet parameter | The driver writes 0 before an erase and before a format |
+
+## Behavior
+
+### Packets
+
+| Code | Name | Data |
+|---|---|---|
+| 1 | READ_MG_STATUS | For MagicGate |
+| 2 | READ_LONG_DATA | 512 bytes from the stick |
+| 3 | READ_SHORT_DATA | 32 to 256 bytes from the stick |
+| 4 | READ_REG | Registers from the stick |
+| 7 | GET_INT | The INT register, 1 byte |
+| 8 | SET_RW_REG_ADRS | 4 bytes: read address, read size, write address and write size |
+| 9 | EX_SET_CMD | 7 bytes: command, data count and data address |
+| 11 | WRITE_REG | Registers to the stick |
+| 12 | WRITE_SHORT_DATA | 32 to 256 bytes to the stick |
+| 13 | WRITE_LONG_DATA | 512 bytes to the stick |
+| 14 | SET_CMD | 1 byte: command |
+
+### INT
+
+| Bit | Name | Function |
+|---|---|---|
+| 0 | CMDNAK | The stick refused the command |
+| 5 | BREQ | The stick waits for a data packet |
+| 6 | ERR | The operation had an error |
+| 7 | CED | The command is complete |
+
+In parallel mode, the stick shows these four bits on its data lines. Thus the driver does not send GET_INT.
+
+### Commands
+
+| Code | Name | Function |
+|---|---|---|
+| `0x10` | FORMAT | Format the stick |
+| `0x11` | SLEEP | Use less power until the next command |
+| `0x20` | READ_DATA | Read sectors of the user area |
+| `0x21` | WRITE_DATA | Write sectors of the user area |
+| `0x24` | READ_ATRB | Read sectors of the attribute area |
+| `0x25` | STOP | Stop a read or a write |
+| `0x26` | ERASE | Erase sectors |
+
+For a read, the stick gives an INT with BREQ before each sector. After the last sector, it gives an INT with CED. A write operates in the same way, but the host sends the sectors.
+
+### Attributes
+
+The attribute area describes the stick. Numbers of more than one byte have the high byte first. The structure is `documented` [2], and `msstor` agrees with it.
+
+| Offset | Contents |
+|---|---|
+| `0x00` | `0xA5`, `0xC3` |
+| `0x04` | The number of entries |
+| `0x10` | The entries. Each one has 12 bytes: address (4), size (4), identifier (1) and three unused bytes |
+
+## What firmware 1.50 needs
+
+### Identification
+
+1. The state in the system registers tells that there is a stick.
+2. `mscm` starts the power and reads the registers type, interface mode, category and class. It gives a stick with type 1, category 0 and class 0 to 3 to `msstor`. This page does not tell about the old Memory Stick, which has other types.
+3. `msstor` writes 0 to the system register of the stick and selects parallel mode.
+4. It sends GET_INT until bit 7 is 1, a maximum of 1000 times with 10 ms between them. If ERR is also 1, the driver refuses the stick. If ERR and CMDNAK are both 1, the driver accepts the stick, but it does not write.
+5. It reads the attributes.
+
+### Attribute checks
+
+`msstor` reads sector 0 of the attribute area. It refuses the stick if a check is incorrect:
+
+- The first two bytes are `0xA5` and `0xC3`.
+- There are 1 to 12 entries.
+- Each known entry has the correct size. Its address is `0x1A0` or higher, and its end is not after `0x8000`.
+
+| Identifier | Contents | Size | Necessary |
+|---|---|---|---|
+| `0x10` | System information | `0x60` | Yes |
+| `0x20` | Partition entry of the MBR | `0x10` | Yes |
+| `0x21` | Boot sector for FAT12 or FAT16 | `0x40` | One of these two |
+| `0x22` | Boot sector for FAT32 | `0x60` | One of these two |
+
+The driver ignores other identifiers. It uses these bytes of the system information:
+
+| Offset | Contents | Check |
+|---|---|---|
+| `0x00` | Class | It must be 2 |
+| `0x02` | Block size, in units | |
+| `0x06` | Number of user blocks | |
+| `0x2C` | Unit size, in bytes | |
+| `0x2E` | Subclass | Bits 6 and 7 must be 0 |
+| `0x33` | Interface type | The driver only keeps it |
+| `0x38` | Device type | It must be 0, 1 or 2. 1 and 2 make the stick read-only |
+
+The number of sectors is block size × unit size / 512 × user blocks.
+
+### Partition
+
+`msstor` then reads the MBR and the boot sector of the partition. An error here does not make the driver refuse the stick.
+
+- The driver uses only the first partition entry. It ignores the signature of the MBR.
+- The first sector of the partition must be 2 or higher, and lower than the number of sectors in the partition. The end must be in the user area. If this is correct, programs can open the partition as `msstor0p1:`.
+- The boot sector must start with `0xE9` or `0xEB` and end with `0x55`, `0xAA`.
+- The driver compares the MBR and the boot sector with the attributes. It only keeps the result in two flags. We do not know which program uses them.
+
+### File system
+
+`fatmsmod` opens `msstor0p1:`. If this is not possible, it opens the full stick, `msstor0:`. It tries to open each one for a read and a write, and then only for a read.
+
+It accepts sectors of 1 to 4096 bytes. If the boot sector has no FAT size in its 16-bit field, the file system is FAT32. With 4086 clusters or more, it is FAT16. With fewer clusters, it is FAT12.
+
+### MagicGate
+
+Normal files do not use MagicGate. `mscm`, `msstor` and `fatmsmod` import no function of the MagicGate driver `sceMgr_driver`. Only `msaudio`, the driver for protected music, imports it. Thus a stick for normal files needs no key and no secret.
+
+The system information of a real stick has a serial number and an identifier for MagicGate. They identify one stick, so do not commit them. `msstor` does not examine them. We did not examine which other programs read them.
+
+## Open questions
+
+- **Which programs read the serial number?** Give the emulator a stick with 0 in these bytes, and look for a read of the attributes by a different program.
+- **How long is each operation?** Measure the time from the command to the INT on a console, for a read and a write.
+- **What does the console do if an attribute is different from the MBR?** Change the partition of a stick on a computer, and put it in a console.
+
+## Sources
+
+1. [Linux, `memstick.h`](https://github.com/torvalds/linux/blob/v6.12/include/linux/memstick.h)
+2. [Linux, `mspro_block.c`](https://github.com/torvalds/linux/blob/v6.12/drivers/memstick/core/mspro_block.c)

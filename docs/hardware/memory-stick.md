@@ -2,29 +2,156 @@
 
 ## Summary
 
-The Memory Stick controller starts at `0x1D200000`. Its registers have 16 bits, but `0x1D200040` has 32 bits. The system registers tell if there is a stick. This page tells what the driver uses when there is no stick. We did not verify these facts on our console.
+The Memory Stick controller starts at `0x1D200000`. It sends packets to the stick, and it can run a small program that sends many packets. The system registers tell if there is a stick. This page tells how the controller operates. For the stick and its commands, see [memory-stick-media.md](memory-stick-media.md).
 
-All facts on this page are `inferred` from `mscm.prx` and `sysreg.prx` of 1.50, if the text gives no other label.
+All facts on this page are `inferred` from `mscm.prx`, `msstor.prx` and `sysreg.prx` of 1.50, if the text gives no other label. We did not verify them on our console. We found no public document for these registers. Jpcsp [1] agrees with the bits that have its number.
 
 ## Registers
 
-All addresses are physical. The names are a `guess`, but the reset bits are `inferred`.
+All addresses are physical. The names are ours. The registers have 16 bits, if the table gives no other width.
 
-| Address | Name | Known bits |
+| Address | Name | Function |
 |---|---|---|
-| `0x1D200000` | Transfer | The driver sets bit 0 after it writes `0x1D200002`. The bit is 1 while a transfer runs. The driver also sets bit 3 and reads bit 2, and we do not know their functions. The start does not use the register |
-| `0x1D200002` | Unknown | Write only in the driver. The start does not use it |
-| `0x1D200004` | Status and setup | Bit 0 is a reset. The start then sets bits 2, 3, 4, 6 and 9 |
-| `0x1D200020` | Unknown | Write only in the driver. The start does not use it |
-| `0x1D200038` | Result | Read only in the driver. Bit 8 gives the error `0x80220089`, and bit 9 gives `0x80220088`. The driver waits for bits 12 and 5 before it sends a command. It also reads bits 13 and 14 |
-| `0x1D20003C` | Control | Bits 0 to 2 are one field, and the start writes 7. Bit 13 is 1 after the start. Bit 15 is a reset. The driver also changes bits 4, 11 and 14 after the start |
-| `0x1D200040` | Request | 32 bits, write only in the driver. See [Restart](#restart) |
+| `0x1D200000` | Program control | See [Program unit](#program-unit) |
+| `0x1D200002` | Program address | The position of the next program word, 0 to 127. It is also the start address of a program |
+| `0x1D200004` | Program setup | Bit 0 is a reset. Bit 2 enables the interrupt of the program unit. The start sets bits 2, 3, 4, 6 and 9 |
+| `0x1D200008` | Program result | Read only in the driver. See [Program result](#program-result) |
+| `0x1D200010` | Counter 0 | The number of sectors in a transfer |
+| `0x1D200012`, `0x1D200014`, `0x1D200016` | Counter 1, counter 2 and one more value | Only the programs for the old Memory Stick use them |
+| `0x1D200020` | Program word | A write puts one word in the program memory. The address then increases by 1 |
+| `0x1D200024` | Port A | The program unit reads and writes its small data here. The driver writes the seven bytes of a command here, one byte at a time |
+| `0x1D200028` | Port B | 32 bits. The DMA controller moves the sectors through it |
+| `0x1D200030` | Packet | See [Packets](#packets). A write starts the packet |
+| `0x1D200034` | FIFO | 32 bits. The data of a packet that the CPU starts |
+| `0x1D200038` | Status | See [Status](#status) |
+| `0x1D20003C` | Interface control | See [Interface control](#interface-control) |
+| `0x1D200040` | DMA request | 32 bits. `0x00010000` and bit N permit DMA for a packet with code N. 0 stops it |
+
+### Status
+
+| Bits | Function | Evidence |
+|---|---|---|
+| 0 to 3 | The last INT of the stick, in parallel mode. Bit 0 is CMDNAK, bit 1 is BREQ, bit 2 is ERR and bit 3 is CED | `inferred` from the conversion to the INT byte in `mscm.prx` |
+| 5 | The driver waits for 1 before it starts a packet | Function unknown |
+| 8 | The stick did not answer in time. The error is `0x80220089` | `inferred`, and Jpcsp [1] |
+| 9 | The CRC of a packet is incorrect. The error is `0x80220088`, and the driver tries five more times | `inferred`, and Jpcsp [1] |
+| 12 | The packet is complete, and the controller is ready | `inferred`, and Jpcsp [1] |
+| 13 | The stick has an INT | `inferred` from the wait after a command |
+| 14 | The FIFO is ready for 8 bytes | `inferred`, and Jpcsp [1] |
+
+### Interface control
+
+| Bits | Function | Evidence |
+|---|---|---|
+| 0 to 2 | One field. The start writes 7. The driver writes 0 for a short time while it wakes an old stick | Function unknown |
+| 4 | The driver sets it for serial mode and clears it for parallel mode | Function unknown |
+| 11 | A write of 1 clears the interrupt of the interface | `inferred`, and Jpcsp [1] |
+| 13 | Enables the interrupt of the interface | `inferred` |
+| 14 | 1 is serial mode, 0 is parallel mode with four data lines | `inferred` from the order of the mode change |
+| 15 | Reset | `inferred`, and Jpcsp [1] |
 
 ## Behavior
 
+### Packets
+
+A packet is a "transfer protocol command" (TPC). Bits 12 to 15 are its code, and bits 0 to 9 are the number of bytes. The codes are in [memory-stick-media.md](memory-stick-media.md#packets).
+
+1. The driver waits until bits 12 and 5 of the status are 1.
+2. It writes the packet register.
+3. It moves the data through the FIFO, or through a DMA channel. The CPU always moves 8 bytes: it waits for bit 14 of the status, and then uses two words. The first byte is in bits 0 to 7.
+4. It waits until bit 12 of the status is 1. Then it examines bits 8 and 9.
+
+### Program unit
+
+The controller has a memory for 128 program words of 16 bits. The driver writes a program, sets the start address, and sets bit 0 of the control register. The program then sends the packets without the CPU.
+
+| Bit of `0x1D200000` | Function |
+|---|---|
+| 0 | A write of 1 starts the program. It is 1 while the program runs |
+| 2 | The interrupt of the program unit is active |
+| 3 | A write of 1 clears this interrupt |
+| 4 to 7 | `msstor` writes `0xE0` before it reads sectors and `0x90` before it writes sectors. We do not know the function of each bit |
+
+The driver does not start a program while bit 0 of `0x1D200004` is 1.
+
+#### Instructions
+
+We found no document about these instructions. We inferred them from `msstor.prx` of 1.50, which has nine programs. The programs in 1.00 are the same.
+
+The table explains each word of five programs: the three for a Memory Stick PRO, and two for an old stick. Each jump in these five goes to the start of an instruction. The other four are for an old stick, and they have words that we do not know: `0x4500`, `0x6450`, `0x6457`, `0x61BC`, `0x89B4`, `0x8BB4` and `0xA20D`.
+
+We ran the read and write programs in a small model. It gives the correct packets, and it ends with the error numbers that the driver expects. This shows only that the model agrees with the driver.
+
+| Word | Function |
+|---|---|
+| `001n nnss xxxx xxxx`, packet | Send a packet. `nnn` is the number of words that follow. The first one is the packet, in the format of `0x1D200030`. If bit 10 of the packet is 1, its data goes through port A or B. If more words follow, they are the data, with the first byte in bits 8 to 15 |
+| `0x41B4` | Wait for the packet. Put the received byte in bits 8 to 15 of the compare value |
+| `0x89B8`, value, mask | Wait for the INT. Put bits 0 to 3 of the status in the compare value. Then compare |
+| `0x8900`, value, mask | Compare again, without a wait |
+| `0x88B4` and `0x8800`, value, mask | The same two operations, for the received data |
+| `0x8460`, value | Decrease counter 0 by 1, and compare it with the value |
+| `0x8560`, value | The same operation for counter 1 |
+| `0x8640`, value | Increase counter 2 by 1, and compare it with the value |
+| `1010 0000 1ooo oooo` | Jump if the last compare was equal |
+| `1010 0001 1ooo oooo` | Jump if the last compare was not equal |
+| `1010 0010 1ooo oooo` | Jump always |
+| `0x03NN` | Unknown. Possibly the time limit for the next wait. The programs use 2, 8, and 9, with 9 for a stick that sleeps |
+| `0x000N` | Stop with result N |
+
+- A bit that is 1 in the mask has no effect on the compare.
+- The offset `o` has seven bits and a sign. The position of the jump word is its base.
+- `ss` in the packet word is the source of the data. 3 is a port. 0 is probably the program and 1 is probably the counters, which is a `guess`.
+- We do not know bits 0 to 7 of the packet word. We also do not know which bits of a wait word select the event.
+- Port A gives the command and receives the extra data of an old stick. Port B gives and receives the sectors. We do not know what selects the port.
+
+#### Program result
+
+| Bits of `0x1D200008` | Function |
+|---|---|
+| 0 to 3 | The result of the stop instruction |
+| 5 | The time limit of the program |
+| 6 | The program stopped with a stop instruction |
+| 7 | A packet had an error. Bits 8 and 9 of the status tell which one |
+| 4, 8 and 9 | Unknown. The driver makes an event from each one |
+
+The programs for a Memory Stick PRO use these results:
+
+| Result | Cause |
+|---|---|
+| 0 | Success |
+| 1 | The stick gave an INT with no known bit |
+| 5 | CMDNAK, the stick refused the command |
+| 6 | ERR, the operation had an error |
+| 13 | ERR and CMDNAK during a write. The driver then sees the stick as protected |
+
+### DMA
+
+The driver uses the [DMA controller](dma-controller.md) for sectors. One transfer has a maximum of `0x43BC0` bytes, in items of `0xFF0` words.
+
+| Direction | Configuration | Control, before the size |
+|---|---|---|
+| Stick to memory | `0x0100D001` and N × 2 | `0x08480000` and the burst size |
+| Memory to stick | `0x0100C801` and N × 64 | `0x04480000` and the burst size |
+
+N is the number of the peripheral. It is 0 for port A and 1 for port B and for the FIFO. Interface 1 adds 3.
+
+### Interrupts
+
+| Number | Cause |
+|---|---|
+| 7 | The controller of interface 0: a packet, an INT of the stick, or the end of a program |
+| 8 | The same, for interface 1 |
+| 60 | A stick was inserted in interface 0 |
+| 61 | A stick was removed from interface 0 |
+| 62 and 63 | The same two changes, for interface 1 |
+
+The handler of interrupt 7 reads the status and the program result. It then clears the interrupt with bit 3 of `0x1D200000` or bit 11 of `0x1D20003C`. The handlers of 60 and 61 clear the two changes in the [system registers](sysreg.md#memory-stick-connection).
+
 ### Connection
 
-The system registers have the state of the stick. See [sysreg.md](sysreg.md#memory-stick-connection).
+The system registers have the state of the stick. See [sysreg.md](sysreg.md#memory-stick-connection). `mscm` uses no GPIO pin for this. Syscon has its own bit for a stick, but `mscm` does not read it for the connection. See [syscon.md](syscon.md).
+
+`mscm` reads the state at the start and again after each change. After an insertion, it starts the power of the stick, waits 20 ms, and reads the state again.
 
 ### Start
 
@@ -41,8 +168,8 @@ Each wait has a time limit. If the bit stays 1, the driver returns the error `0x
 The VSH can start the system again. For example, it does this after it repairs the settings. `mscm` then stops the controller. The function starts at `0x0ADC`, and it does not examine if there is a stick:
 
 1. It stops its DMA operations, if there are any.
-2. It reads bit 0 of `0x1D200000`. If no transfer runs, it reads bit 8 of `0x1D200038` for an error. It ignores the result.
-3. It writes 0 to `0x1D200040` with 32 bits. Before a transfer, the driver writes `0x00010000` and one more bit there.
+2. It reads bit 0 of `0x1D200000`. If no program runs, it reads bit 8 of `0x1D200038` for an error. It ignores the result.
+3. It writes 0 to `0x1D200040`.
 4. It resets the interface through the [system registers](sysreg.md), sets its two [connection bits](sysreg.md#memory-stick-connection), and stops its clocks. If syscon tells that the stick has power, it stops the power.
 
 ## Emulation
@@ -56,12 +183,21 @@ The module is `crates/psp-core/src/memory_stick.rs`.
 - No transfer can start, so `0x1D200000` and `0x1D200038` are always 0. For bits 5 and 12 of `0x1D200038`, this is a `guess`: a console with no stick possibly has different values. A driver that waits for them gets its time limit.
 - A write to these two registers is a fault. `0x1D200040` accepts only 0.
 - An unknown register, an unknown bit or an access that does not have the width of its register is a fault.
-- The controller gives no interrupt. The driver uses interrupt 7. See [kernel-start-1.50.md](kernel-start-1.50.md).
+- The controller gives no interrupt.
 
-A stick needs the commands of the controller, its transfers and a source of data. These parts do not exist yet.
+A stick needs the packets, the program unit, DMA, the interrupts and a source of data. These parts do not exist yet.
 
 ## Open questions
 
 - **What is `0x1D200038` with no stick?** Read it on a console after the start, with and without a stick.
 - **What does a reset do to the other bits?** Read `0x1D200004` and `0x1D20003C` on a console, before and after each reset.
 - **How long is a reset?** Measure the time on a console until the bit is 0.
+- **Are the instructions of the program unit correct?** Run small programs on a console. Read the result, the counters and the program address after each one.
+- **What do bits 4 to 7 of `0x1D200000` do?** Run the read program on a console with each bit at 0.
+- **What does `0x03NN` do?** Measure the time until bit 5 of the result is 1, for different numbers.
+- **Does the program memory have a different size?** The driver has a limit of 128 words. Write word 128 on a console and read word 0 through a program.
+- **Do the later versions use the same programs?** We examined only 1.00 and 1.50. Compare `msstor.prx` of 2.71, 3.52, 5.50 and 6.61.
+
+## Sources
+
+1. [Jpcsp, `MMIOHandlerBaseMemoryStick.java`](https://github.com/jpcsp/jpcsp/blob/00ac4d6daedd89c0492093ae83fb0d3d819af414/src/jpcsp/memory/mmio/MMIOHandlerBaseMemoryStick.java). It is an emulator, so it is weak evidence for hardware.
