@@ -17,6 +17,8 @@ const ADDITIONAL: u8 = 3;
 #[derive(Default)]
 pub struct BitReader {
     is_in_header: bool,
+    /// There can be more bytes of the last part.
+    is_open: bool,
     /// The first byte of the part, if the last search found one.
     first: Option<u8>,
     /// The number of bytes with the value 0 immediately before the next byte. 2 is the maximum.
@@ -72,6 +74,7 @@ impl BitReader {
                 input.mark_part();
                 self.first = input.look(bus)?;
                 if let Some(first) = self.first {
+                    self.is_open = true;
                     input.advance(first)?;
                 }
                 return Ok(());
@@ -98,7 +101,9 @@ impl BitReader {
 
     /// Uses all bytes to the end of the part. The decoder needs them.
     pub fn finish_part(&mut self, input: &mut Input, bus: &mut impl Access) -> Result<(), Fault> {
-        while self.next_byte(input, bus)?.is_some() {}
+        // Later, the memory can already have the next picture.
+        while self.is_open && self.next_byte(input, bus)?.is_some() {}
+        self.is_open = false;
         self.left = 0;
         Ok(())
     }
@@ -150,6 +155,7 @@ impl Value for BitReader {
     fn transfer(&mut self, section: &mut Section<'_>) -> Result<(), StateError> {
         let Self {
             is_in_header,
+            is_open,
             first,
             zeros,
             byte,
@@ -158,6 +164,7 @@ impl Value for BitReader {
             is_after_end,
         } = self;
         section.value(is_in_header)?;
+        section.value(is_open)?;
         section.value(first)?;
         section.value(zeros)?;
         section.value(byte)?;

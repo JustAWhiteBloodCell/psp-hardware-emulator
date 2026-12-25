@@ -21,6 +21,17 @@ fn the_decoder_gets_the_bytes_of_each_picture_once() {
     assert_eq!(calls, [key_picture(), second].map(Call::Decode));
 }
 
+/// The program can write the next picture to the same place.
+#[test]
+fn the_unit_does_not_read_the_old_data_again_after_a_picture() {
+    let mut player = Player::new();
+    for stream in [key_picture(), usual_picture(), key_picture()] {
+        player.play(&stream).unwrap();
+    }
+    let third = [vec![0; 2], key_picture()].concat();
+    assert_eq!(player.decoder.calls.borrow()[2], Call::Decode(third));
+}
+
 #[test]
 fn the_unit_counts_the_macroblocks() {
     let mut player = Player::new();
