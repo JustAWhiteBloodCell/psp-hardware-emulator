@@ -10,11 +10,12 @@ use crate::{
 const DEVICE: &str = "ATA controller";
 const IDENTITY: u32 = 0x00;
 const IDENTITY_VALUE: u32 = 0x0001_0033;
+const OPERATE: u32 = 0x10;
 
-/// The registers that the driver writes, and the only value of each one.
+/// The registers that the driver writes, and the value of each one.
 const KNOWN: [(u32, u32); 8] = [
     (0x04, 0x0402_8002),
-    (0x10, 1),
+    (OPERATE, 1),
     (0x14, 0x0105_0A01),
     (0x1C, 0x0002_0A0C),
     (0x34, 0),
@@ -37,7 +38,8 @@ impl Device for Ata {
 
     fn write(&mut self, offset: u32, value: u32, _: &mut Memory) -> Result<(), Fault> {
         let (index, known) = find(offset)?;
-        if value != known {
+        let is_stop = (offset, value) == (OPERATE, 0);
+        if value != known && !is_stop {
             return Err(Fault::Unsupported {
                 device: DEVICE,
                 what: "the register value",

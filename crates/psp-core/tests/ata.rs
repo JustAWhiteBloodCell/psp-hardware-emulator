@@ -42,6 +42,16 @@ fn a_different_value_is_a_fault() {
     }
 }
 
+/// The driver stops the controller before a sleep.
+#[test]
+fn the_driver_can_stop_and_start_the_controller() {
+    let mut ata = Ata::default();
+    for value in [1, 0, 1] {
+        assert_eq!(write(&mut ata, 0x10, value), Ok(()));
+        assert_eq!(ata.read(0x10), Ok(value));
+    }
+}
+
 #[test]
 fn the_controller_shows_its_identity() {
     let mut ata = Ata::default();

@@ -39,12 +39,12 @@ The driver reads `0x24` and `0x2C` before it writes them, and adds one bit to th
 
 `0x1D600000` contains the identity of the controller. The driver continues only if the value is `0x00010033`.
 
-The driver writes each of these registers with one constant value. It writes `0x38` and `0x40` before the commands 8 and 10, and the others at the start. We do not know their functions.
+The driver writes each of these registers with one constant value, except `0x1D600010`. It writes `0x38` and `0x40` before the commands 8 and 10, and the others at the start. We do not know their functions.
 
 | Address | Value |
 |---|---|
 | `0x1D600004` | `0x04028002` |
-| `0x1D600010` | 1. A later function reads this register to find if the controller operates |
+| `0x1D600010` | 1 at the start, and 0 before a sleep. A later function reads this register to find if the controller operates |
 | `0x1D600014` | `0x01050A01` |
 | `0x1D60001C` | `0x00020A0C` |
 | `0x1D600034` | 0. The driver reads it first |
