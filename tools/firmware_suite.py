@@ -86,13 +86,13 @@ class Suite:
     def examine(self, case, run, result):
         self.examined.add(case.name)
         folder = run.folder / case.name
-        if result is None:
-            text = (folder / suite_cases.OUTPUT).read_text().strip().splitlines()
+        if isinstance(result, str):
             self.keep(folder, sorted(folder.glob("pictures/*"))[-1:])
-            return self.fail(case, ["the program stopped early", *text[-1:]])
+            return self.fail(case, [result])
         self.results[case.name] = result
         if absent := sorted(case.pictures.keys() - result.pictures.keys()):
-            return self.fail(case, [f"picture {frame} is absent" for frame in absent])
+            self.keep(folder, [])
+            return self.fail(case, [f"picture {frame} is absent or cut off" for frame in absent])
         different = [(name, paths) for name, *paths in case.pairs(run, folder)
                      if not filecmp.cmp(*paths, shallow=False)]
         for name, paths in different:

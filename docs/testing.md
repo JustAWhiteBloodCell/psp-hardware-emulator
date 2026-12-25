@@ -98,6 +98,8 @@ A case passes only if all these results are correct:
 - The warnings are the same. An absent warning is also a difference.
 - The selected pictures have the same SHA-256.
 
+A run needs approximately 0.4 GB in `firmware/suite/`. If the disk is full, the case or the complete suite fails, and the text gives the reason.
+
 The exit code is `0` if all cases passed, and `1` if a case failed. It is `2` if a file is absent or a case did not run, also if the other cases passed. **A skip is not a pass.**
 
 ### Expected results

@@ -1,5 +1,6 @@
 """The cases of the firmware suite for 1.50. See docs/testing.md#cases."""
 import shutil
+import signal
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -15,6 +16,7 @@ STEPS_PER_FRAME = 3_703_700
 PICTURE_INTERVAL = 60
 OUTPUT = "output.txt"
 PRESS_FRAMES = 4
+PICTURE_SIZE = len(b"P6\n480 272\n255\n") + 480 * 272 * 3
 
 
 @dataclass(frozen=True)
@@ -58,17 +60,20 @@ class Case:
     pairs: Callable = lambda run, folder: []
 
     def start(self, run):
-        """Run the program. Give the result, or nothing if the program stopped early."""
+        """Run the program. Give the result, or a text with the reason of an early stop."""
         folder = run.folder / self.name
         folder.mkdir()
         code, text = run.programs.run(self.command(run, folder), run.environment)
-        (folder / OUTPUT).write_text(text)
+        self.write_output(folder, text)
         steps, warnings = suite_results.read_text(text)
         if code or steps is None:
-            return None
+            return f"the program stopped early, with {describe_stop(code, text)}"
         pictures = {frame: suite_files.sha256(path) for frame in self.pictures
-                    if (path := picture(folder, frame)).exists()}
+                    if is_complete(path := picture(folder, frame))}
         return suite_results.Result(steps, warnings, pictures)
+
+    def write_output(self, folder, text):
+        (folder / OUTPUT).write_text(text)
 
     def command(self, run, folder):
         steps = self.last_frame * STEPS_PER_FRAME
@@ -95,6 +100,17 @@ MENU_FRAMES = 1800
 MIDDLE_STEP = 1640 * STEPS_PER_FRAME + 12_345
 END, MIDDLE = "end.state", "middle.state"
 CHANGES, SYSCON = "nand.changes", "syscon"
+
+
+def describe_stop(code, text):
+    """A program that a signal ended has no last line with the reason."""
+    end = f"signal {signal.Signals(-code).name}" if code < 0 else f"exit code {code}"
+    return ": ".join([end, *text.strip().splitlines()[-1:]])
+
+
+def is_complete(path):
+    """A full disk can cut off a picture."""
+    return path.exists() and path.stat().st_size == PICTURE_SIZE
 
 
 def kept_files(folder):

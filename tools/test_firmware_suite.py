@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Tests for firmware_suite.py, with an invented program and no firmware."""
 import contextlib
+import errno
 import io
 import os
 import signal
@@ -32,7 +33,8 @@ def value(name, count=1):
 folder, interval = value("--pictures", 2)
 Path(folder).mkdir()
 for frame in range(int(interval), steps // {step} + 1, int(interval)):
-    Path(folder, f"frame-{{frame:08}}.ppm").write_text(f"{draws} {{frame}}")
+    Path(folder, f"frame-{{frame:08}}.ppm").write_bytes(
+        b"P6\\n480 272\\n255\\n" + f"{draws} {{frame}}".encode().ljust(480 * 272 * 3)[:{size}])
 for name in ("--nand-changes", "--syscon-state"):
     if name in options:
         Path(*value(name)).write_text("kept")
@@ -42,6 +44,8 @@ for at, name in enumerate(options):
 if "--load-state" in options:
     Path(*value("--load-state")).read_text()
 print("warning: {text}", file=sys.stderr)
+if {disappears}:
+    sys.exit(0)
 if {stops!r} in options[options.index("--pictures") + 1]:
     print("after 5 steps, unknown instruction", file=sys.stderr)
     sys.exit(1)
@@ -63,7 +67,7 @@ class SuiteTest(unittest.TestCase):
         self.expected = self.dir / "150.txt"
         self.driver = "Mesa 1.0"
         self.program = {"stops": "no case", "text": "one", "draws": "picture", "delay": 0,
-                        "state": "state"}
+                        "state": "state", "size": 480 * 272 * 3, "disappears": False}
         self.replace(os.environ, "PSP_FIRMWARE_DIR", str(self.firmware))
         for module, name, value in (
                 (tool, "REPO", self.dir), (tool, "EXPECTED", self.expected),
@@ -157,7 +161,7 @@ class ResultTest(SuiteTest):
         self.program["draws"] = "picture"
         with mock.patch.object(suite_cases, "PICTURE_INTERVAL", 1000):
             self.assertEqual(self.run_suite(), 1)
-            self.assertIn("picture 420 is absent", self.text)
+            self.assertIn("picture 420 is absent or cut off", self.text)
             self.assertEqual(self.run_suite("--update", "a reason"), 1)
 
     def test_a_different_driver_does_not_excuse_a_changed_picture(self):
@@ -347,6 +351,43 @@ class ToolErrorTest(SuiteTest):
             self.assertEqual(self.run_suite(), 1)
             self.assertIn("keys.txt is not a text", self.text)
             self.assertNotIn("0xc0", self.text)
+
+
+class FullDiskTest(SuiteTest):
+    """A full disk must not look like a correct result."""
+
+    def test_a_picture_that_is_cut_off_is_a_failure_also_for_an_update(self):
+        self.accept_results()
+        before = self.expected.read_text()
+        self.program["size"] = 1000
+        for arguments in ((), ("--update", "a reason")):
+            with self.subTest(arguments):
+                self.assertEqual(self.run_suite(*arguments), 1)
+                self.assertIn("picture 420 is absent or cut off", self.text)
+        self.assertEqual(self.expected.read_text(), before)
+
+    def test_a_program_that_ends_without_its_last_line_is_a_failure(self):
+        self.accept_results()
+        self.program["disappears"] = True
+        self.assertEqual(self.run_suite(), 1)
+        self.assertIn("the program stopped early, with exit code 0", self.text)
+        self.assertIn("FAIL first-start", self.text)
+
+    def test_shows_the_signal_that_ended_a_program(self):
+        self.assertEqual(suite_cases.describe_stop(-9, ""), "signal SIGKILL")
+        self.assertEqual(suite_cases.describe_stop(1, "a\nb\n"), "exit code 1: b")
+
+    def test_the_suite_shows_the_reason_and_stops_its_programs(self):
+        full = OSError(errno.ENOSPC, "No space left on device")
+        with mock.patch.object(suite_cases.Case, "write_output", side_effect=full):
+            self.assertEqual(self.run_suite(), 1)
+        self.assertRegex(self.text, "(?m)^FAIL .*No space left on device")
+        self.assertEqual(self.suite_files(), [])
+
+    def test_a_kept_file_that_is_absent_is_a_failure(self):
+        self.accept_results()
+        with mock.patch.object(suite_cases, "kept_files", lambda folder: []):
+            self.assertEqual(self.run_suite(), 1)
 
 
 class DifferenceTest(unittest.TestCase):
