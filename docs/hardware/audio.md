@@ -89,7 +89,14 @@ To start an output, the driver does these steps. `inferred` from [1]
 3. It writes 24 zeros to the queue. It waits for space before each one. Thus the queue can hold 24 words or more.
 4. It starts the channel, and then the [DMA controller](dma-controller.md).
 
-If the DMA has no more data, the interrupt becomes active. The driver then turns the channel off.
+### End of the data
+
+If an output needs a word and has none, its interrupt becomes active and the output goes off. Its bits in Run and in Active become 0. `inferred` from `audio.prx` 1.50:
+
+- The interrupt function at `0x1784` removes the output from the variable for Run, but it does not write Run.
+- The reservation of output 1 at `0x1CE0` waits until its bit in Active is 0, with no time limit. The driver of 6.61 has the same wait at `0x1F30`.
+
+Thus a program could not use output 1 a second time if the output did not go off. We did not measure on a console which of the two registers changes.
 
 ### Output 1
 
@@ -106,7 +113,7 @@ The module is `crates/psp-core/src/audio.rs`. The two outputs use their samples 
 - Output 0 removes 44,100 or 48,000 words from its queue each second. Output 1 has the rate of its code with the setting 4, and the rate of output 0 with the settings 1 and 5. A start of output 1 with no rate is a fault, and also a setting that gives no rate while it is on. This is `inferred`: the driver writes 1, 4 or 5 when a program reserves output 1.
 - The rate of output 0 comes from `0x1E000038`. We do not know which output uses `0x1E00003C`, so this is a `guess`. A start with no rate is a fault.
 - The queue of each output holds 24 words. This is the minimum that the driver needs, and the real size is unknown. A word for a full queue is a fault.
-- If an output needs a word and its queue is empty, its bit of Interrupt state becomes 1. The output continues.
+- If an output needs a word and its queue is empty, its bit of Interrupt state becomes 1 and it [goes off](#end-of-the-data).
 - An output requests data from the [DMA controller](dma-controller.md) while it is on, its bit in DMA request is 1 and its queue has space. Each output has its own request line.
 - After a stop, the channel is off immediately.
 - The start of the input is a fault.

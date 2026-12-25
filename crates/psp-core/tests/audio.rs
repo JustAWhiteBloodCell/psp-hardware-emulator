@@ -466,6 +466,25 @@ fn output_1_without_data_gives_its_own_interrupt() {
     assert_eq!(audio.0.interrupts(), 0);
 }
 
+/// The driver of 1.50 waits for this before a program can use output 1 again.
+/// See docs/hardware/audio.md#end-of-the-data
+#[test]
+fn an_output_without_data_goes_off() {
+    let mut audio = Bench::new();
+    start_converted(&mut audio, 5, None);
+    audio.write(QUEUE_RESET, 1).unwrap();
+    audio.write(OUTPUT_QUEUE, 0).unwrap();
+    audio.write(RUN, 3).unwrap();
+    audio.0.advance(2 * 5035);
+    assert_eq!(audio.read(ACTIVE), Ok(2));
+    assert_eq!(audio.read(INTERRUPT_STATE), Ok(1));
+    audio.0.advance(QUEUE_SIZE * 5035);
+    assert_eq!(audio.read(ACTIVE), Ok(0));
+    assert_eq!(audio.0.cycles_to_event(), None);
+    fill_and_start(&mut audio);
+    assert_eq!(audio.read(ACTIVE), Ok(1));
+}
+
 #[test]
 fn the_two_outputs_run_at_the_same_time() {
     let mut audio = Bench::new();

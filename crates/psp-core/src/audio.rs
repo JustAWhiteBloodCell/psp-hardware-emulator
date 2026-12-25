@@ -302,15 +302,12 @@ impl Device for Audio {
             if !self.is_on(index) {
                 continue;
             }
-            let absent = self.outputs[index].advance(cycles);
-            if absent == 0 {
+            if self.outputs[index].advance(cycles) == 0 {
                 continue;
             }
+            // See docs/hardware/audio.md#end-of-the-data
             self.interrupt_state |= 1 << index;
-            // The other output continues, so the sum needs the silent time.
-            if self.is_on(1 - index) {
-                (0..absent).for_each(|_| self.send_to_host(index, 0));
-            }
+            self.registers[RUN as usize / 4] &= !(1 << index);
         }
     }
 

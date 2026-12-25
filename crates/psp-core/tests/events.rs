@@ -205,10 +205,12 @@ fn an_empty_audio_queue_gives_its_interrupt_in_the_same_cycle() {
     pair.write(AUDIO_QUEUE, 0);
     pair.write(AUDIO_RUN, 1);
     assert_eq!(pair.cycles_until(AUDIO_LINE), 13_875);
-    // The output continues, so the next word is also missing.
+    // The output is off now. See docs/hardware/audio.md#end-of-the-data
     pair.write(AUDIO_CLEAR, 1);
-    assert_eq!(pair.cycles_until(AUDIO_LINE), 4625);
-    pair.write(AUDIO_RUN, 0);
+    assert_eq!(pair.run(10_000), 0);
+    pair.write(AUDIO_QUEUE, 0);
+    pair.write(AUDIO_RUN, 1);
+    assert_eq!(pair.cycles_until(AUDIO_LINE), 9250);
     pair.write(AUDIO_CLEAR, 1);
     assert_eq!(pair.run(10_000), 0);
 }
