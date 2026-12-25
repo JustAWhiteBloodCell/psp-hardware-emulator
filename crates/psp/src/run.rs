@@ -3,17 +3,16 @@
 use crate::{
     boot, disc_options, graphics,
     host::Host,
-    menu::{Item, Status},
     next_run,
     power_notice::PowerNotice,
     ppm,
     presses::Presses,
     series::Series,
-    slot::Removals,
+    session::{STEPS_PER_FRAME, Session, frame},
+    slot::{Removals, Slots},
     states::{self, States},
 };
 use psp_core::{
-    buttons::{Buttons, Stick},
     graphics_engine::Stalls,
     machine::Machine,
     screen::{HEIGHT, WIDTH},
@@ -23,13 +22,9 @@ use std::{
     fs,
     io::{self, Write},
     num::NonZeroU64,
-    ops::ControlFlow,
     process::ExitCode,
     slice::Iter,
 };
-
-/// 525 x 286 pixels at 9 MHz, with a CPU of 222 MHz. See docs/hardware/display.md.
-const STEPS_PER_FRAME: u64 = 3_703_700;
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
@@ -156,80 +151,52 @@ impl<'a> Request<'a> {
         if self.states.has_load() {
             self.next_run.examine_with_state()?;
         }
-        let mut machine = boot::load(
-            self.files,
-            self.accepts_each_certificate,
-            graphics::engine(self.stalls),
-        )?;
-        let mut next_run = self
+        let mut machine = self.new_machine()?;
+        let (next_run, stick) = self
             .next_run
             .continue_last_run(self.files[1], &mut machine)?;
+        let mut slots = Slots {
+            stick,
+            disc: self.disc.slot()?,
+        };
+        // The state is from the end of a frame, before the slots started the next one.
+        let last_frame = frame(states.first_step()?.saturating_sub(1));
+        slots.start_frame(&mut machine, last_frame);
+        let (mut machine, first) = states.load(machine)?;
+        let steps = first..self.steps;
+        states.examine_steps(&steps)?;
+        let mut session = Session {
+            states: &states,
+            presses: &self.presses,
+            slots,
+            host: Host::open(self.has_window)?,
+            series: self.series_after(first / STEPS_PER_FRAME),
+            power_notice: PowerNotice::default(),
+        };
+        let result = session.run(&mut machine, steps);
+        // Do this first, because the report can fail and the window can stay open.
+        let kept = next_run.save(&mut machine);
+        let code = self.report(&mut machine, result, kept)?;
+        session.end(&machine)?;
+        Ok(code)
+    }
+
+    /// The machine has all options that are not a file for the next run and not a medium.
+    fn new_machine(&self) -> Result<Machine> {
+        let engine = graphics::engine(self.stalls);
+        let mut machine = boot::load(self.files, self.accepts_each_certificate, engine)?;
         if self.disc.refuses {
             machine.refuse_discs();
         }
         if self.has_busy_video_unit {
             machine.keep_video_unit_busy();
         }
-        let mut disc_slot = self.disc.slot()?;
-        // The state is from the end of a frame, before the slots started the next one.
-        let last_frame = frame(states.first_step()?.saturating_sub(1));
-        next_run.stick_slot.start_frame(&mut machine, last_frame);
-        disc_slot.start_frame(&mut machine, last_frame);
-        let (mut machine, first) = states.load(machine)?;
-        let steps = first..self.steps;
-        states.examine_steps(&steps)?;
-        let mut host = Host::open(self.has_window)?;
-        let mut series = self.pictures.map(|(folder, interval)| {
-            Series::new(folder.into(), interval).after(first / STEPS_PER_FRAME)
-        });
-        // The state has the input of the run before.
-        machine.set_stick(Stick::default());
-        machine.set_buttons(self.presses.join(frame(first), Buttons::default()));
-        next_run.stick_slot.start_frame(&mut machine, frame(first));
-        disc_slot.start_frame(&mut machine, frame(first));
-        let next_pause = |step| {
-            let end = frame(step).saturating_mul(STEPS_PER_FRAME);
-            states.next_after(step).map_or(end, |save| save.min(end))
-        };
-        let mut power_notice = PowerNotice::default();
-        let result = boot::run(&mut machine, steps, next_pause, |machine, step| {
-            states.save(machine, step)?;
-            if !step.is_multiple_of(STEPS_PER_FRAME) && step != self.steps {
-                return Ok(ControlFlow::Continue(()));
-            }
-            if let Some(series) = &mut series {
-                series.end_frame(|| Ok(machine.picture()?))?;
-            }
-            let stick_slot = &mut next_run.stick_slot;
-            let status = Status {
-                stick: stick_slot.place(),
-                disc: disc_slot.place(),
-                is_running: true,
-            };
-            let wishes = host.end_frame(machine, status)?;
-            power_notice.examine(machine.power());
-            machine.set_buttons(self.presses.join(frame(step), wishes.buttons));
-            power_notice.examine(machine.power());
-            match wishes.item {
-                Some(Item::Stick) => stick_slot.change(machine),
-                Some(Item::Disc) => disc_slot.change(machine),
-                // The window does these items itself.
-                Some(Item::Power | Item::End) | None => {}
-            }
-            stick_slot.start_frame(machine, frame(step));
-            disc_slot.start_frame(machine, frame(step));
-            Ok(wishes.flow)
-        });
-        // Do this first, because the report can fail and the window can stay open.
-        let kept = next_run.save(&mut machine);
-        let code = self.report(&mut machine, result, kept)?;
-        if let Some(series) = &series {
-            println!("{series}");
-        }
-        if let Host::Window(window) = &mut host {
-            window.hold(machine.picture()?.as_deref())?;
-        }
-        Ok(code)
+        Ok(machine)
+    }
+
+    fn series_after(&self, frames: u64) -> Option<Series> {
+        self.pictures
+            .map(|(folder, interval)| Series::new(folder.into(), interval).after(frames))
     }
 
     fn report(
@@ -263,11 +230,6 @@ fn add_removal(removals: &mut Removals, option: &str, values: &mut Iter<'_, &str
         return Err(format!("{option} needs a first frame and a last frame").into());
     };
     Ok(removals.add(first, last)?)
-}
-
-/// The number of the frame after this step. The first frame of the machine has the number 1.
-fn frame(step: u64) -> u64 {
-    step / STEPS_PER_FRAME + 1
 }
 
 /// The text helps most after a stop, so show it before the reason.

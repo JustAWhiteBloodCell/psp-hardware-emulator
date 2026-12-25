@@ -21,6 +21,7 @@ pub mod renderer;
 pub mod run;
 mod sector_file;
 pub mod series;
+mod session;
 pub mod slot;
 mod states;
 pub mod stick_changes;

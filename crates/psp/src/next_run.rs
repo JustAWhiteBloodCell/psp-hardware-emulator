@@ -32,8 +32,6 @@ pub struct NextRun {
     nand_changes: Option<NandChanges>,
     syscon_state: Option<SysconState>,
     stick_changes: Option<StickChanges>,
-    /// The caller starts each frame, also the first one.
-    pub stick_slot: Slot<StickImage>,
 }
 
 impl Options<'_> {
@@ -68,8 +66,13 @@ impl Options<'_> {
         Ok(())
     }
 
-    /// Gives the data of the last run to the machine. `nand` is the image.
-    pub fn continue_last_run(&self, nand: &str, machine: &mut Machine) -> Result<NextRun> {
+    /// Gives the data of the last run to the machine. `nand` is the image. The slot of the stick is
+    /// empty until its first frame.
+    pub fn continue_last_run(
+        &self,
+        nand: &str,
+        machine: &mut Machine,
+    ) -> Result<(NextRun, Slot<StickImage>)> {
         let open = |file| NandChanges::open(file, nand);
         let nand_changes = self.nand_changes.map(open).transpose()?;
         if let Some(changes) = &nand_changes {
@@ -84,12 +87,12 @@ impl Options<'_> {
             (Some(image), Some(file)) => Some(StickChanges::open(file, image.clone())?),
             _ => None,
         };
-        Ok(NextRun {
+        let next_run = NextRun {
             nand_changes,
             syscon_state,
             stick_changes,
-            stick_slot: Slot::new(image, self.removals.clone()),
-        })
+        };
+        Ok((next_run, Slot::new(image, self.removals.clone())))
     }
 
     /// The time of the host changes the run only with the option of the user.

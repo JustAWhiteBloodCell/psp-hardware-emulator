@@ -111,3 +111,16 @@ impl<M: Medium> Slot<M> {
         self.place = place;
     }
 }
+
+/// The media that the user can move during a run.
+pub struct Slots {
+    pub stick: Slot<StickImage>,
+    pub disc: Slot<IsoFile>,
+}
+
+impl Slots {
+    pub fn start_frame(&mut self, machine: &mut Machine, frame: u64) {
+        self.stick.start_frame(machine, frame);
+        self.disc.start_frame(machine, frame);
+    }
+}
