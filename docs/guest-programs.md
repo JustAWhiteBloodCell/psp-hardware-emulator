@@ -53,7 +53,15 @@ We think that the menu examines the package, and that a later part of the firmwa
 
 Before each start, 1.50 plays an animation with sound. The Media Engine must decode it. The emulator decodes the sound, but it has no video decoder. Thus use the option `--video-never-ready`. Without it, the emulator stops before our program starts. See [Media Engine](hardware/media-engine.md#commands-at-the-start-of-a-disc).
 
-In the temporary copy, the commands `0x2`, `0x20` and `0x27` of the Media Engine gave an error, with no other change. The firmware showed a still logo and then started our program. The program showed its colors and the buttons. START and HOME went back to the menu. The run had no other stop.
+We started the program from the menu of 1.50, with the sound decoder and this option. The results are `inferred` from the run:
+
+- The menu shows "Corrupted Data" first, and our title below it. The entry with our title starts the program.
+- The animation plays to its end, and then the program shows its colors. This is approximately 9 seconds after the press of the button.
+- The cells of circle and L became yellow while we held the buttons.
+- START ended the program, and the menu came back.
+- The run had no stop.
+
+Before we had the sound decoder, a temporary copy gave an error for the commands `0x2`, `0x20` and `0x27` of the Media Engine. The program also started there, after a still logo, and HOME went back to the menu. We did not try HOME again.
 
 ## Sources
 
