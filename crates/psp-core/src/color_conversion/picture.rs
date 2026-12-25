@@ -135,7 +135,11 @@ pub struct Picture<'a> {
 }
 
 impl<'a> Picture<'a> {
-    pub fn load(memory: &'a Memory, addresses: [PhysAddr; 8], size: Size) -> Result<Self, Fault> {
+    pub fn load(
+        find: impl Fn(PhysAddr) -> Result<&'a Memory, Fault>,
+        addresses: [PhysAddr; 8],
+        size: Size,
+    ) -> Result<Self, Fault> {
         let mut buffers = [&[][..]; 8];
         for (index, (buffer, address)) in buffers.iter_mut().zip(addresses).enumerate() {
             let columns = size.columns(index % 2);
@@ -146,7 +150,7 @@ impl<'a> Picture<'a> {
             };
             // A picture with one column has no right half.
             if columns != 0 {
-                *buffer = memory.slice(address, columns * column)?;
+                *buffer = find(address)?.slice(address, columns * column)?;
             }
         }
         Ok(Self { size, buffers })

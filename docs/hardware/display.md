@@ -69,6 +69,13 @@ The columns and the two halves are `inferred` from `mpegbase.prx` of 2.50, from 
 
 **The sources disagree.** For JPCSP, the buffers 4 and 5 have the same half and different lines, and 6 and 7 have the other half. [6] The driver of 2.50 exchanges 4 with 5, and 6 with 7, if the part starts at a right half. It does the same with 0 and 1, and with 2 and 3. Thus we use the driver.
 
+**The buffers are in the local RAM of the Media Engine.** For the first picture of a video, the driver of 2.50 wrote the addresses `0x2000`, `0x82000`, `0xA000`, `0x8A000`, `0x32000`, `0xB2000`, `0x36000` and `0xB6000`, all with bit 30. They are below 2 MiB, and the main CPU has no RAM there. Thus this channel uses the addresses of the Media Engine for the buffers. `inferred` from a run
+
+- [Channel 2](dma.md#channel-2) also uses these addresses, but it has a bus bit in its control value. This channel has no such bit that we know. For the copy channel, we have no evidence of an access to the local RAM.
+- The driver changes only the upper bits of an address, [as for the copy channel](dma.md#addresses). `inferred` from `0x8807CE40` to `0x8807CF20`
+- The first and the second buffer of each pair have a distance of `0x80000`. The Media Engine gives only one address for each pair. Thus 4 and 5 are a pair, as 0 and 1 are, which agrees with the driver and not with JPCSP. `inferred` from the same run
+- The output has an address of the main CPU.
+
 #### Emulation of the color conversion
 
 The module is `crates/psp-core/src/color_conversion.rs`.
@@ -78,7 +85,8 @@ The module is `crates/psp-core/src/color_conversion.rs`.
 - A format with less than 8 bits for each color uses the upper bits. This is a `guess`. The transparency is 0. `documented` [6]
 - The registers are 0 after power-on, which is a `guess`.
 - A start is a fault for a picture in 6 buffers, a second output, the unknown bits of the mode, a size of 0, or bit 8 of the levels equal to 0.
-- No decoder writes the buffers now. Only tests with invented pictures used the conversion.
+- The buffers can be in the local RAM of the Media Engine or in the main RAM, as for channel 2. All other addresses are faults. That the main RAM is possible is a `guess`.
+- No decoder writes the buffers now. Only tests with invented pictures used the conversion. One of them had 480 x 272 pixels and the addresses of the driver.
 
 ### LCD controller
 

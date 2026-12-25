@@ -70,6 +70,15 @@ impl Bench {
         self.device.write(offset, value, &mut self.memory)
     }
 
+    /// Does the work of the machine also.
+    fn start(&mut self) {
+        self.write(CONTROL, START).unwrap();
+        let conversion = self.device.take_conversion().unwrap();
+        let lines = conversion.convert(|_| Ok(&self.memory)).unwrap();
+        conversion.write(&lines, &mut self.memory).unwrap();
+        assert!(self.device.take_conversion().is_none());
+    }
+
     fn buffer(&mut self, index: u32) -> &mut [u8] {
         let address = psp_core::address::PhysAddr(RAM + index * BUFFER_SIZE);
         self.memory
@@ -148,7 +157,7 @@ fn four_buffers_give_the_brightness() {
     for (number, (x, y, buffer)) in (1..).zip(pixels) {
         bench.buffer(buffer)[brightness_offset(x, y, 2)] = number;
     }
-    bench.write(CONTROL, START).unwrap();
+    bench.start();
     for (number, (x, y, _)) in (1..).zip(pixels) {
         assert_eq!(bench.output(x as u32, y as u32), [number, 0, 0, 0]);
     }
@@ -171,7 +180,7 @@ fn four_buffers_give_the_color() {
     for (number, (_, _, buffer, offset)) in (1..).zip(blocks) {
         bench.buffer(buffer)[offset..offset + 2].copy_from_slice(&[128 + number, 160 + number]);
     }
-    bench.write(CONTROL, START).unwrap();
+    bench.start();
     for (number, (x, y, _, _)) in (1..).zip(blocks) {
         for (right, down) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
             let pixel = bench.output(x + right, y + down);
@@ -204,7 +213,7 @@ fn the_matrix_of_the_driver_gives_the_usual_colors() {
             bench.write(offset, value).unwrap();
         }
         bench.fill(brightness, cb, cr);
-        bench.write(CONTROL, START).unwrap();
+        bench.start();
         assert_eq!(bench.output(15, 15), [red, green, blue, 0]);
     }
 }
@@ -222,7 +231,7 @@ fn the_output_has_four_formats() {
         bench.write(MATRIX + 8, 128 << 20).unwrap();
         bench.write(FORMAT, 512 << 8 | format << 1).unwrap();
         bench.fill(0xFF, 5, 0xC0);
-        bench.write(CONTROL, START).unwrap();
+        bench.start();
         let address = psp_core::address::PhysAddr(OUTPUT);
         let pixel = bench.memory.slice(address, expected.len()).unwrap();
         assert_eq!(pixel, expected, "{format}");
@@ -240,7 +249,7 @@ fn the_bytes_after_a_line_do_not_change() {
         .unwrap()
         .fill(UNTOUCHED);
     bench.fill(0, 128, 128);
-    bench.write(CONTROL, START).unwrap();
+    bench.start();
     assert_eq!(bench.output(15, 15), [0; 4]);
     assert_eq!(bench.output(16, 0), [UNTOUCHED; 4]);
     assert_eq!(bench.output(0, 16), [UNTOUCHED; 4]);
@@ -251,7 +260,7 @@ fn the_bytes_after_a_line_do_not_change() {
 fn the_end_sends_the_interrupt_of_channel_1() {
     let mut bench = Bench::new(1, 1);
     assert_eq!(bench.device.interrupts(), 0);
-    bench.write(CONTROL, START).unwrap();
+    bench.start();
     assert_eq!(bench.device.read(CONTROL), Ok(START & !1));
     assert_eq!(bench.device.interrupts(), LINE);
     assert_eq!(bench.interrupts.read(0x04), Ok(1 << 1));

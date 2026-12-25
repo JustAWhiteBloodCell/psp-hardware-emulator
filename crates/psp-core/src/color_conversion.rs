@@ -1,10 +1,13 @@
 //! The channel of `DMACplus` that changes video pictures to RGB.
 //! See docs/hardware/display.md#color-conversion.
 
+mod conversion;
 mod picture;
 
+pub use conversion::Conversion;
+
 use crate::{
-    color_conversion::picture::{Format, Matrix, Picture, Size},
+    color_conversion::picture::{Format, Matrix, Size},
     device::Device,
     dma_copy::Interrupts,
     dma_descriptor::{LINE, physical},
@@ -29,10 +32,12 @@ const CONTROL: u32 = 0x40;
 const START: u32 = 0xD;
 const ENABLE: u32 = 1;
 
+/// The registers. They cannot see the local RAM, so the machine does the conversion.
 pub struct ColorConversion {
     registers: [u32; REGISTERS],
     control: u32,
     is_complete: Rc<Cell<bool>>,
+    conversion: Option<Conversion>,
 }
 
 impl ColorConversion {
@@ -42,6 +47,7 @@ impl ColorConversion {
             registers: [0; REGISTERS],
             control: 0,
             is_complete: interrupts.connect(NUMBER, DEVICE),
+            conversion: None,
         }
     }
 
@@ -56,7 +62,12 @@ impl ColorConversion {
             })
     }
 
-    fn run(&self, memory: &mut Memory) -> Result<(), Fault> {
+    /// The conversion of the last start.
+    pub fn take_conversion(&mut self) -> Option<Conversion> {
+        self.conversion.take()
+    }
+
+    fn conversion(&self) -> Result<Conversion, Fault> {
         let size = self.parse(SIZE, "the size and the mode", Size::parse)?;
         let format = self.parse(FORMAT, "the format", Format::parse)?;
         if format.stride < size.pixels_in_line() {
@@ -64,17 +75,13 @@ impl ColorConversion {
         }
         let rows = std::array::from_fn(|row| self.registers[MATRIX + row]);
         let matrix = self.parse(LEVELS, "the levels", |levels| Matrix::parse(rows, levels))?;
-        let buffers = std::array::from_fn(|index| physical(self.registers[index]));
-        let lines = Picture::load(memory, buffers, size)?.convert(&matrix, format.pixel);
-
-        let line_size = size.pixels_in_line() * format.pixel.size();
-        let stride = (format.stride * format.pixel.size()) as u32;
-        let mut address = physical(self.registers[DESTINATION]);
-        for line in lines.chunks_exact(line_size) {
-            memory.slice_mut(address, line_size)?.copy_from_slice(line);
-            address.0 = address.0.wrapping_add(stride);
-        }
-        Ok(())
+        Ok(Conversion {
+            buffers: std::array::from_fn(|index| physical(self.registers[index])),
+            size,
+            matrix,
+            format,
+            destination: physical(self.registers[DESTINATION]),
+        })
     }
 
     fn parse<T>(
@@ -96,7 +103,7 @@ impl Device for ColorConversion {
         }
     }
 
-    fn write(&mut self, offset: u32, value: u32, memory: &mut Memory) -> Result<(), Fault> {
+    fn write(&mut self, offset: u32, value: u32, _: &mut Memory) -> Result<(), Fault> {
         if offset != CONTROL {
             let register = self.register(offset)?;
             if value & !known_bits(offset as usize / 4) != 0 {
@@ -108,7 +115,7 @@ impl Device for ColorConversion {
         match value {
             0 => self.control = 0,
             START => {
-                self.run(memory)?;
+                self.conversion = Some(self.conversion()?);
                 self.control = START & !ENABLE;
                 self.is_complete.set(true);
             }
@@ -130,6 +137,8 @@ impl Device for ColorConversion {
             registers,
             control,
             is_complete,
+            // The machine takes it in the step of the start.
+            conversion: _,
         } = self;
         file.section(id, |section| {
             section.value(registers)?;

@@ -14,6 +14,7 @@ use crate::{
     audio::{Audio, Sound},
     bus::Bus,
     buttons::{Buttons, Stick},
+    color_conversion::ColorConversion,
     cpu::{Cpu, Stop, StopCause},
     disc::Disc,
     dma_controller::DmaController,
@@ -56,6 +57,7 @@ pub struct Machine {
     i2c: Rc<RefCell<I2c>>,
     dma_controller: Rc<RefCell<DmaController>>,
     dma_to_media_engine: Rc<RefCell<dma_to_media_engine::Channel>>,
+    color_conversion: Rc<RefCell<ColorConversion>>,
     debug_uart: Rc<RefCell<Uart>>,
     /// The last step had no change, so the interrupt controller and its signal are correct.
     /// See docs/design.md#events
@@ -103,6 +105,7 @@ impl Machine {
             }
             self.move_dma_word()
                 .and_then(|()| self.send_to_media_engine())
+                .and_then(|()| self.convert_colors())
                 .map_err(|fault| self.cpu.stop(StopCause::Fault(fault)))?;
         }
         // The Media Engine can send a request with no access to the shared bus.
@@ -133,6 +136,16 @@ impl Machine {
             place.slice_mut(*at, data.len())?.copy_from_slice(data);
             Ok(())
         })
+    }
+
+    /// The picture buffers have the addresses of the Media Engine.
+    fn convert_colors(&mut self) -> Result<(), Fault> {
+        let Some(conversion) = self.color_conversion.borrow_mut().take_conversion() else {
+            return Ok(());
+        };
+        let shared = &self.bus.memory;
+        let lines = conversion.convert(|at| self.media_engine.memory_to_read(at, shared))?;
+        conversion.write(&lines, &mut self.bus.memory)
     }
 
     fn interrupt_lines(&self) -> u64 {

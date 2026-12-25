@@ -645,3 +645,45 @@ fn channel_2(to: u32) -> [(u32, u32); 5] {
         (0x1C80_0190, 0xC001),
     ]
 }
+
+/// The picture buffers have the addresses of the Media Engine. One of them is at the address of
+/// the scratchpad. See docs/hardware/display.md#picture-buffers
+#[test]
+fn the_color_conversion_reads_the_memory_of_the_media_engine() {
+    for buffers in [0x0000_F000, 0x0800_8000] {
+        let mut machine = machine(&color_conversion(buffers));
+        for index in 0..4 {
+            let mut view = machine.media_engine.view(&mut machine.bus);
+            let row = PhysAddr(buffers + index * 0x400);
+            view.write32(row, 0x0403_0201).unwrap();
+        }
+        run(&mut machine, 80);
+        let pixels = [0, 4, 8].map(|offset| machine.bus.read32(PhysAddr(0x0800_2000 + offset)));
+        assert_eq!(pixels, [Ok(1), Ok(2), Ok(3)], "{buffers:#x}");
+        assert_eq!(machine.bus.read32(PhysAddr(0x1C80_0004)), Ok(1 << 1));
+    }
+}
+
+#[test]
+fn the_color_conversion_does_not_read_a_place_without_memory() {
+    let mut machine = machine(&color_conversion(0x0020_0000));
+    let stop = (0..80).find_map(|_| machine.step().err()).unwrap();
+    let fault = Fault::Unmapped(PhysAddr(0x0020_0000));
+    assert_eq!(stop.cause, StopCause::Fault(fault));
+}
+
+/// Only red has a factor, and it shows the brightness of a picture with one macroblock.
+fn color_conversion(buffers: u32) -> Vec<(u32, u32)> {
+    const BLOCK: u32 = 0x1C80_0120;
+    const USER: u32 = 1 << 30;
+    let addresses = (0..8).map(|index| (BLOCK + index * 4, USER | (buffers + index * 0x400)));
+    let settings = [
+        (BLOCK + 0x20, 1 << 16 | 1 << 8),
+        (BLOCK + 0x24, 0x0800_2000),
+        (BLOCK + 0x2C, 16 << 8),
+        (BLOCK + 0x30, 128),
+        (BLOCK + 0x3C, 0x100),
+        (BLOCK + 0x40, 0xD),
+    ];
+    addresses.chain(settings).collect()
+}

@@ -153,10 +153,31 @@ impl MediaEngine {
         at: PhysAddr,
         shared: &'a mut Memory,
     ) -> Result<&'a mut Memory, Fault> {
-        if self.private.memory.contains(at) {
+        if self.has_local(at)? {
             Ok(&mut self.private.memory)
-        } else if MAIN_RAM.contains(&at.0) {
+        } else {
             Ok(shared)
+        }
+    }
+
+    /// The same as `memory`, but only for reads.
+    pub(crate) fn memory_to_read<'a>(
+        &'a self,
+        at: PhysAddr,
+        shared: &'a Memory,
+    ) -> Result<&'a Memory, Fault> {
+        if self.has_local(at)? {
+            Ok(&self.private.memory)
+        } else {
+            Ok(shared)
+        }
+    }
+
+    /// Tells if the address is in the local RAM, or in the main RAM.
+    fn has_local(&self, at: PhysAddr) -> Result<bool, Fault> {
+        let is_local = self.private.memory.contains(at);
+        if is_local || MAIN_RAM.contains(&at.0) {
+            Ok(is_local)
         } else {
             Err(Fault::Unmapped(at))
         }

@@ -132,7 +132,7 @@ impl Machine {
         syscon::connect(&kept.syscon, pins.clone(), &mut bus);
         kept.nand.attach_to(&mut bus);
         pins.borrow_mut().connect_umd_drive(kept.umd_drive.clone());
-        let dma_to_media_engine = attach_memory_dma(&mut bus);
+        let (dma_to_media_engine, color_conversion) = attach_memory_dma(&mut bus);
         let mut machine = Self {
             cpu: Cpu::new(Processor::Main),
             bus,
@@ -147,6 +147,7 @@ impl Machine {
             i2c: shared(I2c::new(ClockGenerator::new(CLOCK_REGISTERS))),
             dma_controller: shared(DmaController::default()),
             dma_to_media_engine,
+            color_conversion,
             debug_uart: shared(Uart::new("debug UART")),
             is_settled: false,
             power: Power::On,
@@ -235,11 +236,16 @@ impl Machine {
 }
 
 /// The three channels have the same interrupt registers.
-fn attach_memory_dma(bus: &mut Bus) -> Rc<RefCell<dma_to_media_engine::Channel>> {
+fn attach_memory_dma(
+    bus: &mut Bus,
+) -> (
+    Rc<RefCell<dma_to_media_engine::Channel>>,
+    Rc<RefCell<ColorConversion>>,
+) {
     let (copy, mut interrupts) = dma_copy::new();
     let to_media_engine = shared(dma_to_media_engine::Channel::new(&mut interrupts));
-    let conversion = Box::new(ColorConversion::new(&mut interrupts));
-    bus.attach(PhysAddr(0x1C80_0120), 0x44, conversion);
+    let conversion = shared(ColorConversion::new(&mut interrupts));
+    bus.attach(PhysAddr(0x1C80_0120), 0x44, Box::new(conversion.clone()));
     bus.attach(PhysAddr(0x1C80_0000), 0x1C, Box::new(interrupts));
     bus.attach(
         PhysAddr(0x1C80_0180),
@@ -247,7 +253,7 @@ fn attach_memory_dma(bus: &mut Bus) -> Rc<RefCell<dma_to_media_engine::Channel>>
         Box::new(to_media_engine.clone()),
     );
     bus.attach(PhysAddr(0x1C80_01C0), 0x14, Box::new(copy));
-    to_media_engine
+    (to_media_engine, conversion)
 }
 
 fn shared<T>(device: T) -> Rc<RefCell<T>> {

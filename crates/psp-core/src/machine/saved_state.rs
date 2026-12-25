@@ -73,6 +73,7 @@ impl Machine {
             i2c: _,
             dma_controller: _,
             dma_to_media_engine: _,
+            color_conversion: _,
             debug_uart: _,
             pins: _,
             kept,
