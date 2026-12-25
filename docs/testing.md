@@ -137,6 +137,14 @@ The suite does not write the file if a case is not complete. To stop the suite, 
 - **Identify files by SHA-256.** Do not trust the version in the file. Our 3.80 updater says `9.99`, and our 1.00 updater gives no version.
 - **Repeatable.** Each run uses a fixed number of steps, a fixed clock and a fixed random seed. The output gives the emulator commit and the SHA-256 of the updater. It also tells if the boot ROM is real or recreated.
 
+## Console checksums
+
+The [exact](https://github.com/hrydgard/pspautotests/tree/46f66ae/tests/gpu/exact) tests of pspautotests have 136 jobs for the graphics engine. A job is a display list with its data. For each job, the author gives the CRC-32 of the pixels or the depths that a console calculated.
+
+- One wrong bit changes the checksum, so an equal checksum is strong evidence. A different checksum does not show which pixel is wrong.
+- We run the display lists with our renderer, outside git. pspautotests has no license, so its data is not in this repository.
+- The checksums do not tell the model of the console.
+
 ## Recording of the VFPU
 
 The [VFPU recorder](../tools/vfpu_record/README.md) runs on a console and writes the results of the VFPU to a file. This command compares all of them with our CPU:

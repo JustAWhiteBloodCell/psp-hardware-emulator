@@ -64,15 +64,20 @@ ivec4 read_nearest(ivec2 position, int level) {
     return read_texel(position >> 4, level);
 }
 
+// The part of the second color is in 1/16.
+ivec4 mix_parts(ivec4 first, ivec4 second, int part) {
+    return first * (16 - part) + second * part >> 4;
+}
+
 ivec4 read_linear(ivec2 position, int level) {
     ivec2 corner = position - 8;
     ivec2 part = corner & 15;
     ivec2 texel = corner >> 4;
-    ivec4 top = read_texel(texel, level) * (16 - part.x)
-        + read_texel(texel + ivec2(1, 0), level) * part.x;
-    ivec4 bottom = read_texel(texel + ivec2(0, 1), level) * (16 - part.x)
-        + read_texel(texel + ivec2(1, 1), level) * part.x;
-    return top * (16 - part.y) + bottom * part.y >> 8;
+    ivec4 top = mix_parts(read_texel(texel, level), read_texel(texel + ivec2(1, 0), level), part.x);
+    ivec4 bottom = mix_parts(
+        read_texel(texel + ivec2(0, 1), level), read_texel(texel + ivec2(1, 1), level), part.x
+    );
+    return mix_parts(top, bottom, part.y);
 }
 
 ivec4 read_level(vec3 coordinates, int level, bool linear) {
@@ -120,7 +125,7 @@ ivec4 read_texture(vec3 coordinates) {
         return color;
     }
     ivec4 next = read_level(coordinates, (level >> 4) + 1, linear);
-    return color * (16 - part) + next * part >> 4;
+    return mix_parts(color, next, part);
 }
 
 ivec3 mix_colors(ivec3 color, ivec4 texel) {

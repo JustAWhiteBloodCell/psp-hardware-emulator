@@ -215,6 +215,25 @@ fn a_linear_filter_mixes_the_adjacent_texels() {
     );
 }
 
+/// The upper two texels give 0.5, and the lower two give 1.5. The GE drops these fractions before it
+/// mixes the lines. One step for all four texels gives 1.
+#[test]
+fn the_linear_filter_drops_the_fraction_of_each_step() {
+    software_gpu::run(
+        "textured_shapes::the_linear_filter_drops_the_fraction_of_each_step",
+        |device| {
+            let mut bench = Bench::new(device);
+            bench.store(TEXTURE, &[1, 0, 0, 0, 1, 2]);
+            let commands = [&texture(3, 4, 2, 2)[..], &[REPLACE, FILTER | 0x101]].concat();
+            let corners = [corner(0, 0, 0, 0), corner(2, 2, 1, 1)];
+            bench
+                .draw_textured(&commands, RECTANGLES, &corners)
+                .unwrap();
+            assert_eq!(bench.pixel(0, 0), drawn(0));
+        },
+    );
+}
+
 #[test]
 fn the_size_on_the_screen_selects_the_filter() {
     software_gpu::run(

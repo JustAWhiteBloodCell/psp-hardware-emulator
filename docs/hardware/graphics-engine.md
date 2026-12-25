@@ -629,7 +629,7 @@ These two draws also use the same address for the color and the depth. The rende
 `documented` [5]. These facts are for through mode, where the coordinates are in texels.
 
 - The GE uses 4 bits after the point of a coordinate, and it drops the other bits toward 0. Thus -0.9 / 16 is 0. The nearest filter then ignores the 4 bits. `documented` [32]
-- The linear filter mixes the four texels with the nearest centers. It uses the 4 bits for the location between them, and it ignores the fraction of the result.
+- The linear filter mixes the four texels with the nearest centers. It uses the 4 bits for the location between them. It mixes the two texels of each line first, and then the two results. It drops the fraction after each of these steps. `documented` [52]
 - If the [level](#texture-levels) is more than 0, the GE uses the filter for a smaller picture. Bit 0 of command `0xC6` selects the linear filter for it.
 - With the clamp, a coordinate outside the texture becomes the first or the last texel. Without it, the texture repeats.
 - A line from the first to the second corner of a rectangle can go up on the screen. Then the texture is turned: U changes with Y, and V changes with X.
@@ -957,3 +957,4 @@ That programs do not do this is a `guess`. Firmware 1.50 gives the same pictures
 49. pspautotests, the program and the picture [`indices`](https://github.com/hrydgard/pspautotests/blob/master/tests/gpu/primitives/indices.cpp)
 50. PPSSPP, the change for the [size of an index](https://github.com/hrydgard/ppsspp/commit/16ea2cbf88e48646c66a0621aa8cc0e89c6c2322) of 2026-09-28
 51. pspautotests, the program and the picture [`triangle`](https://github.com/hrydgard/pspautotests/blob/master/tests/gpu/triangle/triangle.c)
+52. pspautotests, the [exact](https://github.com/hrydgard/pspautotests/tree/46f66ae/tests/gpu/exact) tests of 2026. See [Console checksums](../testing.md#console-checksums)
