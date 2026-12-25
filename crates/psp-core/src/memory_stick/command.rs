@@ -36,7 +36,7 @@ enum Area {
 struct Rest {
     area: Area,
     first: u32,
-    count: u16,
+    count: u32,
 }
 
 enum Phase {
@@ -95,9 +95,11 @@ impl Commands {
             READ_ATTRIBUTES => Area::Attributes,
             _ => return Err(unsupported("the command of the stick", command.into())),
         };
-        if count == 0 {
-            return Err(unsupported("a command with the data count", 0));
-        }
+        let count = match (count, command) {
+            (0, WRITE_DATA) => self.count_to_end(first),
+            (0, _) => return Err(unsupported("a command with the data count", 0)),
+            _ => count.into(),
+        };
         let rest = Rest { area, first, count };
         if !self.has(rest) {
             Ok(COMPLETE | REFUSED)
@@ -109,6 +111,12 @@ impl Commands {
             self.phase = Phase::Write(rest);
             Ok(NEEDS_PACKET)
         }
+    }
+
+    /// A write with the count 0 continues until STOP. The driver of 2.50 uses it. If the first
+    /// sector is after the end, the count is 1, so that the stick refuses it.
+    fn count_to_end(&self, first: u32) -> u32 {
+        self.storage.sector_count().saturating_sub(first).max(1)
     }
 
     /// The driver of 1.50 always gives 0 as the count.
@@ -130,7 +138,7 @@ impl Commands {
     }
 
     fn has(&self, rest: Rest) -> bool {
-        let end = rest.first.checked_add(rest.count.into());
+        let end = rest.first.checked_add(rest.count);
         let limit = match rest.area {
             Area::User => self.storage.sector_count(),
             Area::Attributes => attributes::SECTORS,

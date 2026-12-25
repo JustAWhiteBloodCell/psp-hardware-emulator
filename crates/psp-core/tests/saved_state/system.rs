@@ -212,6 +212,20 @@ fn a_read_of_sectors_continues_after_a_load() {
 }
 
 #[test]
+fn a_write_without_a_count_continues_after_a_load() {
+    let new = || with_sectors(0x1_0001, 1);
+    let mut controller = new();
+    send_packets(&mut controller, &[(0x9007, 0x21)]);
+    let mut loaded = load(new(), &save(&mut controller)).unwrap();
+    let memory = &mut Memory::local_ram();
+    let packet = loaded.write_narrow(0x30, Narrow::Bits16, 0xD200, memory);
+    assert_eq!(packet, Some(Ok(())));
+    (0..128).for_each(|_| loaded.write(0x34, 0, memory).unwrap());
+    assert_eq!(read_words(&mut loaded, 0x7001)[0], 0x20);
+    check(0x44, new, controller);
+}
+
+#[test]
 fn a_stick_sleeps_after_a_load() {
     let mut controller = with_stick();
     // Sleep, and then select status 0.

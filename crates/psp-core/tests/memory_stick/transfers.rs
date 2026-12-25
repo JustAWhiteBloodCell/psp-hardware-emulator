@@ -66,6 +66,44 @@ fn a_write_takes_each_sector_after_its_int() {
     assert_eq!(sectors.sector(7), [0x22; 512]);
 }
 
+/// The driver of 2.50 sends the sectors later, with no new command. Then it sends STOP.
+#[test]
+fn a_write_without_a_count_continues_until_stop() {
+    let sectors = Sectors::new(8);
+    let mut controller = with_storage(sectors.clone());
+    assert_eq!(command(&mut controller, WRITE_DATA, 0, 3), NEEDS_DATA);
+    for value in [0x11, 0x22] {
+        send(&mut controller, WRITE_LONG, &[value; 512]).unwrap();
+        assert_eq!(interrupt(&mut controller), NEEDS_DATA);
+    }
+    assert_eq!(command(&mut controller, STOP, 0, 0), COMPLETE);
+    assert_eq!(sectors.sector(3), [0x11; 512]);
+    assert_eq!(sectors.sector(4), [0x22; 512]);
+    assert_eq!(sectors.sector(5), Sectors::new(8).sector(5));
+    assert_eq!(command(&mut controller, READ_DATA, 1, 3), NEEDS_DATA);
+}
+
+#[test]
+fn a_write_without_a_count_ends_at_the_end_of_the_stick() {
+    let mut controller = with_storage(Sectors::new(8));
+    assert_eq!(command(&mut controller, WRITE_DATA, 0, 7), NEEDS_DATA);
+    send(&mut controller, WRITE_LONG, &[0; 512]).unwrap();
+    assert_eq!(interrupt(&mut controller), COMPLETE);
+    for first in [8, u32::MAX] {
+        let refused = command(&mut controller, WRITE_DATA, 0, first);
+        assert_eq!(refused, COMPLETE | REFUSED, "{first}");
+    }
+}
+
+/// The count of the sectors up to the end does not have only 16 bits.
+#[test]
+fn a_write_without_a_count_can_be_long() {
+    let mut controller = with_storage(Sectors::filled(0x1_0001, 0));
+    assert_eq!(command(&mut controller, WRITE_DATA, 0, 0), NEEDS_DATA);
+    send(&mut controller, WRITE_LONG, &[0; 512]).unwrap();
+    assert_eq!(interrupt(&mut controller), NEEDS_DATA);
+}
+
 #[test]
 fn a_short_command_uses_the_registers() {
     let mut controller = with_storage(Sectors::new(8));

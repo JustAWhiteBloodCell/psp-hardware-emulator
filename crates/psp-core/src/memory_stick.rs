@@ -295,7 +295,7 @@ impl Device for MemoryStick {
     fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
         let id = SectionId {
             name: DEVICE,
-            version: 8,
+            version: 9,
         };
         let Self {
             setup,

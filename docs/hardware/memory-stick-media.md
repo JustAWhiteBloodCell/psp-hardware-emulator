@@ -2,9 +2,9 @@
 
 ## Summary
 
-The PSP uses the Memory Stick PRO, which has its own controller. This page tells which packets and commands a stick knows. It also tells what firmware 1.50 needs before it accepts a stick. For the controller of the PSP, see [memory-stick.md](memory-stick.md).
+The PSP uses the Memory Stick PRO, which has its own controller. This page tells which packets and commands a stick knows. It also tells what firmware 1.50 needs before it accepts a stick, and which command 2.50 adds. For the controller of the PSP, see [memory-stick.md](memory-stick.md).
 
-Facts about the protocol are `documented` in the Linux drivers [1] [2]. Facts about the firmware are `inferred` from `mscm.prx`, `msstor.prx` and `fatmsmod.prx` of 1.50.
+Facts about the protocol are `documented` in the Linux drivers [1] [2]. Facts about the firmware are `inferred` from `mscm.prx`, `msstor.prx` and `fatmsmod.prx` of 1.50, if they do not tell a different version.
 
 ## Registers
 
@@ -67,6 +67,17 @@ In parallel mode, the stick shows these four bits on its data lines. Thus the dr
 | `0x26` | ERASE | Erase sectors |
 
 For a read, the stick gives an INT with BREQ before each sector. After the last sector, it gives an INT with CED. A write operates in the same way, but the host sends the sectors.
+
+### Write without a count
+
+A WRITE_DATA with the data count 0 has no end. The host sends sectors until STOP. `inferred` from `msstor` of 2.50 at `0x304C`, `0x4470` and `0x80B8`
+
+1. The driver sends WRITE_DATA with the first sector and the data count 0. It accepts an INT with BREQ or CED and no error.
+2. A program of the [program unit](memory-stick.md#program-unit) sends some sectors, with no new command. The driver keeps the number of the next sector.
+3. If the next write continues at this sector, the driver only starts the program again.
+4. The driver sends STOP before a read, before a write to a different sector, and when a timer of 30 ms ends.
+
+The driver of 1.50 has no such command. The driver of 2.50 also has the write with a count, and it uses it if the number of the sector after the last one is a multiple of `0xF500`. We do not know the reason.
 
 ### Format
 
@@ -169,7 +180,8 @@ The module is `crates/psp-core/src/memory_stick/stick.rs`.
 - Each command and each sector is complete immediately. After READ_LONG_DATA, the INT register has the value for the next sector before the CPU reads the data. This is a `guess`.
 - EX_SET_CMD writes its count and address to the registers `0x11` to `0x16`. SET_CMD uses the values that are there. This is a `guess`.
 - STOP ends a read or a write, and gives CED. Without a transfer, it does the same. This is a `guess`.
-- A data count of 0, and a different command during a read or a write, are faults.
+- A WRITE_DATA with a data count of 0 gives an INT with BREQ before each sector, until STOP. After the last sector of the user area, it gives CED. If its first sector is after the end, the stick refuses it. These two facts are a `guess`.
+- A data count of 0 for a read, and a different command during a read or a write, are faults.
 
 Each of these INT values is a `guess`, but the programs of the 1.50 driver give the correct results with them:
 
@@ -213,6 +225,10 @@ We started 1.50 with two [images](../formats/stick-image.md) that have only inve
 
 We do not know if one of these removals came during a transfer, because a transfer needs almost no time in the emulator. For the start of a program, see [our own programs](../guest-programs.md).
 
+### Trial with firmware 2.50
+
+We used the same type of image, with FAT16 and 128 MB. The Game menu showed the free space and the invented titles. "Format Memory Stick" gave "Format completed." The next run showed 126 MB of free space and no games. We did not try FAT32 or "Delete".
+
 ## Open questions
 
 - **What is the interface mode of a real stick?** Read register `0x05` on a console, with some sticks.
@@ -220,6 +236,7 @@ We do not know if one of these removals came during a transfer, because a transf
 - **Which volume does a stick make for FORMAT?** Change the partition of a stick on a computer, format it on a console, and compare the sectors.
 - **Does a stick erase the data for FORMAT?** Read an old data cluster after a format.
 - **Which programs read the serial number?** Give the emulator a stick with 0 in these bytes, and look for a read of the attributes by a different program.
+- **What does a stick do at its end, in a write without a count?** Send WRITE_DATA with the count 0 for the last sector on a console, and read the INT after this sector.
 - **How long is each operation?** Measure the time from the command to the INT on a console, for a read and a write.
 - **What does the console do if an attribute is different from the MBR?** Change the partition of a stick on a computer, and put it in a console.
 
