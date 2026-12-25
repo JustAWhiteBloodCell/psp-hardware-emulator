@@ -93,7 +93,21 @@ The lists `kd/pspbtcnf*.txt` show which files have the layer. `inferred` from th
 - A `$` before the path of a module means that it has the layer. The kernel removes the layer only from these modules. Each other module with the layer gives the error `0x80020148`.
 - The lists themselves and `kd/pspcnf_tbl.txt` always have it.
 - 2.50 has the layer on 65 of its modules in the list for the menu. For example, `chkreg.prx` and the user modules have no `$`.
+- In 6.61, the only list for the PSP-1000 is `kd/pspbtcnf.bin`. It is [binary](#binary-list), and it also has the layer. `inferred` from `boot2` of 6.61, which starts KIRK command 8 for it and refuses it without the layer
 - **Modules that no list names.** The kernel loads these later. We put no layer on them. This is a `guess`.
+
+#### Binary list
+
+All values have 32 bits and are little-endian. `documented` in the tool [btcnf.py](https://github.com/PSP-Archive/ARK-4/blob/main/contrib/PC/btcnf/btcnf.py) of ARK-4, and the list of 6.61 agrees.
+
+| Offset | Contents |
+|---|---|
+| `0x00` | `0x0F803001` |
+| `0x20` | Offset of the module entries |
+| `0x24` | Number of the module entries |
+| `0x30` | Offset of the names |
+
+Each entry has 32 bytes. The first word is the offset of the path from the start of the names. The path stops with a byte 0. Bit 31 of the third word is the `$` mark. The list of 6.61 has 76 entries. Only the two entries for a file `dummy_anchor` have no mark, and the archive does not contain this file.
 
 The updater writes the modules, so it must also put the layer on them. We did not examine this. If the firmware later writes modules with KIRK command 5, it uses the same key.
 

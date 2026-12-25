@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Tests for console_layer.py. The keys and all files are invented."""
 import gzip
+import struct
 import sys
 import unittest
 from pathlib import Path
@@ -15,6 +16,19 @@ KEYS = {"module-console-1": bytes(range(16)), "module-console-2": bytes(range(16
 MODULE = b"~PSP" + bytes(index * 7 & 0xFF for index in range(0x200))
 VERSION = "vsh/etc/version.txt"
 LIST = b"#comment $/kd/none.prx\n$/kd/a.prx\n@$%/kd/b.prx 1\n%/kd/plain.prx\n/kd/other.prx\n"
+
+
+def binary_list(entries, magic=0x0F803001):
+    """See docs/formats/psp-module.md#binary-list."""
+    names, table = b"", b""
+    for path, flags in entries:
+        table += struct.pack("<4I16x", len(names), 0, flags, 0)
+        names += path + b"\0"
+    header = bytearray(0x40)
+    struct.pack_into("<I", header, 0, magic)
+    struct.pack_into("<2I", header, 0x20, 0x50, len(entries))
+    struct.pack_into("<I", header, 0x30, 0x50 + len(table))
+    return bytes(header) + bytes(0x10) + table + names
 
 
 def repeat_xor(data, constant):
@@ -60,6 +74,25 @@ class LayerTest(unittest.TestCase):
         changed = tool.add_to_files(files, lambda: KEYS)
         for name in names:
             self.assertEqual(remove_layer(changed[name]), MODULE)
+
+    def test_reads_a_binary_list(self):
+        files = self.files("6.61")
+        files["kd/pspbtcnf.bin"] = files.pop("kd/pspbtcnf.txt")
+        entries = [(b"/kd/a.prx", 0x800100EF), (b"/kd/plain.prx", 0x00020001),
+                   (b"/kd/b.prx", 0x80020001), (b"/kd/none.prx", 0x80010001)]
+        self.decrypt.return_value = binary_list(entries)
+        changed = tool.add_to_files(files, lambda: KEYS)
+        different = {name for name in files if changed[name] != files[name]}
+        self.assertEqual(different, {"kd/pspbtcnf.bin", "kd/a.prx", "kd/b.prx"})
+
+    def test_refuses_an_incorrect_binary_list(self):
+        files = self.files("6.61")
+        files["kd/pspbtcnf.bin"] = files.pop("kd/pspbtcnf.txt")
+        good = binary_list([(b"/kd/a.prx", 0x80010001)])
+        for content in (binary_list([], magic=1), good[:0x20], good[:0x60], good[:-1]):
+            self.decrypt.return_value = content
+            with self.assertRaisesRegex(ModuleError, "binary list"):
+                tool.add_to_files(files, lambda: KEYS)
 
     def test_refuses_files_without_a_list(self):
         files = self.files("6.61")
