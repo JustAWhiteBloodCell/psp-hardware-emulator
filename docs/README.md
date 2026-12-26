@@ -6,20 +6,21 @@ This page lists all pages of the project. They describe the hardware of the Sony
 
 | You want to | Read |
 |---|---|
+| Start a firmware for the first time | [From an empty clone to the menu](setup.md) |
 | Play a game | [How to play](playing.md) |
 | Know what operates in each firmware | [Firmware targets](targets.md) |
-| Prepare the keys and the firmware files | [Your firmware files](../firmware/README.md) |
+| Know which keys and firmware files you need | [Your firmware files](../firmware/README.md) |
 | Know how a PSP starts | [Boot sequence](hardware/boot.md) |
 | Examine if a firmware can run games | [Feature suite](feature-suite.md) |
 | Change the emulator | [AGENTS.md](../AGENTS.md), and then [Design](design.md) |
 
 ## Guides
 
+- [From an empty clone to the menu](setup.md): all steps for a new person, with the keys
 - [How to play](playing.md): from your files to a game
 - [Menu bar](menu-bar.md): the menus of the window
 - [Our own programs for the PSP](guest-programs.md): how to build and start them
 - [Feature suite](feature-suite.md): programs that examine each feature of a firmware
-- [Our own IPL](own-ipl.md): how it operates, and how to build it
 - [Tests](testing.md): test-driven development and the firmware suite
 - [VFPU recorder](../tools/vfpu_record/README.md): how to record the results of a real console
 
@@ -48,6 +49,7 @@ This page lists all pages of the project. They describe the hardware of the Sony
 
 ## The emulator
 
+- [Our own IPL](own-ipl.md): how it operates, and what it does not do
 - [Design](design.md): the parts of the emulator and their interfaces
 - [Speed](speed.md): where the time goes, and the ways to make the CPU faster
 

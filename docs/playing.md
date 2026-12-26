@@ -1,6 +1,6 @@
 # How to play
 
-This page tells how to start a game with firmware 2.50. We tried each command of this page. See [the tests](#tests).
+This page tells how to start a game with firmware 2.50. If you have no console yet, first follow [From an empty clone to the menu](setup.md). It starts 1.50, and it explains each step. We tried each command of this page. See [the tests](#tests).
 
 Do all steps in the folder of this repo. Do the steps of [Preparation](#preparation) one time.
 
@@ -8,7 +8,7 @@ Do all steps in the folder of this repo. Do the steps of [Preparation](#preparat
 
 ### 1. Install the tools
 
-Install Rust, SDL 3.2.0 or newer, and the PSP compiler of pspdev. See [Build](../README.md#build).
+Do the steps [1](setup.md#1-install-the-packages-rust-and-the-psp-compiler) and [2](setup.md#2-get-the-source) of the setup.
 
 ### 2. Copy your files
 
@@ -21,20 +21,14 @@ mkdir -p firmware/updaters firmware/unpacked firmware/consoles/my-psp firmware/s
 | Your file | Put it here |
 |---|---|
 | The updater of firmware 2.50, with the name `EBOOT.PBP` | `firmware/updaters/250.PBP` |
-| The keys. See [Keys](../firmware/README.md#keys) | `firmware/keys.txt` |
+| The keys. 2.50 needs more keys than 1.50. See [Keys](../firmware/README.md#keys) | `firmware/keys.txt` |
 | The image of your UMD, as an ISO file | `firmware/games/my-game.iso` |
 
 Git ignores all these files. Do not share them.
 
 ### 3. Build the emulator
 
-```bash
-cargo build --profile fast --locked -p psp
-```
-
-```bash
-make -C bootrom build/bootrom.bin
-```
+Do [step 5](setup.md#5-build-the-boot-rom-and-the-emulator) of the setup.
 
 ### 4. Make the image of the firmware
 
@@ -86,7 +80,7 @@ The game starts without a button. The window has sound. Click `End` when you wan
 
 ### Files of a console
 
-The folder of a console has these files. Copy the complete folder to make a backup.
+The folder of a console has these files. Git does not copy it, so a new computer needs a private copy, or the steps of [the setup](setup.md). Copy the complete folder to make a backup.
 
 | File | Contents | Who makes it |
 |---|---|---|

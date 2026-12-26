@@ -39,7 +39,7 @@ Keep regression tests permanently. If new evidence shows that a test is wrong, c
 | 3 Firmware | Real firmware gets to known milestones | Your files in `firmware/` | Only when a person starts it |
 | 4 Console | The same guest programs on a real PSP | A PSP-1001 | Manually, to answer a hardware question |
 
-Tiers 0, 1 and 2 must pass on a new clone. The computer must have Rust, the SDL3 development files and the software Vulkan driver of Mesa. The tests of `crates/gpu` and of the renderer use this driver without a display, so each computer uses the same type of GPU. See [README.md](../README.md#build). Tier 2 and tier 4 are only a design now.
+Tiers 0, 1 and 2 must pass on a new clone. The computer must have Rust, the SDL3 development files and the software Vulkan driver of Mesa. The tests of `crates/gpu` and of the renderer use this driver without a display, so each computer uses the same type of GPU. See [Setup](setup.md#1-install-the-packages-rust-and-the-psp-compiler). Tier 2 and tier 4 are only a design now.
 
 ## Complete features
 
@@ -80,7 +80,7 @@ The suite operates with 1.50 only. [targets.md](targets.md) lists the other vers
 | The updater of 1.50, in `firmware/updaters/` | The owner supplies it. The suite finds it by its SHA-256 |
 | `firmware/keys.txt` | See [firmware/README.md](../firmware/README.md#keys) |
 | `bootrom/build/bootrom.bin` | `make -C bootrom build/bootrom.bin` |
-| The software Vulkan driver of Mesa | See [README.md](../README.md#build) |
+| The software Vulkan driver of Mesa | See [Setup](setup.md#1-install-the-packages-rust-and-the-psp-compiler) |
 
 The suite makes the NAND image from the updater each time, so it also tests our tools. It uses no data of a console and no game. It writes only into `firmware/suite/`, which Git ignores.
 

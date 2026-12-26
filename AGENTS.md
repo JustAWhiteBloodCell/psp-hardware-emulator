@@ -70,6 +70,7 @@ Give each register, timing or unusual behavior one of these labels. Put the fact
 | Path | Contents |
 |---|---|
 | `docs/README.md` | The index of all pages |
+| `docs/setup.md` | All steps from an empty clone to the menu |
 | `docs/worktrees.md` | How we divide and merge work |
 | `docs/testing.md` | Test-driven development, test tiers and the firmware suite |
 | `docs/language.md` | The rules for ASD-STE100 |

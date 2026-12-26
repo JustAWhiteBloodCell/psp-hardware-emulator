@@ -102,9 +102,9 @@ A person who changes a shader also needs the package `glslc`.
 
 To play a game, follow the steps of [How to play](docs/playing.md).
 
-The option `--console FOLDER` of that page finds all files of one console in its folder. The commands below give each file separately, for example for a test.
+The option `--console FOLDER` finds all files of one console in its folder. A new clone has no such folder. [From an empty clone to the menu](docs/setup.md) makes it. The commands below give each file separately, for example for a test.
 
-Make these files first:
+You need these files:
 
 1. `firmware/keys.txt`, with your [keys](firmware/README.md#keys)
 2. A [NAND image](docs/formats/nand-image.md#full-image) from your updater, or a dump of your console
@@ -191,6 +191,7 @@ A letter is a position on a US keyboard. The keyboard has no keys for the analog
 
 The [index of the documents](docs/README.md) lists all pages. Good first pages:
 
+- [From an empty clone to the menu](docs/setup.md): all steps for a new person
 - [How to play](docs/playing.md): from your files to a game
 - [Firmware targets](docs/targets.md): what operates in each version
 - [Design](docs/design.md): the parts of the emulator
