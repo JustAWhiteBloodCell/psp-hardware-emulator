@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The quickstart of docs/setup.md must have the same commands as the steps that explain them."""
+"""The blocks to paste must have the same commands as the steps that explain them."""
 import re
 import unittest
 from pathlib import Path
@@ -40,6 +40,22 @@ class SetupPageTest(unittest.TestCase):
         for page, block in (("README.md", self.blocks[0]), ("docs/playing.md", START_GAME)):
             self.assertIn(block, BLOCK.findall((TOP / page).read_text()))
         self.assertEqual(self.blocks[1:], [START_GAME])
+
+    def test_the_quick_way_of_the_ipl_has_the_commands_of_the_steps(self):
+        page = (TOP / "docs/build-ipl.md").read_text()
+        quick = BLOCK.findall(part(page, "## Quick way", "## Select a key"))
+        steps = commands(part(page, "## The steps", "### 4. Examine the start"))
+        self.assertEqual(commands(part(page, "## Quick way", "## Select a key")),
+                         [line for line in steps if not line.startswith("ls ")])
+        for line in quick[0].splitlines()[:-1]:
+            self.assertTrue(line.endswith(" &&"), line)
+
+    def test_the_files_after_a_quickstart_come_from_the_commands_of_the_lesson(self):
+        page = (TOP / "docs/build-ipl.md").read_text()
+        unpack = commands(part(page, "### After the quickstart", "## Quick way"))
+        lesson = commands(part(self.page, "### 6. Get the files from the updater", "### 7. Make the NAND image"))
+        updater = "firmware/updaters/150.PBP"
+        self.assertEqual([line.replace("/path/to/EBOOT.PBP", updater) for line in unpack], lesson[:2])
 
 
 if __name__ == "__main__":

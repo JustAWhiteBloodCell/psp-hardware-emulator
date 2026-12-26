@@ -22,7 +22,14 @@ flowchart LR
 
 ## Before you start
 
-Do the steps 1 to 6 of [From an empty clone to the menu](setup.md). You then have these files:
+You need the updater of firmware 1.50 and one of these two starts:
+
+| Your start | What you do now |
+|---|---|
+| The [quickstart](setup.md#quickstart) with the updater of 1.50 | [Unpack the updater](#after-the-quickstart) again, because the command deletes its unpacked files |
+| The steps 1 to 6 of [From an empty clone to the menu](setup.md#the-steps) | Continue with the [quick way](#quick-way) |
+
+Start all commands in the folder `psp-hardware-emulator`. You do not need the IPL of Sony. You then have these files:
 
 | File | Contents |
 |---|---|
@@ -31,7 +38,29 @@ Do the steps 1 to 6 of [From an empty clone to the menu](setup.md). You then hav
 | `bootrom/build/bootrom.bin` | Our boot ROM |
 | `target/fast/psp` | The emulator |
 
-You do not need the IPL of Sony.
+### After the quickstart
+
+Replace the path with the one of your updater:
+
+```bash
+python3 -I tools/pbp.py extract /path/to/EBOOT.PBP firmware/unpacked/my-updater &&
+python3 -I tools/psar.py extract firmware/unpacked/my-updater/DATA.PSAR firmware/unpacked/my-firmware
+```
+
+## Quick way
+
+> **Warning: only for the emulator.** Do not write the two new files `own-ipl.bin` and `nand.bin` to a real console, and do not share them. [Step 2](#2-encrypt-the-program) tells why.
+
+This block does the steps 1 to 3:
+
+```bash
+make -C guest/ipl &&
+python3 -I tools/ipl_blocks.py guest/ipl/build/ipl.bin 0x84000000 firmware/unpacked/own-ipl.bin --user-key --tables 00000000 &&
+mkdir -p firmware/consoles/psp-150-own-ipl &&
+python3 -I tools/nand_image.py firmware/unpacked/own-ipl.bin firmware/unpacked/my-firmware/flash0 firmware/consoles/psp-150-own-ipl/nand.bin
+```
+
+You see `compared 211 files`. Continue with [step 4](#4-examine-the-start). The next parts explain each command.
 
 ## Select a key
 
@@ -162,6 +191,7 @@ These texts come from the tools:
 | `ipl_blocks: give the file for the invented key, or --user-key` | Select one of the [two keys](#select-a-key) |
 | `ipl_blocks: keys.txt does not contain kirk1` | The key file is not complete. See [Keys](../firmware/README.md#keys) |
 | `ipl_blocks: keys.txt has no table for tag 0x00000000` | The same |
+| `nand_image: ... File exists: ...nand.bin` | The tool does not write over an image. For a new image, delete `nand.bin`, `nand.changes` and `syscon` in `firmware/consoles/psp-150-own-ipl`. The settings of this console are then lost |
 
 ## What we tried
 
@@ -172,6 +202,7 @@ On 2026-12-26, we did this on Debian 13:
 | Part | Result |
 |---|---|
 | Steps 1 to 3 in a new clone, with these commands | Correct. The sizes and the number of files are those of this page |
+| The two blocks for a person who used the quickstart, in a clone with only the files of `tools/start.py` | Correct. The image compared 211 files |
 | A start from power-on to the menu, with an image that we made earlier in the same way | Correct. The picture of this page comes from this run |
 | A first start with an empty `flash1`, with the earlier image | The menu came at frame 1740, after the questions |
 | Blocks without a table, and blocks with a different key | The texts of [If it fails](#if-it-fails) |
