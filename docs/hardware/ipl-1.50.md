@@ -2,7 +2,7 @@
 
 ## Summary
 
-This page lists each hardware access of the 1.50 IPL, in the sequence of use. It is for part 1 after the boot ROM, all of part 2, and the start of part 3. [boot.md](boot.md) shows the position of the IPL in the boot sequence.
+This page lists each hardware access of the 1.50 IPL, in the sequence of use. It is for part 1 after the boot ROM, all of part 2, and the start of part 3. [boot.md](boot.md) shows the position of the IPL in the boot sequence. [ipl-handover.md](ipl-handover.md) tells what the IPL leaves for the kernel.
 
 All facts about the accesses are `inferred` from the 1.50 IPL. We ran the IPL in a small test interpreter that records each access. The interpreter is not in this repo.
 
