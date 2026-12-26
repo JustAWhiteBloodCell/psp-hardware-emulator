@@ -207,6 +207,7 @@ It needs Rust, the SDL3 development files and a Vulkan driver, but no file of th
 | `tools/shaders.sh build` | Compiles the shaders with `glslc`. Run it after you change a shader or a `.glsl` part, and commit the results |
 | `tools/shaders.sh check` | Finds a compiled shader that does not agree with its source. It does not need `glslc` |
 | `guest/test.sh` | Builds [our own programs for the PSP](guest-programs.md) and examines their form |
+| `guest/ipl/test.sh target/debug/psp` | Starts [our own IPL](own-ipl.md) in the emulator, with an invented key |
 | `python3 -I tools/firmware_suite.py` | Runs the [firmware suite](#tier-3-firmware-suite) |
 | `python3 -I tools/feature_suite.py --console FOLDER` | Runs the [feature suite](feature-suite.md) with the firmware of a console folder. `--results FOLDER` shows the results from a Memory Stick, and `--stick IMAGE CHANGES` reads them from an image |
 | `python3 -I tools/fw_inventory.py` | Lists the files that the suite can use |

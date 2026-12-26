@@ -1,0 +1,12 @@
+#!/bin/sh
+# Tests our own IPL. The first argument is the emulator. See docs/own-ipl.md#tests
+set -eu
+program=$(readlink -f "$1")
+cd "$(dirname "$0")"
+export PSP_PREFIX="${PSP_PREFIX:-$HOME/pspdev/bin/psp-}"
+if command -v "${PSP_PREFIX}gcc" >/dev/null; then
+    make -s
+    python3 -I tests/run.py "$program"
+else
+    echo "own IPL: SKIPPED, ${PSP_PREFIX}gcc is absent"
+fi

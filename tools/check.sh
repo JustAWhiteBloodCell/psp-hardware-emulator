@@ -15,6 +15,7 @@ if git ls-files --error-unmatch Cargo.toml >/dev/null 2>&1; then
     cargo clippy --locked --workspace --all-targets -- -D warnings
     RUSTDOCFLAGS="-D warnings" cargo doc --locked --workspace --no-deps --document-private-items --quiet
     cargo test --locked --workspace
+    guest/ipl/test.sh target/debug/psp
 else
     echo "rust: skipped, no committed workspace yet"
 fi
@@ -22,6 +23,7 @@ python3 tools/test_decrypt_psp.py
 python3 tools/test_ppsspp_keys.py
 python3 tools/test_psar.py
 python3 tools/test_ipl_image.py
+python3 tools/test_ipl_blocks.py
 python3 tools/test_updater_ipl.py
 python3 tools/test_firmware_suite.py
 python3 tools/test_feature_runs.py

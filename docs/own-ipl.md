@@ -1,0 +1,42 @@
+# Our own IPL
+
+The folder `guest/ipl/` has an IPL that we write ourselves. Our [boot ROM](hardware/boot-rom.md) starts it from the NAND, in the same way as the IPL of Sony. The goal is that it starts the unchanged kernel of 1.50.
+
+The usual way of the emulator is still the official IPL. The emulator has no code for our IPL.
+
+**For the author of the code:** use only the pages in this repo. Do not read the code of the official IPL, of uOFW or of a custom firmware.
+
+## State
+
+| Step | Work | State |
+|---|---|---|
+| 1 | The boot ROM starts the IPL, and the IPL writes text to the [debug port](hardware/uart.md) | Complete |
+
+## Memory
+
+| Address | Contents |
+|---|---|
+| `0x84000000` | The IPL, in the graphics memory. The boot ROM copies it to this address and jumps to it. The main memory does not operate at that time |
+| `0x80013F00` | The start of the stack, which grows down. This is in the scratchpad |
+
+The program first clears its variables, because the boot ROM copies only the data of the blocks.
+
+## Blocks
+
+`tools/ipl_blocks.py` divides the program into the [blocks](hardware/boot-rom.md#6-ipl-blocks) that the boot ROM reads. Each block is an input of [KIRK command 1](hardware/kirk.md#data-layout-of-command-1) with CMAC.
+
+**The tool has only an invented key, and no option for a different one.** Thus the blocks do not start on a console. The tool also writes a key file with this key for the emulator.
+
+## Tests
+
+```bash
+guest/ipl/test.sh target/debug/psp
+```
+
+The script builds the IPL and starts it in the emulator, with our boot ROM and the invented key. The IPL writes its results to the debug port, and the emulator shows this text at the end. The tests compare the lines.
+
+`tools/check.sh` runs the script after the Rust tests, because they build the emulator. The script tells "SKIPPED" if the PSP toolchain is absent.
+
+## Open questions
+
+- **Does the IPL operate on a console?** We did not try it, and the invented key prevents it.

@@ -82,5 +82,6 @@ Give each register, timing or unusual behavior one of these labels. Put the fact
 | `docs/menu-bar.md` | The menu bar in the window |
 | `crates/` | The emulator |
 | `guest/` | Our own programs for the PSP. See `docs/guest-programs.md` |
+| `docs/own-ipl.md` | The IPL that we write ourselves, in `guest/ipl/` |
 | `firmware/` | Your firmware files. Git ignores them |
 | `tools/` | Checks and scripts |
