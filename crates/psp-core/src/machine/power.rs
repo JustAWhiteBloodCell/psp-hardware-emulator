@@ -9,7 +9,7 @@ const LONGEST_JUMP: u64 = 1 << 24;
 impl Machine {
     /// Makes all parts new, but not the ones in `Kept`.
     pub(super) fn lose_power(&mut self) -> Result<(), Fault> {
-        // The renderer can have pixels of the main RAM.
+        // The renderer stays, and it must not keep pixels for the new memory.
         self.bus.write_back()?;
         self.bus.catch_up();
         let warnings = self.part_warnings();
