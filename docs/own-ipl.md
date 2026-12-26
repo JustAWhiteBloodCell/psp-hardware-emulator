@@ -65,6 +65,22 @@ The program first clears its variables, because the boot ROM copies only the dat
 
 The kernel starts in the emulator without these two parts. We do not know if a console needs them.
 
+## Plan for the return from sleep
+
+The IPL refuses a return from sleep now. This is the plan to support it. The facts are in [Wake-up of the 1.50 kernel](hardware/wake-up-1.50.md).
+
+| Step | Work | Evidence |
+|---|---|---|
+| 1 | Read the start reason before the first write to the main RAM. The test of the RAM writes one word in each 64 KB, so it must be only for a cold start | Sufficient |
+| 2 | Send syscon commands with a data byte. The scratchpad needs `0x24` with a selection | Sufficient |
+| 3 | Calculate the hidden address. This needs a SHA-1 in our own code, because KIRK needs a buffer in the main RAM, which has the data of the kernel | `inferred`, and a run must confirm it |
+| 4 | Fill the structure in the graphics memory, and jump to the hidden address | Six values are `inferred`. The value at `0x04` is open. Our function at `0x14` sets the PLL index that it gets, and writes it to the debug port. This is a `guess` |
+| 5 | Start the memory controller in the same way as for a cold start | Nobody examined this for a console. The emulator does not show an error |
+
+If the hidden address does not have the correct form, the IPL stops with an error. It does not search the RAM for the `jal`.
+
+The tests on the computer examine steps 1, 3 and 4 with an invented fuse ID and invented syscon data. After them, an invented kernel in `guest/ipl/tests/kernel/` must sleep and wake up in the emulator. The last trial is a sleep in the menu of 1.50.
+
 ## Flash memory
 
 `src/nand.c` reads the pages, `src/blocks.c` finds the blocks, `src/volume.c` reads the partition and the FAT, and `src/names.c` compares the names. The layout is in [NAND image](formats/nand-image.md).

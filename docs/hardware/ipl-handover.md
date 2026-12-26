@@ -274,7 +274,7 @@ We stopped here on purpose. We did not read or write the value, and we do not tr
 - **Which bits of the enable registers does the kernel need?** Remove one bit after the other in a trial IPL and see where the start stops. A console can need more than the emulator.
 - **What do the values 3 and 6 in structure 1 tell?** Start with 4 and 7, and compare the behavior.
 - **Which areas can the IPL use safely for the files?** Record the memory that the kernel writes until `init` has loaded the last file.
-- **What is different at a return from sleep?** This page is only for a cold start.
+- **What is different at a return from sleep?** This page is only for a cold start. [Wake-up of the 1.50 kernel](wake-up-1.50.md) has the facts from the kernel.
 - **Does a console accept this state?** We compared nothing with a console.
 
 ## Sources
