@@ -3,20 +3,5 @@
  * The other words of the state before a case are in record.c. README.md#cases-with-a-risk tells
  * which cases must not be here. */
 
-/* These groups examine the recorder: one case for each unit, and the prefixes. */
-GROUP(addu, "addu", SCALAR,
-    /* addu $2, $3, $4 */
-    CASE(CODE(0x00641021), WORD(3, 0x7FFFFFFF), WORD(4, 2)))
-GROUP(add_s, "add.s", SCALAR,
-    /* add.s $f0, $f1, $f2 */
-    CASE(CODE(0x46020800), FLOAT(1, 0x3FC00000), FLOAT(2, 0x40200000)))
-GROUP(vadd, "vadd.q", VECTOR,
-    /* vadd.q C000, C100, C200 */
-    CASE(CODE(0x60088480), LANES(1, 0x3F800000, 0x40000000, 0x40400000, 0x40800000)))
-GROUP(prefixes, "prefixes", VECTOR,
-    /* The prefixes of the first state stay. */
-    CASE(CODE(0), CONTROL(0, 0x1B), CONTROL(1, 0x200E4), CONTROL(2, 0x100)),
-    /* The prefixes of a case stay: vpfxs, vpfxt and vpfxd. */
-    CASE(CODE(0xDC00001B, 0xDD0200E4, 0xDE000100)),
-    /* The first state gives the prefixes to vmov.q C000, C100, and this removes them. */
-    CASE(CODE(0xD0008480), CONTROL(0, 0x1B), CONTROL(2, 0x100)))
+#include "groups/recorder.def"
+#include "groups/cpu.def"

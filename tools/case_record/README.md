@@ -2,7 +2,7 @@
 
 A case is a short program for the CPU, the FPU or the VFPU, with the registers and the memory before it and after it. A console runs the cases, and we compare the results with our CPU. The [VFPU recorder](../vfpu_record/README.md) is different: it runs one instruction with many operands.
 
-The program has only a few cases now: one for each unit, and three for the prefixes. They examine the recorder itself. **We did not start the program on a console.** Do not start it before this page has the list of all groups.
+**We did not start the program on a console.** Do not start it before the owner of the console decides about the [cases with a risk](#cases-with-a-risk).
 
 What the program does:
 
@@ -26,9 +26,18 @@ PSPDEV=~/pspdev PATH=$PATH:~/pspdev/bin make -C tools/case_record
 
 `case_record.prx` is for PSPLINK, and `EBOOT.PBP` is for the Memory Stick. The starts are the same as those of the [VFPU recorder](../vfpu_record/README.md#for-the-owner-of-the-console), but there is only one run.
 
+## Groups
+
+| File in `groups/` | Contents |
+|---|---|
+| `recorder.def` | One case for each unit, and the prefixes. These cases examine the recorder itself |
+| `cpu.def` | Shifts, bits, comparisons, products, divisions, branches and `jalr` |
+
+All operands are our own. The groups are not complete yet.
+
 ## Add a case
 
-`cases.def` has the groups. A case has up to 8 instruction words and up to 12 words that are different from the usual first state. `make_usual_state` in `record.c` gives this state: each register has its own value, the prefixes have no effect, and FCR31 is 0.
+`cases.def` includes the groups, and `instructions.h` makes the instruction words. A case has up to 8 instruction words and up to 12 words that are different from the usual first state. `make_usual_state` in `record.c` gives this state: each register has its own value, the prefixes have no effect, and FCR31 is 0.
 
 `runner.S` puts the state into the registers, runs the code and reads the state. A case can change only the registers of the [state](#state) and the 8 words at `$6`. It must not use `$24`, which has the address for the return.
 
@@ -76,6 +85,8 @@ python3 -I tools/case_record/cases.py cases.bin
 
 `test_cases.py` tests the reader. It also builds `record.c` and `cases.c` for the computer, with an invented CPU, and reads the file of this program. It does not test `runner.S`.
 
+`test_instructions.py` needs pspdev. It examines the name of each instruction, and it finds registers that the assembler refuses, because we do not know what a console does with them. `tools/check.sh` does not start it.
+
 ## Cases with a risk
 
 The recorder does not have these cases. Each one can stop the program or the console, and then the console needs a restart. The owner of the console decides about each line. No line writes to the flash memory.
@@ -86,6 +97,7 @@ The recorder does not have these cases. Each one can stop the program or the con
 | `jr` and `jalr` to an address with low bits that are not 0 | MIPS gives an address error, which stops a program in user mode | `cpu/branches.rs`, `a_register_jump_ignores_the_two_low_bits` |
 | Shifts, `wsbh` and similar instructions with a value in a free field | A reserved instruction gives an exception | `cpu/bits.rs`, the 3 tests about free fields and `rs` |
 | The function `0x18` with the operation 2 | The same | `cpu/bits.rs`, `function_18_does_nothing` |
+| `jalr` with one register for the target and the link | MIPS does not define the result, and the assembler refuses it | `cpu/branches.rs`, `jalr_reads_the_target_before_it_links` |
 | `ext` and `ins` with a field after bit 31 | MIPS does not define the result | None. Our machine stops |
 | A write to FCR31 that sets a cause bit and its enable bit, or bit 17 | An FPU exception stops the program. Bit 17 stops a console, as the authors of pspautotests write | `fpu_control.rs`, the tests with an enable bit |
 | Other bits of FCR31 than those that exist | The same, if a bit has a function that we do not know | `fpu_control.rs`, `status_register_keeps_only_the_bits_that_exist` |

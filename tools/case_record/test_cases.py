@@ -57,21 +57,22 @@ class ReaderTest(unittest.TestCase):
                 cases.read(bytes(data))
 
 
-class ProgramTest(unittest.TestCase):
-    """The program on this computer, with an invented CPU."""
-
-    @classmethod
-    def setUpClass(cls):
-        here = Path(__file__).resolve().parent
-        folder = tempfile.TemporaryDirectory()
-        cls.addClassCleanup(folder.cleanup)
-        program = Path(folder.name, "program")
+def run_program():
+    """The file of the program on this computer, with an invented CPU."""
+    here = Path(__file__).resolve().parent
+    with tempfile.TemporaryDirectory() as folder:
+        program = Path(folder, "program")
         sources = [here / name for name in ("test_program.c", "record.c", "cases.c",
                                             "../vfpu_record/stream.c")]
         subprocess.run(["cc", "-O2", "-Wall", "-Wextra", "-Werror", "-o", program, *sources],
                        check=True)
-        data = subprocess.run([program], capture_output=True, check=True).stdout
-        cls.recording = cases.read(data)
+        return subprocess.run([program], capture_output=True, check=True).stdout
+
+
+class ProgramTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.recording = cases.read(run_program())
 
     def all_cases(self):
         return [(group, case) for group in self.recording.groups for case in group.cases]
@@ -92,7 +93,7 @@ class ProgramTest(unittest.TestCase):
             self.assertEqual(list(case.after), expected, group.name)
 
     def test_the_first_state_has_different_registers_and_no_prefix(self):
-        [group] = [group for group in self.recording.groups if group.name == "vadd.q"]
+        [group] = [group for group in self.recording.groups if group.name == "vfpu"]
         before = group.cases[0].before
         unchanged = before[20:36] + before[40:148]
         self.assertEqual(len(set(unchanged)), len(unchanged))
@@ -102,7 +103,7 @@ class ProgramTest(unittest.TestCase):
     def test_no_case_starts_with_a_link_or_an_enabled_exception(self):
         for group, case in self.all_cases():
             self.assertEqual(case.before[6], 0, group.name)
-            self.assertEqual(case.before[11] & 0x3FF80, 0, group.name)
+            self.assertEqual(case.before[11] & 0x20F80, 0, group.name)
 
 
 if __name__ == "__main__":

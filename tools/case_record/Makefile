@@ -16,6 +16,6 @@ include $(PSPSDK)/lib/build.mak
 # Without the C library. main.c tells why.
 LIBS = -lpspmodinfo -lpspdebug -lpspdisplay -lpspge -lpsppower -lpspctrl -lpspuser -lgcc
 
-cases.o: cases.def cases.h state.h
+cases.o: cases.def cases.h instructions.h state.h $(wildcard groups/*.def)
 record.o main.o: record.h cases.h state.h
 runner.o: state.h

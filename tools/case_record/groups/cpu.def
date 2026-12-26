@@ -1,0 +1,107 @@
+/* The CPU. $3 and $4 are the operands, and $2 is the result. */
+
+#define TWO(function, first, second) \
+    CASE(CODE(SPECIAL(function, 2, 3, 4, 0)), WORD(3, first), WORD(4, second))
+#define SHIFTS(value) \
+    SHIFTS_BY(value, 0), SHIFTS_BY(value, 1), SHIFTS_BY(value, 13), SHIFTS_BY(value, 31)
+/* sll, srl, sra and rotr */
+#define SHIFTS_BY(value, distance) \
+    CASE(CODE(SPECIAL(0x00, 2, 0, 4, distance)), WORD(4, value)), \
+    CASE(CODE(SPECIAL(0x02, 2, 0, 4, distance)), WORD(4, value)), \
+    CASE(CODE(SPECIAL(0x03, 2, 0, 4, distance)), WORD(4, value)), \
+    CASE(CODE(SPECIAL(0x02, 2, 1, 4, distance)), WORD(4, value))
+GROUP(shift, "shift", SCALAR, SHIFTS(0x9C3A5E71), SHIFTS(0x2D96F0B4))
+
+/* sllv, srlv, srav and rotrv. Only the low 5 bits of the distance have a function. */
+#define SHIFTS_IN_REGISTER(value, distance) \
+    TWO(0x04, distance, value), TWO(0x06, distance, value), TWO(0x07, distance, value), \
+    CASE(CODE(SPECIAL(0x06, 2, 3, 4, 1)), WORD(3, distance), WORD(4, value))
+GROUP(shift_register, "shift-register", SCALAR,
+    SHIFTS_IN_REGISTER(0x9C3A5E71, 0), SHIFTS_IN_REGISTER(0x9C3A5E71, 7),
+    SHIFTS_IN_REGISTER(0x9C3A5E71, 31), SHIFTS_IN_REGISTER(0x9C3A5E71, 45),
+    SHIFTS_IN_REGISTER(0x9C3A5E71, 0xFFFFFFF6))
+
+/* clz and clo */
+#define COUNTS(value) \
+    CASE(CODE(SPECIAL(0x16, 2, 3, 0, 0)), WORD(3, value)), \
+    CASE(CODE(SPECIAL(0x17, 2, 3, 0, 0)), WORD(3, value))
+GROUP(count, "count", SCALAR,
+    COUNTS(0), COUNTS(0xFFFFFFFF), COUNTS(1), COUNTS(0xFFFFFFFE), COUNTS(0x80000000),
+    COUNTS(0x7FFFFFFF), COUNTS(0x00025A31), COUNTS(0xFFF83210))
+
+/* wsbh, wsbw, seb, seh and bitrev */
+#define REORDER(operation, value) \
+    CASE(CODE(SPECIAL3(0x20, 4, 0, 2, operation)), WORD(4, value))
+#define REORDERS(value) \
+    REORDER(0x02, value), REORDER(0x03, value), REORDER(0x10, value), REORDER(0x18, value), \
+    REORDER(0x14, value)
+GROUP(reorder, "reorder", SCALAR,
+    REORDERS(0x5B1E9D43), REORDERS(0xC2478FA6), REORDERS(0x00000080), REORDERS(0x00008000))
+
+/* ext and ins: the first bit and the number of bits */
+#define FIELDS(first, size) \
+    CASE(CODE(SPECIAL3(0x00, 2, 3, (size) - 1, first)), WORD(3, 0xB64D29E3)), \
+    CASE(CODE(SPECIAL3(0x04, 2, 3, (first) + (size) - 1, first)), \
+         WORD(3, 0xB64D29E3), WORD(2, 0x1F2E3D4C))
+GROUP(field, "field", SCALAR,
+    FIELDS(0, 1), FIELDS(0, 32), FIELDS(5, 11), FIELDS(16, 16), FIELDS(31, 1), FIELDS(9, 20))
+
+/* slt, sltu, max, min, movz and movn */
+#define COMPARES(first, second) \
+    TWO(0x2A, first, second), TWO(0x2B, first, second), TWO(0x2C, first, second), \
+    TWO(0x2D, first, second), TWO(0x0A, first, second), TWO(0x0B, first, second)
+GROUP(compare, "compare", SCALAR,
+    COMPARES(0xFFFFFFF3, 21), COMPARES(21, 0xFFFFFFF3), COMPARES(0x80000000, 0x7FFFFFFF),
+    COMPARES(37, 37), COMPARES(0x1234567, 0))
+
+#define WITH_HI_LO(function, first, second, hi, lo) \
+    CASE(CODE(SPECIAL(function, 0, 3, 4, 0)), \
+         WORD(3, first), WORD(4, second), HI_LO(hi, lo))
+/* mult, multu, madd, maddu, msub and msubu */
+#define PRODUCTS(first, second, hi, lo) \
+    WITH_HI_LO(0x18, first, second, hi, lo), WITH_HI_LO(0x19, first, second, hi, lo), \
+    WITH_HI_LO(0x1C, first, second, hi, lo), WITH_HI_LO(0x1D, first, second, hi, lo), \
+    WITH_HI_LO(0x2E, first, second, hi, lo), WITH_HI_LO(0x2F, first, second, hi, lo)
+GROUP(multiply, "multiply", SCALAR,
+    PRODUCTS(0x1A2B3, 0x4C5D6, 0, 0), PRODUCTS(0xFFFFFFF1, 11, 4, 0xFFFFFFF0),
+    PRODUCTS(0x80000000, 0x80000000, 0x7FFFFFFF, 0xFFFFFFFF),
+    PRODUCTS(0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF), PRODUCTS(3, 5, 9, 7))
+
+/* div and divu */
+#define QUOTIENTS(first, second) \
+    WITH_HI_LO(0x1A, first, second, 1, 2), WITH_HI_LO(0x1B, first, second, 1, 2)
+GROUP(divide, "divide", SCALAR,
+    QUOTIENTS(1955, 29), QUOTIENTS(0xFFFFF85D, 29), QUOTIENTS(1955, 0xFFFFFFE3),
+    QUOTIENTS(0xFFFFF85D, 0xFFFFFFE3), QUOTIENTS(0x80000000, 0xFFFFFFFF), QUOTIENTS(7, 1955))
+/* The numbers around 0x10000 find the limit of the result 0xFFFF. */
+GROUP(divide_by_zero, "divide-by-zero", SCALAR,
+    QUOTIENTS(0, 0), QUOTIENTS(1, 0), QUOTIENTS(0x3FFF, 0), QUOTIENTS(0xFFFE, 0),
+    QUOTIENTS(0xFFFF, 0), QUOTIENTS(0x10000, 0), QUOTIENTS(0x10001, 0), QUOTIENTS(0x25A31, 0),
+    QUOTIENTS(0x7FFFFFFF, 0), QUOTIENTS(0x80000000, 0), QUOTIENTS(0xFFFFFFFF, 0))
+
+/* Each instruction sets one bit of $2: the delay slot, the word after it, and the target. */
+#define PATH(branch, ...) \
+    CASE(CODE(branch, ORI(2, 2, 1), ORI(2, 2, 2), ORI(2, 2, 4)), WORD(2, 0), __VA_ARGS__)
+#define ZERO_BRANCHES(branch) \
+    PATH(branch, WORD(3, 0xFFFFFFFF)), PATH(branch, WORD(3, 0)), PATH(branch, WORD(3, 1))
+/* blez, bgtz, blezl and bgtzl, and then the types of the opcode 1. 16 to 19 also link. */
+GROUP(branch_zero, "branch-zero", SCALAR,
+    ZERO_BRANCHES(IMMEDIATE(0x06, 0, 3, 2)), ZERO_BRANCHES(IMMEDIATE(0x07, 0, 3, 2)),
+    ZERO_BRANCHES(IMMEDIATE(0x16, 0, 3, 2)), ZERO_BRANCHES(IMMEDIATE(0x17, 0, 3, 2)),
+    ZERO_BRANCHES(COMPARE_ZERO(0, 3, 2)), ZERO_BRANCHES(COMPARE_ZERO(1, 3, 2)),
+    ZERO_BRANCHES(COMPARE_ZERO(2, 3, 2)), ZERO_BRANCHES(COMPARE_ZERO(3, 3, 2)),
+    ZERO_BRANCHES(COMPARE_ZERO(16, 3, 2)), ZERO_BRANCHES(COMPARE_ZERO(17, 3, 2)),
+    ZERO_BRANCHES(COMPARE_ZERO(18, 3, 2)), ZERO_BRANCHES(COMPARE_ZERO(19, 3, 2)))
+/* beq, bne, beql and bnel */
+#define EQUAL_BRANCHES(branch) \
+    PATH(branch, WORD(3, 5), WORD(4, 5)), PATH(branch, WORD(3, 5), WORD(4, 6))
+GROUP(branch_equal, "branch-equal", SCALAR,
+    EQUAL_BRANCHES(IMMEDIATE(0x04, 4, 3, 2)), EQUAL_BRANCHES(IMMEDIATE(0x05, 4, 3, 2)),
+    EQUAL_BRANCHES(IMMEDIATE(0x14, 4, 3, 2)), EQUAL_BRANCHES(IMMEDIATE(0x15, 4, 3, 2)))
+
+/* $31 has the address of the first instruction, and the target is the word 5. $4 gets the link, and
+ * $5 the link without this address. Then $3 and $4 get 0, because they have an address. */
+GROUP(jump_register, "jump-register", SCALAR,
+    CASE(CODE(ADDIU(3, 31, 20), SPECIAL(0x09, 4, 3, 0, 0), ORI(2, 2, 1), ORI(2, 2, 2),
+              ORI(2, 2, 4), SPECIAL(0x23, 5, 4, 31, 0), ORI(4, 0, 0), ORI(3, 0, 0)),
+         WORD(2, 0)))
