@@ -5,7 +5,7 @@
 
 PSP_MODULE_INFO("SuiteShading", PSP_MODULE_USER, 1, 0);
 
-enum { CHECKS = 21 };
+enum { CHECKS = 22 };
 
 static void examine(void)
 {

@@ -478,18 +478,18 @@ If a button never comes, the program waits for the full minute. The run ends bef
 
 ### Shading
 
-The program has 21 checks. It uses the code of `graphics` for its lists.
+The program has 22 checks. It uses the code of `graphics` for its lists.
 
 | Area | Checks |
 |---|---|
-| Light | Emission, ambient, diffuse and specular light, the angle, a light behind the surface, the color of the vertex, the distance and the spot |
+| Light | Emission, ambient, diffuse and specular light, the angle, a light behind the surface, the color of the vertex as the diffuse and as the ambient material, the distance and the spot |
 | Fog | Four levels, and one of them comes from the depth |
 | Smooth colors | All pixels in a triangle, but not the ones with a center on its side |
 | Filters | The nearest and the linear filter for a larger picture |
 
 - The expected values are `documented` on the page of the graphics engine. The program calculates them with integers, as the page tells.
 - All lengths, areas and scales are powers of 2 or simple ratios. Thus the open questions of the page about the precision have no effect.
-- On 1.50, all 21 checks passed from the disc and from the stick. `inferred` from the runs in the emulator, with the software driver
+- On 1.50, all 22 checks passed from the disc and from the stick. `inferred` from the runs in the emulator, with the software driver
 - It does not examine a power of the specular light or of a spot, more than one light, the second color, lines, levels and a smaller picture.
 
 ### Vertices

@@ -5,7 +5,7 @@
 #include "model_vertex.h"
 
 enum { DIRECTIONAL = 0 << 8, POINT = 1 << 8, SPOT = 2 << 8, WITH_SPECULAR = 1 };
-enum { FULL = 256, MATERIAL_DIFFUSE = 2 };
+enum { FULL = 256, MATERIAL_AMBIENT = 1, MATERIAL_DIFFUSE = 2 };
 
 #define OLD 0x112233u
 #define GLOW 0x102030u
@@ -84,6 +84,13 @@ static void examine_ambient(void)
 	command(AMBIENT, MATERIAL);
 	command(AMBIENT_LIGHT, LAMP);
 	check("light-ambient", lit(MATERIAL, LAMP, FULL), draw_lit());
+	/* No light is on, so only the ambient light of the scene has an effect. */
+	begin_light(DIRECTIONAL);
+	command(LIGHT_0, 0);
+	command(AMBIENT, MATERIAL);
+	command(AMBIENT_LIGHT, LAMP);
+	command(VERTEX_COLORS, MATERIAL_AMBIENT);
+	check("light-vertex-ambient", lit(VERTEX_COLOR, LAMP, FULL), draw_lit());
 }
 
 static void begin_diffuse(float x, float y, float z)
