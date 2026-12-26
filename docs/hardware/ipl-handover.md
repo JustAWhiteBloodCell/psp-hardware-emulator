@@ -161,7 +161,7 @@ All other words of the `0x40` bytes are 0. Each entry of the list has 32 bytes:
 
 | Offset | Function |
 |---|---|
-| `0x00` | The address of the name. All entries of the official IPL point to one buffer, which has only the last name. The start is successful in spite of this |
+| `0x00` | The address of the name. All entries of the official IPL point to one buffer, which has only the last name. The start is successful in spite of this. Our own IPL gives each entry its own name, and the kernel accepts this too |
 | `0x04` | The address of the file. It must be a multiple of 64 |
 | `0x08` | The size of the file |
 | `0x0C` | The load address. The IPL writes it only for `sysmem` |
@@ -199,14 +199,14 @@ The function writes the result to the start of the file, over the header. This i
 
 ## Keys that an IPL needs
 
-An IPL must decrypt 13 files: `sysmem`, `loadcore` and the 11 files of the decryption function. The official IPL contains the keys for them and uses KIRK. Our own IPL must not contain keys in git. We see two ways:
+An IPL must decrypt 14 files: the list `pspbtcnf.txt`, `sysmem`, `loadcore` and the 11 files of the decryption function. The list is also a `~PSP` module, with the tag 0. The official IPL contains the keys for them and uses KIRK. Our own IPL must not contain keys in git. We see two ways:
 
 | Way | Work | Limit |
 |---|---|---|
 | Keys in the image | The tool that makes the image copies the necessary keys from `firmware/keys.txt` of the user into the data of the IPL | The image then contains keys, as an official one does. It must stay in `firmware/` |
-| Decrypted files in the image | The tool decrypts the 13 files, and the function of the IPL only copies the result | `flash0` or a different area then has data that is not in the official firmware |
+| Decrypted files in the image | The tool decrypts the 14 files, and the function of the IPL only copies the result | `flash0` or a different area then has data that is not in the official firmware |
 
-We use the first way, because it keeps the files of `flash0` unchanged. The tool copies only the tables that the 13 files need. [~PSP module](../formats/psp-module.md) describes the format.
+We use the first way, because it keeps the files of `flash0` unchanged. The tool copies only the tables that the 14 files need. [~PSP module](../formats/psp-module.md) describes the format.
 
 ### One key for the IPL and the modules
 
@@ -242,6 +242,14 @@ These parts need no work from the IPL for the kernel:
 - **NAND.** The driver `emc_sm` starts the controller again. But the IPL needs the NAND for the files.
 - **Debug UART.** `uart4` starts it again.
 - **Interrupt controller, timers, DMA, graphics engine, LCD, audio, I2C.** The kernel starts them, or reads them in their reset state.
+
+### Trial with our own IPL
+
+Our own IPL started the unchanged 1.50 up to its menu in the emulator, with the data of this page. These results are `inferred` from that run:
+
+- The IPL stayed in the graphics memory at `0x84000000`. The kernel called the decryption function there until `memlmd` operated.
+- The IPL used the values of the table for the clocks, the resets and GPIO.
+- The IPL did not start syscon and the clock chip, and did not set the core voltage. The menu started without them.
 
 In our emulator, some of this state has no effect. For example, the voltage does not change the operation. A start in the emulator thus does not show that an IPL operates on a console.
 
