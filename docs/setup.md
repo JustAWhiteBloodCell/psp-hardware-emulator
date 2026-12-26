@@ -303,7 +303,7 @@ Official firmware starts only programs that Sony signed. 1.50 has [one exception
 | `keys.txt does not contain ...`, or `keys.txt has no table for tag ...` | The key file is not sufficient for this updater. `tools/check_keys.py` shows the absent names |
 | `make: .../psp-gcc: No such file or directory` | The PSP compiler is in a different folder. Add the start of its names, for example `make -C bootrom build/bootrom.bin PSP_PREFIX=/opt/pspdev/bin/psp-` |
 | `... does not exist. See docs/playing.md` | The message starts with the absent file. `nand.bin` comes from step 7, `bootrom.bin` from step 5, and `keys.txt` from step 4 |
-| "The disc could not be read." in the menu | If you made the image without `--invented-regions`, this is the probable cause (`guess`). Make a new image with this option in a new folder of a console, and do the first setup again. Other causes: the [type of the disc](hardware/umd.md#region-codes) does not agree with its region codes, or the ISO file has no [CD-XA data](hardware/umd.md#disc-image) |
+| "The disc could not be read." in the menu | The usual cause is an image without region codes, made without `--invented-regions` (`inferred` from [two runs](#a-disc-without-region-codes)). Make a new image with this option in a new folder of a console, and do the first setup again. Other causes: the [type of the disc](hardware/umd.md#region-codes) does not agree with its region codes, or the ISO file has no [CD-XA data](hardware/umd.md#disc-image) |
 | `start: ... cannot read a disc, because its image has no region codes` | You made this console with an older command. Give its folder a different name, and use the same command again |
 | "To start, you must update the system software." in the menu | The game needs a newer firmware. Make a console with 2.50. See [How to play](playing.md) |
 | `these changes are for a different Memory Stick image` | You made a new `stick.img`. See [A Memory Stick](#insert-a-memory-stick) |
@@ -319,9 +319,42 @@ On 2026-12-26 we followed the steps on Debian 13 with firmware 1.50, in an empty
 |---|---|
 | 1 and 2, the installation and the download of the source | **Not tried.** The programs were on the computer before, and the clone came from a local folder |
 | 3 to 7 | Correct. The NAND image was then in a different folder. We made it again with the names of this page, and all bytes were the same |
-| Quickstart | An empty clone made a console with 1.50 and one with 2.50 in this way. The build and the start of the emulator were only stand-ins there. We did not try the installation |
-| Images with region codes, a disc and a stick | We made the images with the commands of this page. We did not start them yet |
+| Quickstart with 2.50 and a disc | Correct, with the source from `9fbaf9e`. See [the run](#quickstart-with-250) |
+| Quickstart with 1.50 | An empty clone made the console. The build and the start of the emulator were only stand-ins there |
+| Installation by the quickstart | **Not tried.** The programs were on the computer before |
+| Images with region codes, a disc and a stick for 1.50 | We made the images with the commands of this page. We did not start them yet |
 | 8 and 9 | Correct with the command of the [pictures](#how-we-made-the-pictures), which has the same presses, but no window. The menu came at frame 1740. We did not try the start with `--console` in a window on a new computer |
+
+### Quickstart with 2.50
+
+We started `tools/start.py` in an empty clone, with the updater of 2.50 and an [invented disc](formats/invented-disc.md). The emulator had no display, and a script pressed the buttons.
+
+1. The command made the keys, the emulator, the image with 257 files and the stick.
+2. The first start showed the blue page and the questions. The menu came before frame 1890.
+3. The command then started the console again with the disc. The settings were there, and the firmware started the disc without a button.
+4. The console showed "The game could not be started. (80020148)". This is correct, because the invented disc has no program. The firmware did read the disc.
+
+We did not try a real game in this run.
+
+These are the times on our computer, without the installation of the programs. A different computer or network can need more time:
+
+| Part | Time |
+|---|---|
+| Keys, with the download | Approx. 10 seconds |
+| Boot ROM | Less than 1 second |
+| Build of the emulator | 28 seconds |
+| Image and stick | Approx. 1 second |
+
+### A disc without region codes
+
+We compared two runs with 1.50, each with a first setup and an [invented disc](formats/invented-disc.md):
+
+| Image | Result |
+|---|---|
+| Without `--invented-regions` | The menu shows "The disc could not be read." by itself, before a press of a button. It was there at frame 1740 and at the end, at frame 1980 |
+| With the [invented region codes](hardware/umd.md#region-codes) | After a press of the cross button on the title, the animation of a start plays. See the [trials](feature-suite.md#trials) |
+
+The two runs did not use the same disc file and the same version of the emulator. The [case `disc`](testing.md) of the firmware suite also has region codes, and the menu shows the title of the disc.
 
 ## How we made the pictures
 

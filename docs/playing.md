@@ -163,7 +163,7 @@ We tried only one game: its title, its player name, the pages of its menus and t
 | "Setting information is corrupted." | Usual in the first setup. If it comes later, the file `nand.changes` is absent |
 | "Set the time and date." after the first setup | The file `syscon` is absent. Set the date again |
 | "To start, you must update to version ..." | The game needs a newer firmware |
-| "The disc could not be read." | If you made the image without `--invented-regions`, this is the probable cause (`guess`). Make a new image with this option in a new folder of a console, and do the first setup again. Other causes: the [type of the disc](hardware/umd.md#region-codes) does not agree with its region codes, or the ISO file has no [CD-XA data](hardware/umd.md#disc-image) |
+| "The disc could not be read." | The usual cause is an image without region codes, made without `--invented-regions` (`inferred` from [two runs](setup.md#a-disc-without-region-codes)). Make a new image with this option in a new folder of a console, and do the first setup again. Other causes: the [type of the disc](hardware/umd.md#region-codes) does not agree with its region codes, or the ISO file has no [CD-XA data](hardware/umd.md#disc-image) |
 | "The game could not be started. (80020148)" | The program is not from Sony, or the package on the stick is not correct |
 | "Corrupted Data" in the list of the Memory Stick | The folder contains no correct package |
 | "... does not exist. See docs/playing.md" | You did not do a step of the [preparation](#preparation), or the name of the file is wrong |
