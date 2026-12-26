@@ -13,8 +13,8 @@ The usual way of the emulator is still the official IPL. The emulator has no cod
 | 1 | The boot ROM starts the IPL, and the IPL writes text to the [debug port](hardware/uart.md) | Complete |
 | 2 | The IPL starts the main memory and examines it | Complete |
 | 3 | The IPL reads the files of `flash0` | Complete |
-| 4 | The IPL decrypts the modules | Complete, with invented modules |
-| 5 | The IPL starts the kernel | Complete, with an invented kernel |
+| 4 | The IPL decrypts the modules | Complete |
+| 5 | The IPL starts the kernel | Complete. The menu of 1.50 starts in our [trial](#trials-with-the-files-of-150) |
 
 ## Start
 
@@ -91,7 +91,16 @@ For our trials, we divide the start into two runs of the emulator:
 
 This is possible because a [saved state](formats/saved-state.md) does not contain keys. The IPL reads no more blocks after the jump.
 
-**This is only a method for our trials.** A console has one key, and it cannot do this.
+**This is only a method for our trials.** A console has one key, and it cannot do this. A restart of the console in the second run also fails, because the boot ROM then needs the invented key again.
+
+Only the table of the tag `00000000` is necessary. The configuration file has this tag too.
+
+| Image | Result |
+|---|---|
+| The files of `flash0`, and an empty `flash1` | The logo, and then the screen that tells that the settings are damaged |
+| A prepared invented console with its settings | The logo, and then the menu. The background continued to move until the end of the run, at frame 1621 |
+
+We did not start a program from the menu, and we did not try other versions.
 
 ## Tests
 
