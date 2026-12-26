@@ -184,6 +184,19 @@ VFPU_RECORDING=$PWD/firmware/vfpu/vfpu.bin cargo test --release -p psp-core --te
 - The table has one line for each section, with the number of equal, different and stopped calculations. A calculation is stopped if our machine does not emulate the instruction. It is not a pass.
 - Each line with a difference has one example.
 
+## Recording of cases
+
+The [case recorder](../tools/case_record/README.md) will run short programs for the CPU, the FPU and the VFPU on a console. This command compares its file with our CPU:
+
+```bash
+CASE_RECORDING=$PWD/firmware/cases/cases.bin cargo test --release -p psp-core --test case_recording -- --ignored --nocapture
+```
+
+- There is no recording yet. The tests of the reader and of the comparison use invented cases.
+- The default test run does not include this test. Without a file, it fails with the text "NOT RUN".
+- The table has one line for each group, with the number of equal, different and stopped cases. A stopped case is not a pass.
+- Each different case has a line with its instructions, and with each register that is different.
+
 ## Speed of blended triangles
 
 This program measures the two methods for [old colors](design.md#positions-from-the-gpu) with the GPU of the computer:

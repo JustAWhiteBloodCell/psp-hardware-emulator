@@ -49,6 +49,7 @@ python3 tools/test_doc_pictures.py
 python3 tools/vfpu_record/test_recording.py
 python3 tools/vfpu_record/test_find_tables.py
 python3 tools/vfpu_record/test_select_lines.py
+python3 tools/case_record/test_cases.py
 python3 -I tools/test_check_docs.py
 python3 -I tools/test_setup_page.py
 python3 -I tools/check_docs.py
