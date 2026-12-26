@@ -5,6 +5,7 @@
 #include "kirk.h"
 #include "memory.h"
 #include "nand.h"
+#include "power.h"
 #include "text.h"
 
 #define MAIN_MEMORY 0xA8000000
@@ -45,6 +46,8 @@ void ipl_main(void)
 		return;
 	}
 	text_write("main memory: ok\n");
+	if (!power_start())
+		return;
 	kirk_start();
 	if (!open_flash(&volume) || !files_read(&volume, &list))
 		return;

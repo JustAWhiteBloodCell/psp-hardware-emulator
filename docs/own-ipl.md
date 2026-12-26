@@ -20,7 +20,7 @@ The usual way of the emulator is still the official IPL. The emulator has no cod
 
 1. The IPL writes a jump to the shared RAM and resets the CPU. This removes the boot ROM from the memory map. See [CPU reset](hardware/sysreg.md#cpu-reset).
 2. After the reset, it sets Status and Cause, the stack and its variables.
-3. It starts the debug port, the main memory, KIRK and the NAND.
+3. It starts the debug port, the main memory, syscon, KIRK and the NAND.
 4. It reads `kd/pspbtcnf.txt` and all files of this list.
 5. It loads and calls `sysmem`, and then loads `loadcore` and jumps to it.
 
@@ -45,9 +45,25 @@ The kernel calls the IPL to decrypt files, so the IPL must stay in the graphics 
 
 The [sequence of the memory controller](hardware/memory-controller.md) is the first work of the IPL. It then writes a different number to each 64 KB of the main memory and reads the numbers again. `main memory: ok` is the result.
 
-The IPL writes the [state of the hardware](hardware/ipl-handover.md#state-of-the-hardware) of the clocks, the resets and GPIO. **It does not start syscon and the clock chip, and it does not set the core voltage.** The emulator does not need this, but a console can need it.
+The IPL writes the [state of the hardware](hardware/ipl-handover.md#state-of-the-hardware) of the clocks, the resets and GPIO. See [Power](#power) for syscon, the clock chip and the core voltage.
 
 The program first clears its variables, because the boot ROM copies only the data of the blocks.
+
+## Power
+
+`src/syscon.c` starts the port of [syscon](hardware/syscon.md) and sends two commands. The sequence comes from [the official IPL](hardware/ipl-1.50.md#5-syscon-commands). We gave the wait for an answer a limit, and an absent or incorrect answer is an error.
+
+| Command | Use |
+|---|---|
+| `0x01` | The version of syscon goes to the debug port |
+| `0x0E` | The reason for the start. The IPL refuses a return from sleep, because it has no code for it |
+
+**Two parts are not complete, because our pages do not have the facts:**
+
+- **Core voltage.** The official IPL sets it only if bits 24 to 31 of `0x1C100040` are `0x14` or more. Our IPL then writes `core voltage: NOT SET` and continues with the voltage of the reset. The emulated chip has such a version. We do not know which value of command `0x42` belongs to each value of bits 11 to 13 of `0x1C100098`. To find it, read the register and the voltage command of the official IPL on such a chip.
+- **Clock chip.** Our page has only a read of this chip, and the official IPL does not examine the result. Leaf 5 of the ID storage has the settings, but we do not know its format and the writes to the chip. Our IPL does not use the chip. To find the facts, run the official IPL with an invented leaf 5, and record its accesses to the I2C port.
+
+The kernel starts in the emulator without these two parts. We do not know if a console needs them.
 
 ## Flash memory
 
@@ -114,7 +130,7 @@ The script builds the IPL and starts it in the emulator, with our boot ROM and t
 
 The modules in `tests/kernel/` are an invented `sysmem` and `loadcore`. They write the values that they receive, and `loadcore` calls the decryption function of the IPL. They also write a sum of each file.
 
-`tests/test_flash.py` and `tests/test_memory.py` examine the code on the computer, with invented images. They do not need the PSP toolchain.
+`tests/test_flash.py`, `tests/test_memory.py` and `tests/test_syscon.py` examine the code on the computer, with invented images. They do not need the PSP toolchain.
 
 `tools/check.sh` runs the script after the Rust tests, because they build the emulator. The script tells "SKIPPED" if the PSP toolchain is absent.
 

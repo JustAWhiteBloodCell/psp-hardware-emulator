@@ -86,10 +86,12 @@ def words(*numbers):
 
 
 class StartTest(unittest.TestCase):
-    def test_the_ipl_starts_the_main_memory(self):
+    def test_the_ipl_starts_the_hardware(self):
         lines = start(ipl_image.make_image((BUILD / "ipl.blocks").read_bytes()))
-        self.assertEqual(lines[:3], ["own IPL", "main memory: ok", "logical blocks: 00000000"])
-        self.assertIn("flash0: ERROR", lines)
+        self.assertEqual(lines[:2], ["own IPL", "main memory: ok"])
+        self.assertRegex(lines[2], "^syscon: version (?!0{8})[0-9a-f]{8}$")
+        self.assertEqual(lines[3], "core voltage: NOT SET, see docs/own-ipl.md#power")
+        self.assertEqual(lines[4:6], ["logical blocks: 00000000", "flash0: ERROR"])
 
     def test_an_absent_file_is_visible(self):
         files = make_files()
