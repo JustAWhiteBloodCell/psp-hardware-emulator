@@ -85,7 +85,7 @@ The build is correct if `guest/ipl/build/ipl.bin` exists:
 ls -l guest/ipl/build/ipl.bin
 ```
 
-With `psp-gcc` 15.2.0, the file has 11,088 bytes. A different version of the compiler can give a different size. The build also makes blocks with the invented key. You do not need them here.
+With `psp-gcc` 15.2.0, the file has 11,908 bytes. A different version of the compiler can give a different size. The build also makes blocks with the invented key. You do not need them here.
 
 ### 2. Encrypt the program
 
@@ -97,7 +97,7 @@ With `psp-gcc` 15.2.0, the file has 11,088 bytes. A different version of the com
 python3 -I tools/ipl_blocks.py guest/ipl/build/ipl.bin 0x84000000 firmware/unpacked/own-ipl.bin --user-key --tables 00000000
 ```
 
-The command shows no text if it was correct. The new file has 16,384 bytes, which are 4 blocks.
+The command shows no text if it was correct. The new file has 20,480 bytes, which are 5 blocks.
 
 - `0x84000000` is the address where the boot ROM puts the program. It is also its first instruction.
 - `--user-key` uses the key `kirk1` from `firmware/keys.txt`.

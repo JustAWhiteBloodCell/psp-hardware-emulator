@@ -21,6 +21,13 @@ static bool memory_operates(void)
 	return true;
 }
 
+static bool is_possible(enum start start)
+{
+	if (start == START_AFTER_SLEEP)
+		text_write("start reason: ERROR, a return from sleep is not possible\n");
+	return start == START_COLD;
+}
+
 static bool open_flash(struct volume *volume)
 {
 	nand_start();
@@ -46,7 +53,7 @@ void ipl_main(void)
 		return;
 	}
 	text_write("main memory: ok\n");
-	if (!power_start())
+	if (!is_possible(power_start()))
 		return;
 	kirk_start();
 	if (!open_flash(&volume) || !files_read(&volume, &list))

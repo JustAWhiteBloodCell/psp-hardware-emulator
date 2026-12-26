@@ -1,5 +1,5 @@
 /* Starts power.c on the host with invented answers of syscon. The first argument is the case.
- * It writes the lines of the IPL, and then "start" or "stop". */
+ * It writes the lines of the IPL, and then "start", "wake up" or "stop". */
 #include <stdio.h>
 #include <string.h>
 
@@ -43,6 +43,8 @@ void text_write_hex(uint32_t value)
 int main(int count, char **arguments)
 {
 	answers = count > 1 ? arguments[1] : "";
-	puts(power_start() ? "start" : "stop");
+	static const char *const names[] = {"stop", "start", "wake up"};
+
+	puts(names[power_start()]);
 	return 0;
 }

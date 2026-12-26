@@ -16,9 +16,8 @@ class PowerTest(unittest.TestCase):
     def test_a_cold_start_continues(self):
         self.assertEqual(self.lines("cold"), ["syscon: version 00000000", "start"])
 
-    def test_a_return_from_sleep_stops(self):
-        self.assertEqual(self.lines("resume")[1:],
-                         ["start reason: ERROR, a return from sleep is not possible", "stop"])
+    def test_a_return_from_sleep_is_not_a_cold_start(self):
+        self.assertEqual(self.lines("resume")[1:], ["wake up"])
 
     def test_an_absent_reason_stops(self):
         self.assertEqual(self.lines("no reason")[1:],

@@ -2,9 +2,9 @@
 #ifndef POWER_H
 #define POWER_H
 
-#include <stdbool.h>
+enum start { START_REFUSED, START_COLD, START_AFTER_SLEEP };
 
-/* Gives false for a start that this IPL cannot do, and writes a line for the cause. */
-bool power_start(void);
+/* Writes a line for the cause if it gives START_REFUSED. */
+enum start power_start(void);
 
 #endif
