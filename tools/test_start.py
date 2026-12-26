@@ -148,6 +148,13 @@ class StartTest(unittest.TestCase):
         self.assertIn("3.52", self.text.getvalue())
         self.assertEqual(self.commands, [])
 
+    def test_an_old_rust_is_not_sufficient(self):
+        (self.top / "Cargo.toml").write_text('rust-version = "1.101"\n')
+        for text, is_new in (("cargo 1.85.0 (d73d2caf9 2024-12-31)", False), ("cargo 1.101.0", True),
+                             ("cargo 2.0.0", True), ("", False)):
+            with self.subTest(text):
+                self.assertEqual(tool.is_new_rust(text), is_new)
+
     def test_installs_the_absent_programs_after_a_question(self):
         absent = [["install this"], []]
         self.patch("absent_tools", lambda: absent.pop(0))
