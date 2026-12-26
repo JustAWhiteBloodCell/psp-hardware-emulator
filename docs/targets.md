@@ -60,7 +60,14 @@ Two warnings of these runs can be important for a program:
 - The [address translation](hardware/graphics-memory.md#address-translation) of the graphics memory has no effect.
 - The CPU stays at 222 MHz and the bus at 111 MHz, although 6.61 selects other ratios.
 
-We did not test the entries of the ARK-4 menu, the sound, the settings after the first questions, the sleep, the power-off, or the start of a program from the Memory Stick. We did not compare the pictures with a console.
+**A real game also starts, from a disc image with the option `--disc`.** We used build `6b4747b`, from power-on to the title at frame 1986. This game needs a firmware that is newer than 2.50.
+
+- 6.61 starts the disc without a button. Then the PSP logo shows, and the kernel starts again for the game.
+- The introduction, the title, the menu, two saves to the Memory Stick and a video operate. The first mission starts, and its pictures look correct.
+- The part after the title is a chain of runs with a build before `6b4747b` that has the same corrections for 6.61. Each run loaded the state of an earlier one.
+- We did not play the mission, and we did not listen to the sound.
+
+We did not test the entries of the ARK-4 menu, the sound of the firmware, the settings after the first questions, the sleep, the power-off, or the start of a program from the Memory Stick. We did not compare the pictures with a console.
 
 ### Updater 6.61 on 1.50
 
