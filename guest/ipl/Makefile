@@ -11,8 +11,14 @@ HOST_FLAGS := -std=c11 -Wall -Wextra -Werror -g -fno-builtin -fsanitize=address,
 	-fno-sanitize-recover=all
 FLASH := src/blocks.c src/bytes.c src/volume.c src/names.c src/file.c
 
+# The invented kernel of the tests. psp-prxgen makes the form of the modules of the firmware.
+LIBRARIES := $(shell $(PSP_PREFIX)config --pspsdk-path 2>/dev/null)/lib
+KERNEL_FLAGS := -std=c11 -Wall -Wextra -Werror -Os -G0 -ffreestanding -nostdlib -Wl,-q \
+	-Wl,-T,$(LIBRARIES)/linkfile.prx -Wl,-zmax-page-size=128 -Wl,--build-id=none
+KERNEL := $(BUILD)/sysmem.prx $(BUILD)/loadcore.prx
+
 .PHONY: all host clean
-all: $(BUILD)/ipl.blocks
+all: $(BUILD)/ipl.blocks $(KERNEL)
 host: $(BUILD)/host_read $(BUILD)/host_memory
 
 $(BUILD)/host_read: tests/host_read.c $(FLASH) $(HEADERS) Makefile | $(BUILD)
@@ -29,6 +35,10 @@ $(BUILD)/ipl.bin: $(BUILD)/ipl.elf
 
 $(BUILD)/ipl.elf: $(OBJECTS) ipl.ld
 	$(PSP_PREFIX)gcc -nostdlib -Wl,--build-id=none -T ipl.ld -o $@ $(OBJECTS)
+
+$(BUILD)/%.prx: tests/kernel/%.c tests/kernel/kernel.h Makefile | $(BUILD)
+	$(PSP_PREFIX)gcc $(KERNEL_FLAGS) -o $@.elf $<
+	$(PSP_PREFIX)prxgen $@.elf $@
 
 $(BUILD)/%.c.o: src/%.c $(HEADERS) Makefile | $(BUILD)
 	$(PSP_PREFIX)gcc $(FLAGS) -c -o $@ $<

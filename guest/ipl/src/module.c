@@ -14,7 +14,7 @@ enum { BLOCK_DATA_SIZE = 0x70 };
 enum { TABLE_HASH_SIZE = 0x14, TABLE_BEFORE = 0x14, TABLE_AFTER = 0x20 };
 
 /* A place in the main memory for the small commands of KIRK. */
-#define WORK ((uint8_t *)0xA8380000)
+#define WORK ((uint8_t *)0xA8400000)
 
 static void read_block(const uint8_t *file, uint8_t *block)
 {

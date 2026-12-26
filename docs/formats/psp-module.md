@@ -133,6 +133,46 @@ The two encrypted keys use the fixed key of KIRK command 1. The hashes start at 
 
 ECDSA uses a curve of 160 bits and SHA-1. Each signature is `r` and then `s`, with the high byte first.
 
+## Program
+
+The decrypted program is an ELF file for a little-endian MIPS CPU, with the type `0xFFA0`. All facts of this section are `inferred` from `sysmem.prx` and `loadcore.prx` of 1.50. The official kernel starts after we load the two modules in this way.
+
+- The segments have addresses from 0. Add the load address to each one.
+- The physical address of the first segment is not an address. It is the place of the module information in the file. Bit 31 is 1 in the two modules.
+- The module information has `0x34` bytes:
+
+| Offset | Size | Contents |
+|---|---|---|
+| `0x00` | 2 | Attributes |
+| `0x02` | 2 | Version |
+| `0x04` | 28 | Name |
+| `0x20` | 4 | Value for `$gp` |
+| `0x24`, `0x28` | 4 each | Start and end of the export table |
+| `0x2C`, `0x30` | 4 each | Start and end of the import table |
+
+### Relocations
+
+A section of the type `0x700000A0` is a list of relocations. Each one has 8 bytes:
+
+| Offset | Size | Contents |
+|---|---|---|
+| `0x00` | 4 | The place, from the start of a segment |
+| `0x04` | 1 | The type |
+| `0x05` | 1 | The number of the segment of the place |
+| `0x06` | 1 | The number of the segment of the target |
+| `0x07` | 1 | 0 |
+
+The instruction or word has the address from the start of the segment of the target. Add the address of this segment in the memory:
+
+| Type | Change |
+|---|---|
+| 2 | A word of 32 bits |
+| 4 | The 26 bits of a jump. They are the address divided by 4 |
+| 5 | The high half of an address. The low half is in the next relocation of type 6, and it has a sign. Thus the high half can need one more |
+| 6 | The low half of an address |
+
+The two modules have no other types.
+
 ## Images of the Media Engine
 
 The files `meimg.img`, `me_sdimg.img` and `me_blimg.img` in `kd/resource` are programs for the [Media Engine](../hardware/media-engine.md#start-of-661). They have the same encryption as a module, but the text `~PSP` is absent: the first `0x80` bytes are 0. The tag is `0x862648D1`. All header checks of the files of 2.50, 2.71 and 6.61 are correct with our tool. `inferred` from these files

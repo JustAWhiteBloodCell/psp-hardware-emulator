@@ -18,7 +18,7 @@ void text_start(void)
 	hw_write(UART_CONTROL, 0x301);
 }
 
-static void write_character(char character)
+void text_put(int character)
 {
 	while (hw_read(UART_STATUS) & SEND_QUEUE_IS_FULL) {
 	}
@@ -28,11 +28,11 @@ static void write_character(char character)
 void text_write(const char *text)
 {
 	while (*text)
-		write_character(*text++);
+		text_put(*text++);
 }
 
 void text_write_hex(uint32_t value)
 {
 	for (int shift = 28; shift >= 0; shift -= 4)
-		write_character("0123456789abcdef"[value >> shift & 15]);
+		text_put("0123456789abcdef"[value >> shift & 15]);
 }

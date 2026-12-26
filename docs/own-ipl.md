@@ -14,7 +14,19 @@ The usual way of the emulator is still the official IPL. The emulator has no cod
 | 2 | The IPL starts the main memory and examines it | Complete |
 | 3 | The IPL reads the files of `flash0` | Complete |
 | 4 | The IPL decrypts the modules | Complete, with invented modules |
-| 5 | The IPL jumps to the kernel | Open |
+| 5 | The IPL starts the kernel | Complete, with an invented kernel |
+
+## Start
+
+1. The IPL writes a jump to the shared RAM and resets the CPU. This removes the boot ROM from the memory map. See [CPU reset](hardware/sysreg.md#cpu-reset).
+2. After the reset, it sets Status and Cause, the stack and its variables.
+3. It starts the debug port, the main memory, KIRK and the NAND.
+4. It reads `kd/pspbtcnf.txt` and all files of this list.
+5. It loads and calls `sysmem`, and then loads `loadcore` and jumps to it.
+
+[What the IPL leaves for the kernel](hardware/ipl-handover.md) gives the structures and the values for step 5. `src/handover.h` has the same structures.
+
+The IPL stops after an error, and the last line of the debug port tells the file and the cause. An unknown line of the list is also an error, and the lines with `!` are unknown.
 
 ## Memory
 
@@ -22,10 +34,18 @@ The usual way of the emulator is still the official IPL. The emulator has no cod
 |---|---|
 | `0x84000000` | The IPL, in the graphics memory. The boot ROM copies it to this address and jumps to it. The main memory does not operate at that time |
 | `0x80013F00` | The start of the stack, which grows down. This is in the scratchpad |
+| `0x88000000` | The kernel. The IPL puts `sysmem` here |
+| `0x88400000` | Work memory for the small commands of KIRK |
+| `0x887FE000` | The structures 1 and 2, the two descriptions, and then the stack for `sysmem` |
+| `0x88F00000` | The text of the configuration file. The names of the list point to it |
+| `0x89000000` to `0x89F80000` | The files. Each address is a multiple of 64 |
+| `0x89F80000` | Structure 3 and the list of the files |
+
+The kernel calls the IPL to decrypt files, so the IPL must stay in the graphics memory at that time. The IPL uses the main memory without the cache. It writes back and invalidates the caches before each start of a module, and at each call from the kernel.
 
 The [sequence of the memory controller](hardware/memory-controller.md) is the first work of the IPL. It then writes a different number to each 64 KB of the main memory and reads the numbers again. `main memory: ok` is the result.
 
-The IPL does not start GPIO, syscon, the clock chip or the core voltage. The hand-over to the kernel will show if the kernel needs them.
+The IPL writes the [state of the hardware](hardware/ipl-handover.md#state-of-the-hardware) of the clocks, the resets and GPIO. **It does not start syscon and the clock chip, and it does not set the core voltage.** The emulator does not need this, but a console can need it.
 
 The program first clears its variables, because the boot ROM copies only the data of the blocks.
 
@@ -39,8 +59,6 @@ The IPL only reads. It has no function that writes or erases a page.
 - A block with a mark, with no valid state or with a wrong ECC of the spare data is not used.
 - If a logical block has two copies, the IPL uses the newer one.
 - **The IPL does not correct errors with the ECC of the pages.** The emulator makes no such error.
-
-For each file, the IPL writes the size and a sum to the debug port. The sum starts with 0. For each byte, it is the sum times 31, plus the byte, in 32 bits.
 
 ## Blocks
 
@@ -82,6 +100,8 @@ guest/ipl/test.sh target/debug/psp
 ```
 
 The script builds the IPL and starts it in the emulator, with our boot ROM and the invented key. The IPL writes its results to the debug port, and the emulator shows this text at the end. The tests compare the lines.
+
+The modules in `tests/kernel/` are an invented `sysmem` and `loadcore`. They write the values that they receive, and `loadcore` calls the decryption function of the IPL. They also write a sum of each file.
 
 `tests/test_flash.py` and `tests/test_memory.py` examine the code on the computer, with invented images. They do not need the PSP toolchain.
 
