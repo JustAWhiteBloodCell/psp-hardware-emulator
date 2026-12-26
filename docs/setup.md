@@ -9,7 +9,7 @@ This lesson starts the menu of firmware 1.50 on a computer that has nothing yet.
 ## Before you start
 
 - **A computer with Debian 13.** A different Linux system needs the same programs, but its packages have other names.
-- **The updater of firmware 1.50 from Sony.** It is a file with the name `EBOOT.PBP`. This repo has no firmware, and this page does not tell where to get it.
+- **The updater of a firmware from Sony.** It is a file with the name `EBOOT.PBP`. The [quickstart](#quickstart) accepts each version from 1.50 to 2.50. [The steps](#the-steps) are for 1.50. This repo has no firmware, and this page does not tell where to get it.
 - **A connection to the Internet**, for the downloads.
 
 Git ignores all your files in the folder `firmware/`. Do not share them.
@@ -24,7 +24,7 @@ To play a game, you need the updater of 2.50. Do the steps 1, 2, 4 and 5 here, a
 
 ## Quickstart
 
-You need `git`, `python3` and the updater of a firmware from Sony, which is a file with the name `EBOOT.PBP`. Replace the path in the last line:
+You need `git`, `python3` and your updater. Replace the path in the last line:
 
 ```bash
 git clone https://github.com/JustAWhiteBloodCell/psp-hardware-emulator.git &&
@@ -33,6 +33,8 @@ python3 -I tools/start.py /path/to/EBOOT.PBP
 ```
 
 The last command does everything else. If a program is absent, it asks before it installs it. Then it makes the keys, the emulator, the console and an empty Memory Stick, and starts the console. The first time, it needs the Internet and some minutes for the build. **Later, use only the last command.** It then starts the console with your settings.
+
+If your updater is on a web server, you can give its address, which starts with `https://`, in place of the path. The command then loads the file one time.
 
 **To start a game,** add its ISO file. We tried a game only with firmware 2.50:
 
