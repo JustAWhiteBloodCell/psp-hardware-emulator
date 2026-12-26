@@ -6,11 +6,11 @@ import sys
 
 
 class SetupError(Exception):
-    """`code` is a fixed word for the app, and `command` is what a person can start."""
+    """`code` is a fixed word for the app, and a person can start the `commands`."""
 
-    def __init__(self, text, code, command=None):
+    def __init__(self, text, code, commands=()):
         super().__init__(text)
-        self.code, self.command = code, command
+        self.code, self.commands = code, commands
 
 
 class Terminal:
@@ -31,8 +31,8 @@ class Terminal:
     def use_network(self, address, reason):
         print(f"The setup now uses the network. Address: {address}. Reason: {reason}", flush=True)
 
-    def error(self, error, code, command=None):
-        print(f"start: {error}", *filter(None, [command]), sep="\n", file=sys.stderr)
+    def error(self, error, code, commands=()):
+        print(f"start: {error}", *commands, sep="\n", file=sys.stderr)
 
     def ready(self, console):
         print(f"The console is ready: {console}")
@@ -72,8 +72,8 @@ class Events:
         if not self.network_permitted:
             raise SetupError("the setup cannot continue without the network", "refused")
 
-    def error(self, error, code, command=None):
-        self.write("error", step=self.current, code=code, text=str(error), command=command)
+    def error(self, error, code, commands=()):
+        self.write("error", step=self.current, code=code, text=str(error), commands=[*commands])
 
     def ready(self, console):
         self.write("ready", console=str(console))

@@ -304,7 +304,7 @@ def main(argv):
     try:
         (check if args.check else setup)(args, out)
     except SetupError as error:
-        out.error(error, error.code, error.command)
+        out.error(error, error.code, error.commands)
         return 1
     except subprocess.CalledProcessError as error:
         out.error(f"this command failed: {' '.join(error.cmd)}", "command-failed")

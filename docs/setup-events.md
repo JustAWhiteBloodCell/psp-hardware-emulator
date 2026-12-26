@@ -23,7 +23,7 @@
 | `start`, `done` | `step`, the id of the step that starts or ends |
 | `progress` | `step`, `done` and `of`. Only the step `nand` has this event. `done` is the number of complete parts |
 | `ask` | `id`, `text` and `address`. See [The question](#the-question) |
-| `error` | `step`, `code`, `text` and `command`. `step` is null before the first step. `command` is null, or the commands that a person can start, one in each line |
+| `error` | `step`, `code`, `text` and `commands`. `step` is null before the first step. `commands` is a list of the commands that a person can start, and it can be empty |
 | `ready` | `console`, the full path of the folder. This is the last event of a correct setup |
 
 The ids of the steps are `programs`, `keys`, `boot-rom`, `emulator`, `nand` and `stick`.
@@ -43,7 +43,7 @@ The tool uses the network for the keys, for an updater with a web address, and f
 | `cannot-start` | The emulator cannot start this version |
 | `wrong-folder` | The folder of `--console` is not in `firmware/consoles` |
 | `console-exists` | The folder has a console with a different firmware |
-| `absent-programs` | A program is absent. `command` has the installation |
+| `absent-programs` | A program is absent. `commands` has the installation |
 | `refused` | The answer to the question was not yes |
 | `no-network` | A download failed |
 | `no-regions` | The image cannot read a disc. Only without `--setup-only` |

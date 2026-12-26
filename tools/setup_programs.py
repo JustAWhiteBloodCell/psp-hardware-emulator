@@ -85,7 +85,7 @@ def examine_old_compiler():
     folder = Path.home() / "pspdev"
     if folder.exists() and any(folder.iterdir()):
         raise SetupError(f"{folder} has no PSP compiler. Give this folder a different name first",
-                         "absent-programs", f"mv {folder} {folder}-old")
+                         "absent-programs", [f"mv {folder} {folder}-old"])
 
 
 def find_tools(can_install):
@@ -93,6 +93,6 @@ def find_tools(can_install):
     if COMPILER in commands:
         examine_old_compiler()
     if commands and not can_install:
-        raise SetupError("this computer needs more programs", "absent-programs", "\n".join(commands))
+        raise SetupError("this computer needs more programs", "absent-programs", commands)
     if commands:
         install(commands)

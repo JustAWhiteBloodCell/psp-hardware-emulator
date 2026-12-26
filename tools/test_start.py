@@ -250,7 +250,7 @@ class StartTest(unittest.TestCase):
         self.patch("absent_tools", lambda: ["install this", "and this"], setup_programs)
         code, events = self.start_app(self.updater)
         self.assertEqual((code, events[-1]["code"]), (1, "absent-programs"))
-        self.assertEqual(events[-1]["command"], "install this\nand this")
+        self.assertEqual(events[-1]["commands"], ["install this", "and this"])
         self.assertEqual(self.commands, [])
 
     def test_the_app_gets_a_code_for_a_failure(self):
@@ -265,7 +265,8 @@ class StartTest(unittest.TestCase):
         self.assertEqual((event["code"], event["step"]), ("command-failed", "boot-rom"))
 
     def test_the_app_gets_a_code_for_a_wrong_file(self):
-        self.assertEqual(self.start_app(self.top / "absent.pbp")[1][-1]["code"], "no-file")
+        event = self.start_app(self.top / "absent.pbp")[1][-1]
+        self.assertEqual((event["code"], event["step"], event["commands"]), ("no-file", None, []))
         self.version = "3.52"
         self.assertEqual(self.start_app(self.updater)[1][-1]["code"], "cannot-start")
         self.patch("version_of", VERSION_OF)
