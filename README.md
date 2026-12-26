@@ -28,7 +28,45 @@ What does not operate now:
 
 ## Build
 
-You need Rust and the development files of SDL 3.2.0 or newer. On Debian 13, the package is `libsdl3-dev`. The tests also need the software Vulkan driver of Mesa, from the package `mesa-vulkan-drivers`. Only a developer who changes a shader needs `glslc`, from the package with the same name.
+These steps are for Debian 13. Other Linux systems need the same programs, but the packages can have other names. We did not build on Windows or macOS.
+
+**1. Install the packages.**
+
+```bash
+sudo apt update
+```
+
+```bash
+sudo apt install build-essential git curl python3 pkgconf libssl3t64 libsdl3-dev mesa-vulkan-drivers
+```
+
+| Package | What needs it |
+|---|---|
+| `build-essential` | The linker for Rust, and the tools `make` and `gcc` for our boot ROM |
+| `git`, `curl` | The downloads of the steps 2, 3 and 5 |
+| `pkgconf`, `libsdl3-dev` | The window, the graphics, the sound and the controller. SDL must be 3.2.0 or newer |
+| `mesa-vulkan-drivers` | The graphics on an AMD or Intel GPU, or without a GPU. The tests need it too |
+| `python3`, `libssl3t64` | The tools for the firmware files |
+
+A computer with an NVIDIA GPU also needs the Vulkan driver of NVIDIA. We did not test this.
+
+**2. Install Rust 1.101 or newer.** This is the command of the [Rust project](https://rust-lang.org/tools/install/). Select the standard installation, and then open a new terminal.
+
+```bash
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+```
+
+**3. Get the source.**
+
+```bash
+git clone https://github.com/JustAWhiteBloodCell/psp-hardware-emulator.git
+```
+
+```bash
+cd psp-hardware-emulator
+```
+
+**4. Build the emulator and start it.** The first build downloads the Rust packages.
 
 ```bash
 cargo run -p psp
@@ -37,6 +75,28 @@ cargo run -p psp
 This shows a test picture, and it needs no firmware. If the window shows these eight color bars, the graphics operate:
 
 ![Eight vertical bars: white, yellow, cyan, green, magenta, red, blue and black](docs/pictures/test-picture.png)
+
+**5. Install the PSP compiler, if you want to start a firmware.** Our boot ROM and our programs for the PSP need it. These commands put the [release for Debian](https://pspdev.github.io/installation/debian.html) of the pspdev project into the folder `pspdev` of your home folder:
+
+```bash
+curl -L -o /tmp/pspdev.tar.gz https://github.com/pspdev/pspdev/releases/latest/download/pspdev-debian-latest.tar.gz
+```
+
+```bash
+tar -xzf /tmp/pspdev.tar.gz -C ~
+```
+
+```bash
+make -C bootrom build/bootrom.bin
+```
+
+**6. Run the checks, if you want to change the code.** They need the PSP compiler, but no file of the firmware.
+
+```bash
+tools/check.sh
+```
+
+A person who changes a shader also needs the package `glslc`.
 
 ## Start a firmware
 
@@ -48,11 +108,7 @@ Make these files first:
 
 1. `firmware/keys.txt`, with your [keys](firmware/README.md#keys)
 2. A [NAND image](docs/formats/nand-image.md#full-image) from your updater, or a dump of your console
-3. Our boot ROM, which needs the PSP compiler from pspdev:
-
-```bash
-make -C bootrom build/bootrom.bin
-```
+3. Our boot ROM, from step 5 of [Build](#build)
 
 Then start the firmware:
 
