@@ -4,10 +4,9 @@ use crate::{
     live_file::LiveFile,
     nand_changes::NandChanges,
     slot::{Removals, Slot},
-    stick_changes::StickChanges,
-    stick_image::StickImage,
     syscon_state::{LastRun, SysconState},
 };
+use console_files::{stick_changes::StickChanges, stick_image::StickImage};
 use psp_core::{machine::Machine, syscon::KeptState};
 use std::{error::Error, fs, time::SystemTime};
 

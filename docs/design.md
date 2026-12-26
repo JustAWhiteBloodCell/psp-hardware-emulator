@@ -7,6 +7,7 @@ This page gives the parts of the emulator and the interfaces between them.
 | Part | Job |
 |---|---|
 | `crates/psp-core` | The hardware. It has no window, no files and no threads |
+| `crates/console-files` | The files of a console, for the emulator and the desktop app. It has no window and no SDL |
 | `crates/psp` | The program. It shows the screen in an SDL3 window or writes it to an image. With `--boot`, it starts the machine |
 | `crates/gpu` | The GPU calls that the safe interface of `sdl3` does not have. `crates/psp` uses it for the renderer |
 

@@ -1,6 +1,6 @@
 //! Saves the state of the machine in files and loads it. See docs/design.md#saved-states
 
-use crate::output;
+use console_files::output;
 use psp_core::{
     machine::Machine,
     saved_state::{MAGIC, Origin},

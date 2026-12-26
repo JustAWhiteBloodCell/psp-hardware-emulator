@@ -2,7 +2,7 @@ use super::{
     saved_states::{near, refuse, run},
     with_files,
 };
-use psp::{stick_changes::StickChanges, stick_image::StickImage};
+use console_files::{stick_changes::StickChanges, stick_image::StickImage};
 use psp_core::memory_stick::Storage;
 use std::fs;
 

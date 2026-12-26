@@ -1,6 +1,6 @@
 //! Keeps the changes to the NAND in a file. See docs/formats/nand-changes.md
 
-use crate::kept_file::{Format, HASH_SIZE, KeptFile, Result, take};
+use console_files::kept_file::{Format, HASH_SIZE, KeptFile, Result, take};
 use psp_core::{
     crypto::sha1::sha1,
     nand::{ChangedPage, PAGE_SIZE},

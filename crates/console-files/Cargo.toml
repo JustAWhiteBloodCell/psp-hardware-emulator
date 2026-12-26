@@ -1,0 +1,13 @@
+[package]
+name = "console-files"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+psp-core = { path = "../psp-core" }
+
+[lints]
+workspace = true

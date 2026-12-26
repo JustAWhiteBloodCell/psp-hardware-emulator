@@ -1,4 +1,4 @@
-use psp::{stick_changes::StickChanges, stick_image::StickImage};
+use console_files::{stick_changes::StickChanges, stick_image::StickImage};
 use psp_core::memory_stick::{Sector, Storage, StorageError};
 use std::{
     env, fs,

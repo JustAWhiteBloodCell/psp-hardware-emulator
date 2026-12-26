@@ -1,6 +1,6 @@
 //! A disc image that stays in the file of the user. See docs/hardware/umd.md#disc-image.
 
-use crate::{read_map::ReadMap, sector_file::SectorFile};
+use console_files::{read_map::ReadMap, sector_file::SectorFile};
 use psp_core::disc::{Disc, GAME_CODES, Region, SECTOR_SIZE, SectorError, regions_of};
 use std::{cell::RefCell, error::Error, rc::Rc};
 

@@ -1,6 +1,6 @@
 //! Keeps the clock and the memory of syscon in a file. See docs/formats/syscon-state.md
 
-use crate::kept_file::{Format, KeptFile, Result};
+use console_files::kept_file::{Format, KeptFile, Result};
 use psp_core::{
     saved_state::{Section, StateError},
     syscon::KeptState,

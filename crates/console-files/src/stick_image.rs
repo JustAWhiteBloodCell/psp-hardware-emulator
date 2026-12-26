@@ -48,7 +48,7 @@ impl StickImage {
     }
 
     /// Replaces all changes. Each sector must be in the image.
-    pub(crate) fn set_changes(&self, changes: Changes) {
+    pub fn set_changes(&self, changes: Changes) {
         let mut image = self.0.borrow_mut();
         image.changes = changes;
         image.write_count += 1;

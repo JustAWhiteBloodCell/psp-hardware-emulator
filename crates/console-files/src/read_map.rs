@@ -7,12 +7,12 @@ use std::fmt;
 pub struct ReadMap(Vec<u64>);
 
 impl ReadMap {
-    pub(crate) fn new(sectors: u32) -> Self {
+    pub fn new(sectors: u32) -> Self {
         Self(vec![0; sectors.div_ceil(u64::BITS) as usize])
     }
 
     /// The sector must be in the image.
-    pub(crate) fn mark(&mut self, sector: u32) {
+    pub fn mark(&mut self, sector: u32) {
         self.0[(sector / u64::BITS) as usize] |= 1 << (sector % u64::BITS);
     }
 

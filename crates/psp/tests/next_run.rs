@@ -3,10 +3,10 @@
 #[path = "program/temporary.rs"]
 mod temporary;
 
+use console_files::stick_image::StickImage;
 use psp::{
     boot,
     next_run::{NextRun, Options},
-    stick_image::StickImage,
 };
 use psp_core::{
     graphics_engine::GraphicsEngine,

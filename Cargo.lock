@@ -9,6 +9,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06"
 
 [[package]]
+name = "console-files"
+version = "0.1.0"
+dependencies = [
+ "psp-core",
+]
+
+[[package]]
 name = "gpu"
 version = "0.1.0"
 dependencies = [
@@ -31,6 +38,7 @@ checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
 name = "psp"
 version = "0.1.0"
 dependencies = [
+ "console-files",
  "gpu",
  "psp-core",
  "rust_h264",

@@ -1,6 +1,7 @@
 //! Inserts and removes a medium of the user during a run. See docs/menu-bar.md#rules
 
-use crate::{iso_file::IsoFile, menu::Place, presses::frames, stick_image::StickImage};
+use crate::{iso_file::IsoFile, menu::Place, presses::frames};
+use console_files::stick_image::StickImage;
 use psp_core::{machine::Machine, memory_stick::Stick};
 use std::ops::RangeInclusive;
 

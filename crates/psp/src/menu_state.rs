@@ -5,8 +5,8 @@ use crate::{
     session::STEPS_PER_FRAME,
     slot::Slots,
     states::{self, LoadedFile, read_origin, replace_state},
-    stick_image::{Changes, StickImage},
 };
+use console_files::stick_image::{Changes, StickImage};
 use psp_core::{machine::Machine, saved_state::Origin};
 use std::{error::Error, mem};
 

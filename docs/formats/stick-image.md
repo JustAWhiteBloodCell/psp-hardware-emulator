@@ -1,6 +1,6 @@
 # Memory Stick image
 
-An image has the sectors of the user area of a [Memory Stick](../hardware/memory-stick-media.md) in sequence, with 512 bytes for each. The first sector is the MBR. This is the same as a direct copy of a stick on a computer. The image does not contain the [attributes](../hardware/memory-stick-media.md#attributes-in-the-emulator), so the emulator makes them. The code is `crates/psp/src/stick_image.rs`.
+An image has the sectors of the user area of a [Memory Stick](../hardware/memory-stick-media.md) in sequence, with 512 bytes for each. The first sector is the MBR. This is the same as a direct copy of a stick on a computer. The image does not contain the [attributes](../hardware/memory-stick-media.md#attributes-in-the-emulator), so the emulator makes them. The code is `crates/console-files/src/stick_image.rs`.
 
 **An image can contain your files, games and custom firmware. Do not share it or commit it.** Put it in `firmware/sticks/`, for example as `NAME.img`. Git ignores this folder and all `.img` files. `tools/guard.sh` also finds an image with a different name, because its first sector ends with `55 AA`.
 
@@ -37,7 +37,7 @@ There is no tool that gets the files out of an image yet.
 
 ## Changes
 
-This code is `crates/psp/src/stick_changes.rs`. All numbers are little-endian and 32 bits long.
+This code is `crates/console-files/src/stick_changes.rs`. All numbers are little-endian and 32 bits long.
 
 | Offset | Size | Contents |
 |---|---|---|
@@ -65,6 +65,6 @@ A failure during the write keeps the old file, as for the [NAND changes](nand-ch
 
 ## Sources
 
-The format of the changes is our own. All facts about it come from our code, `crates/psp/src/stick_changes.rs`.
+The format of the changes is our own. All facts about it come from our code, `crates/console-files/src/stick_changes.rs`.
 
-An image has the format of a usual disk with an MBR and a FAT file system. The facts about our images come from our code, `tools/stick_image.py` and `crates/psp/src/stick_image.rs`. The page about the [Memory Stick](../hardware/memory-stick-media.md#sources) has the sources for what the firmware accepts.
+An image has the format of a usual disk with an MBR and a FAT file system. The facts about our images come from our code, `tools/stick_image.py` and `crates/console-files/src/stick_image.rs`. The page about the [Memory Stick](../hardware/memory-stick-media.md#sources) has the sources for what the firmware accepts.

@@ -3,12 +3,12 @@
 #[path = "program/temporary.rs"]
 mod temporary;
 
+use console_files::stick_image::StickImage;
 use psp::{
     boot,
     menu::Place,
     menu_state::MenuState,
     slot::{Removals, Slot, Slots},
-    stick_image::StickImage,
 };
 use psp_core::{
     access::Access,
