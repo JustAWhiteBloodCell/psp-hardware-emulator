@@ -9,7 +9,7 @@ if [ -x "$PSPDEV/bin/psp-gcc" ]; then
     done
     for program in suite/module suite/threads suite/files-stick suite/files-disc \
             suite/graphics suite/memory suite/sound suite/save-data suite/clock suite/exit \
-            suite/display suite/buttons suite/shading; do
+            suite/display suite/buttons suite/shading suite/vertices; do
         make -s -C "$program" stick iso >/dev/null
     done
     python3 -I check_stick.py

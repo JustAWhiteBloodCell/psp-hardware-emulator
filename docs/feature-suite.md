@@ -2,7 +2,7 @@
 
 The feature suite tells a person which features operate on a firmware image. The person can be the developer of a custom firmware (CFW) who wants to know if games will load.
 
-**A part of this page is a design.** The [command](#command) and the programs `module`, `threads`, `clock`, `exit`, `save-data`, `sound`, `memory`, `files-stick`, `files-disc`, `graphics`, `display`, `buttons` and `shading` exist now. The other programs do not. The label `guess` shows which parts need a trial first.
+**A part of this page is a design.** The [command](#command) and the programs `module`, `threads`, `clock`, `exit`, `save-data`, `sound`, `memory`, `files-stick`, `files-disc`, `graphics`, `display`, `buttons`, `shading` and `vertices` exist now. The other programs do not. The label `guess` shows which parts need a trial first.
 
 The suite has small programs of our own. Each program examines one feature and writes its result. The same programs run in the emulator and on a console.
 
@@ -205,6 +205,7 @@ The sequence is the sequence of the work. The first group has what the first gam
 | `files-disc` | Read by path and by sector number, seek, folders, also asynchronous | `guest/suite/files-disc` | See [Files on the disc](#files-on-the-disc) |
 | `graphics` | Areas of the [page](hardware/graphics-engine.md): lists, shapes, transformation, textures, blending, pixel tests and copies | `guest/suite/graphics` | It reads the pixels from the graphics memory. See [Graphics](#graphics) |
 | `shading` | Light, fog, smooth colors and linear filters | `guest/suite/shading` | See [Shading](#shading) |
+| `vertices` | Morphing, bones and curved surfaces | `guest/suite/vertices` | See [Vertices](#vertices) |
 | `display` | Vertical blank, pixel formats, change of the buffer, and the frame time | `guest/suite/display` | See [Display](#display) |
 | `buttons` | Each button and the analog stick | `guest/suite/buttons` | See [Buttons](#buttons) |
 | `sound` | Output 0 with its channels and volumes, and output 1 with other sample rates | `guest/suite/sound` | See [Sound](#sound). `tones` plays, but examines nothing. Emulator: write the words of the output to a file |
@@ -450,7 +451,7 @@ The program has 63 checks:
 
 On 1.50, all 63 checks passed from the disc and from the stick. With the deliberate error, the result was `FAIL`. `inferred` from three runs in the emulator, with the software driver for the GPU of the host. The expected values are `documented` on the page of the graphics engine, and no console verified them with this program.
 
-It only measures the number of pixels of a line and of a triangle with centers on its side. [Shading](#shading) has light, fog, smooth colors and linear filters. No program examines curved surfaces, bones, morphing, levels, compressed textures and dithering. Each of them is a later program or a later check.
+It only measures the number of pixels of a line and of a triangle with centers on its side. [Shading](#shading) has light, fog, smooth colors and linear filters. [Vertices](#vertices) has curved surfaces, bones and morphing. No program examines levels, compressed textures and dithering. Each of them is a later program or a later check.
 
 ### Display
 
@@ -489,6 +490,23 @@ The program has 21 checks. It uses the code of `graphics` for its lists.
 - All lengths, areas and scales are powers of 2 or simple ratios. Thus the open questions of the page about the precision have no effect.
 - On 1.50, all 21 checks passed from the disc and from the stick. `inferred` from the runs in the emulator, with the software driver
 - It does not examine a power of the specular light or of a spot, more than one light, the second color, lines, levels and a smaller picture.
+
+### Vertices
+
+The program has 37 checks. It uses the code of `graphics` for its lists. Most checks compare all 4096 pixels of the buffer, so a pixel outside the figure is also a failure.
+
+| Area | Checks |
+|---|---|
+| Morphing | The position with 2 and 8 morph vertices, one morph vertex, an index, and the color with its limit and with 16 bits |
+| Bones | The second, third and eighth bone, two bones together, 7 weights, a sum of 2, a turned normal, and vertices without weights |
+| Bezier surfaces | The area, two patches, 0 divisions, 2 lines of points, the colors of the two triangles, a curve, points and lines |
+| Splines | No open edge, all edges open, and only the first edge of U open |
+| Surfaces with matrices | The area, the normal with its two signs, and the texture coordinates that the GE makes |
+
+- The expected values are `documented` on the page of the graphics engine. All weights are powers of 2, and all sides are far from the centers of the pixels. Thus the open questions of the page have no effect.
+- Two sources disagree about the bone weights of morph vertices. The program shows the pixels for each of the two rules as a `measure`. A console can give the answer. See [Morphing](hardware/graphics-engine.md#morphing).
+- On 1.50, all 37 checks passed from the disc and from the stick. With the deliberate error, the result was `FAIL`. `inferred` from the runs in the emulator, with the software driver
+- It does not examine a surface with morph vertices, bones or indices, the lines of a surface with more than one division, and the culling of a surface.
 
 ## Expected results
 
