@@ -59,6 +59,7 @@ The IPL only reads. It has no function that writes or erases a page.
 - A block with a mark, with no valid state or with a wrong ECC of the spare data is not used.
 - If a logical block has two copies, the IPL uses the newer one.
 - A part of a long name must have the correct number. If not, the IPL does not use the long name.
+- A folder has 65536 entries or less, so a loop in its clusters ends. For a loop in the clusters of a file, the IPL reads incorrect data up to the size of the file. The signature of a module finds this.
 - **The IPL does not correct errors with the ECC of the pages.** The emulator makes no such error.
 
 ## Blocks

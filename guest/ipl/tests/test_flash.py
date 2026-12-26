@@ -129,6 +129,13 @@ class FlashTest(unittest.TestCase):
             self.put(image, folder, content)
             self.assertEqual(self.read(path, image)[0], NO_FILE, (number, wrong))
 
+    def test_a_folder_with_a_loop_ends(self):
+        folder = self.find_folder("a_file".encode("utf-16-le")[:10])
+        image, content = bytearray(IMAGE), self.data(IMAGE, folder)
+        cluster = int.from_bytes(content[26:28], "little")
+        self.link(image, cluster, cluster)
+        self.assertEqual(self.read("many/absent", image)[0], NO_FILE)
+
     def find_folder(self, text):
         """Give the first logical block of the folder that has this text."""
         return next(number for number in range(FIRST_DATA, ALL_BLOCKS)

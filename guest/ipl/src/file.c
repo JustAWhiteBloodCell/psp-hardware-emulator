@@ -6,6 +6,8 @@
 
 enum { ATTRIBUTES = 11, IS_VOLUME = 0x08, IS_FOLDER = 0x10, CLUSTER = 26, SIZE = 28 };
 enum { END_OF_FOLDER = 0, DELETED = 0xE5 };
+/* A folder can have 65536 entries. With this limit, a loop in the chain also ends. */
+enum { MOST_FOLDER_SECTORS = 65536 / (SECTOR_SIZE / FOLDER_ENTRY_SIZE) };
 
 /* The place of a sector in a folder or a file. */
 struct place {
@@ -48,6 +50,7 @@ static const uint8_t *find_entry(const struct volume *volume, uint32_t cluster, 
                                  uint32_t size)
 {
 	struct place place = {cluster, 0};
+	uint32_t left = MOST_FOLDER_SECTORS;
 
 	long_name.is_used = false;
 	do {
@@ -59,7 +62,7 @@ static const uint8_t *find_entry(const struct volume *volume, uint32_t cluster, 
 			if (result != NOT_HERE)
 				return result == FOUND ? entries + at : 0;
 		}
-	} while (move(volume, &place));
+	} while (--left && move(volume, &place));
 	return 0;
 }
 
