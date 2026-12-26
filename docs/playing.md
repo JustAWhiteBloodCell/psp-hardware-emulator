@@ -1,6 +1,6 @@
 # How to play
 
-This page tells how to start a game with firmware 2.50. If you have no console yet, first follow [From an empty clone to the menu](setup.md). It starts 1.50, and it explains each step. We tried each command of this page. See [the tests](#tests).
+This page tells how to start a game with firmware 2.50. If you have no console yet, first follow [From an empty clone to the menu](setup.md). It starts 1.50, and it explains each step. Its [quickstart](setup.md#quickstart) has all commands of this page in three blocks. We tried each command of this page. See [the tests](#tests).
 
 Do all steps in the folder of this repo. Do the steps of [Preparation](#preparation) one time.
 
@@ -15,14 +15,21 @@ Do the steps [1](setup.md#1-install-the-packages-rust-and-the-psp-compiler) and 
 This repo has no file of Sony. Make the folders for your files:
 
 ```bash
-mkdir -p firmware/updaters firmware/unpacked firmware/consoles/my-psp firmware/sticks/my-stick firmware/games
+mkdir -p firmware/updaters firmware/unpacked firmware/consoles/psp-250 firmware/sticks/my-stick firmware/games
 ```
 
 | Your file | Put it here |
 |---|---|
-| The updater of firmware 2.50, with the name `EBOOT.PBP` | `firmware/updaters/250.PBP` |
+| The updater of firmware 2.50, with the name `EBOOT.PBP`. This is not the updater of 1.50 | `firmware/updaters/250.PBP` |
 | The keys. [Step 4](setup.md#4-make-the-key-file) of the setup makes this file | `firmware/keys.txt` |
 | The image of your UMD, as an ISO file | `firmware/games/my-game.iso` |
+
+This command copies the updater. Replace the path in the first line:
+
+```bash
+UPDATER=/path/to/EBOOT.PBP
+cp "$UPDATER" firmware/updaters/250.PBP
+```
 
 Git ignores all these files. Do not share them.
 
@@ -33,15 +40,15 @@ Do [step 5](setup.md#5-build-the-boot-rom-and-the-emulator) of the setup.
 ### 4. Make the image of the firmware
 
 ```bash
-python3 -I tools/pbp.py extract firmware/updaters/250.PBP firmware/unpacked/my-updater
+python3 -I tools/pbp.py extract firmware/updaters/250.PBP firmware/unpacked/my-updater-250
 ```
 
 ```bash
-python3 -I tools/psar.py extract firmware/unpacked/my-updater/DATA.PSAR firmware/unpacked/my-firmware
+python3 -I tools/psar.py extract firmware/unpacked/my-updater-250/DATA.PSAR firmware/unpacked/my-firmware-250
 ```
 
 ```bash
-python3 -I tools/nand_image.py firmware/unpacked/my-firmware/ipl/psp_ipl.bin firmware/unpacked/my-firmware/flash0 firmware/consoles/my-psp/nand.bin --invented-regions
+python3 -I tools/nand_image.py firmware/unpacked/my-firmware-250/ipl/psp_ipl.bin firmware/unpacked/my-firmware-250/flash0 firmware/consoles/psp-250/nand.bin --invented-regions
 ```
 
 The firmware reads a disc only with the last option.
@@ -51,13 +58,13 @@ The firmware reads a disc only with the last option.
 This command makes a stick of 1 GB with the files of the folder `firmware/sticks/my-stick`. The folder can be empty.
 
 ```bash
-python3 -I tools/stick_image.py firmware/sticks/my-stick firmware/consoles/my-psp/stick.img --megabytes 1024
+python3 -I tools/stick_image.py firmware/sticks/my-stick firmware/consoles/psp-250/stick.img --megabytes 1024
 ```
 
 ### 6. Do the first setup
 
 ```bash
-target/fast/psp --console firmware/consoles/my-psp
+target/fast/psp --console firmware/consoles/psp-250
 ```
 
 1. A blue page tells that the setting information is corrupted. This is correct, because the image has no settings. Press circle, which is the key C.
@@ -73,7 +80,7 @@ target/fast/psp --console firmware/consoles/my-psp
 Use this command each time, also on the next day:
 
 ```bash
-target/fast/psp --console firmware/consoles/my-psp --disc firmware/games/my-game.iso
+target/fast/psp --console firmware/consoles/psp-250 --disc firmware/games/my-game.iso
 ```
 
 The game starts without a button. The window has sound. Click `End` when you want to stop.
@@ -149,6 +156,7 @@ We tried only one game: its title, its player name, the pages of its menus and t
 | "Setting information is corrupted." | Usual in the first setup. If it comes later, the file `nand.changes` is absent |
 | "Set the time and date." after the first setup | The file `syscon` is absent. Set the date again |
 | "To start, you must update to version ..." | The game needs a newer firmware |
+| "The disc could not be read." | If you made the image without `--invented-regions`, this is the probable cause (`guess`). Make a new image with this option in a new folder of a console, and do the first setup again. Other causes: the [type of the disc](hardware/umd.md#region-codes) does not agree with its region codes, or the ISO file has no [CD-XA data](hardware/umd.md#disc-image) |
 | "The game could not be started. (80020148)" | The program is not from Sony, or the package on the stick is not correct |
 | "Corrupted Data" in the list of the Memory Stick | The folder contains no correct package |
 | "... does not exist. See docs/playing.md" | You did not do a step of the [preparation](#preparation), or the name of the file is wrong |

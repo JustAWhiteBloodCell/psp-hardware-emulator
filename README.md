@@ -4,6 +4,8 @@ This project emulates the hardware of the Sony PSP. Its goal is to start existin
 
 The emulator copies the hardware and not the functions of the firmware. It does not change the firmware and has no special code for one version.
 
+**To start quickly, use the [quickstart](docs/setup.md#quickstart).** It has all commands, from the packages to the menu of a console and a game.
+
 This repo contains no firmware, no games and no keys. You supply your own files. See [firmware/README.md](firmware/README.md).
 
 ## What operates now
