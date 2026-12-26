@@ -343,7 +343,7 @@ These are the times of complete runs with the software driver and no window (`in
 | Start of a mission of a game | Time of the run | 30.6 s | 25.4 s |
 | Start of a mission of a game | Time of the CPU | 52.0 s | 54.6 s |
 
-The time of the CPU includes the threads of the driver. We did not examine why it is longer in the mission.
+The time of the CPU includes the threads of the driver. It is longer in the mission, but the work is the same: the number of draws, write-backs and page faults does not change. The emulator and the driver now operate at the same time, and this is probably the reason (`inferred`). On one core of the host, the two programs need almost the same time of the CPU: 23.5 s and 23.8 s, without more threads for the driver.
 
 **A possible later step: show the image of the GPU directly.** The picture is now a reader of the memory, so each picture needs a write-back. In a game, 64 % of the write-backs of the colors had only the screen as a reader, and the CPU also read the other 36 % (`inferred`, from a count in one scene). The window could show the image from the renderer without the memory. The gain is then possible only for the 64 %.
 
