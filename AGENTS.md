@@ -20,7 +20,8 @@ The emulator must run official firmware and custom firmware. The first custom fi
 
 ## Decisions
 
-- The emulator uses Rust. SDL3, through the Rust `sdl3` package, does the window, the rendering and the controller input. We do not use GPUI or iced. A small menu bar in the SDL window is sufficient. The GPU of the host draws the graphics of the PSP. Only `crates/gpu` can have `unsafe` code, for the few GPU calls that `sdl3` does not have.
+- The emulator uses Rust. SDL3, through the Rust `sdl3` package, does the window, the rendering and the controller input. A small menu bar in the SDL window is sufficient. The emulator does not use GPUI or iced. The GPU of the host draws the graphics of the PSP. Only `crates/gpu` can have `unsafe` code, for the few GPU calls that `sdl3` does not have.
+- The desktop app in `launcher/` uses GPUI, `fatfs` and `serde_json`. The owner permitted them on 2026-12-26, and only for this app. It starts the emulator as a separate program.
 - Emulate hardware, not firmware behavior. Do not patch firmware or replace its functions. Do not add special code for one version.
 - The Python tools can use libcrypto from OpenSSL. They have no other dependencies.
 - The license of the project is GPL 3.0 or later. Each new dependency must permit this. The rule about the code of [other projects](#other-projects) does not change.
@@ -85,6 +86,7 @@ Give each register, timing or unusual behavior one of these labels. Put the fact
 | `docs/design.md` | The parts of the emulator and their interfaces |
 | `docs/menu-bar.md` | The menu bar in the window |
 | `crates/` | The emulator |
+| `launcher/` | The desktop app, with its own workspace. See `docs/launcher.md` |
 | `guest/` | Our own programs for the PSP. See `docs/guest-programs.md` |
 | `docs/own-ipl.md` | The IPL that we write ourselves, in `guest/ipl/` |
 | `docs/build-ipl.md` | The steps to build and start this IPL |
