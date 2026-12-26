@@ -105,6 +105,16 @@ These documents belong to their publishers. We used only facts.
 | [`rust_h264`](https://github.com/roticv/rust_h264) | roticv | [MIT](https://github.com/roticv/rust_h264/blob/feacbfadcbbe1a55e39a78365283c6fd52cec497/LICENSE-MIT) or Apache 2.0. We use MIT. The text is in `licenses/` | [Pictures of a video](design.md#video-library) |
 | `bitflags`, `libc`, `pkg-config`, `vcpkg` | The authors in their `Cargo.toml` | MIT or Apache 2.0 | `sdl3` and `sdl3-sys` need them |
 
+### In the desktop app
+
+Only `launcher/` uses this software. See [Packages](launcher.md#packages) for the other packages that GPUI needs, and their licenses.
+
+| Software | Authors | License | Use |
+|---|---|---|---|
+| [GPUI](https://github.com/zed-industries/gpui) 0.3.0 | Zed Industries | Apache 2.0, in its `LICENSE-APACHE` | The window |
+| [`fatfs`](https://github.com/rafalh/rust-fatfs) 0.3.6 | Rafał Harabień | MIT, in its `LICENSE.txt` | The files on a Memory Stick |
+| [`serde_json`](https://github.com/serde-rs/json) 1.0.150 | Erick Tryzelaar and David Tolnay | MIT or Apache 2.0 | The events of the setup |
+
 ### To build and test
 
 | Software | Authors | License | Use |
