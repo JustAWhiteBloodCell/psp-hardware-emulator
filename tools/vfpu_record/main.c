@@ -7,6 +7,7 @@
 #include "output.h"
 #include "record.h"
 #include "runs.h"
+#include "stream.h"
 
 PSP_MODULE_INFO("VFPU recorder", PSP_MODULE_USER, 1, 0);
 

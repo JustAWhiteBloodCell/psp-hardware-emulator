@@ -119,7 +119,8 @@ class ProgramTest(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         cls.addClassCleanup(folder.cleanup)
         cls.program = Path(folder.name, "copy_operands")
-        sources = [here / name for name in ("test_copy_operands.c", "record.c", "output.c", "runs.c")]
+        sources = [here / name for name in ("test_copy_operands.c", "record.c", "stream.c",
+                                         "output.c", "runs.c")]
         command = ["cc", "-O2", "-Wall", "-Werror", "-o", cls.program, *sources]
         subprocess.run(command, check=True)
         cls.data = cls.run_program("full").stdout

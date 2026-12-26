@@ -4,6 +4,7 @@
 #include "output.h"
 #include "record.h"
 #include "runs.h"
+#include "stream.h"
 
 static void copy_operands(const uint32_t *operands, uint32_t *results)
 {
