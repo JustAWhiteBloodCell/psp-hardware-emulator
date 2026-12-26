@@ -1,6 +1,6 @@
 # The desktop app. See docs/launcher.md
 [workspace]
-members = ["core"]
+members = ["app", "core"]
 resolver = "3"
 
 [workspace.package]

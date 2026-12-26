@@ -1,6 +1,6 @@
 # Desktop app
 
-This page describes the design of the desktop app in `launcher/`. With the app, a person uses the emulator without a terminal: it does the setup, and it manages consoles, Memory Sticks and discs. The app is not complete, and it has no window yet.
+This page describes the design of the desktop app in `launcher/`. With the app, a person uses the emulator without a terminal: it does the setup, and it manages consoles, Memory Sticks and discs. The app is not complete.
 
 ## Decisions
 
@@ -42,7 +42,15 @@ These are the direct packages. Only `launcher/` uses them.
 
 | Package | Use | License |
 |---|---|---|
-| [`serde_json`](https://crates.io/crates/serde_json/1.0.150) 1.0.150 | The events of the setup | MIT or Apache 2.0 |
+| [`gpui`](https://crates.io/crates/gpui/0.3.0) and `gpui_platform` 0.3.0 | The window | Apache 2.0 |
+| [`serde_json`](https://crates.io/crates/serde_json/1.0.150) 1.0.150 | The events of the setup. GPUI also uses it | MIT or Apache 2.0 |
+
+On Linux, the app has 441 packages with GPUI 0.3.0 and its options for Wayland and X11. `Cargo.lock` has more, because it is for all systems. The [list of licenses](https://www.gnu.org/licenses/license-list.html) of the GNU project tells these facts:
+
+- **Apache 2.0** is compatible with version 3 of the GPL, but not with version 2.
+- **MPL 2.0** permits a combination with the GPL. Only `option-ext` 0.2.0 has this license. A package can refuse this with a note, "Incompatible With Secondary Licenses". The files of `option-ext` do not have the note. Only the text of the license has its general example.
+- **CC0** is compatible with the GPL. Only `tiny-keccak` 2.0.2 has it.
+- **Unicode 3.0** is not on this list. The list has only an older license of Unicode, which is compatible. 22 packages have the new one.
 
 ## Tests
 
