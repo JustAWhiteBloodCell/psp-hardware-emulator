@@ -32,6 +32,10 @@ static const u8 Px1[20] = {c_bytes(6, 20)};
 static const u8 Py1[20] = {c_bytes(7, 20)};
 """
 DECRYPTER = f"""
+static const u8 g_signcheckKeys0[0x10] = {c_bytes(0xB2)};
+static const u8 g_signcheckKeys1[0x10] = {{
+	{c_bytes(0xB1)[1:-1]}
+}};
 static const u32 g_first[] = {{ {"0x01020304, " * 36} }};
 static const u32 g_second[] = {{ {"0x05060708, " * 36} }};
 static const TAG_INFO g_tagInfo[] =
@@ -78,6 +82,12 @@ class KeysTest(unittest.TestCase):
         self.assertEqual(keys["kirk7-7f"], b"\x7f" * 16)
         self.assertEqual(keys["module-0a00000b-21"], b"\x04\x03\x02\x01" * 36)
 
+    def test_writes_the_two_constants_of_the_layer_of_the_console(self):
+        self.run_tool()
+        keys = decrypt_psp.read_keys(self.out.read_text())
+        self.assertEqual(keys["module-console-1"], b"\xb1" * 16)
+        self.assertEqual(keys["module-console-2"], b"\xb2" * 16)
+
     def test_uses_the_first_of_two_equal_tags(self):
         self.run_tool()
         self.assertNotIn("module-0a00000b-22", self.out.read_text())
@@ -102,6 +112,7 @@ class KeysTest(unittest.TestCase):
                            ("ext/libkirk/kirk_engine.c", ENGINE.replace("{0x05, ", "{", 1)),
                            ("ext/libkirk/kirk_engine.c", ENGINE.replace("keyvault", "other")),
                            ("Core/ELF/PrxDecrypter.cpp", DECRYPTER.replace("g_first[]", "other[]")),
+                           ("Core/ELF/PrxDecrypter.cpp", DECRYPTER.replace("Keys1", "Other")),
                            ("Core/ELF/PrxDecrypter.cpp", "")):
             with self.subTest(name):
                 self.write("ext/libkirk/kirk_engine.c", ENGINE)

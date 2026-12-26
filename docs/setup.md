@@ -20,7 +20,7 @@ Git ignores all your files in the folder `firmware/`. Do not share them.
 - Your key file `firmware/keys.txt`
 - The boot ROM `bootrom/build/bootrom.bin`. You can also build it again in step 5
 
-To play a game, you need 2.50 and more keys. Do the steps 1, 2 and 5 here, and then continue with [How to play](playing.md).
+To play a game, you need the updater of 2.50. Do the steps 1, 2, 4 and 5 here, and then continue with [How to play](playing.md). The key file of step 4 is sufficient for 2.50 too.
 
 ## The steps
 
@@ -114,13 +114,15 @@ Then make the key file:
 python3 -I tools/ppsspp_keys.py ~/ppsspp-keys
 ```
 
-You see `wrote 148 keys to` and the name of the file. Then examine the file. This command shows names, but no key:
+You see `wrote 150 keys to` and the name of the file. Then examine the file. This command shows names, but no key:
 
 ```bash
 python3 -I tools/check_keys.py
 ```
 
-The line `complete      firmware 1.50 to 1.52` must be there. The other versions are not complete, because the first command does not write all keys. [Keys](../firmware/README.md#keys) tells which ones are absent.
+The lines `complete      firmware 1.50 to 1.52` and `complete      firmware 2.00 to 2.50` must be there. 6.61 is not complete, because the first command does not write all its keys. [Keys](../firmware/README.md#keys) tells which ones are absent.
+
+If you have a key file with 148 keys from an older version of the command, move it to a different place first. The command does not write over a file.
 
 ### 5. Build the boot ROM and the emulator
 

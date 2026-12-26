@@ -21,7 +21,7 @@ mkdir -p firmware/updaters firmware/unpacked firmware/consoles/my-psp firmware/s
 | Your file | Put it here |
 |---|---|
 | The updater of firmware 2.50, with the name `EBOOT.PBP` | `firmware/updaters/250.PBP` |
-| The keys. 2.50 needs more keys than 1.50. See [Keys](../firmware/README.md#keys) | `firmware/keys.txt` |
+| The keys. [Step 4](setup.md#4-make-the-key-file) of the setup makes this file | `firmware/keys.txt` |
 | The image of your UMD, as an ISO file | `firmware/games/my-game.iso` |
 
 Git ignores all these files. Do not share them.

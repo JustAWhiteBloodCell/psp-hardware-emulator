@@ -75,10 +75,10 @@ We used the commit `96a3b9134c` of PPSSPP, from 2026-11-26. A different version 
 | `kirk1`, `kirk1-ecdsa` | Yes |
 | `kirk7-00` to `kirk7-7f` | Yes, all 128 |
 | 18 tables | Yes. These are all tables for 1.50 to 2.50, but none for the modules of 6.61 |
-| `module-console-1`, `module-console-2` | No. The loader in the IPL of 2.50 contains the two constants. We have no command that gets them |
+| `module-console-1`, `module-console-2` | Yes |
 | `kirk17-curve` | No. The [sources](../docs/hardware/kirk.md#sources) of that page describe the curve. We have no command that gets it |
 | The three tables of 6.61 | No. We have no command for them |
 | `psar-names-661` | No. The updater program of 6.61 contains the key. We have no command that gets it |
 | `kirk18` | No. It is in the hardware of one console, and we have no command for it |
 
-**Thus a new person can start 1.50 to 1.52 with the commands of this repo. For 2.00 and later, you must get the other names yourself.**
+**Thus the commands of this repo make all keys for 1.50 to 2.50.** For 6.61, you must get the other names yourself. [Step 4 of the setup](../docs/setup.md#4-make-the-key-file) has all commands, also for the download of the PPSSPP source.

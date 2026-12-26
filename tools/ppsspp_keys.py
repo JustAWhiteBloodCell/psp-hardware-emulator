@@ -65,6 +65,12 @@ def module_tables(source, keys):
     return tables
 
 
+def console_constants(source):
+    """The names have the sequence of use. See docs/formats/psp-module.md#layer-of-the-console"""
+    yield "module-console-1", bytes(numbers(source, "g_signcheckKeys1", 16))
+    yield "module-console-2", bytes(numbers(source, "g_signcheckKeys0", 16))
+
+
 def main(argv):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("ppsspp", type=Path, help="the PPSSPP source folder")
@@ -72,7 +78,8 @@ def main(argv):
     out = default_root() / "keys.txt"
     try:
         keys = dict(kirk_keys((args.ppsspp / ENGINE).read_text()))
-        keys |= module_tables((args.ppsspp / DECRYPTER).read_text(), keys)
+        decrypter = (args.ppsspp / DECRYPTER).read_text()
+        keys |= module_tables(decrypter, keys) | dict(console_constants(decrypter))
         with out.open("x") as file:
             file.write("# Do not share this file. See firmware/README.md.\n")
             file.writelines(f"{name} = {key.hex()}\n" for name, key in keys.items())
