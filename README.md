@@ -131,28 +131,10 @@ A letter is a position on a US keyboard. The keyboard has no keys for the analog
 
 ## Documents
 
+The [index of the documents](docs/README.md) lists all pages. Good first pages:
+
+- [How to play](docs/playing.md): from your files to a game
+- [Firmware targets](docs/targets.md): what operates in each version
+- [Design](docs/design.md): the parts of the emulator
+- [Hardware sources](docs/hardware/sources.md): where our facts come from
 - [AGENTS.md](AGENTS.md): the goal, the decisions and the work rules
-- [docs/targets.md](docs/targets.md): the firmware versions and the custom firmware
-- [docs/design.md](docs/design.md): the parts of the emulator and their interfaces
-- [docs/menu-bar.md](docs/menu-bar.md): the menu bar in the window
-- [docs/guest-programs.md](docs/guest-programs.md): our own programs for the PSP
-- [docs/testing.md](docs/testing.md): test-driven development and the firmware suite
-- [docs/worktrees.md](docs/worktrees.md): how we divide and merge work
-- [docs/code.md](docs/code.md) and [docs/rust.md](docs/rust.md): how we write code
-- [docs/review.md](docs/review.md): how we review changes
-- [docs/documents.md](docs/documents.md) and [docs/language.md](docs/language.md): how we write
-
-**File formats** are in `docs/formats/`: [NAND image](docs/formats/nand-image.md), [NAND changes](docs/formats/nand-changes.md), [syscon state](docs/formats/syscon-state.md), [saved state](docs/formats/saved-state.md), [Memory Stick image](docs/formats/stick-image.md), [invented disc](docs/formats/invented-disc.md), [PBP package](docs/formats/pbp.md), [PSAR archive](docs/formats/psar.md) and [~PSP module](docs/formats/psp-module.md).
-
-**Hardware** is in `docs/hardware/`:
-
-| Part | Pages |
-|---|---|
-| Start | [Boot sequence](docs/hardware/boot.md), [Boot ROM](docs/hardware/boot-rom.md), [Our own IPL](docs/own-ipl.md), [Dump of the boot ROM](docs/hardware/boot-rom-dump.md), [Hardware that the 1.50 IPL uses](docs/hardware/ipl-1.50.md), [What the IPL leaves for the kernel](docs/hardware/ipl-handover.md), [Hardware that the 1.50 kernel uses at its start](docs/hardware/kernel-start-1.50.md), [Start of custom firmware](docs/hardware/cfw-start.md) |
-| CPU | [CPU](docs/hardware/cpu.md), [FPU](docs/hardware/fpu.md), [VFPU](docs/hardware/vfpu.md), [Interrupt controller](docs/hardware/interrupts.md), [Timers](docs/hardware/timers.md), [Clock ratio](docs/hardware/clock-ratio.md) |
-| Memory | [Memory map](docs/hardware/memory.md), [Main memory controller](docs/hardware/memory-controller.md), [Memory protection](docs/hardware/memory-protection.md), [DMA copy channel](docs/hardware/dma.md), [DMA controller for the audio and the Memory Stick](docs/hardware/dma-controller.md) |
-| Graphics | [Graphics engine](docs/hardware/graphics-engine.md), [Graphics memory control](docs/hardware/graphics-memory.md), [Display](docs/hardware/display.md) |
-| Sound and video | [Media Engine](docs/hardware/media-engine.md), [VME](docs/hardware/vme.md), [Audio](docs/hardware/audio.md), [Video decoder](docs/hardware/video-decoder.md) |
-| Storage | [NAND](docs/hardware/nand.md), [Measurement of the NAND time](docs/hardware/nand-time.md), [Memory Stick](docs/hardware/memory-stick.md), [Memory Stick media](docs/hardware/memory-stick-media.md), [UMD drive](docs/hardware/umd.md) |
-| System | [System registers](docs/hardware/sysreg.md), [Syscon](docs/hardware/syscon.md), [KIRK](docs/hardware/kirk.md), [GPIO](docs/hardware/gpio.md), [I2C port, clock generator and audio codec](docs/hardware/i2c.md), [PWM](docs/hardware/pwm.md), [UART](docs/hardware/uart.md), [USB](docs/hardware/usb.md) |
-| Evidence | [Hardware sources](docs/hardware/sources.md) |

@@ -1,0 +1,59 @@
+# Index of the documents
+
+This page lists all pages of the project. They describe the hardware of the Sony PSP and an emulator that starts its firmware with no changes. Each hardware fact has a [label](documents.md#sources) that tells the evidence.
+
+## Start here
+
+| You want to | Read |
+|---|---|
+| Play a game | [How to play](playing.md) |
+| Know what operates in each firmware | [Firmware targets](targets.md) |
+| Prepare the keys and the firmware files | [Your firmware files](../firmware/README.md) |
+| Know how a PSP starts | [Boot sequence](hardware/boot.md) |
+| Examine if a firmware can run games | [Feature suite](feature-suite.md) |
+| Change the emulator | [AGENTS.md](../AGENTS.md), and then [Design](design.md) |
+
+## Guides
+
+- [How to play](playing.md): from your files to a game
+- [Menu bar](menu-bar.md): the menus of the window
+- [Our own programs for the PSP](guest-programs.md): how to build and start them
+- [Feature suite](feature-suite.md): programs that examine each feature of a firmware
+- [Our own IPL](own-ipl.md): how it operates, and how to build it
+- [Tests](testing.md): test-driven development and the firmware suite
+- [VFPU recorder](../tools/vfpu_record/README.md): how to record the results of a real console
+
+## Hardware
+
+| Part | Pages |
+|---|---|
+| Start | [Boot sequence](hardware/boot.md), [Boot ROM](hardware/boot-rom.md), [Dump of the boot ROM](hardware/boot-rom-dump.md), [Hardware that the 1.50 IPL uses](hardware/ipl-1.50.md), [What the IPL leaves for the kernel](hardware/ipl-handover.md), [Hardware that the 1.50 kernel uses at its start](hardware/kernel-start-1.50.md), [Start of custom firmware](hardware/cfw-start.md) |
+| CPU | [CPU](hardware/cpu.md), [FPU](hardware/fpu.md), [VFPU](hardware/vfpu.md), [Interrupt controller](hardware/interrupts.md), [Timers](hardware/timers.md), [Clock ratio](hardware/clock-ratio.md) |
+| Memory | [Memory map](hardware/memory.md), [Main memory controller](hardware/memory-controller.md), [Memory protection](hardware/memory-protection.md), [DMA copy channel](hardware/dma.md), [DMA controller for the audio and the Memory Stick](hardware/dma-controller.md) |
+| Graphics | [Graphics engine](hardware/graphics-engine.md), [Graphics memory control](hardware/graphics-memory.md), [Display](hardware/display.md) |
+| Sound and video | [Media Engine](hardware/media-engine.md), [VME](hardware/vme.md), [Audio](hardware/audio.md), [Video decoder](hardware/video-decoder.md) |
+| Storage | [NAND](hardware/nand.md), [Measurement of the NAND time](hardware/nand-time.md), [Memory Stick](hardware/memory-stick.md), [Memory Stick media](hardware/memory-stick-media.md), [UMD drive](hardware/umd.md) |
+| System | [System registers](hardware/sysreg.md), [Syscon](hardware/syscon.md), [KIRK](hardware/kirk.md), [GPIO](hardware/gpio.md), [I2C port, clock generator and audio codec](hardware/i2c.md), [PWM](hardware/pwm.md), [UART](hardware/uart.md), [USB](hardware/usb.md) |
+| Evidence | [Hardware sources](hardware/sources.md) |
+
+## File formats
+
+| Files of the PSP | Files of the emulator |
+|---|---|
+| [NAND image](formats/nand-image.md) | [NAND changes](formats/nand-changes.md) |
+| [PBP package](formats/pbp.md) | [Syscon state](formats/syscon-state.md) |
+| [PSAR archive](formats/psar.md) | [Saved state](formats/saved-state.md) |
+| [~PSP module](formats/psp-module.md) | [Memory Stick image](formats/stick-image.md) |
+| | [Invented disc](formats/invented-disc.md) |
+
+## The emulator
+
+- [Design](design.md): the parts of the emulator and their interfaces
+- [Speed](speed.md): where the time goes, and the ways to make the CPU faster
+
+## How we work
+
+- [Worktrees](worktrees.md): how we divide and merge work
+- [Code](code.md) and [Rust](rust.md): how we write code
+- [Documents](documents.md) and [Language](language.md): how we write pages
+- [Review](review.md): how we review changes
