@@ -36,11 +36,12 @@ bool files_decrypt(struct listed_file *file)
 	return !error || fail(without_cache(file->name), errors[error]);
 }
 
-static bool read_file(const struct volume *volume, const char *name, struct listed_file *to)
+static bool read_file(const struct volume *volume, const char *name, uint32_t end,
+                      struct listed_file *to)
 {
 	struct file file;
 
-	if (!file_find(volume, name, &file) || file.size > FILES_END - to->address
+	if (!file_find(volume, name, &file) || file.size >= end - to->address
 	    || !file_read(volume, &file, without_cache(to->address)))
 		return fail(name, ": ERROR, cannot read this file\n");
 	to->name = with_cache(name);
@@ -54,7 +55,7 @@ static bool read_config(const struct volume *volume)
 	struct listed_file config = {.address = TEXT};
 	char *text = without_cache(TEXT);
 
-	if (!read_file(volume, CONFIG_NAME, &config))
+	if (!read_file(volume, CONFIG_NAME, FILES, &config))
 		return false;
 	config.name = with_cache(CONFIG_NAME);
 	if (*text == '~' && !files_decrypt(&config))
@@ -82,7 +83,7 @@ bool files_read(const struct volume *volume, struct file_list *list)
 			return list->count >= 2 || fail(CONFIG_NAME, ": ERROR, no two files\n");
 		if (line == CONFIG_UNKNOWN || list->count == MOST_FILES - 1)
 			return fail(CONFIG_NAME, ": ERROR, unknown line or too many files\n");
-		if (!read_file(volume, name, file))
+		if (!read_file(volume, name, FILES_END, file))
 			return false;
 		address += (file->size + FILE_ALIGNMENT - 1) / FILE_ALIGNMENT * FILE_ALIGNMENT;
 		list->count++;

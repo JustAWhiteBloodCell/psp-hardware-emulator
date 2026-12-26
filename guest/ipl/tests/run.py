@@ -99,6 +99,10 @@ class StartTest(unittest.TestCase):
         lines = start_files(make_files() | {CONFIG: b"/kd/sysmem.prx\n!k 4\n"})
         self.assertIn(f"{CONFIG}: ERROR, unknown line or too many files", lines)
 
+    def test_a_list_with_more_than_1_mb_is_an_error(self):
+        lines = start_files(make_files() | {CONFIG: TEXT + b"\n#" + b"x" * (1 << 20)})
+        self.assertIn(f"{CONFIG}: ERROR, cannot read this file", lines)
+
 
 class ModuleTest(unittest.TestCase):
     def test_an_absent_table_is_a_clear_error(self):
