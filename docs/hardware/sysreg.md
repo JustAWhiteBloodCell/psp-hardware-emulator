@@ -325,7 +325,9 @@ The module is `crates/psp-core/src/system_registers.rs`.
 - A write to a bit that has no function on this page is a fault. An unknown register is also a fault.
 - The CPU reset is a request that the machine reads. Bit 1 then reads as 0. This is a `guess`.
 - A change of the PLL ends immediately, and bit 7 then reads as 0. This is a `guess`.
-- The PLL index is 3 after power-on, which is 222 MHz. This is a `guess`. It agrees with the CPU of the emulator, which always has 222 MHz. Each other index gives a warning, and does not change the speed.
+- The PLL index is 3 after power-on, which is 222 MHz. This is a `guess`. The index and the [clock ratio](clock-ratio.md) give the speed of the main CPU.
+- For each index with a frequency in the table, the emulator uses the factor from `sysreg.prx`, for example 4/7 x 333 MHz for index 2. For each other index, the CPU keeps its old speed, and there is a warning.
+- The bus always has 111 MHz. Thus each index that is not 3 gives a warning.
 - There are no NMIs. `0x1C100000` reads as 0, and a write to `0x1C100004` has no effect. The NMI control registers are faults.
 - `0x1C100044` and `0x1C100048` operate as [Two CPUs](#two-cpus) describes. The module is `crates/psp-core/src/cpu_link.rs`. A read of `0x1C100044`, and a different value in one of the two registers, are faults.
 - A write of 0 to the semaphore also has no effect if the other CPU has the lock. This is a `guess`.

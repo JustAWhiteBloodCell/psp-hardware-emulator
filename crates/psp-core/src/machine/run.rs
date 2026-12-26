@@ -1,7 +1,11 @@
 //! Runs the main CPU while no other part has work. See docs/design.md#quiet-steps
 
 use super::Machine;
-use crate::cpu::Stop;
+use crate::{
+    bus::Bus,
+    cpu::{Cpu, Stop},
+    cpu_clock::{Pace, UsualClock},
+};
 
 impl Machine {
     /// Does the ticks from `tick` to `end`. After a stop, `tick` is the number of the tick that
@@ -24,27 +28,17 @@ impl Machine {
         if limit == 0 {
             return Ok(());
         }
-        let mut done = 0;
-        let mut result = Ok(());
-        while done < limit && !self.cpu.is_halted() {
-            let fast = self.cpu.run_fast(&mut self.bus.memory, limit - done);
-            if fast != 0 {
-                self.bus.advance(fast);
-                done += fast;
-                continue;
-            }
-            result = self.cpu.step(&mut self.bus);
-            if self.bus.has_change() || result.is_err() {
-                break;
-            }
-            self.bus.advance(1);
-            done += 1;
-        }
+        let (cpu, bus) = (&mut self.cpu, &mut self.bus);
+        let (done, result) = if self.cpu_clock.is_usual() {
+            run_ticks(cpu, bus, &mut UsualClock, limit)
+        } else {
+            run_ticks(cpu, bus, &mut self.cpu_clock, limit)
+        };
         self.media_engine.skip_quiet(done);
         *tick += u64::from(done);
         result?;
         // The access to a device can give work to each part, so this tick ends as usual.
-        if self.bus.has_change() {
+        if self.bus.has_change() || self.cpu_clock.is_in_tick() {
             self.finish_tick()?;
             *tick += 1;
         }
@@ -58,4 +52,44 @@ impl Machine {
         }
         self.media_engine.quiet_ticks().min(self.bus.quiet_ticks())
     }
+}
+
+/// Gives the number of complete ticks. It ends early after an access to a device, after `halt` and
+/// after a stop.
+fn run_ticks(
+    cpu: &mut Cpu,
+    bus: &mut Bus,
+    clock: &mut impl Pace,
+    limit: u32,
+) -> (u32, Result<(), Stop>) {
+    let mut done = 0;
+    while done < limit && !cpu.is_halted() {
+        let instructions = clock.instructions_in(limit - done);
+        if instructions == 0 {
+            clock.skip_empty(limit - done);
+            bus.advance(limit - done);
+            return (limit, Ok(()));
+        }
+        let fast = cpu.run_fast(&mut bus.memory, instructions);
+        if fast != 0 {
+            let ticks = clock.count(fast);
+            bus.advance(ticks);
+            done += ticks;
+            continue;
+        }
+        // The access of this instruction must be at the correct time.
+        let empty = clock.go_to_instruction();
+        bus.advance(empty);
+        done += empty;
+        if let Err(stop) = cpu.step(bus) {
+            return (done, Err(stop));
+        }
+        let ticks = clock.count(1);
+        if bus.has_change() {
+            break;
+        }
+        bus.advance(ticks);
+        done += ticks;
+    }
+    (done, Ok(()))
 }

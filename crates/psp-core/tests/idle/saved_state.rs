@@ -45,7 +45,7 @@ fn new() -> Machine {
     machine
 }
 
-fn origin() -> Origin {
+pub fn origin() -> Origin {
     Origin::new(b"the ROM", b"the image")
 }
 

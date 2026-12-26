@@ -124,21 +124,26 @@ fn a_frequency_change_is_complete_immediately() {
     assert_eq!(chip.registers.read(0x68), Ok(3));
 }
 
-/// The CPU of the emulator always has 222 MHz, which is index 3.
+/// The clock of the bus stays the same. For an unknown index, also the CPU keeps its speed.
 #[test]
-fn the_pll_agrees_with_the_constant_cpu_clock() {
+fn a_different_pll_index_gives_a_warning() {
     let mut chip = Chip::new();
     assert_eq!(chip.registers.read(0x68), Ok(3));
     chip.write(0x68, 0x83).unwrap();
     assert_eq!(chip.registers.warnings(), []);
     chip.write(0x68, 0x85).unwrap();
-    let warning = Warning {
+    let warning = |what: &'static str, value| Warning {
         device: DEVICE,
-        what: "the emulator keeps 222 MHz for the PLL index".into(),
-        value: 5,
+        what: what.into(),
+        value,
         count: 1,
     };
-    assert_eq!(chip.registers.warnings(), [warning]);
+    let bus = "the emulator keeps 111 MHz for the bus at the PLL index";
+    assert_eq!(chip.registers.warnings(), [warning(bus, 5)]);
+    chip.write(0x68, 0x86).unwrap();
+    let cpu = "the emulator keeps the old speed for the PLL index";
+    let expected = [warning(bus, 5), warning(cpu, 6), warning(bus, 6)];
+    assert_eq!(chip.registers.warnings(), expected);
 }
 
 #[test]

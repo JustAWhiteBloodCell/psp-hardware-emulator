@@ -1,8 +1,10 @@
 //! Reset, clocks and I/O enable. See docs/hardware/sysreg.md.
 
 mod memory_stick_connection;
+mod pll;
 
 use crate::{
+    cpu_clock::Ratio,
     cpu_link::CpuLink,
     device::Device,
     fault::Fault,
@@ -76,6 +78,8 @@ pub struct SystemRegisters {
     /// The interrupts and the semaphore between the two CPUs.
     pub link: CpuLink,
     media_engine_state: MediaEngineState,
+    /// The frequency of the PLL as a part of 222 MHz, or nothing if it is not known.
+    pll_speed: Option<Ratio>,
     /// The field beside the memory size.
     unknown_field: u32,
     stored: [Stored; 13],
@@ -91,6 +95,7 @@ impl SystemRegisters {
             cpu_reset: false,
             link: CpuLink::default(),
             media_engine_state: MediaEngineState::NoClock,
+            pll_speed: Some(Ratio::ONE),
             unknown_field: 0,
             stored: [
                 stored(0x3C, "the display timer bits", 0x0000_0001),
@@ -198,15 +203,6 @@ impl SystemRegisters {
         Ok(())
     }
 
-    fn change_pll(&mut self, index: u32) -> Result<(), Fault> {
-        self.store(PLL_FREQUENCY, index)?;
-        if index != PLL_222_MHZ {
-            self.warnings
-                .add("the emulator keeps 222 MHz for the PLL index", index);
-        }
-        Ok(())
-    }
-
     /// The machine needs it for each step, so a write calculates it.
     pub(crate) fn media_engine_state(&self) -> MediaEngineState {
         self.media_engine_state
@@ -291,8 +287,9 @@ impl Device for SystemRegisters {
             chip_version: _,
             cpu_reset,
             link,
-            // It follows from the registers.
+            // They follow from the registers.
             media_engine_state: _,
+            pll_speed: _,
             unknown_field,
             stored,
             memory_stick,
@@ -307,6 +304,7 @@ impl Device for SystemRegisters {
             section.value(warnings)
         })?;
         self.media_engine_state = self.find_media_engine_state();
+        self.pll_speed = self.find_pll_speed();
         Ok(())
     }
 }

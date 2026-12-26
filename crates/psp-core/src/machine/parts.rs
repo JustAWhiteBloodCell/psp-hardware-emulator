@@ -12,6 +12,7 @@ use crate::{
     clock_ratio::ClockRatio,
     color_conversion::ColorConversion,
     cpu::Cpu,
+    cpu_clock::CpuClock,
     debug_chip::DebugChip,
     display_timer::DisplayTimer,
     dma_controller::{DmaController, SecondDmaController},
@@ -144,6 +145,8 @@ impl Machine {
             nand: kept.nand.clone(),
             media_engine: MediaEngine::new(system_registers.clone()),
             system_registers,
+            cpu_clock: CpuClock::default(),
+            clock_ratio: shared(ClockRatio::default()),
             interrupt_controller: shared(InterruptController::default()),
             pins,
             kept,
@@ -188,7 +191,7 @@ impl Machine {
         bus.attach(PhysAddr(0x1C00_0000), 0x80, protection);
         let registers = Box::new(self.system_registers.clone());
         bus.attach(PhysAddr(0x1C10_0000), 0x100, registers);
-        bus.attach(PhysAddr(0x1C20_0000), 8, Box::new(ClockRatio::default()));
+        bus.attach(PhysAddr(0x1C20_0000), 8, Box::new(self.clock_ratio.clone()));
         let interrupts = Box::new(self.interrupt_controller.clone());
         bus.attach(PhysAddr(0x1C30_0000), 0x30, interrupts);
         let timers = Box::new(SystemTimers::default());

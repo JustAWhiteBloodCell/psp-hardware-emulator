@@ -43,7 +43,7 @@ fn the_clock_ratio_keeps_its_warnings() {
     let mut ratio = ClockRatio::default();
     write(
         &mut ratio,
-        &[(0, 0x0001_0002), (4, 0x0001_0003), (4, 0x0001_0003)],
+        &[(0, 0x0003_0002), (4, 0x0001_0003), (4, 0x0001_0003)],
     );
     assert_eq!(ratio.warnings()[1].count, 2);
     check(8, ClockRatio::default, ratio);
@@ -54,7 +54,7 @@ fn the_clock_ratio_keeps_its_warnings() {
 fn a_full_list_of_warnings_is_correct() {
     let mut ratio = ClockRatio::default();
     for denominator in 2..100 {
-        write(&mut ratio, &[(0, 1 << 16 | denominator)]);
+        write(&mut ratio, &[(4, 1 << 16 | denominator)]);
     }
     check(8, ClockRatio::default, ratio);
 }

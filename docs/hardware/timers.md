@@ -63,7 +63,7 @@ The driver of the system timers accepts only rates of 1/12 or lower. `inferred` 
 
 The modules are `clock.rs`, `system_timers.rs` and `rate.rs` in `crates/psp-core/src`.
 
-- The CPU always has 222 MHz. This is not correct if the firmware changes the PLL frequency. It needs a connection to the system registers and the [clock ratio](clock-ratio.md).
+- The timers and the clock do not change with the speed of the CPU. They get their time in [ticks](../design.md#ticks). This is `inferred` from the driver, which always writes the same divisor.
 - The interrupt of a system timer is active while the number of expirations is not 0. This is a `guess`.
 - The number of expirations stops at 255. This is a `guess`.
 - Before the program writes a multiplier and a divisor, the clock does not count. This is a `guess`.

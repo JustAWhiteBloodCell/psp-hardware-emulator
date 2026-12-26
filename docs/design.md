@@ -12,7 +12,7 @@ This page gives the parts of the emulator and the interfaces between them.
 
 ## Interfaces
 
-- **Machine.** `Machine` contains the CPU, the bus and all devices. One `step` runs one instruction, moves the time forward by one [tick](#ticks), and gives the interrupt signal to the CPU.
+- **Machine.** `Machine` contains the CPU, the bus and all devices. One `step` runs the instructions of one [tick](#ticks), moves the time forward by it, and gives the interrupt signal to the CPU.
 - **Addresses.** `PhysAddr` and `VirtAddr` are different types. Only the CPU changes one into the other.
 - **Memory.** `Memory` holds all RAM and the boot ROM. A device receives it as a parameter when it needs to copy data.
 - **Devices.** Each register block implements `Device`. A device uses 32-bit registers with an offset from its base address.
@@ -43,7 +43,17 @@ This page gives the parts of the emulator and the interfaces between them.
 A tick is the fixed unit of the time: 1/222 of a microsecond. All devices get their time in ticks, and it never changes. `TICKS_PER_MICROSECOND` in `crates/psp-core/src/rate.rs` has the number.
 
 - **Steps.** One step of the machine is one tick. The numbers of steps on the command line, the frames and the button presses are thus times.
-- **Instructions.** In each tick, each CPU runs one instruction. This agrees with a CPU clock of 222 MHz.
+- **Instructions.** `CpuClock` in `cpu_clock.rs` tells how many instructions a CPU runs in each tick. At 222 MHz, this is always one. At 333 MHz, it is one and two in turn. At 1/256 of 333 MHz, most ticks have none.
+- **The speed.** It is a fraction: the frequency of the PLL as a part of 222 MHz, multiplied by the [CPU ratio](hardware/clock-ratio.md). The machine calculates it after each access to a device. A new speed starts with the next tick, which is a `guess`.
+- **The remainder.** The clock keeps the completed part of the next instruction as an integer. Thus no time is lost while the speed stays the same, for any number of ticks. At a change, the clock rounds the remainder down to the unit of the new speed, and it does not reduce the fraction. The time of the devices is always exact.
+- **More than one instruction.** After an instruction that uses a device, the machine first does the work of this access. Then the next instruction of the same tick runs. The Media Engine and the time come after the last instruction.
+- **Unknown speeds.** The CPU keeps its old speed, and the register gives a warning.
+- **Saved states.** The section `CPU clock` has the speed and the remainder. A state from before this section gets the speed from its registers and a remainder of 0.
+- **The Media Engine** still runs one instruction in each tick.
+- **It is not exact.** On a console, many instructions need more than one cycle, and the caches change this number. One instruction for each cycle is a `guess`. The [clock ratio](hardware/clock-ratio.md#open-questions) page has the test.
+- **Test.** `crates/psp-core/tests/cpu_clock.rs` compares large jumps with single ticks. `crates/psp-core/tests/idle/speed.rs` compares `Machine::run` and `Machine::skip_idle` with single steps at different speeds.
+
+**Other possibility.** One step can be one cycle of the CPU. Then the devices get a part of a cycle in each step, and this part changes thousands of times in 6.61. The numbers of steps are then not times.
 
 ## Events
 
@@ -78,7 +88,7 @@ A device needs its cycles only when a program looks at it, or when time changes 
 - **When there is no jump.** A CPU is not halted. An interrupt that is not masked waits. The interrupt lines at a controller are not the present ones. The bus has a change, so the audio can get a word. A CPU called the other one, or asked for a reset.
 - **Only the Media Engine is halted.** This is the usual case while the main CPU works. The Media Engine then counts its step, and does not calculate its interrupt lines again. The conditions are the same as for a jump.
 - **Only `halt`.** A program that waits in a loop does each step.
-- **Counters.** The count register of a CPU counts its instructions, and not the ticks.
+- **Counters.** The count register of a CPU counts its instructions, and not the [ticks](#ticks).
 - **Reference.** `Machine::check_events` turns the jumps off. A debug build starts in this way.
 - **Test.** `crates/psp-core/tests/idle/` compares the two methods after each jump and each step.
 
@@ -87,6 +97,7 @@ A device needs its cycles only when a program looks at it, or when time changes 
 While the main CPU works, the other parts usually only count. `Machine::run` in `crates/psp-core/src/machine/run.rs` does these steps in a short loop, which has only the instruction and the time of the bus. `boot::run` uses it.
 
 - **The limit.** The loop ends one step before the next event of the bus, before the next work of the Media Engine, and at the limit of the caller. The main CPU looks at its own timer and at its signal in each step, as usual.
+- **The clock of the CPU.** The loop is generic over `Pace`. At 222 MHz it uses `UsualClock`, so the compiler removes all calculations of the [clock](#ticks). For each other speed it uses `CpuClock`.
 - **An access to a device.** It can give work to each part. Thus the step with the access is the last one of the loop, and it ends with the same code as `Machine::step`.
 - **The Media Engine.** It gets its steps after the loop. The last instruction can stop its clock, so the count uses the state before the loop.
 - **Speed.** 199 frames of the start animation of 2.50 need 4.81 s of CPU time with it, and 5.24 s without it. These are the means of 6 runs in the profile `fast`, and they contain the renderer. The timer of the CPU writes its signal only when it ends. A write in each step stops the short loop for some cycles, because the next step reads the signal together with the byte beside it (`guess`: we did not measure the cause).
@@ -202,7 +213,7 @@ The module is `crates/psp-core/src/media_engine/`. [media-engine.md](hardware/me
 - **One type for the two CPUs.** `Cpu::new` gets a `Processor`. It selects the value of coprocessor register 22, and it tells if there is a VFPU.
 - **A trait for the memory.** `Cpu::step` takes a generic `impl Access`, with the functions that read and write. The compiler makes one version for each CPU, so the main CPU does not become slower.
 - **`MediaEngine`.** This struct has a `Cpu` and a private `Bus` with the local RAM and the private devices. For each step, it makes a `View` from the private `Bus` and the shared one. The view examines the private `Bus` first, and sends all other accesses to the shared one.
-- **Steps.** `Machine::step` runs one instruction of the main CPU, then one of the Media Engine, and then moves the time. The sequence is fixed, so each run gives the same result. The Media Engine does no step if it is in reset or has no clock.
+- **Steps.** `Machine::step` runs the instructions of the main CPU for one [tick](#ticks), then one of the Media Engine, and then moves the time. The sequence is fixed, so each run gives the same result. The Media Engine does no step if it is in reset or has no clock.
 - **Reset.** `SystemRegisters` tells if the Media Engine runs: reset bit 2 is 0 and clock bit 0 is 1. A reset makes a new `Cpu`, which starts at `0x1FC00000`. The local RAM and the private registers keep their contents, which is a `guess`.
 - **Interrupts.** A write of 1 to `0x1C100044` of `Bus` sets line 31 of the Media Engine. The same write in the view sets line 31 of the main CPU. The semaphore also needs to know which CPU writes.
 - **Faults.** A fault of the Media Engine stops the machine, and the message names the CPU.

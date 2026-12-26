@@ -14,7 +14,8 @@ impl Machine {
         }
         let ticks = u64::from(self.idle_ticks()).min(limit) as u32;
         if ticks != 0 {
-            self.cpu.skip_idle(ticks);
+            let instructions = self.cpu_clock.skip_ticks(ticks);
+            self.cpu.skip_idle(instructions);
             self.media_engine.skip_idle(ticks);
             self.bus.advance(ticks);
         }
@@ -30,8 +31,9 @@ impl Machine {
         if !controller.has_lines(self.bus.interrupts()) {
             return 0;
         }
-        self.cpu
-            .idle_instructions(controller.is_active())
+        let instructions = self.cpu.idle_instructions(controller.is_active());
+        self.cpu_clock
+            .ticks_with(instructions)
             .min(self.media_engine.idle_ticks())
             .min(self.bus.quiet_ticks())
     }

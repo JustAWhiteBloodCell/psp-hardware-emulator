@@ -6,6 +6,7 @@ mod parts;
 mod power;
 mod run;
 mod saved_state;
+mod speed;
 
 use parts::Kept;
 pub use saved_state::Loaded;
@@ -14,8 +15,10 @@ use crate::{
     audio::{Audio, Sound},
     bus::Bus,
     buttons::{Buttons, Stick},
+    clock_ratio::ClockRatio,
     color_conversion::ColorConversion,
     cpu::{Cpu, Stop, StopCause},
+    cpu_clock::{CpuClock, Pace},
     disc::Disc,
     dma_controller::DmaController,
     dma_to_media_engine::{self, Piece},
@@ -44,6 +47,8 @@ const FROM_MEDIA_ENGINE: u32 = 31;
 
 pub struct Machine {
     pub cpu: Cpu,
+    cpu_clock: CpuClock,
+    clock_ratio: Rc<RefCell<ClockRatio>>,
     pub media_engine: MediaEngine,
     pub bus: Bus,
     pub nand: Nand,
@@ -78,7 +83,7 @@ impl Machine {
         Self::with_parts(Kept::new(boot_rom.into(), nand, keys, graphics_engine))
     }
 
-    /// Runs one instruction of each CPU, and then moves the time forward by one tick.
+    /// Runs the instructions of one tick, and then moves the time forward by this tick.
     /// See docs/design.md#ticks
     pub fn step(&mut self) -> Result<(), Stop> {
         if !self.is_settled {
@@ -86,14 +91,36 @@ impl Machine {
                 self.wait_for_power(1);
                 return Ok(());
             }
+            // A tick without an instruction must also do this, because it can settle the lines.
             self.cpu.set_interrupt(self.is_interrupt_active());
         }
-        self.cpu.step(&mut self.bus)?;
+        self.cpu_clock.start_tick();
+        if self.cpu_clock.is_in_tick() {
+            self.run_instruction()?;
+        }
         self.finish_tick()
     }
 
-    /// The work of a tick after the instruction of the main CPU.
+    fn run_instruction(&mut self) -> Result<(), Stop> {
+        self.cpu.step(&mut self.bus)?;
+        self.cpu_clock.count(1);
+        Ok(())
+    }
+
+    /// The other instructions of the main CPU in this tick, and then the work of the other parts.
     fn finish_tick(&mut self) -> Result<(), Stop> {
+        while self.cpu_clock.is_in_tick() {
+            if self.bus.has_change() {
+                self.handle_change()?;
+                if self.power != Power::On {
+                    self.wait_for_power(1);
+                    return Ok(());
+                }
+                self.media_engine.end_quiet();
+                self.cpu.set_interrupt(self.is_interrupt_active());
+            }
+            self.run_instruction()?;
+        }
         self.media_engine.step(&mut self.bus)?;
         self.bus.advance(1);
         self.handle_change()
@@ -108,6 +135,7 @@ impl Machine {
                     .lose_power()
                     .map_err(|fault| self.cpu.stop(StopCause::Fault(fault)));
             }
+            self.find_speed();
             self.move_dma_word()
                 .and_then(|()| self.send_to_media_engine())
                 .and_then(|()| self.convert_colors())

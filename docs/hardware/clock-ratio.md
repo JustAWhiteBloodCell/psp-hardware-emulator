@@ -35,14 +35,18 @@ The other bits are always 0 in the values of the driver.
 
 The module is `crates/psp-core/src/clock_ratio.rs`.
 
-- The registers keep their values. The CPU of the emulator always has 222 MHz, and the PLL has 222 MHz at the start. Thus a ratio of 1 agrees with the emulator.
-- Each other ratio gives a warning, and the speed does not change.
+- The registers keep their values. The CPU ratio and the PLL index give the [speed](../design.md#ticks) of the main CPU.
+- A CPU ratio with the numerator 0, or with a numerator above the denominator, gives a warning. The CPU keeps its old speed, because the driver never uses these values.
+- The bus ratio has no effect. Each value that is not 1 gives a warning. The bus has 111 MHz.
+- A new ratio starts immediately after the instruction that writes it. This is a `guess`.
+- The CPU runs one instruction in each cycle. This is a `guess`, and it is not exact. On a console, a load that is not in the cache needs more cycles.
 - The two ratios are 511 / 511 at the start. This is a `guess`.
 - An unknown bit and a denominator of 0 are a fault.
-- If a program changes the PLL, the [system registers](sysreg.md) give the warning. The ratio is not a part of that warning.
+- If a program changes the PLL, the [system registers](sysreg.md) give a warning for the bus.
 
 ## Open questions
 
 - **What are the values after a reset?** Read the two registers on a console before the firmware writes them.
 - **When does a new ratio start?** Write a ratio on a console and measure the CPU counter against the microsecond clock.
+- **How many instructions does the CPU run in each microsecond?** Set 222 MHz and then 333 MHz with `scePowerSetClockFrequency`. At each speed, run a loop with a known number of instructions. Read the CPU counter and the microsecond clock before and after it. Do this with registers only, with loads from the cache and with uncached loads. This also tells if the counter counts each cycle.
 - **Which devices use the bus clock?** Change only the bus ratio, and measure the timers and the LCD.

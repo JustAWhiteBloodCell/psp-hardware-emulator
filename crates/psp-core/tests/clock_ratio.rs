@@ -29,23 +29,36 @@ fn a_ratio_of_one_gives_no_warning() {
 }
 
 #[test]
-fn a_different_ratio_keeps_its_value_and_gives_a_warning() {
+fn a_different_bus_ratio_keeps_its_value_and_gives_a_warning() {
     let mut clocks = ClockRatio::default();
     for offset in [CPU, BUS] {
         assert_eq!(write(&mut clocks, offset, 0x0001_0002), Ok(()));
         assert_eq!(clocks.read(offset), Ok(0x0001_0002));
     }
-    let warnings = [
-        "the emulator keeps 222 MHz for the CPU ratio",
-        "the emulator keeps 111 MHz for the bus ratio",
-    ]
-    .map(|what| Warning {
+    let warning = Warning {
         device: DEVICE,
-        what: what.into(),
+        what: "the emulator keeps 111 MHz for the bus ratio".into(),
         value: 0x0001_0002,
         count: 1,
-    });
-    assert_eq!(clocks.warnings(), warnings);
+    };
+    assert_eq!(clocks.warnings(), [warning]);
+}
+
+/// The driver refuses a ratio above 1. We do not know the speed for these values.
+#[test]
+fn an_unknown_cpu_ratio_keeps_its_value_and_gives_a_warning() {
+    for value in [0x0000_0002, 0x0003_0002] {
+        let mut clocks = ClockRatio::default();
+        assert_eq!(write(&mut clocks, CPU, value), Ok(()));
+        assert_eq!(clocks.read(CPU), Ok(value));
+        let warning = Warning {
+            device: DEVICE,
+            what: "the emulator keeps the old speed for the CPU ratio".into(),
+            value,
+            count: 1,
+        };
+        assert_eq!(clocks.warnings(), [warning]);
+    }
 }
 
 #[test]

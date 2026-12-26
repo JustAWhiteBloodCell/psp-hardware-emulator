@@ -2,6 +2,7 @@
 
 use super::{Machine, parts::earlier_warnings};
 use crate::{
+    cpu_clock,
     saved_state::{Origin, SectionId, StateError, StateFile},
     warning::Warnings,
 };
@@ -62,11 +63,13 @@ impl Machine {
     fn state(&mut self, file: &mut StateFile<'_>, step: &mut u64) -> Result<(), StateError> {
         let Self {
             cpu,
+            cpu_clock,
             media_engine,
             bus,
             // The slots on the bus save these parts.
             nand: _,
             system_registers: _,
+            clock_ratio: _,
             interrupt_controller: _,
             scanout: _,
             audio: _,
@@ -86,7 +89,14 @@ impl Machine {
         file.section(CPU, |section| cpu.state(section))?;
         bus.state(file)?;
         *power = kept.syscon.borrow().power();
-        file.scope("Media Engine ", |file| media_engine.saved_state(file))
+        file.scope("Media Engine ", |file| media_engine.saved_state(file))?;
+        // An old state does not have it.
+        if !file.is_without(cpu_clock::STATE) {
+            cpu_clock.state(file)?;
+        }
+        // The registers of an old state give the speed. For all other states, this changes nothing.
+        self.find_speed();
+        Ok(())
     }
 }
 

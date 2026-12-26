@@ -95,6 +95,11 @@ impl MediaEngine {
         }
     }
 
+    /// The next tick examines all sources again, because the main CPU used a device.
+    pub(crate) fn end_quiet(&mut self) {
+        self.quiet_ticks = 0;
+    }
+
     /// How many ticks only count, if the main CPU does nothing.
     pub(crate) fn idle_ticks(&self) -> u32 {
         match self.state() {

@@ -1,6 +1,7 @@
 //! The ratios of the CPU clock and the bus clock. See docs/hardware/clock-ratio.md.
 
 use crate::{
+    cpu_clock::Ratio,
     device::Device,
     fault::Fault,
     memory::Memory,
@@ -12,7 +13,7 @@ const DEVICE: &str = "clock ratio";
 /// The numerator is in the upper half, and the denominator is in the lower half.
 const RATIO_BITS: u32 = 0x01FF_01FF;
 
-/// The registers keep their values, but the speed of the emulator does not change.
+/// The CPU ratio changes the speed of the CPU. The bus ratio only keeps its value.
 pub struct ClockRatio {
     cpu: u32,
     bus: u32,
@@ -30,12 +31,17 @@ impl Default for ClockRatio {
 }
 
 impl ClockRatio {
+    /// Nothing for a ratio without a known speed. See docs/hardware/clock-ratio.md#emulation
+    pub fn cpu(&self) -> Option<Ratio> {
+        Ratio::of_register(self.cpu)
+    }
+
     /// The register, and the warning for a frequency that the emulator does not have.
     fn register(&mut self, offset: u32) -> Result<(&mut u32, &'static str), Fault> {
         match offset {
             0 => Ok((
                 &mut self.cpu,
-                "the emulator keeps 222 MHz for the CPU ratio",
+                "the emulator keeps the old speed for the CPU ratio",
             )),
             4 => Ok((
                 &mut self.bus,
@@ -59,12 +65,12 @@ impl Device for ClockRatio {
         if value & !RATIO_BITS != 0 {
             return Err(unsupported("the ratio bits", value & !RATIO_BITS));
         }
-        let (numerator, denominator) = (value >> 16, value & 0xFFFF);
-        if denominator == 0 {
-            return Err(unsupported("the denominator", denominator));
+        if value & 0xFFFF == 0 {
+            return Err(unsupported("the denominator", 0));
         }
         *register = value;
-        if numerator != denominator {
+        let has_effect = offset == 0 && Ratio::of_register(value).is_some();
+        if !has_effect && value >> 16 != value & 0xFFFF {
             self.warnings.add(warning, value);
         }
         Ok(())
