@@ -1,6 +1,6 @@
 # Documents
 
-The files in `docs/` are the only source. We plan to publish a wiki from them. Do not edit the wiki directly, because the next publication removes your changes.
+The files in `docs/` are the only source. The wiki on GitHub is a copy of them. Do not edit the wiki directly, because the next publication removes your changes.
 
 The [index](README.md) lists all pages. Each new page gets a line there.
 
@@ -65,7 +65,10 @@ Some old pages do not have this form yet. Correct a page when you change it.
 
 ## Pictures
 
-- **Show only our own work.** Examples are our test programs, the menu bar and diagrams. Pictures of the firmware or of games are data of Sony, so they do not go into git.
+- **These pictures are permitted:** our own programs, the menu bar, diagrams, and screenshots of the menu and the setup of the firmware.
+- **Do not show a game, a video or the pages of a custom firmware.** A file with the graphics of the firmware, for example an icon from `flash0`, is also not permitted.
+- For each screenshot of the firmware, tell the version and that the graphics belong to Sony. Use as few of them as possible.
+- Make a screenshot only with an invented console, and not with the dump of a real one.
 - Use a picture only if words are not sufficient. Text, code and output of a terminal are text, and not pictures [3].
 - Write one full sentence before the picture that tells what to look at.
 - Give each picture a short alternative text, for a reader who cannot see it.

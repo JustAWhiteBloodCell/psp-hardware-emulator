@@ -30,6 +30,7 @@ The emulator must run official firmware and custom firmware. The first custom fi
 ## Do not commit
 
 - Sony code or data. Examples are updaters, NAND dumps, boot ROM dumps and decrypted modules.
+  Screenshots of the menu and the setup of the firmware are the only exception. The owner permitted them for the wiki on 2026-12-26. See [Pictures](docs/documents.md#pictures).
 - Games and files of custom firmware are also Sony code or data. Do not commit them.
 - Cryptographic keys, in code, tests or documents. This includes KIRK keys. Users supply keys in `firmware/keys.txt`.
 - Data that identifies one console. Examples are IDStorage, the MAC address and the fuse ID.
