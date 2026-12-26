@@ -130,7 +130,7 @@ You see `compared 211 files`. The warning of step 2 is also for this image.
 This command does only the first part of the start, and then shows the text of the debug port:
 
 ```bash
-target/fast/psp --boot bootrom/build/bootrom.bin firmware/consoles/psp-150-own-ipl/nand.bin firmware/keys.txt 60000000
+target/fast/psp --boot bootrom/build/bootrom.bin firmware/consoles/psp-150-own-ipl/nand.bin firmware/keys.txt 200000000
 ```
 
 Among the last lines, you see this text. The IPL found its 1920 logical blocks and read 69 files (the numbers are hexadecimal):
@@ -195,16 +195,16 @@ These texts come from the tools:
 
 ## What we tried
 
-**The runs of steps 4 and 5 with exactly these commands are not done yet.** The same is true for `guest/ipl/test.sh` in a new clone.
-
 On 2026-12-26, we did this on Debian 13:
 
 | Part | Result |
 |---|---|
 | Steps 1 to 3 in a new clone, with these commands | Correct. The sizes and the number of files are those of this page |
 | The two blocks for a person who used the quickstart, in a clone with only the files of `tools/start.py` | Correct. The image compared 211 files |
-| A start from power-on to the menu, with an image that we made earlier in the same way | Correct. The picture of this page comes from this run |
-| A first start with an empty `flash1`, with the earlier image | The menu came at frame 1740, after the questions |
+| Step 4 in this clone | Correct. A run with 60,000,000 steps was too short for the line `files:` |
+| Step 5 in this clone, with no display and with a script that pressed the buttons | The blue page came first, and the menu was there at frame 1740 |
+| `guest/ipl/test.sh` in this clone | All tests passed |
+| A start with settings, with an image that we made earlier in the same way | The menu. The picture of this page comes from this run |
 | Blocks without a table, and blocks with a different key | The texts of [If it fails](#if-it-fails) |
 
 All runs were in the emulator. No console started our IPL.
