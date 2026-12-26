@@ -11,6 +11,7 @@ The usual way of the emulator is still the official IPL. The emulator has no cod
 | Step | Work | State |
 |---|---|---|
 | 1 | The boot ROM starts the IPL, and the IPL writes text to the [debug port](hardware/uart.md) | Complete |
+| 2 | The IPL starts the main memory and examines it | Complete |
 
 ## Memory
 
@@ -18,6 +19,10 @@ The usual way of the emulator is still the official IPL. The emulator has no cod
 |---|---|
 | `0x84000000` | The IPL, in the graphics memory. The boot ROM copies it to this address and jumps to it. The main memory does not operate at that time |
 | `0x80013F00` | The start of the stack, which grows down. This is in the scratchpad |
+
+The [sequence of the memory controller](hardware/memory-controller.md) is the first work of the IPL. It then writes two different patterns to the main memory and reads them again. `main memory: ok` is the result.
+
+The IPL does not start GPIO, syscon, the clock chip or the core voltage. The hand-over to the kernel will show if the kernel needs them.
 
 The program first clears its variables, because the boot ROM copies only the data of the blocks.
 

@@ -32,9 +32,9 @@ def start(image, steps=STEPS):
 
 
 class StartTest(unittest.TestCase):
-    def test_the_boot_rom_starts_the_ipl_and_it_writes_its_name(self):
+    def test_the_ipl_starts_the_main_memory(self):
         lines = start(ipl_image.make_image((BUILD / "ipl.blocks").read_bytes()))
-        self.assertIn("own IPL", lines)
+        self.assertEqual(lines[:3], ["own IPL", "main memory: ok", "end"])
 
 
 if __name__ == "__main__":

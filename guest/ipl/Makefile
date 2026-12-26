@@ -7,8 +7,15 @@ HEADERS := $(wildcard src/*.h)
 FLAGS := -std=c11 -Wall -Wextra -Werror -Os -G0 -ffreestanding -fno-pic -mno-abicalls \
 	-fno-asynchronous-unwind-tables
 
-.PHONY: all clean
+HOST_FLAGS := -std=c11 -Wall -Wextra -Werror -g -fno-builtin -fsanitize=address,undefined \
+	-fno-sanitize-recover=all
+
+.PHONY: all host clean
 all: $(BUILD)/ipl.blocks
+host: $(BUILD)/host_memory
+
+$(BUILD)/host_memory: tests/host_memory.c src/memory.c $(HEADERS) Makefile | $(BUILD)
+	$(CC) $(HOST_FLAGS) -o $@ $< src/memory.c
 
 $(BUILD)/ipl.blocks: $(BUILD)/ipl.bin ../../tools/ipl_blocks.py
 	python3 -I ../../tools/ipl_blocks.py $< $(LOAD) $@ $(BUILD)/keys.txt
