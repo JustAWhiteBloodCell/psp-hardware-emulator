@@ -25,7 +25,7 @@ WAYS = ("stick", "disc", "iso")
 # The features that have a program, or get one first. See docs/feature-suite.md#features
 FEATURES = ("module", "threads", "files-stick", "files-disc", "memory", "sound", "save-data",
             "clock", "exit", "sleep", "vfpu", "graphics", "display", "buttons", "shading", "vertices",
-            "texels")
+            "texels", "dialogs")
 
 
 class SuiteError(Exception):

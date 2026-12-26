@@ -2,7 +2,7 @@
 
 The feature suite tells a person which features operate on a firmware image. The person can be the developer of a custom firmware (CFW) who wants to know if games will load.
 
-**A part of this page is a design.** The [command](#command) and the programs `module`, `threads`, `clock`, `exit`, `sleep`, `vfpu`, `save-data`, `sound`, `memory`, `files-stick`, `files-disc`, `graphics`, `display`, `buttons`, `shading`, `vertices` and `texels` exist now. The other programs do not. The label `guess` shows which parts need a trial first.
+**A part of this page is a design.** The [command](#command) and the programs `module`, `threads`, `clock`, `exit`, `sleep`, `vfpu`, `save-data`, `sound`, `memory`, `files-stick`, `files-disc`, `graphics`, `display`, `buttons`, `shading`, `vertices`, `texels` and `dialogs` exist now. The other programs do not. The label `guess` shows which parts need a trial first.
 
 The suite has small programs of our own. Each program examines one feature and writes its result. The same programs run in the emulator and on a console.
 
@@ -223,7 +223,7 @@ The sequence is the sequence of the work. The first group has what the first gam
 | `clock` | Real-time clock, system time, time zone and calendar calculations | `guest/suite/clock` | See [Clock](#clock). It compares the clocks with each other, because the correct time is not known |
 | `sleep` | The callback before a sleep, the wake-up, and open files after it | `guest/suite/sleep` | See [Sleep](#sleep). The suite presses the power switch. On a console, a person does this |
 | `exit` | The callback for the exit, and the start of a second program | `guest/suite/exit` | See [Exit](#exit). The second start writes the last line. The suite does not press HOME |
-| `dialogs` | Messages of the system and the keyboard on the screen | To write | A person or `--presses` must close them. The button for "yes" is different in some regions |
+| `dialogs` | Messages of the system and the keyboard on the screen | `guest/suite/dialogs` | See [Dialogs](#dialogs). The suite closes them. On a console, a person does this |
 | `fonts` | The font library with the fonts of the firmware | To write, later | It compares sizes, and not pixels, because the fonts are data of Sony |
 
 ### Not in the suite
@@ -463,6 +463,55 @@ These are the results on 1.50. They are `inferred` from the runs in the emulator
 **The check `prefix-t`** has four calculations of `vcrsp` and `vqmul` with a prefix T. On the console, a negative lane `y` and a different sequence of the lanes had [no effect](hardware/vfpu.md#prefix-t-of-vcrsp-and-vqmul). An emulator can stop at such a prefix. The check is the last one, so all others then still have a result.
 
 The program does not examine the instructions that the recording does not have, for example the comparisons, the conversions, `vmin`, `vmax` and `vsrt`. It also has no zero and no infinity as an operand of the instructions with two operands. For these calculations, we need a new recording. We did not run the program on a console or with a different firmware.
+
+### Dialogs
+
+The program has 44 checks. It draws a background with the graphics engine, and the firmware draws each dialog on it. It shows these dialogs, one after the other:
+
+| Name | Dialog | How it closes |
+|---|---|---|
+| `text` | A message with only a text | "Back" |
+| `error` | A message for an error number | "Back" |
+| `yes` | A question with "Yes" selected | "Enter" |
+| `no` | A question with "No" selected | "Enter" |
+| `back` | A question | "Back" |
+| `keep` | The keyboard with the text `ab` | START |
+| `type` | The keyboard with the text `ab`. Square removes the `b`, and triangle adds a space | Square, triangle, START |
+
+The program examines these parts of each dialog:
+
+- The start gives no error, and the result is 0.
+- The states are "start", "visible", "quit" and "none", in this sequence.
+- The dialog changes the picture.
+- After the end, the program draws 10 pictures without an error.
+
+It also examines the answer to each question, the text from the keyboard, and a start with an incorrect size.
+
+The functions, states and answers are `documented` in [psputility.h](https://github.com/pspdev/pspsdk/blob/c3da4314d783ac26323e5cdaf8163ac369c2089d/src/utility/psputility.h), [psputility_msgdialog.h](https://github.com/pspdev/pspsdk/blob/c3da4314d783ac26323e5cdaf8163ac369c2089d/src/utility/psputility_msgdialog.h) and [psputility_osk.h](https://github.com/pspdev/pspsdk/blob/c3da4314d783ac26323e5cdaf8163ac369c2089d/src/utility/psputility_osk.h) of PSPSDK. 1.50 has all functions that the program uses. It does not have `sceUtilityMsgDialogAbort`, which closes a message without the user. `inferred` from the export table of `utility.prx`.
+
+**The button.** The setting `button_assign` of the firmware tells which button accepts, the cross or the circle. The program reads it with `sceUtilityGetSystemParamInt` and gives it to each dialog. The other button is then "Back". The program compares the answer with the button that the user pressed, so the same presses are correct for the two settings. In the keyboard, the other button opens a question about Cancel. Thus the program uses square, triangle and START there, which have the same function for the two settings. A message with only a text or an error has only "Back", thus the suite presses the two buttons for it.
+
+These facts about 1.50 are `inferred` from the code of `utility.prx` and `osk_plugin.prx`:
+
+| Fact | Location |
+|---|---|
+| A message has a size of 572 or 580 bytes, and the keyboard has a size of 64 bytes. A different size gives the error `80110004` | `utility.prx`, `0x8BC` to `0x998` |
+| The keyboard gives "changed" after each Enter, also when the text is the same. It never gives "unchanged" | `osk_plugin.prx`, `0x5D90` |
+| After Cancel, the keyboard gives "cancelled" and an empty text | `osk_plugin.prx`, `0x5DEC` and `0x5E00` |
+
+On 1.50, all 44 checks passed from the stick and from the disc. With the deliberate error, the first check failed and the last line was `FAIL`. The console of these runs has the cross as the button that accepts. In a trial from the disc, we changed the program so that it gives the circle to the dialogs, and all checks passed too. This is `inferred` from the runs in the emulator. 1.50 cannot start the ISO. We did not run the program on a console or with a different firmware.
+
+These are the values that the program only measures:
+
+| Value | Result on 1.50 |
+|---|---|
+| Answer of `text` and `error` | 0 |
+| Result of the keyboard for `keep` | 2, "changed" |
+| Changed pixels, from 2,040 examined ones | All for a message, because it also changes the color of the background. 1,350 for `keep` and 1,368 for `type` |
+
+If the user does not close a dialog in approximately one minute, its checks fail. A press at the wrong time changes a later answer, so the suite waits 180 frames between two steps.
+
+The program does not examine Cancel, the movement between "Yes" and "No", the other keys and languages of the keyboard, the sound of a dialog, or the dialogs for saves and for the network. A person must look at the pictures, because they show graphics of Sony and the program cannot have a copy.
 
 ### Files on the stick
 

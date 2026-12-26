@@ -37,6 +37,16 @@ NEEDS_WAKE_UP = {"sleep"}
 # On 1.50, the sleep starts approx. 500 frames after the last press for the stick.
 FRAMES_BEFORE_WAKE_UP = 800
 FRAMES_AFTER_WAKE_UP = 600
+# The program of this feature shows one dialog after the other. Each group of presses is for one
+# step of a dialog. See docs/feature-suite.md#dialogs
+NEEDS_ANSWERS = {"dialogs"}
+# The button that closes a message is different in some regions, so a message gets the two buttons.
+# Square and triangle change the text of the keyboard in the same way in all regions.
+DIALOG_PRESSES = (("cross", "circle"), ("cross", "circle"), ("cross",), ("cross",), ("circle",),
+                  ("start",), ("square", "triangle"), ("start",))
+FRAMES_BEFORE_ANSWERS = 800
+FRAMES_BETWEEN_ANSWERS = 180
+FRAMES_AFTER_ANSWERS = 300
 # On 1.50, the program of a disc starts before this frame.
 DISC_START = 900
 PICTURE_INTERVAL = 60
@@ -183,6 +193,8 @@ def options(setup, guest, way):
             frames, plan = press_all(DISC_START + FRAMES_BEFORE_BUTTONS)
         if guest.name in NEEDS_WAKE_UP:
             frames, plan = wake_up(DISC_START)
+        if guest.name in NEEDS_ANSWERS:
+            frames, plan = answer_dialogs(DISC_START)
         return frames, ["--disc", disc_of(guest), *plan]
     presses = [part for button, frame in setup.presses
                for part in ("--press", button, frame, frame + PRESS_FRAMES)]
@@ -196,6 +208,9 @@ def options(setup, guest, way):
     if guest.name in NEEDS_WAKE_UP:
         frames, plan = wake_up(last)
         return frames, presses + plan
+    if guest.name in NEEDS_ANSWERS:
+        frames, plan = answer_dialogs(last)
+        return frames, presses + plan
     return last + FRAMES_AFTER_PRESSES, presses
 
 
@@ -204,6 +219,17 @@ def wake_up(start):
     first = start + FRAMES_BEFORE_WAKE_UP
     end = first + PRESS_FRAMES
     return end + FRAMES_AFTER_WAKE_UP, ["--press", "power", first, end]
+
+
+def answer_dialogs(start):
+    """Press the buttons for each dialog in its sequence. Give the last frame too."""
+    plan, frame = [], start + FRAMES_BEFORE_ANSWERS
+    for buttons in DIALOG_PRESSES:
+        for number, button in enumerate(buttons):
+            first = frame + number * PRESS_INTERVAL
+            plan += ["--press", button, first, first + PRESS_FRAMES]
+        frame += FRAMES_BETWEEN_ANSWERS
+    return frame + FRAMES_AFTER_ANSWERS, plan
 
 
 def press_all(first):

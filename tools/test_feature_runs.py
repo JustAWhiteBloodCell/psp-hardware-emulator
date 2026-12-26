@@ -104,6 +104,35 @@ class WakeUpTest(unittest.TestCase):
         self.assertNotIn("power", tool.options(None, Path("clock"), "disc")[1])
 
 
+class DialogTest(unittest.TestCase):
+    GUEST = Path("dialogs")
+
+    def options(self, way):
+        setup = tool.Setup(*[Path("x")] * 5, {}, presses=(("down", 500),))
+        last, plan = tool.options(setup, self.GUEST, way)
+        presses = [plan[at + 1:at + 4] for at, part in enumerate(plan) if part == "--press"]
+        return last, [press for press in presses if press[0] != "down"]
+
+    def test_the_presses_are_the_same_on_each_way_and_come_after_the_start(self):
+        for way, start in {"disc": tool.DISC_START, "stick": 500, "iso": 500}.items():
+            last, presses = self.options(way)
+            self.assertEqual([button for button, *_ in presses],
+                             [button for group in tool.DIALOG_PRESSES for button in group])
+            self.assertGreater(presses[0][1], start)
+            self.assertGreater(last, presses[-1][2])
+
+    def test_each_press_is_alone(self):
+        _, presses = self.options("disc")
+        for (_, _, end), (_, start, _) in zip(presses, presses[1:]):
+            self.assertGreater(start - end, 2)
+
+    def test_a_message_gets_the_two_buttons_that_can_close_it(self):
+        self.assertEqual(set(tool.DIALOG_PRESSES[0]), {"cross", "circle"})
+
+    def test_a_different_program_gets_no_press(self):
+        self.assertNotIn("--press", tool.options(None, Path("clock"), "disc")[1])
+
+
 class RunTest(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
