@@ -43,5 +43,7 @@ python3 tools/test_wiki.py
 python3 tools/vfpu_record/test_recording.py
 python3 tools/vfpu_record/test_find_tables.py
 python3 tools/vfpu_record/test_select_lines.py
+python3 -I tools/test_check_docs.py
+python3 -I tools/check_docs.py
 echo "firmware suite: not run (opt-in, see docs/testing.md)"
 echo "check: ok"

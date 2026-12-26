@@ -115,6 +115,18 @@ Some old pages do not have this form yet. Correct a page when you change it.
 
 The GitHub Docs do not tell how a wiki uses folders. Thus the tool puts all pages in one folder.
 
+## Check
+
+`python3 -I tools/check_docs.py` examines the pages, and `tools/check.sh` runs it. It does not use the network. It finds:
+
+- A relative link to a file or a heading that does not exist.
+- A link to GitHub with the name of a branch and not a commit.
+- A page in `docs/hardware/` or `docs/formats/` without the section "Sources".
+- A page that is not in the [index](README.md).
+- A picture without an alternative text, and a file in `docs/pictures/` that no page uses.
+
+It cannot find if a source really tells the fact. Read the source for this.
+
 ## Sources of these rules
 
 We read these pages on 2026-12-26.
