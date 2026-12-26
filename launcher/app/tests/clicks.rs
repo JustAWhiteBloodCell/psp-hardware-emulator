@@ -1,12 +1,14 @@
 //! Uses the app only with clicks, keys and selected files. See docs/launcher.md#tests
 
 mod common;
+#[path = "../../core/tests/common/disc.rs"]
+mod disc;
 
 use common::Project;
 use gpui::{Modifiers, TestAppContext, VisualTestContext, px, size};
 use launcher::app::Launcher;
 use launcher_core::place::Place;
-use std::{fs, path::Path};
+use std::{fs, os::unix::fs::PermissionsExt, path::Path, thread, time::Duration};
 
 struct Window(VisualTestContext);
 
@@ -88,4 +90,42 @@ fn a_program_and_a_saved_game_go_to_their_places() {
     assert_eq!(fs::read(copy.join("DATA.BIN")).unwrap(), data);
     window.click(&["All Memory Sticks", "More", "Make a backup copy"]);
     assert!(project.has("firmware/sticks/Memory Stick 2.img"));
+}
+
+#[test]
+fn a_copy_of_a_console_comes_and_goes() {
+    let project = Project::new("click-console");
+    console(&project);
+    let mut window = Window::new(&project);
+    window.click(&["More", "Duplicate"]);
+    assert!(project.has("firmware/consoles/PSP 1.50 2/nand.bin"));
+    window.click(&["More", "Delete", "Keep it"]);
+    assert!(project.has("firmware/consoles/PSP 1.50 2/nand.bin"));
+    window.click(&["Delete", "Delete it"]);
+    assert!(!project.has("firmware/consoles/PSP 1.50 2"));
+    assert!(project.has("firmware/consoles/PSP 1.50/nand.bin"));
+}
+
+/// A small script takes the place of the emulator.
+#[test]
+fn a_disc_starts_in_the_console() {
+    let project = Project::new("click-disc");
+    console(&project);
+    let emulator = project.write("target/fast/psp", b"#!/bin/sh\necho \"$4\" > started\n");
+    fs::set_permissions(emulator, fs::Permissions::from_mode(0o755)).unwrap();
+    let sfo = disc::param_sfo(&[("PSP_SYSTEM_VER", "1.50"), ("TITLE", "Our disc")]);
+    let iso = project.write("disc.iso", &disc::iso(&sfo));
+    let mut window = Window::new(&project);
+    window.click(&["Discs", "Add a disc"]);
+    window.select(&iso);
+    window.click(&["Play"]);
+    let started = project.folder().join("started");
+    let text = || fs::read_to_string(&started).unwrap_or_default();
+    for _ in 0..100 {
+        if text().ends_with('\n') {
+            break;
+        }
+        thread::sleep(Duration::from_millis(50));
+    }
+    assert_eq!(text().trim(), iso.to_str().unwrap());
 }
