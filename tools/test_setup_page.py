@@ -4,50 +4,42 @@ import re
 import unittest
 from pathlib import Path
 
-DOCS = Path(__file__).resolve().parent.parent / "docs"
+TOP = Path(__file__).resolve().parent.parent
 BLOCK = re.compile(r"^```bash\n(.*?)^```$", re.MULTILINE | re.DOTALL)
+START = 'python3 -I tools/start.py /path/to/250/EBOOT.PBP "/path/to/game.iso"\n'
 # These commands only examine a result.
-ONLY_IN_STEPS = {
-    "cargo --version",
-    "~/pspdev/bin/psp-gcc --version | head -1",
-    "python3 -I tools/fw_inventory.py",
-    "python3 -I tools/check_keys.py",
-}
+ONLY_IN_STEPS = {"cargo --version", "~/pspdev/bin/psp-gcc --version | head -1"}
 
 
-def part(page, first, last):
+def part(text, first, last):
     """Give the text between two headings."""
-    return (DOCS / page).read_text().split(f"\n## {first}\n")[1].split(f"\n## {last}\n")[0]
+    return text.split(f"\n{first}\n")[1].split(f"\n{last}\n")[0]
 
 
-def blocks(text):
-    return [[line.removesuffix(" &&") for line in block.splitlines()] for block in BLOCK.findall(text)]
-
-
-def steps(text):
-    commands = [command for block in blocks(text) for command in block]
-    return [command for command in commands if command not in ONLY_IN_STEPS]
+def commands(text):
+    lines = [line for block in BLOCK.findall(text) for line in block.splitlines()]
+    return [line.removesuffix(" &&") for line in lines if line not in ONLY_IN_STEPS]
 
 
 class SetupPageTest(unittest.TestCase):
     def setUp(self):
-        self.install, self.build, self.console_250, self.console_150 = blocks(
-            part("setup.md", "Quickstart", "The steps"))
+        self.page = (TOP / "docs/setup.md").read_text()
+        self.blocks = BLOCK.findall(part(self.page, "## Quickstart", "## The steps"))
 
-    def test_quickstart_for_1_50_has_the_commands_of_the_steps(self):
-        setup = steps(part("setup.md", "The steps", "Insert a disc or a Memory Stick"))
-        quick = self.install + self.build + self.console_150
-        self.assertCountEqual(quick, setup)
-
-    def test_quickstart_for_2_50_has_the_commands_of_the_page_for_a_game(self):
-        page = steps(part("playing.md", "Preparation", "Start the game"))
-        self.assertCountEqual(self.console_250, page)
+    def test_the_installation_has_the_commands_of_the_steps(self):
+        steps = part(self.page, "## The steps", "### 3. Copy your updater")
+        quick = [line.removesuffix(" &&") for block in self.blocks[:2] for line in block.splitlines()]
+        self.assertEqual(quick, commands(steps))
 
     def test_an_error_stops_a_block(self):
-        for block in BLOCK.findall(part("setup.md", "Quickstart", "The steps")):
-            first, *lines = [line for line in block.splitlines() if not line.startswith("UPDATER=")]
-            for line in [first, *lines][:-1]:
+        for block in self.blocks:
+            for line in block.splitlines()[:-1]:
                 self.assertTrue(line.endswith(" &&"), line)
+
+    def test_each_page_shows_the_same_start(self):
+        self.assertEqual(self.blocks[2:], [START])
+        for page in ("README.md", "docs/playing.md"):
+            self.assertIn(START, BLOCK.findall((TOP / page).read_text()))
 
 
 if __name__ == "__main__":

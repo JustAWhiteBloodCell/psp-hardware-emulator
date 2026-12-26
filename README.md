@@ -4,7 +4,11 @@ This project emulates the hardware of the Sony PSP. Its goal is to start existin
 
 The emulator copies the hardware and not the functions of the firmware. It does not change the firmware and has no special code for one version.
 
-**To start quickly, use the [quickstart](docs/setup.md#quickstart).** It has all commands, from the packages to the menu of a console and a game.
+**To start quickly,** do the installation in the [quickstart](docs/setup.md#quickstart), and then use one command with your updater and your game:
+
+```bash
+python3 -I tools/start.py /path/to/250/EBOOT.PBP "/path/to/game.iso"
+```
 
 This repo contains no firmware, no games and no keys. You supply your own files. See [firmware/README.md](firmware/README.md).
 

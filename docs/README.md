@@ -6,6 +6,7 @@ This page lists all pages of the project. They describe the hardware of the Sony
 
 | You want to | Read |
 |---|---|
+| Start quickly, with one command | [Quickstart](setup.md#quickstart) |
 | Start a firmware for the first time | [From an empty clone to the menu](setup.md) |
 | Build the emulator | [Build](../README.md#build) |
 | Play a game | [How to play](playing.md) |

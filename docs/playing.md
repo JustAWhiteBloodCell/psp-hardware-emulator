@@ -1,6 +1,12 @@
 # How to play
 
-This page tells how to start a game with firmware 2.50. If you have no console yet, first follow [From an empty clone to the menu](setup.md). It starts 1.50, and it explains each step. Its [quickstart](setup.md#quickstart) has all commands of this page in three blocks. We tried each command of this page. See [the tests](#tests).
+This page tells how to start a game with firmware 2.50. After the installation, one command does all steps of [Preparation](#preparation) and starts the game. The [quickstart](setup.md#quickstart) explains it:
+
+```bash
+python3 -I tools/start.py /path/to/250/EBOOT.PBP "/path/to/game.iso"
+```
+
+The steps below are for a person who wants to do each part separately. We tried each command of this page. See [the tests](#tests).
 
 Do all steps in the folder of this repo. Do the steps of [Preparation](#preparation) one time.
 

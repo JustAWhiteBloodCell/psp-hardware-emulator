@@ -24,8 +24,6 @@ To play a game, you need the updater of 2.50. Do the steps 1, 2, 4 and 5 here, a
 
 ## Quickstart
 
-This part is for a person who knows the terminal. It has the same commands as [the steps](#the-steps), which explain them. The first error stops a block.
-
 **1. Install the programs.** Select the standard installation of Rust when the installer asks.
 
 ```bash
@@ -37,51 +35,33 @@ curl -L -o /tmp/pspdev.tar.gz https://github.com/pspdev/pspdev/releases/latest/d
 tar -xzf /tmp/pspdev.tar.gz -C ~
 ```
 
-**2. Get the source, and make the keys, the boot ROM and the emulator.**
+**2. Get the source.**
 
 ```bash
 git clone https://github.com/JustAWhiteBloodCell/psp-hardware-emulator.git &&
-cd psp-hardware-emulator &&
-git init -q ~/ppsspp-keys &&
-git -C ~/ppsspp-keys fetch --depth 1 --filter=blob:none https://github.com/hrydgard/ppsspp 96a3b9134c58dc2760afe3b9f7fe12bd8efe0580 &&
-git -C ~/ppsspp-keys checkout FETCH_HEAD -- ext/libkirk Core/ELF &&
-python3 -I tools/ppsspp_keys.py ~/ppsspp-keys &&
-make -C bootrom build/bootrom.bin &&
-cargo build --profile fast --locked -p psp
+cd psp-hardware-emulator
 ```
 
-**3. Make a console and start it.** Select one of the two consoles. Replace the path in the first line with the path of your updater.
-
-For a game, use firmware 2.50. The next block also makes a Memory Stick for the saved games:
+**3. Start.** Replace the two paths with your updater of firmware 2.50 and your game:
 
 ```bash
-UPDATER=/path/to/EBOOT.PBP
-mkdir -p firmware/updaters firmware/unpacked firmware/consoles/psp-250 firmware/sticks/my-stick firmware/games &&
-cp "$UPDATER" firmware/updaters/250.PBP &&
-python3 -I tools/pbp.py extract firmware/updaters/250.PBP firmware/unpacked/my-updater-250 &&
-python3 -I tools/psar.py extract firmware/unpacked/my-updater-250/DATA.PSAR firmware/unpacked/my-firmware-250 &&
-python3 -I tools/nand_image.py firmware/unpacked/my-firmware-250/ipl/psp_ipl.bin firmware/unpacked/my-firmware-250/flash0 firmware/consoles/psp-250/nand.bin --invented-regions &&
-python3 -I tools/stick_image.py firmware/sticks/my-stick firmware/consoles/psp-250/stick.img --megabytes 1024 &&
-target/fast/psp --console firmware/consoles/psp-250
+python3 -I tools/start.py /path/to/250/EBOOT.PBP "/path/to/game.iso"
 ```
 
-For the menu of 1.50, which is the main target of this project:
+This one command makes the keys, the emulator, the console and an empty Memory Stick. The first time, it needs the Internet and some minutes for the build. **Use the same command each later time.** It then starts the game with your settings and your saved games.
 
-```bash
-UPDATER=/path/to/EBOOT.PBP
-mkdir -p firmware/updaters firmware/unpacked firmware/consoles/psp-150 &&
-cp "$UPDATER" firmware/updaters/150.PBP &&
-python3 -I tools/pbp.py extract firmware/updaters/150.PBP firmware/unpacked/my-updater &&
-python3 -I tools/psar.py extract firmware/unpacked/my-updater/DATA.PSAR firmware/unpacked/my-firmware &&
-python3 -I tools/updater_ipl.py firmware/updaters/150.PBP firmware/unpacked/my-ipl.bin &&
-python3 -I tools/nand_image.py firmware/unpacked/my-ipl.bin firmware/unpacked/my-firmware/flash0 firmware/consoles/psp-150/nand.bin --invented-regions &&
-target/fast/psp --console firmware/consoles/psp-150
-```
+At the first start, a blue page tells that the settings are corrupted. This is correct:
 
-**4. Answer the questions of the firmware.** The first start shows a blue page about the settings, which is correct. Press the key C, then the right arrow key for each page, and the key X on the last page. Click `End` to stop.
+1. Press the key C.
+2. Select your settings, and press the right arrow key for each next page.
+3. Press the key X on the last page.
+4. When you see the menu, click `End` above the picture. The window then opens again with your game.
 
-- **With a disc:** copy your ISO file to `firmware/games/my-game.iso`, and start `target/fast/psp --console firmware/consoles/psp-250 --disc firmware/games/my-game.iso`. See [Insert a disc](#insert-a-disc).
-- **With a Memory Stick:** the file `stick.img` in the folder of the console is the stick. See [Insert a Memory Stick](#insert-a-memory-stick).
+- **Without a game,** give only the updater. You then see the menu of the console.
+- **Firmware 1.50** also operates, but it does not start a game that needs a newer version. Each version gets its own console in `firmware/consoles`.
+- **A different game** is a different path in the same command. See [Insert a disc or a Memory Stick](#insert-a-disc-or-a-memory-stick) for your own files on the stick.
+
+The steps below do the same work with one command for each part, and they explain it. [How to play](playing.md) has the steps for 2.50, the keys and the errors.
 
 ## The steps
 
@@ -333,6 +313,7 @@ Official firmware starts only programs that Sony signed. 1.50 has [one exception
 | `make: .../psp-gcc: No such file or directory` | The PSP compiler is in a different folder. Add the start of its names, for example `make -C bootrom build/bootrom.bin PSP_PREFIX=/opt/pspdev/bin/psp-` |
 | `... does not exist. See docs/playing.md` | The message starts with the absent file. `nand.bin` comes from step 7, `bootrom.bin` from step 5, and `keys.txt` from step 4 |
 | "The disc could not be read." in the menu | If you made the image without `--invented-regions`, this is the probable cause (`guess`). Make a new image with this option in a new folder of a console, and do the first setup again. Other causes: the [type of the disc](hardware/umd.md#region-codes) does not agree with its region codes, or the ISO file has no [CD-XA data](hardware/umd.md#disc-image) |
+| `start: ... cannot read a disc, because its image has no region codes` | You made this console with an older command. Give its folder a different name, and use the same command again |
 | "To start, you must update the system software." in the menu | The game needs a newer firmware. Make a console with 2.50. See [How to play](playing.md) |
 | `these changes are for a different Memory Stick image` | You made a new `stick.img`. See [A Memory Stick](#insert-a-memory-stick) |
 | `this tool needs libcrypto from OpenSSL` | Install the package `libssl3t64` |
@@ -347,7 +328,7 @@ On 2026-12-26 we followed the steps on Debian 13 with firmware 1.50, in an empty
 |---|---|
 | 1 and 2, the installation and the download of the source | **Not tried.** The programs were on the computer before, and the clone came from a local folder |
 | 3 to 7 | Correct. The NAND image was then in a different folder. We made it again with the names of this page, and all bytes were the same |
-| Quickstart | On 2026-12-26 we pasted the blocks for the keys, the 2.50 console and the 1.50 console into an empty clone. All file commands were correct. The build and the start of the emulator were not part of this trial, and we did not try the installation |
+| Quickstart | An empty clone made a console with 1.50 and one with 2.50 in this way. The build and the start of the emulator were only stand-ins there. We did not try the installation |
 | Images with region codes, a disc and a stick | We made the images with the commands of this page. We did not start them yet |
 | 8 and 9 | Correct with the command of the [pictures](#how-we-made-the-pictures), which has the same presses, but no window. The menu came at frame 1740. We did not try the start with `--console` in a window on a new computer |
 
