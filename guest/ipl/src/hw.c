@@ -16,3 +16,8 @@ void hw_write(uint32_t physical_address, uint32_t value)
 {
 	*cpu_pointer(physical_address) = value;
 }
+
+void hw_sync(void)
+{
+	__asm__ volatile("sync" ::: "memory");
+}

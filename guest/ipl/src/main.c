@@ -1,12 +1,15 @@
 /* Our own IPL. See docs/own-ipl.md */
 #include "blocks.h"
 #include "file.h"
+#include "kirk.h"
 #include "memory.h"
+#include "module.h"
 #include "nand.h"
 #include "text.h"
 
 /* The kernel starts at 0x88000000, so the files go above it. */
-#define FILE_MEMORY ((uint8_t *)0x88400000)
+#define FILE_MEMORY ((uint8_t *)0xA8400000)
+#define PROGRAM_MEMORY ((uint8_t *)0xA8800000)
 #define MAIN_MEMORY 0xA8000000
 enum { MAIN_SIZE = 32 << 20, MEMORY_STEP = 64 << 10 };
 
@@ -43,6 +46,29 @@ static uint32_t sum_of(const uint8_t *data, uint32_t size)
 	return sum;
 }
 
+static void show_program(const char *path)
+{
+	static const char *const errors[] = {
+		[MODULE_HAS_NO_TABLE] = ": NO TABLE for this tag. See docs/own-ipl.md#tables\n",
+		[MODULE_HAS_WRONG_HASH] = ": ERROR in the header\n",
+		[MODULE_HAS_WRONG_KEY] = ": ERROR of the key command\n",
+		[MODULE_HAS_WRONG_DATA] = ": ERROR in the data\n",
+	};
+	uint32_t size;
+	enum module_error error = module_decrypt(FILE_MEMORY, PROGRAM_MEMORY, &size);
+
+	if (error == MODULE_HAS_NO_HEADER)
+		return;
+	text_write(path);
+	if (error) {
+		text_write(errors[error]);
+		return;
+	}
+	write_number(": program ", size);
+	write_number(", sum ", sum_of(PROGRAM_MEMORY, size));
+	text_write("\n");
+}
+
 static void load_file(const struct volume *volume, const char *path)
 {
 	struct file file;
@@ -55,6 +81,7 @@ static void load_file(const struct volume *volume, const char *path)
 	write_number(": size ", file.size);
 	write_number(", sum ", sum_of(FILE_MEMORY, file.size));
 	text_write("\n");
+	show_program(path);
 }
 
 static void read_flash(void)
@@ -62,6 +89,7 @@ static void read_flash(void)
 	struct volume volume;
 
 	nand_start();
+	kirk_start();
 	write_number("logical blocks: ", blocks_find());
 	text_write("\n");
 	if (!volume_open(&volume)) {

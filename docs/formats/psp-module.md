@@ -16,9 +16,9 @@ All values are little-endian.
 |---|---|---|
 | `0x00` | 4 | The text `~PSP` |
 | `0x04` | 2 | Module attributes |
-| `0x06` | 2 | Compression. It is 0 in the six targets |
+| `0x06` | 2 | Compression. It is 0 in the six targets. If bit 0 is 1, the decrypted program is a gzip file, as in most kernel modules of 1.50 |
 | `0x0A` | 28 | Module name |
-| `0x28` | 4 | Size of the decrypted program |
+| `0x28` | 4 | Size of the program, after the decompression if it is a gzip file. The size before it is in the [KIRK header](#second-layer) |
 | `0x2C` | 4 | Size of this file |
 | `0x7C` | 1 | Decrypt mode. It is 12 in the six targets |
 | `0x80` | `0x50` | The last part of the KIRK header. It is partially encrypted |

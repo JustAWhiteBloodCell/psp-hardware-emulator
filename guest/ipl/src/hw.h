@@ -6,6 +6,8 @@
 
 uint32_t hw_read(uint32_t physical_address);
 void hw_write(uint32_t physical_address, uint32_t value);
+/* Waits until all writes are complete. */
+void hw_sync(void);
 
 static inline void hw_set(uint32_t physical_address, uint32_t bits)
 {
