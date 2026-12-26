@@ -82,13 +82,28 @@ On Linux, the app has 441 packages with GPUI 0.3.0 and its options for Wayland a
 
 `launcher/check.sh` does all checks of this folder. The tests make their own consoles and discs, and they need no firmware.
 
-On 2026-12-26 we opened the real window for 10 seconds with Wayland and with X11. Both used the GPU through Vulkan. We did not try the dialog for a file, a drop on the window, or the installation of the packages.
+On 2026-12-26 we opened the real window for 10 seconds with Wayland and with X11. Both used the GPU through Vulkan. We did not try a drop on the window, or the installation of the packages.
 
 On the same day, the wizard made a complete console of 1.50 in an empty clone, and `nand.bin` was equal to the one of `tools/start.py`.
 
-`app/tests/clicks.rs` does the steps of [Use the app](use-the-app.md) only with clicks and keys. A test answers the dialog for a file, so the real dialog has no test.
+`app/tests/clicks.rs` does the steps of [Use the app](use-the-app.md) only with clicks and keys. A test answers the dialog for a file, so the real dialog has only the [trial with real clicks](#trial-with-real-clicks-and-keys).
 
 `app/tests/guide.rs` makes the pictures of [Use the app](use-the-app.md), with invented consoles and discs.
+
+### Trial with real clicks and keys
+
+On 2026-12-26 we used the app in `Xephyr`, a second display in a window, with X11 and the software driver. The X server made the clicks and the key presses. The display had its own desktop portal with the GTK dialog. The consoles, the program and the disc were ours.
+
+| Part | Result |
+|---|---|
+| Name of a console | The keys changed `Trial` to `Trip 2-Z`, with a space, capital letters, a hyphen and Backspace |
+| "Add folders" | The dialog selected `COLORS` and `COLORS%` together, and the app added both |
+| "Add a disc" | The dialog selected `COLORS.ISO` |
+| "Play" | The app asked for the console. The real emulator started the disc, and we saw the picture of the program |
+| State in the list | "Runs now" during the run, and "Ready" after "End" |
+| No portal | The app showed "The dialog cannot open: ... Drop the file on this window." |
+
+We did not try the dialog of GNOME, the dialog with Wayland, or a different keyboard layout.
 
 ### Trial with the real setup
 
