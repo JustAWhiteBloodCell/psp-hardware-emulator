@@ -297,6 +297,15 @@ class StartTest(unittest.TestCase):
         outside = self.start_app("--console", self.top / "mine", self.updater)[1][-1]
         self.assertEqual(outside["code"], "wrong-folder")
 
+    def test_a_stopped_setup_does_not_reserve_the_folder(self):
+        console = self.top / "firmware/consoles/mine"
+        self.version = "1.50"
+        self.assertEqual(self.start_app("--console", console, self.updater, answers=())[0], 1)
+        self.version = "2.50"
+        code, events = self.start_app("--console", console, self.updater)
+        self.assertEqual((code, events[-1]["event"]), (0, "ready"))
+        self.assertEqual((console / "firmware-version").read_text(), "2.50")
+
     def test_a_person_sees_the_address_before_the_network(self):
         self.start(self.updater)
         self.assertEqual(self.text.getvalue().count(tool.PPSSPP), 1)

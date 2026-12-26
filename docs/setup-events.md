@@ -42,7 +42,7 @@ The tool uses the network for the keys, for an updater with a web address, and f
 | `not-an-updater` | The file is not a correct updater |
 | `cannot-start` | The emulator cannot start this version |
 | `wrong-folder` | The folder of `--console` is not in `firmware/consoles` |
-| `console-exists` | The folder has a console with a different firmware |
+| `console-exists` | The folder has the image of a different firmware. A stopped setup without an image does not cause this error |
 | `absent-programs` | A program is absent. `commands` has the installation |
 | `refused` | The answer to the question was not yes |
 | `no-network` | A download failed |

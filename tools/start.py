@@ -163,17 +163,19 @@ def make_stick(out):
 
 
 def console_folder(place, version):
-    """A folder that is not new must be a console with the same firmware."""
+    """A folder with an image must be a console with the same firmware."""
     consoles = TOP / "firmware/consoles"
     usual = consoles / f"psp-{version.replace('.', '')}"
     console = place or usual
     if console.parent != consoles:
         raise SetupError(f"the folder of the console must be in {consoles}", "wrong-folder")
+    if not (console / "nand.bin").exists():
+        return console  # A stopped setup leaves only the version.
     file = console / VERSION_FILE
     if file.exists():
         found = file.read_text().strip()
     else:
-        found = version if console == usual or not (console / "nand.bin").exists() else "of unknown version"
+        found = version if console == usual else "of unknown version"
     if found != version:
         raise SetupError(f"{console} already has a console with firmware {found}", "console-exists")
     return console
