@@ -9,10 +9,14 @@ FLAGS := -std=c11 -Wall -Wextra -Werror -Os -G0 -ffreestanding -fno-pic -mno-abi
 
 HOST_FLAGS := -std=c11 -Wall -Wextra -Werror -g -fno-builtin -fsanitize=address,undefined \
 	-fno-sanitize-recover=all
+FLASH := src/blocks.c src/bytes.c src/volume.c src/names.c src/file.c
 
 .PHONY: all host clean
 all: $(BUILD)/ipl.blocks
-host: $(BUILD)/host_memory
+host: $(BUILD)/host_read $(BUILD)/host_memory
+
+$(BUILD)/host_read: tests/host_read.c $(FLASH) $(HEADERS) Makefile | $(BUILD)
+	$(CC) $(HOST_FLAGS) -o $@ $< $(FLASH)
 
 $(BUILD)/host_memory: tests/host_memory.c src/memory.c $(HEADERS) Makefile | $(BUILD)
 	$(CC) $(HOST_FLAGS) -o $@ $< src/memory.c

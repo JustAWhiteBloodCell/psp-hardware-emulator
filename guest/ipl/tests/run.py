@@ -14,8 +14,18 @@ REPO = HERE.parents[2]
 BUILD = HERE.parent / "build"
 sys.path.insert(0, str(REPO / "tools"))
 import ipl_image
+import nand_image
 
-STEPS = 20_000_000
+STEPS = 100_000_000
+FILES = {"kd/pspbtcnf.txt": b"/kd/sysmem.prx\n", "kd/sysmem.prx": bytes(range(256)) * 200,
+         "kd/loadcore.prx": b"\x5a" * 16385}
+
+
+def sum_of(data):
+    total = 0
+    for byte in data:
+        total = (total * 31 + byte) & 0xFFFFFFFF
+    return total
 
 
 def start(image, steps=STEPS):
@@ -32,9 +42,24 @@ def start(image, steps=STEPS):
 
 
 class StartTest(unittest.TestCase):
-    def test_the_ipl_starts_the_main_memory(self):
+    def test_the_boot_rom_starts_the_ipl_and_it_writes_its_name(self):
         lines = start(ipl_image.make_image((BUILD / "ipl.blocks").read_bytes()))
-        self.assertEqual(lines[:3], ["own IPL", "main memory: ok", "end"])
+        self.assertEqual(lines[:3], ["own IPL", "main memory: ok", "logical blocks: 00000000"])
+        self.assertIn("flash0: ERROR", lines)
+
+    def test_the_ipl_reads_the_kernel_files_of_flash0(self):
+        blocks = (BUILD / "ipl.blocks").read_bytes()
+        lines = start(nand_image.make_image(blocks, FILES))
+        self.assertIn("logical blocks: 00000780", lines)
+        for name, data in FILES.items():
+            self.assertIn(f"{name}: size {len(data):08x}, sum {sum_of(data):08x}", lines)
+        self.assertIn("end", lines)
+
+    def test_an_absent_file_is_visible(self):
+        blocks = (BUILD / "ipl.blocks").read_bytes()
+        lines = start(nand_image.make_image(blocks, {"kd/loadcore.prx": b"\x01"}))
+        self.assertIn("kd/sysmem.prx: ERROR", lines)
+        self.assertIn("kd/loadcore.prx: size 00000001, sum 00000001", lines)
 
 
 if __name__ == "__main__":

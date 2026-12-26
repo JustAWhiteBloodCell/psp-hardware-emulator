@@ -12,6 +12,7 @@ The usual way of the emulator is still the official IPL. The emulator has no cod
 |---|---|---|
 | 1 | The boot ROM starts the IPL, and the IPL writes text to the [debug port](hardware/uart.md) | Complete |
 | 2 | The IPL starts the main memory and examines it | Complete |
+| 3 | The IPL reads the files of `flash0` | Complete |
 
 ## Memory
 
@@ -26,6 +27,19 @@ The IPL does not start GPIO, syscon, the clock chip or the core voltage. The han
 
 The program first clears its variables, because the boot ROM copies only the data of the blocks.
 
+## Flash memory
+
+`src/nand.c` reads the pages, `src/blocks.c` finds the blocks, `src/volume.c` reads the partition and the FAT, and `src/names.c` compares the names. The layout is in [NAND image](formats/nand-image.md).
+
+The IPL only reads. It has no function that writes or erases a page.
+
+- One pass through the spare data of all blocks gives the place of each logical block.
+- A block with a mark, with no valid state or with a wrong ECC of the spare data is not used.
+- If a logical block has two copies, the IPL uses the newer one.
+- **The IPL does not correct errors with the ECC of the pages.** The emulator makes no such error.
+
+For each file, the IPL writes the size and a sum to the debug port. The sum starts with 0. For each byte, it is the sum times 31, plus the byte, in 32 bits.
+
 ## Blocks
 
 `tools/ipl_blocks.py` divides the program into the [blocks](hardware/boot-rom.md#6-ipl-blocks) that the boot ROM reads. Each block is an input of [KIRK command 1](hardware/kirk.md#data-layout-of-command-1) with CMAC.
@@ -39,6 +53,8 @@ guest/ipl/test.sh target/debug/psp
 ```
 
 The script builds the IPL and starts it in the emulator, with our boot ROM and the invented key. The IPL writes its results to the debug port, and the emulator shows this text at the end. The tests compare the lines.
+
+`tests/test_flash.py` and `tests/test_memory.py` examine the code on the computer, with invented images. They do not need the PSP toolchain.
 
 `tools/check.sh` runs the script after the Rust tests, because they build the emulator. The script tells "SKIPPED" if the PSP toolchain is absent.
 
