@@ -2,6 +2,29 @@
 
 This page describes the design of the desktop app in `launcher/`. With the app, a person uses the emulator without a terminal: it does the setup, and it manages consoles, Memory Sticks and discs. The app is not complete.
 
+## Start the app
+
+These commands get everything and start the app on Debian 13. You can paste them without a change:
+
+```bash
+sudo apt install -y git python3 &&
+git clone https://github.com/JustAWhiteBloodCell/psp-hardware-emulator.git &&
+cd psp-hardware-emulator &&
+python3 -I tools/launcher.py
+```
+
+The last command shows the absent programs, and it installs them after you press Enter. Then it builds the app. The first time, this needs the Internet and some minutes. With 3 jobs of cargo on an AMD computer, the app needed 6 minutes, and the largest program used 1.2 GB of memory.
+
+**If you have the folder already,** and each time later, use this command in the folder `psp-hardware-emulator`. It gets the newest version, and it also builds the emulator again if a console uses it:
+
+```bash
+git pull && python3 -I tools/launcher.py
+```
+
+In the app, click "New console", and select the updater of a firmware from 1.50 to 2.50.
+
+The app needs all packages of the [emulator](../README.md#build), and also `libfontconfig-dev` and `libxkbcommon-x11-dev`.
+
 ## Decisions
 
 - The app uses GPUI, and the emulator does not. The owner asked for this on 2026-12-26.
@@ -63,6 +86,10 @@ On Linux, the app has 441 packages with GPUI 0.3.0 and its options for Wayland a
 ## Tests
 
 `launcher/check.sh` does all checks of this folder. The tests make their own consoles and discs, and they need no firmware.
+
+On 2026-12-26 we opened the real window for 10 seconds with Wayland and with X11. Both used the GPU through Vulkan. We did not try the dialog for a file, a drop on the window, or the installation of the packages.
+
+On the same day, the wizard made a complete console of 1.50 in an empty clone, and `nand.bin` was equal to the one of `tools/start.py`.
 
 ### Trial with the real setup
 

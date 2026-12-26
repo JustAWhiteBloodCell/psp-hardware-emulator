@@ -23,6 +23,7 @@ python3 tools/test_decrypt_psp.py
 python3 tools/test_ppsspp_keys.py
 python3 tools/test_check_keys.py
 python3 tools/test_start.py
+python3 tools/test_launcher.py
 python3 tools/test_setup_programs.py
 python3 tools/test_psar.py
 python3 tools/test_ipl_image.py
