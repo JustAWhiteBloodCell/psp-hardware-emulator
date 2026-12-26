@@ -1,0 +1,67 @@
+/* The VFPU: matrices, products of vectors, and the numbers of registers */
+
+/* The first columns of M100 and M200 have own numbers. The other columns have the integers of the
+ * usual first state. */
+#define MATRICES(opcode, size, d, s, t) \
+    CASE(CODE(VFPU(opcode, size, d, s, t)), COLUMN_0(1, NORMAL_S), COLUMN_0(2, NORMAL_T))
+/* Both operands as they are, transposed, and from a different first line */
+#define MATRIX_FORMS(opcode, size) \
+    MATRICES(opcode, size, 0, 4, 8), MATRICES(opcode, size, 0, 4 | ROW, 8), \
+    MATRICES(opcode, size, 0, 4, 8 | ROW), MATRICES(opcode, size, ROW, 4, 8)
+#define HALF_FORMS(opcode, size) \
+    MATRICES(opcode, size, HALF, 4, 8), MATRICES(opcode, size, 0, 4 | HALF, 8), \
+    MATRICES(opcode, size, 0, 4, 8 | HALF)
+GROUP(vmmul, "vmmul", VECTOR,
+    MATRIX_FORMS(0xF0000000, PAIR), MATRIX_FORMS(0xF0000000, TRIPLE),
+    MATRIX_FORMS(0xF0000000, QUAD), HALF_FORMS(0xF0000000, PAIR), HALF_FORMS(0xF0000000, TRIPLE))
+GROUP(vmscl, "vmscl", VECTOR,
+    MATRICES(0xF2000000, PAIR, 0, 4, 8), MATRICES(0xF2000000, TRIPLE, 0, 4, 8),
+    MATRICES(0xF2000000, QUAD, 0, 4, 8), MATRICES(0xF2000000, QUAD, ROW, 4, 0x2B),
+    MATRICES(0xF2000000, PAIR, HALF, 4, 8), MATRICES(0xF2000000, TRIPLE, 0, 4 | HALF, 8))
+/* vtfm2 to vtfm4, and then vhtfm2 to vhtfm4. A result with HALF and vhtfm is not usual. */
+GROUP(transform, "transform", VECTOR,
+    MATRICES(0xF0800000, PAIR, 0, 4, 8), MATRICES(0xF0800000, PAIR, 0, 4 | ROW, 8),
+    MATRICES(0xF0800000, PAIR, HALF, 4, 8), MATRICES(0xF0800000, PAIR, 0, 4, 8 | HALF),
+    MATRICES(0xF1000000, TRIPLE, 0, 4, 8), MATRICES(0xF1000000, TRIPLE, 0, 4 | ROW, 8),
+    MATRICES(0xF1000000, TRIPLE, HALF, 4, 8), MATRICES(0xF1000000, TRIPLE, 0, 4, 8 | HALF),
+    MATRICES(0xF1800000, QUAD, 0, 4, 8), MATRICES(0xF1800000, QUAD, 0, 4 | ROW, 8),
+    MATRICES(0xF0800000, ONE_LANE, 0, 4, 8), MATRICES(0xF0800000, ONE_LANE, 0, 4 | ROW, 8),
+    MATRICES(0xF0800000, ONE_LANE, HALF, 4, 8), MATRICES(0xF1000000, PAIR, 0, 4, 8),
+    MATRICES(0xF1000000, PAIR, 0, 4 | ROW, 8), MATRICES(0xF1000000, PAIR, HALF, 4, 8),
+    MATRICES(0xF1800000, TRIPLE, 0, 4, 8), MATRICES(0xF1800000, TRIPLE, 0, 4 | ROW, 8))
+
+/* vcrsp and vqmul, and vcrsp with infinity in the lane that has no effect */
+GROUP(product, "product", VECTOR,
+    BINARY(0xF2800000, TRIPLE, NORMAL_S, NORMAL_T), BINARY(0xF2800000, QUAD, NORMAL_S, NORMAL_T),
+    BINARY(0xF2800000, TRIPLE, SPECIAL_S, NORMAL_T), BINARY(0xF2800000, QUAD, SPECIAL_S, NORMAL_T),
+    BINARY(0xF2800000, TRIPLE, SMALL_S, SMALL_T), BINARY(0xF2800000, QUAD, SMALL_S, SMALL_T),
+    CASE(CODE(VFPU(0xF2800000, TRIPLE, 0, 4, 8)), LANE(1, 0, 0), LANE(1, 1, 0x3F800000),
+         LANE(1, 2, 0x7F800000)))
+/* vmidt, vmzero and vmone */
+#define FILL(size, field) \
+    CASE(CODE(VFPU(0xF3800000, size, 0, 0, field))), \
+    CASE(CODE(VFPU(0xF3800000, size, ROW | 1 << 2, 0, field)))
+GROUP(fill, "fill", VECTOR,
+    FILL(PAIR, 3), FILL(TRIPLE, 3), FILL(QUAD, 3), FILL(PAIR, 6), FILL(TRIPLE, 6), FILL(QUAD, 6),
+    FILL(PAIR, 7), FILL(TRIPLE, 7), FILL(QUAD, 7))
+/* vrot with the angle 0.3 in S100. The field has the lanes of the cosine and the sine, and the
+ * sign. */
+#define VROT(size, field) \
+    CASE(CODE(VFPU(0xF3A00000, size, 0, 4, field)), LANE(1, 0, 0x3E99999A))
+GROUP(vrot, "vrot", VECTOR,
+    VROT(PAIR, 0x01), VROT(PAIR, 0x04), VROT(PAIR, 0x11), VROT(TRIPLE, 0x02), VROT(TRIPLE, 0x09),
+    VROT(TRIPLE, 0x18), VROT(QUAD, 0x03), VROT(QUAD, 0x07), VROT(QUAD, 0x0B), VROT(QUAD, 0x0D),
+    VROT(QUAD, 0x1E), VROT(QUAD, 0x05), VROT(QUAD, 0x1A))
+
+/* vmov and vmmov with the usual first state, where each register has its own number */
+#define MOVE(size, d, s) CASE(CODE(VFPU(0xD0000000, size, d, s, 0)))
+#define MATRIX_MOVE(size, d, s) CASE(CODE(VFPU(0xF3800000, size, d, s, 0)))
+GROUP(move, "move", VECTOR,
+    MOVE(ONE_LANE, 0, 0x7F), MOVE(ONE_LANE, 0x46, 0x25), MOVE(PAIR, 0, 4 | HALF),
+    MOVE(PAIR, 0, 5 | ROW), MOVE(PAIR, 0, 6 | ROW | HALF), MOVE(PAIR, 3 | HALF, 4),
+    MOVE(TRIPLE, 0, 4 | HALF), MOVE(TRIPLE, 0, 5 | ROW), MOVE(TRIPLE, 0, 6 | ROW | HALF),
+    MOVE(TRIPLE, 1 | ROW | HALF, 4), MOVE(QUAD, 0, 7 | ROW), MOVE(QUAD, 2 | ROW, 7),
+    MATRIX_MOVE(PAIR, 0, 5), MATRIX_MOVE(PAIR, 0, 5 | HALF), MATRIX_MOVE(PAIR, 0, 7 | ROW),
+    MATRIX_MOVE(PAIR, 2 | HALF, 4), MATRIX_MOVE(TRIPLE, 0, 5), MATRIX_MOVE(TRIPLE, 0, 6 | HALF),
+    MATRIX_MOVE(TRIPLE, 0, 6 | ROW), MATRIX_MOVE(TRIPLE, 1 | HALF, 4),
+    MATRIX_MOVE(QUAD, 0, 4 | ROW), MATRIX_MOVE(QUAD, 0, 6))

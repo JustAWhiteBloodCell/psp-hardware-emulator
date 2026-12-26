@@ -16,6 +16,10 @@ What the program does not do:
 
 If a case stops the program, the screen shows the name of its group. Hold the power switch up until the console goes off. The program closes the file after each group, so the file has all groups before this one. Keep it: the results are good, and the readers accept it as a file that is not complete.
 
+The names of the last groups start with `open-`. They have usual instructions with a prefix whose effect we do not know. The assembler accepts them, but nobody told us what a console does. We think that they do not stop a console, and this is a `guess`. All other groups are before them.
+
+We started the program from a stick with firmware 1.50 in our emulator. Our machine stopped at the first case of `open-function`, and the file on the stick had the 73 complete groups before it.
+
 ## Build
 
 You need pspdev in `~/pspdev`. Git ignores the results.
@@ -33,14 +37,38 @@ PSPDEV=~/pspdev PATH=$PATH:~/pspdev/bin make -C tools/case_record
 | `recorder.def` | One case for each unit, and the prefixes. These cases examine the recorder itself |
 | `cpu.def` | Shifts, bits, comparisons, products, divisions, branches and `jalr` |
 | `fpu.def` | Calculations with the four rounding modes and the flush bit, conversions, comparisons, branches and FCR31 |
+| `vfpu.def` | The instructions that work lane by lane, `vcmp`, `vcmov`, branches and conversions |
+| `vfpu_lanes.def` | Constants, control registers, random numbers, the memory and the prefixes |
+| `vfpu_matrix.def` | Matrices, transforms, `vcrsp`, `vqmul`, `vrot` and the numbers of the registers |
+| `vfpu_open.def` | Prefixes with an unknown effect. These groups must stay the last ones |
 
-All operands are our own. The groups are not complete yet.
+All operands are our own. Some cases answer the open questions of the pages about the [FPU](../../docs/hardware/fpu.md) and the [VFPU](../../docs/hardware/vfpu.md). Our machine stops at some of these cases, and the comparison counts them apart.
 
 ## Add a case
 
 `cases.def` includes the groups, and `instructions.h` makes the instruction words. A case has up to 8 instruction words and up to 12 words that are different from the usual first state. `make_usual_state` in `record.c` gives this state: each register has its own value, the prefixes have no effect, and FCR31 is 0.
 
 `runner.S` puts the state into the registers, runs the code and reads the state. A case can change only the registers of the [state](#state) and the 8 words at `$6`. It must not use `$24`, which has the address for the return.
+
+### Prefixes that change nothing
+
+We compared each case that has a prefix with the same case without it, on our machine. In these cases the result is equal. Each one examines a rule of [our page](../../docs/hardware/vfpu.md#prefixes), so a console that does not follow the rule gives a different result.
+
+| Instruction | Prefix | Rule | A different result means |
+|---|---|---|---|
+| `vcrsp`, `vqmul` | The lanes and the signs of T | They ignore T. This is an open question | They use this bit of T. The bit and the changed lanes show how |
+| `vcrs`, `vdet` | The lanes of S or T | They use their own lanes, and not those of the prefix | The console combines the lanes of the prefix with its own ones |
+| `vscl` | The lanes of T | It uses the first lane in all lanes | The prefix can select a different lane for the single value |
+| `vneg`, `vocp` | The sign of `y` in S | They set the bit in the prefix. They do not change it back | The two signs cancel each other |
+| `vdiv`, `vlog2`, `vsqrt` | The sign of `y` in S | Only the last lane uses the prefix, with the bits of the first lane | If `y` is different, each lane uses its own bits. If `w` is different, the last lane uses other bits than we think |
+| `vmov.s` | The sign of `y` in S | A lane that does not exist has no effect | The console uses the bits of a lane outside the vector |
+| `vmov` | The limit type 2 in D | It has no effect | The type 2 is a limit. The four numbers show its range |
+| `vsocp`, `vsgn`, `vsge`, `vnrcp` | A limit in D | The result is always inside this limit | The error is in the instruction or in the order of its steps, and not in the limit |
+| `vf2iz` | A limit in D | The limits compare the bits as a number. The bits of a small integer are a denormal, and those of a negative one are a NaN | The limit compares integers, or it changes a denormal or a NaN |
+
+In all these cases, first record the two values on the page of the VFPU. Then correct the rule and our machine in their own commit.
+
+Also, `vcmp` with the conditions 0 (always false) and 4 (always true) gives the same result for all operands. A different result means that these numbers have a different condition.
 
 ## File format
 

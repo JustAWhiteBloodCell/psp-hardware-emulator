@@ -6,3 +6,8 @@
 #include "groups/recorder.def"
 #include "groups/cpu.def"
 #include "groups/fpu.def"
+#include "groups/vfpu.def"
+#include "groups/vfpu_lanes.def"
+#include "groups/vfpu_matrix.def"
+/* These groups must stay the last ones. The file tells why. */
+#include "groups/vfpu_open.def"

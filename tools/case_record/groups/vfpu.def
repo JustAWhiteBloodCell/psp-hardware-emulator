@@ -1,0 +1,193 @@
+/* The VFPU, lane by lane. C100 and C200 are the operands, and C000 is the result. */
+
+#define UNARY(opcode, size, field, s) \
+    CASE(CODE(VFPU(opcode, size, 0, 4, field)), COLUMN_0(1, s))
+#define BINARY(opcode, size, s, t) \
+    CASE(CODE(VFPU(opcode, size, 0, 4, 8)), COLUMN_0(1, s), COLUMN_0(2, t))
+/* The usual first state is different in each lane, so the lanes outside a vector are visible. */
+#define UNARY_SIZES(opcode, field, s) \
+    UNARY(opcode, ONE_LANE, field, s), UNARY(opcode, PAIR, field, s), \
+    UNARY(opcode, TRIPLE, field, s), UNARY(opcode, QUAD, field, s)
+#define BINARY_VECTORS(opcode, s, t) \
+    BINARY(opcode, PAIR, s, t), BINARY(opcode, TRIPLE, s, t), BINARY(opcode, QUAD, s, t)
+#define BINARY_SIZES(opcode, s, t) \
+    BINARY(opcode, ONE_LANE, s, t), BINARY_VECTORS(opcode, s, t)
+
+/* Normal numbers, special numbers, denormals and zeros, and products near 2^-126 */
+#define NORMAL_S (0x3F9D3C21, 0xC2A41B9E, 0x41234567, 0x3E5F2C37)
+#define NORMAL_T (0x40B7E156, 0x3E5F2C37, 0xC1234561, 0x40A00000)
+#define SPECIAL_S (0x7FD23456, 0x7F800000, 0xFF800000, 0xFF923456)
+#define SPECIAL_T (0x3F9D3C21, 0xFF800000, 0x00000000, 0x7F800000)
+#define SMALL_S (0x00345678, 0x80912345, 0x80000000, 0x00000000)
+#define SMALL_T (0x80123456, 0x00823456, 0x00000000, 0x00345678)
+#define LIMIT_S (0x1FFFFFFF, 0x20000000, 0x1FFFFFFE, 0xA0000001)
+#define LIMIT_T (0x20000000, 0x1FFFFFFF, 0x20000001, 0x1FFFFFFE)
+#define ONE_BY_ONE(opcode) \
+    BINARY_SIZES(opcode, NORMAL_S, NORMAL_T), BINARY(opcode, QUAD, SPECIAL_S, SPECIAL_T), \
+    BINARY(opcode, QUAD, SPECIAL_T, SPECIAL_S), BINARY(opcode, QUAD, SMALL_S, SMALL_T), \
+    BINARY(opcode, QUAD, LIMIT_S, LIMIT_T), BINARY(opcode, QUAD, NORMAL_S, NORMAL_S)
+GROUP(vadd, "vadd", VECTOR, ONE_BY_ONE(0x60000000))
+GROUP(vsub, "vsub", VECTOR, ONE_BY_ONE(0x60800000))
+GROUP(vdiv, "vdiv", VECTOR, ONE_BY_ONE(0x63800000))
+GROUP(vmul, "vmul", VECTOR, ONE_BY_ONE(0x64000000))
+GROUP(vmin, "vmin", VECTOR, ONE_BY_ONE(0x6D000000))
+GROUP(vmax, "vmax", VECTOR, ONE_BY_ONE(0x6D800000))
+GROUP(vscmp, "vscmp", VECTOR, ONE_BY_ONE(0x6E800000))
+GROUP(vsge, "vsge", VECTOR, ONE_BY_ONE(0x6F000000))
+GROUP(vslt, "vslt", VECTOR, ONE_BY_ONE(0x6F800000))
+
+#define SUMS(opcode, s, t) BINARY_VECTORS(opcode, s, t)
+#define ALL_SUMS(opcode) \
+    SUMS(opcode, NORMAL_S, NORMAL_T), BINARY(opcode, QUAD, SPECIAL_S, NORMAL_T), \
+    BINARY(opcode, QUAD, SMALL_S, SMALL_T), BINARY(opcode, QUAD, LIMIT_S, LIMIT_T)
+GROUP(vscl, "vscl", VECTOR, ALL_SUMS(0x65000000))
+GROUP(vdot, "vdot", VECTOR, ALL_SUMS(0x64800000))
+GROUP(vhdp, "vhdp", VECTOR, ALL_SUMS(0x66000000))
+GROUP(vdet, "vdet", VECTOR,
+    BINARY(0x67000000, PAIR, NORMAL_S, NORMAL_T), BINARY(0x67000000, PAIR, SPECIAL_S, NORMAL_T),
+    BINARY(0x67000000, PAIR, SMALL_S, SMALL_T))
+GROUP(vcrs, "vcrs", VECTOR,
+    BINARY(0x66800000, TRIPLE, NORMAL_S, NORMAL_T), BINARY(0x66800000, TRIPLE, SMALL_S, SMALL_T),
+    BINARY(0x66800000, TRIPLE, SPECIAL_S, SPECIAL_T))
+/* vfad and vavg */
+#define LANE_SUMS(field) \
+    UNARY(0xD0000000, PAIR, field, NORMAL_S), UNARY(0xD0000000, TRIPLE, field, NORMAL_S), \
+    UNARY(0xD0000000, QUAD, field, NORMAL_S), UNARY(0xD0000000, QUAD, field, SPECIAL_T), \
+    UNARY(0xD0000000, QUAD, field, SMALL_S)
+GROUP(lane_sum, "lane-sum", VECTOR, LANE_SUMS(0x46), LANE_SUMS(0x47))
+
+/* Numbers around 0, 1 and -1 */
+#define UNIT_S (0x3F800001, 0xBF800001, 0x3F7FFFFF, 0xBF7FFFFF)
+#define ONE_OPERAND(field) \
+    UNARY_SIZES(0xD0000000, field, NORMAL_S), UNARY(0xD0000000, QUAD, field, SPECIAL_S), \
+    UNARY(0xD0000000, QUAD, field, SMALL_S), UNARY(0xD0000000, QUAD, field, UNIT_S)
+/* vmov, vabs, vneg, vsat0, vsat1, vocp and vsgn */
+GROUP(one_operand, "one-operand", VECTOR,
+    ONE_OPERAND(0x00), ONE_OPERAND(0x01), ONE_OPERAND(0x02), ONE_OPERAND(0x04),
+    ONE_OPERAND(0x05), ONE_OPERAND(0x44), ONE_OPERAND(0x4A))
+/* The complete recording of the VFPU has the other numbers of these functions. */
+#define FUNCTION(field) \
+    UNARY(0xD0000000, TRIPLE, field, NORMAL_S), UNARY(0xD0000000, QUAD, field, SPECIAL_S), \
+    UNARY(0xD0000000, QUAD, field, SMALL_S), UNARY(0xD0000000, QUAD, field, UNIT_S)
+/* vrcp, vrsq, vsin, vcos, vexp2, vlog2, vsqrt, vasin, vnrcp, vnsin and vrexp2 */
+GROUP(function, "function", VECTOR,
+    FUNCTION(0x10), FUNCTION(0x11), FUNCTION(0x12), FUNCTION(0x13), FUNCTION(0x14),
+    FUNCTION(0x15), FUNCTION(0x16), FUNCTION(0x17), FUNCTION(0x18), FUNCTION(0x1A),
+    FUNCTION(0x1C))
+
+/* Pairs in different sequences, two equal numbers, zeros with a sign, and NaN */
+#define SORTED_S (0x40B7E156, 0x3F9D3C21, 0xC2A41B9E, 0x41234567)
+#define EQUAL_S (0x00000000, 0x80000000, 0x40B7E156, 0x40B7E156)
+#define SORT_QUAD(field) \
+    UNARY(0xD0000000, QUAD, field, SORTED_S), UNARY(0xD0000000, QUAD, field, NORMAL_S), \
+    UNARY(0xD0000000, QUAD, field, EQUAL_S), UNARY(0xD0000000, QUAD, field, SPECIAL_T), \
+    UNARY(0xD0000000, QUAD, field, SMALL_S)
+/* vsrt1, vsrt2, vsrt3, vsrt4, vbfy1 and vbfy2 */
+GROUP(sort, "sort", VECTOR,
+    SORT_QUAD(0x40), SORT_QUAD(0x41), SORT_QUAD(0x48), SORT_QUAD(0x49), SORT_QUAD(0x42),
+    SORT_QUAD(0x43), UNARY(0xD0000000, PAIR, 0x42, NORMAL_S))
+#define VSOCP(size, s) UNARY(0xD0000000, size, 0x45, s)
+GROUP(vsocp, "vsocp", VECTOR,
+    VSOCP(ONE_LANE, NORMAL_S), VSOCP(PAIR, NORMAL_S), VSOCP(PAIR, UNIT_S), VSOCP(PAIR, SPECIAL_S),
+    VSOCP(PAIR, SMALL_S))
+
+/* vcmp has the number of the comparison in the place of D. CC starts with all bits set. */
+#define VCMP(number, size, s, t) \
+    CASE(CODE(VFPU(0x6C000000, size, number, 4, 8)), COLUMN_0(1, s), COLUMN_0(2, t), \
+         CONTROL(3, 0x3F))
+#define VCMP_SETS(number) \
+    VCMP(number, QUAD, NORMAL_S, NORMAL_T), VCMP(number, QUAD, SPECIAL_S, SPECIAL_T), \
+    VCMP(number, QUAD, SMALL_S, SMALL_T), VCMP(number, QUAD, EQUAL_S, EQUAL_S)
+GROUP(vcmp, "vcmp", VECTOR,
+    VCMP_SETS(0), VCMP_SETS(1), VCMP_SETS(2), VCMP_SETS(3), VCMP_SETS(4), VCMP_SETS(5),
+    VCMP_SETS(6), VCMP_SETS(7), VCMP_SETS(8), VCMP_SETS(9), VCMP_SETS(10), VCMP_SETS(11),
+    VCMP_SETS(12), VCMP_SETS(13), VCMP_SETS(14), VCMP_SETS(15),
+    VCMP(0, ONE_LANE, NORMAL_S, NORMAL_T), VCMP(0, PAIR, NORMAL_S, NORMAL_T),
+    VCMP(0, TRIPLE, NORMAL_S, NORMAL_T), VCMP(4, TRIPLE, NORMAL_S, NORMAL_T))
+
+/* The selectors 0 to 5 are bits of CC, and 6 uses one bit for each lane. */
+#define VCMOV(opcode, size, selector, condition) \
+    CASE(CODE(VFPU(opcode, size, 0, 4, selector)), COLUMN_0(1, NORMAL_S), CONTROL(3, condition))
+#define VCMOV_BITS(opcode, condition) \
+    VCMOV(opcode, QUAD, 0, condition), VCMOV(opcode, QUAD, 1, condition), \
+    VCMOV(opcode, QUAD, 2, condition), VCMOV(opcode, QUAD, 3, condition), \
+    VCMOV(opcode, QUAD, 4, condition), VCMOV(opcode, QUAD, 5, condition), \
+    VCMOV(opcode, QUAD, 6, condition), VCMOV(opcode, ONE_LANE, 6, condition), \
+    VCMOV(opcode, PAIR, 6, condition), VCMOV(opcode, TRIPLE, 6, condition)
+GROUP(vcmov, "vcmov", VECTOR,
+    VCMOV_BITS(0xD2A00000, 0x25), VCMOV_BITS(0xD2A00000, 0x1A),
+    VCMOV_BITS(0xD2A80000, 0x25), VCMOV_BITS(0xD2A80000, 0x1A))
+
+/* Each ori sets one bit of $2: the delay slot, the word after it, and the target. */
+#define VFPU_PATH(type, bit, condition) \
+    CASE(CODE(VFPU_BRANCH(type, bit, 2), ORI(2, 2, 1), ORI(2, 2, 2), ORI(2, 2, 4)), \
+         WORD(2, 0), CONTROL(3, condition))
+#define VFPU_PATHS(type) \
+    VFPU_PATH(type, 0, 0x01), VFPU_PATH(type, 0, 0x3E), VFPU_PATH(type, 5, 0x20), \
+    VFPU_PATH(type, 5, 0x1F)
+GROUP(branch_vfpu, "branch-vfpu", VECTOR,
+    VFPU_PATHS(0), VFPU_PATHS(1), VFPU_PATHS(2), VFPU_PATHS(3))
+
+/* vf2in, vf2iz, vf2iu, vf2id and vi2f, with a scale of 2^0, 2^5 and 2^31 */
+#define HALVES_S (0x3F000000, 0xC0200000, 0x40600000, 0xC0A9999A)
+#define LARGE_S (0x4EFFFFFF, 0x4F000000, 0xCF000000, 0xCF000001)
+#define INTEGERS_S (0x02000002, 0x02000006, 0x80000000, 0xFFFFFFF3)
+#define TO_INTEGER(opcode, scale) \
+    UNARY(opcode, QUAD, scale, HALVES_S), UNARY(opcode, QUAD, scale, NORMAL_S), \
+    UNARY(opcode, QUAD, scale, SPECIAL_S), UNARY(opcode, QUAD, scale, SMALL_S), \
+    UNARY(opcode, QUAD, scale, LARGE_S)
+#define TO_INTEGERS(opcode) \
+    TO_INTEGER(opcode, 0), TO_INTEGER(opcode, 5), TO_INTEGER(opcode, 31)
+GROUP(vf2i, "vf2i", VECTOR,
+    TO_INTEGERS(0xD2000000), TO_INTEGERS(0xD2200000), TO_INTEGERS(0xD2400000),
+    TO_INTEGERS(0xD2600000))
+GROUP(vi2f, "vi2f", VECTOR,
+    UNARY_SIZES(0xD2800000, 0, INTEGERS_S), UNARY(0xD2800000, QUAD, 5, INTEGERS_S),
+    UNARY(0xD2800000, QUAD, 31, INTEGERS_S))
+
+/* vf2h, and then vh2f with normal numbers, denormals, infinity and NaN */
+#define HALF_S (0x3C01BFFF, 0x03FF8001, 0x7C00FC00, 0x7E12FD34)
+#define TO_HALF(size, s) UNARY(0xD0000000, size, 0x32, s)
+#define FROM_HALF(size, s) UNARY(0xD0000000, size, 0x33, s)
+GROUP(half, "half", VECTOR,
+    TO_HALF(PAIR, NORMAL_S), TO_HALF(QUAD, NORMAL_S), TO_HALF(QUAD, SPECIAL_S),
+    TO_HALF(QUAD, SMALL_S), TO_HALF(QUAD, LARGE_S), FROM_HALF(ONE_LANE, HALF_S),
+    FROM_HALF(PAIR, HALF_S), CASE(CODE(VFPU(0xD0000000, PAIR, 0, 4 | HALF, 0x33)),
+                                  COLUMN_0(1, HALF_S)))
+
+/* vuc2ifs, vc2i, vus2i, vs2i, vi2uc, vi2c, vi2us and vi2s, and the colors vt4444, vt5551, vt5650 */
+#define PACKED_S (0x5B1E9D43, 0xC2478FA6, 0x00FF7F80, 0x7FFF8000)
+#define WIDE_S (0x7F9A3C21, 0x80123456, 0x00FFFFFF, 0xFFFFFFFF)
+#define PACK(size, field) \
+    UNARY(0xD0000000, size, field, PACKED_S), UNARY(0xD0000000, size, field, WIDE_S)
+GROUP(pack, "pack", VECTOR,
+    PACK(ONE_LANE, 0x38), PACK(ONE_LANE, 0x39), PACK(ONE_LANE, 0x3A), PACK(PAIR, 0x3A),
+    PACK(ONE_LANE, 0x3B), PACK(PAIR, 0x3B), PACK(QUAD, 0x3C), PACK(QUAD, 0x3D), PACK(PAIR, 0x3E),
+    PACK(QUAD, 0x3E), PACK(PAIR, 0x3F), PACK(QUAD, 0x3F), PACK(QUAD, 0x59), PACK(QUAD, 0x5A),
+    PACK(QUAD, 0x5B))
+
+/* vsbn: a number, and an exponent as an integer */
+#define ONE_NUMBER(value) LANE(1, 0, value)
+#define VSBN(number, exponent) \
+    CASE(CODE(VFPU(0x61000000, ONE_LANE, 0, 4, 8)), ONE_NUMBER(number), LANE(2, 0, exponent))
+#define VSBNS(number) \
+    VSBN(number, 0), VSBN(number, 5), VSBN(number, 0xFFFFFF80), VSBN(number, 0xFFFFFF81), \
+    VSBN(number, 127), VSBN(number, 128), VSBN(number, 129)
+GROUP(vsbn, "vsbn", VECTOR,
+    VSBNS(0xC2A41B9E), VSBNS(0x00000000), VSBNS(0x80345678), VSBNS(0x7F800000), VSBNS(0x7FD23456))
+/* vsbz, vlgb, and vwbn with the exponents 0, 128, 130 and 255 */
+#define ONE_LANE_CASE(opcode, field, value) \
+    CASE(CODE(VFPU(opcode, ONE_LANE, 0, 4, field)), ONE_NUMBER(value))
+#define EXPONENT(value) \
+    ONE_LANE_CASE(0xD0000000, 0x36, value), ONE_LANE_CASE(0xD0000000, 0x37, value), \
+    ONE_LANE_CASE(0xD3000000, 0, value), ONE_LANE_CASE(0xD3000000, 128, value), \
+    ONE_LANE_CASE(0xD3000000, 130, value), ONE_LANE_CASE(0xD3000000, 255, value)
+GROUP(exponent, "exponent", VECTOR,
+    EXPONENT(0xC2A41B9E), EXPONENT(0x3F9D3C21), EXPONENT(0x00345678), EXPONENT(0x80000000),
+    EXPONENT(0xFF800000), EXPONENT(0x7FD23456))
+/* A NaN with each single bit of the fraction */
+#define VLGB(bit) ONE_LANE_CASE(0xD0000000, 0x37, 0x7F800000 | 1 << (bit))
+GROUP(vlgb_nan, "vlgb-nan", VECTOR,
+    VLGB(0), VLGB(1), VLGB(2), VLGB(3), VLGB(4), VLGB(5), VLGB(6), VLGB(7), VLGB(8), VLGB(9),
+    VLGB(10), VLGB(11), VLGB(12), VLGB(13), VLGB(14), VLGB(15), VLGB(16), VLGB(17), VLGB(18),
+    VLGB(19), VLGB(20), VLGB(21), VLGB(22))

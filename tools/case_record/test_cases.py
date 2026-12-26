@@ -100,6 +100,11 @@ class ProgramTest(unittest.TestCase):
         self.assertEqual(before[36:40], (0x3F800000, 0x40000000, 0x40400000, 0x40800000))
         self.assertEqual(before[148:152], (0xE4, 0xE4, 0, 0))
 
+    def test_the_groups_with_open_questions_are_the_last_ones(self):
+        is_open = [group.name.startswith("open-") for group in self.recording.groups]
+        self.assertTrue(is_open[-1])
+        self.assertEqual(is_open, sorted(is_open))
+
     def test_no_case_starts_with_a_link_or_an_enabled_exception(self):
         for group, case in self.all_cases():
             self.assertEqual(case.before[6], 0, group.name)

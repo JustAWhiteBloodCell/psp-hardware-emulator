@@ -1,0 +1,33 @@
+/* The VFPU: usual instructions with a prefix whose effect we do not know. See the open questions of
+ * docs/hardware/vfpu.md. These groups must stay the last ones: if one stops the console, the
+ * file has all other groups. */
+
+/* vnrcp, vnsin and vrexp2 with the prefix S */
+GROUP(open_function, "open-function", VECTOR,
+    S_PREFIXES(0xD0000000, QUAD, 0x18), S_PREFIXES(0xD0000000, QUAD, 0x1A),
+    S_PREFIXES(0xD0000000, QUAD, 0x1C))
+/* vsrt1, vbfy1 and vsocp with the prefix S */
+GROUP(open_sort, "open-sort", VECTOR,
+    S_PREFIXES(0xD0000000, QUAD, 0x40), S_PREFIXES(0xD0000000, QUAD, 0x42),
+    S_PREFIXES(0xD0000000, PAIR, 0x45))
+/* vcmovt and vcmovf of a pair with the prefixes T and D */
+GROUP(open_vcmov, "open-vcmov", VECTOR,
+    RESULT_PREFIXES(0xD2A00000, PAIR, 6), T_PREFIXES(0xD2A80000, PAIR, 6))
+/* vcrsp and vqmul with single bits of the prefix T: the lanes, the absolute values, the constants
+ * and the signs */
+#define T_BIT(size, prefix) PREFIX_CASE(VPFXT(0xE4 ^ (prefix)), 0xF2800000, size, 8)
+#define T_BITS(size) \
+    T_BIT(size, 0x01), T_BIT(size, 0x02), T_BIT(size, 0x04), T_BIT(size, 0x08), \
+    T_BIT(size, 0x10), T_BIT(size, 0x20), T_BIT(size, 0x40), T_BIT(size, 0x80), \
+    T_BIT(size, 0x100), T_BIT(size, 0x200), T_BIT(size, 0x400), T_BIT(size, 0x800), \
+    T_BIT(size, 0x1000), T_BIT(size, 0x2000), T_BIT(size, 0x4000), T_BIT(size, 0x8000), \
+    T_BIT(size, 0x10000), T_BIT(size, 0x20000), T_BIT(size, 0x40000), T_BIT(size, 0x80000)
+GROUP(open_product, "open-product", VECTOR, T_BITS(TRIPLE), T_BITS(QUAD))
+/* vmmul, vmscl, vmmov and vmidt of a triple, and vmzero and vmone */
+#define MATRIX_PREFIX(prefix) \
+    PREFIX_CASE(prefix, 0xF0000000, TRIPLE, 8), PREFIX_CASE(prefix, 0xF2000000, TRIPLE, 8), \
+    PREFIX_CASE(prefix, 0xF3800000, TRIPLE, 0), CASE(CODE(prefix, 0xF3838000)), \
+    CASE(CODE(prefix, 0xF3868080)), CASE(CODE(prefix, 0xF3878080))
+GROUP(open_matrix, "open-matrix", VECTOR,
+    MATRIX_PREFIX(VPFXS(0x1B)), MATRIX_PREFIX(VPFXS(0x200E4)), MATRIX_PREFIX(VPFXT(0x1B)),
+    MATRIX_PREFIX(VPFXT(0x200E4)), MATRIX_PREFIX(VPFXD(0x1)), MATRIX_PREFIX(VPFXD(0x200)))

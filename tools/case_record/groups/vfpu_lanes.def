@@ -1,0 +1,126 @@
+/* The VFPU: constants, control registers, random numbers, the memory and the prefixes */
+
+/* vidt, vzero, vone, and vcst with its 19 constants */
+#define CONSTANT(size, field) CASE(CODE(VFPU(0xD0000000, size, 0, 0, field)))
+#define VCST(number) CONSTANT(ONE_LANE, 0x60 + (number))
+GROUP(constant, "constant", VECTOR,
+    CONSTANT(PAIR, 3), CONSTANT(QUAD, 3), CASE(CODE(VFPU(0xD0000000, QUAD, 1, 0, 3))),
+    CASE(CODE(VFPU(0xD0000000, QUAD, 2, 0, 3))), CASE(CODE(VFPU(0xD0000000, QUAD, 3, 0, 3))),
+    CONSTANT(ONE_LANE, 6), CONSTANT(PAIR, 6), CONSTANT(TRIPLE, 6), CONSTANT(QUAD, 6),
+    CONSTANT(ONE_LANE, 7), CONSTANT(PAIR, 7), CONSTANT(TRIPLE, 7), CONSTANT(QUAD, 7),
+    CONSTANT(PAIR, 0x65), CONSTANT(TRIPLE, 0x65), CONSTANT(QUAD, 0x65),
+    VCST(1), VCST(2), VCST(3), VCST(4), VCST(5), VCST(6), VCST(7), VCST(8), VCST(9), VCST(10),
+    VCST(11), VCST(12), VCST(13), VCST(14), VCST(15), VCST(16), VCST(17), VCST(18), VCST(19))
+
+/* viim and vfim */
+#define VIIM(value) CASE(CODE(0xDF000000 | (value)))
+#define VFIM(value) CASE(CODE(0xDF800000 | (value)))
+GROUP(immediate, "immediate", VECTOR,
+    VIIM(0), VIIM(1), VIIM(0xFFFF), VIIM(0x8000), VIIM(0x7FFF), VIIM(0x25A3),
+    VFIM(0x0000), VFIM(0x8000), VFIM(0x0001), VFIM(0x83FF), VFIM(0x0400), VFIM(0x3C00),
+    VFIM(0xBFFF), VFIM(0x35A7), VFIM(0x7BFF), VFIM(0x7C00), VFIM(0xFC00), VFIM(0x7C01),
+    VFIM(0x7E12), VFIM(0xFD34))
+
+/* The control registers: the prefixes, CC, the random state and the revision. The last two cases
+ * are vmfvc from the revision and vmtvc to CC. There is no write to the revision, because we do
+ * not know its effect. */
+#define KEPT(control) \
+    CASE(CODE(MTVC(3, control), NOP, NOP, NOP, NOP, MFVC(2, control)), WORD(3, 0xFFFFFFFF)), \
+    CASE(CODE(MTVC(3, control), NOP, NOP, NOP, NOP, MFVC(2, control)), WORD(3, 0))
+GROUP(control_vfpu, "control-vfpu", VECTOR,
+    KEPT(128), KEPT(129), KEPT(130), KEPT(131), KEPT(136), KEPT(137), KEPT(138), KEPT(139),
+    KEPT(140), KEPT(141), KEPT(142), KEPT(143), CASE(CODE(MFVC(2, 135))),
+    CASE(CODE(0xD0508700)), CASE(CODE(0xD0510483), LANE(1, 0, 0x25)))
+
+/* vrnds copies the seed into the state. The next instructions use this state. */
+#define VRNDS 0xD0200400
+#define SEED(seed) CASE(CODE(VRNDS), LANE(1, 0, seed))
+#define DRAW(field, size, seed) \
+    CASE(CODE(VRNDS, NOP, NOP, VFPU(0xD0000000, size, 0, 0, field)), LANE(1, 0, seed))
+#define DRAWS(field) \
+    DRAW(field, ONE_LANE, 0x9C3A5E71), DRAW(field, PAIR, 0x9C3A5E71), \
+    DRAW(field, TRIPLE, 0x9C3A5E71), DRAW(field, QUAD, 0x9C3A5E71), \
+    DRAW(field, QUAD, 0), DRAW(field, QUAD, 7), DRAW(field, QUAD, 0xFFFFFFFE), \
+    DRAW(field, QUAD, 0x40000000), DRAW(field, QUAD, 0x2D96F0B4)
+/* vrndi, vrndf1 and vrndf2. The last case uses the first state and not a seed. */
+GROUP(random, "random", VECTOR,
+    SEED(0), SEED(7), SEED(0x9C3A5E71), SEED(0xFFFFFFFE), SEED(0x40000000), SEED(0x2D96F0B4),
+    DRAWS(0x21), DRAWS(0x22), DRAWS(0x23), CASE(CODE(VFPU(0xD0000000, QUAD, 0, 0, 0x21))))
+
+/* lv.s, sv.s, lv.q, sv.q, lvl.q, lvr.q, svl.q and svr.q. On a PSP-1000, lvl.q and lvr.q also change
+ * the FPU register with the same number as the column. The columns 0 to 3 are $f0 to $f3, which
+ * are in the state. mtc1 gives the last value on the bus. See docs/hardware/vfpu.md */
+#define MOVE_WORD(opcode, number, offset) CASE(CODE(VFPU_WORD(opcode, number, offset)))
+#define MOVE_QUAD(opcode, column, offset, is_right) \
+    CASE(CODE(IMMEDIATE(0x11, 3, 4, 3 << 11), VFPU_QUAD(opcode, column, offset, is_right)))
+#define PARTS(opcode, is_right) \
+    MOVE_QUAD(opcode, 0, 0, is_right), MOVE_QUAD(opcode, 0, 4, is_right), \
+    MOVE_QUAD(opcode, 1, 8, is_right), MOVE_QUAD(opcode, 2, 12, is_right)
+GROUP(memory, "memory", VECTOR,
+    MOVE_WORD(0x32, 0, 0), MOVE_WORD(0x32, 0x25, 4), MOVE_WORD(0x32, 0x7F, 28),
+    MOVE_WORD(0x3A, 0, 0), MOVE_WORD(0x3A, 0x25, 4), MOVE_WORD(0x3A, 0x7F, 28),
+    MOVE_QUAD(0x36, 0, 0, 0), MOVE_QUAD(0x36, 1, 16, 0),
+    MOVE_QUAD(0x3E, 0, 0, 0), MOVE_QUAD(0x3E, 1, 16, 0),
+    PARTS(0x35, 0), PARTS(0x35, 1), PARTS(0x3D, 0), PARTS(0x3D, 1))
+
+/* Different sequences, signs, absolute values and constants, and limits and lanes without a write.
+ * Bits of a source prefix: 0 to 7 the lanes, 8 to 11 absolute, 12 to 15 constants, 16 to 19 signs.
+ * The operands have different signs and are not between -1 and 1, so each part of a prefix can
+ * change the result. README.md#prefixes-that-change-nothing tells where it cannot. */
+#define PREFIX_S (0xBF9D3C21, 0x42A41B9E, 0xC1234567, 0x4215374C)
+#define PREFIX_T (0xC0B7E156, 0xC28C3E19, 0x41412345, 0x4059E0A3)
+#define PREFIX_CASE(prefix, opcode, size, field) \
+    CASE(CODE(prefix, VFPU(opcode, size, 0, 4, field)), COLUMN_0(1, PREFIX_S), \
+         COLUMN_0(2, PREFIX_T))
+#define SOURCE_PREFIXES(PREFIX, sign, opcode, size, field) \
+    PREFIX_CASE(PREFIX(0x1A), opcode, size, field), \
+    PREFIX_CASE(PREFIX(0xE4 | (sign)), opcode, size, field), \
+    PREFIX_CASE(PREFIX(0xE02E1), opcode, size, field), \
+    PREFIX_CASE(PREFIX(0x4F0E4), opcode, size, field), \
+    PREFIX_CASE(PREFIX(0x8FF1B), opcode, size, field)
+/* The signs of y in S and of x in T */
+#define S_PREFIXES(opcode, size, field) SOURCE_PREFIXES(VPFXS, 0x20000, opcode, size, field)
+#define T_PREFIXES(opcode, size, field) SOURCE_PREFIXES(VPFXT, 0x10000, opcode, size, field)
+#define RESULT_PREFIXES(opcode, size, field) \
+    PREFIX_CASE(VPFXD(0x55), opcode, size, field), PREFIX_CASE(VPFXD(0xFF), opcode, size, field), \
+    PREFIX_CASE(VPFXD(0x831), opcode, size, field), PREFIX_CASE(VPFXD(0x100), opcode, size, field)
+#define BINARY_PREFIXES(opcode, size) \
+    S_PREFIXES(opcode, size, 8), T_PREFIXES(opcode, size, 8), RESULT_PREFIXES(opcode, size, 8)
+#define UNARY_PREFIXES(opcode, size, field) \
+    S_PREFIXES(opcode, size, field), RESULT_PREFIXES(opcode, size, field)
+GROUP(prefix_move, "prefix-vmov", VECTOR,
+    UNARY_PREFIXES(0xD0000000, QUAD, 0), UNARY_PREFIXES(0xD0000000, TRIPLE, 0),
+    UNARY_PREFIXES(0xD0000000, PAIR, 0), UNARY_PREFIXES(0xD0000000, ONE_LANE, 0),
+    /* The limit type 2 */
+    PREFIX_CASE(VPFXD(0xAA), 0xD0000000, QUAD, 0))
+/* vadd, vmul, vdiv, vscl, vdot, vhdp, vdet, vcrs, vmin, vsge */
+GROUP(prefix_binary, "prefix-binary", VECTOR,
+    BINARY_PREFIXES(0x60000000, QUAD), BINARY_PREFIXES(0x64000000, PAIR),
+    BINARY_PREFIXES(0x63800000, QUAD), BINARY_PREFIXES(0x65000000, QUAD),
+    BINARY_PREFIXES(0x64800000, QUAD), BINARY_PREFIXES(0x66000000, QUAD),
+    BINARY_PREFIXES(0x67000000, PAIR), BINARY_PREFIXES(0x66800000, TRIPLE),
+    BINARY_PREFIXES(0x6D000000, QUAD), BINARY_PREFIXES(0x6F000000, QUAD))
+/* vcmp with the comparisons 2 (less) and 6 (greater or equal) */
+#define COMPARE_PREFIX(prefix) \
+    CASE(CODE(prefix, VFPU(0x6C000000, QUAD, 2, 4, 8)), COLUMN_0(1, PREFIX_S), \
+         COLUMN_0(2, PREFIX_T), CONTROL(3, 0x15)), \
+    CASE(CODE(prefix, VFPU(0x6C000000, QUAD, 6, 4, 8)), COLUMN_0(1, PREFIX_S), \
+         COLUMN_0(2, PREFIX_T), CONTROL(3, 0x15))
+GROUP(prefix_compare, "prefix-vcmp", VECTOR,
+    COMPARE_PREFIX(VPFXS(0x1A)), COMPARE_PREFIX(VPFXS(0x200E4)), COMPARE_PREFIX(VPFXS(0xE02E1)),
+    COMPARE_PREFIX(VPFXS(0x4F0E4)), COMPARE_PREFIX(VPFXT(0x1A)), COMPARE_PREFIX(VPFXT(0x100E4)),
+    COMPARE_PREFIX(VPFXT(0xE02E1)), COMPARE_PREFIX(VPFXT(0x4F0E4)))
+/* vabs, vneg, vocp, vsgn, vfad, vavg, vlog2, vsqrt, vf2iz and vi2f */
+GROUP(prefix_unary, "prefix-unary", VECTOR,
+    UNARY_PREFIXES(0xD0000000, QUAD, 0x01), UNARY_PREFIXES(0xD0000000, QUAD, 0x02),
+    UNARY_PREFIXES(0xD0000000, QUAD, 0x44), UNARY_PREFIXES(0xD0000000, QUAD, 0x4A),
+    UNARY_PREFIXES(0xD0000000, QUAD, 0x46), UNARY_PREFIXES(0xD0000000, QUAD, 0x47),
+    UNARY_PREFIXES(0xD0000000, QUAD, 0x15), UNARY_PREFIXES(0xD0000000, QUAD, 0x16),
+    UNARY_PREFIXES(0xD2200000, QUAD, 0), UNARY_PREFIXES(0xD2800000, QUAD, 0))
+/* vnrcp, vsrt1, vbfy1, vsocp, vidt, vone, vcst, vrndf1, viim and vfim use the prefix D. */
+GROUP(prefix_result, "prefix-result", VECTOR,
+    RESULT_PREFIXES(0xD0000000, QUAD, 0x18), RESULT_PREFIXES(0xD0000000, QUAD, 0x40),
+    RESULT_PREFIXES(0xD0000000, QUAD, 0x42), RESULT_PREFIXES(0xD0000000, PAIR, 0x45),
+    CASE(CODE(VPFXD(0x831), 0xD0038080)), CASE(CODE(VPFXD(0x831), 0xD0078080)),
+    CASE(CODE(VPFXD(0x831), 0xD0658080)), CASE(CODE(VPFXD(0x831), 0xD0228080)),
+    CASE(CODE(VPFXD(0x1), 0xDF000005)), CASE(CODE(VPFXD(0x3), 0xDF80C500)))
