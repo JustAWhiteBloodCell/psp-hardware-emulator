@@ -3,7 +3,8 @@
 #include "bytes.h"
 
 enum { ATTRIBUTES = 11, PART_ATTRIBUTES = 0x0F, CHECKSUM = 13, LAST_PART = 0x40 };
-enum { CHARACTERS_IN_PART = 13, SHORT_SIZE = 11, SHORT_BASE = 8 };
+enum { CHARACTERS_IN_PART = 13, MOST_PARTS = LONGEST_NAME / CHARACTERS_IN_PART };
+enum { SHORT_SIZE = 11, SHORT_BASE = 8 };
 
 bool names_is_part(const uint8_t *entry)
 {
@@ -23,16 +24,21 @@ static char read_character(const uint8_t *entry, int number)
 
 void names_add_part(struct long_name *name, const uint8_t *entry)
 {
-	uint32_t number = (entry[0] & (LAST_PART - 1)) - 1, start = number * CHARACTERS_IN_PART;
+	uint32_t number = entry[0] & (LAST_PART - 1);
+	bool is_last = entry[0] & LAST_PART;
+	char *text;
 
-	name->is_used = start + CHARACTERS_IN_PART <= LONGEST_NAME;
-	name->checksum = entry[CHECKSUM];
+	name->is_used = number > 0 && number <= MOST_PARTS
+	                && (is_last || (name->is_used && number + 1 == name->number));
 	if (!name->is_used)
 		return;
-	if (entry[0] & LAST_PART)
-		name->text[start + CHARACTERS_IN_PART] = 0;
+	name->number = number;
+	name->checksum = entry[CHECKSUM];
+	text = name->text + (number - 1) * CHARACTERS_IN_PART;
+	if (is_last)
+		text[CHARACTERS_IN_PART] = 0;
 	for (int i = 0; i < CHARACTERS_IN_PART; i++)
-		name->text[start + i] = read_character(entry, i);
+		text[i] = read_character(entry, i);
 }
 
 static uint8_t short_checksum(const uint8_t *entry)
@@ -70,8 +76,8 @@ static bool is_short_name(const uint8_t *entry, const char *wanted, uint32_t siz
 bool names_is_equal(const struct long_name *name, const uint8_t *entry, const char *wanted,
                     uint32_t size)
 {
-	if (name->is_used && name->checksum == short_checksum(entry) && size < LONGEST_NAME
-	    && bytes_are_equal(name->text, wanted, size) && !name->text[size])
+	if (name->is_used && name->number == 1 && name->checksum == short_checksum(entry)
+	    && size < LONGEST_NAME && bytes_are_equal(name->text, wanted, size) && !name->text[size])
 		return true;
 	return is_short_name(entry, wanted, size);
 }

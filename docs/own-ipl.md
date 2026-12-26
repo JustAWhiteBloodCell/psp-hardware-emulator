@@ -37,7 +37,7 @@ The IPL stops after an error, and the last line of the debug port tells the file
 | `0x88000000` | The kernel. The IPL puts `sysmem` here |
 | `0x88400000` | Work memory for the small commands of KIRK |
 | `0x887FE000` | The structures 1 and 2, the two descriptions, and then the stack for `sysmem` |
-| `0x88F00000` | The text of the configuration file. The names of the list point to it |
+| `0x88F00000` | The text of the configuration file. The names of the list point to it. |
 | `0x89000000` to `0x89F80000` | The files. Each address is a multiple of 64 |
 | `0x89F80000` | Structure 3 and the list of the files |
 
@@ -58,6 +58,7 @@ The IPL only reads. It has no function that writes or erases a page.
 - One pass through the spare data of all blocks gives the place of each logical block.
 - A block with a mark, with no valid state or with a wrong ECC of the spare data is not used.
 - If a logical block has two copies, the IPL uses the newer one.
+- A part of a long name must have the correct number. If not, the IPL does not use the long name.
 - **The IPL does not correct errors with the ECC of the pages.** The emulator makes no such error.
 
 ## Blocks

@@ -46,7 +46,8 @@ class FlashTest(unittest.TestCase):
         """Give the exit code, the data, and the number of logical blocks."""
         file = Path(self.temporary.name) / "nand.bin"
         file.write_bytes(image)
-        result = subprocess.run([BUILD / "host_read", file, path], capture_output=True)
+        result = subprocess.run([BUILD / "host_read", file, path], capture_output=True,
+                                timeout=20)
         return result.returncode, result.stdout, int(result.stderr or b"-1")
 
     def test_reads_each_file(self):
@@ -116,6 +117,23 @@ class FlashTest(unittest.TestCase):
         self.assertEqual(self.read(path, image)[:2], (0, content))
         self.link(image, cluster[new], 0)
         self.assertEqual(self.read(path, image)[0], NO_DATA)
+
+    def test_a_long_name_with_an_incorrect_number_is_not_used(self):
+        path = "kd/resource/Mixed_Name.dat"
+        folder = self.find_folder(b"M\0i\0x\0")
+        for number, wrong in ((0x42, 0x40), (0x01, 0x00), (0x42, 0x02), (0x01, 0x03)):
+            image, content = bytearray(IMAGE), bytearray(self.data(IMAGE, folder))
+            at = next(at for at in range(0, CLUSTER, 32)
+                      if content[at] == number and content[at + 11] == 0x0F)
+            content[at] = wrong
+            self.put(image, folder, content)
+            self.assertEqual(self.read(path, image)[0], NO_FILE, (number, wrong))
+
+    def find_folder(self, text):
+        """Give the first logical block of the folder that has this text."""
+        return next(number for number in range(FIRST_DATA, ALL_BLOCKS)
+                    if (content := self.data(IMAGE, number)).startswith(b".          ")
+                    and text in content)
 
     @staticmethod
     def data(image, logical):

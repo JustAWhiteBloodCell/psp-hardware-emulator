@@ -10,6 +10,8 @@ enum { LONGEST_NAME = 255, FOLDER_ENTRY_SIZE = 32 };
 /* The parts of a long name come before the entry of the file, and the last part is first. */
 struct long_name {
 	char text[LONGEST_NAME + 1];
+	/* The number of the newest part. It goes down to 1. */
+	uint8_t number;
 	uint8_t checksum;
 	bool is_used;
 };
