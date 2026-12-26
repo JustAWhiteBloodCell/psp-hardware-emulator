@@ -32,6 +32,11 @@ PRESS_INTERVAL = 20
 ROUNDS = 2
 FRAMES_BEFORE_BUTTONS = 300
 FRAMES_AFTER_BUTTONS = 100
+# The program of this feature sleeps until a press of the power switch.
+NEEDS_WAKE_UP = {"sleep"}
+# On 1.50, the sleep starts approx. 500 frames after the last press for the stick.
+FRAMES_BEFORE_WAKE_UP = 800
+FRAMES_AFTER_WAKE_UP = 600
 # On 1.50, the program of a disc starts before this frame.
 DISC_START = 900
 PICTURE_INTERVAL = 60
@@ -176,6 +181,8 @@ def options(setup, guest, way):
         frames, plan = DISC_FRAMES, []
         if guest.name in NEEDS_BUTTONS:
             frames, plan = press_all(DISC_START + FRAMES_BEFORE_BUTTONS)
+        if guest.name in NEEDS_WAKE_UP:
+            frames, plan = wake_up(DISC_START)
         return frames, ["--disc", disc_of(guest), *plan]
     presses = [part for button, frame in setup.presses
                for part in ("--press", button, frame, frame + PRESS_FRAMES)]
@@ -186,7 +193,17 @@ def options(setup, guest, way):
     if guest.name in NEEDS_BUTTONS:
         frames, plan = press_all(last + FRAMES_BEFORE_BUTTONS)
         return frames, presses + plan
+    if guest.name in NEEDS_WAKE_UP:
+        frames, plan = wake_up(last)
+        return frames, presses + plan
     return last + FRAMES_AFTER_PRESSES, presses
+
+
+def wake_up(start):
+    """Press the power switch when the program sleeps. Give the last frame too."""
+    first = start + FRAMES_BEFORE_WAKE_UP
+    end = first + PRESS_FRAMES
+    return end + FRAMES_AFTER_WAKE_UP, ["--press", "power", first, end]
 
 
 def press_all(first):

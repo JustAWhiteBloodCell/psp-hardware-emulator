@@ -8,7 +8,7 @@ if [ -x "$PSPDEV/bin/psp-gcc" ]; then
         make -s -C "$program" stick >/dev/null
     done
     for program in suite/module suite/threads suite/files-stick suite/files-disc \
-            suite/graphics suite/memory suite/sound suite/save-data suite/clock suite/exit \
+            suite/graphics suite/memory suite/sound suite/save-data suite/clock suite/exit suite/sleep \
             suite/display suite/buttons suite/shading suite/vertices suite/texels; do
         make -s -C "$program" stick iso >/dev/null
     done

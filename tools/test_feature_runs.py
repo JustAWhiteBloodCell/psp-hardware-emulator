@@ -86,6 +86,24 @@ class ButtonPlanTest(unittest.TestCase):
             self.assertGreater(start - end, 2)
 
 
+class WakeUpTest(unittest.TestCase):
+    GUEST = Path("sleep")
+
+    def test_the_switch_ends_the_sleep_after_the_start_on_each_way(self):
+        setup = tool.Setup(*[Path("x")] * 5, {}, presses=(("cross", 500),))
+        for way, start in {"disc": tool.DISC_START, "stick": 500, "iso": 500}.items():
+            last, plan = tool.options(setup, self.GUEST, way)
+            at = plan.index("power")
+            first, end = plan[at + 1:at + 3]
+            self.assertEqual(plan.count("power"), 1)
+            self.assertGreater(first, start)
+            self.assertGreater(end, first)
+            self.assertGreaterEqual(last, end + tool.FRAMES_AFTER_WAKE_UP)
+
+    def test_a_different_program_gets_no_press_of_the_switch(self):
+        self.assertNotIn("power", tool.options(None, Path("clock"), "disc")[1])
+
+
 class RunTest(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()

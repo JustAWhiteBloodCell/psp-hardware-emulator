@@ -2,7 +2,7 @@
 
 The feature suite tells a person which features operate on a firmware image. The person can be the developer of a custom firmware (CFW) who wants to know if games will load.
 
-**A part of this page is a design.** The [command](#command) and the programs `module`, `threads`, `clock`, `exit`, `save-data`, `sound`, `memory`, `files-stick`, `files-disc`, `graphics`, `display`, `buttons`, `shading`, `vertices` and `texels` exist now. The other programs do not. The label `guess` shows which parts need a trial first.
+**A part of this page is a design.** The [command](#command) and the programs `module`, `threads`, `clock`, `exit`, `sleep`, `save-data`, `sound`, `memory`, `files-stick`, `files-disc`, `graphics`, `display`, `buttons`, `shading`, `vertices` and `texels` exist now. The other programs do not. The label `guess` shows which parts need a trial first.
 
 The suite has small programs of our own. Each program examines one feature and writes its result. The same programs run in the emulator and on a console.
 
@@ -221,7 +221,7 @@ The sequence is the sequence of the work. The first group has what the first gam
 | `vfpu` | Selected lines of our recording from a console | [Recorder](../tools/vfpu_record/README.md), and a smaller program to write | The values are `verified` on a PSP-1001 |
 | `sound-synthesis` | The voices, envelopes and effects of the library `sceSas` | Not possible on 1.50 | See [Sound synthesis](#sound-synthesis) |
 | `clock` | Real-time clock, system time, time zone and calendar calculations | `guest/suite/clock` | See [Clock](#clock). It compares the clocks with each other, because the correct time is not known |
-| `sleep` | The callback before a sleep, the wake-up, and open files after it | To write | The suite presses the power switch. On a console, a person does this |
+| `sleep` | The callback before a sleep, the wake-up, and open files after it | `guest/suite/sleep` | See [Sleep](#sleep). The suite presses the power switch. On a console, a person does this |
 | `exit` | The callback for the exit, and the start of a second program | `guest/suite/exit` | See [Exit](#exit). The second start writes the last line. The suite does not press HOME |
 | `dialogs` | Messages of the system and the keyboard on the screen | To write | A person or `--presses` must close them. The button for "yes" is different in some regions |
 | `fonts` | The font library with the fonts of the firmware | To write, later | It compares sizes, and not pixels, because the fonts are data of Sony |
@@ -403,6 +403,35 @@ With the deliberate error, the first check failed and the last line was `FAIL`. 
 ```
 --press home 1150 1154 --press left 1230 1234 --press cross 1260 1264
 ```
+
+### Sleep
+
+The program has 12 checks. It starts a sleep with `scePowerRequestSuspend`, and a press of the power switch ends it. The suite presses the switch 800 frames after the last button for the menu. For a disc, it does this 800 frames after the usual start of the program. On a console, a person presses it. After the wake-up, the program examines these parts:
+
+- The callback tells the start of the sleep, the start of the wake-up and its end, in this sequence.
+- The main memory and the graphics memory keep their data.
+- A second thread continues.
+- The program can open and read a file on the stick again.
+
+The function and the bits of the callback are `documented` in [psppower.h](https://github.com/pspdev/pspsdk/blob/c3da4314d783ac26323e5cdaf8163ac369c2089d/src/power/psppower.h) of PSPSDK. The main RAM keeps its power during a sleep, and the IPL continues the firmware from it. See [syscon](hardware/syscon.md#sleep). Thus the main memory and the threads must continue. `ge.prx` 1.50 [copies the graphics memory](hardware/graphics-memory.md) to the main RAM before a sleep, and back after it. The two facts are `inferred` from this code.
+
+On 1.50, all 12 checks passed from the stick and from the disc. `inferred` from the runs in the emulator. A temporary message in the emulator showed one command `0x36` and one loss of the power in each run. 1.50 cannot start the ISO. With the deliberate error, the first check failed and the last line was `FAIL`. We did not run the program on a console or with a different firmware.
+
+These are the values that the program only measures:
+
+| Value | Result on 1.50 |
+|---|---|
+| Registration of the callback with the automatic slot -1 | `80000102`. The header describes this slot, but `power.prx` 1.50 refuses each negative number. `inferred` from its code at `0x2E0`. The program uses slot 0 |
+| Read from a file that was open before the sleep | `80010013`. The program must open its files again |
+| Tries to open a file on the stick after the wake-up | 5, with 10 ms between them |
+| Real-time clock, from the request to the end of the wake-up | 4.8 seconds from the stick and 14.3 seconds from the disc. It continues during the sleep, and the press of the switch comes at a different time |
+| System time, from the request to the end of the wake-up | 0.4 seconds. It does not count the sleep |
+
+**The function without a sleep.** `scePowerRequestSuspendTouchAndGo` does not examine a sleep. Our first program used it, and all checks passed with no loss of the power. The function stops the drivers and continues them, but it does not send the sleep command to syscon. `documented` in [powerSwitch.c](https://github.com/uofw/uofw/blob/f7b0623168842f02cddbdbf9437ac0c2380c51c8/src/kd/power/powerSwitch.c) of uOFW. For 1.50, it is `inferred` from our runs.
+
+If the console does not wake up, the last line of the file is `measure request`, and the result is `NO RESULT`. The file `ms0:/SLEEP.BIN` then stays on the stick.
+
+The program does not examine a sleep that a person starts, the disc after a sleep and the sound after a sleep. It also does not check the clocks, because we have no source for their values.
 
 ### Files on the stick
 
