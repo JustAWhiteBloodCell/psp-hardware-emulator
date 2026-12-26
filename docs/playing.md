@@ -1,9 +1,9 @@
 # How to play
 
-This page tells how to start a game with firmware 2.50. After the installation, one command does all steps of [Preparation](#preparation) and starts the game. The [quickstart](setup.md#quickstart) explains it:
+This page tells how to start a game with firmware 2.50. One command does all steps of [Preparation](#preparation) and starts the game. The [quickstart](setup.md#quickstart) explains it:
 
 ```bash
-python3 -I tools/start.py /path/to/250/EBOOT.PBP "/path/to/game.iso"
+python3 -I tools/start.py /path/to/EBOOT.PBP "/path/to/game.iso"
 ```
 
 The steps below are for a person who wants to do each part separately. We tried each command of this page. See [the tests](#tests).

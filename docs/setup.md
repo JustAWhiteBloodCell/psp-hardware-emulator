@@ -24,41 +24,30 @@ To play a game, you need the updater of 2.50. Do the steps 1, 2, 4 and 5 here, a
 
 ## Quickstart
 
-**1. Install the programs.** Select the standard installation of Rust when the installer asks.
-
-```bash
-sudo apt update &&
-sudo apt install build-essential git curl python3 pkgconf libssl3t64 libsdl3-dev mesa-vulkan-drivers &&
-curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh &&
-. "$HOME/.cargo/env" &&
-curl -L -o /tmp/pspdev.tar.gz https://github.com/pspdev/pspdev/releases/latest/download/pspdev-debian-latest.tar.gz &&
-tar -xzf /tmp/pspdev.tar.gz -C ~
-```
-
-**2. Get the source.**
+You need `git`, `python3` and the updater of a firmware from Sony, which is a file with the name `EBOOT.PBP`. Replace the path in the last line:
 
 ```bash
 git clone https://github.com/JustAWhiteBloodCell/psp-hardware-emulator.git &&
-cd psp-hardware-emulator
+cd psp-hardware-emulator &&
+python3 -I tools/start.py /path/to/EBOOT.PBP
 ```
 
-**3. Start.** Replace the two paths with your updater of firmware 2.50 and your game:
+The last command does everything else. If a program is absent, it asks before it installs it. Then it makes the keys, the emulator, the console and an empty Memory Stick, and starts the console. The first time, it needs the Internet and some minutes for the build. **Later, use only the last command.** It then starts the console with your settings.
+
+**To start a game,** add its ISO file. We tried a game only with firmware 2.50:
 
 ```bash
-python3 -I tools/start.py /path/to/250/EBOOT.PBP "/path/to/game.iso"
+python3 -I tools/start.py /path/to/EBOOT.PBP "/path/to/game.iso"
 ```
-
-This one command makes the keys, the emulator, the console and an empty Memory Stick. The first time, it needs the Internet and some minutes for the build. **Use the same command each later time.** It then starts the game with your settings and your saved games.
 
 At the first start, a blue page tells that the settings are corrupted. This is correct:
 
 1. Press the key C.
 2. Select your settings, and press the right arrow key for each next page.
 3. Press the key X on the last page.
-4. When you see the menu, click `End` above the picture. The window then opens again with your game.
+4. When you see the menu, the console is ready. If you gave a game, click `End` above the picture. The window then opens again with your game.
 
-- **Without a game,** give only the updater. You then see the menu of the console.
-- **Firmware 1.50** also operates, but it does not start a game that needs a newer version. Each version gets its own console in `firmware/consoles`.
+- **The version of the firmware** must be as new as the game needs. [Firmware targets](targets.md) tells what operates in each version. Each version gets its own console in `firmware/consoles`.
 - **A different game** is a different path in the same command. See [Insert a disc or a Memory Stick](#insert-a-disc-or-a-memory-stick) for your own files on the stick.
 
 The steps below do the same work with one command for each part, and they explain it. [How to play](playing.md) has the steps for 2.50, the keys and the errors.

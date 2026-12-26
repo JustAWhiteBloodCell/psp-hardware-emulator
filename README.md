@@ -4,11 +4,15 @@ This project emulates the hardware of the Sony PSP. Its goal is to start existin
 
 The emulator copies the hardware and not the functions of the firmware. It does not change the firmware and has no special code for one version.
 
-**To start quickly,** do the installation in the [quickstart](docs/setup.md#quickstart), and then use one command with your updater and your game:
+**To start quickly,** you need `git`, `python3` and the updater of a firmware, which is a file with the name `EBOOT.PBP`:
 
 ```bash
-python3 -I tools/start.py /path/to/250/EBOOT.PBP "/path/to/game.iso"
+git clone https://github.com/JustAWhiteBloodCell/psp-hardware-emulator.git &&
+cd psp-hardware-emulator &&
+python3 -I tools/start.py /path/to/EBOOT.PBP
 ```
+
+The last command asks before it installs an absent program. The [quickstart](docs/setup.md#quickstart) tells what you see, and how to start a game.
 
 This repo contains no firmware, no games and no keys. You supply your own files. See [firmware/README.md](firmware/README.md).
 
