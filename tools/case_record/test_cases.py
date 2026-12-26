@@ -1,8 +1,11 @@
 """Tests for cases.py. All files here are invented."""
 
 import struct
+import subprocess
+import tempfile
 import unittest
 import zlib
+from pathlib import Path
 
 import cases
 from cases import SCALAR, STATE_WORDS, VECTOR, DamagedFile
@@ -52,6 +55,54 @@ class ReaderTest(unittest.TestCase):
                              (file(group(kind=2)), "kind 2")]:
             with self.assertRaisesRegex(DamagedFile, reason):
                 cases.read(bytes(data))
+
+
+class ProgramTest(unittest.TestCase):
+    """The program on this computer, with an invented CPU."""
+
+    @classmethod
+    def setUpClass(cls):
+        here = Path(__file__).resolve().parent
+        folder = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(folder.cleanup)
+        program = Path(folder.name, "program")
+        sources = [here / name for name in ("test_program.c", "record.c", "cases.c",
+                                            "../vfpu_record/stream.c")]
+        subprocess.run(["cc", "-O2", "-Wall", "-Wextra", "-Werror", "-o", program, *sources],
+                       check=True)
+        data = subprocess.run([program], capture_output=True, check=True).stdout
+        cls.recording = cases.read(data)
+
+    def all_cases(self):
+        return [(group, case) for group in self.recording.groups for case in group.cases]
+
+    def test_the_file_is_complete(self):
+        self.assertTrue(self.recording.is_complete)
+        self.assertEqual(self.recording.firmware, 0x01050001)
+        names = [group.name for group in self.recording.groups]
+        self.assertEqual(len(names), len(set(names)), "each group has its own name")
+
+    def test_the_state_after_a_case_has_only_the_changes_of_the_cpu(self):
+        for group, case in self.all_cases():
+            expected = list(case.before)
+            expected[0] = (expected[0] + 1) % 2**32
+            expected[13] = (expected[13] + 1) % 2**32
+            if group.kind == VECTOR:
+                expected[25] = 7
+            self.assertEqual(list(case.after), expected, group.name)
+
+    def test_the_first_state_has_different_registers_and_no_prefix(self):
+        [group] = [group for group in self.recording.groups if group.name == "vadd.q"]
+        before = group.cases[0].before
+        unchanged = before[20:36] + before[40:148]
+        self.assertEqual(len(set(unchanged)), len(unchanged))
+        self.assertEqual(before[36:40], (0x3F800000, 0x40000000, 0x40400000, 0x40800000))
+        self.assertEqual(before[148:152], (0xE4, 0xE4, 0, 0))
+
+    def test_no_case_starts_with_a_link_or_an_enabled_exception(self):
+        for group, case in self.all_cases():
+            self.assertEqual(case.before[6], 0, group.name)
+            self.assertEqual(case.before[11] & 0x3FF80, 0, group.name)
 
 
 if __name__ == "__main__":

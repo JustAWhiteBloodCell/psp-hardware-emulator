@@ -1,0 +1,15 @@
+/* GROUP(id, name, kind, cases)
+ * CASE(CODE(instructions), changes): a case can have 8 instructions and 12 changes.
+ * The other words of the state before a case are in record.c. README.md#cases-with-a-risk tells
+ * which cases must not be here. */
+
+/* These three cases examine the recorder: one for each unit. */
+GROUP(addu, "addu", SCALAR,
+    /* addu $2, $3, $4 */
+    CASE(CODE(0x00641021), WORD(3, 0x7FFFFFFF), WORD(4, 2)))
+GROUP(add_s, "add.s", SCALAR,
+    /* add.s $f0, $f1, $f2 */
+    CASE(CODE(0x46020800), FLOAT(1, 0x3FC00000), FLOAT(2, 0x40200000)))
+GROUP(vadd, "vadd.q", VECTOR,
+    /* vadd.q C000, C100, C200 */
+    CASE(CODE(0x60088480), LANES(1, 0x3F800000, 0x40000000, 0x40400000, 0x40800000)))

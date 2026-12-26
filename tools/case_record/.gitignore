@@ -1,0 +1,5 @@
+PARAM.SFO
+*.prx
+*.bin
+case_record/
+case_record%/

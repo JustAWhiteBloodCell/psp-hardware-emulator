@@ -2,7 +2,35 @@
 
 A case is a short program for the CPU, the FPU or the VFPU, with the registers and the memory before it and after it. A console runs the cases, and we compare the results with our CPU. The [VFPU recorder](../vfpu_record/README.md) is different: it runs one instruction with many operands.
 
-The program for the PSP is not complete yet. This folder has the file format and its reader.
+The program has only three cases now, one for each unit. They examine the recorder itself. **We did not start the program on a console.** Do not start it before this page has the list of all groups.
+
+What the program does:
+
+- It writes one file into its own folder: `cases.bin`. If it is there from a previous run, the program replaces it.
+- It writes short programs into its own memory and runs them in user mode, with no access to the kernel.
+
+What the program does not do:
+
+- It does not write to the flash memory of the console, and it does not change the firmware or the settings. It refuses to write to a device that is not the Memory Stick or the computer.
+- It does not read data that identifies you or your console.
+
+If a case stops the program, the screen shows the name of its group. Hold the power switch up until the console goes off.
+
+## Build
+
+You need pspdev in `~/pspdev`. Git ignores the results.
+
+```bash
+PSPDEV=~/pspdev PATH=$PATH:~/pspdev/bin make -C tools/case_record
+```
+
+`case_record.prx` is for PSPLINK, and `EBOOT.PBP` is for the Memory Stick. The starts are the same as those of the [VFPU recorder](../vfpu_record/README.md#for-the-owner-of-the-console), but there is only one run.
+
+## Add a case
+
+`cases.def` has the groups. A case has up to 8 instruction words and up to 12 words that are different from the usual first state. `make_usual_state` in `record.c` gives this state: each register has its own value, the prefixes have no effect, and FCR31 is 0.
+
+`runner.S` puts the state into the registers, runs the code and reads the state. A case can change only the registers of the [state](#state) and the 8 words at `$6`. It must not use `$24`, which has the address for the return.
 
 ## File format
 
@@ -43,6 +71,10 @@ python3 -I tools/case_record/cases.py cases.bin
 ```
 
 [Recording of cases](../../docs/testing.md#recording-of-cases) tells how to compare the file with our CPU.
+
+## Tests
+
+`test_cases.py` tests the reader. It also builds `record.c` and `cases.c` for the computer, with an invented CPU, and reads the file of this program. It does not test `runner.S`.
 
 ## Cases with a risk
 
