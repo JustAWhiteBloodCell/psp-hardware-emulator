@@ -2,7 +2,7 @@
 
 The feature suite tells a person which features operate on a firmware image. The person can be the developer of a custom firmware (CFW) who wants to know if games will load.
 
-**A part of this page is a design.** The [command](#command) and the programs `module`, `threads`, `clock`, `exit`, `sleep`, `save-data`, `sound`, `memory`, `files-stick`, `files-disc`, `graphics`, `display`, `buttons`, `shading`, `vertices` and `texels` exist now. The other programs do not. The label `guess` shows which parts need a trial first.
+**A part of this page is a design.** The [command](#command) and the programs `module`, `threads`, `clock`, `exit`, `sleep`, `vfpu`, `save-data`, `sound`, `memory`, `files-stick`, `files-disc`, `graphics`, `display`, `buttons`, `shading`, `vertices` and `texels` exist now. The other programs do not. The label `guess` shows which parts need a trial first.
 
 The suite has small programs of our own. Each program examines one feature and writes its result. The same programs run in the emulator and on a console.
 
@@ -218,7 +218,7 @@ The sequence is the sequence of the work. The first group has what the first gam
 
 | Name | What it examines | Program | Notes |
 |---|---|---|---|
-| `vfpu` | Selected lines of our recording from a console | [Recorder](../tools/vfpu_record/README.md), and a smaller program to write | The values are `verified` on a PSP-1001 |
+| `vfpu` | Selected lines of our recording from a console | `guest/suite/vfpu` | See [VFPU](#vfpu). The values are `verified` on a PSP-1001 |
 | `sound-synthesis` | The voices, envelopes and effects of the library `sceSas` | Not possible on 1.50 | See [Sound synthesis](#sound-synthesis) |
 | `clock` | Real-time clock, system time, time zone and calendar calculations | `guest/suite/clock` | See [Clock](#clock). It compares the clocks with each other, because the correct time is not known |
 | `sleep` | The callback before a sleep, the wake-up, and open files after it | `guest/suite/sleep` | See [Sleep](#sleep). The suite presses the power switch. On a console, a person does this |
@@ -432,6 +432,37 @@ These are the values that the program only measures:
 If the console does not wake up, the last line of the file is `measure request`, and the result is `NO RESULT`. The file `ms0:/SLEEP.BIN` then stays on the stick.
 
 The program does not examine a sleep that a person starts, the disc after a sleep and the sound after a sleep. It also does not check the clocks, because we have no source for their values.
+
+### VFPU
+
+The program does 355 calculations of our [recording](../tools/vfpu_record/README.md) from a PSP-1001 and compares all bits of the results. The expected values are thus `verified`. There are 33 checks: one for each instruction, and one with the name `prefix-t`.
+
+An `ok` line shows the last result of the instruction. A `fail` line shows the first wrong result. Three more lines then give the number of wrong calculations, the first one of them and its lane. The number of a calculation is its place in `guest/suite/vfpu/lines.def`. The two numbers start at 0.
+
+`select_lines.py` selects the calculations. This command makes the file again:
+
+```bash
+python3 tools/vfpu_record/select_lines.py firmware/vfpu/vfpu.bin guest/suite/vfpu/lines.def
+```
+
+| Instructions | Selected calculations |
+|---|---|
+| `vlgb`, `vsbz`, `vwbn`, `vrcp`, `vsqrt`, `vrsq`, `vlog2`, `vexp2`, `vsin`, `vasin`, `vcos`, `vnrcp`, `vnsin`, `vrexp2` | The two zeros, the smallest number, 1, -1, the largest number, the two infinities, two NaNs, and 2 or 3 random numbers |
+| `vadd`, `vsub`, `vmul`, `vdiv`, `vsbn` | The first four calculations. Then the first one with a NaN, with a very small operand, with a result that becomes infinity or zero, and with a result that is not the nearest number. The recording does not have each case for each instruction |
+| `vdot`, `vrot`, `vcst` | The first four calculations, one for each of four rotations, and 15 constants |
+| `vcmovt`, `vcmovf`, `vmmul`, `vmscl`, `vmmov`, `vmidt`, `vtfm4`, `vcrsp`, `vqmul` | No prefix, and nine prefixes: a negative lane and a different sequence for S and T, and three masks and two limits for D. If possible, the prefix changes the result |
+| `vmov` | A pair with a prefix that selects lanes outside the pair |
+
+These are the results on 1.50. They are `inferred` from the runs in the emulator:
+
+| Way | Result |
+|---|---|
+| Stick and disc | `NO RESULT`. The first 32 checks passed. The emulator stopped at the last one, `prefix-t` |
+| Disc, with the deliberate error | `NO RESULT`. The first check failed, and the emulator stopped at the same place |
+
+**The check `prefix-t`** has four calculations of `vcrsp` and `vqmul` with a prefix T. On the console, a negative lane `y` and a different sequence of the lanes had no effect. The emulator stops at each prefix T of these two instructions, because we do not know the [function of its other bits](hardware/vfpu.md#instructions-with-more-than-one-step). The check is the last one, so all others have a result before the stop.
+
+The program does not examine the instructions that the recording does not have, for example the comparisons, the conversions, `vmin`, `vmax` and `vsrt`. It also has no zero and no infinity as an operand of the instructions with two operands. For these calculations, we need a new recording. We did not run the program on a console or with a different firmware.
 
 ### Files on the stick
 
