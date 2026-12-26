@@ -209,7 +209,7 @@ The sequence is the sequence of the work. The first group has what the first gam
 | Name | What it examines | Program | Notes |
 |---|---|---|---|
 | `vfpu` | Selected lines of our recording from a console | [Recorder](../tools/vfpu_record/README.md), and a smaller program to write | The values are `verified` on a PSP-1001 |
-| `sound-synthesis` | The voices, envelopes and effects of the library `sceSas` | To write | Many games mix their sound with it. This is a `guess` |
+| `sound-synthesis` | The voices, envelopes and effects of the library `sceSas` | Not possible on 1.50 | See [Sound synthesis](#sound-synthesis) |
 | `clock` | Real-time clock, system time, time zone and calendar calculations | To write | It compares the clocks with each other, because the correct time is not known |
 | `sleep` | The callback before a sleep, the wake-up, and open files after it | To write | The suite presses the power switch. On a console, a person does this |
 | `exit` | HOME, the callback for the exit, and the start of a second program | To write | The second program writes the last line. HOME shows a message of the firmware, so its button needs `--presses` |
@@ -325,6 +325,16 @@ On 1.50, all 26 checks passed from the disc and from the stick. With the deliber
 It does not examine the modes with a dialog, the pictures and the sound of a save, a full stick and a stick that a person removes.
 
 The firmware encrypts a save with [KIRK command 5](hardware/kirk.md), which uses a key of the console. `inferred` from the KIRK commands of these runs. The emulated console has an invented key. Thus it probably cannot read a save of a real console, and a real console cannot read its saves. This is a `guess`.
+
+### Sound synthesis
+
+There is no program for `sceSas`, because 1.50 does not have this library. We looked in the decrypted modules of its flash memory, and no module contains the name `sceSasCore`. 2.71 and 6.61 have the file `flash0:/kd/sc_sascore.prx`. `inferred` from these files
+
+A program loads the library with `sceUtilityLoadAvModule`, which is in 2.00 and later. `documented` in [psputility_avmodules.h](https://github.com/pspdev/pspsdk/blob/c3da4314d783ac26323e5cdaf8163ac369c2089d/src/utility/psputility_avmodules.h) of PSPSDK
+
+A game for 1.50 possibly has its own copy of the library on the disc. This is a `guess`. We do not use such a copy, because it is Sony code.
+
+The program thus needs a newer firmware that accepts our programs, for example 6.61 with ARK-4. [pspsascore.h](https://github.com/pspdev/pspsdk/blob/c3da4314d783ac26323e5cdaf8163ac369c2089d/src/sascore/pspsascore.h) of PSPSDK describes the functions, the limits and the errors, so most checks can have a `documented` value.
 
 ### Files on the stick
 
