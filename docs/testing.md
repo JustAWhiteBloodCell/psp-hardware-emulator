@@ -210,6 +210,7 @@ It needs Rust, the SDL3 development files and a Vulkan driver, but no file of th
 | `guest/ipl/test.sh target/debug/psp` | Starts [our own IPL](own-ipl.md) in the emulator, with an invented key |
 | `python3 -I tools/firmware_suite.py` | Runs the [firmware suite](#tier-3-firmware-suite) |
 | `python3 -I tools/feature_suite.py --console FOLDER` | Runs the [feature suite](feature-suite.md) with the firmware of a console folder. `--results FOLDER` shows the results from a Memory Stick, and `--stick IMAGE CHANGES` reads them from an image |
+| `python3 -I tools/doc_pictures.py --console FOLDER` | Makes the [pictures of our own programs](documents.md#pictures) again. The console needs 1.50 and completed settings. `--only NAME` makes one picture, and `test-picture` and `menu-bar` need no console |
 | `python3 -I tools/fw_inventory.py` | Lists the files that the suite can use |
 | `python3 -I tools/pbp.py` | Lists, extracts, builds and verifies [PBP packages](formats/pbp.md) |
 | `python3 -I tools/invented_disc.py` | Makes a [disc image with invented contents](formats/invented-disc.md) |

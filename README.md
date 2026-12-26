@@ -34,7 +34,9 @@ You need Rust and the development files of SDL 3.2.0 or newer. On Debian 13, the
 cargo run -p psp
 ```
 
-This shows a test picture, and it needs no firmware.
+This shows a test picture, and it needs no firmware. If the window shows these eight color bars, the graphics operate:
+
+![Eight vertical bars: white, yellow, cyan, green, magenta, red, blue and black](docs/pictures/test-picture.png)
 
 ## Start a firmware
 

@@ -2,6 +2,16 @@
 
 The window of the emulator has one line of text above the picture. Use it to change the console during a run. The bar is not part of the PSP.
 
+In this picture, the bar is above the test picture. Only `End` is white, because the other items cannot operate without a console:
+
+![The menu bar with six items above the color bars of the test picture](pictures/menu-bar.png)
+
+This command makes the picture again:
+
+```sh
+python3 -I tools/doc_pictures.py --only menu-bar
+```
+
 ## Use
 
 - **Mouse.** Click an item to start it.

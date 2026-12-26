@@ -735,6 +735,18 @@ These two draws also use the same address for the color and the depth. The rende
 - With the clamp, a coordinate outside the texture becomes the first or the last texel. Without it, the texture repeats.
 - A line from the first to the second corner of a rectangle can go up on the screen. Then the texture is turned: U changes with Y, and V changes with X.
 
+This picture shows the same texture of 8 x 8 texels with the nearest filter on the left and the linear filter on the right. Each texel is two pixels wide and high, and the picture is enlarged:
+
+![Two squares with the same colors: large steps on the left and smaller steps on the right](../pictures/texture-filters.png)
+
+The edge on the right has mixed colors of the opposite side, because the texture repeats.
+
+The picture is from our emulator and not from a console. It shows two checks of the program [`shading`](../feature-suite.md#shading). This command makes it again:
+
+```sh
+python3 -I tools/doc_pictures.py --console FOLDER --only texture-filters
+```
+
 ### Texture levels
 
 `documented` [5]

@@ -109,6 +109,16 @@ The tool refuses a folder with files of two firmware versions, or with a file th
 
 The second way is the screen, for a firmware that cannot write to the stick. At its end, the program draws one cell for each check: green for `ok`, red for `fail` and gray for a check that did not run. The border is green for `PASS`, red for `FAIL` and yellow for `REFUSED`.
 
+This picture shows the end of `graphics` on 1.50. Each check has the result `ok`, so all cells and the border are green:
+
+![Four rows of green cells in a green border](pictures/suite-cells.png)
+
+This command makes the picture again:
+
+```sh
+python3 -I tools/doc_pictures.py --console FOLDER --only suite-cells
+```
+
 The script reads the cells from a picture of the emulator. A person can see them on a console. The picture has no values, so the file stays the primary result.
 
 ### Serial port

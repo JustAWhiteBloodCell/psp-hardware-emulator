@@ -6,6 +6,16 @@ The folder `guest/` has small programs that run on the PSP, and thus on the emul
 
 `guest/colors` shows two color ramps and a line of 12 cells. A cell is yellow while you hold its button. The sequence is up, right, down, left, triangle, circle, cross, square, L, R, SELECT and START.
 
+This picture shows the program without a pressed button, so all 12 cells are gray:
+
+![Two color ramps with a line of 12 gray cells between them](pictures/colors.png)
+
+This command makes the picture again:
+
+```sh
+python3 -I tools/doc_pictures.py --console FOLDER --only colors
+```
+
 START ends the program. HOME also ends it, through the menu of the firmware.
 
 The program draws with the CPU. It does not use the graphics engine or sound.
