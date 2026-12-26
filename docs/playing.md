@@ -99,6 +99,7 @@ The folder of a console has these files. Git does not copy it, so a new computer
 |---|---|---|
 | `nand.bin` | The image of the firmware | You |
 | `stick.img` | The Memory Stick at its start. It can be absent | You |
+| `firmware-version` | The version of the firmware, for example `2.50`. It can be absent | `tools/start.py` |
 | `nand.changes` | The settings | The program |
 | `syscon` | The clock | The program |
 | `stick.changes` | The data that the game saved on the Memory Stick | The program |

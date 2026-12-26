@@ -2,6 +2,10 @@
 """Tests for start.py. They start no other program, and all files are invented."""
 import contextlib
 import io
+import json
+import os
+import signal
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -12,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import id_storage
 import ipl_image
 import region_leaves
+import setup_events
 import setup_programs
 import start as tool
 
@@ -65,6 +70,15 @@ class StartTest(unittest.TestCase):
         self.text = io.StringIO()
         with contextlib.redirect_stdout(self.text), contextlib.redirect_stderr(self.text):
             return tool.main([str(word) for word in words])
+
+    def start_app(self, *words, answers=("yes",)):
+        """Give the exit code and the events."""
+        lines = io.StringIO()
+        self.patch("take_output", lambda: lines)
+        text = "".join(json.dumps({"answer": answer}) + "\n" for answer in answers)
+        with mock.patch.object(sys, "stdin", io.StringIO(text)):
+            code = self.start("--events", "--setup-only", *words)
+        return code, [json.loads(line) for line in lines.getvalue().splitlines()]
 
     def used(self, name):
         return [words for words in self.commands if any(w.endswith(name) for w in words)]
@@ -202,6 +216,109 @@ class StartTest(unittest.TestCase):
         keys.write_text("# text\nkirk1 = 99\nmodule-console-1 = 88\nkirk1 = 99\n")
         self.assertEqual(self.start(self.updater), 0)
         self.assertEqual(keys.read_text(), "# text\nkirk1 = 99\nmodule-console-1 = 88\n")
+
+    def test_the_app_gets_each_step_and_starts_no_emulator(self):
+        code, events = self.start_app(self.updater)
+        self.assertEqual(code, 0)
+        self.assertEqual(events[0]["event"], "steps")
+        steps = [step["id"] for step in events[0]["steps"]]
+        self.assertEqual(steps, ["programs", "keys", "boot-rom", "emulator", "nand", "stick"])
+        for name in ("start", "done"):
+            self.assertEqual([e["step"] for e in events if e["event"] == name], steps)
+        console = self.top / "firmware/consoles/psp-250"
+        self.assertEqual(events[-1], {"event": "ready", "console": str(console)})
+        self.assertEqual(self.used("target/fast/psp"), [])
+
+    def test_the_app_gets_only_the_necessary_steps(self):
+        self.start_app(self.updater)
+        steps = self.start_app(self.updater)[1][0]["steps"]
+        self.assertEqual([step["id"] for step in steps], ["programs", "boot-rom", "emulator"])
+
+    def test_the_app_asks_one_time_before_the_network(self):
+        events = self.start_app(self.updater)[1]
+        asks = [event for event in events if event["event"] == "ask"]
+        self.assertEqual([(ask["id"], ask["address"]) for ask in asks], [("network", tool.PPSSPP)])
+
+    def test_no_answer_uses_no_network(self):
+        for answers in (("no",), ()):
+            code, events = self.start_app(self.updater, answers=answers)
+            self.assertEqual((code, events[-1]["code"]), (1, "refused"))
+            self.assertEqual(events[-1]["step"], "keys")
+        self.assertEqual(self.used("git"), [])
+
+    def test_the_app_gets_the_command_for_absent_programs(self):
+        self.patch("absent_tools", lambda: ["install this", "and this"], setup_programs)
+        code, events = self.start_app(self.updater)
+        self.assertEqual((code, events[-1]["code"]), (1, "absent-programs"))
+        self.assertEqual(events[-1]["command"], "install this\nand this")
+        self.assertEqual(self.commands, [])
+
+    def test_the_app_gets_a_code_for_a_failure(self):
+        def fail(*words, **_):
+            if "init" not in words:
+                raise subprocess.CalledProcessError(1, [str(word) for word in words])
+        self.patch("run", fail)
+        self.assertEqual(self.start_app(self.updater)[1][-1]["code"], "no-network")
+        keys = self.top / "firmware/keys.txt"
+        keys.write_text("kirk1 = 11\nmodule-console-1 = 22\n")
+        event = self.start_app(self.updater)[1][-1]
+        self.assertEqual((event["code"], event["step"]), ("command-failed", "boot-rom"))
+
+    def test_the_app_gets_a_code_for_a_wrong_file(self):
+        self.assertEqual(self.start_app(self.top / "absent.pbp")[1][-1]["code"], "no-file")
+        self.version = "3.52"
+        self.assertEqual(self.start_app(self.updater)[1][-1]["code"], "cannot-start")
+        self.patch("version_of", VERSION_OF)
+        self.assertEqual(self.start_app(self.updater)[1][-1]["code"], "not-an-updater")
+
+    def test_check_tells_the_version_and_changes_nothing(self):
+        for version, can_start in (("2.50", True), ("3.52", False)):
+            self.version, lines = version, io.StringIO()
+            self.patch("take_output", lambda lines=lines: lines)
+            self.assertEqual(self.start("--check", self.updater), 0)
+            event = json.loads(lines.getvalue())
+            self.assertEqual((event["version"], event["can_start"]), (version, can_start))
+            self.assertEqual(event["reason"] is None, can_start)
+        self.assertEqual(sorted(p.name for p in self.top.iterdir()), ["EBOOT.PBP", "game.iso"])
+
+    def test_the_folder_of_the_console_has_the_version(self):
+        self.start(self.updater)
+        console = self.top / "firmware/consoles/my psp"
+        self.start_app("--console", console, self.updater)
+        for folder in (console, console.with_name("psp-250")):
+            self.assertEqual((folder / "firmware-version").read_text(), "2.50")
+
+    def test_refuses_the_folder_of_a_different_console(self):
+        console = self.top / "firmware/consoles/mine"
+        self.start_app("--console", console, self.updater)
+        self.version = "1.50"
+        self.assertEqual(self.start_app("--console", console, self.updater)[1][-1]["code"], "console-exists")
+        outside = self.start_app("--console", self.top / "mine", self.updater)[1][-1]
+        self.assertEqual(outside["code"], "wrong-folder")
+
+    def test_a_person_sees_the_address_before_the_network(self):
+        self.start(self.updater)
+        self.assertEqual(self.text.getvalue().count(tool.PPSSPP), 1)
+
+    def test_sigterm_ends_the_program_and_leaves_no_new_file(self):
+        def stop(*words, **options):
+            self.run_command(*words, **options)
+            if "tools/nand_image.py" in map(str, words):
+                os.kill(os.getpid(), signal.SIGTERM)
+        self.patch("run", stop)
+        self.addCleanup(signal.signal, signal.SIGTERM, signal.getsignal(signal.SIGTERM))
+        code, events = self.start_app(self.updater)
+        self.assertEqual((code, events[-1]["code"]), (143, "interrupted"))
+        files = [path.name for path in (self.top / "firmware/consoles/psp-250").iterdir()]
+        self.assertEqual(files, ["firmware-version"])
+
+    def test_keeps_an_old_folder_without_the_compiler(self):
+        (self.top / "pspdev/share").mkdir(parents=True)
+        self.patch("absent_tools", lambda: [setup_programs.COMPILER], setup_programs)
+        with mock.patch.object(Path, "home", return_value=self.top):
+            self.assertEqual(self.start(self.updater), 1)
+        self.assertIn("mv ", self.text.getvalue())
+        self.assertEqual(self.commands, [])
 
     def test_an_absent_file_is_an_error(self):
         self.assertEqual(self.start(self.top / "absent.pbp"), 1)

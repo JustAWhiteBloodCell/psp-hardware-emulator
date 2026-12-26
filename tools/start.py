@@ -8,6 +8,7 @@ import argparse
 import contextlib
 import hashlib
 import shutil
+import signal
 import struct
 import subprocess
 import sys
@@ -19,13 +20,17 @@ from check_keys import CONSOLE, FILES_1_50, FILES_2_00, UPDATER
 from fw_inventory import check_updater
 from id_storage import read_storage
 from ipl_image import ImageError
-from setup_programs import SetupError, install_absent_tools, run
+from setup_events import Events, SetupError, Terminal, take_output
+from setup_programs import find_tools, run
 
 TOP = Path(__file__).resolve().parent.parent
 NAMES = {**dict.fromkeys(("1.50", "1.51", "1.52"), UPDATER | FILES_1_50),
          **dict.fromkeys(("2.00", "2.01", "2.50"), UPDATER | FILES_2_00 | CONSOLE)}
 PPSSPP = "https://github.com/hrydgard/ppsspp"
 PPSSPP_COMMIT = "96a3b9134c58dc2760afe3b9f7fe12bd8efe0580"
+CRATES = "https://crates.io"
+VERSION_FILE = "firmware-version"
+NAND_PARTS = 4
 FIRST_START = """
 This is the first start of this console. In the window:
   1. A blue page tells that the settings are corrupted. This is correct. Press the key C.
@@ -37,11 +42,15 @@ From 2.60, the first program of the firmware needs data of the real boot ROM, an
 of it. For 6.61 with a file of ARK-4, see docs/targets.md. 1.00 needs a NAND dump."""
 
 
+class Stopped(BaseException):
+    """The person or the app sent SIGTERM."""
+
+
 def is_address(place):
     return place.startswith(("https://", "http://"))
 
 
-def local_file(place):
+def local_file(place, out):
     """Load a file from a web address of the user. Each address has its own name."""
     if not is_address(place):
         return Path(place).resolve()
@@ -49,8 +58,9 @@ def local_file(place):
     file = TOP / "firmware/updaters" / f"from-web-{name}.PBP"
     file.parent.mkdir(parents=True, exist_ok=True)
     if not file.exists():
+        out.use_network(place, "Get your updater")
         with new_file(file) as part:
-            run("curl", "--fail", "--location", "--output", part, "--", place)
+            run_network("curl", "--fail", "--location", "--output", part, "--", place)
             version_of(part)  # A page of a web site must not get the name of the updater.
     return file
 
@@ -60,7 +70,7 @@ def version_of(updater):
         # Only the updater of 1.00 has no version.
         return (check_updater(updater.read_bytes()).split("'") + ["1.00"])[1]
     except (ValueError, IndexError, struct.error) as error:
-        raise SetupError(f"{updater} is not a correct updater: {error}") from None
+        raise SetupError(f"{updater} is not a correct updater: {error}", "not-an-updater") from None
 
 
 def key_lines(file):
@@ -74,11 +84,21 @@ def key_lines(file):
 
 @contextlib.contextmanager
 def new_file(out):
-    """An interruption leaves only the file with the other name."""
+    """The file gets its name only when it is complete."""
     part = out.with_name(out.name + ".new")
     part.unlink(missing_ok=True)
-    yield part
-    part.replace(out)
+    try:
+        yield part
+        part.replace(out)
+    finally:
+        part.unlink(missing_ok=True)
+
+
+def run_network(*words):
+    try:
+        run(*words)
+    except subprocess.CalledProcessError as error:
+        raise SetupError(f"this command failed: {' '.join(error.cmd)}", "no-network") from None
 
 
 def remove_double_names(file):
@@ -96,17 +116,17 @@ def remove_double_names(file):
         shutil.copymode(file, part)
 
 
-def add_keys(necessary):
+def add_keys(necessary, out):
     """Get the absent names from the source of PPSSPP. A name that is there does not change."""
     file = TOP / "firmware/keys.txt"
-    remove_double_names(file)
     old = key_lines(file)
     if necessary <= old.keys():
         return
+    out.use_network(PPSSPP, "Get the keys from the source of PPSSPP")
     with tempfile.TemporaryDirectory() as folder:
         source = Path(folder) / "ppsspp"
         run("git", "init", "-q", source)
-        run("git", "-C", source, "fetch", "-q", "--depth", 1, "--filter=blob:none", PPSSPP, PPSSPP_COMMIT)
+        run_network("git", "-C", source, "fetch", "-q", "--depth", 1, "--filter=blob:none", PPSSPP, PPSSPP_COMMIT)
         run("git", "-C", source, "checkout", "-q", "FETCH_HEAD", "--", "ext/libkirk", "Core/ELF")
         run(sys.executable, "-I", "tools/ppsspp_keys.py", source, firmware=Path(folder))
         new = key_lines(Path(folder) / "keys.txt")
@@ -118,19 +138,22 @@ def add_keys(necessary):
             shutil.copymode(file, part)
 
 
-def make_nand(updater, out):
+def make_nand(updater, image, out):
     unpacked = TOP / "firmware/unpacked"
     unpacked.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=unpacked) as folder:
         parts, files = Path(folder) / "parts", Path(folder) / "files"
         python = sys.executable, "-I"
         run(*python, "tools/pbp.py", "extract", updater, parts)
+        out.progress(1, NAND_PARTS)
         run(*python, "tools/psar.py", "extract", parts / "DATA.PSAR", files)
+        out.progress(2, NAND_PARTS)
         ipl = files / "ipl/psp_ipl.bin"
         if not ipl.exists():
             ipl = Path(folder) / "ipl.bin"
             run(*python, "tools/updater_ipl.py", updater, ipl)
-        with new_file(out) as part:
+        out.progress(3, NAND_PARTS)
+        with new_file(image) as part:
             run(*python, "tools/nand_image.py", ipl, files / "flash0", part, "--invented-regions")
 
 
@@ -139,17 +162,62 @@ def make_stick(out):
         run(sys.executable, "-I", "tools/stick_image.py", folder, part, "--megabytes", 1024)
 
 
-def make_console(updater, version):
-    console = TOP / "firmware/consoles" / f"psp-{version.replace('.', '')}"
-    console.mkdir(parents=True, exist_ok=True)
-    add_keys(NAMES[version])
-    run("make", "-s", "-C", "bootrom", "build/bootrom.bin")
-    run("cargo", "build", "--profile", "fast", "--locked", "-p", "psp")
-    if not (console / "nand.bin").exists():
-        make_nand(updater, console / "nand.bin")
-    if not (console / "stick.img").exists():
-        make_stick(console / "stick.img")
+def console_folder(place, version):
+    """A folder that is not new must be a console with the same firmware."""
+    consoles = TOP / "firmware/consoles"
+    usual = consoles / f"psp-{version.replace('.', '')}"
+    console = place or usual
+    if console.parent != consoles:
+        raise SetupError(f"the folder of the console must be in {consoles}", "wrong-folder")
+    file = console / VERSION_FILE
+    if file.exists():
+        found = file.read_text().strip()
+    else:
+        found = version if console == usual or not (console / "nand.bin").exists() else "of unknown version"
+    if found != version:
+        raise SetupError(f"{console} already has a console with firmware {found}", "console-exists")
     return console
+
+
+def steps_for(console, version):
+    has_keys = NAMES[version] <= key_lines(TOP / "firmware/keys.txt").keys()
+    return [(name, text) for name, text, is_necessary in (
+        ("programs", "Look for the necessary programs", True),
+        ("keys", "Get the keys", not has_keys),
+        ("boot-rom", "Build the boot program", True),
+        ("emulator", "Build the emulator", True),
+        ("nand", "Make the image of the firmware", not (console / "nand.bin").exists()),
+        ("stick", "Make the Memory Stick", not (console / "stick.img").exists())) if is_necessary]
+
+
+def make_console(updater, version, console, out):
+    remove_double_names(TOP / "firmware/keys.txt")
+    work = {
+        "programs": lambda: find_tools(out.can_install),
+        "keys": lambda: add_keys(NAMES[version], out),
+        "boot-rom": lambda: run("make", "-s", "-C", "bootrom", "build/bootrom.bin"),
+        "emulator": lambda: build_emulator(out),
+        "nand": lambda: make_nand(updater, console / "nand.bin", out),
+        "stick": lambda: make_stick(console / "stick.img"),
+    }
+    steps = steps_for(console, version)
+    out.steps(steps)
+    for name, _ in steps:
+        with out.step(name):
+            work[name]()
+
+
+def write_version(console, version):
+    """The launcher app cannot read the version quickly from the image."""
+    console.mkdir(parents=True, exist_ok=True)
+    with new_file(console / VERSION_FILE) as part:
+        part.write_text(version)
+
+
+def build_emulator(out):
+    if not (TOP / "target").exists():
+        out.use_network(CRATES, "Get the Rust packages of the emulator")
+    run("cargo", "build", "--profile", "fast", "--locked", "-p", "psp")
 
 
 def examine_regions(console):
@@ -160,7 +228,7 @@ def examine_regions(console):
         return
     if not leaves:
         raise SetupError(f"{console} cannot read a disc, because its image has no region codes. "
-                         "Give this folder a different name, and use the same command again")
+                         "Give this folder a different name, and use the same command again", "no-regions")
 
 
 def start(console, disc):
@@ -175,36 +243,78 @@ def start(console, disc):
     run(*emulator, *(("--disc", disc) if disc else ()))
 
 
-def setup(updater, disc):
-    if is_address(updater):
-        install_absent_tools()
-    updater = local_file(updater)
-    for file in filter(None, (updater, disc)):
-        if not file.is_file():
-            raise SetupError(f"{file} does not exist")
+def existing(file):
+    if not file.is_file():
+        raise SetupError(f"{file} does not exist", "no-file")
+    return file
+
+
+def why_not(version):
+    return None if version in NAMES else CANNOT_START.format(version, ", ".join(NAMES))
+
+
+def check(args, out):
+    version = version_of(existing(Path(args.updater).resolve()))
+    reason = why_not(version)
+    out.write("check", version=version, can_start=reason is None, reason=reason)
+
+
+def setup(args, out):
+    if is_address(args.updater):
+        find_tools(out.can_install)
+    disc = args.disc and existing(args.disc.resolve())
+    updater = existing(local_file(args.updater, out))
     version = version_of(updater)
-    if version not in NAMES:
-        raise SetupError(CANNOT_START.format(version, ", ".join(NAMES)))
-    install_absent_tools()
-    start(make_console(updater, version), disc)
+    if reason := why_not(version):
+        raise SetupError(reason, "cannot-start")
+    console = console_folder(args.console and args.console.resolve(), version)
+    write_version(console, version)
+    make_console(updater, version, console, out)
+    if args.setup_only:
+        out.ready(console)
+    else:
+        start(console, disc)
 
 
-def main(argv):
+def read_arguments(argv):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("updater", help="the EBOOT.PBP file of a firmware updater, or its web address")
     parser.add_argument("disc", type=Path, nargs="?", help="the ISO file of a game")
+    parser.add_argument("--console", type=Path, metavar="FOLDER", help="a folder in firmware/consoles")
+    parser.add_argument("--setup-only", action="store_true", help="do not start the emulator")
+    parser.add_argument("--events", action="store_true",
+                        help="write lines of JSON for the launcher app, see docs/setup-events.md")
+    parser.add_argument("--check", action="store_true",
+                        help="only tell the version of the updater, as a line of JSON")
     args = parser.parse_args(argv)
+    if args.events and not args.setup_only:
+        parser.error("--events needs --setup-only")
+    return args
+
+
+def stop(*_):
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)
+    raise Stopped
+
+
+def main(argv):
+    args = read_arguments(argv)
+    out = Events(take_output()) if args.events or args.check else Terminal()
+    signal.signal(signal.SIGTERM, stop)
     try:
-        setup(args.updater, args.disc and args.disc.resolve())
+        (check if args.check else setup)(args, out)
+    except SetupError as error:
+        out.error(error, error.code, error.command)
+        return 1
     except subprocess.CalledProcessError as error:
-        print(f"start: this command failed: {' '.join(error.cmd)}", file=sys.stderr)
+        out.error(f"this command failed: {' '.join(error.cmd)}", "command-failed")
         return 1
-    except (SetupError, OSError) as error:
-        print(f"start: {error}", file=sys.stderr)
+    except OSError as error:
+        out.error(error, "file-error")
         return 1
-    except KeyboardInterrupt:
-        print("start: interrupted. Use the same command to continue", file=sys.stderr)
-        return 130
+    except (KeyboardInterrupt, Stopped) as error:
+        out.error("interrupted. Use the same command to continue", "interrupted")
+        return 128 + (signal.SIGTERM if isinstance(error, Stopped) else signal.SIGINT)
     return 0
 
 

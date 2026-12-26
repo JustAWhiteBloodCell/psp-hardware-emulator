@@ -1,0 +1,69 @@
+# Setup for a different program
+
+`tools/start.py` is for a person in a terminal. The launcher app starts the same tool with the options of this page, and reads one line of JSON for each event. The code is `tools/setup_events.py`.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `python3 -I tools/start.py --check UPDATER` | Writes one event `check`. It changes nothing |
+| `python3 -I tools/start.py --events --setup-only UPDATER` | Does all steps of the setup, and does not start the emulator |
+
+- `--console FOLDER` selects the folder of the console, which must be in `firmware/consoles`. Without it, the folder is for example `firmware/consoles/psp-250`.
+- With `--events` or `--check`, the standard output has only the events. The text of the started programs goes to the standard error.
+- `--setup-only` also operates without `--events`, for a person.
+- The tool never installs a program with `--events`.
+
+## Events
+
+| Event | Values |
+|---|---|
+| `check` | `version`, `can_start`, and `reason`, which is null if the emulator can start this version |
+| `steps` | `steps`, a list with the `id` and the `text` of each necessary step |
+| `start`, `done` | `step`, the id of the step that starts or ends |
+| `progress` | `step`, `done` and `of`. Only the step `nand` has this event. `done` is the number of complete parts |
+| `ask` | `id`, `text` and `address`. See [The question](#the-question) |
+| `error` | `step`, `code`, `text` and `command`. `step` is null before the first step. `command` is null, or the commands that a person can start, one in each line |
+| `ready` | `console`, the full path of the folder. This is the last event of a correct setup |
+
+The ids of the steps are `programs`, `keys`, `boot-rom`, `emulator`, `nand` and `stick`.
+
+## The question
+
+The event `ask` with the id `network` comes before the first use of the network. The tool then waits for one line on its standard input: `{"answer": "yes"}`. Each other line and the end of the input mean no, and the tool stops with the code `refused`. The answer is for the complete run.
+
+The tool uses the network for the keys, for an updater with a web address, and for the Rust packages. If the folder `target` exists, it does not ask before the build. After an update of the emulator, the build can thus load a new package without a question.
+
+## Codes of an error
+
+| Code | Cause |
+|---|---|
+| `no-file` | The updater or the disc does not exist |
+| `not-an-updater` | The file is not a correct updater |
+| `cannot-start` | The emulator cannot start this version |
+| `wrong-folder` | The folder of `--console` is not in `firmware/consoles` |
+| `console-exists` | The folder has a console with a different firmware |
+| `absent-programs` | A program is absent. `command` has the installation |
+| `refused` | The answer to the question was not yes |
+| `no-network` | A download failed |
+| `no-regions` | The image cannot read a disc. Only without `--setup-only` |
+| `command-failed` | A started program failed. Its text is in the standard error |
+| `file-error` | The tool cannot read or write a file |
+| `interrupted` | The tool got SIGTERM or SIGINT |
+
+## End
+
+The exit code is 0 after `ready` or `check`, 1 after `error`, 143 after SIGTERM, and 130 after SIGINT. Wrong options give 2, and no event.
+
+After SIGTERM, the tool first ends the program that it started, and then removes the incomplete files. The keys, the console image and the stick get their names only when they are complete. Complete parts stay, so a new start continues from there.
+
+## Tests
+
+`tools/test_start.py` examines each event with stand-ins for the programs. `tools/test_setup_programs.py` examines that a stop waits for the started program.
+
+On 2026-12-26 we also used the real tools in an empty clone on Debian 13, with a stand-in for the build of the emulator:
+
+- A complete setup of 2.50 gave the events of this page, and ended with `ready`.
+- Six stops with SIGTERM during the step `nand` left no incomplete file. A new start then made the same image of 1.50 as a setup without a stop.
+
+We did not try an absent network, a stop during the build, or the launcher app.
