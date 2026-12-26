@@ -75,6 +75,7 @@ This project depends on the work of many people. Thank you to all of them. These
 - [Our own IPL](own-ipl.md): how it operates, and what it does not do
 - [Setup for a different program](setup-events.md): the events of `tools/start.py` for the launcher app
 - [Design](design.md): the parts of the emulator and their interfaces
+- [Desktop app](launcher.md): the app that manages consoles, sticks and discs
 - [Speed](speed.md): where the time goes, and the ways to make the CPU faster
 
 ## How we work

@@ -1,0 +1,342 @@
+//! The folder of all consoles. See docs/playing.md#files-of-a-console
+
+use crate::copies;
+use std::{
+    fmt,
+    fs::{self, File, OpenOptions, TryLockError},
+    io::{self, ErrorKind},
+    ops::ControlFlow,
+    path::{Path, PathBuf},
+};
+
+const IMAGE: &str = "nand.bin";
+const LOCK: &str = "lock";
+/// All files of a console. Each program first writes a file with `.new` at its end.
+const FILES: [&str; 6] = [
+    IMAGE,
+    "stick.img",
+    "nand.changes",
+    "syscon",
+    "stick.changes",
+    "menu.state",
+];
+const LONGEST_NAME: usize = 64;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Console {
+    pub name: String,
+    pub state: State,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum State {
+    Idle,
+    /// The emulator uses the folder now.
+    Running,
+    /// The setup did not make the image of the firmware.
+    Incomplete,
+}
+
+/// What goes away with a console.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Loss {
+    pub settings: bool,
+    pub saved_games: bool,
+    pub saved_state: bool,
+}
+
+#[derive(Debug)]
+pub enum Error {
+    /// The name is not safe for a folder.
+    Name,
+    Exists,
+    NoConsole,
+    Running,
+    /// The backup would be in the console itself.
+    Inside,
+    /// The folder has something that is not from a console.
+    Unknown(String),
+    Stopped,
+    Io(io::Error),
+}
+
+pub type Result<T> = std::result::Result<T, Error>;
+
+pub struct Consoles {
+    root: PathBuf,
+}
+
+/// The emulator cannot start while this value exists.
+struct Locked {
+    folder: PathBuf,
+    _lock: File,
+}
+
+impl Consoles {
+    /// `root` has one folder for each console.
+    pub fn new(root: &Path) -> Self {
+        Self {
+            root: root.to_owned(),
+        }
+    }
+
+    pub fn list(&self) -> Result<Vec<Console>> {
+        let entries = match fs::read_dir(&self.root) {
+            Ok(entries) => entries,
+            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(error) => return Err(error.into()),
+        };
+        let mut consoles = Vec::new();
+        for entry in entries {
+            let entry = entry?;
+            let name = entry.file_name().into_string().unwrap_or_default();
+            if is_safe(&name) && entry.file_type()?.is_dir() {
+                let state = state_of(&entry.path())?;
+                consoles.push(Console { name, state });
+            }
+        }
+        consoles.sort_by_key(|console| (console.name.to_lowercase(), console.name.clone()));
+        Ok(consoles)
+    }
+
+    pub fn rename(&self, old: &str, new: &str) -> Result<()> {
+        let console = self.lock(old)?;
+        fs::rename(&console.folder, self.new_folder(new)?)?;
+        Ok(())
+    }
+
+    /// `progress` gets the bytes that are complete, and the bytes of all files.
+    pub fn duplicate(
+        &self,
+        name: &str,
+        new: &str,
+        progress: impl FnMut(u64, u64) -> ControlFlow<()>,
+    ) -> Result<()> {
+        let console = self.lock(name)?;
+        self.add_copy(&console.folder, new, progress)
+    }
+
+    /// Copies the files to a new folder in a different location.
+    pub fn back_up(
+        &self,
+        name: &str,
+        to: &Path,
+        progress: impl FnMut(u64, u64) -> ControlFlow<()>,
+    ) -> Result<()> {
+        let console = self.lock(name)?;
+        let parent = to.parent().ok_or(Error::Name)?.canonicalize()?;
+        if parent.starts_with(console.folder.canonicalize()?) {
+            return Err(Error::Inside);
+        }
+        if to.exists() {
+            return Err(Error::Exists);
+        }
+        Ok(copies::copy_folder(
+            &console.folder,
+            to,
+            &files_of(&console.folder)?,
+            progress,
+        )?)
+    }
+
+    /// Makes a console from a folder of `back_up`.
+    pub fn restore(
+        &self,
+        backup: &Path,
+        name: &str,
+        progress: impl FnMut(u64, u64) -> ControlFlow<()>,
+    ) -> Result<()> {
+        if !backup.join(IMAGE).is_file() {
+            return Err(Error::NoConsole);
+        }
+        self.add_copy(backup, name, progress)
+    }
+
+    pub fn loss(&self, name: &str) -> Result<Loss> {
+        let folder = self.folder(name)?;
+        let has = |file| folder.join(file).exists();
+        Ok(Loss {
+            settings: has("nand.changes"),
+            saved_games: has("stick.changes"),
+            saved_state: has("menu.state"),
+        })
+    }
+
+    /// The person must confirm this first. See `loss`.
+    pub fn delete(&self, name: &str) -> Result<()> {
+        let console = self.lock(name)?;
+        examine_files(&console.folder)?;
+        // The list does not show this name, so an interruption leaves no damaged console.
+        let old = self.root.join(format!(".{name}.old"));
+        remove_rest(&old)?;
+        fs::rename(&console.folder, &old)?;
+        fs::remove_dir_all(old)?;
+        Ok(())
+    }
+
+    fn add_copy(
+        &self,
+        from: &Path,
+        name: &str,
+        progress: impl FnMut(u64, u64) -> ControlFlow<()>,
+    ) -> Result<()> {
+        let to = self.new_folder(name)?;
+        fs::create_dir_all(&self.root)?;
+        remove_rest(&self.root.join(format!(".{name}.new")))?;
+        Ok(copies::copy_folder(from, &to, &files_of(from)?, progress)?)
+    }
+
+    fn folder(&self, name: &str) -> Result<PathBuf> {
+        if !is_safe(name) {
+            return Err(Error::Name);
+        }
+        let folder = self.root.join(name);
+        // This does not follow a link.
+        match fs::symlink_metadata(&folder) {
+            Ok(data) if data.is_dir() => Ok(folder),
+            Ok(_) => Err(Error::NoConsole),
+            Err(error) if error.kind() == ErrorKind::NotFound => Err(Error::NoConsole),
+            Err(error) => Err(error.into()),
+        }
+    }
+
+    fn new_folder(&self, name: &str) -> Result<PathBuf> {
+        match self.folder(name) {
+            Err(Error::NoConsole) if !self.root.join(name).is_symlink() => {
+                let folder = self.root.join(name);
+                if folder.exists() {
+                    Err(Error::Exists)
+                } else {
+                    Ok(folder)
+                }
+            }
+            Ok(_) | Err(Error::NoConsole) => Err(Error::Exists),
+            Err(error) => Err(error),
+        }
+    }
+
+    fn lock(&self, name: &str) -> Result<Locked> {
+        let folder = self.folder(name)?;
+        let mut options = OpenOptions::new();
+        options.write(true).create(true).truncate(false);
+        let file = options.open(folder.join(LOCK))?;
+        match file.try_lock() {
+            Ok(()) => Ok(Locked {
+                folder,
+                _lock: file,
+            }),
+            Err(TryLockError::WouldBlock) => Err(Error::Running),
+            Err(TryLockError::Error(error)) => Err(error.into()),
+        }
+    }
+}
+
+/// Does not make a lock file.
+fn state_of(folder: &Path) -> Result<State> {
+    let running = match File::open(folder.join(LOCK)) {
+        Ok(file) => matches!(file.try_lock_shared(), Err(TryLockError::WouldBlock)),
+        Err(error) if error.kind() == ErrorKind::NotFound => false,
+        Err(error) => return Err(error.into()),
+    };
+    Ok(if running {
+        State::Running
+    } else if folder.join(IMAGE).is_file() {
+        State::Idle
+    } else {
+        State::Incomplete
+    })
+}
+
+fn files_of(folder: &Path) -> Result<Vec<String>> {
+    let mut names = Vec::new();
+    for name in FILES {
+        if folder.join(name).try_exists()? {
+            names.push(name.to_owned());
+        }
+    }
+    Ok(names)
+}
+
+/// Refuses a folder with a file that is not from a console.
+fn examine_files(folder: &Path) -> Result<()> {
+    for entry in fs::read_dir(folder)? {
+        let entry = entry?;
+        let file = entry.file_name().to_string_lossy().into_owned();
+        if !entry.file_type()?.is_file() || !is_known(&file) {
+            return Err(Error::Unknown(file));
+        }
+    }
+    Ok(())
+}
+
+/// Removes the folder of a copy or a deletion that stopped.
+fn remove_rest(folder: &Path) -> Result<()> {
+    match fs::symlink_metadata(folder) {
+        Ok(data) if data.is_dir() => {
+            examine_files(folder)?;
+            Ok(fs::remove_dir_all(folder)?)
+        }
+        Ok(_) => Err(Error::Unknown(folder.display().to_string())),
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(error.into()),
+    }
+}
+
+fn is_known(file: &str) -> bool {
+    let file = file.strip_suffix(".new").unwrap_or(file);
+    file == LOCK || FILES.contains(&file)
+}
+
+/// The name is also the name of the folder.
+fn is_safe(name: &str) -> bool {
+    let refused = |c: char| c.is_control() || r#"/\:*?"<>|"#.contains(c);
+    !name.is_empty()
+        && name.chars().count() <= LONGEST_NAME
+        && !name.starts_with(['.', ' '])
+        && !name.ends_with(['.', ' '])
+        && !name.contains(refused)
+}
+
+impl From<io::Error> for Error {
+    fn from(error: io::Error) -> Self {
+        Self::Io(error)
+    }
+}
+
+impl From<copies::Error> for Error {
+    fn from(error: copies::Error) -> Self {
+        match error {
+            copies::Error::Stopped => Self::Stopped,
+            copies::Error::Io(error) => Self::Io(error),
+        }
+    }
+}
+
+/// These texts are for the person. Each one tells the correction, if there is one.
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Name => write!(
+                f,
+                "This name is not possible. Use 1 to {LONGEST_NAME} characters, and none of \
+                 these: / \\ : * ? \" < > |"
+            ),
+            Self::Exists => write!(f, "This name is in use. Select a different name."),
+            Self::NoConsole => write!(f, "There is no console in this folder."),
+            Self::Running => write!(f, "The console runs now. Close its window first."),
+            Self::Inside => write!(f, "Select a folder that is not in the console itself."),
+            Self::Unknown(name) => write!(
+                f,
+                "The folder also contains \"{name}\", which is not from a console. Move it to a \
+                 different folder first."
+            ),
+            Self::Stopped => write!(f, "You stopped the copy. Nothing changed."),
+            Self::Io(error) if error.kind() == ErrorKind::StorageFull => {
+                write!(f, "The disk is full. Delete some files, and try again.")
+            }
+            Self::Io(error) => write!(f, "The computer cannot read or write a file: {error}"),
+        }
+    }
+}
+
+impl std::error::Error for Error {}

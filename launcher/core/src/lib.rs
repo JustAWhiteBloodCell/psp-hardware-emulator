@@ -1,0 +1,12 @@
+//! The logic of the desktop app, without a window. See docs/launcher.md
+
+pub mod consoles;
+pub mod copies;
+pub mod discs;
+pub mod iso;
+pub mod param_sfo;
+pub mod partition;
+pub mod place;
+pub mod setup;
+pub mod setup_lines;
+pub mod setup_tool;

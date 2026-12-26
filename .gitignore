@@ -1,4 +1,5 @@
 /target
+/launcher/target
 /firmware/*
 !/firmware/README.md
 *.elf

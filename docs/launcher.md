@@ -1,0 +1,49 @@
+# Desktop app
+
+This page describes the design of the desktop app in `launcher/`. With the app, a person uses the emulator without a terminal: it does the setup, and it manages consoles, Memory Sticks and discs. The app is not complete, and it has no window yet.
+
+## Decisions
+
+- The app uses GPUI, and the emulator does not. The owner asked for this on 2026-12-26.
+- The app starts the emulator as a separate program. The window of the emulator does not change.
+- `launcher/` is a different workspace with its own `Cargo.lock`. Thus GPUI does not make the build of the emulator slower.
+- `launcher/core` has the logic and does not use GPUI. Its tests need no display.
+- The app does not do the setup itself. It starts the same tool as a person at the terminal.
+
+## Consoles
+
+A console is a folder. See [Files of a console](playing.md#files-of-a-console). The name of the folder is the name of the console. `consoles.rs` obeys these rules:
+
+- **Lock.** Each change first takes the lock of the emulator. If the emulator uses the console, there is an error and no change.
+- **State.** To find out if a console runs, the app takes the lock for a moment. If the emulator starts in this moment, it reports that the folder is in use. The app thus does not read the states while it starts the emulator.
+- **Copies.** A copy has the name `.NAME.new` until it is complete, and the list does not show it. Empty parts of a Memory Stick use no space in the copy.
+- **Deletion.** The app deletes a folder only if it knows each file in it. It never follows a link.
+
+## Discs
+
+The app reads the title, the number and the oldest firmware from `PARAM.SFO` in an ISO file. See [PARAM.SFO](formats/invented-disc.md#paramsfo). The value `PSP_SYSTEM_VER` has the oldest firmware. The page [UMD drive](hardware/umd.md) tells what the firmware does if it is older. A disc without this value has no warning.
+
+## Memory Sticks
+
+The app writes new data only into `stick.changes`, as the emulator does. See [the format](formats/stick-image.md). `partition.rs` shows the first partition of the stick with these changes. A write has an effect only after `save`, so an error in the middle changes nothing.
+
+## Setup
+
+`setup_tool.rs` starts `tools/start.py` and reads one event from each line of its output. The page `docs/setup-events.md` of the branch `feat/start-events` has the events. `setup.rs` keeps the state of the page. These rules apply:
+
+- The tool asks before it uses the network. The app shows the question, and the tool waits for the answer.
+- The app never installs a program. If one is absent, it shows the commands. The person starts them and tries again.
+- If the tool writes an unknown line or stops without a reason, the person sees an error with the full output.
+- The button "Stop" sends SIGTERM, so that the tool can remove its incomplete files.
+
+## Packages
+
+These are the direct packages. Only `launcher/` uses them.
+
+| Package | Use | License |
+|---|---|---|
+| [`serde_json`](https://crates.io/crates/serde_json/1.0.150) 1.0.150 | The events of the setup | MIT or Apache 2.0 |
+
+## Tests
+
+`launcher/check.sh` does all checks of this folder. The tests make their own consoles and discs, and they need no firmware.
