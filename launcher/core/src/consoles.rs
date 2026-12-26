@@ -344,7 +344,7 @@ fn is_known(file: &str) -> bool {
 }
 
 /// The name is also the name of the folder.
-fn is_safe(name: &str) -> bool {
+pub(crate) fn is_safe(name: &str) -> bool {
     let refused = |c: char| c.is_control() || r#"/\:*?"<>|"#.contains(c);
     !name.is_empty()
         && name.chars().count() <= LONGEST_NAME

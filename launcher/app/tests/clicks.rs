@@ -8,7 +8,13 @@ use common::Project;
 use gpui::{Modifiers, TestAppContext, VisualTestContext, px, size};
 use launcher::app::Launcher;
 use launcher_core::place::Place;
-use std::{fs, os::unix::fs::PermissionsExt, path::Path, thread, time::Duration};
+use std::{
+    fs,
+    os::unix::fs::PermissionsExt,
+    path::{Path, PathBuf},
+    thread,
+    time::Duration,
+};
 
 struct Window(VisualTestContext);
 
@@ -33,9 +39,20 @@ impl Window {
 
     /// Answers the dialog of the system.
     fn select(&mut self, path: &Path) {
-        let path = path.to_owned();
-        self.0.simulate_path_prompt_response(|_| Some(vec![path]));
+        self.select_all(vec![path.to_owned()]);
+    }
+
+    fn select_all(&mut self, paths: Vec<PathBuf>) {
+        self.0.simulate_path_prompt_response(|_| Some(paths));
         self.0.run_until_parked();
+    }
+
+    /// Writes a new name into the field in place of the old one.
+    fn write(&mut self, old: &str, new: &str) {
+        for _ in old.chars() {
+            self.0.simulate_keystrokes("backspace");
+        }
+        self.0.simulate_input(new);
     }
 }
 
@@ -71,7 +88,7 @@ fn a_program_and_a_saved_game_go_to_their_places() {
     let mut window = Window::new(&project);
     window.click(&["Memory Sticks", "New Memory Stick", "Select a folder"]);
     window.select(&project.folder().join("contents"));
-    window.click(&["Show the files", "Programs", "Add a file"]);
+    window.click(&["Show the files", "Programs", "Add files"]);
     window.select(&program);
     window.click(&["Copy to the computer"]);
     let copy = project.folder().join("copy");
@@ -83,7 +100,7 @@ fn a_program_and_a_saved_game_go_to_their_places() {
     let data = fs::read(copy.join("OWN00001/DATA.BIN")).unwrap();
     assert_eq!(data, fs::read(saved).unwrap());
     // The saved game comes back.
-    window.click(&["Delete", "Delete it", "Add a folder"]);
+    window.click(&["Delete", "Delete it", "Add folders"]);
     window.select(&copy.join("OWN00001"));
     window.click(&["Open", "Copy to the computer"]);
     window.select(&copy);
@@ -128,4 +145,65 @@ fn a_disc_starts_in_the_console() {
         thread::sleep(Duration::from_millis(50));
     }
     assert_eq!(text().trim(), iso.to_str().unwrap());
+}
+
+#[test]
+fn a_console_and_a_stick_get_a_new_name() {
+    let project = Project::new("click-name");
+    console(&project);
+    project.write("firmware/consoles/Old/nand.bin", b"");
+    let mut window = Window::new(&project);
+    // The last console in the list is "PSP 1.50". The first name is in use.
+    window.click(&["More", "Change the name"]);
+    window.write("PSP 1.50", "Old");
+    window.click(&["Save"]);
+    assert!(project.has("firmware/consoles/PSP 1.50/nand.bin"));
+    window.write("Old", "Zoo 2");
+    window.click(&["Save"]);
+    assert!(project.has("firmware/consoles/Zoo 2/nand.bin"));
+    assert!(!project.has("firmware/consoles/PSP 1.50"));
+
+    window.click(&["Memory Sticks", "New Memory Stick", "1 GB"]);
+    window.click(&["More", "Change the name"]);
+    window.write("Memory Stick", "My games");
+    window.0.simulate_keystrokes("enter");
+    assert!(project.has("firmware/sticks/My games.img"));
+    assert!(!project.has("firmware/sticks/Memory Stick.img"));
+}
+
+#[test]
+fn two_folders_of_a_program_go_onto_a_stick_together() {
+    let project = Project::new("click-two");
+    console(&project);
+    let folders = ["COLORS", "COLORS%"].map(|name| {
+        let file = project.write(&format!("{name}/EBOOT.PBP"), name.as_bytes());
+        file.parent().unwrap().to_owned()
+    });
+    let mut window = Window::new(&project);
+    window.click(&["Memory Sticks", "New Memory Stick", "1 GB"]);
+    window.click(&["Show the files", "Programs", "Add folders"]);
+    window.select_all(folders.to_vec());
+    // The last one in the list is the package.
+    window.click(&["Copy to the computer"]);
+    let copy = project.folder().join("copy");
+    fs::create_dir(&copy).unwrap();
+    window.select(&copy);
+    let last = fs::read(copy.join("COLORS%/EBOOT.PBP")).unwrap();
+    assert_eq!(last, b"COLORS%");
+    window.click(&["Delete", "Delete it", "Copy to the computer"]);
+    window.select(&copy);
+    let first = fs::read(copy.join("COLORS/EBOOT.PBP")).unwrap();
+    assert_eq!(first, b"COLORS");
+}
+
+#[test]
+fn the_app_tells_that_each_console_has_a_stick() {
+    let project = Project::new("click-full");
+    console(&project);
+    let mut window = Window::new(&project);
+    window.click(&["Memory Sticks", "New Memory Stick", "1 GB", "More"]);
+    assert_eq!(window.0.debug_bounds("no place"), None);
+    window.click(&["Put it in \"PSP 1.50\""]);
+    window.click(&["New Memory Stick", "1 GB", "More"]);
+    assert!(window.0.debug_bounds("no place").is_some());
 }

@@ -12,6 +12,9 @@ use launcher_core::{
     stick::Entry,
 };
 
+const TWO_FOLDERS: &str =
+    "A program for firmware 1.50 can have two folders: NAME and NAME%. Add both of them.";
+
 pub fn render(launcher: &Launcher, open: &OpenStick, cx: &Context<'_, Launcher>) -> Div {
     let back = act(cx, |launcher, _| {
         launcher.sticks.open = None;
@@ -30,7 +33,8 @@ pub fn render(launcher: &Launcher, open: &OpenStick, cx: &Context<'_, Launcher>)
         .child(parts::header(title(&open.home), Some(back)))
         .children(state_note(launcher, &open.home))
         .child(places(open, cx))
-        .child(div().text_color(parts::quiet_text()).child(folder));
+        .child(div().text_color(parts::quiet_text()).child(folder))
+        .when(open.folder == PROGRAMS, |page| page.child(TWO_FOLDERS));
     if open.entries.is_empty() {
         return page.child(parts::empty(
             "This folder is empty. Drop files on this window to add them.",
@@ -49,8 +53,8 @@ fn places(open: &OpenStick, cx: &Context<'_, Launcher>) -> Div {
     let places = places.map(|(name, folder)| go_to(name, name, folder.to_owned(), open, cx));
     let add = |is_folder, prompt| {
         act(cx, move |_, cx| {
-            Launcher::select(cx, is_folder, prompt, |launcher, source, cx| {
-                launcher.add_files(vec![source], cx);
+            Launcher::select_all(cx, is_folder, true, prompt, |launcher, sources, cx| {
+                launcher.add_files(sources, cx);
             });
         })
     };
@@ -62,15 +66,15 @@ fn places(open: &OpenStick, cx: &Context<'_, Launcher>) -> Div {
             in_line()
                 .child(button(
                     "add folder",
-                    "Add a folder",
+                    "Add folders",
                     Weight::Second,
-                    add(true, "Select a folder"),
+                    add(true, "Select folders"),
                 ))
                 .child(button(
                     "add file",
-                    "Add a file",
+                    "Add files",
                     Weight::First,
-                    add(false, "Select a file"),
+                    add(false, "Select files"),
                 )),
         )
 }

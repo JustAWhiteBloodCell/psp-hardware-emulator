@@ -2,6 +2,7 @@
 
 use crate::{
     app::Launcher,
+    new_name::{self, Named},
     parts::{self, Weight, button},
 };
 use gpui::{AnyElement, AppContext, Context, Div, SharedString, Stateful, div, prelude::*};
@@ -31,14 +32,14 @@ pub fn render(launcher: &Launcher, cx: &Context<'_, Launcher>) -> Div {
             } else {
                 let is_open = launcher.open_console.as_ref() == Some(&console.name);
                 let is_first = launcher.has_help(&console.name);
-                row(console, is_open, cx).when(is_first, |row| {
+                row(launcher, console, is_open, cx).when(is_first, |row| {
                     row.child(div().px_4().py_3().child(parts::first_start()))
                 })
             }
         }))
 }
 
-fn row(console: &Console, is_open: bool, cx: &Context<'_, Launcher>) -> Div {
+fn row(launcher: &Launcher, console: &Console, is_open: bool, cx: &Context<'_, Launcher>) -> Div {
     let (text, color) = match console.state {
         State::Idle => ("Ready", parts::quiet_text()),
         State::Running => ("Runs now", parts::good()),
@@ -67,11 +68,13 @@ fn row(console: &Console, is_open: bool, cx: &Context<'_, Launcher>) -> Div {
     });
     let is_open = is_open && actions.is_some();
     let row = parts::row(console.name.clone(), detail, actions.unwrap_or_default());
-    div()
-        .flex()
-        .flex_col()
-        .child(row)
-        .when(is_open, |row| row.child(other_actions(console, cx)))
+    div().flex().flex_col().child(row).when(is_open, |row| {
+        let named = Named::Console(console.name.clone());
+        match new_name::field(launcher, &named, cx) {
+            Some(field) => row.child(field),
+            None => row.child(other_actions(console, cx)),
+        }
+    })
 }
 
 /// "Delete" is at the left, away from "Start".
@@ -84,7 +87,9 @@ fn other_actions(console: &Console, cx: &Context<'_, Launcher>) -> Div {
         .py_3()
         .child(action("Delete", Weight::Second, console, cx, ask_deletion))
         .when(can_copy, |line| {
+            let named = Named::Console(console.name.clone());
             line.child(action("Duplicate", Weight::Second, console, cx, duplicate))
+                .child(new_name::change_button(named, cx))
         })
 }
 

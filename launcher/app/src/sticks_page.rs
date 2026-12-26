@@ -3,6 +3,7 @@
 use crate::{
     app::Launcher,
     files_page,
+    new_name::{self, Named},
     parts::{self, Weight, act, button, in_line},
 };
 use gpui::{AnyElement, Context, Div, SharedString, div, prelude::*};
@@ -159,6 +160,10 @@ fn menu(launcher: &Launcher, home: &Home, cx: &Context<'_, Launcher>) -> Div {
             .child(copy)
         }
         Home::Free(name) => {
+            let named = Named::Stick(name.clone());
+            if let Some(field) = new_name::field(launcher, &named, cx) {
+                return field;
+            }
             let home = home.clone();
             let delete = {
                 let home = home.clone();
@@ -173,20 +178,32 @@ fn menu(launcher: &Launcher, home: &Home, cx: &Context<'_, Launcher>) -> Div {
                 delete,
             ))
             .child(copy)
+            .child(new_name::change_button(named, cx))
             .children(consoles(launcher, name, cx))
+            .children(no_place(launcher))
         }
     }
 }
 
+fn has_stick(launcher: &Launcher, console: &str) -> bool {
+    let home = Home::Console(console.to_owned());
+    launcher.sticks.list.iter().any(|stick| stick.home == home)
+}
+
+/// Without this text, the person does not know why there is no button "Put it in".
+fn no_place(launcher: &Launcher) -> Option<Div> {
+    let mut consoles = launcher.consoles.iter();
+    let is_full = consoles.all(|console| has_stick(launcher, &console.name));
+    let text = "Each console has a Memory Stick. Take one out first.";
+    let text = || div().debug_selector(|| "no place".to_owned()).child(text);
+    (is_full && !launcher.consoles.is_empty()).then(text)
+}
+
 /// One button for each console that has no stick.
 fn consoles(launcher: &Launcher, stick: &str, cx: &Context<'_, Launcher>) -> Vec<AnyElement> {
-    let has_stick = |name: &String| {
-        let home = Home::Console(name.clone());
-        launcher.sticks.list.iter().any(|stick| stick.home == home)
-    };
     let names = launcher.consoles.iter().map(|console| &console.name);
     names
-        .filter(|name| !has_stick(name))
+        .filter(|name| !has_stick(launcher, name))
         .map(|name| {
             let label = format!("Put it in \"{name}\"");
             let (stick, name) = (stick.to_owned(), name.clone());

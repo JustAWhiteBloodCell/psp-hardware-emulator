@@ -127,6 +127,18 @@ impl Sticks {
         })
     }
 
+    /// Only a free stick has its own name.
+    pub fn rename(&self, old: &str, new: &str) -> Result<()> {
+        if !consoles::is_safe(new) {
+            return Err(consoles::Error::Name.into());
+        }
+        let to = self.files(&Home::Free(new.to_owned()));
+        if to.iter().any(|file| file.exists()) {
+            return Err(consoles::Error::Exists.into());
+        }
+        move_files(&self.files(&Home::Free(old.to_owned())), &to)
+    }
+
     /// Makes a free copy of the stick with its present files.
     pub fn duplicate(&self, home: &Home) -> Result<String> {
         self.locked(home, || {

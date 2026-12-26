@@ -105,3 +105,20 @@ fn only_a_console_has_a_state_of_the_menu_bar() {
     assert!(!sticks.has_saved_state(&in_console("B")));
     assert!(!sticks.has_saved_state(&free("A")));
 }
+
+#[test]
+fn a_new_name_moves_all_files_of_a_free_stick() {
+    let (folder, sticks) = sticks();
+    folder.write("sticks/old.img", b"image");
+    folder.write("sticks/old.changes", b"saved game");
+    folder.write("sticks/other.changes", b"");
+    sticks.rename("old", "My games").unwrap();
+    assert_eq!(homes(&sticks), [in_console("A"), free("My games")]);
+    let changes = fs::read(folder.path().join("sticks/My games.changes")).unwrap();
+    assert_eq!(changes, b"saved game");
+    for name in ["", "../A", "other"] {
+        let error = sticks.rename("My games", name);
+        assert!(matches!(error, Err(Error::Console(_))), "{name}");
+    }
+    assert_eq!(homes(&sticks), [in_console("A"), free("My games")]);
+}

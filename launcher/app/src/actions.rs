@@ -52,21 +52,32 @@ impl Launcher {
         prompt: &'static str,
         then: impl FnOnce(&mut Self, PathBuf, &mut Context<'_, Self>) + 'static,
     ) {
+        Self::select_all(cx, is_folder, false, prompt, |launcher, paths, cx| {
+            if let Some(path) = paths.into_iter().next() {
+                then(launcher, path, cx);
+            }
+        });
+    }
+
+    /// With `multiple`, the person can select more than one file or folder.
+    pub(crate) fn select_all(
+        cx: &Context<'_, Self>,
+        is_folder: bool,
+        multiple: bool,
+        prompt: &'static str,
+        then: impl FnOnce(&mut Self, Vec<PathBuf>, &mut Context<'_, Self>) + 'static,
+    ) {
         let selected = cx.prompt_for_paths(PathPromptOptions {
             files: !is_folder,
             directories: is_folder,
-            multiple: false,
+            multiple,
             prompt: Some(prompt.into()),
         });
         cx.spawn(async move |this, cx| {
             let selected = selected.await;
             this.update(cx, |launcher, cx| {
                 match selected {
-                    Ok(Ok(Some(paths))) => {
-                        if let Some(path) = paths.into_iter().next() {
-                            then(launcher, path, cx);
-                        }
-                    }
+                    Ok(Ok(Some(paths))) => then(launcher, paths, cx),
                     // The person closed the dialog.
                     Ok(Ok(None)) | Err(_) => {}
                     Ok(Err(error)) => launcher.tell(format!(

@@ -5,6 +5,7 @@ pub mod app;
 mod consoles_page;
 mod discs_page;
 mod files_page;
+mod new_name;
 mod parts;
 pub mod sticks;
 mod sticks_page;

@@ -2,6 +2,7 @@
 
 use crate::{
     consoles_page, discs_page,
+    new_name::NewName,
     parts::{self, Weight},
     sticks::SticksState,
     sticks_page,
@@ -9,7 +10,8 @@ use crate::{
     wizard_page,
 };
 use gpui::{
-    AnyElement, Context, Div, ExternalPaths, SharedString, Stateful, Window, div, prelude::*, px,
+    AnyElement, Context, Div, ExternalPaths, FocusHandle, SharedString, Stateful, Window, div,
+    prelude::*, px,
 };
 use launcher_core::{
     consoles::{Console, Consoles, State},
@@ -57,6 +59,9 @@ pub struct Launcher {
     /// The number of the last task of a wizard.
     pub(crate) last_task: u64,
     pub(crate) sticks: SticksState,
+    pub(crate) new_name: Option<NewName>,
+    /// The keyboard writes into the field for a name.
+    pub(crate) keys: FocusHandle,
     page: Page,
     message: Option<SharedString>,
     /// The job in the background.
@@ -80,6 +85,8 @@ impl Launcher {
             first_runs: HashSet::new(),
             last_task: 0,
             sticks: SticksState::default(),
+            new_name: None,
+            keys: cx.focus_handle(),
             page: Page::Consoles,
             message: None,
             busy: None,
@@ -166,6 +173,7 @@ impl Launcher {
     pub fn show(&mut self, page: Page) {
         self.page = page;
         self.open_console = None;
+        self.new_name = None;
         self.deletion = None;
         self.open_disc = None;
         self.sticks = SticksState::default();
