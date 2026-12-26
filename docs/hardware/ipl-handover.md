@@ -2,7 +2,7 @@
 
 ## Summary
 
-This page tells what a program must do in the place of the official IPL of 1.50, so that the unchanged kernel starts. It gives the calls, the structures, the files in the memory and the state of the hardware. The part for 6.61 is not written yet.
+This page tells what a program must do in the place of the official IPL of 1.50, so that the unchanged kernel starts. It gives the calls, the structures, the files in the memory and the state of the hardware. The page also tells [why the part for 6.61 stops](#661-a-value-that-probably-comes-from-the-boot-rom).
 
 All facts here are `inferred` from the 1.50 IPL, from `sysmem.prx`, `loadcore.prx` and `init.prx` of 1.50, and from a run in the emulator, if they have no other label. The run used an image of 1.50 with an empty ID storage and a cold start of a PSP-1000 with 32 MiB. We recorded each value that the kernel read before it wrote it.
 
@@ -244,6 +244,22 @@ These parts need no work from the IPL for the kernel:
 - **Interrupt controller, timers, DMA, graphics engine, LCD, audio, I2C.** The kernel starts them, or reads them in their reset state.
 
 In our emulator, some of this state has no effect. For example, the voltage does not change the operation. A start in the emulator thus does not show that an IPL operates on a console.
+
+## 6.61: a value that probably comes from the boot ROM
+
+We recorded the same data for 6.61, in a start with the unchanged cIPL of ARK-4. The sequence is similar: `boot2` calls `sysmem`, which returns, and `loadcore` starts later. The fields of the structures have other positions, and ARK-4 runs its own code between the two starts.
+
+**The kernel of 6.61 uses 16 bytes that the IPL must leave at `0xBFC00200` in the shared RAM.** All facts here are `inferred` from the run and from `boot2`, if they have no other label:
+
+| Reader | Use |
+|---|---|
+| A function of `boot2` | `loadcore` calls it with this address for the 7 files that `boot2` decrypts, numbers 2 to 8. If all 16 bytes are 0, the function gives an error. If not, it uses the bytes to prepare the decryption |
+| A kernel module after these files, probably `memlmd`. This is a `guess` | It reads the 16 bytes one time |
+
+- The second part of the official IPL writes the bytes, with the code at `0x04000184` to `0x040001B8`. Before that, it reads data from the start of the shared RAM.
+- The first part of the official IPL makes a [hash of the boot ROM](cfw-start.md#hash-of-the-boot-rom) with 32 bytes. The 16 bytes probably come from this hash. This is a `guess`, because we did not follow the calculation.
+
+We stopped here on purpose. We did not read or write the value, and we do not try to find it in a different way. A dump of the real [boot ROM](boot.md#why-the-boot-rom-is-important) with the official IPL can give the correct state. Thus we do not make our own IPL for 6.61 now.
 
 ## What we do not know
 
