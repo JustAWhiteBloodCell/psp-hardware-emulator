@@ -23,7 +23,7 @@ impl Slot {
     }
 }
 
-/// The devices get their cycles at least after this number.
+/// The devices get their ticks at least after this number.
 const LONGEST_WAIT: u32 = 1 << 24;
 
 const SECTION: SectionId = SectionId {
@@ -31,16 +31,16 @@ const SECTION: SectionId = SectionId {
     version: 1,
 };
 
-/// Sends each access to memory or to a device. The devices get their cycles only before an
+/// Sends each access to memory or to a device. The devices get their ticks only before an
 /// access or at an event. See docs/design.md#events
 pub struct Bus {
     pub memory: Memory,
     slots: Vec<Slot>,
     /// The interrupt lines of all devices.
     lines: u64,
-    /// The cycles that the devices did not get yet.
+    /// The ticks that the devices did not get yet.
     pending: u32,
-    /// The cycles until time can change `lines`.
+    /// The ticks until time can change `lines`.
     until_event: u32,
     /// An access or an event occurred after the last `take_change`.
     has_change: bool,
@@ -82,7 +82,7 @@ impl Bus {
         self.memory.contains(at) || self.slots.iter().any(|slot| slot.contains(at))
     }
 
-    /// Gives each cycle to the devices immediately, and finds a device that forgets an event.
+    /// Gives each tick to the devices immediately, and finds a device that forgets an event.
     /// This is slow. A debug build does it from the start.
     pub fn check_events(&mut self, is_on: bool) {
         self.checks_events = is_on;
@@ -109,8 +109,8 @@ impl Bus {
         self.has_change
     }
 
-    /// The cycles before the next event. In them, time changes no interrupt line.
-    pub(crate) fn quiet_cycles(&self) -> u32 {
+    /// The ticks before the next event. In them, time changes no interrupt line.
+    pub(crate) fn quiet_ticks(&self) -> u32 {
         if self.checks_events {
             0
         } else {
@@ -126,16 +126,16 @@ impl Bus {
             .collect()
     }
 
-    pub fn advance(&mut self, cycles: u32) {
-        if cycles < self.until_event {
-            self.until_event -= cycles;
-            self.pending += cycles;
+    pub fn advance(&mut self, ticks: u32) {
+        if ticks < self.until_event {
+            self.until_event -= ticks;
+            self.pending += ticks;
             if self.checks_events {
                 self.catch_up();
             }
         } else {
             self.catch_up();
-            self.move_devices(cycles);
+            self.move_devices(ticks);
             self.find_next_event();
         }
     }
@@ -180,17 +180,17 @@ impl Bus {
         Ok(())
     }
 
-    /// Gives the devices the cycles that they did not get yet.
+    /// Gives the devices the ticks that they did not get yet.
     pub(crate) fn catch_up(&mut self) {
-        let cycles = std::mem::take(&mut self.pending);
-        if cycles != 0 {
-            self.move_devices(cycles);
+        let ticks = std::mem::take(&mut self.pending);
+        if ticks != 0 {
+            self.move_devices(ticks);
         }
     }
 
-    fn move_devices(&mut self, cycles: u32) {
+    fn move_devices(&mut self, ticks: u32) {
         for slot in &mut self.slots {
-            slot.device.advance(cycles);
+            slot.device.advance(ticks);
         }
     }
 
@@ -203,8 +203,8 @@ impl Bus {
         for slot in &mut self.slots {
             slot.lines = slot.device.interrupts();
             self.lines |= slot.lines;
-            if let Some(cycles) = slot.device.cycles_to_event() {
-                until_event = until_event.min(cycles);
+            if let Some(ticks) = slot.device.cycles_to_event() {
+                until_event = until_event.min(ticks);
             }
         }
         self.until_event = until_event as u32;

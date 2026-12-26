@@ -151,7 +151,7 @@ impl Cop0 {
     }
 
     /// How many times `advance` only counts.
-    pub fn steps_before_timer(&self) -> u32 {
+    pub fn instructions_before_timer(&self) -> u32 {
         if self.timer_signal {
             u32::MAX
         } else {
@@ -159,9 +159,9 @@ impl Cop0 {
         }
     }
 
-    /// The same as this number of calls of `advance`. See `steps_before_timer` for the limit.
-    pub fn skip(&mut self, steps: u32) {
-        self.count = self.count.wrapping_add(steps);
+    /// The same as this number of calls of `advance`. See `instructions_before_timer` for the limit.
+    pub fn skip(&mut self, instructions: u32) {
+        self.count = self.count.wrapping_add(instructions);
     }
 
     pub fn is_kernel(&self) -> bool {

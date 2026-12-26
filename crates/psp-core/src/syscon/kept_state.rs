@@ -2,7 +2,7 @@
 
 use super::clock::{CYCLES_PER_HALF_SECOND, NO_ALARM};
 use crate::{
-    rate::CPU_MHZ,
+    rate::TICKS_PER_MICROSECOND,
     saved_state::{Section, StateError, Value},
 };
 use std::time::Duration;
@@ -31,7 +31,7 @@ impl Default for KeptState {
 impl KeptState {
     /// The clock continues while the console is off.
     pub fn add_time(&mut self, time: Duration) {
-        let cycles = u128::from(self.cycles) + time.as_micros() * u128::from(CPU_MHZ);
+        let cycles = u128::from(self.cycles) + time.as_micros() * u128::from(TICKS_PER_MICROSECOND);
         let period = u128::from(CYCLES_PER_HALF_SECOND);
         self.half_seconds = self.half_seconds.wrapping_add((cycles / period) as u32);
         self.cycles = (cycles % period) as u32;

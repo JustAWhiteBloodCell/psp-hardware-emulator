@@ -110,7 +110,7 @@ impl Device for LcdController {
         }
         let (horizontal, vertical) = (self.period(HORIZONTAL), self.period(VERTICAL));
         let pixels = self.raster.pixels_to_next_line(&horizontal, &vertical)?;
-        self.pixel_clock.cpu_cycles_until(pixels)
+        self.pixel_clock.ticks_until(pixels)
     }
 
     fn advance(&mut self, cycles: u32) {

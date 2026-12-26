@@ -39,8 +39,6 @@ use crate::{
 };
 use std::{cell::RefCell, rc::Rc};
 
-/// One place for this number, because a real clock can change it later.
-const CYCLES_PER_STEP: u32 = 1;
 /// The interrupt that the Media Engine sends.
 const FROM_MEDIA_ENGINE: u32 = 31;
 
@@ -80,7 +78,8 @@ impl Machine {
         Self::with_parts(Kept::new(boot_rom.into(), nand, keys, graphics_engine))
     }
 
-    /// Runs one instruction of each CPU, and then moves the time of all devices forward.
+    /// Runs one instruction of each CPU, and then moves the time forward by one tick.
+    /// See docs/design.md#ticks
     pub fn step(&mut self) -> Result<(), Stop> {
         if !self.is_settled {
             if self.power != Power::On {
@@ -90,13 +89,18 @@ impl Machine {
             self.cpu.set_interrupt(self.is_interrupt_active());
         }
         self.cpu.step(&mut self.bus)?;
-        self.finish_step()
+        self.finish_tick()
     }
 
-    /// The work of a step after the instruction of the main CPU.
-    fn finish_step(&mut self) -> Result<(), Stop> {
+    /// The work of a tick after the instruction of the main CPU.
+    fn finish_tick(&mut self) -> Result<(), Stop> {
         self.media_engine.step(&mut self.bus)?;
-        self.bus.advance(CYCLES_PER_STEP);
+        self.bus.advance(1);
+        self.handle_change()
+    }
+
+    /// Gives the work of an access or an event to the parts that must do it.
+    fn handle_change(&mut self) -> Result<(), Stop> {
         let has_change = self.bus.take_change();
         if has_change {
             if self.kept.syscon.borrow().power() != Power::On {

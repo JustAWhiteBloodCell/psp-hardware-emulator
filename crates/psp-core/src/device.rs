@@ -47,10 +47,10 @@ pub trait Device {
         Vec::new()
     }
 
-    /// Time moves forward by this number of CPU cycles.
+    /// Time moves forward by this number of ticks. See docs/design.md#ticks
     fn advance(&mut self, _cycles: u32) {}
 
-    /// The CPU cycles until time can change the interrupt lines. The number can be too
+    /// The ticks until time can change the interrupt lines. The number can be too
     /// small, but not too large. `None` tells that only an access can change them.
     /// See docs/design.md#events
     fn cycles_to_event(&self) -> Option<u64> {

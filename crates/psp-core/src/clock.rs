@@ -68,7 +68,7 @@ impl Device for Clock {
         if self.is_alarm_active {
             return None;
         }
-        self.rate.cpu_cycles_until(self.until_alarm())
+        self.rate.ticks_until(self.until_alarm())
     }
 
     fn advance(&mut self, cycles: u32) {

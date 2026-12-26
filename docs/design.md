@@ -12,12 +12,12 @@ This page gives the parts of the emulator and the interfaces between them.
 
 ## Interfaces
 
-- **Machine.** `Machine` contains the CPU, the bus and all devices. One `step` runs one instruction, moves the time forward by one cycle, and gives the interrupt signal to the CPU.
+- **Machine.** `Machine` contains the CPU, the bus and all devices. One `step` runs one instruction, moves the time forward by one [tick](#ticks), and gives the interrupt signal to the CPU.
 - **Addresses.** `PhysAddr` and `VirtAddr` are different types. Only the CPU changes one into the other.
 - **Memory.** `Memory` holds all RAM and the boot ROM. A device receives it as a parameter when it needs to copy data.
 - **Devices.** Each register block implements `Device`. A device uses 32-bit registers with an offset from its base address.
 - **Interrupts.** A device shows its active interrupt lines as bits. The bus joins them. After each step, the machine gives them to the interrupt controller, and the CPU gets one signal. A line stays active until the program clears its cause in the device.
-- **Time.** The machine tells the bus how many CPU cycles are complete. The bus gives them to the devices at an [event](#events) or before an access.
+- **Time.** The machine tells the bus how many [ticks](#ticks) are complete. The bus gives them to the devices at an [event](#events) or before an access.
 - **Handles.** If the machine must talk to a device, for example to give it buttons, it keeps an `Rc<RefCell<...>>`. The bus gets a clone.
 - **Two address ranges.** A device with registers and buffers in different locations uses one shared state and two small types that implement `Device`. Only one of them forwards time and interrupts.
 - **CPU reset.** The system registers record the request. After each instruction, `Machine::step` takes the request through its handle, hides the boot ROM and restarts the CPU.
@@ -38,11 +38,18 @@ This page gives the parts of the emulator and the interfaces between them.
   - If the host is slower than the console, the sound has gaps.
 - **End of a run.** SDL catches SIGINT and SIGTERM, and changes them into the event that also closes a window. `Host` reads the events after each frame, also without a window. The run then ends as after the last step, with the same files and the same exit code.
 
+## Ticks
+
+A tick is the fixed unit of the time: 1/222 of a microsecond. All devices get their time in ticks, and it never changes. `TICKS_PER_MICROSECOND` in `crates/psp-core/src/rate.rs` has the number.
+
+- **Steps.** One step of the machine is one tick. The numbers of steps on the command line, the frames and the button presses are thus times.
+- **Instructions.** In each tick, each CPU runs one instruction. This agrees with a CPU clock of 222 MHz.
+
 ## Events
 
 A device needs its cycles only when a program looks at it, or when time changes its interrupt lines. The bus keeps the cycles until then, and it keeps the lines of all devices.
 
-- **The next event.** `Device::cycles_to_event` gives the CPU cycles until time can change the lines. The bus uses the smallest number of all devices. A number that is too small costs only time. A number that is too large makes an interrupt late.
+- **The next event.** `Device::cycles_to_event` gives the ticks until time can change the lines. The bus uses the smallest number of all devices. A number that is too small costs only time. A number that is too large makes an interrupt late.
 - **No event.** The default is `None`. It is correct for a device whose lines change only during an access.
 - **Accesses.** Before each access to a device, all devices get their cycles, so a clock shows the exact value. After the access, the bus reads all lines and events again. An access to one device can thus change the line of a different device. Accesses to memory do not do this work.
 - **Handles.** The machine can hold a handle to a device. If a function that it calls through this handle can change the interrupt lines, the machine must then call `Bus::find_next_event`.
@@ -71,7 +78,7 @@ A device needs its cycles only when a program looks at it, or when time changes 
 - **When there is no jump.** A CPU is not halted. An interrupt that is not masked waits. The interrupt lines at a controller are not the present ones. The bus has a change, so the audio can get a word. A CPU called the other one, or asked for a reset.
 - **Only the Media Engine is halted.** This is the usual case while the main CPU works. The Media Engine then counts its step, and does not calculate its interrupt lines again. The conditions are the same as for a jump.
 - **Only `halt`.** A program that waits in a loop does each step.
-- **Cycles.** `CYCLES_PER_STEP` in `machine.rs` tells how many cycles of the devices one step has. The count register of a CPU always counts steps.
+- **Counters.** The count register of a CPU counts its instructions, and not the ticks.
 - **Reference.** `Machine::check_events` turns the jumps off. A debug build starts in this way.
 - **Test.** `crates/psp-core/tests/idle/` compares the two methods after each jump and each step.
 

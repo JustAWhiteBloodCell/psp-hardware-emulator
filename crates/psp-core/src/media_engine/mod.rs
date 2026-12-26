@@ -34,9 +34,9 @@ pub struct MediaEngine {
     system_registers: Rc<RefCell<SystemRegisters>>,
     vme: Vme,
     is_in_reset: bool,
-    /// The steps that only count, if the main CPU uses no device.
-    quiet_steps: u32,
-    /// The state at the start of the quiet steps.
+    /// The ticks that only count, if the main CPU uses no device.
+    quiet_ticks: u32,
+    /// The state at the start of the quiet ticks.
     is_running: bool,
 }
 
@@ -53,14 +53,14 @@ impl MediaEngine {
             system_registers,
             vme,
             is_in_reset: false,
-            quiet_steps: 0,
+            quiet_ticks: 0,
             is_running: false,
         }
     }
 
-    /// Runs one instruction, if the main CPU permits it.
+    /// Does the work of one tick: one instruction, if the main CPU permits it.
     pub fn step(&mut self, shared: &mut Bus) -> Result<(), Stop> {
-        if self.quiet_steps != 0 && !shared.has_change() {
+        if self.quiet_ticks != 0 && !shared.has_change() {
             self.skip_quiet(1);
             return Ok(());
         }
@@ -72,40 +72,40 @@ impl MediaEngine {
         self.is_running = self.state() == MediaEngineState::Running;
         // The machine must see each request first.
         let has_request = self.system_registers.borrow().has_request();
-        self.quiet_steps = if has_request { 0 } else { self.idle_steps() };
+        self.quiet_ticks = if has_request { 0 } else { self.idle_ticks() };
         Ok(())
     }
 
-    /// The last step was not an instruction, and the next one is also not an instruction.
+    /// The last tick had no instruction, and the next one also has no instruction.
     pub(crate) fn is_quiet(&self) -> bool {
-        self.quiet_steps != 0
+        self.quiet_ticks != 0
     }
 
-    /// The steps that only count, if the main CPU uses no device.
-    pub(crate) fn quiet_steps(&self) -> u32 {
-        self.quiet_steps
+    /// The ticks that only count, if the main CPU uses no device.
+    pub(crate) fn quiet_ticks(&self) -> u32 {
+        self.quiet_ticks
     }
 
-    /// The same as this number of quiet steps. The main CPU can have changed the clock or the
+    /// The same as this number of quiet ticks. The main CPU can have changed the clock or the
     /// reset after them, so this does not look at the present state.
-    pub(crate) fn skip_quiet(&mut self, steps: u32) {
-        self.quiet_steps -= steps;
+    pub(crate) fn skip_quiet(&mut self, ticks: u32) {
+        self.quiet_ticks -= ticks;
         if self.is_running {
-            self.cpu.skip_idle(steps);
+            self.cpu.skip_idle(ticks);
         }
     }
 
-    /// How many steps only count, if the main CPU does nothing.
-    pub(crate) fn idle_steps(&self) -> u32 {
+    /// How many ticks only count, if the main CPU does nothing.
+    pub(crate) fn idle_ticks(&self) -> u32 {
         match self.state() {
             MediaEngineState::NoClock => u32::MAX,
             MediaEngineState::Reset if self.is_in_reset => u32::MAX,
             MediaEngineState::Reset => 0,
-            MediaEngineState::Running => self.running_idle_steps(),
+            MediaEngineState::Running => self.running_idle_ticks(),
         }
     }
 
-    fn running_idle_steps(&self) -> u32 {
+    fn running_idle_ticks(&self) -> u32 {
         if !self.cpu.is_halted() {
             return 0;
         }
@@ -118,16 +118,16 @@ impl MediaEngine {
         if is_called || !controller.has_lines(self.private.interrupts()) {
             return 0;
         }
-        let steps = self.cpu.idle_steps(controller.is_active());
+        let ticks = self.cpu.idle_instructions(controller.is_active());
         // The private devices get no time, so this is 0 only if the bus checks its events.
-        steps.min(self.private.quiet_cycles())
+        ticks.min(self.private.quiet_ticks())
     }
 
-    /// The same as this number of idle steps.
-    pub(crate) fn skip_idle(&mut self, steps: u32) {
-        self.quiet_steps = self.quiet_steps.saturating_sub(steps);
+    /// The same as this number of idle ticks.
+    pub(crate) fn skip_idle(&mut self, ticks: u32) {
+        self.quiet_ticks = self.quiet_ticks.saturating_sub(ticks);
         match self.state() {
-            MediaEngineState::Running => self.cpu.skip_idle(steps),
+            MediaEngineState::Running => self.cpu.skip_idle(ticks),
             MediaEngineState::NoClock | MediaEngineState::Reset => {}
         }
     }
@@ -185,7 +185,7 @@ impl MediaEngine {
 
     /// The memory and the devices as this CPU sees them.
     pub fn view<'a>(&'a mut self, shared: &'a mut Bus) -> View<'a> {
-        self.quiet_steps = 0;
+        self.quiet_ticks = 0;
         View::new(&mut self.private, shared)
     }
 
@@ -203,7 +203,7 @@ impl MediaEngine {
 
     fn run(&mut self, shared: &mut Bus) -> Result<(), Stop> {
         // The Media Engine is halted most of the time. See docs/design.md#idle-steps
-        if self.running_idle_steps() != 0 {
+        if self.running_idle_ticks() != 0 {
             self.cpu.skip_idle(1);
             return Ok(());
         }

@@ -48,7 +48,7 @@ impl Output {
         } else {
             self.queued_words + 1
         };
-        self.rate.cpu_cycles_until(words.into())
+        self.rate.ticks_until(words.into())
     }
 
     /// Uses the words of this time. The result is the number of words that were not there.

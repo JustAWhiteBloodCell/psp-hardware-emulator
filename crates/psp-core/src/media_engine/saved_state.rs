@@ -34,7 +34,7 @@ impl MediaEngine {
             vme: _,
             is_in_reset,
             // They are 0 and false in a new machine, so the next step examines all parts again.
-            quiet_steps: _,
+            quiet_ticks: _,
             is_running: _,
         } = self;
         file.section(RESET, |section| section.value(is_in_reset))?;

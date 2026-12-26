@@ -2,7 +2,7 @@
 
 use super::image::{PAGE_SIZE, PAGES};
 use crate::{
-    rate::CPU_MHZ,
+    rate::TICKS_PER_MICROSECOND,
     saved_state::{Section, StateError, Value},
 };
 
@@ -20,8 +20,9 @@ const READY_EVENT: u32 = 1 << 0;
 const TRANSFER_EVENT: u32 = 1 << 1;
 
 const fn cycles(nanoseconds: u32) -> u32 {
-    nanoseconds / NANOSECONDS_PER_MICROSECOND * CPU_MHZ
-        + nanoseconds % NANOSECONDS_PER_MICROSECOND * CPU_MHZ / NANOSECONDS_PER_MICROSECOND
+    nanoseconds / NANOSECONDS_PER_MICROSECOND * TICKS_PER_MICROSECOND
+        + nanoseconds % NANOSECONDS_PER_MICROSECOND * TICKS_PER_MICROSECOND
+            / NANOSECONDS_PER_MICROSECOND
 }
 
 /// What the end of the operation changes in the controller.

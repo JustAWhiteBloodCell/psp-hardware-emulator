@@ -70,14 +70,14 @@ impl Timer {
         if !is_running || self.expirations != 0 {
             return None;
         }
-        self.rate.cpu_cycles_until(u64::from(self.remaining) + 1)
+        self.rate.ticks_until(u64::from(self.remaining) + 1)
     }
 
-    fn advance(&mut self, cpu_cycles: u32) {
+    fn advance(&mut self, ticks: u32) {
         if self.enabled & COUNT_ENABLE == 0 {
             return;
         }
-        let cycles = self.rate.cycles(cpu_cycles);
+        let cycles = self.rate.cycles(ticks);
         let Some(after_expiration) = cycles.checked_sub(u64::from(self.remaining) + 1) else {
             self.remaining -= cycles as u32;
             return;

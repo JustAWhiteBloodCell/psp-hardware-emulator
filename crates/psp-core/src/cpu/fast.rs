@@ -19,7 +19,7 @@ impl Cpu {
         if self.halted || self.cop0.has_interrupt() {
             return 0;
         }
-        let limit = limit.min(self.cop0.steps_before_timer());
+        let limit = limit.min(self.cop0.instructions_before_timer());
         let is_kernel = self.cop0.is_kernel();
         let mut done = 0;
         while done < limit {

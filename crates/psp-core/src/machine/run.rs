@@ -1,26 +1,26 @@
 //! Runs the main CPU while no other part has work. See docs/design.md#quiet-steps
 
-use super::{CYCLES_PER_STEP, Machine};
+use super::Machine;
 use crate::cpu::Stop;
 
 impl Machine {
-    /// Does the steps from `step` to `end`. After a stop, `step` is the number of the step that
+    /// Does the ticks from `tick` to `end`. After a stop, `tick` is the number of the tick that
     /// did not end.
-    pub fn run(&mut self, step: &mut u64, end: u64) -> Result<(), Stop> {
-        while *step < end {
-            *step += self.skip_idle(end - *step);
-            self.run_quiet(step, end)?;
-            if *step < end {
+    pub fn run(&mut self, tick: &mut u64, end: u64) -> Result<(), Stop> {
+        while *tick < end {
+            *tick += self.skip_idle(end - *tick);
+            self.run_quiet(tick, end)?;
+            if *tick < end {
                 self.step()?;
-                *step += 1;
+                *tick += 1;
             }
         }
         Ok(())
     }
 
-    /// Does the steps in which only the main CPU has work.
-    fn run_quiet(&mut self, step: &mut u64, end: u64) -> Result<(), Stop> {
-        let limit = u64::from(self.quiet_steps()).min(end - *step) as u32;
+    /// Does the ticks in which only the main CPU has work.
+    fn run_quiet(&mut self, tick: &mut u64, end: u64) -> Result<(), Stop> {
+        let limit = u64::from(self.quiet_ticks()).min(end - *tick) as u32;
         if limit == 0 {
             return Ok(());
         }
@@ -29,7 +29,7 @@ impl Machine {
         while done < limit && !self.cpu.is_halted() {
             let fast = self.cpu.run_fast(&mut self.bus.memory, limit - done);
             if fast != 0 {
-                self.bus.advance(fast * CYCLES_PER_STEP);
+                self.bus.advance(fast);
                 done += fast;
                 continue;
             }
@@ -37,26 +37,25 @@ impl Machine {
             if self.bus.has_change() || result.is_err() {
                 break;
             }
-            self.bus.advance(CYCLES_PER_STEP);
+            self.bus.advance(1);
             done += 1;
         }
         self.media_engine.skip_quiet(done);
-        *step += u64::from(done);
+        *tick += u64::from(done);
         result?;
-        // The access to a device can give work to each part, so this step ends as usual.
+        // The access to a device can give work to each part, so this tick ends as usual.
         if self.bus.has_change() {
-            self.finish_step()?;
-            *step += 1;
+            self.finish_tick()?;
+            *tick += 1;
         }
         Ok(())
     }
 
-    /// The steps before the next work of a part that is not the main CPU.
-    fn quiet_steps(&self) -> u32 {
+    /// The ticks before the next work of a part that is not the main CPU.
+    fn quiet_ticks(&self) -> u32 {
         if !self.is_settled || self.bus.has_change() {
             return 0;
         }
-        let bus_steps = self.bus.quiet_cycles() / CYCLES_PER_STEP;
-        self.media_engine.quiet_steps().min(bus_steps)
+        self.media_engine.quiet_ticks().min(self.bus.quiet_ticks())
     }
 }

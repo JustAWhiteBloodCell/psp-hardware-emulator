@@ -1,9 +1,9 @@
 //! The sleep and the power-off. See docs/design.md#sleep and docs/design.md#power-off
 
-use super::{CYCLES_PER_STEP, Machine};
+use super::Machine;
 use crate::{fault::Fault, syscon::Power, warning::Warning};
 
-/// One jump. The clock of syscon gets its cycles as a number of 32 bits.
+/// One jump. The clock of syscon gets its ticks as a number of 32 bits.
 const LONGEST_JUMP: u64 = 1 << 24;
 
 impl Machine {
@@ -37,11 +37,10 @@ impl Machine {
         }
     }
 
-    /// Does steps without power, and returns their number. They move only the clock of syscon.
+    /// Does ticks without power, and returns their number. They move only the clock of syscon.
     pub(super) fn wait_for_power(&mut self, limit: u64) -> u64 {
-        let steps = limit.min(LONGEST_JUMP);
-        let cycles = steps as u32 * CYCLES_PER_STEP;
-        self.kept.syscon.borrow_mut().advance_clock(cycles);
-        steps
+        let ticks = limit.min(LONGEST_JUMP);
+        self.kept.syscon.borrow_mut().advance_clock(ticks as u32);
+        ticks
     }
 }
