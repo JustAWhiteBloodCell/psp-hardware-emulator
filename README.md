@@ -148,7 +148,7 @@ A letter is a position on a US keyboard. The keyboard has no keys for the analog
 
 | Part | Pages |
 |---|---|
-| Start | [Boot sequence](docs/hardware/boot.md), [Boot ROM](docs/hardware/boot-rom.md), [our own IPL](docs/own-ipl.md), [Dump of the boot ROM](docs/hardware/boot-rom-dump.md), [Hardware that the 1.50 IPL uses](docs/hardware/ipl-1.50.md), [What the IPL leaves for the kernel](docs/hardware/ipl-handover.md), [Hardware that the 1.50 kernel uses at its start](docs/hardware/kernel-start-1.50.md), [Start of custom firmware](docs/hardware/cfw-start.md) |
+| Start | [Boot sequence](docs/hardware/boot.md), [Boot ROM](docs/hardware/boot-rom.md), [Our own IPL](docs/own-ipl.md), [Dump of the boot ROM](docs/hardware/boot-rom-dump.md), [Hardware that the 1.50 IPL uses](docs/hardware/ipl-1.50.md), [What the IPL leaves for the kernel](docs/hardware/ipl-handover.md), [Hardware that the 1.50 kernel uses at its start](docs/hardware/kernel-start-1.50.md), [Start of custom firmware](docs/hardware/cfw-start.md) |
 | CPU | [CPU](docs/hardware/cpu.md), [FPU](docs/hardware/fpu.md), [VFPU](docs/hardware/vfpu.md), [Interrupt controller](docs/hardware/interrupts.md), [Timers](docs/hardware/timers.md), [Clock ratio](docs/hardware/clock-ratio.md) |
 | Memory | [Memory map](docs/hardware/memory.md), [Main memory controller](docs/hardware/memory-controller.md), [Memory protection](docs/hardware/memory-protection.md), [DMA copy channel](docs/hardware/dma.md), [DMA controller for the audio and the Memory Stick](docs/hardware/dma-controller.md) |
 | Graphics | [Graphics engine](docs/hardware/graphics-engine.md), [Graphics memory control](docs/hardware/graphics-memory.md), [Display](docs/hardware/display.md) |

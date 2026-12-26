@@ -14,7 +14,7 @@ The usual way of the emulator is still the official IPL. The emulator has no cod
 | 2 | The IPL starts the main memory and examines it | Complete |
 | 3 | The IPL reads the files of `flash0` | Complete |
 | 4 | The IPL decrypts the modules | Complete |
-| 5 | The IPL starts the kernel | Complete. The menu of 1.50 starts in our [trial](#trials-with-the-files-of-150) |
+| 5 | The IPL starts the kernel | Complete. The menu of 1.50 starts in our [trial](#trials-with-the-files-of-150) with two runs. `inferred`, because no console started it |
 
 ## Start
 
