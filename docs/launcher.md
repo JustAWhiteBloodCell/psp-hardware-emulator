@@ -23,6 +23,8 @@ A console is a folder. See [Files of a console](playing.md#files-of-a-console). 
 
 The app reads the title, the number and the oldest firmware from `PARAM.SFO` in an ISO file. See [PARAM.SFO](formats/invented-disc.md#paramsfo). The value `PSP_SYSTEM_VER` has the oldest firmware. The page [UMD drive](hardware/umd.md) tells what the firmware does if it is older. A disc without this value has no warning.
 
+An ISO file stays at its place. The app writes only its path into `firmware/launcher-discs.txt`. It also shows the ISO files in `firmware/games`.
+
 ## Memory Sticks
 
 The app writes new data only into `stick.changes`, as the emulator does. See [the format](formats/stick-image.md). `partition.rs` shows the first partition of the stick with these changes. A write has an effect only after `save`, so an error in the middle changes nothing.
@@ -31,11 +33,14 @@ The app writes new data only into `stick.changes`, as the emulator does. See [th
 
 ## Setup
 
-`setup_tool.rs` starts `tools/start.py` and reads one event from each line of its output. The page `docs/setup-events.md` of the branch `feat/start-events` has the events. `setup.rs` keeps the state of the page. These rules apply:
+`setup_tool.rs` starts `tools/start.py` and reads one event from each line of its output. The page [Setup for a different program](setup-events.md) has the events. `setup.rs` keeps the state of the page. These rules apply:
 
 - The tool asks before it uses the network. The app shows the question, and the tool waits for the answer.
 - The app never installs a program. If one is absent, it shows the commands. The person starts them and tries again.
 - If the tool writes an unknown line or stops without a reason, the person sees an error with the full output.
+- The person selects only the updater. The app makes the name of the console from the version.
+- The file `updater-path` in the console folder has the path of the updater. The button "Continue the setup" uses it.
+- At the first start, the firmware shows a blue page about corrupted settings. The app shows the necessary steps before this start, and while the console runs for the first time.
 - The button "Stop" sends SIGTERM, so that the tool can remove its incomplete files.
 
 ## Packages
@@ -58,3 +63,11 @@ On Linux, the app has 441 packages with GPUI 0.3.0 and its options for Wayland a
 ## Tests
 
 `launcher/check.sh` does all checks of this folder. The tests make their own consoles and discs, and they need no firmware.
+
+### Trial with the real setup
+
+`app/tests/real_setup.rs` uses the wizard with the real `tools/start.py`, and it needs an empty clone, an updater and the network. The normal checks do not start it:
+
+```sh
+CLONE=FOLDER UPDATER=EBOOT.PBP cargo test -p launcher --test real_setup -- --ignored
+```

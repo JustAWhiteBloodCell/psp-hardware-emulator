@@ -2,6 +2,7 @@
 
 pub mod consoles;
 pub mod copies;
+pub mod disc_list;
 pub mod discs;
 pub mod iso;
 pub mod param_sfo;

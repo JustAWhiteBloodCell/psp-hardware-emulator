@@ -62,15 +62,23 @@ pub fn button(
         .py_1p5()
         .rounded_md()
         .bg(color)
+        .text_color(text())
         .hover(|style| style.opacity(0.85))
         .active(|style| style.opacity(0.7))
         .cursor_pointer()
+        .flex_none()
         .child(label.into())
         .on_click(click)
 }
 
-pub fn title(text: impl Into<SharedString>) -> Div {
-    div().text_xl().child(text.into())
+/// The title of a page, with its most important button at the right.
+pub fn header(text: impl Into<SharedString>, action: Option<Stateful<Div>>) -> Div {
+    div()
+        .flex()
+        .items_center()
+        .justify_between()
+        .child(div().text_xl().child(text.into()))
+        .children(action)
 }
 
 /// One item of a list, with its name, a second line and the buttons.
@@ -101,6 +109,10 @@ pub fn row(
 /// A text in the place of an empty list. It tells the next step.
 pub fn empty(text: impl Into<SharedString>) -> Div {
     div()
+        .flex()
+        .flex_col()
+        .items_center()
+        .gap_4()
         .p_8()
         .rounded_lg()
         .border_1()
@@ -108,4 +120,20 @@ pub fn empty(text: impl Into<SharedString>) -> Div {
         .border_color(line())
         .text_color(quiet_text())
         .child(text.into())
+}
+
+/// The same steps are in tools/start.py. Without them, the blue page looks like an error.
+pub fn first_start() -> Div {
+    let steps = [
+        "1. A blue page tells that the settings are corrupted. This is correct. Press the key C.",
+        "2. Select your settings. The right arrow key goes to the next page.",
+        "3. On the last page, press the key X.",
+        "4. When you see the menu, click \"End\" above the picture.",
+    ];
+    div()
+        .flex()
+        .flex_col()
+        .gap_1()
+        .child("At the first start, do these steps in the window of the console:")
+        .children(steps)
 }

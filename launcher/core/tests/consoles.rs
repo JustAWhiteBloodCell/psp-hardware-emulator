@@ -234,3 +234,36 @@ fn a_backup_deletes_no_folder_of_the_person() {
     assert!(own.exists());
     assert!(backup.join("nand.bin").exists());
 }
+
+#[test]
+fn the_list_tells_the_firmware() {
+    let (folder, consoles) = root_with(&["new", "old"]);
+    folder.write("new/firmware-version", b"2.50");
+    let list = consoles.list().unwrap();
+    let firmware: Vec<_> = list
+        .iter()
+        .map(|c| c.firmware.map(|v| v.to_string()))
+        .collect();
+    assert_eq!(firmware, [Some("2.50".to_owned()), None]);
+}
+
+#[test]
+fn a_new_console_gets_a_name_that_is_free() {
+    let (_folder, consoles) = root_with(&["PSP", "PSP 2"]);
+    assert_eq!(consoles.free_name("PSP"), "PSP 3");
+    assert_eq!(consoles.free_name("other"), "other");
+}
+
+#[test]
+fn a_setup_that_stopped_can_continue_with_the_same_updater() {
+    let (folder, consoles) = root_with(&["ready"]);
+    let updater = folder.write("EBOOT.PBP", b"");
+    consoles.begin_setup("PSP", &updater).unwrap();
+    assert_eq!(consoles.updater("PSP"), Some(updater.clone()));
+    consoles.begin_setup("PSP", &updater).unwrap();
+    fs::remove_file(&updater).unwrap();
+    assert_eq!(consoles.updater("PSP"), None);
+    consoles.delete("PSP").unwrap();
+    let result = consoles.begin_setup("ready", &updater);
+    assert!(matches!(result, Err(Error::Exists)));
+}

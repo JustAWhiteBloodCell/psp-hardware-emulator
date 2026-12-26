@@ -4,48 +4,88 @@ use crate::{
     app::Launcher,
     parts::{self, Weight, button},
 };
-use gpui::{AnyElement, Context, Div, SharedString, div, prelude::*};
-use launcher_core::consoles::{Console, Loss, State};
+use gpui::{AnyElement, AppContext, Context, Div, SharedString, Stateful, div, prelude::*};
+use launcher_core::consoles::{Console, Consoles, Loss, State};
 use std::ops::ControlFlow;
 
+type Act = fn(&mut Launcher, &str, &mut Context<'_, Launcher>);
+
 pub fn render(launcher: &Launcher, cx: &Context<'_, Launcher>) -> Div {
-    let page = div()
-        .flex()
-        .flex_col()
-        .gap_3()
-        .child(parts::title("Consoles"));
+    let new = cx.listener(|launcher, _, _, cx| {
+        launcher.open_wizard(None, cx);
+        cx.notify();
+    });
+    let new = button("new console", "New console", Weight::First, new);
+    let page = div().flex().flex_col().gap_3();
     if launcher.consoles.is_empty() {
-        return page.child(parts::empty("There is no console yet."));
+        let text = "There is no console yet. You need one file for a new console: \
+                    the update file of a PSP.";
+        return page
+            .child(parts::header("Consoles", None))
+            .child(parts::empty(text).child(new));
     }
-    page.children(launcher.consoles.iter().map(|console| {
-        if launcher.deletion.as_ref() == Some(&console.name) {
-            question(launcher, &console.name, cx)
-        } else {
-            row(console, cx)
-        }
-    }))
+    page.child(parts::header("Consoles", Some(new)))
+        .children(launcher.consoles.iter().map(|console| {
+            if launcher.deletion.as_ref() == Some(&console.name) {
+                question(launcher, &console.name, cx)
+            } else {
+                let is_open = launcher.open_console.as_ref() == Some(&console.name);
+                let is_first = launcher.has_help(&console.name);
+                row(console, is_open, cx).when(is_first, |row| {
+                    row.child(div().px_4().py_3().child(parts::first_start()))
+                })
+            }
+        }))
 }
 
-fn row(console: &Console, cx: &Context<'_, Launcher>) -> Div {
+fn row(console: &Console, is_open: bool, cx: &Context<'_, Launcher>) -> Div {
     let (text, color) = match console.state {
         State::Idle => ("Ready", parts::quiet_text()),
         State::Running => ("Runs now", parts::good()),
         State::Incomplete => ("The setup is not complete", parts::danger()),
     };
-    let mut actions = Vec::new();
-    // A console that runs does not change.
-    if console.state != State::Running {
-        actions.push(action("Delete", Weight::Second, console, cx, ask_deletion));
-    }
-    if console.state == State::Idle {
-        actions.push(action("Duplicate", Weight::Second, console, cx, duplicate));
-        actions.push(action("Start", Weight::First, console, cx, start));
-    }
-    parts::row(
-        console.name.clone(),
-        div().text_color(color).child(text),
-        actions,
-    )
+    let firmware = console
+        .firmware
+        .map(|version| format!("Firmware {version}"));
+    let detail = div()
+        .flex()
+        .gap_3()
+        .children(firmware)
+        .child(div().text_color(color).child(text));
+    let first = match console.state {
+        State::Idle => Some(("Start", start as Act)),
+        State::Incomplete => Some(("Continue the setup", continue_setup as Act)),
+        // A console that runs does not change.
+        State::Running => None,
+    };
+    let actions = first.map(|(label, act)| {
+        let more = if is_open { "Less" } else { "More" };
+        vec![
+            action(more, Weight::Second, console, cx, open).into_any_element(),
+            action(label, Weight::First, console, cx, act).into_any_element(),
+        ]
+    });
+    let is_open = is_open && actions.is_some();
+    let row = parts::row(console.name.clone(), detail, actions.unwrap_or_default());
+    div()
+        .flex()
+        .flex_col()
+        .child(row)
+        .when(is_open, |row| row.child(other_actions(console, cx)))
+}
+
+/// "Delete" is at the left, away from "Start".
+fn other_actions(console: &Console, cx: &Context<'_, Launcher>) -> Div {
+    let can_copy = console.state == State::Idle;
+    div()
+        .flex()
+        .gap_2()
+        .px_4()
+        .py_3()
+        .child(action("Delete", Weight::Second, console, cx, ask_deletion))
+        .when(can_copy, |line| {
+            line.child(action("Duplicate", Weight::Second, console, cx, duplicate))
+        })
 }
 
 fn action(
@@ -53,46 +93,56 @@ fn action(
     weight: Weight,
     console: &Console,
     cx: &Context<'_, Launcher>,
-    act: fn(&mut Launcher, &str),
-) -> AnyElement {
+    act: Act,
+) -> Stateful<Div> {
     let name = console.name.clone();
     let id = SharedString::from(format!("{label} {name}"));
     let click = cx.listener(move |launcher, _, _, cx| {
-        act(launcher, &name);
+        act(launcher, &name, cx);
         cx.notify();
     });
-    button(id, label, weight, click).into_any_element()
+    button(id, label, weight, click)
 }
 
-fn start(launcher: &mut Launcher, name: &str) {
-    match launcher.place.emulator(name, None).spawn() {
-        Ok(mut emulator) => {
-            // This thread only lets the system remove the program after its end.
-            std::thread::spawn(move || emulator.wait());
-        }
-        Err(error) => launcher.tell(format!(
-            "The emulator cannot start: {error}. Do the setup of this console again."
-        )),
-    }
+fn open(launcher: &mut Launcher, name: &str, _: &mut Context<'_, Launcher>) {
+    let is_open = launcher.open_console.as_deref() == Some(name);
+    launcher.open_console = (!is_open).then(|| name.to_owned());
 }
 
-fn duplicate(launcher: &mut Launcher, name: &str) {
-    let is_free = |new: &String| launcher.consoles.iter().all(|console| console.name != *new);
-    let new = (2_u32..)
-        .map(|number| format!("{name} {number}"))
-        .find(is_free);
-    let result = new.map(|new| {
-        launcher
-            .store
-            .duplicate(name, &new, |_, _| ControlFlow::Continue(()))
+fn start(launcher: &mut Launcher, name: &str, _: &mut Context<'_, Launcher>) {
+    launcher.start_console(name, None);
+}
+
+fn continue_setup(launcher: &mut Launcher, name: &str, cx: &mut Context<'_, Launcher>) {
+    launcher.open_wizard(Some(name.to_owned()), cx);
+}
+
+/// The copy can be large, so the window must not wait for it.
+fn duplicate(launcher: &mut Launcher, name: &str, cx: &mut Context<'_, Launcher>) {
+    let new = launcher.store.free_name(name);
+    launcher.tell(format!("The app copies \"{name}\" to \"{new}\"."));
+    launcher.open_console = None;
+    let store = Consoles::new(&launcher.place.consoles());
+    let name = name.to_owned();
+    let copy = cx.background_spawn(async move {
+        let result = store.duplicate(&name, &new, |_, _| ControlFlow::Continue(()));
+        result.map_or_else(
+            |error| error.to_string(),
+            |()| format!("\"{new}\" is ready."),
+        )
     });
-    if let Some(Err(error)) = result {
-        launcher.tell(error.to_string());
-    }
-    launcher.load();
+    cx.spawn(async move |this, cx| {
+        let text = copy.await;
+        this.update(cx, |launcher, cx| {
+            launcher.tell(text);
+            launcher.load();
+            cx.notify();
+        })
+    })
+    .detach();
 }
 
-fn ask_deletion(launcher: &mut Launcher, name: &str) {
+fn ask_deletion(launcher: &mut Launcher, name: &str, _: &mut Context<'_, Launcher>) {
     launcher.deletion = Some(name.to_owned());
 }
 
@@ -114,15 +164,11 @@ fn question(launcher: &Launcher, name: &str, cx: &Context<'_, Launcher>) -> Div 
         launcher.load();
         cx.notify();
     });
-    parts::row(
-        format!("Delete \"{name}\"?"),
-        div().child(loss),
-        vec![
-            button("keep", "Keep it", Weight::Second, keep).into_any_element(),
-            button("delete", "Delete it", Weight::Danger, delete).into_any_element(),
-        ],
-    )
-    .border_color(parts::danger())
+    let actions: Vec<AnyElement> = vec![
+        button("delete", "Delete it", Weight::Danger, delete).into_any_element(),
+        button("keep", "Keep it", Weight::Second, keep).into_any_element(),
+    ];
+    parts::row(format!("Delete \"{name}\"?"), loss, actions).border_color(parts::danger())
 }
 
 /// The person must know what goes away for all time.

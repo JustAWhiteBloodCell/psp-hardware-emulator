@@ -1,6 +1,6 @@
 //! The folder of all consoles. See docs/playing.md#files-of-a-console
 
-use crate::copies;
+use crate::{copies, discs::Version};
 use std::{
     fmt,
     fs::{self, File, OpenOptions, TryLockError},
@@ -12,7 +12,7 @@ use std::{
 const IMAGE: &str = "nand.bin";
 const LOCK: &str = "lock";
 /// All files of a console. Each program first writes a file with `.new` at its end.
-const FILES: [&str; 7] = [
+const FILES: [&str; 8] = [
     IMAGE,
     "stick.img",
     "nand.changes",
@@ -20,13 +20,21 @@ const FILES: [&str; 7] = [
     "stick.changes",
     "stick.changes.first",
     "menu.state",
+    FIRMWARE,
 ];
+/// tools/start.py writes the version into this file.
+const FIRMWARE: &str = "firmware-version";
+/// The app writes the path of the updater here, to continue a setup.
+const UPDATER: &str = "updater-path";
+const MOST_COPIES: u32 = 9999;
 const LONGEST_NAME: usize = 64;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Console {
     pub name: String,
     pub state: State,
+    /// An old console does not tell it.
+    pub firmware: Option<Version>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -93,11 +101,46 @@ impl Consoles {
             let name = entry.file_name().into_string().unwrap_or_default();
             if is_safe(&name) && entry.file_type()?.is_dir() {
                 let state = state_of(&entry.path())?;
-                consoles.push(Console { name, state });
+                let firmware = fs::read_to_string(entry.path().join(FIRMWARE));
+                consoles.push(Console {
+                    name,
+                    state,
+                    firmware: firmware.ok().and_then(|text| text.trim().parse().ok()),
+                });
             }
         }
         consoles.sort_by_key(|console| (console.name.to_lowercase(), console.name.clone()));
         Ok(consoles)
+    }
+
+    /// Gives `name`, or `name 2` and so on if there is such a folder.
+    pub fn free_name(&self, name: &str) -> String {
+        let is_free = |name: &String| !matches!(self.new_folder(name), Err(Error::Exists));
+        std::iter::once(name.to_owned())
+            .chain((2..=MOST_COPIES).map(|number| format!("{name} {number}")))
+            .find(is_free)
+            .unwrap_or_default()
+    }
+
+    /// Makes the folder for a setup, or uses the one of a setup that stopped.
+    pub fn begin_setup(&self, name: &str, updater: &Path) -> Result<()> {
+        if !is_safe(name) {
+            return Err(Error::Name);
+        }
+        fs::create_dir_all(self.root.join(name))?;
+        let console = self.lock(name)?;
+        if console.folder.join(IMAGE).exists() {
+            return Err(Error::Exists);
+        }
+        // With a path that is not text, the person selects the file again.
+        let path = updater.to_str().unwrap_or_default();
+        Ok(fs::write(console.folder.join(UPDATER), path)?)
+    }
+
+    /// The updater of a setup that stopped, if the file still exists.
+    pub fn updater(&self, name: &str) -> Option<PathBuf> {
+        let path = fs::read_to_string(self.folder(name).ok()?.join(UPDATER)).ok()?;
+        Some(PathBuf::from(path)).filter(|path| path.is_file())
     }
 
     pub fn rename(&self, old: &str, new: &str) -> Result<()> {
@@ -285,7 +328,7 @@ fn remove_rest(folder: &Path) -> Result<()> {
 
 fn is_known(file: &str) -> bool {
     let file = file.strip_suffix(".new").unwrap_or(file);
-    file == LOCK || FILES.contains(&file)
+    file == LOCK || file == UPDATER || FILES.contains(&file)
 }
 
 /// The name is also the name of the folder.

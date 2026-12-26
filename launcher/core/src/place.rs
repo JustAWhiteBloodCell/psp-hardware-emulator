@@ -23,6 +23,16 @@ impl Place {
         self.0.join("firmware/consoles")
     }
 
+    /// The text of the programs that the setup starts.
+    pub fn log(&self) -> PathBuf {
+        self.0.join("firmware/launcher-setup.log")
+    }
+
+    /// The discs that the person selected. See `disc_list.rs`.
+    pub fn disc_list(&self) -> PathBuf {
+        self.0.join("firmware/launcher-discs.txt")
+    }
+
     pub fn discs(&self) -> PathBuf {
         self.0.join("firmware/games")
     }
