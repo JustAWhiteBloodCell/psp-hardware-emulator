@@ -19,6 +19,8 @@ from suite_programs import handle_termination
 REPO = Path(__file__).resolve().parent.parent
 GUEST = REPO / "guest/suite"
 FOLDER = "SUITE/"
+# A program that does not finish can leave its files here.
+WORK = "WORK"
 WAYS = ("stick", "disc", "iso")
 # The features that have a program, or get one first. See docs/feature-suite.md#features
 FEATURES = ("module", "threads", "files-stick", "files-disc", "memory", "sound", "save-data",
@@ -40,7 +42,8 @@ def read_text(data):
 
 
 def read_folder(folder):
-    return {path.name: path.read_bytes() for path in folder.iterdir()}
+    return {path.name: path.read_bytes() for path in folder.iterdir()
+            if path.name.upper() != WORK}
 
 
 def read_stick(image, changes):
@@ -52,7 +55,8 @@ def read_stick(image, changes):
 
 def only_results(files):
     return {name[len(FOLDER):]: content for name, content in files.items()
-            if name.upper().startswith(FOLDER)}
+            if name.upper().startswith(FOLDER)
+            and not name.upper().startswith(f"{FOLDER}{WORK}/")}
 
 
 def read_texts(files):
@@ -78,7 +82,7 @@ def run_program(setup, feature, way):
         return result
     files = read_texts(only_results(result))
     if file_name(feature, way) not in files:
-        return Outcome(Kind.NO_RESULT, f"the program wrote {', '.join(files)}")
+        return Outcome(Kind.NO_RESULT, f"the program wrote {', '.join(files) or 'no result file'}")
     return outcome(files, feature, way)
 
 

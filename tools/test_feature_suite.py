@@ -127,6 +127,16 @@ class CommandTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("THREADS-DISK.TXT is not a result file", text)
 
+    def test_the_work_folder_of_a_console_has_no_effect(self):
+        with tempfile.TemporaryDirectory() as folder:
+            Path(folder, "work").mkdir()
+            Path(folder, "work/A.BIN").write_bytes(b"data")
+            Path(folder, "THREADS-DISC.TXT").write_text(GOOD)
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
+                tool.main(["--results", folder, "--ways", "disc"])
+        self.assertRegex(output.getvalue(), r"(?m)^threads +PASS$")
+
     def test_a_file_that_is_not_text_has_no_result(self):
         _, text = self.run_tool({"THREADS-DISC.TXT": b"\xff\x1b[2J\0"}, "--ways", "disc")
         self.assertRegex(text, r"(?m)^threads +NO RESULT$")
@@ -182,6 +192,19 @@ class ConsoleTest(unittest.TestCase):
         code, text = self.run_tool(run, "--only", "threads", "--ways", "disc")
         self.assertEqual(code, 1)
         self.assertRegex(text, r"(?m)^threads +NO RESULT$")
+
+    def test_a_work_file_that_stays_does_not_stop_the_suite(self):
+        def run(_, guest, way):
+            files = {"SUITE/WORK/A.BIN": b"data"}
+            if guest.name == "threads":
+                files["SUITE/THREADS-DISC.TXT"] = GOOD.encode()
+            return files
+
+        code, text = self.run_tool(run, "--ways", "disc")
+        self.assertEqual(code, 1)
+        self.assertRegex(text, r"(?m)^files-stick +NO RESULT$")
+        self.assertRegex(text, r"(?m)^threads +PASS$")
+        self.assertIn("files-stick, disc: the program wrote no result file", text)
 
     def test_an_error_of_a_run_is_an_error_of_the_suite(self):
         def run(*_):

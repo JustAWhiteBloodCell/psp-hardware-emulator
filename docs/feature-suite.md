@@ -103,7 +103,7 @@ A person with a console copies the folder `SUITE` to the computer. This command 
 python3 -I tools/feature_suite.py --results FOLDER
 ```
 
-The tool refuses a folder with files of two firmware versions, or with a file that is not a result. Thus an old result cannot get into the table of a different firmware.
+The tool refuses a folder with files of two firmware versions, or with a file that is not a result. It ignores the folder `SUITE/WORK`, because a program that does not finish can leave files there. Thus an old result cannot get into the table of a different firmware.
 
 ### Picture
 
