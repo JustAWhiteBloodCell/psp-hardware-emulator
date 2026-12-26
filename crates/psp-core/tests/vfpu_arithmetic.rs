@@ -1,6 +1,7 @@
 //! See docs/hardware/vfpu.md#arithmetic. The values are from the console results in `fcr31`,
 //! `nan_gen`, `signed_zero`, `minmax_zero`, `specials`, `prefix_consume` and `prefix_sat` of
-//! pspautotests, and in `vmul2` of the PPSSPP issue.
+//! pspautotests, and in `vmul2` of the PPSSPP issue. The values with the word "recorded" are from our
+//! recording of a PSP-1001. It has each lane as a calculation of a single value.
 
 mod vfpu_program;
 
@@ -24,8 +25,7 @@ const VSGN: u32 = 0xD04A_0000;
 /// The operands of `prefix_consume`.
 const S: [f32; 4] = [1.5, -2.5, 3.5, -4.5];
 const T: [f32; 4] = [10.0, 20.0, 30.0, 40.0];
-const NOT_EXACT_S: [u32; 4] = [ONE, SIGN | ONE, ONE, SIGN | ONE];
-const NOT_EXACT_T: [u32; 4] = [0x33C0_0000, 0xB3C0_0000, 0x4040_0000, 0x4040_0000];
+/// The operands of `fcr31` for `vsub`. Our recording has no `vsub` with a denormal operand.
 const DENORMAL_S: [u32; 4] = [0x0080_0000, 0x80FF_FFFF, 0x0040_0000, 0x8000_0001];
 const DENORMAL_T: [u32; 4] = [0x3F00_0000, 0x3F00_0000, ONE, ONE];
 
@@ -39,22 +39,38 @@ fn consumed_one(opcode: u32) -> [u32; 4] {
 
 #[test]
 fn results_round_to_the_nearest_number() {
-    let calculate = |opcode| two(opcode | QUAD, NOT_EXACT_S, NOT_EXACT_T);
-    let sum = [0x3F80_0001, 0xBF80_0001, 0x4080_0000, 0x4000_0000];
-    assert_eq!(calculate(VADD), sum);
-    let difference = [0x3F7F_FFFE, 0xBF7F_FFFE, 0xC000_0000, 0xC080_0000];
-    assert_eq!(calculate(VSUB), difference);
-    let quotient = [0x4B2A_AAAB, 0x4B2A_AAAB, 0x3EAA_AAAB, 0xBEAA_AAAB];
-    assert_eq!(calculate(VDIV), quotient);
+    // Recorded: a sum above the exact one, two sums from the middle between two numbers, which
+    // become even, and an exact sum.
+    let s = [0xBA12_6165, 0xBC0D_53CD, 0x38C9_AEC4, 0x3AF6_B95B];
+    let t = [0x384B_F136, 0x3CEB_4D08, 0x3939_650B, 0xBA4A_A778];
+    let sum = [0xBA05_A252, 0x3CA4_A322, 0x398F_1E36, 0x3A91_659F];
+    assert_eq!(two(VADD | QUAD, s, t), sum);
+    let s = [0xBD44_49C2, 0x3AF6_B95B, 0xBCE6_6B88, 0xBA7C_2913];
+    let t = [0x3EEF_6C15, 0xBA4A_A778, 0xBEE7_AE75, 0xB925_0490];
+    let difference = [0xBF03_FAA7, 0x3B2E_068C, 0x3ED9_47BC, 0xBA52_E7EF];
+    assert_eq!(two(VSUB | QUAD, s, t), difference);
+    let s = [0xC27C_2913, 0x514E_28B7, 0xEE3E_B12A, 0x85F0_B427];
+    let t = [0xE925_0490, 0x30F4_C306, 0x6EBB_D6E0, 0x249C_B285];
+    let quotient = [0x18C3_9821, 0x5FD7_9FF2, 0xBF01_F1A5, 0xA0C4_9F1F];
+    assert_eq!(two(VDIV | QUAD, s, t), quotient);
 }
 
 #[test]
 fn denormal_operands_and_results_count_as_zero() {
-    let calculate = |opcode| two(opcode | QUAD, DENORMAL_S, DENORMAL_T);
-    assert_eq!(calculate(VADD), DENORMAL_T);
-    assert_eq!(calculate(VSUB), DENORMAL_T.map(|x| x | SIGN));
-    assert_eq!(calculate(VMUL), [0, SIGN, 0, SIGN]);
-    assert_eq!(calculate(VDIV), [0x0100_0000, 0x817F_FFFF, 0, SIGN]);
+    // Recorded: the smallest normal exponent in two lanes, and a denormal in two lanes.
+    let s = [0x0085_77C3, 0x809B_1D3A, 0x0042_FA68, 0x8040_D7C1];
+    let t = [0xEDB5_2FF8, 0xE825_F022, 0x8DE0_7DF9, 0x9EAF_6661];
+    assert_eq!(two(VADD | QUAD, s, t), t);
+    let difference = two(VSUB | QUAD, DENORMAL_S, DENORMAL_T);
+    assert_eq!(difference, DENORMAL_T.map(|x| x | SIGN));
+    // Recorded: two products that are denormal, and two operands.
+    let s = [0x8DE8_5673, 0x1384_7969, 0x0044_2EA3, 0x0003_C168];
+    let t = [0xB1E9_1B5C, 0xABBB_E180, 0x414A_01F7, 0xEBE3_3B37];
+    assert_eq!(two(VMUL | QUAD, s, t), [0, SIGN, 0, SIGN]);
+    let s = [0x00D2_BDF1, 0x80D4_679A, 0x0050_0D37, 0x0042_FA68];
+    let t = [0x1F66_D1E6, 0x3450_E1A1, 0x3F55_24BC, 0x8DE0_7DF9];
+    let quotient = [0x20E9_BB54, 0x8C02_28B8, 0, SIGN];
+    assert_eq!(two(VDIV | QUAD, s, t), quotient);
 }
 
 #[test]
@@ -75,9 +91,11 @@ fn operations_make_one_type_of_nan() {
     let zeros = [0, SIGN, 0, SIGN];
     assert_eq!(two(VMUL | QUAD, zeros, [positive; 4]), signs);
     assert_eq!(two(VDIV | QUAD, zeros, [0; 4]), signs);
-    let operands = [NAN, 0xFF81_2345, 0x7FC5_4321, 0xFFE1_2345];
-    assert_eq!(two(VADD | QUAD, operands, [ONE; 4]), nan);
-    assert_eq!(two(VMUL | QUAD, operands, [ONE; 4]), signs);
+    // Recorded: a NaN with bit 22 at 0 and at 1, with each sign.
+    let s = [0x7FBA_7392, 0xFFA9_E691, 0x6FF5_ABE6, 0xFFFC_5E20];
+    let t = [0x6D89_A69E, 0x1862_3035, 0x7FDF_B9D7, 0x0512_640A];
+    assert_eq!(two(VADD | QUAD, s, t), nan);
+    assert_eq!(two(VMUL | QUAD, s, t), signs);
 }
 
 #[test]

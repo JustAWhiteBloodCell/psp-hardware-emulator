@@ -1,5 +1,6 @@
 //! See docs/hardware/vfpu.md#constants. The values are from the console results in `vfim`,
-//! `undefined` and `prefix_consume` of pspautotests, and from the text of vfpu-docs.
+//! `undefined` and `prefix_consume` of pspautotests, and from the text of vfpu-docs. Our recording
+//! of a PSP-1001 has the same results for `vcst` with the numbers 0, 1 and 19 to 31.
 
 mod vfpu_program;
 

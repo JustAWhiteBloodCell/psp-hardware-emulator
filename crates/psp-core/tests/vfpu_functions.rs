@@ -1,4 +1,5 @@
-//! The special functions. The results are from our recording of a PSP-1001.
+//! The special functions. The results are from our recording of a PSP-1001. The four operands of
+//! `PLAIN` are from the console test `prefix_sat` of pspautotests.
 //! See docs/hardware/vfpu.md#special-functions.
 
 #[path = "vfpu_recording/operands.rs"]

@@ -1,6 +1,8 @@
 //! Runs single VFPU instructions. We compared the encodings with the output of `psp-as`.
 #![allow(dead_code, reason = "each test file uses a part of this module")]
 
+pub mod recorded;
+
 use psp_core::vfpu::{Action, Unknown, Vfpu};
 
 pub const SINGLE: u32 = 0;

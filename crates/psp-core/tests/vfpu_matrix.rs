@@ -1,11 +1,12 @@
 //! See docs/hardware/vfpu.md#matrices. The values are from the console results in `undefined`,
 //! `matrix`, `overlap_vcrsp`, `vector` and `prefix_consume` of pspautotests, from `vfpu-bugs.c` of
-//! vfpu-docs, and from the console recordings in the PPSSPP issue.
+//! vfpu-docs, and from the console recordings in the PPSSPP issue. The products of `recorded` are
+//! from our recording of a PSP-1001.
 
 mod vfpu_program;
 
 use psp_core::vfpu::Vfpu;
-use vfpu_program::*;
+use vfpu_program::{recorded::*, *};
 
 const VMMUL: u32 = 0xF000_0000;
 const VTFM2: u32 = 0xF080_0000;
@@ -52,10 +53,15 @@ fn vmmul_multiplies_two_matrices() {
         (1, 1, 0x4A23_6DFC),
     ];
     assert_eq!(changes(VMMUL | PAIR | E100 | M200), pair);
-    let quad = changes(VMMUL | QUAD | E100 | M200);
-    assert_eq!(quad.len(), 16);
-    assert_eq!(quad[1], (0, 1, 0x4AA3_AEB4));
-    assert_eq!(quad[14], (3, 2, 0x4AA7_EB70));
+    let quad = [
+        [0x3A9B_7390, 0xBB15_BA6C, 0x3714_68D0, 0xB885_9272],
+        [0x3A10_2AA4, 0x3C35_6B96, 0x3902_2F66, 0xB987_D686],
+        [0x386E_FC8E, 0xBAF1_8C69, 0xBDE5_AEF6, 0x3C9A_ED48],
+        [0x3928_92A8, 0x3AC0_FC19, 0xBD5C_F52C, 0x3C0F_D720],
+    ];
+    // M200 = E000 * M100
+    let instruction = VMMUL | QUAD | 0x20 << 8 | 4 << 16 | 8;
+    assert_eq!(recorded(instruction, 0, NONE), quad);
 }
 
 #[test]
@@ -99,10 +105,11 @@ fn vmidt_vmzero_and_vmone_write_a_matrix() {
 
 #[test]
 fn vtfm_multiplies_a_matrix_and_a_vector() {
-    let result = changes(VTFM4 | QUAD | M100 | M200);
-    let rows = [0x4AA1_8DEC, 0x4AA3_0564, 0x4AA4_7CDC, 0x4AA5_F454];
-    let expected: Vec<_> = (0..).zip(rows).map(|(row, bits)| (0, row, bits)).collect();
+    // C200 = M000 * C100
+    let [result, others @ ..] = recorded(VTFM4 | QUAD | 4 << 16 | 8, 0, NONE);
+    let expected = [0x37CA_DE08, 0xBB73_34D3, 0x3723_EEF6, 0x3E73_C6FB];
     assert_eq!(result, expected);
+    assert_eq!(others, [BEFORE; 3]);
 }
 
 #[test]
@@ -177,13 +184,20 @@ fn only_the_last_lane_of_a_transform_uses_the_prefixes() {
 
 #[test]
 fn vcrsp_and_vqmul_calculate_products() {
+    let product = |instruction| recorded(instruction | 4 << 16 | 8, 0, NONE)[0];
+    let cross = [0xBC78_D641, 0x3745_AC7A, 0xB7D5_06E1, BEFORE[3]];
+    assert_eq!(product(VCRSP), cross);
+    let quaternion = [0xBC78_DEE0, 0xBB21_39A9, 0x386E_5D67, 0xB861_B62A];
+    assert_eq!(product(VQMUL), quaternion);
+}
+
+#[test]
+fn a_limit_changes_only_the_last_lane_of_vcrsp_and_vqmul() {
     let (s, t) = (
         numbers([1.5, -2.5, 3.5, -4.5]),
         numbers([10.0, 20.0, 30.0, 40.0]),
     );
-    let [x, y, z] = numbers([-145.0, -10.0, 55.0]);
-    assert_eq!(two(VCRSP, s, t), [x, y, z, OLD]);
-    assert_eq!(two(VQMUL, s, t), numbers([-130.0, -200.0, 60.0, -250.0]));
+    let [x, y] = numbers([-145.0, -10.0]);
     let limit = [vpfxd(0x55)];
     assert_eq!(two_with(&limit, VCRSP, s, t), [x, y, ONE, OLD]);
     let limited = numbers([-130.0, -200.0, 60.0, 0.0]);

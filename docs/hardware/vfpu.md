@@ -304,9 +304,9 @@ These instructions have only a form for single values. Other sizes stop the mach
 
 | Instruction | Function | Label |
 |---|---|---|
-| `vsbn` | Replaces the exponent of S. The new one is the low 8 bits of the integer T + 127 | `documented` [1] |
+| `vsbn` | Replaces the exponent of S. The new one is the low 8 bits of the integer T + 127 | `documented` [1], and `verified` for normal numbers: PSP-1001, VFPU recorder |
 | `vsbz` | Replaces the exponent of S with that of 1, and removes the sign | `documented` [2], and `verified`: PSP-1001, VFPU recorder |
-| `vlgb` | The exponent of S as a number, for example 6 for 100 | `documented` [2] |
+| `vlgb` | The exponent of S as a number, for example 6 for 100 | `documented` [2], and `verified`: PSP-1001, VFPU recorder |
 | `vwbn` | Replaces the exponent of S with the 8 bits of the instruction, and moves the fraction | `documented` [2] |
 
 - `vsbn` keeps zero, infinity and NaN. `documented` [1] and [2] `vsbz` keeps zero, denormals and NaN with their sign, and infinity gives 1. `verified`: PSP-1001, VFPU recorder

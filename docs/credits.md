@@ -14,11 +14,11 @@ Usually we take only facts from other projects, and write our own code and text.
 |---|---|---|
 | The 128 pairs of numbers in `crates/psp/shaders/reciprocal.glsl`, and in the compiled shaders that use it | [PPSSPP](#emulators-and-tests). Its author measured them on a console. See [Division by W](hardware/graphics-engine.md#division-by-w) | GPL 2.0 or later, in the header of [`GEMath.cpp`](https://github.com/hrydgard/ppsspp/blob/96a3b9134c58dc2760afe3b9f7fe12bd8efe0580/GPU/Software/GEMath.cpp), which has the table now, and of `TransformUnit.cpp`, which had it first |
 | The step `mix` in `tools/vfpu_record/` and `crates/psp-core/tests/vfpu_recording/operands.rs` | [MurmurHash3](https://github.com/aappleby/smhasher/blob/07bb4de10a63e8cc2e1724865454eba635742383/src/MurmurHash3.cpp#L1-L3) by Austin Appleby | Public domain |
-| Operands and console results in the tests of the CPU, the FPU and the VFPU, and the fog colors in `crates/psp/tests/renderer/single_vertex.rs` | [pspautotests](#emulators-and-tests) | No license found |
+| Some operands and console results in the tests of the CPU, the FPU and the VFPU, in `crates/psp-core/tests/`, and the fog colors in `crates/psp/tests/renderer/single_vertex.rs` | [pspautotests](#emulators-and-tests) | No license found |
 | Some values in `vfpu_matrix.rs` and `vfpu_constants.rs`, in `crates/psp-core/tests/` | [vfpu-docs](#hardware-documents-and-code) | GPL 3.0 |
-| Some values in `vfpu_matrix.rs`, `vfpu_dot.rs` and `vfpu_arithmetic.rs`, in the same folder | The recordings by danzel in [issue 21070](https://github.com/hrydgard/ppsspp/issues/21070) of PPSSPP | No license found |
+| One rounding limit of `vmul` in `vfpu_arithmetic.rs`, some values of `vdot` in `vfpu_dot.rs` and of `vcrsp` in `vfpu_matrix.rs`, in the same folder | The recordings by danzel in [issue 21070](https://github.com/hrydgard/ppsspp/issues/21070) of PPSSPP | No license found |
 
-The comments in the test files name these sources, or the page that names them. The tables of the VFPU functions are not from a different project: we calculated them from [our own recording](testing.md#recording-of-the-vfpu).
+The comments in the test files name these sources, or the page that names them. A comment also names the values that are from our own recording. These replaced values of other projects for `vadd`, `vsub`, `vmul`, `vdiv`, `vdot`, the products of matrices, `vsbn`, `vsbz` and `vlgb`. The tables of the VFPU functions are not from a different project: we calculated them from [our own recording](testing.md#recording-of-the-vfpu).
 
 **Plan.** We will replace the data of pspautotests, danzel and vfpu-docs, and the 128 pairs of numbers of PPSSPP, with our own measurements on a PSP-1001. Until then, the data stays in the repository with the name of its source.
 

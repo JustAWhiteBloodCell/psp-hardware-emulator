@@ -1,5 +1,6 @@
-//! See docs/hardware/vfpu.md#dot-product. The exact values are from the console recordings in the
-//! PPSSPP issue. The others are from `nan_gen`, `signed_zero`, `fcr31`, `prefix_lanes`,
+//! See docs/hardware/vfpu.md#dot-product. The normal numbers and the first two lost sums are from our
+//! recording of a PSP-1001. The other exact values are from the console recordings in the PPSSPP
+//! issue. The others are from `nan_gen`, `signed_zero`, `fcr31`, `prefix_lanes`,
 //! `prefix_consume` and `undefined` of pspautotests.
 
 mod vfpu_program;
@@ -20,25 +21,30 @@ fn dot(s: [u32; 4], t: [u32; 4]) -> u32 {
 
 #[test]
 fn a_dot_product_of_normal_numbers_agrees_with_a_console() {
-    let s = [0x3FBA_EFF0, 0x3FF4_85FD, 0x3FBE_CA29, 0x3FC8_ED30];
-    let t = [0x3FB7_656B, 0x3F87_9519, 0x3FC7_18AF, 0x3FAC_20CF];
-    assert_eq!(dot(s, t), 0x4108_B9D3);
-    let s = [0x3FAE_F5B8, 0x3FBF_29D0, 0x3FD5_12F3, 0xBF83_24AF];
-    let t = [0x3FC7_DAF3, 0xBFEE_EDB5, 0x3FF5_AB7C, 0xBFF7_947B];
-    assert_eq!(dot(s, t), 0x4090_BD4C);
-    let s = [0x40A4_0FD2, 0xBDED_D084, 0xC065_F659, 0xBFA7_2EBB];
-    let t = [0x431E_42FE, 0xC348_17E0, 0xC0DB_E0E8, 0x3FD0_6C50];
-    assert_eq!(dot(s, t), 0x4456_4C6E);
+    // All terms are positive.
+    let s = [0x3EAB_5E1D, 0xBFC2_241B, 0xBB29_454E, 0x3F8B_68A7];
+    let t = [0x3851_B5CC, 0xBE81_B84A, 0xB8E9_AAB7, 0x39A1_E7A4];
+    assert_eq!(dot(s, t), 0x3EC4_EE37);
+    // Two terms are negative.
+    let s = [0x3F00_1398, 0x387F_CD5C, 0xBD44_49C2, 0x3EEF_6C15];
+    let t = [0xBADA_9475, 0x3DD5_FB35, 0x3972_7956, 0x3B88_7F93];
+    assert_eq!(dot(s, t), 0x3A91_587C);
+    // The sum is negative, and the exponents are very different.
+    let s = [0x3A60_07B2, 0x3F82_56EF, 0xBBEF_F48B, 0x3C43_D7E3];
+    let t = [0x3BE1_7A68, 0xBE94_4A4E, 0xBB5B_B791, 0x3D77_040E];
+    assert_eq!(dot(s, t), 0xBE96_9DB5);
 }
 
 #[test]
 fn a_dot_product_loses_the_low_bits_of_its_terms() {
-    let s = [0x3F7C_0840, 0x3F7D_9B52, 0, 0];
-    let t = [0x3F80_B7C9, 0xBF7C_C525, 0, 0];
-    assert_eq!(dot(s, t), 0x3C42_7B80);
-    let s = [0x3F80_0014, 0x3F80_000C, 0, 0];
-    let t = [0x3F7F_FFCD, 0xBF80_002B, 0, 0];
-    assert_eq!(dot(s, t), 0xB6F4_0000);
+    // The exact sum is 657 units larger. A unit is the last bit of the result.
+    let s = [0xB9F5_4917, 0x3DB2_3A4F, 0xB9E5_4851, 0x3807_7A77];
+    let t = [0xBA7C_3145, 0x38E5_186F, 0x3CBB_DFA1, 0x3B27_03AE];
+    assert_eq!(dot(s, t), 0x3226_C800);
+    // The exact sum is 19 units larger.
+    let s = [0x3CA8_7FB7, 0x3A89_6DA2, 0x3CE0_2DC9, 0xBFD6_6C85];
+    let t = [0x3D0C_F591, 0x3911_F1F8, 0x3F18_C5E8, 0x3C1D_3C18];
+    assert_eq!(dot(s, t), 0x3A7C_4C00);
     let small_terms = [0x33C0_0000, 0xB3C0_0000, 0x4040_0000, 0x4040_0000];
     let signs = [ONE, SIGN | ONE, ONE, SIGN | ONE];
     assert_eq!(dot(signs, small_terms), 0);
