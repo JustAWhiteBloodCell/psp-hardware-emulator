@@ -40,6 +40,7 @@ python3 tools/test_invented_stick.py
 python3 tools/test_nand_image.py
 python3 tools/test_page_scramble.py
 python3 tools/test_wiki.py
+python3 tools/test_ppm_png.py
 python3 tools/vfpu_record/test_recording.py
 python3 tools/vfpu_record/test_find_tables.py
 python3 tools/vfpu_record/test_select_lines.py
