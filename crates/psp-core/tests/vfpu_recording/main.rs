@@ -3,6 +3,8 @@
 mod comparison;
 mod operands;
 mod reader;
+#[path = "../recorded_file/mod.rs"]
+mod recorded_file;
 #[path = "../vfpu_program/mod.rs"]
 mod vfpu_program;
 

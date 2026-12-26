@@ -1,6 +1,9 @@
 //! Reads the file of the recorder. See tools/vfpu_record/README.md#file-format
 
-use crate::operands::{Kind, operand};
+use crate::{
+    operands::{Kind, operand},
+    recorded_file::{NOT_COMPLETE, checksum, take, words},
+};
 
 pub const MOST_OPERANDS: usize = 32;
 
@@ -52,7 +55,6 @@ const START_SIZE: usize = 16;
 const NAME_SIZE: usize = 16;
 const HEADER_WORDS: usize = 11;
 const STORED_OPERANDS: u32 = 3;
-const NOT_COMPLETE: &str = "the file is not complete";
 
 /// A file that is damaged or not complete gives an error.
 pub fn read(data: &[u8]) -> Result<Vec<Section>, String> {
@@ -119,29 +121,6 @@ fn read_section(rest: &mut &[u8]) -> Result<Section, String> {
         prefixes: [s, t, d],
         condition,
         results,
-    })
-}
-
-fn take<'a>(rest: &mut &'a [u8], size: usize) -> Result<&'a [u8], String> {
-    let (part, after) = rest.split_at_checked(size).ok_or(NOT_COMPLETE)?;
-    *rest = after;
-    Ok(part)
-}
-
-fn words(bytes: &[u8]) -> Vec<u32> {
-    let words = bytes.as_chunks().0.iter();
-    words.map(|&word| u32::from_le_bytes(word)).collect()
-}
-
-/// The CRC-32 of zlib.
-fn checksum(bytes: &[u8]) -> u32 {
-    let table: [u32; 256] = std::array::from_fn(|index| {
-        (0..8).fold(index as u32, |value, _| {
-            value >> 1 ^ if value & 1 == 1 { 0xEDB8_8320 } else { 0 }
-        })
-    });
-    !bytes.iter().fold(u32::MAX, |sum, &byte| {
-        sum >> 8 ^ table[usize::from(sum as u8 ^ byte)]
     })
 }
 
