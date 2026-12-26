@@ -3,10 +3,11 @@
 import re
 import subprocess
 import sys
-from collections import Counter
 from pathlib import Path, PurePosixPath
-from posixpath import normpath
-from urllib.parse import quote, unquote
+from urllib.parse import quote
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from markdown import HEADING, LINK_START, WEB, hide_code, lines_of_text, make_anchors, target_of
 
 REPO = Path(__file__).resolve().parent.parent
 REPOSITORY = "https://github.com/JustAWhiteBloodCell/psp-hardware-emulator"
@@ -14,12 +15,6 @@ WIKI = f"{REPOSITORY}/wiki"
 INDEX = "docs/README.md"
 PICTURES = "docs/pictures/"
 OWN_NAMES = ("_Sidebar", "_Footer")
-FENCE = re.compile(r"\s*(```|~~~)")
-INLINE_CODE = re.compile(r"(`+).+?\1")
-HEADING = re.compile(r"(#{1,6})\s+(.+?)\s*#*\s*$")
-# The text of a link can have one pair of brackets, and the address can have one pair of parentheses.
-LINK = re.compile(r"\[((?:[^\[\]]|\[[^\[\]]*\])*)\]\(\s*<?((?:[^()\s<>]|\([^()\s]*\))+)")
-WEB = re.compile(r"[a-z][a-z0-9+.-]*:", re.IGNORECASE)
 OTHER_LINK = re.compile(r"^ {0,3}\[[^\]]+\]:\s|<(a|img)\s", re.IGNORECASE)
 
 
@@ -49,9 +44,8 @@ class Page:
     def __init__(self, name, text):
         self.name = name
         self.lines = text.split("\n")
-        self.numbers = set(lines_of_text(self.lines))
-        headings = [match for number in sorted(self.numbers)
-                    if (match := HEADING.match(self.lines[number]))]
+        self.numbers = {number for number, _ in lines_of_text(self.lines)}
+        headings = [match for _, line in lines_of_text(self.lines) if (match := HEADING.match(line))]
         self.anchors = make_anchors([match[2] for match in headings])
         self.title = next((match[2] for match in headings if match[1] == "#"), "")
         self.wiki_name = "Home" if name == INDEX else make_name(self.title)
@@ -59,43 +53,9 @@ class Page:
     def links(self):
         """Give the number of the line, the match and the target of each link in the repo."""
         for number in sorted(self.numbers):
-            for match in LINK.finditer(hide_code(self.lines[number])):
-                if not WEB.match(match[2]):
-                    yield number, match, self.target(match[2])
-
-    def target(self, address):
-        path, _, anchor = address.partition("#")
-        folder = PurePosixPath(self.name).parent
-        return normpath(str(folder / unquote(path))) if path else self.name, unquote(anchor)
-
-
-def lines_of_text(lines):
-    """Give the number of each line that is not in a block of code."""
-    fence = None
-    for number, line in enumerate(lines):
-        mark = FENCE.match(line)
-        if fence is None and not mark:
-            yield number
-        elif fence is None:
-            fence = mark[1]
-        elif mark and mark[1] == fence:
-            fence = None
-
-
-def hide_code(line):
-    """The new line has the same length."""
-    return INLINE_CODE.sub(lambda match: " " * len(match[0]), line)
-
-
-def make_anchors(headings):
-    """Give the names that GitHub makes from the headings."""
-    seen, anchors = Counter(), set()
-    for heading in headings:
-        text = LINK.sub(lambda match: match[1], heading)
-        name = re.sub(r"[^\w\- ]", "", text.lower()).replace(" ", "-")
-        anchors.add(f"{name}-{seen[name]}" if seen[name] else name)
-        seen[name] += 1
-    return anchors
+            for match in LINK_START.finditer(hide_code(self.lines[number])):
+                if not WEB.match(match[3]):
+                    yield number, match, target_of(self.name, match[3])
 
 
 def make_name(title):
@@ -138,9 +98,9 @@ def link_errors(commit, pages, page):
             yield f"{page.name}:{number + 1}: write the link as [text](address)"
     for number, match, (path, anchor) in page.links():
         if path not in commit.files | commit.folders:
-            yield f"{page.name}:{number + 1}: {match[2]} does not exist"
+            yield f"{page.name}:{number + 1}: {match[3]} does not exist"
         elif anchor and path in pages and anchor not in pages[path].anchors:
-            yield f"{page.name}:{number + 1}: {match[2]} is not a heading"
+            yield f"{page.name}:{number + 1}: {match[3]} is not a heading"
 
 
 def address_of(commit, pages, path, anchor):
@@ -158,10 +118,10 @@ def convert(commit, pages, page):
     lines = list(page.lines)
     # A change moves the text after it, so start with the last link.
     for number, match, (path, anchor) in reversed(list(page.links())):
-        if match[2].startswith("#"):
+        if match[3].startswith("#"):
             continue
         line, address = lines[number], address_of(commit, pages, path, anchor)
-        lines[number] = line[:match.start(2)] + address + line[match.end(2):]
+        lines[number] = line[:match.start(3)] + address + line[match.end(3):]
     return "\n".join(lines)
 
 
@@ -170,7 +130,7 @@ def make_sidebar(pages):
     index = pages[INDEX]
     parts, targets = {}, {number: [] for number in index.numbers}
     for number, match, (path, _) in index.links():
-        text = index.lines[number][match.start(1):match.end(1)]
+        text = index.lines[number][match.start(2):match.end(2)]
         targets[number].append((path, text))
     title = None
     for number in sorted(index.numbers):

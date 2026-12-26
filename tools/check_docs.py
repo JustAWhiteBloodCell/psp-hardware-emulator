@@ -3,26 +3,20 @@
 import re
 import subprocess
 import sys
-from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
-from posixpath import normpath
-from urllib.parse import unquote
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from markdown import HEADING, LINK, WEB, hide_code, lines_of_text, make_anchors, target_of
 
 REPO = Path(__file__).resolve().parent.parent
 INDEX = "docs/README.md"
 PICTURES = "docs/pictures/"
 # A page in these folders gives facts, so it must tell where they come from.
 REFERENCE_FOLDERS = ("docs/hardware/", "docs/formats/")
-FENCE = re.compile(r"\s*(```|~~~)")
-INLINE_CODE = re.compile(r"(`+).+?\1")
-HEADING = re.compile(r"(#{1,6})\s+(.+?)\s*#*\s*$")
-# The text of a link can have one pair of brackets, and the address can have one pair of parentheses.
-LINK = re.compile(r"(!?)\[((?:[^\[\]]|\[[^\[\]]*\])*)\]\(\s*<?((?:[^()\s<>]|\([^()\s]*\))+)>?[^()]*\)")
 FILE_ON_GITHUB = re.compile(r"https?://(?:(?:www\.)?github\.com/[^/\s]+/[^/\s]+/(?:blob|tree|raw|blame)"
                             r"|raw\.githubusercontent\.com/[^/\s]+/[^/\s]+)/([^/\s)>#?\]\"]+)")
 COMMIT_OR_VERSION = re.compile(r"[0-9a-f]{7,40}|v\d+(\.\d+)*")
-WEB = re.compile(r"[a-z][a-z0-9+.-]*:", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -38,7 +32,7 @@ class Link:
 class Page:
     def __init__(self, name, text):
         self.name = name
-        self.lines = list(lines_without_fences(text))
+        self.lines = [(index + 1, line) for index, line in lines_of_text(text.splitlines())]
         self.headings = [match[2] for _, line in self.lines if (match := HEADING.match(line))]
         self.anchors = make_anchors(self.headings)
         self.links = [link for number, line in self.lines for link in self.read_links(number, line)]
@@ -47,42 +41,8 @@ class Page:
         for match in LINK.finditer(hide_code(line)):
             # The hidden line has the same length, so the text comes from the original one.
             text, address = line[match.start(2):match.end(2)], match[3]
-            path, _, heading = address.partition("#")
-            if WEB.match(address):
-                path = heading = ""
-            elif path:
-                path = normpath(str(PurePosixPath(self.name).parent / unquote(path)))
-            else:
-                path = self.name
-            yield Link(number, bool(match[1]), text, path, unquote(heading))
-
-
-def lines_without_fences(text):
-    """Give the number and the text of each line that is not in a block of code."""
-    fence = None
-    for number, line in enumerate(text.splitlines(), 1):
-        mark = FENCE.match(line)
-        if fence is None and not mark:
-            yield number, line
-        elif fence is None:
-            fence = mark[1]
-        elif mark and mark[1] == fence:
-            fence = None
-
-
-def hide_code(line):
-    return INLINE_CODE.sub(lambda match: " " * len(match[0]), line)
-
-
-def make_anchors(headings):
-    """Give the names that GitHub makes from the headings."""
-    seen, anchors = Counter(), set()
-    for heading in headings:
-        text = LINK.sub(lambda match: match[2], heading)
-        name = re.sub(r"[^\w\- ]", "", text.lower()).replace(" ", "-")
-        anchors.add(f"{name}-{seen[name]}" if seen[name] else name)
-        seen[name] += 1
-    return anchors
+            path, heading = ("", "") if WEB.match(address) else target_of(self.name, address)
+            yield Link(number, bool(match[1]), text, path, heading)
 
 
 def files_of(root):
