@@ -175,7 +175,7 @@ Bits of the Status register:
 2. It sets EXL and continues at the address in EBase.
 3. `eret` goes to EPC and clears EXL. If ERL is 1, it goes to ErrorEPC and clears only ERL. The instruction after `eret` does not run.
 
-Step 1 is `documented` [3]. If EXL is already 1, EPC and bit 31 of Cause do not change. Step 3 is `documented` [2].
+Step 1 is `documented` [3]. If EXL is already 1, EPC and bit 31 of Cause do not change. Step 3 is `documented` in the operation of `ERET` in [8].
 
 Step 2 is `inferred` from `excep.S` in [5]: the kernel writes the address of one handler to EBase, and this handler reads the exception code. This is different from the MIPS manual, which gives a fixed address.
 
@@ -271,3 +271,4 @@ Each instruction uses one cycle. This is a `guess`, and it is not correct for a 
 5. uOFW, [src/kd](https://github.com/uofw/uofw/tree/f7b0623168842f02cddbdbf9437ac0c2380c51c8/src/kd) and [include/common](https://github.com/uofw/uofw/tree/f7b0623168842f02cddbdbf9437ac0c2380c51c8/include/common)
 6. JPCSP, [RuntimeContextLLE.java](https://github.com/jpcsp/jpcsp/blob/00ac4d6daedd89c0492093ae83fb0d3d819af414/src/jpcsp/Allegrex/compiler/RuntimeContextLLE.java)
 7. JPCSP, `MFIC` and `MTIC` in [Instructions.java](https://github.com/jpcsp/jpcsp/blob/00ac4d6daedd89c0492093ae83fb0d3d819af414/src/jpcsp/Allegrex/Instructions.java)
+8. MIPS Technologies, [MIPS32 Architecture For Programmers, Volume II](https://www.cs.cornell.edu/courses/cs3410/2008fa/MIPS_Vol2.pdf), revision 0.95, page 113

@@ -86,7 +86,7 @@ These documents belong to their publishers. We used only facts.
 | [K9F5608U0C](https://dtsheet.com/model/2169496) and [K9F5608U0D](https://dtsheet.com/model/2169535), NAND chips | Samsung | [NAND](hardware/nand.md) |
 | [WM8750L](https://dtsheet.com/doc/1791637/wolfson-wm8750l), audio codec | Wolfson | [I2C](hardware/i2c.md) |
 | [PL080](https://developer.arm.com/documentation/ddi0196/latest/), DMA controller, and [PL022](https://developer.arm.com/documentation/ddi0194/latest/), serial port | ARM | [DMA copy channel](hardware/dma.md), [Syscon](hardware/syscon.md) |
-| [R4000 user's manual](https://groups.csail.mit.edu/cag/raw/documents/R4400_Uman_book_Ed2.pdf) and [MIPS IV instruction set](https://www.cs.cmu.edu/afs/cs/academic/class/15740-f97/public/doc/mips-isa.pdf) | MIPS | [CPU](hardware/cpu.md), [FPU](hardware/fpu.md) |
+| [R4000 user's manual](https://groups.csail.mit.edu/cag/raw/documents/R4400_Uman_book_Ed2.pdf), [MIPS IV instruction set](https://www.cs.cmu.edu/afs/cs/academic/class/15740-f97/public/doc/mips-isa.pdf), and [MIPS32 instruction set](https://www.cs.cornell.edu/courses/cs3410/2008fa/MIPS_Vol2.pdf) | MIPS | [CPU](hardware/cpu.md), [FPU](hardware/fpu.md) |
 | [H.264](https://www.itu.int/rec/T-REC-H.264) | ITU | [Video decoder](hardware/video-decoder.md) |
 | [ECMA-119](https://ecma-international.org/publications-and-standards/standards/ecma-119/), the format of a disc | Ecma International | [Invented disc](formats/invented-disc.md) |
 | [RFC 3339](https://www.rfc-editor.org/rfc/rfc3339), the format of a time | The Internet Society | [Feature suite](feature-suite.md) |

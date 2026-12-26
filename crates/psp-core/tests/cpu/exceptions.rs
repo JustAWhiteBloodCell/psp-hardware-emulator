@@ -76,7 +76,7 @@ fn a_second_exception_keeps_the_first_return_address() {
 
 #[test]
 fn eret_returns_from_an_exception_or_an_error() {
-    // A console gave these results: the return address and the status after it.
+    // The return address and the status after it. See docs/hardware/cpu.md#exceptions
     let (epc, error_epc) = (CODE + 0x40, CODE + 0x80);
     let cases = [
         (EXCEPTION_LEVEL, epc, 0),
