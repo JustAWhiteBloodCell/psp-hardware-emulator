@@ -54,6 +54,8 @@ class StartTest(unittest.TestCase):
             if name in words:
                 next(Path(w) for w in words if w.endswith((".bin.new", ".img", ".img.new"))
                      and "consoles" in w).touch()
+        if words[0] == "curl":
+            Path(words[words.index("--output") + 1]).write_bytes(b"invented")
         if words[0].endswith("psp"):
             (Path(words[2]) / "nand.changes").touch()
 
@@ -134,17 +136,49 @@ class StartTest(unittest.TestCase):
         self.assertEqual(self.start(self.disc), 1)
         self.assertIn("game.iso", self.text.getvalue())
 
+    def test_an_updater_without_a_version_is_1_00(self):
+        self.patch("version_of", VERSION_OF)
+        with mock.patch.object(tool, "check_updater", return_value="updater, version not stated"):
+            self.assertEqual(self.start(self.updater), 1)
+        self.assertIn("cannot start firmware 1.00", self.text.getvalue())
+
     def test_refuses_a_version_that_does_not_start(self):
         self.version = "3.52"
         self.assertEqual(self.start(self.updater), 1)
         self.assertIn("3.52", self.text.getvalue())
         self.assertEqual(self.commands, [])
 
-    def test_tells_the_command_for_an_absent_tool(self):
+    def test_installs_the_absent_programs_after_a_question(self):
+        absent = [["install this"], []]
+        self.patch("absent_tools", lambda: absent.pop(0))
+        with mock.patch("builtins.input", return_value=""):
+            self.assertEqual(self.start(self.updater), 0)
+        self.assertEqual(self.commands[0], ["sh", "-c", "install this"])
+
+    def test_installs_nothing_without_an_answer(self):
         self.patch("absent_tools", lambda: ["install this"])
-        self.assertEqual(self.start(self.updater), 1)
+        with mock.patch("builtins.input", side_effect=EOFError):
+            self.assertEqual(self.start(self.updater), 1)
         self.assertIn("install this", self.text.getvalue())
         self.assertEqual(self.commands, [])
+
+    def test_stops_if_a_program_is_still_absent(self):
+        self.patch("absent_tools", lambda: ["install this"])
+        with mock.patch("builtins.input", return_value=""):
+            self.assertEqual(self.start(self.updater), 1)
+        self.assertEqual(self.commands, [["sh", "-c", "install this"]])
+
+    def test_loads_an_updater_from_a_web_address_one_time(self):
+        for _ in range(2):
+            self.assertEqual(self.start("https://invented.example/EBOOT.PBP"), 0)
+        self.assertEqual(len(self.used("curl")), 1)
+
+    def test_removes_the_second_line_of_a_double_key_name(self):
+        keys = self.top / "firmware/keys.txt"
+        keys.parent.mkdir()
+        keys.write_text("# text\nkirk1 = 99\nmodule-console-1 = 88\nkirk1 = 99\n")
+        self.assertEqual(self.start(self.updater), 0)
+        self.assertEqual(keys.read_text(), "# text\nkirk1 = 99\nmodule-console-1 = 88\n")
 
     def test_an_absent_file_is_an_error(self):
         self.assertEqual(self.start(self.top / "absent.pbp"), 1)

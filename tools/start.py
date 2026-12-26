@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Do the complete setup from your updater, and start the emulator. See docs/setup.md.
+"""Give this command the EBOOT.PBP file of a firmware. It does everything else. See docs/setup.md.
 
+It installs the absent programs, makes the keys and the console, builds the emulator and starts it.
 Use the same command each time. The second time, it starts immediately.
 """
 import argparse
 import contextlib
+import hashlib
 import os
 import shutil
 import struct
@@ -24,9 +26,9 @@ NAMES = {**dict.fromkeys(("1.50", "1.51", "1.52"), UPDATER | FILES_1_50),
          **dict.fromkeys(("2.00", "2.01", "2.50"), UPDATER | FILES_2_00 | CONSOLE)}
 PPSSPP = "https://github.com/hrydgard/ppsspp"
 PPSSPP_COMMIT = "96a3b9134c58dc2760afe3b9f7fe12bd8efe0580"
-PACKAGES = ("sudo apt install build-essential git curl python3 pkgconf libssl3t64 libsdl3-dev "
-            "mesa-vulkan-drivers")
-RUST = "curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh"
+PACKAGES = ("sudo apt update && sudo apt install -y build-essential git curl python3 pkgconf "
+            "libssl3t64 libsdl3-dev mesa-vulkan-drivers")
+RUST = "curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y"
 COMPILER = ("curl -L https://github.com/pspdev/pspdev/releases/latest/download/"
             "pspdev-debian-latest.tar.gz | tar -xz -C ~")
 FIRST_START = """
@@ -35,6 +37,11 @@ This is the first start of this console. In the window:
   2. Select your settings. The right arrow key goes to the next page.
   3. On the last page, press the key X.
   4. When you see the menu, click End above the picture."""
+
+
+CANNOT_START = """the emulator cannot start firmware {} now. It starts these: {}.
+From 2.60, the first program of the firmware needs data of the real boot ROM, and we have no dump
+of it. For 6.61 with a file of ARK-4, see docs/targets.md. 1.00 needs a NAND dump."""
 
 
 class SetupError(Exception):
@@ -59,16 +66,47 @@ def absent_tools():
         (PACKAGES, has_sdl and has_tools), (RUST, has_rust), (COMPILER, has_compiler)) if not is_here]
 
 
+def install(commands):
+    print("This computer needs these programs. The commands that install them:\n")
+    print(*commands, sep="\n", flush=True)
+    try:
+        input("\nPress Enter to start them now, or Ctrl+C to stop. ")
+    except EOFError:
+        raise SetupError("start the commands above, and then use the same command again") from None
+    for command in commands:
+        run("sh", "-c", command)
+    if absent := absent_tools():
+        raise SetupError("this computer still needs:\n" + "\n".join(absent))
+
+
+def local_file(place):
+    """Load a file from a web address of the user. Each address has its own name."""
+    if not place.startswith(("https://", "http://")):
+        return Path(place).resolve()
+    name = hashlib.sha256(place.encode()).hexdigest()[:16]
+    file = TOP / "firmware/updaters" / f"from-web-{name}.PBP"
+    file.parent.mkdir(parents=True, exist_ok=True)
+    if not file.exists():
+        with new_file(file) as part:
+            run("curl", "--fail", "--location", "--output", part, "--", place)
+    return file
+
+
 def version_of(updater):
     try:
-        return check_updater(updater.read_bytes()).split("'")[1]
+        # Only the updater of 1.00 has no version.
+        return (check_updater(updater.read_bytes()).split("'") + ["1.00"])[1]
     except (ValueError, IndexError, struct.error) as error:
         raise SetupError(f"{updater} is not a correct updater: {error}") from None
 
 
 def key_lines(file):
     lines = file.read_text().splitlines() if file.exists() else []
-    return {line.split("=")[0].strip(): line for line in lines if "=" in line and line[0] != "#"}
+    names = {}
+    for line in lines:
+        if "=" in line and line[0] != "#":
+            names.setdefault(line.split("=")[0].strip(), line)
+    return names
 
 
 @contextlib.contextmanager
@@ -80,9 +118,23 @@ def new_file(out):
     part.replace(out)
 
 
+def remove_double_names(file):
+    """The tools refuse a name that comes two times. The first line of a name stays."""
+    text = file.read_text() if file.exists() else ""
+    names = key_lines(file)
+    lines = [line for line in text.splitlines() if "=" not in line or line[0] == "#"]
+    if len(lines) + len(names) == len(text.splitlines()):
+        return
+    shutil.copy2(file, file.with_name("keys-with-double-names.txt"))
+    with new_file(file) as part:
+        part.write_text("\n".join([*lines, *names.values(), ""]))
+        shutil.copymode(file, part)
+
+
 def add_keys(necessary):
     """Get the absent names from the source of PPSSPP. A name that is there does not change."""
     file = TOP / "firmware/keys.txt"
+    remove_double_names(file)
     old = key_lines(file)
     if necessary <= old.keys():
         return
@@ -159,24 +211,25 @@ def start(console, disc):
 
 
 def setup(updater, disc):
+    updater = local_file(updater)
     for file in filter(None, (updater, disc)):
         if not file.is_file():
             raise SetupError(f"{file} does not exist")
-    if commands := absent_tools():
-        raise SetupError("first install these, and then open a new terminal:\n\n" + "\n\n".join(commands))
     version = version_of(updater)
     if version not in NAMES:
-        raise SetupError(f"this command cannot start {version}. Use the updater of 1.50 or 2.50")
+        raise SetupError(CANNOT_START.format(version, ", ".join(NAMES)))
+    if commands := absent_tools():
+        install(commands)
     start(make_console(updater, version), disc)
 
 
 def main(argv):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("updater", type=Path, help="the EBOOT.PBP file of the 1.50 or 2.50 updater")
+    parser.add_argument("updater", help="the EBOOT.PBP file of a firmware updater, or its web address")
     parser.add_argument("disc", type=Path, nargs="?", help="the ISO file of a game")
     args = parser.parse_args(argv)
     try:
-        setup(args.updater.resolve(), args.disc and args.disc.resolve())
+        setup(args.updater, args.disc and args.disc.resolve())
     except subprocess.CalledProcessError as error:
         print(f"start: this command failed: {' '.join(error.cmd)}", file=sys.stderr)
         return 1
