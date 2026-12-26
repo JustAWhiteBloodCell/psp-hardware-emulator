@@ -7,12 +7,32 @@ This page lists all pages of the project. They describe the hardware of the Sony
 | You want to | Read |
 |---|---|
 | Start a firmware for the first time | [From an empty clone to the menu](setup.md) |
+| Build the emulator | [Build](../README.md#build) |
 | Play a game | [How to play](playing.md) |
 | Know what operates in each firmware | [Firmware targets](targets.md) |
 | Know which keys and firmware files you need | [Your firmware files](../firmware/README.md) |
 | Know how a PSP starts | [Boot sequence](hardware/boot.md) |
 | Examine if a firmware can run games | [Feature suite](feature-suite.md) |
 | Change the emulator | [AGENTS.md](../AGENTS.md), and then [Design](design.md) |
+
+## Credits
+
+This project depends on the work of many people. Thank you to all of them. These projects helped us most:
+
+| Project | What we learned from it |
+|---|---|
+| [PPSSPP](https://github.com/hrydgard/ppsspp), by Henrik Rydgård and contributors | How the graphics engine calculates, and the file formats |
+| [uOFW](https://github.com/uofw/uofw), by the uOFW team | The registers, and what the drivers of the firmware do |
+| [PSPTEK](https://uofw.github.io/upspd/docs/hardware/PSPTEK.htm), by trap15 | The memory map and the interrupts |
+| [pspautotests](https://github.com/hrydgard/pspautotests) | The results that a real console gives |
+| [PSPSDK](https://github.com/pspdev/pspsdk) and the other tools of pspdev | How to write programs for the PSP |
+| [Jpcsp](https://github.com/jpcsp/jpcsp), by gid15, hli and contributors | The Memory Stick, the video decoder and the display |
+| [iplsdk](https://github.com/DaveeFTW/iplsdk), by Davee | Syscon, the NAND and the main memory |
+| [vfpu-docs](https://github.com/pspdev/vfpu-docs) | The instructions of the vector unit |
+| [ARK-4](https://github.com/PSP-Archive/ARK-4) and [PRO](https://github.com/jomkingal/procfw), by their teams | How custom firmware starts |
+| [The research of m-c/d (mcidclan)](https://github.com/mcidclan/psp-media-engine-cracking-the-unknown) | The Media Engine and its VME |
+
+[Credits](credits.md) has the full list, with the licenses, the software that we use, and what we took from other projects. Our own license is [GPL 3.0 or later](../README.md#license).
 
 ## Guides
 

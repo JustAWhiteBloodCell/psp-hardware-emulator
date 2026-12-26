@@ -205,5 +205,6 @@ Copyright (C) 2026 White Blood Cell and the contributors.
 This project is free software. You can give it to other people and change it under the terms of the GNU General Public License, version 3 or (as you prefer) a later version. There is no warranty. The file [LICENSE](LICENSE) has the full text.
 
 - The license is for our own code and documents. Firmware, games and keys are not part of the project.
+- Some data in the tests and in one shader come from other projects, and keep their own terms. [Credits](docs/credits.md#what-we-took) has the list.
 - The libraries that we use keep their own licenses. [Rust rules](docs/rust.md#dependencies) has the list, and `licenses/` has the texts.
 - The names and the graphics of the PSP belong to Sony. Sony has no relation to this project.
