@@ -169,7 +169,7 @@ Official firmware does not show an ISO. Use `--ways stick,disc` for it.
 | Official 1.50 | Yes, with two folders | Yes | `inferred` from our runs |
 | Official 2.50 | `REFUSED` (80020148) | `REFUSED` (80020148) | `inferred` from our runs |
 | Other official versions from 2.00 | Probably `REFUSED` | Probably `REFUSED` | `guess` |
-| 6.61 with ARK-4 | Yes, with the folder of ARK-4 on the stick | We did not complete a run | `inferred` from the run of `threads`. It also passed from an ISO on the stick |
+| 6.61 with ARK-4 | Yes, with the folder of ARK-4 on the stick | Yes | `inferred` from our runs. It also starts an ISO on the stick. See [Results on 6.61](#results-on-661-with-ark-4) |
 | PRO | Probably yes | Probably yes | `guess`. We have no image with PRO |
 
 ### Refusal
@@ -260,7 +260,7 @@ It does not examine a module that imports the functions of a different one.
 
 The program has 20 checks. The expected values are `documented` in the headers of [PSPSDK](https://github.com/pspdev/pspsdk/blob/c3da4314d783ac26323e5cdaf8163ac369c2089d/src/user/pspthreadman.h).
 
-On 1.50, all 20 checks passed from the disc and from the stick. With the deliberate error, the first check failed and the last line was `FAIL`. `inferred` from three runs in the emulator. We did not run the program on a console or with a different firmware.
+On 1.50, all 20 checks passed from the disc and from the stick. With the deliberate error, the first check failed and the last line was `FAIL`. `inferred` from three runs in the emulator. We did not run the program on a console. See also the [results on 6.61](#results-on-661-with-ark-4).
 
 It does not examine the virtual timers, the mailboxes and a change of the priority of a different thread. The program for the [memory](#memory) examines the pools.
 
@@ -273,7 +273,7 @@ The program has 42 checks. The meaning of the functions and the errors are `docu
 
 The program fills the largest free block and reads it again. Each word contains its own address, so two addresses for one place give an error.
 
-On 1.50, all 42 checks passed from the disc and from the stick. With the deliberate error, the first check failed and the last line was `FAIL`. `inferred` from three runs in the emulator. We did not run the program on a console or with a different firmware. These are the values that the program only measures:
+On 1.50, all 42 checks passed from the disc and from the stick. With the deliberate error, the first check failed and the last line was `FAIL`. `inferred` from three runs in the emulator. We did not run the program on a console. See also the [results on 6.61](#results-on-661-with-ark-4). These are the values that the program only measures:
 
 | Value | Result on 1.50 |
 |---|---|
@@ -295,7 +295,7 @@ The program has 31 checks. The meaning of the functions and the errors are `docu
 
 The program measures the time from the end of one block to the end of a later one. It compares this time with the number of samples divided by the rate, and permits an error of 1/32. It does this for stereo, mono, a different block size and two channels, and for output 1 with 44,100, 48,000, 22,050 and 8,000 Hz. The value 1/32 is a `guess`, because we did not measure the error on a console.
 
-On 1.50, all 31 checks passed from the disc and from the stick. The error of each time was less than 10 microseconds. With the deliberate error, the first check failed and the last line was `FAIL`. `inferred` from three runs in the emulator. We did not run the program on a console or with a different firmware. These are the values that the program only measures:
+On 1.50, all 31 checks passed from the disc and from the stick. The error of each time was less than 10 microseconds. With the deliberate error, the first check failed and the last line was `FAIL`. `inferred` from three runs in the emulator. We did not run the program on a console. See also the [results on 6.61](#results-on-661-with-ark-4). These are the values that the program only measures:
 
 | Value | Result on 1.50 |
 |---|---|
@@ -324,7 +324,7 @@ This table is `inferred` from our runs in the emulator. PSPSDK shows the data fo
 
 A new mode can start only when the status is 0 again. Before this, the start gives the error `80110001`.
 
-On 1.50, all 26 checks passed from the disc and from the stick. With the deliberate error, the first check failed and the last line was `FAIL`. `inferred` from three runs in the emulator. We did not run the program on a console or with a different firmware. These are the values that the program only measures:
+On 1.50, all 26 checks passed from the disc and from the stick. With the deliberate error, the first check failed and the last line was `FAIL`. `inferred` from three runs in the emulator. We did not run the program on a console. See also the [results on 6.61](#results-on-661-with-ark-4). These are the values that the program only measures:
 
 | Value | Result on 1.50 |
 |---|---|
@@ -396,7 +396,7 @@ These are the results on 1.50. They are `inferred` from the runs in the emulator
 
 PSPSDK gives the name `PROHIBIT_LOADMODULE_DEVICE` to this error. The firmware stops the first start before it refuses the second one, so the program cannot write `REFUSED`. The last line of the file is then `measure start-of-second`. Thus this last line tells that the firmware did not do the second start. The picture shows the error.
 
-With the deliberate error, the first check failed and the last line was `FAIL`. We did not run the program on a console or with a different firmware.
+With the deliberate error, the first check failed and the last line was `FAIL`. We did not run the program on a console. See also the [results on 6.61](#results-on-661-with-ark-4).
 
 **HOME.** The suite does not press this button. We tried it one time on 1.50 in the emulator, after the end of the disc program. The firmware asked "Do you want to quit the game?" with "No" selected. After "Yes", the program ended through its callback and the menu came back. `inferred` from the pictures of this run. These options do the same:
 
@@ -415,7 +415,7 @@ The program has 12 checks. It starts a sleep with `scePowerRequestSuspend`, and 
 
 The function and the bits of the callback are `documented` in [psppower.h](https://github.com/pspdev/pspsdk/blob/c3da4314d783ac26323e5cdaf8163ac369c2089d/src/power/psppower.h) of PSPSDK. The main RAM keeps its power during a sleep, and the IPL continues the firmware from it. See [syscon](hardware/syscon.md#sleep). Thus the main memory and the threads must continue. `ge.prx` 1.50 [copies the graphics memory](hardware/graphics-memory.md) to the main RAM before a sleep, and back after it. The two facts are `inferred` from this code.
 
-On 1.50, all 12 checks passed from the stick and from the disc. `inferred` from the runs in the emulator. A temporary message in the emulator showed one command `0x36` and one loss of the power in each run. 1.50 cannot start the ISO. With the deliberate error, the first check failed and the last line was `FAIL`. We did not run the program on a console or with a different firmware.
+On 1.50, all 12 checks passed from the stick and from the disc. `inferred` from the runs in the emulator. A temporary message in the emulator showed one command `0x36` and one loss of the power in each run. 1.50 cannot start the ISO. With the deliberate error, the first check failed and the last line was `FAIL`. We did not run the program on a console. See also the [results on 6.61](#results-on-661-with-ark-4).
 
 These are the values that the program only measures:
 
@@ -586,6 +586,36 @@ The program has 35 checks. It uses the code of `graphics` for its lists, and all
 - The expected values are `documented` on the page of the graphics engine. The steps between two colors or two values of alpha have no fraction. Thus the open questions about the rounding have no effect.
 - On 1.50, all 35 checks passed from the disc and from the stick. With the deliberate error, the result was `FAIL`. `inferred` from the runs in the emulator, with the software driver
 - It does not examine levels with perspective, a level that changes in one shape, and many transparent layers with dithering.
+
+## Results on 6.61 with ARK-4
+
+All results of this section are `inferred` from runs in the emulator only. We did not run the programs on a console. The firmware is 6.61, with the version `ARK 4.20.69 r206` of ARK-4 and its [new cIPL](targets.md#firmware-661-with-ark-4).
+
+| Program | Checks | Stick | Disc | ISO on the stick |
+|---|---|---|---|---|
+| `module` | 16 | `PASS` A | `PASS` A | |
+| `threads` | 20 | `PASS` A | `PASS` A and B | `PASS` A |
+| `files-stick` | 35 | `PASS` A | `PASS` A | |
+| `files-disc` | 26 | `PASS` A | `PASS` A | `PASS` B |
+| `memory` | 42 | `PASS` A | `PASS` A | |
+| `sound` | 31 | `PASS` A | `PASS` A | |
+| `save-data` | 26 | `PASS` A | `PASS` A | `PASS` B |
+| `clock` | 56 | `PASS` A | `PASS` A and B | |
+| `exit` | 8 | `REFUSED` A | `PASS` A | |
+| `sleep` | 12 | `PASS` B | `PASS` B | |
+| `graphics` | 63 | `PASS` A | `PASS` A | `PASS` B |
+| `display` | 25 | `PASS` A | `PASS` A and B | |
+| `buttons` | 23 | `PASS` A | `PASS` A | |
+| `shading` | 21 in A, 22 in B | `PASS` A and B | `PASS` A and B | |
+| `vertices` | 37 | `PASS` B | `PASS` B | |
+| `texels` | 35 | `PASS` B | `PASS` B | |
+
+A is the emulator of `6d18eaf`. B is the emulator of `e1ccc66`, where the main CPU has the speed of the PLL and the CPU ratio. An empty field tells that we did not run this way.
+
+- **The refusal.** `exit` starts its own file on the stick a second time with `sceKernelLoadExec`. The firmware gives `80020149`, and PSPSDK names it `ILLEGAL_PERM_CALL`. 1.50 also refuses this start, with a different code. See [Exit](#exit).
+- **The clock of the CPU.** The change from A to B changed no result. The time of a delay of 200 ms changed from 200.007 ms to 200.004 ms. The time of the vertical blank changed from 795 to 801 microseconds.
+- **The sleep.** The frames for the press of the power switch come from 1.50, and they are also correct for 6.61. The program could open its file after 3 tries.
+- **Two differences from 1.50.** 6.61 accepts the automatic slot for the callback of `sleep`. A read from a file that was open before the sleep gives `80020328`, and not `80010013`.
 
 ## Expected results
 
