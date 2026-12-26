@@ -180,6 +180,9 @@ fn only_the_last_lane_of_vcrsp_uses_the_prefix_s() {
         // -Sz * Tx + Sx * Tz
         ([REVERSED, 0xE4, 0], 0xB745_AC7A),
         ([0xE4, 0xE4, 0x100], BEFORE[2]),
+        // The console ignored these prefixes T.
+        ([0xE4, NEGATIVE_Y, 0], 0xB7D5_06E1),
+        ([0xE4, REVERSED, 0], 0xB7D5_06E1),
     ] {
         let result = recorded(VCRSP, 0, prefixes)[0];
         assert_eq!(result, [x, y, z, BEFORE[3]], "{prefixes:x?}");
@@ -195,17 +198,53 @@ fn only_the_last_lane_of_vqmul_uses_the_prefix_s() {
         ([NEGATIVE_Y, 0xE4, 0], 0xB8B0_1D15),
         ([REVERSED, 0xE4, 0], 0xBC78_CE77),
         ([0xE4, 0xE4, 0x001], 0),
+        ([0xE4, NEGATIVE_Y, 0], 0xB861_B62A),
+        ([0xE4, REVERSED, 0], 0xB861_B62A),
     ] {
         let result = recorded(VQMUL, 0, prefixes)[0];
         assert_eq!(result, [x, y, z, w], "{prefixes:x?}");
     }
 }
 
+/// The recording has only two prefixes T, for a triple and for a quad. See
+/// docs/hardware/vfpu.md#prefix-t-of-vcrsp-and-vqmul
 #[test]
-fn vcrsp_and_vqmul_with_a_prefix_t_stop() {
+fn a_prefix_t_that_is_not_in_the_recording_gives_a_warning() {
+    const NEGATIVE_X: u32 = 0x1_00E4;
+    for (size, prefix, count) in [
+        (TRIPLE, NEGATIVE_X, 2),
+        (QUAD, NEGATIVE_X, 2),
+        (PAIR, REVERSED, 2),
+        (TRIPLE, REVERSED, 0),
+        (QUAD, NEGATIVE_Y, 0),
+        (QUAD, NONE[1], 0),
+    ] {
+        let instruction = 0xF280_0000 | size | 8 << 16 | 4 << 8;
+        let mut expected = numbered_floats();
+        run(&mut expected, &[instruction, instruction]);
+        let mut vfpu = numbered_floats();
+        run(
+            &mut vfpu,
+            &[vpfxt(prefix), instruction, vpfxt(prefix), instruction],
+        );
+        for register in 0..128 {
+            assert_eq!(get(&mut vfpu, register), get(&mut expected, register));
+        }
+        let warnings: Vec<_> = vfpu.warnings().iter().map(|w| (w.value, w.count)).collect();
+        let is_correct = warnings == [(prefix, count)] || warnings.is_empty() && count == 0;
+        assert!(is_correct, "{size:#x} {prefix:#x}: {warnings:x?}");
+    }
+}
+
+#[test]
+fn vcrsp_and_vqmul_stop_at_a_constant_or_an_absolute_value_in_the_prefix_t() {
+    const ABSOLUTE_X: u32 = 0x1E4;
+    const CONSTANT_W: u32 = 0x80E4;
     for size in [TRIPLE, QUAD] {
-        let mut vfpu = numbered();
-        run(&mut vfpu, &[vpfxt(REVERSED)]);
-        assert!(stops(&mut vfpu, 0xF280_0000 | size | 8 << 16 | 4 << 8));
+        for prefix in [ABSOLUTE_X, CONSTANT_W, REVERSED | CONSTANT_W] {
+            let mut vfpu = numbered();
+            run(&mut vfpu, &[vpfxt(prefix)]);
+            assert!(stops(&mut vfpu, 0xF280_0000 | size | 8 << 16 | 4 << 8));
+        }
     }
 }

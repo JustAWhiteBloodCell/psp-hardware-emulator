@@ -44,9 +44,10 @@ impl Vfpu {
         let size = Size::of(instruction);
         // We know the effect of S only for the sizes of the assembler.
         let is_s_known = matches!(size, Size::Triple | Size::Quad);
-        if prefixes.t != Source::NO_EFFECT || !is_s_known && prefixes.s != Source::NO_EFFECT {
+        if !is_s_known && prefixes.s != Source::NO_EFFECT {
             return Err(Unknown);
         }
+        self.ignore_prefix_t(prefixes.t, size)?;
         let [d, s, t] = [0, 8, 16].map(|bit| Vector::new(instruction >> bit, size));
         let is_cross = size == Size::Triple;
         let unknown_overlap = if is_cross {
@@ -68,6 +69,23 @@ impl Vfpu {
             let result = dot(s.map(Option::unwrap_or_default), factors);
             let result = step.d.apply_to_single(result);
             self.write(d.lane(lane), [result, None, None, None]);
+        }
+        Ok(())
+    }
+
+    /// A console ignored the prefix T in our recording. The rule for all other values is `inferred`,
+    /// so they give a warning. See docs/hardware/vfpu.md#prefix-t-of-vcrsp-and-vqmul
+    fn ignore_prefix_t(&mut self, t: Source, size: Size) -> Result<(), Unknown> {
+        const NEGATIVE_Y: u32 = 0x2_00E4;
+        const REVERSED: u32 = 0x1B;
+        if !t.is_order_or_sign() {
+            return Err(Unknown);
+        }
+        let is_recorded =
+            matches!(size, Size::Triple | Size::Quad) && matches!(t.bits(), NEGATIVE_Y | REVERSED);
+        if t != Source::NO_EFFECT && !is_recorded {
+            self.warnings
+                .add("ignored for vcrsp or vqmul the prefix T", t.bits());
         }
         Ok(())
     }

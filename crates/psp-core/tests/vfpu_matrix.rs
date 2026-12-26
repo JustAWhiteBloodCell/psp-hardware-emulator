@@ -250,7 +250,8 @@ fn a_prefix_with_an_unknown_effect_stops_the_machine() {
             assert!(stops(&mut vfpu, instruction), "{instruction:#010x}");
         }
     }
+    // T has a constant in the lane `w`.
     let mut vfpu = numbered();
-    run(&mut vfpu, &[prefixes[1]]);
+    run(&mut vfpu, &[vpfxt(0x80E4)]);
     assert!(stops(&mut vfpu, VQMUL | M100 | M200));
 }

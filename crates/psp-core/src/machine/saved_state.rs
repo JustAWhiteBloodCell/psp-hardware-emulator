@@ -87,6 +87,7 @@ impl Machine {
         } = self;
         run_state(file, step, earlier_warnings)?;
         file.section(CPU, |section| cpu.state(section))?;
+        cpu.vfpu.state_of_warnings(file)?;
         bus.state(file)?;
         *power = kept.syscon.borrow().power();
         file.scope("Media Engine ", |file| media_engine.saved_state(file))?;

@@ -22,7 +22,10 @@ mod register;
 mod sums;
 
 pub use crate::fpu::Action;
-use crate::saved_state::{Section, StateError, Value};
+use crate::{
+    saved_state::{Section, SectionId, StateError, StateFile, Value},
+    warning::{Warning, Warnings},
+};
 pub use register::{Size, Vector};
 
 use control::Control;
@@ -49,15 +52,42 @@ const VNOP: u32 = 0xFFFF_0000;
 const VSYNC: u32 = 0xFFFF_0320;
 const VFLUSH: u32 = 0xFFFF_040D;
 
-#[derive(Default)]
+const WARNINGS: SectionId = SectionId {
+    name: "VFPU warnings",
+    version: 1,
+};
+
 pub struct Vfpu {
     registers: Registers,
     control: Control,
+    warnings: Warnings,
+}
+
+impl Default for Vfpu {
+    fn default() -> Self {
+        Self {
+            registers: Registers::default(),
+            control: Control::default(),
+            warnings: Warnings::new("VFPU"),
+        }
+    }
 }
 
 impl Vfpu {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    pub fn warnings(&self) -> &[Warning] {
+        self.warnings.list()
+    }
+
+    /// An old state does not have this section.
+    pub fn state_of_warnings(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
+        if file.is_without(WARNINGS) {
+            return Ok(());
+        }
+        file.section(WARNINGS, |section| section.value(&mut self.warnings))
     }
 
     /// The lanes that the vector does not have are 0.
@@ -95,7 +125,12 @@ impl Vfpu {
 
 impl Value for Vfpu {
     fn transfer(&mut self, section: &mut Section<'_>) -> Result<(), StateError> {
-        let Self { registers, control } = self;
+        let Self {
+            registers,
+            control,
+            // They have their own section.
+            warnings: _,
+        } = self;
         section.value(registers)?;
         section.value(control)
     }

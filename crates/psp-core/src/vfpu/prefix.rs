@@ -89,6 +89,12 @@ impl Source {
         Ok(selected.map(Option::unwrap_or_default))
     }
 
+    /// It only selects different lanes of the register, or changes their signs.
+    pub fn is_order_or_sign(self) -> bool {
+        const ABSOLUTE_AND_CONSTANT: u32 = 0xFF << 8;
+        self.0 & ABSOLUTE_AND_CONSTANT == 0
+    }
+
     fn uses_register(self, lane: usize) -> bool {
         self.0 >> (12 + lane) & 1 == 0
     }

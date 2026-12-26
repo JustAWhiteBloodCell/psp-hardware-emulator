@@ -1,6 +1,6 @@
 use psp_core::{
     access::Access,
-    address::PhysAddr,
+    address::{PhysAddr, VirtAddr},
     fault::Fault,
     graphics_engine::{
         GraphicsEngine, Stalls,
@@ -12,6 +12,7 @@ use psp_core::{
     memory::Memory,
     nand::{IMAGE_SIZE, NandImage},
     saved_state::{Origin, StateError, StateFile},
+    vfpu::Vfpu,
 };
 
 fn load(saved: &Origin, now: &Origin, is_rom_visible: bool) -> Result<bool, StateError> {
@@ -106,4 +107,32 @@ fn a_machine_refuses_a_state_that_is_not_for_it() {
     assert_eq!(error, Some(StateError::Image));
     let error = machine().load_state(&origin(), &bytes[1..]).err();
     assert_eq!(error, Some(StateError::Damaged));
+}
+
+/// `lui` and `mtc0` switch the VFPU on. Then come `vpfxt` with a negative `x` and
+/// `vcrsp.t C200, C000, C100`.
+const WITH_WARNING: [u32; 4] = [0x3C08_4000, 0x4088_6000, 0xDD01_00E4, 0xF284_8008];
+
+#[test]
+fn a_saved_machine_keeps_the_warnings_of_the_vfpu() {
+    let mut machine = machine();
+    for (at, instruction) in (0x0880_0000..).step_by(4).zip(WITH_WARNING) {
+        machine.bus.write32(PhysAddr(at), instruction).unwrap();
+    }
+    machine.cpu.set_pc(VirtAddr(0x8880_0000));
+    machine.run(&mut 0, 4).unwrap();
+    let warnings = machine.warnings();
+    assert!(warnings.iter().any(|warning| warning.device == "VFPU"));
+    let bytes = machine.save_state(&origin(), 4).unwrap();
+    let loaded = self::machine().load_state(&origin(), &bytes).unwrap();
+    assert_eq!(loaded.machine.warnings(), warnings);
+}
+
+#[test]
+fn an_old_state_has_no_warnings_of_the_vfpu() {
+    let bytes = StateFile::save().into_bytes().unwrap();
+    let mut file = StateFile::load(&bytes).unwrap();
+    let mut vfpu = Vfpu::new();
+    assert_eq!(vfpu.state_of_warnings(&mut file), Ok(()));
+    assert_eq!(vfpu.warnings(), []);
 }

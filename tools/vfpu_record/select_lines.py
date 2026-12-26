@@ -18,7 +18,7 @@ EDGES = {0x00000000, 0x80000000, 0x00000001, 0x3F800000, 0xBF800000, 0x7F7FFFFF,
 OPERATIONS = {"vadd": add, "vsub": sub, "vmul": mul, "vdiv": truediv}
 INFINITY, LARGEST_FRACTION = 0x7F800000, 0x007FFFFF
 WITHOUT_SIGN = 0x7FFFFFFF
-# Our emulator stops at these lines, so they are after all others.
+# An emulator can stop at these lines, so they are after all others.
 IGNORES_PREFIX_T = {"vcrsp", "vqmul"}
 LAST_GROUP = "prefix-t"
 # Lines of an instruction that has more than one operand and one result

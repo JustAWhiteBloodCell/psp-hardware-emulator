@@ -457,10 +457,10 @@ These are the results on 1.50. They are `inferred` from the runs in the emulator
 
 | Way | Result |
 |---|---|
-| Stick and disc | `NO RESULT`. The first 32 checks passed. The emulator stopped at the last one, `prefix-t` |
-| Disc, with the deliberate error | `NO RESULT`. The first check failed, and the emulator stopped at the same place |
+| Stick and disc | `PASS`, all 33 checks |
+| Disc, with the deliberate error | `FAIL`. The first check failed |
 
-**The check `prefix-t`** has four calculations of `vcrsp` and `vqmul` with a prefix T. On the console, a negative lane `y` and a different sequence of the lanes had no effect. The emulator stops at each prefix T of these two instructions, because we do not know the [function of its other bits](hardware/vfpu.md#instructions-with-more-than-one-step). The check is the last one, so all others have a result before the stop.
+**The check `prefix-t`** has four calculations of `vcrsp` and `vqmul` with a prefix T. On the console, a negative lane `y` and a different sequence of the lanes had [no effect](hardware/vfpu.md#prefix-t-of-vcrsp-and-vqmul). An emulator can stop at such a prefix. The check is the last one, so all others then still have a result.
 
 The program does not examine the instructions that the recording does not have, for example the comparisons, the conversions, `vmin`, `vmax` and `vsrt`. It also has no zero and no infinity as an operand of the instructions with two operands. For these calculations, we need a new recording. We did not run the program on a console or with a different firmware.
 

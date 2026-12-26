@@ -48,7 +48,8 @@ pub struct Cpu {
     halted: bool,
     cop0: Cop0,
     fpu: Fpu,
-    vfpu: Vfpu,
+    /// Only the main CPU has it.
+    pub vfpu: Vfpu,
     /// Only the Media Engine uses it.
     pub video_unit: VideoUnit,
 }

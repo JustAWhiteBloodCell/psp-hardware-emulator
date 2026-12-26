@@ -303,6 +303,7 @@ impl Machine {
 
     fn part_warnings(&self) -> Vec<Warning> {
         let mut warnings = self.bus.warnings();
+        warnings.extend_from_slice(self.cpu.vfpu.warnings());
         warnings.extend(self.media_engine.warnings());
         warnings
     }

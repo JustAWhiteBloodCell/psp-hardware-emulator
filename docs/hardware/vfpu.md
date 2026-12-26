@@ -171,8 +171,19 @@ These cases stop the machine:
 
 - `vdiv` if the result has some registers of an operand, but is not the same vector.
 - `vcrsp` if the result has registers of T, and `vqmul`, `vtfm` and `vhtfm` if it has registers of an operand. For `vcrsp`, a common register of the result and S is permitted: each step finds the results of the steps before it. `documented` [1]
-- `vcrsp` and `vqmul` with a prefix T that has an effect. In our recording, a different sequence of the lanes and a negative lane `y` did not change the result. This does not tell what the other bits do.
+- `vcrsp` and `vqmul` with an absolute value or a constant in the prefix T.
 - `vcrsp` and `vqmul` of a single value or a pair with a prefix S that has an effect.
+
+#### Prefix T of vcrsp and vqmul
+
+The two instructions ignore a different sequence of the lanes and a negative sign in the prefix T.
+
+| Prefix T | Instructions | Label |
+|---|---|---|
+| `0x1B`, the lanes `w`, `z`, `y`, `x` | `vcrsp.t`, `vqmul.q` | `verified`: PSP-1001, VFPU recorder, 32 calculations of each |
+| `0x200E4`, a negative lane `y` | `vcrsp.t`, `vqmul.q` | `verified`: PSP-1001, VFPU recorder, 32 calculations of each |
+| All other sequences and signs, and all other sizes | | `inferred` from these two values. The emulator gives a warning for each value |
+| An absolute value or a constant | | We do not know the result, so the machine stops |
 
 ## Dot product
 
@@ -464,7 +475,7 @@ Each question needs a test program on a console. The [VFPU recorder](../../tools
 - What do `lv.q` and `sv.q` do if bit 1 of the offset is 1?
 
 - Do `vmzero`, `vmone` and the matrices of a smaller size also use the prefixes only for the last step? Use a prefix D that prevents the write of one lane.
-- Does the prefix T have an effect on `vcrsp` and `vqmul`? Record a constant, an absolute value and a negative sign for each lane.
+- Do `vcrsp` and `vqmul` ignore the complete prefix T? Record each of its 20 bits alone, for all four sizes, and compare with the result of no prefix.
 - Do `vcmovt` and `vcmovf` of a pair or triple use the prefixes T and D as a quad does?
 - How do `vnrcp`, `vnsin` and `vrexp2` use the prefix S? Record a negative sign and an absolute value.
 - Which bits of a NaN does `vlgb` use? Record a NaN for each bit of the fraction.
