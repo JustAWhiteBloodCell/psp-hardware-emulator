@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""Tests for ipl_blocks.py. They use only the invented key."""
+"""Tests for ipl_blocks.py. They use only invented keys."""
 import contextlib
 import io
+import os
 import struct
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import decrypt_psp
@@ -15,13 +17,14 @@ import ipl_blocks as tool
 LOAD, ENTRY = 0x84000000, 0x84000010
 TABLE = bytes(range(0x90))
 KEYS = {"kirk1": tool.INVENTED_KEY}
+USER_KEYS = {"kirk1": b"\x05" * 16}
 
 
-def read_memory(blocks):
+def read_memory(blocks, keys=None):
     """Do the work of the boot ROM. Give the data at each start address, and the entry point."""
     memory, checksum, entry, end, start = {}, 0, 0, None, None
     for at in range(0, len(blocks), 4096):
-        plain = decrypt_psp.kirk_1(blocks[at:at + 4096], KEYS)
+        plain = decrypt_psp.kirk_1(blocks[at:at + 4096], keys or KEYS)
         load, size, entry, previous = struct.unpack_from("<4I", plain)
         assert previous == checksum, "the chain is incorrect"
         data = plain[16:16 + size]
@@ -33,8 +36,8 @@ def read_memory(blocks):
     return memory, entry
 
 
-def read_blocks(blocks):
-    memory, entry = read_memory(blocks)
+def read_blocks(blocks, keys=None):
+    memory, entry = read_memory(blocks, keys)
     return memory[LOAD], entry
 
 
@@ -76,6 +79,62 @@ class BlocksTest(unittest.TestCase):
 
     def test_the_key_file_has_only_the_invented_key(self):
         self.assertEqual(decrypt_psp.read_keys(tool.key_file()), KEYS)
+
+
+class UserKeyTest(unittest.TestCase):
+    """The folder of the user is invented, and also the key in it."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.firmware = self.root / "firmware"
+        self.firmware.mkdir()
+        self.write_keys(f"kirk1 = {USER_KEYS['kirk1'].hex()}\n")
+        self.program, self.blocks = self.root / "program", self.firmware / "blocks"
+        self.program.write_bytes(b"code")
+        environment = mock.patch.dict(os.environ, {"PSP_FIRMWARE_DIR": str(self.firmware)})
+        environment.start()
+        self.addCleanup(environment.stop)
+
+    def write_keys(self, text):
+        (self.firmware / "keys.txt").write_text(text)
+
+    def run_tool(self, blocks, *options):
+        self.output = io.StringIO()
+        with contextlib.redirect_stderr(self.output), contextlib.redirect_stdout(self.output):
+            return tool.main([str(self.program), "0x84000000", str(blocks), *map(str, options)])
+
+    def test_the_default_is_the_invented_key(self):
+        outside, keys = self.root / "blocks", self.root / "keys"
+        self.assertEqual(self.run_tool(outside, keys), 0)
+        self.assertEqual(read_blocks(outside.read_bytes()), (b"code", LOAD))
+        self.assertEqual(keys.read_text(), tool.key_file())
+
+    def test_the_option_uses_the_key_of_the_user_and_writes_only_the_blocks(self):
+        before = set(self.root.rglob("*"))
+        self.assertEqual(self.run_tool(self.blocks, "--user-key"), 0)
+        self.assertEqual(read_blocks(self.blocks.read_bytes(), USER_KEYS), (b"code", LOAD))
+        self.assertEqual(set(self.root.rglob("*")) - before, {self.blocks})
+        self.assertEqual(self.output.getvalue(), "")
+
+    def test_an_absent_key_is_an_error(self):
+        self.write_keys(f"kirk7-00 = {bytes(16).hex()}\n")
+        self.assertEqual(self.run_tool(self.blocks, "--user-key"), 1)
+        self.assertIn("keys.txt does not contain kirk1", self.output.getvalue())
+        self.assertFalse(self.blocks.exists())
+
+    def test_blocks_with_the_key_of_the_user_stay_in_the_firmware_folder(self):
+        outside = self.root / "blocks"
+        self.assertEqual(self.run_tool(outside, "--user-key"), 1)
+        self.assertIn("the output must be in", self.output.getvalue())
+        self.assertFalse(outside.exists())
+
+    def test_the_key_file_is_only_for_the_invented_key(self):
+        for options in ([], ["--user-key", self.firmware / "new-keys"]):
+            self.assertEqual(self.run_tool(self.blocks, *options), 1, options)
+            self.assertIn("the file for the invented key", self.output.getvalue())
+            self.assertFalse(self.blocks.exists())
 
 
 if __name__ == "__main__":

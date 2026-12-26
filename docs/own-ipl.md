@@ -82,7 +82,19 @@ The IPL only reads. It has no function that writes or erases a page.
 
 `tools/ipl_blocks.py` divides the program into the [blocks](hardware/boot-rom.md#6-ipl-blocks) that the boot ROM reads. Each block is an input of [KIRK command 1](hardware/kirk.md#data-layout-of-command-1) with CMAC.
 
-**The tool has only an invented key, and no option for a different one.** Thus the blocks do not start on a console. The tool also writes a key file with this key for the emulator.
+The usual key is an invented one, so a console does not start these blocks. The tool also writes a key file with this key for the emulator:
+
+```bash
+python3 -I tools/ipl_blocks.py guest/ipl/build/ipl.bin 0x84000000 IPL_BLOCKS KEY_FILE
+```
+
+The option `--user-key` uses `kirk1` from `firmware/keys.txt`. The tool then writes no key file, and it refuses an output that is not in `firmware/`:
+
+```bash
+python3 -I tools/ipl_blocks.py guest/ipl/build/ipl.bin 0x84000000 firmware/IPL_BLOCKS --user-key
+```
+
+**Do not write the blocks to a real console, and do not share them.** A console can accept blocks with the key of the user. We never tried our IPL on a console, and it does not set the [core voltage and the clock chip](#power). An incorrect IPL can make the console unable to start.
 
 ## Tables
 
@@ -100,9 +112,11 @@ The header of a [module](formats/psp-module.md) needs a table of `0x90` bytes th
 
 ## Trials with the files of 1.50
 
-KIRK has one key for the IPL blocks and for the modules. The blocks of our IPL use the invented key, and the modules of Sony use the real one. **Thus a start from power-on in one run is not possible.** It needs blocks with the real key. This is a decision of the owner, because such blocks can also start on a console.
+KIRK has one key for the IPL blocks and for the modules. If the blocks of our IPL use the invented key, the modules of Sony still need the real one. **Thus a start from power-on in one run is then not possible.**
 
-For our trials, we divide the start into two runs of the emulator:
+With the option `--user-key`, the blocks and the modules have the same key, so one run is probably sufficient. This is a `guess`, because we did not try it with the files of 1.50. The tests of the option use only invented keys.
+
+For our trials with the invented key, we divide the start into two runs of the emulator:
 
 1. The first run uses the key file with the invented key. The boot ROM decrypts all blocks and jumps to the IPL. `--save-state` writes the state at the first instruction of the IPL.
 2. The second run uses the same boot ROM and the same image, and the key file of the user. `--load-state` continues from the state.
@@ -136,4 +150,4 @@ The modules in `tests/kernel/` are an invented `sysmem` and `loadcore`. They wri
 
 ## Open questions
 
-- **Does the IPL operate on a console?** We did not try it, and the invented key prevents it.
+- **Does the IPL operate on a console?** We did not try it, and a trial needs the permission of the owner of that console. The invented key prevents a start.
