@@ -21,7 +21,7 @@ GUEST = REPO / "guest/suite"
 FOLDER = "SUITE/"
 WAYS = ("stick", "disc", "iso")
 # The features that have a program, or get one first. See docs/feature-suite.md#features
-FEATURES = ("module", "threads", "files-stick", "files-disc", "memory", "sound", "save-data", "graphics")
+FEATURES = ("module", "threads", "files-stick", "files-disc", "memory", "sound", "save-data", "clock", "graphics")
 
 
 class SuiteError(Exception):

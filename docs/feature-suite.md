@@ -2,7 +2,7 @@
 
 The feature suite tells a person which features operate on a firmware image. The person can be the developer of a custom firmware (CFW) who wants to know if games will load.
 
-**A part of this page is a design.** The [command](#command) and the programs `module`, `threads`, `save-data`, `sound`, `memory`, `files-stick`, `files-disc` and `graphics` exist now. The other programs do not. The label `guess` shows which parts need a trial first.
+**A part of this page is a design.** The [command](#command) and the programs `module`, `threads`, `clock`, `save-data`, `sound`, `memory`, `files-stick`, `files-disc` and `graphics` exist now. The other programs do not. The label `guess` shows which parts need a trial first.
 
 The suite has small programs of our own. Each program examines one feature and writes its result. The same programs run in the emulator and on a console.
 
@@ -210,7 +210,7 @@ The sequence is the sequence of the work. The first group has what the first gam
 |---|---|---|---|
 | `vfpu` | Selected lines of our recording from a console | [Recorder](../tools/vfpu_record/README.md), and a smaller program to write | The values are `verified` on a PSP-1001 |
 | `sound-synthesis` | The voices, envelopes and effects of the library `sceSas` | Not possible on 1.50 | See [Sound synthesis](#sound-synthesis) |
-| `clock` | Real-time clock, system time, time zone and calendar calculations | To write | It compares the clocks with each other, because the correct time is not known |
+| `clock` | Real-time clock, system time, time zone and calendar calculations | `guest/suite/clock` | See [Clock](#clock). It compares the clocks with each other, because the correct time is not known |
 | `sleep` | The callback before a sleep, the wake-up, and open files after it | To write | The suite presses the power switch. On a console, a person does this |
 | `exit` | HOME, the callback for the exit, and the start of a second program | To write | The second program writes the last line. HOME shows a message of the firmware, so its button needs `--presses` |
 | `dialogs` | Messages of the system and the keyboard on the screen | To write | A person or `--presses` must close them. The button for "yes" is different in some regions |
@@ -335,6 +335,37 @@ A program loads the library with `sceUtilityLoadAvModule`, which is in 2.00 and 
 A game for 1.50 possibly has its own copy of the library on the disc. This is a `guess`. We do not use such a copy, because it is Sony code.
 
 The program thus needs a newer firmware that accepts our programs, for example 6.61 with ARK-4. [pspsascore.h](https://github.com/pspdev/pspsdk/blob/c3da4314d783ac26323e5cdaf8163ac369c2089d/src/sascore/pspsascore.h) of PSPSDK describes the functions, the limits and the errors, so most checks can have a `documented` value.
+
+### Clock
+
+The program has 56 checks. The meaning of the functions is `documented` in [psprtc.h](https://github.com/pspdev/pspsdk/blob/c3da4314d783ac26323e5cdaf8163ac369c2089d/src/rtc/psprtc.h) and [pspthreadman.h](https://github.com/pspdev/pspsdk/blob/c3da4314d783ac26323e5cdaf8163ac369c2089d/src/user/pspthreadman.h) of PSPSDK. These facts have a different source:
+
+- **Calendar.** The leap years and the days of each month are those of the Gregorian calendar. `documented` in [RFC 3339](https://www.rfc-editor.org/rfc/rfc3339), appendix C and section 5.7. The program calculates all differences between two dates from this rule
+- **Ticks.** One second has 1,000,000 ticks. `documented` in the function `sceRtcGetTickResolution` of [uOFW](https://github.com/uofw/uofw/blob/f7b0623168842f02cddbdbf9437ac0c2380c51c8/src/kd/rtc/rtc.c)
+- **Text.** The form of a date with a time zone is `documented` in RFC 3339, section 5.6
+
+The program waits for 0.2 s and compares the system time with the real-time clock. It permits a difference of 1 ms. This limit is a `guess`, because we did not measure a console.
+
+These are the values that the program only measures:
+
+| Value | Result on 1.50 |
+|---|---|
+| Error for the month 13 in the days of a month | `800001ff` |
+| Number of a Saturday | 6 |
+| First tick | 0001-01-01 is 0 |
+| One month after 31 January 2005, and one year after 29 February 2004 | 28 February 2005 for the two dates |
+| Time for a wait of 200,000 microseconds | 200,007 or 200,008 |
+| Result of `sceKernelSysClock2USecWide` for 1,234,567 | 1 in the first value, and 234,567 in the second one |
+
+In three places, 1.50 does not agree with PSPSDK. The program only measures these values:
+
+| Fact | PSPSDK | 1.50 |
+|---|---|---|
+| Error for an incorrect minute, second and microsecond in `sceRtcCheckValid` | -5, -6 and -7 | -4, -5 and -6. `inferred` from `rtc.prx` 1.50 at `0xEC4` |
+| Number of the first day of the week | 0 is a Monday | 0 is a Sunday. `inferred` from our run |
+| The two values of `sceKernelSysClock2USecWide` | The low part and the high part | Seconds and microseconds. `inferred` from our run |
+
+It does not examine the date that the user set, the alarm, the DOS time and the functions with `time_t`. In our compiler, `time_t` has 64 bits, and we do not know if the firmware expects 32 bits.
 
 ### Files on the stick
 
