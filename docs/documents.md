@@ -86,6 +86,35 @@ Some old pages do not have this form yet. Correct a page when you change it.
 - Code points to page headings. If you change a heading, search the repo and correct the links.
 - Do not put Sony code, keys or console data in a page.
 
+## Publication
+
+[`tools/wiki.py`](../tools/wiki.py) makes the wiki from the last commit. It writes all pages of `docs/`, and the pages that they link to. It does not use the network. The owner makes the first page of the wiki on GitHub, because the wiki can only be cloned after that [4].
+
+1. Push the commit first, because the wiki links to its files on GitHub.
+2. Run `python3 -I tools/wiki.py NEW_FOLDER`. If a link has no target, or if two pages have the same name, the tool shows an error and writes nothing.
+3. Run `git clone https://github.com/JustAWhiteBloodCell/psp-hardware-emulator.wiki.git WIKI_FOLDER`.
+4. Run `git -C WIKI_FOLDER rm -rq .` to remove the old pages.
+5. Run `cp -R NEW_FOLDER/. WIKI_FOLDER/`, and then `git -C WIKI_FOLDER add -A`.
+6. Look at the changes with `git -C WIKI_FOLDER diff --cached`. Open some pages in an editor that shows Markdown.
+7. Ask the owner. Then run `git -C WIKI_FOLDER commit -m "Publish COMMIT"` and `git -C WIKI_FOLDER push`.
+8. Examine the guesses of this table on the real wiki, and change their labels.
+
+| Fact | Evidence | Trial |
+|---|---|---|
+| The file name is the title of the page. Some characters are not permitted | `documented` [4] | |
+| Only the default branch of the wiki is visible | `documented` [4] | |
+| A link to a page has the full address of that page | `documented` [5] | |
+| `_Sidebar.md` and `_Footer.md` are on each page | `documented` [6] | |
+| A wiki shows Mermaid diagrams | `documented` [7] | |
+| A wiki does not show footnotes, so do not use them | `documented` [8] | |
+| A wiki shows PNG, JPEG and GIF pictures. The page does not name SVG | `documented` [5] | Publish an SVG picture |
+| `Home.md` is the first page | `guess` | Open the address of the wiki without a page name |
+| A `-` in a file name is a space in the title, and a `.` stays | `guess` | Open "Hardware that the 1.50 IPL uses" |
+| A picture in the folder `pictures/` has the address `wiki/pictures/NAME` | `guess` | Publish a page with a picture |
+| Headings have the same anchors as in the repo [8] | `guess` | Follow a link to a heading of a different page |
+
+The GitHub Docs do not tell how a wiki uses folders. Thus the tool puts all pages in one folder.
+
 ## Sources of these rules
 
 We read these pages on 2026-12-26.
@@ -93,3 +122,8 @@ We read these pages on 2026-12-26.
 1. Diátaxis, [home page](https://diataxis.fr/), [Reference](https://diataxis.fr/reference/) and [Tutorials](https://diataxis.fr/tutorials/): the four kinds, and that a reference page only describes
 2. GitHub Docs, [Getting permanent links to files](https://docs.github.com/en/repositories/working-with-files/using-files/getting-permanent-links-to-files): links with a commit
 3. Google developer documentation style guide, [Diagrams, figures, and other images](https://developers.google.com/style/images): the rules for pictures
+4. GitHub Docs, [Adding or editing wiki pages](https://docs.github.com/en/communities/documenting-your-project-with-wikis/adding-or-editing-wiki-pages): the first page, the clone, the branch and the file names
+5. GitHub Docs, [Editing wiki content](https://docs.github.com/en/communities/documenting-your-project-with-wikis/editing-wiki-content): the links and the types of pictures
+6. GitHub Docs, [Creating a footer or sidebar for your wiki](https://docs.github.com/en/communities/documenting-your-project-with-wikis/creating-a-footer-or-sidebar-for-your-wiki): the names of the two files
+7. GitHub Docs, [Creating diagrams](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/creating-diagrams): Mermaid in a wiki
+8. GitHub Docs, [Basic writing and formatting syntax](https://docs.github.com/en/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax): footnotes, and the anchors of headings in a file
