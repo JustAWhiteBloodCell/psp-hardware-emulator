@@ -8,6 +8,7 @@ rust-version.workspace = true
 
 [dependencies]
 console-files = { path = "../../crates/console-files" }
+fatfs = { version = "=0.3.6", default-features = false, features = ["std", "alloc"] }
 serde_json = "=1.0.150"
 psp-core = { path = "../../crates/psp-core" }
 

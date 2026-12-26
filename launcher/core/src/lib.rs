@@ -10,3 +10,4 @@ pub mod place;
 pub mod setup;
 pub mod setup_lines;
 pub mod setup_tool;
+pub mod stick;

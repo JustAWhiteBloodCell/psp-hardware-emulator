@@ -12,12 +12,13 @@ use std::{
 const IMAGE: &str = "nand.bin";
 const LOCK: &str = "lock";
 /// All files of a console. Each program first writes a file with `.new` at its end.
-const FILES: [&str; 6] = [
+const FILES: [&str; 7] = [
     IMAGE,
     "stick.img",
     "nand.changes",
     "syscon",
     "stick.changes",
+    "stick.changes.first",
     "menu.state",
 ];
 const LONGEST_NAME: usize = 64;

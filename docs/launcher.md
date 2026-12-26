@@ -27,6 +27,8 @@ The app reads the title, the number and the oldest firmware from `PARAM.SFO` in 
 
 The app writes new data only into `stick.changes`, as the emulator does. See [the format](formats/stick-image.md). `partition.rs` shows the first partition of the stick with these changes. A write has an effect only after `save`, so an error in the middle changes nothing.
 
+`stick.rs` lists, adds, copies and deletes files with `fatfs`. Before its first write to a stick with changes, it copies them to `stick.changes.first`. This copy then stays. The tests read each result with the Python tools of this project, on FAT16 and FAT32. We did not examine a stick that the firmware wrote.
+
 ## Setup
 
 `setup_tool.rs` starts `tools/start.py` and reads one event from each line of its output. The page `docs/setup-events.md` of the branch `feat/start-events` has the events. `setup.rs` keeps the state of the page. These rules apply:
@@ -43,6 +45,7 @@ These are the direct packages. Only `launcher/` uses them.
 | Package | Use | License |
 |---|---|---|
 | [`gpui`](https://crates.io/crates/gpui/0.3.0) and `gpui_platform` 0.3.0 | The window | Apache 2.0 |
+| [`fatfs`](https://crates.io/crates/fatfs/0.3.6) 0.3.6, 54 KB | The files on a Memory Stick. An error in our own code can destroy saved games | MIT |
 | [`serde_json`](https://crates.io/crates/serde_json/1.0.150) 1.0.150 | The events of the setup. GPUI also uses it | MIT or Apache 2.0 |
 
 On Linux, the app has 441 packages with GPUI 0.3.0 and its options for Wayland and X11. `Cargo.lock` has more, because it is for all systems. The [list of licenses](https://www.gnu.org/licenses/license-list.html) of the GNU project tells these facts:

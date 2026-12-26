@@ -6,11 +6,14 @@ use psp_core::memory_stick::{SECTOR_SIZE, Sector, Storage, StorageError};
 use std::{
     fmt,
     io::{self, ErrorKind, Read, Seek, SeekFrom, Write},
+    ops::ControlFlow,
     path::{Path, PathBuf},
 };
 
 /// The location of the first partition in the first sector.
 const FIRST_ENTRY: usize = 446;
+/// The end of the name of the copy from before the first write.
+const FIRST_CHANGES: &str = ".first";
 const SECTOR: u64 = SECTOR_SIZE as u64;
 
 #[derive(Debug)]
@@ -41,6 +44,19 @@ impl StickFiles {
             image: image.to_owned(),
             changes: changes.to_owned(),
         }
+    }
+
+    /// Keeps a copy of the changes from before the first write of the app.
+    /// The person can thus go back if a write damages the stick.
+    pub fn keep_first_changes(&self) -> Result<(), Error> {
+        let mut name = self.changes.clone().into_os_string();
+        name.push(FIRST_CHANGES);
+        let copy = PathBuf::from(name);
+        if copy.exists() || !self.changes.exists() {
+            return Ok(());
+        }
+        let result = crate::copies::copy_file(&self.changes, &copy, |_| ControlFlow::Continue(()));
+        result.map_err(|error| Error::Files(format!("{}: {error:?}", copy.display())))
     }
 
     pub fn open(&self) -> Result<Partition, Error> {
