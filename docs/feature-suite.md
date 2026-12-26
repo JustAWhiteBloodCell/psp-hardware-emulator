@@ -2,7 +2,7 @@
 
 The feature suite tells a person which features operate on a firmware image. The person can be the developer of a custom firmware (CFW) who wants to know if games will load.
 
-**A part of this page is a design.** The [command](#command) and the programs `module`, `threads`, `clock`, `save-data`, `sound`, `memory`, `files-stick`, `files-disc` and `graphics` exist now. The other programs do not. The label `guess` shows which parts need a trial first.
+**A part of this page is a design.** The [command](#command) and the programs `module`, `threads`, `clock`, `exit`, `save-data`, `sound`, `memory`, `files-stick`, `files-disc` and `graphics` exist now. The other programs do not. The label `guess` shows which parts need a trial first.
 
 The suite has small programs of our own. Each program examines one feature and writes its result. The same programs run in the emulator and on a console.
 
@@ -212,7 +212,7 @@ The sequence is the sequence of the work. The first group has what the first gam
 | `sound-synthesis` | The voices, envelopes and effects of the library `sceSas` | Not possible on 1.50 | See [Sound synthesis](#sound-synthesis) |
 | `clock` | Real-time clock, system time, time zone and calendar calculations | `guest/suite/clock` | See [Clock](#clock). It compares the clocks with each other, because the correct time is not known |
 | `sleep` | The callback before a sleep, the wake-up, and open files after it | To write | The suite presses the power switch. On a console, a person does this |
-| `exit` | HOME, the callback for the exit, and the start of a second program | To write | The second program writes the last line. HOME shows a message of the firmware, so its button needs `--presses` |
+| `exit` | The callback for the exit, and the start of a second program | `guest/suite/exit` | See [Exit](#exit). The second start writes the last line. The suite does not press HOME |
 | `dialogs` | Messages of the system and the keyboard on the screen | To write | A person or `--presses` must close them. The button for "yes" is different in some regions |
 | `fonts` | The font library with the fonts of the firmware | To write, later | It compares sizes, and not pixels, because the fonts are data of Sony |
 
@@ -366,6 +366,33 @@ In three places, 1.50 does not agree with PSPSDK. The program only measures thes
 | The two values of `sceKernelSysClock2USecWide` | The low part and the high part | Seconds and microseconds. `inferred` from our run |
 
 It does not examine the date that the user set, the alarm, the DOS time and the functions with `time_t`. In our compiler, `time_t` has 64 bits, and we do not know if the firmware expects 32 bits.
+
+### Exit
+
+The program has 8 checks. It registers a callback for the exit, calls this callback itself, and then starts its own file a second time with `sceKernelLoadExec`. The first start gives its values to the second one in the argument, and the second start makes all checks:
+
+- The argument of the second start is complete.
+- The callback ran one time, with the correct argument.
+- The variables have the values of the file, and not those of the first start.
+
+The meaning of the functions is `documented` in [psploadexec.h](https://github.com/pspdev/pspsdk/blob/c3da4314d783ac26323e5cdaf8163ac369c2089d/src/user/psploadexec.h) and [pspthreadman.h](https://github.com/pspdev/pspsdk/blob/c3da4314d783ac26323e5cdaf8163ac369c2089d/src/user/pspthreadman.h) of PSPSDK. The free memory is only a `measure`.
+
+These are the results on 1.50. They are `inferred` from the runs in the emulator:
+
+| Way | Result |
+|---|---|
+| Disc | `PASS`, all 8 checks. The two starts have the same free memory |
+| Stick | `NO RESULT`. The menu shows "The game could not be started. (80020146)" |
+
+PSPSDK gives the name `PROHIBIT_LOADMODULE_DEVICE` to this error. The firmware stops the first start before it refuses the second one, so the program cannot write `REFUSED`. The last line of the file is then `measure start-of-second`. Thus this last line tells that the firmware did not do the second start. The picture shows the error.
+
+With the deliberate error, the first check failed and the last line was `FAIL`. We did not run the program on a console or with a different firmware.
+
+**HOME.** The suite does not press this button. We tried it one time on 1.50 in the emulator, after the end of the disc program. The firmware asked "Do you want to quit the game?" with "No" selected. After "Yes", the program ended through its callback and the menu came back. `inferred` from the pictures of this run. These options do the same:
+
+```
+--press home 1150 1154 --press left 1230 1234 --press cross 1260 1264
+```
 
 ### Files on the stick
 
