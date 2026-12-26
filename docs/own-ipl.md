@@ -73,8 +73,8 @@ The IPL refuses a return from sleep now. This is the plan to support it. The fac
 |---|---|---|
 | 1 | Read the start reason before the first write to the main RAM. The test of the RAM writes one word in each 64 KB, so it must be only for a cold start | Sufficient |
 | 2 | Send syscon commands with a data byte. The scratchpad needs `0x24` with a selection | Sufficient |
-| 3 | Calculate the hidden address. This needs a SHA-1 in our own code, because KIRK needs a buffer in the main RAM, which has the data of the kernel | `inferred`, and a run must confirm it. The code is ready in `src/wake.c` and `src/sha1.c` |
-| 4 | Fill the structure (ready in `src/wake.c`) in the graphics memory, and jump to the hidden address | Six values are `inferred`. The value at `0x04` is open. Our function at `0x14` sets the PLL index that it gets, and writes it to the debug port. This is a `guess` |
+| 3 | Calculate the hidden address. This needs a SHA-1 in our own code, because KIRK needs a buffer in the main RAM, which has the data of the kernel | `inferred`, and a [run](hardware/wake-up-1.50.md#comparison-with-a-run) agrees. The code is ready in `src/wake.c` and `src/sha1.c` |
+| 4 | Fill the structure (ready in `src/wake.c`) in the graphics memory, and jump to the hidden address | The values are `inferred`. Our function at `0x14` sets the PLL index that it gets, and writes it to the debug port. This is a `guess` |
 | 5 | Start the memory controller in the same way as for a cold start | Nobody examined this for a console. The emulator does not show an error |
 
 If the hidden address does not have the correct form, the IPL stops with an error. It does not search the RAM for the `jal`.

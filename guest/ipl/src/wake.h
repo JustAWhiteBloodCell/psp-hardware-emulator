@@ -9,8 +9,8 @@ enum { WAKE_SEED_SIZE = 8, WAKE_VALUES_SIZE = 84 };
 
 /* The answers of syscon that the kernel needs. */
 struct wake_answers {
-	uint8_t status, supply, battery_status;
-	uint32_t buttons, capacity, full_capacity;
+	uint8_t status, reason, request, supply, battery_status;
+	uint32_t clock, buttons, capacity, full_capacity;
 };
 
 /* `hidden` and `seed` are bytes 12 to 15 and 16 to 23 of the syscon scratchpad.
