@@ -122,6 +122,20 @@ fn the_driver_gets_the_correct_line() {
     }
 }
 
+/// The driver of 6.61 does the same calculation, but it sets a front porch of 10 lines.
+#[test]
+fn the_driver_gets_the_correct_line_with_other_porches() {
+    for line in [PICTURE_LINES + LINES, PICTURE_LINES + LINES + 8, 2 * LINES] {
+        let mut bench = Bench::started();
+        for (offset, value) in [(0x20, 2), (0x28, 10)] {
+            bench.lcd.write(offset, value, &mut bench.memory).unwrap();
+        }
+        bench.go_to(line);
+        let expected = (line - PICTURE_LINES) % LINES;
+        assert_eq!(bench.lines_after_the_picture(), expected, "line {line}");
+    }
+}
+
 #[test]
 fn small_steps_give_the_same_line_as_one_large_step() {
     let mut bench = Bench::started();

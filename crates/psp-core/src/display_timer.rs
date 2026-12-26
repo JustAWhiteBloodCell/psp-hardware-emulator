@@ -12,7 +12,7 @@ use std::{cell::RefCell, rc::Rc};
 const DEVICE: &str = "display timer";
 const CONTROL: u32 = 0x00;
 const COUNT: u32 = 0x04;
-const COUNT_AT_SYNC: u32 = 0x08;
+const COPIED_COUNT: u32 = 0x08;
 const LIMIT: u32 = 0x0C;
 const STATUS: u32 = 0x20;
 
@@ -62,8 +62,8 @@ impl DisplayTimer {
         self.is_running = is_running;
     }
 
-    fn count_at_sync(&self) -> u32 {
-        let lines = self.lcd.borrow().raster().lines_at_sync;
+    fn copied_count(&self) -> u32 {
+        let lines = self.lcd.borrow().raster().copied_lines;
         lines.wrapping_add(self.offset)
     }
 }
@@ -72,7 +72,7 @@ impl Device for DisplayTimer {
     fn read(&mut self, offset: u32) -> Result<u32, Fault> {
         match offset {
             COUNT => Ok(self.count()),
-            COUNT_AT_SYNC => Ok(self.count_at_sync()),
+            COPIED_COUNT => Ok(self.copied_count()),
             // A write is complete immediately, so no register is busy.
             STATUS => Ok(0),
             _ => Err(unknown_register(offset)),

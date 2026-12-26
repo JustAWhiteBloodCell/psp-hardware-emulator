@@ -12,6 +12,16 @@ use crate::{
 pub(crate) const DEVICE: &str = "LCD controller";
 /// The registers that a program can read and write.
 const REGISTERS: [std::ops::RangeInclusive<u32>; 3] = [0x00..=0x08, 0x10..=0x2C, 0x40..=0x50];
+const STATE: SectionId = SectionId {
+    name: DEVICE,
+    version: 2,
+};
+/// Its copy of the lines is from the end of the vertical sync.
+const OLD_STATE: SectionId = SectionId {
+    version: 1,
+    ..STATE
+};
+
 const CONTROL: u32 = 0x00;
 const HORIZONTAL: u32 = 0x10;
 const VERTICAL: u32 = 0x20;
@@ -112,10 +122,8 @@ impl Device for LcdController {
     }
 
     fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
-        let id = SectionId {
-            name: DEVICE,
-            version: 1,
-        };
+        let is_old = file.has_version(OLD_STATE);
+        let id = if is_old { OLD_STATE } else { STATE };
         let Self {
             registers,
             raster,
@@ -125,6 +133,11 @@ impl Device for LcdController {
             section.value(registers)?;
             section.value(raster)?;
             section.value(pixel_clock)
-        })
+        })?;
+        if is_old {
+            let vertical = self.period(VERTICAL);
+            self.raster.copy_lines_again(&vertical);
+        }
+        Ok(())
     }
 }

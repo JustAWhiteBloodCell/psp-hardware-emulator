@@ -122,7 +122,7 @@ The block starts at `0x1E740000`. It is timer 1 of the peripheral bus. `document
 |---|---|---|---|---|
 | `0x1E740000` | Control | R/W | 0 stops the timer. The driver writes `0x20201` to start it | `inferred` from [2] and [4] |
 | `0x1E740004` | Count | R/W | The number of lines | `inferred` from [4] |
-| `0x1E740008` | Count at sync | R | The count at the end of the last vertical sync | `inferred` from [4] |
+| `0x1E740008` | Copy of the count | R | The count in the 4th line of the last vertical blank. See [Count of the lines](#count-of-the-lines) | `inferred` from [4] |
 | `0x1E74000C` | Limit | W | The driver writes `0xFFFFFFFF`. The name is a guess | `guess` |
 | `0x1E740010` | Unknown | W | The driver writes 0 | `inferred` from [2] and [4] |
 | `0x1E740014` | Unknown | W | The driver writes 0 | `inferred` from [2] and [4] |
@@ -169,7 +169,7 @@ To show black, the driver sets the stride to 0 and uses a small buffer with zero
 | Resolution | 480 | 272 | 272 |
 | Total | 525 | 286 | 286 |
 
-The sources disagree about the Y porches. The totals are the same, so the rate is also the same.
+The sources disagree about the Y porches. The totals are the same, so the rate is also the same. The driver of 6.61 also sets a back porch of 2 and a front porch of 10. `inferred` from our run
 
 The pixel clock is 9 MHz. `documented` [2] Thus the LCD shows 9,000,000 / (525 × 286) = 59.94 pictures each second. `inferred` from these values
 
@@ -181,11 +181,15 @@ The controller sends the picture, the front porch, the sync and the back porch, 
 
 `display.prx` calculates the number of the current line from the display timer. `inferred` from [4]
 
-1. It subtracts the count at sync from the count.
+1. It subtracts the copy of the count from the count.
 2. It subtracts 1 and adds 4.
 3. If the result is 286 or more, it subtracts 286. The number comes from the LCD driver.
 
-The result is 0 in the first line after the picture. The driver compares it with 14, the number of lines without a picture, to find if there is a vertical blank. The number 4 is the front porch plus the sync width of [5]. Thus the hardware copies the count during the last line of the sync.
+The result is 0 in the first line after the picture. The driver compares it with 14, the number of lines without a picture, to find if there is a vertical blank.
+
+Thus the hardware copies the count in the 4th line after the picture. With the porches of [5], this is the last line of the sync. But the driver of 6.61 also adds 4, and its sync is in the lines 10 and 11. Thus the copy does not depend on the porches. `inferred` from `display.prx` of 6.61, at `0x88112568` in the RAM. We do not know which signal makes the copy.
+
+This line is important for a new picture format. In the interrupt of the vertical blank, 6.61 subtracts the number of the line from the first line of the sync. If the result is less than 2, it does not change the format, and it tries again in the next picture. `inferred` from `0x881111A0` and `0x881128E4` in the RAM
 
 Before the driver starts the timer, it selects clock 4. After the start, it selects clock 7. `inferred` from [2] and [4] Thus clock 7 is probably the signal for a new line. This is a `guess`.
 
@@ -205,6 +209,7 @@ The modules are `scanout.rs`, `lcd_controller.rs`, `raster.rs` and `display_time
 - The raster moves while bits 0 and 1 of the control register are 1. If they are 0, it keeps its position. This is a `guess`.
 - The pixel clock is always 9 MHz. The clock select in the system registers has no effect.
 - The line of interrupt 30 is active during the full vertical blank. The interrupt controller uses only its start.
+- A saved state from before the copy moved to the 4th line gets the correct copy when it loads.
 - The display timer always counts the lines, also while its clock is off or different. The driver writes the count again when it continues.
 - The status of the display timer is always 0, because a write is complete immediately.
 - For the display timer, a value that the driver of [4] does not write is a fault. The count accepts all values.
@@ -217,6 +222,7 @@ The modules are `scanout.rs`, `lcd_controller.rs`, `raster.rs` and `display_time
 - **In which line does interrupt 30 start?** Read the Y position in the interrupt handler.
 - **Which pixel has the X and Y position 0?** Read the two positions and the display timer many times.
 - **Which Y porches are correct?** Read `0x1E140020` and `0x1E140028` on each firmware version.
+- **When does the display timer copy the count?** Read `0x1E740008`, the count and the Y position many times. Then set the front porch to 10 and the back porch to 2, and do it again.
 - **What do the bits of `0x1E740000` and the register `0x1E740024` do?** Clear one bit at a time, and read the count.
 - **What does configuration bit 1 do?** Clear it on a console.
 - **Which halves and lines are in the color buffers 4 to 7?** Convert a picture on a console that has a different color in each block.

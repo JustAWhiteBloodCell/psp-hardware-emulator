@@ -7,7 +7,7 @@ use psp_core::{
     fault::Fault,
     lcd_controller::LcdController,
     memory::Memory,
-    saved_state::{StateError, StateFile},
+    saved_state::{SectionId, StateError, StateFile},
     scanout::Scanout,
 };
 use std::{cell::RefCell, rc::Rc};
@@ -100,6 +100,39 @@ fn the_display_timer_needs_the_lcd_controller() {
     Display::new().timer.state(&mut file).unwrap();
     let error = StateError::Absent("LCD controller".to_owned());
     assert_eq!(file.into_bytes(), Err(error));
+}
+
+/// Version 1 has the count from the last line of the sync. The state is in line 5 of the
+/// third picture, so the last 4th line of a vertical blank was line 275 of the second one.
+#[test]
+fn an_old_state_gets_the_copy_of_the_correct_line() {
+    for (back_porch, front_porch, copied_lines) in [(10, 2, 561_u32), (2, 10, 569)] {
+        let mut registers = [0_u32; 0x54 / 4];
+        registers[8..12].copy_from_slice(&[back_porch, 2, front_porch, 272]);
+        let id = SectionId {
+            name: "LCD controller",
+            version: 1,
+        };
+        let mut old = StateFile::save();
+        old.section(id, |section| {
+            section.value(&mut registers)?;
+            for mut value in [0, 5, 2 * 286 + 5, copied_lines] {
+                section.value(&mut value)?;
+            }
+            // The pixel clock: a multiplier, a divisor and a remainder.
+            section.value(&mut 3_u32)?;
+            section.value(&mut 16_u32)?;
+            section.value(&mut 0_u128)
+        })
+        .unwrap();
+        let bytes = old.into_bytes().unwrap();
+        let mut file = StateFile::load(&bytes).unwrap();
+        let mut lcd = LcdController::default();
+        lcd.state(&mut file).unwrap();
+        file.end().unwrap();
+        let mut timer = DisplayTimer::new(Rc::new(RefCell::new(lcd)));
+        assert_eq!(timer.read(0x08), Ok(561), "front porch {front_porch}");
+    }
 }
 
 #[test]
