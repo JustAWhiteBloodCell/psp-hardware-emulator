@@ -32,6 +32,7 @@ PSPDEV=~/pspdev PATH=$PATH:~/pspdev/bin make -C tools/case_record
 |---|---|
 | `recorder.def` | One case for each unit, and the prefixes. These cases examine the recorder itself |
 | `cpu.def` | Shifts, bits, comparisons, products, divisions, branches and `jalr` |
+| `fpu.def` | Calculations with the four rounding modes and the flush bit, conversions, comparisons, branches and FCR31 |
 
 All operands are our own. The groups are not complete yet.
 

@@ -1,0 +1,121 @@
+/* The FPU. $f1 and $f2 are the operands, and $f0 is the result. FCR31 is a part of the state.
+ * No case has an enable bit, because an exception stops the program. */
+
+/* The rounding modes: nearest, zero, up and down. The flush bit is 24. */
+#define FLUSH 0x1000000
+#define MODES(EACH, ...) \
+    EACH(0, __VA_ARGS__), EACH(1, __VA_ARGS__), EACH(2, __VA_ARGS__), EACH(3, __VA_ARGS__)
+
+#define FLOAT_CASE(word, status, first, second) \
+    CASE(CODE(word), STATUS(status), FLOAT(1, first), FLOAT(2, second))
+#define CALCULATE(status, function, first, second) \
+    FLOAT_CASE(SINGLE_FLOAT(function, 0, 1, 2), status, first, second)
+#define CALCULATE_AND_FLUSH(mode, function, first, second) \
+    CALCULATE((mode) | FLUSH, function, first, second)
+#define ALL_MODES(function, first, second) \
+    MODES(CALCULATE, function, first, second), \
+    MODES(CALCULATE_AND_FLUSH, function, first, second)
+
+/* Normal numbers, sums between two numbers, too large and too small results, zeros, infinity and
+ * NaN: quiet, signaling, and two at the same time */
+#define ALL_PAIRS(function) \
+    ALL_MODES(function, 0x3F9D3C21, 0x40B7E156), ALL_MODES(function, 0xC2A41B9E, 0x3E5F2C37), \
+    ALL_MODES(function, 0x41234567, 0xC1234561), ALL_MODES(function, 0x4B000001, 0x3F000000), \
+    ALL_MODES(function, 0x4B000002, 0x3F000000), ALL_MODES(function, 0xCB000001, 0xBF000000), \
+    ALL_MODES(function, 0x40A00000, 0x3FC00000), ALL_MODES(function, 0x40A00000, 0x40A00000), \
+    ALL_MODES(function, 0x7F12AB34, 0x7F45CD67), ALL_MODES(function, 0xFF12AB34, 0x7F45CD67), \
+    ALL_MODES(function, 0x0234ABCD, 0x3D765432), ALL_MODES(function, 0x00912345, 0x80823456), \
+    ALL_MODES(function, 0x00345678, 0x80123456), ALL_MODES(function, 0x00345678, 0x42C7B3A5), \
+    ALL_MODES(function, 0x3F800002, 0x007FFFFE), ALL_MODES(function, 0x80345678, 0x00000000), \
+    ALL_MODES(function, 0x00000000, 0x80000000), ALL_MODES(function, 0x40B7E156, 0x00000000), \
+    ALL_MODES(function, 0x7F800000, 0xFF800000), ALL_MODES(function, 0x7F800000, 0x00000000), \
+    ALL_MODES(function, 0x7FD23456, 0x3F9D3C21), ALL_MODES(function, 0x3F9D3C21, 0xFF923456), \
+    ALL_MODES(function, 0xFFC12345, 0x7FD6789A)
+GROUP(add_s, "add.s", SCALAR, ALL_PAIRS(0x00))
+GROUP(sub_s, "sub.s", SCALAR, ALL_PAIRS(0x01))
+GROUP(mul_s, "mul.s", SCALAR, ALL_PAIRS(0x02))
+GROUP(div_s, "div.s", SCALAR, ALL_PAIRS(0x03))
+
+/* An instruction with one operand has the number 0 in the field of the second one. */
+#define FLOAT_UNARY(status, function, value) \
+    CASE(CODE(SINGLE_FLOAT(function, 0, 1, 0)), STATUS(status), FLOAT(1, value))
+#define ROOTS(value) MODES(FLOAT_UNARY, 0x04, value), FLOAT_UNARY(FLUSH, 0x04, value)
+GROUP(sqrt_s, "sqrt.s", SCALAR,
+    ROOTS(0x40400000), ROOTS(0x3F9D3C21), ROOTS(0x4123D70B), ROOTS(0x40C80000),
+    ROOTS(0x7F12AB34), ROOTS(0x00912345), ROOTS(0x00345678), ROOTS(0x00000003),
+    ROOTS(0x00000000), ROOTS(0x80000000), ROOTS(0x7F800000), ROOTS(0xFF800000),
+    ROOTS(0xC123D70B), ROOTS(0x80345678), ROOTS(0x7FD23456), ROOTS(0xFF923456))
+
+/* abs.s, mov.s and neg.s */
+#define SIGNS(value) \
+    FLOAT_UNARY(0, 0x05, value), FLOAT_UNARY(FLUSH, 0x05, value), \
+    FLOAT_UNARY(0, 0x06, value), FLOAT_UNARY(FLUSH, 0x06, value), \
+    FLOAT_UNARY(0, 0x07, value), FLOAT_UNARY(FLUSH, 0x07, value)
+GROUP(sign, "sign", SCALAR,
+    SIGNS(0xC2A41B9E), SIGNS(0x3F9D3C21), SIGNS(0x80345678), SIGNS(0x00000000),
+    SIGNS(0xFF800000), SIGNS(0xFFC12345), SIGNS(0x7F923456))
+
+/* round.w.s, trunc.w.s, ceil.w.s, floor.w.s and cvt.w.s */
+#define FLOAT_TO_INTEGER(value) \
+    MODES(FLOAT_UNARY, 0x0C, value), MODES(FLOAT_UNARY, 0x0D, value), \
+    MODES(FLOAT_UNARY, 0x0E, value), MODES(FLOAT_UNARY, 0x0F, value), \
+    MODES(FLOAT_UNARY, 0x24, value)
+GROUP(to_integer, "to-integer", SCALAR,
+    FLOAT_TO_INTEGER(0x3F000000), FLOAT_TO_INTEGER(0xBF000000), FLOAT_TO_INTEGER(0x40600000),
+    FLOAT_TO_INTEGER(0x40900000), FLOAT_TO_INTEGER(0xC0900000), FLOAT_TO_INTEGER(0x40A9999A),
+    FLOAT_TO_INTEGER(0xC0A9999A), FLOAT_TO_INTEGER(0x00345678), FLOAT_TO_INTEGER(0x80345678),
+    FLOAT_TO_INTEGER(0x4B1234F7), FLOAT_TO_INTEGER(0x4EFFFFFE), FLOAT_TO_INTEGER(0x4F000000),
+    FLOAT_TO_INTEGER(0xCF000000), FLOAT_TO_INTEGER(0xCF000002), FLOAT_TO_INTEGER(0x7F800000),
+    FLOAT_TO_INTEGER(0xFF800000), FLOAT_TO_INTEGER(0x7FD23456), FLOAT_TO_INTEGER(0xFF923456))
+
+#define FROM_INTEGER(mode, value) \
+    CASE(CODE(CVT_S_W(0, 1)), STATUS(mode), FLOAT(1, value))
+GROUP(from_integer, "from-integer", SCALAR,
+    MODES(FROM_INTEGER, 0), MODES(FROM_INTEGER, 0xFFFFFFF3), MODES(FROM_INTEGER, 0x02000002),
+    MODES(FROM_INTEGER, 0x02000006), MODES(FROM_INTEGER, 0xFDFFFFFE),
+    MODES(FROM_INTEGER, 0x7FFFFFFF), MODES(FROM_INTEGER, 0x80000000),
+    MODES(FROM_INTEGER, 0x12345679))
+
+/* The 16 comparisons, with their numbers */
+#define COMPARE(number, first, second) CALCULATE(0, 0x30 + (number), first, second)
+#define COMPARISONS(first, second) \
+    COMPARE(0, first, second), COMPARE(1, first, second), COMPARE(2, first, second), \
+    COMPARE(3, first, second), COMPARE(4, first, second), COMPARE(5, first, second), \
+    COMPARE(6, first, second), COMPARE(7, first, second), COMPARE(8, first, second), \
+    COMPARE(9, first, second), COMPARE(10, first, second), COMPARE(11, first, second), \
+    COMPARE(12, first, second), COMPARE(13, first, second), COMPARE(14, first, second), \
+    COMPARE(15, first, second)
+GROUP(compare_s, "compare.s", SCALAR,
+    COMPARISONS(0x3F9D3C21, 0x40B7E156), COMPARISONS(0x40B7E156, 0xC2A41B9E),
+    COMPARISONS(0xC2A41B9E, 0xC1234561), COMPARISONS(0x40B7E156, 0x40B7E156),
+    COMPARISONS(0x80000000, 0x00000000), COMPARISONS(0x80345678, 0x00000000),
+    COMPARISONS(0x00123456, 0x00345678), COMPARISONS(0x7FD23456, 0x3F9D3C21),
+    COMPARISONS(0x3F9D3C21, 0xFFC12345), COMPARISONS(0x3F9D3C21, 0x7F923456))
+
+/* The condition is bit 23, and it has the opposite value before the comparison. Thus the cases
+ * without a nop tell if a branch uses the old one. Each ori sets one bit of $2. */
+#define CONDITION 0x800000
+#define LATE_BRANCH(type, second, status) \
+    CASE(CODE(SINGLE_FLOAT(0x32, 0, 1, 2), NOP, FLOAT_BRANCH(type, 2), ORI(2, 2, 1), \
+              ORI(2, 2, 2), ORI(2, 2, 4)), \
+         WORD(2, 0), STATUS(status), FLOAT(1, 0x40A00000), FLOAT(2, second))
+#define DIRECT_BRANCH(type, second, status) \
+    CASE(CODE(SINGLE_FLOAT(0x32, 0, 1, 2), FLOAT_BRANCH(type, 2), ORI(2, 2, 1), \
+              ORI(2, 2, 2), ORI(2, 2, 4)), \
+         WORD(2, 0), STATUS(status), FLOAT(1, 0x40A00000), FLOAT(2, second))
+#define FLOAT_BRANCHES(type) \
+    LATE_BRANCH(type, 0x40A00000, 0), LATE_BRANCH(type, 0, CONDITION), \
+    DIRECT_BRANCH(type, 0x40A00000, 0), DIRECT_BRANCH(type, 0, CONDITION)
+GROUP(branch_float, "branch-float", SCALAR,
+    FLOAT_BRANCHES(0), FLOAT_BRANCHES(1), FLOAT_BRANCHES(2), FLOAT_BRANCHES(3))
+
+/* FCR0, and the known bits of FCR31: the mode, the flags, the causes, the condition and the flush
+ * bit. The last cases tell which instruction clears the causes and keeps the flags. */
+#define STATUS_KEPT(value) CASE(CODE(CTC1(3, 31), NOP, NOP, CFC1(2, 31)), WORD(3, value))
+GROUP(control_float, "control-float", SCALAR,
+    CASE(CODE(CFC1(2, 0))),
+    STATUS_KEPT(1), STATUS_KEPT(2), STATUS_KEPT(3), STATUS_KEPT(0x7C), STATUS_KEPT(0x1F000),
+    STATUS_KEPT(CONDITION), STATUS_KEPT(FLUSH),
+    CALCULATE(0x1F07C, 0x00, 0x40A00000, 0x3FC00000),
+    FLOAT_UNARY(0x1F07C, 0x06, 0x40A00000),
+    CALCULATE(0x1F07C, 0x32, 0x40A00000, 0x3FC00000))

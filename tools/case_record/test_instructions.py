@@ -16,6 +16,7 @@ OBJDUMP = PSPDEV / "bin/psp-objdump"
 ASSEMBLER = PSPDEV / "bin/psp-as"
 # The disassembler uses these names for "ori rt, $0, value", "addiu" and an empty word.
 HELPERS = {"nop", "li", "ori", "addiu"}
+COMPARISONS = "f un eq ueq olt ult ole ule sf ngle seq ngl lt nge le ngt"
 # Without the size at the end of the name: .s, .p, .t or .q
 MNEMONICS = {
     "cpu": "addu",
@@ -34,6 +35,17 @@ MNEMONICS = {
     "branch-zero": "blez bgtz blezl bgtzl bltz bgez bltzl bgezl bltzal bgezal bltzall bgezall",
     "branch-equal": "beq bne beql bnel",
     "jump-register": "jalr subu",
+    "add.s": "add",
+    "sub.s": "sub",
+    "mul.s": "mul",
+    "div.s": "div",
+    "sqrt.s": "sqrt",
+    "sign": "abs mov neg",
+    "to-integer": "round.w trunc.w ceil.w floor.w cvt.w",
+    "from-integer": "cvt.s.w",
+    "compare.s": " ".join(f"c.{name}" for name in COMPARISONS.split()),
+    "branch-float": "c.eq bc1f bc1t bc1fl bc1tl",
+    "control-float": "cfc1 ctc1 add mov c.eq",
 }
 
 

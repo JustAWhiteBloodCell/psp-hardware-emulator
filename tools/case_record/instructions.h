@@ -14,4 +14,12 @@
 /* A branch that compares one register with 0 */
 #define COMPARE_ZERO(code, rs, offset) IMMEDIATE(0x01, code, rs, offset)
 
+/* The FPU: numbers of registers. "type" is 0 to 3 for bc1f, bc1t, bc1fl and bc1tl. */
+#define SINGLE_FLOAT(function, fd, fs, ft) \
+    (0x46000000 | (ft) << 16 | (fs) << 11 | (fd) << 6 | (function))
+#define CVT_S_W(fd, fs) (0x46800020 | (fs) << 11 | (fd) << 6)
+#define FLOAT_BRANCH(type, offset) IMMEDIATE(0x11, type, 8, offset)
+#define CFC1(rt, control) IMMEDIATE(0x11, rt, 2, (control) << 11)
+#define CTC1(rt, control) IMMEDIATE(0x11, rt, 6, (control) << 11)
+
 #endif

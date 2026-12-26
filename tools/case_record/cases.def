@@ -5,3 +5,4 @@
 
 #include "groups/recorder.def"
 #include "groups/cpu.def"
+#include "groups/fpu.def"
