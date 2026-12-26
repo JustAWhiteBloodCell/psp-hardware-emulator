@@ -206,7 +206,18 @@ An IPL must decrypt 13 files: `sysmem`, `loadcore` and the 11 files of the decry
 | Keys in the image | The tool that makes the image copies the necessary keys from `firmware/keys.txt` of the user into the data of the IPL | The image then contains keys, as an official one does. It must stay in `firmware/` |
 | Decrypted files in the image | The tool decrypts the 13 files, and the function of the IPL only copies the result | `flash0` or a different area then has data that is not in the official firmware |
 
-The first way keeps the files of `flash0` unchanged. [~PSP module](../formats/psp-module.md) describes the format.
+We use the first way, because it keeps the files of `flash0` unchanged. The tool copies only the tables that the 13 files need. [~PSP module](../formats/psp-module.md) describes the format.
+
+### One key for the IPL and the modules
+
+**An IPL with an invented key cannot start a kernel with the official modules.** [KIRK command 1](kirk.md#operation-of-command-1) has only one fixed AES key, which is in the hardware. Two different programs use it:
+
+- The boot ROM decrypts each block of the IPL with it.
+- The IPL and `memlmd` decrypt the second layer of each module of 1.50 with it.
+
+If the key file has an invented key, the emulator accepts our IPL blocks that a tool encrypted with the same key. KIRK then refuses the official modules. If the key file has the real key, the modules are correct, but KIRK accepts an IPL block only if it is encrypted with the real key too.
+
+A console always has the real key, so an IPL for a console needs it. No key can go into git.
 
 ## State of the hardware
 
