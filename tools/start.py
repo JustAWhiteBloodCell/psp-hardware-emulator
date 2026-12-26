@@ -4,6 +4,7 @@
 Use the same command each time. The second time, it starts immediately.
 """
 import argparse
+import contextlib
 import os
 import shutil
 import struct
@@ -15,6 +16,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from check_keys import CONSOLE, FILES_1_50, FILES_2_00, UPDATER
 from fw_inventory import check_updater
+from id_storage import read_storage
+from ipl_image import ImageError
 
 TOP = Path(__file__).resolve().parent.parent
 NAMES = {**dict.fromkeys(("1.50", "1.51", "1.52"), UPDATER | FILES_1_50),
@@ -57,12 +60,24 @@ def absent_tools():
 
 
 def version_of(updater):
-    return check_updater(updater.read_bytes()).split("'")[1]
+    try:
+        return check_updater(updater.read_bytes()).split("'")[1]
+    except (ValueError, IndexError, struct.error) as error:
+        raise SetupError(f"{updater} is not a correct updater: {error}") from None
 
 
 def key_lines(file):
     lines = file.read_text().splitlines() if file.exists() else []
     return {line.split("=")[0].strip(): line for line in lines if "=" in line and line[0] != "#"}
+
+
+@contextlib.contextmanager
+def new_file(out):
+    """An interruption leaves only the file with the other name."""
+    part = out.with_name(out.name + ".new")
+    part.unlink(missing_ok=True)
+    yield part
+    part.replace(out)
 
 
 def add_keys(necessary):
@@ -80,7 +95,10 @@ def add_keys(necessary):
         new = key_lines(Path(folder) / "keys.txt")
     text = file.read_text() if old else "# Do not share this file. See firmware/README.md."
     lines = [line for name, line in new.items() if name not in old]
-    file.write_text("\n".join([text.rstrip("\n"), *lines, ""]))
+    with new_file(file) as part:
+        part.write_text("\n".join([text.rstrip("\n"), *lines, ""]))
+        if old:
+            shutil.copymode(file, part)
 
 
 def make_nand(updater, out):
@@ -95,16 +113,13 @@ def make_nand(updater, out):
         if not ipl.exists():
             ipl = Path(folder) / "ipl.bin"
             run(*python, "tools/updater_ipl.py", updater, ipl)
-        # An interruption leaves only the file with the other name.
-        new = out.with_name("nand.bin.new")
-        new.unlink(missing_ok=True)
-        run(*python, "tools/nand_image.py", ipl, files / "flash0", new, "--invented-regions")
-        new.rename(out)
+        with new_file(out) as part:
+            run(*python, "tools/nand_image.py", ipl, files / "flash0", part, "--invented-regions")
 
 
 def make_stick(out):
-    with tempfile.TemporaryDirectory() as folder:
-        run(sys.executable, "-I", "tools/stick_image.py", folder, out, "--megabytes", 1024)
+    with tempfile.TemporaryDirectory() as folder, new_file(out) as part:
+        run(sys.executable, "-I", "tools/stick_image.py", folder, part, "--megabytes", 1024)
 
 
 def make_console(updater, version):
@@ -120,7 +135,20 @@ def make_console(updater, version):
     return console
 
 
+def examine_regions(console):
+    """An image from an older command can have no region codes. An unknown storage is not an error."""
+    try:
+        leaves = read_storage((console / "nand.bin").read_bytes())
+    except ImageError:
+        return
+    if not leaves:
+        raise SetupError(f"{console} cannot read a disc, because its image has no region codes. "
+                         "Give this folder a different name, and use the same command again")
+
+
 def start(console, disc):
+    if disc:
+        examine_regions(console)
     emulator = TOP / "target/fast/psp", "--console", console
     if not (console / "nand.changes").exists():
         print(FIRST_START + ("\nThen the game starts." if disc else ""), flush=True)
@@ -152,9 +180,12 @@ def main(argv):
     except subprocess.CalledProcessError as error:
         print(f"start: this command failed: {' '.join(error.cmd)}", file=sys.stderr)
         return 1
-    except (SetupError, OSError, ValueError, IndexError, struct.error) as error:
+    except (SetupError, OSError) as error:
         print(f"start: {error}", file=sys.stderr)
         return 1
+    except KeyboardInterrupt:
+        print("start: interrupted. Use the same command to continue", file=sys.stderr)
+        return 130
     return 0
 
 

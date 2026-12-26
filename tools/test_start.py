@@ -9,7 +9,12 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import id_storage
+import ipl_image
+import region_leaves
 import start as tool
+
+VERSION_OF = tool.version_of
 
 
 class StartTest(unittest.TestCase):
@@ -47,7 +52,7 @@ class StartTest(unittest.TestCase):
             (ipl / "psp_ipl.bin").touch()
         for name in ("tools/nand_image.py", "tools/stick_image.py"):
             if name in words:
-                next(Path(w) for w in words if w.endswith((".bin.new", ".img"))
+                next(Path(w) for w in words if w.endswith((".bin.new", ".img", ".img.new"))
                      and "consoles" in w).touch()
         if words[0].endswith("psp"):
             (Path(words[2]) / "nand.changes").touch()
@@ -87,6 +92,47 @@ class StartTest(unittest.TestCase):
         keys.write_text("kirk1 = 99")
         self.start(self.updater)
         self.assertEqual(keys.read_text(), "kirk1 = 99\nmodule-console-1 = 22\n")
+
+    def test_a_failure_during_the_write_keeps_the_old_key_file(self):
+        keys = self.top / "firmware/keys.txt"
+        keys.parent.mkdir()
+        keys.write_text("kirk1 = 99\n")
+        with mock.patch.object(Path, "replace", side_effect=OSError("no space")):
+            self.assertEqual(self.start(self.updater), 1)
+        self.assertEqual(keys.read_text(), "kirk1 = 99\n")
+
+    def test_an_unfinished_image_gets_a_different_name(self):
+        self.start(self.updater)
+        for name in ("nand_image", "stick_image"):
+            words = " ".join(self.used(f"tools/{name}.py")[0])
+            self.assertIn(".new", words)
+
+    def test_tells_that_an_old_console_cannot_read_a_disc(self):
+        nand = self.top / "firmware/consoles/psp-250/nand.bin"
+        nand.parent.mkdir(parents=True)
+        nand.write_bytes(self.image())
+        self.assertEqual(self.start(self.updater, self.disc), 1)
+        self.assertIn("psp-250", self.text.getvalue())
+        self.assertEqual(self.used("target/fast/psp"), [])
+        nand.write_bytes(self.image(region_leaves.make_leaves(region_leaves.CODES)))
+        self.assertEqual(self.start(self.updater, self.disc), 0)
+
+    def image(self, leaves=None):
+        pages = id_storage.FIRST_PAGE + 2 * ipl_image.PAGES_PER_BLOCK
+        image = bytearray(b"\xff" * pages * (ipl_image.PAGE + ipl_image.SPARE))
+        if leaves:
+            id_storage.add_storage(image, leaves)
+        return image
+
+    def test_an_interruption_shows_no_traceback(self):
+        self.patch("run", mock.Mock(side_effect=KeyboardInterrupt))
+        self.assertEqual(self.start(self.updater), 130)
+        self.assertIn("same command", self.text.getvalue())
+
+    def test_the_error_of_a_wrong_updater_has_the_name_of_the_file(self):
+        self.patch("version_of", VERSION_OF)
+        self.assertEqual(self.start(self.disc), 1)
+        self.assertIn("game.iso", self.text.getvalue())
 
     def test_refuses_a_version_that_does_not_start(self):
         self.version = "3.52"
