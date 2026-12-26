@@ -97,9 +97,22 @@ The program reads all headers with it. It calculates the values with a variable 
 
 - **Start of a part.** The program never looks for it. Thus the unit finds it. `inferred` from `0x84678` Each part in the stream of the game starts after the bytes 0, 0 and 1. `inferred` from our run
 - **Additional bytes.** The unit removes a byte with the value 3 after two bytes with the value 0. The program has no code for this. The headers of the game contain one such byte. Without it, all fields have usual values. `inferred` from our run
-- **End of a part.** Two bytes with the value 0 and then a byte below 3 are not in a part, so the emulator stops there. The next bits are 0, 363 gives 1, and there is a warning. This is a `guess`.
+- **End of a part.** Two bytes with the value 0 and then a byte below 3 are not in a part, so the emulator stops there. The next bits are 0, 363 gives 1, and there is a warning for each read and each write of 0 to 360 after that. This is a `guess`.
 
 The first video of the game has these values: profile 77, level 21, 480 x 272 pixels, one reference picture, and no pairs of macroblocks. The bit for the type of entropy decoding is 1. `inferred` from our run
+
+#### Reads after the end of a part
+
+`P` reads 363 in only one function, which reads a number of variable length. It does this only after 25 bits with the value 0, and 1 then gives error 19. `inferred` from `0x84120` of 2.50 and `0x8833BE64` of 6.61
+
+A game on 6.61 read after the end of a part two times, each time after the user stopped a video. This gave 6 warnings. All facts here are `inferred` from the code of 6.61 and from this run:
+
+1. The function at `0x883399E4` stops the decoder. It also clears a flag at `0x0018BDC0` in the local RAM. This flag tells that the stream has two delays in each part of type 6.
+2. The main CPU sends one more picture of the old video. `P` reads its part of type 6 without the two delays, so each later field starts 14 bits too early.
+3. The incorrect fields select more data than the part has. `P` reads up to 23 bits after the end.
+4. `P` stores the bits only as the time of the picture. It does not read 363, and it finds no error. Then it decodes the picture from the next part, which is complete.
+
+Thus the firmware causes these reads, and the zeros change no pixel. A console can give different bits here, and then the time of this one picture is different.
 
 ### Entropy decoding
 
@@ -251,7 +264,8 @@ The program then starts each macroblock with a write to 33F, and the unit counts
 
 `P` reads the types, the data for the neighbors, the motion vectors and the prediction modes of each macroblock. A decoder for complete pictures does not give them. The unit gives 0 for 302 to 32F, 332, 333, 33F, 503 to 52F, 582 to 585 and 58F.
 
-- `P` uses these values only as inputs for the unit. `inferred` from its code, and from a run of 643 pictures in which each value was 0
+- `P` uses these values to calculate other inputs for the unit, and to select which inputs it writes. `inferred` from its code, and from a run of 643 pictures in which each value was 0
+- No decision with these values goes to an error of `P`. `inferred` from the program of 6.61. In a trial, we followed the values through its registers and its memory for 271 pictures of a game. The [errors](#ready-bits) 17 to 21 do not use them. The trial did not follow copies by DMA.
 - The unit ignores the numbers that `P` calculates from them.
 - There is one warning for each picture. A different program that uses the values does not operate correctly.
 
