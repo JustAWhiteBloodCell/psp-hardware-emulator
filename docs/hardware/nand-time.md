@@ -54,3 +54,7 @@ The result is `verified` only for a PSP-1001 with this chip. The test does not m
 - **Which functions of the 6.60 driver can a module use?** The numbers of the functions can be different in each firmware. Examine this before you write the program.
 - **Is the time of the first page in a block different?** Compare it with the other pages in part 2.
 - **Does the CPU clock change the time?** Do the test a second time with a different clock. This is not a part of the first test.
+
+## Sources
+
+This page is a proposal, so it has no results. The numbers for the comparison come from the data sheet of the K9F5608U0C and from the driver. The page about the [NAND](nand.md#sources) gives these sources.

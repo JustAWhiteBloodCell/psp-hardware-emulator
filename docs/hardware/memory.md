@@ -29,4 +29,4 @@ An access after the end of our regions is a fault, so we will see if a firmware 
 
 1. [PSPTEK](https://uofw.github.io/upspd/docs/hardware/PSPTEK.htm), memory map
 2. moonlight, [custom IPL sample](https://forums.ps2dev.org/viewtopic.php?t=8850), 2007
-3. PPSSPP, [Core/MemMap.h](https://github.com/hrydgard/ppsspp/blob/master/Core/MemMap.h)
+3. PPSSPP, [Core/MemMap.h](https://github.com/hrydgard/ppsspp/blob/29f0a23d470b160606fe0c25f0f663baa3b8d226/Core/MemMap.h)

@@ -215,4 +215,4 @@ These changes do not have an effect on a correct NAND:
 ## Sources
 
 1. uOFW, `src/preipl/loader.S` and `src/preipl/payload.S`. The author of our code must not open them.
-2. uOFW, [`src/ipl/ipl.c`](https://github.com/uofw/uofw/blob/master/src/ipl/ipl.c)
+2. uOFW, [`src/ipl/ipl.c`](https://github.com/uofw/uofw/blob/f7b0623168842f02cddbdbf9437ac0c2380c51c8/src/ipl/ipl.c#L16-L58)

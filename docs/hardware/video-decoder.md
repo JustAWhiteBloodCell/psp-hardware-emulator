@@ -210,7 +210,7 @@ The program writes four addresses for each picture, in the [form of the unit](#i
 - A buffer has columns with a width of 16 bytes. All lines of one column come before the next column.
 - The two color values of a pixel pair are adjacent. The blue value is the first one.
 
-`inferred` from our run: a game on 2.50 shows its video correctly with these rules. JPCSP describes the same division. `documented` [2] The [color conversion](display.md#color-conversion) of the main CPU reads these buffers.
+`inferred` from our run: a game on 2.50 shows its video correctly with these rules. JPCSP describes the same division for the brightness. `documented` [2] For the color, it disagrees: there, the two buffers of a pair have the same half and different lines. See [Picture buffers](display.md#picture-buffers). The [color conversion](display.md#color-conversion) of the main CPU reads these buffers.
 
 ### Errors
 
@@ -300,4 +300,4 @@ A decoder of the host has its own state, and a [saved state](../design.md#saved-
 ## Sources
 
 1. ITU, [H.264](https://www.itu.int/rec/T-REC-H.264). We did not read it. The file did not load
-2. JPCSP, [`sceVideocodec.java`](https://github.com/jpcsp/jpcsp/blob/master/src/jpcsp/HLE/modules/sceVideocodec.java)
+2. JPCSP, [`sceVideocodec.java`](https://github.com/jpcsp/jpcsp/blob/00ac4d6daedd89c0492093ae83fb0d3d819af414/src/jpcsp/HLE/modules/sceVideocodec.java#L303-L412)

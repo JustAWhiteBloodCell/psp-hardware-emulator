@@ -236,4 +236,4 @@ The modules are `scanout.rs`, `lcd_controller.rs`, `raster.rs` and `display_time
 3. uOFW, [`src/kd/lowio/lcdc.c`](https://github.com/uofw/uofw/blob/f7b0623168842f02cddbdbf9437ac0c2380c51c8/src/kd/lowio/lcdc.c)
 4. The module `display.prx` of firmware 1.50
 5. The module `lcdc.prx` of firmware 1.50
-6. JPCSP, [`MMIOHandlerDmacplus.java`](https://github.com/jpcsp/jpcsp/blob/master/src/jpcsp/memory/mmio/MMIOHandlerDmacplus.java) and [`sceMpegbase.java`](https://github.com/jpcsp/jpcsp/blob/master/src/jpcsp/HLE/modules/sceMpegbase.java)
+6. JPCSP, [`MMIOHandlerDmacplus.java`](https://github.com/jpcsp/jpcsp/blob/00ac4d6daedd89c0492093ae83fb0d3d819af414/src/jpcsp/memory/mmio/MMIOHandlerDmacplus.java#L271-L345) and [`sceMpegbase.java`](https://github.com/jpcsp/jpcsp/blob/00ac4d6daedd89c0492093ae83fb0d3d819af414/src/jpcsp/HLE/modules/sceMpegbase.java)

@@ -276,3 +276,11 @@ We stopped here on purpose. We did not read or write the value, and we do not tr
 - **Which areas can the IPL use safely for the files?** Record the memory that the kernel writes until `init` has loaded the last file.
 - **What is different at a return from sleep?** This page is only for a cold start.
 - **Does a console accept this state?** We compared nothing with a console.
+
+## Sources
+
+There are no outside sources for the facts about 1.50.
+
+1. The 1.50 IPL, and `sysmem.prx`, `loadcore.prx` and `init.prx` of 1.50: the sequence, the structures and the calls
+2. A cold start of 1.50 in the emulator, with a record of each value that the kernel read before it wrote it: the state of the hardware
+3. `boot2` of 6.61, and a start of 6.61 with the unchanged cIPL of ARK-4 in the emulator: the [part for 6.61](#661-a-value-that-probably-comes-from-the-boot-rom). The page about the [start of CFW](cfw-start.md#sources) has the sources for this cIPL

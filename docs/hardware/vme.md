@@ -21,7 +21,7 @@ The facts have these sources, if they give no other label:
 | `0x040FF000` | [DMA](media-engine.md#dma-of-the-vme) |
 | `0x04100000` | [Unit for variable lengths](media-engine.md#unit-for-variable-lengths) |
 
-- Each buffer has 8 KiB, and there are 4 + 4 of them. A word has 24 bits of data. `documented` [2]
+- Each buffer has 8 KiB, and there are 4 + 4 of them. A word has 24 bits of data. `documented` [2] [3]
 - The DMA uses the addresses of words. See [Media Engine](media-engine.md#memory-of-the-vme).
 
 ## DMA commands
@@ -172,7 +172,7 @@ Configuration 25 makes a Fourier transform with 64 complex values and 6 stages. 
 ## Run
 
 - Each turn of the loops reads the inputs, does the operation of each element, and writes the outputs. An output that does not move in the inner loop keeps the last result.
-- The VME has delays of some cycles between an input and an output. `documented` [2] We do not know them. Thus a read of a word that the same run wrote less than 5 turns before is a fault. Configurations 11 and 12 read such a word after 5 turns. It is `inferred` that they get the new value, because they make no sine wave with the old one.
+- The VME has delays of some cycles between an input and an output. `documented` [2] That source thinks of approximately 10 stages, from one test. We do not know the exact numbers. Thus a read of a word that the same run wrote less than 5 turns before is a fault. Configurations 11 and 12 read such a word after 5 turns. It is `inferred` that they get the new value, because they make no sine wave with the old one.
 - A generator with more than 8,192 turns is a fault. This is a limit of the emulator, and not of the VME. The product of the three loops can be 2^42, and the largest configuration of the program has 3,072 turns.
 
 ## Arithmetic
@@ -249,7 +249,7 @@ For each test, use a PSP-1001 and invented data. Load an invented configuration 
 The licenses are those of the projects. We used only facts, and no code.
 
 1. `mebooter.prx` of 1.50. See [kernel-start-1.50.md](kernel-start-1.50.md)
-2. psp-media-engine-cracking-the-unknown, [`the-vme-bitstream-and-datapath.md`](https://github.com/mcidclan/psp-media-engine-cracking-the-unknown/blob/main/the-psp-virtual-mobile-engine/the-vme-bitstream-and-datapath.md). The license is MIT. The author marks many entries as not sure
-3. The same project, [`vme-bitstream-v0.2.md`](https://github.com/mcidclan/psp-media-engine-cracking-the-unknown/blob/main/the-psp-virtual-mobile-engine/bitstream/vme-bitstream-v0.2.md) and [`vme-bitstream-v0.3.md`](https://github.com/mcidclan/psp-media-engine-cracking-the-unknown/blob/main/the-psp-virtual-mobile-engine/bitstream/vme-bitstream-v0.3.md)
+2. psp-media-engine-cracking-the-unknown, [`the-vme-bitstream-and-datapath.md`](https://github.com/mcidclan/psp-media-engine-cracking-the-unknown/blob/f921778663f0c72d929006bacba9f7d0390de49f/the-psp-virtual-mobile-engine/the-vme-bitstream-and-datapath.md). The license is MIT. The author marks many entries as not sure
+3. The same project, [`vme-bitstream-v0.2.md`](https://github.com/mcidclan/psp-media-engine-cracking-the-unknown/blob/f921778663f0c72d929006bacba9f7d0390de49f/the-psp-virtual-mobile-engine/bitstream/vme-bitstream-v0.2.md#L5-L19) and [`vme-bitstream-v0.3.md`](https://github.com/mcidclan/psp-media-engine-cracking-the-unknown/blob/f921778663f0c72d929006bacba9f7d0390de49f/the-psp-virtual-mobile-engine/bitstream/vme-bitstream-v0.3.md#L15-L220)
 4. MultimediaWiki, [ATRAC3plus](https://wiki.multimedia.cx/index.php/ATRAC3plus)
-5. vme2-next-level, [`running.md`](https://raw.githubusercontent.com/Th6uD1nk/vme2-next-level/main/doc/vmee/running.md). The license is MIT. We read only its documents
+5. vme2-next-level, [`running.md`](https://github.com/Th6uD1nk/vme2-next-level/blob/26802c1daf943b57caf23328e183d41157e0f05f/doc/vmee/running.md#L166). The license is MIT. We read only its documents

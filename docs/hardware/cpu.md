@@ -61,15 +61,15 @@ The usual MIPS instructions operate as the MIPS manual tells. `documented` [3] T
 
 | Instruction | Operation | Label |
 |---|---|---|
-| `clz`, `clo` | Count the first 0 bits or 1 bits | `documented` [4] |
-| `min`, `max` | Select one of two signed values | `documented` [4] |
+| `clz`, `clo` | Count the first 0 bits or 1 bits | `documented` [2] |
+| `min`, `max` | Select one of two signed values | `documented` [2] |
 | `movz`, `movn` | Move if the second register is 0, or not 0 | `documented` [3] |
-| `madd`, `maddu`, `msub`, `msubu` | Multiply, and then change the 64-bit value in HI and LO | `documented` [4] |
+| `madd`, `maddu`, `msub`, `msubu` | Multiply, and then change the 64-bit value in HI and LO | `documented` [2] |
 | `rotr`, `rotrv` | Rotate to the right | `documented` [2] |
 | `seb`, `seh` | Extend the sign of a byte or 16 bits | `documented` [2] |
 | `wsbh`, `wsbw` | Change the byte sequence in each 16 bits, or in the word | `documented` [2] |
 | `bitrev` | Change the sequence of all bits | `documented` [2] |
-| `ext`, `ins` | Copy a bit field from or to the low bits | `documented` [4] |
+| `ext`, `ins` | Copy a bit field from or to the low bits | `documented` [2] |
 
 The CPU ignores some fields of these instructions. All these facts are `documented` [2].
 
@@ -267,7 +267,7 @@ Each instruction uses one cycle. This is a `guess`, and it is not correct for a 
 1. [PSPTEK](https://uofw.github.io/upspd/docs/hardware/PSPTEK.htm), main CPU and memory map
 2. [pspautotests](https://github.com/hrydgard/pspautotests/tree/49ed32cd5890d3817d18d253fa7ea95b7faa8279/tests/cpu), the `.expected` files in `cpu_alu`, `delayslot`, `exec`, `jump` and `lsu`
 3. [MIPS R4000 Microprocessor User's Manual](https://groups.csail.mit.edu/cag/raw/documents/R4400_Uman_book_Ed2.pdf), second edition
-4. pspdev binutils, [mips-opc.c](https://github.com/pspdev/binutils-gdb/blob/allegrex-v2.44/opcodes/mips-opc.c)
+4. pspdev binutils, [mips-opc.c](https://github.com/pspdev/binutils-gdb/blob/a8b53fe2b5825fa86337623c743d21a19aeb0daf/opcodes/mips-opc.c)
 5. uOFW, [src/kd](https://github.com/uofw/uofw/tree/f7b0623168842f02cddbdbf9437ac0c2380c51c8/src/kd) and [include/common](https://github.com/uofw/uofw/tree/f7b0623168842f02cddbdbf9437ac0c2380c51c8/include/common)
 6. JPCSP, [RuntimeContextLLE.java](https://github.com/jpcsp/jpcsp/blob/00ac4d6daedd89c0492093ae83fb0d3d819af414/src/jpcsp/Allegrex/compiler/RuntimeContextLLE.java)
 7. JPCSP, `MFIC` and `MTIC` in [Instructions.java](https://github.com/jpcsp/jpcsp/blob/00ac4d6daedd89c0492093ae83fb0d3d819af414/src/jpcsp/Allegrex/Instructions.java)

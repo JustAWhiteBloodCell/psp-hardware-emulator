@@ -62,3 +62,9 @@ The run does not start in these conditions:
 - There is a file for changes, but no image.
 
 A failure during the write keeps the old file, as for the [NAND changes](nand-changes.md#errors).
+
+## Sources
+
+The format of the changes is our own. All facts about it come from our code, `crates/psp/src/stick_changes.rs`.
+
+An image has the format of a usual disk with an MBR and a FAT file system. The facts about our images come from our code, `tools/stick_image.py` and `crates/psp/src/stick_image.rs`. The page about the [Memory Stick](../hardware/memory-stick-media.md#sources) has the sources for what the firmware accepts.

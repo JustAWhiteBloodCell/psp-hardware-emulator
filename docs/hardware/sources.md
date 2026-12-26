@@ -1,5 +1,9 @@
 # Hardware sources
 
+This page lists the sources that many pages use, and where they disagree. Each page has its own list with the exact links.
+
+## Sources
+
 | Source | Contents | Limits |
 |---|---|---|
 | [PSPTEK](https://uofw.github.io/upspd/docs/hardware/PSPTEK.htm) | Memory and I/O maps, interrupts, NAND, KIRK and LCD | The date is 2015. Many entries are unknown |

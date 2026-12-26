@@ -40,7 +40,7 @@ The files go to the folder of the program on the computer, because this folder i
 
 These runs do not wait for a button. The screen shows "Complete" at the end, and PSPLINK continues to operate. Wait for this text before you use `modstun` or `reset`. A start from `host0:` without an argument also does the short run.
 
-The program does not call `sceKernelExitGame` in these runs. PSPLINK catches this function, and it resets the console if its setting `resetonexit` is on. `documented` in [main.c](https://github.com/pspdev/psplinkusb/blob/master/psplink/main.c) of PSPLINK. The reset breaks the connection to the computer. We did not test the new end on a console.
+The program does not call `sceKernelExitGame` in these runs. PSPLINK catches this function, and it resets the console if its setting `resetonexit` is on. `documented` in [main.c](https://github.com/pspdev/psplinkusb/blob/609e014a9d271ed6ffda50b00b9cdfe423c7cabf/psplink/main.c#L119-L140) of PSPLINK. The reset breaks the connection to the computer. We did not test the new end on a console.
 
 ### If there is an error
 
@@ -55,9 +55,9 @@ We started the program only on our PSP-1001 through PSPLINK. The firmware has th
 | Firmware | File | Evidence |
 |---|---|---|
 | 6.60 and 6.61 with PRO | `EBOOT.PBP` | `inferred`. The README of [Infinity](https://github.com/DaveeFTW/Infinity) says that PRO operates on 6.60 and 6.61. It does not tell which programs PRO starts. For the PRX format, see 3.x OE |
-| 3.x OE | `EBOOT.PBP` | `documented`. The [manual of PSPLINK](https://github.com/pspdev/psplinkusb/blob/master/psplink_manual.odt) says that 3.x OE only supports PRX files |
+| 3.x OE | `EBOOT.PBP` | `documented`. The [manual of PSPLINK](https://github.com/pspdev/psplinkusb/blob/609e014a9d271ed6ffda50b00b9cdfe423c7cabf/psplink_manual.odt) says that 3.x OE only supports PRX files |
 | 6.61 with ARK-4 | `EBOOT.PBP` | `inferred`. The [ARK-4 README](https://github.com/PSP-Archive/ARK-4) says that it supports homebrew. It does not tell the format |
-| 1.50 with no changes | The two folders of `kxploit` | `guess`. [build.mak](https://github.com/pspdev/pspsdk/blob/master/src/base/build.mak) of pspsdk makes these two folders, but it does not tell which firmware starts them |
+| 1.50 with no changes | The two folders of `kxploit` | `guess`. [build.mak](https://github.com/pspdev/pspsdk/blob/c3da4314d783ac26323e5cdaf8163ac369c2089d/src/base/build.mak#L166-L180) of pspsdk makes these two folders, but it does not tell which firmware starts them |
 | PSPLINK 3.2.1 | `vfpu_record.prx` | `verified`: PSP-1001, the two recordings |
 
 Official firmware from 2.00 needs a signed program, and we do not make one. `guess`
@@ -148,7 +148,7 @@ The file does not contain the other operands, because `recording.py` can calcula
 | `RANDOM` | `base \| (mix(n + 1) & step)` |
 | `CASE` | It is in the file |
 
-`mix` is the last step of [MurmurHash3](https://github.com/aappleby/smhasher/blob/master/src/MurmurHash3.cpp), which is in the public domain.
+`mix` is the last step of [MurmurHash3](https://github.com/aappleby/smhasher/blob/07bb4de10a63e8cc2e1724865454eba635742383/src/MurmurHash3.cpp#L68-L77), which is in the public domain.
 
 Before each calculation, the operands go to the registers M000 and M100. The operands that a section does not use are 0. Each column of M200 gets 100, 200, 300 and 400. A lane that an instruction does not write thus keeps this number.
 

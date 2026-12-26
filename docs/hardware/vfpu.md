@@ -484,5 +484,5 @@ Each question needs a test program on a console. The [VFPU recorder](../../tools
 
 1. pspautotests, [`tests/cpu/vfpu`](https://github.com/hrydgard/pspautotests/tree/49ed32cd5890d3817d18d253fa7ea95b7faa8279/tests/cpu/vfpu). We used the results in the files `colors`, `convert`, `convert_scaled`, `exact`, `fcr31`, `matrix`, `minmax`, `minmax_tie`, `minmax_zero`, `nan_gen`, `overlap`, `overlap_vcrsp`, `prefix_branch`, `prefix_consume`, `prefix_ctrl`, `prefix_lanes`, `prefix_load`, `prefix_sat`, `prefix_unpack`, `prefixes`, `signed_zero`, `specials`, `undefined`, `vavg`, `vbranch`, `vbranch_hazard`, `vector`, `vfim`, `vrnd` and `vrot`
 2. [vfpu-docs](https://github.com/pspdev/vfpu-docs/tree/f283bbb8d2ed39b6fa3414bd9f62632143b63e06), the text and the test programs. The license is GPLv3, so we use only its facts
-3. pspdev binutils, [mips-opc.c](https://github.com/pspdev/binutils-gdb/blob/allegrex-v2.44/opcodes/mips-opc.c), and the output of its assembler
+3. pspdev binutils, [mips-opc.c](https://github.com/pspdev/binutils-gdb/blob/a8b53fe2b5825fa86337623c743d21a19aeb0daf/opcodes/mips-opc.c), and the output of its assembler
 4. PPSSPP, [issue 21070](https://github.com/hrydgard/ppsspp/issues/21070). It contains recordings of a console by danzel, and an analysis of the dot product by fp64. We used the recordings only for a comparison outside this repository

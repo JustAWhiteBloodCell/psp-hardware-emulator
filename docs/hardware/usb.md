@@ -53,3 +53,11 @@ To connect a cable, the emulator needs the controller, its DMA and a program tha
 - **What does bit 17 of `0x1C000050` do?** See [memory-protection.md](memory-protection.md#open-questions).
 - **What are bits 4 to 7 of `0x1C100054`?** Clear each one on a console while the console is connected, and look for a change.
 - **What do bits 3 and 4 of `0x1C100080` show?** Record the register on a console during a connection, a pause and a removal.
+
+## Sources
+
+There are no outside sources.
+
+1. `usb.prx` of 1.50: the registers, the interrupts and the names in its error messages
+2. `sysreg.prx` of 1.50: the bits in the system registers
+3. Runs of the firmware 1.50 in the emulator: what the menu does without a cable

@@ -45,4 +45,4 @@ Extract Sony files only into `firmware/`, because Git ignores that folder. Use c
 
 ## Sources
 
-The section names and their sequence agree with PPSSPP, [Core/ELF/PBPReader.h](https://github.com/hrydgard/ppsspp/blob/master/Core/ELF/PBPReader.h). For 1.00, we also examined the file type of each PNG and sound section.
+The section names and their sequence agree with PPSSPP, [Core/ELF/PBPReader.h](https://github.com/hrydgard/ppsspp/blob/29f0a23d470b160606fe0c25f0f663baa3b8d226/Core/ELF/PBPReader.h#L27-L42). For 1.00, we also examined the file type of each PNG and sound section.

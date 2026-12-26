@@ -117,3 +117,8 @@ The files are for `flash0`. From 2.00, one more file is the IPL, and six folders
 The modules stay encrypted, because the console also keeps them encrypted in `flash0`. To decrypt one, use `tools/decrypt_psp.py`.
 
 The tool writes nothing if a hash, a size, the number of files or a name is incorrect. A name must be a path on `flash0:` to `flash9:` or `ipl:`. All others are refused, so an archive cannot write to a different place. If the names are numbers, `list` shows the numbers. `extract` uses the names of the PSP-1000, and shows the numbers that have no name.
+
+## Sources
+
+1. PPSSPP, [`PSARUnpack.cpp`](https://github.com/hrydgard/ppsspp/blob/96a3b9134c/Core/Util/PSARUnpack.cpp): all facts with the label `documented`
+2. The archives in the official updaters that the tables name, and the updater program of 6.61: all facts with the label `inferred`. We examined them with `tools/psar.py`

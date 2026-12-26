@@ -139,7 +139,7 @@ We read the documentation on 2026-12-26. We did not install or try a library, so
 | License | Apache-2.0 WITH LLVM-exception | MPL-2.0 | MIT | Ours |
 | Direct dependencies | [13](https://crates.io/api/v1/crates/cranelift-jit/0.139.1/dependencies), one of them only for Windows | 4 | 0 | 0 |
 | Size with dependencies | [197,000 lines](https://lib.rs/crates/cranelift-jit) | [44,000 lines](https://lib.rs/crates/dynasmrt) | [294,000 lines](https://lib.rs/crates/iced-x86), without dependencies | Only the instructions that we use |
-| Processors | [x86-64, ARM64, s390x and riscv64](https://github.com/bytecodealliance/wasmtime/blob/main/cranelift/README.md) | [x86, x86-64, ARM64, riscv32 and riscv64](https://censoredusername.github.io/dynasm-rs/language/index.html) | [Only x86](https://docs.rs/iced-x86/latest/iced_x86/code_asm/) | Only those that we write |
+| Processors | [x86-64, ARM64, s390x and riscv64](https://github.com/bytecodealliance/wasmtime/blob/2984ebe33cde25d67ea118063785fd101690c13b/cranelift/README.md#L54-L55) | [x86, x86-64, ARM64, riscv32 and riscv64](https://censoredusername.github.io/dynasm-rs/language/index.html) | [Only x86](https://docs.rs/iced-x86/latest/iced_x86/code_asm/) | Only those that we write |
 | Our code for a second processor | The same translator (`inferred` from its independent code format) | A second translator (`inferred` from its separate instruction sets) | Not possible | A second translator and a second encoder |
 | Selects the registers of the host (`inferred`) | Yes | No | No | No |
 | Memory for machine code | In the library (`inferred` from its interface) | [In the library](https://docs.rs/dynasmrt/latest/dynasmrt/), never writable and executable together | We must write it | We must write it |

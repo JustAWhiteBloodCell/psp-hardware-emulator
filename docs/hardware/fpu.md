@@ -115,5 +115,5 @@ Each question needs a test program on a console.
 
 ## Sources
 
-1. pspautotests, [`tests/cpu/fpu`](https://github.com/hrydgard/pspautotests/tree/master/tests/cpu/fpu). We used the results in the files `denormal`, `fcr`, `fpu`, `fpu_branch`, `fpu_branch_hazard`, `fpu_nan`, `rounding` and `roundmode`
+1. pspautotests, [`tests/cpu/fpu`](https://github.com/hrydgard/pspautotests/tree/59f23c0475926067c3605a05d9e58ec7d13904f8/tests/cpu/fpu). We used the results in the files `denormal`, `fcr`, `fpu`, `fpu_branch`, `fpu_branch_hazard`, `fpu_nan`, `rounding` and `roundmode`
 2. [MIPS IV Instruction Set](https://www.cs.cmu.edu/afs/cs/academic/class/15740-f97/public/doc/mips-isa.pdf), revision 3.2, appendix B

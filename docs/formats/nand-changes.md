@@ -37,3 +37,7 @@ All numbers are little-endian and 32 bits long.
 ## Errors
 
 The run does not start if the file is damaged, has a different version or is for a different image. The program first writes a new file with `.new` at the end of its name. Then it renames this file. Thus a failure during the write keeps the old file.
+
+## Sources
+
+The format is our own. All facts come from our code, `crates/psp/src/nand_changes.rs`. There are no outside sources.

@@ -50,3 +50,7 @@ These are errors, and the message names the section if there is one:
 - A section that this program does not know, or two sections with one name.
 - Data that is too short or too long for the part.
 - A value that the part cannot have.
+
+## Sources
+
+The format is our own. All facts come from our code in `crates/psp-core/src/saved_state/`. There are no outside sources.

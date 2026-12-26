@@ -47,7 +47,7 @@ We also ran the two IPLs with our own boot ROM, and changed one byte of it. A ch
 | Cold start of the official firmware | Boot ROM, official IPL, kernel, menu | Yes. `inferred` from the IPL |
 | Live CFW, PRO or ARK-4 | A cold start. Then the user starts the CFW from the menu | Yes, for the cold start |
 | Restart from the menu | The restart code loads the kernel files again, without the IPL. `documented` [2] The CFW puts its own code before it. `documented` [3] [4] | No |
-| Classic cIPL, PRO or ARK-4 | The CFW code is in the first blocks. It changes some instructions of the official IPL and then jumps to its start. `documented` [5] [6] | Yes. It does not change the hash. `documented` [6] |
+| Classic cIPL, PRO or ARK-4 | The CFW code is in the first blocks. It changes some instructions of the official IPL and then jumps to its start. `documented` [5] [6] | Yes. It does not change the hash. `inferred` from the code of [6] |
 | New cIPL of ARK-4 | An error in the reset starts the CFW code, and the boot ROM is not in the memory map. `documented` [7] The code replaces the call of the hash with a fixed result for each model. Then it jumps to the official IPL. `documented` [8] | Not for the hash |
 | Return from sleep | The boot ROM and the IPL run again. `documented` for 1.50 [9] | Probably as the cold start. This is a `guess` |
 
@@ -113,13 +113,13 @@ We made a [full image](../formats/nand-image.md#full-image) with the same cIPL, 
 
 We used only facts, and no code.
 
-1. uOFW, [`src/ipl/ipl.c`](https://github.com/uofw/uofw/blob/master/src/ipl/ipl.c). The license is MIT
-2. uOFW, [`src/reboot/main.c`](https://github.com/uofw/uofw/blob/master/src/reboot/main.c). The license is MIT
-3. PRO, [`Rebootex/main.c`](https://github.com/jomkingal/procfw/blob/master/Rebootex/main.c). The license is GPL-3.0 or later
-4. ARK-4, [`loader/rebootex/main.c`](https://github.com/PSP-Archive/ARK-4/blob/main/loader/rebootex/main.c). The license is GPL-3.0 or later
-5. PRO, [`CIPL_installer/main.c`](https://github.com/jomkingal/procfw/blob/master/CIPL_installer/main.c) and [`CIPL/mainbinex/main.c`](https://github.com/jomkingal/procfw/blob/master/CIPL/mainbinex/main.c). These files and the project give no license
-6. ARK-4, [`classic/mainbinex/main.c`](https://github.com/PSP-Archive/ARK-4/blob/main/loader/perma/cipl/classic/mainbinex/main.c) and [`installer/main.c`](https://github.com/PSP-Archive/ARK-4/blob/main/loader/perma/cipl/installer/main.c). These files and the project give no license
+1. uOFW, [`src/ipl/ipl.c`](https://github.com/uofw/uofw/blob/f7b0623168842f02cddbdbf9437ac0c2380c51c8/src/ipl/ipl.c#L16-L58). The license is MIT
+2. uOFW, [`src/reboot/main.c`](https://github.com/uofw/uofw/blob/f7b0623168842f02cddbdbf9437ac0c2380c51c8/src/reboot/main.c#L1001-L1109). The license is MIT
+3. PRO, [`Rebootex/main.c`](https://github.com/jomkingal/procfw/blob/ebc1108bce8f4f03376b17f2d3789b917bd197c3/Rebootex/main.c#L56-L104). The license is GPL-3.0 or later
+4. ARK-4, [`loader/rebootex/main.c`](https://github.com/PSP-Archive/ARK-4/blob/7c03c3735503dc3fad999f4687b890fefef6467d/loader/rebootex/main.c#L297-L336). The license is GPL-3.0 or later
+5. PRO, [`CIPL_installer/main.c`](https://github.com/jomkingal/procfw/blob/ebc1108bce8f4f03376b17f2d3789b917bd197c3/CIPL_installer/main.c#L78-L176) and [`CIPL/mainbinex/main.c`](https://github.com/jomkingal/procfw/blob/ebc1108bce8f4f03376b17f2d3789b917bd197c3/CIPL/mainbinex/main.c#L35-L46). These files and the project give no license
+6. ARK-4, [`classic/mainbinex/main.c`](https://github.com/PSP-Archive/ARK-4/blob/7c03c3735503dc3fad999f4687b890fefef6467d/loader/perma/cipl/classic/mainbinex/main.c#L88-L102) and [`installer/main.c`](https://github.com/PSP-Archive/ARK-4/blob/7c03c3735503dc3fad999f4687b890fefef6467d/loader/perma/cipl/installer/main.c#L152-L228). These files and the project give no license
 7. ARK-4, [cIPL](https://github.com/PSP-Archive/ARK-4/wiki/cIPL)
-8. ARK-4, `ipl_stage1_payload/main.c` in [`loader/perma/cipl/new`](https://github.com/PSP-Archive/ARK-4/tree/main/loader/perma/cipl/new). The project gives no license. This file contains the fixed results, so do not copy from it
+8. ARK-4, `ipl_stage1_payload/main.c` in [`loader/perma/cipl/new`](https://github.com/PSP-Archive/ARK-4/tree/7c03c3735503dc3fad999f4687b890fefef6467d/loader/perma/cipl/new). The project gives no license. This file contains the fixed results, so do not copy from it
 9. moonlight, [custom IPL sample](https://forums.ps2dev.org/viewtopic.php?t=8850), 2007
-10. ARK-4, [`kernel_loader/loader.c`](https://github.com/PSP-Archive/ARK-4/blob/main/loader/live/kernel/kernel_loader/loader.c) and [`flashinstall.c`](https://github.com/PSP-Archive/ARK-4/blob/main/loader/live/kernel/kernel_loader/flashinstall.c). The license is GPL-3.0 or later
+10. ARK-4, [`kernel_loader/loader.c`](https://github.com/PSP-Archive/ARK-4/blob/7c03c3735503dc3fad999f4687b890fefef6467d/loader/live/kernel/kernel_loader/loader.c#L18-L24) and [`flashinstall.c`](https://github.com/PSP-Archive/ARK-4/blob/7c03c3735503dc3fad999f4687b890fefef6467d/loader/live/kernel/kernel_loader/flashinstall.c#L91). The license is GPL-3.0 or later

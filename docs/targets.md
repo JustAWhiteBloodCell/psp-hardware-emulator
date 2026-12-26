@@ -163,5 +163,5 @@ Games also need the first four steps.
 
 ## Sources
 
-1. ARK-4, [README](https://github.com/PSP-Archive/ARK-4/blob/main/README.md) and [Installation on PSP](https://github.com/PSP-Archive/ARK-4/wiki/Installation-on-PSP)
+1. ARK-4, [README](https://github.com/PSP-Archive/ARK-4/blob/7c03c3735503dc3fad999f4687b890fefef6467d/README.md#L47-L104) and [Installation on PSP](https://github.com/PSP-Archive/ARK-4/wiki/Installation-on-PSP)
 2. ARK-4, [cIPL](https://github.com/PSP-Archive/ARK-4/wiki/cIPL)

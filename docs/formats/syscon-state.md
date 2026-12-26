@@ -41,3 +41,7 @@ All numbers are little-endian.
 ## Errors
 
 The run does not start if the file is damaged or has a different version. If the time of the host is before 1970 at the end, the program gives an error and does not write the file. A failure during the write keeps the old file, as for the [NAND changes](nand-changes.md#errors).
+
+## Sources
+
+The format is our own. All facts about it come from our code, `crates/psp/src/syscon_state.rs` and `KeptState` in `psp-core`. The fact about the battery parameter comes from a run of the firmware 1.50 in the emulator. The sources for the functions of syscon are on its [page](../hardware/syscon.md#sources).

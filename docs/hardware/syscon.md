@@ -315,7 +315,7 @@ These conditions are faults, so that we see them: an unknown command, an unknown
 4. uOFW, [`src/syscon_firmware`](https://github.com/uofw/uofw/tree/f7b0623168842f02cddbdbf9437ac0c2380c51c8/src/syscon_firmware). This is the syscon program of a different model, the PSP-E1000 with the board TA-096
 5. The 1.50 IPL, part 2. See [ipl-1.50.md](ipl-1.50.md)
 6. iplsdk, [`src/model`](https://github.com/DaveeFTW/iplsdk/tree/ca02f07c4e068fff84d3336d63d2db7b220e4bd5/src/model). It has a table of boards and versions
-7. PSPSDK, [`pspctrl.h`](https://github.com/pspdev/pspsdk/blob/master/src/ctrl/pspctrl.h)
+7. PSPSDK, [`pspctrl.h`](https://github.com/pspdev/pspsdk/blob/c3da4314d783ac26323e5cdaf8163ac369c2089d/src/ctrl/pspctrl.h#L43-L100)
 8. uOFW, [`include/ctrl.h`](https://github.com/uofw/uofw/blob/f7b0623168842f02cddbdbf9437ac0c2380c51c8/include/ctrl.h)
 9. uOFW, [`src/kd/power/power.c`](https://github.com/uofw/uofw/blob/f7b0623168842f02cddbdbf9437ac0c2380c51c8/src/kd/power/power.c), `_scePowerChangeSuspendCap`
 10. uOFW, [`src/kd/power/powerSwitch.c`](https://github.com/uofw/uofw/blob/f7b0623168842f02cddbdbf9437ac0c2380c51c8/src/kd/power/powerSwitch.c)

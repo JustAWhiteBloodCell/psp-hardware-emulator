@@ -33,3 +33,8 @@ The module is `crates/psp-core/src/pwm.rs`.
 
 - **Where do the three signals go?** Possible answers are the light of the screen and an LED. Change a channel on a console and look at the result.
 - **Which time is the high time?** Measure the signal, or compare the light with the two values.
+
+## Sources
+
+1. `pwm.prx` of 1.50: all facts with the label `inferred`
+2. [PSPTEK](https://uofw.github.io/upspd/docs/hardware/PSPTEK.htm): it names the PWM in its list of the I/O bits, but it does not describe the registers. We read it on 2026-12-26

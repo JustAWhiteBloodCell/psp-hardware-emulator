@@ -313,8 +313,8 @@ The state -4 needs only the first answer. The answer for the DMA is necessary fo
 1. `mebooter.prx` and `me_wrapper.prx` of 1.50. See [kernel-start-1.50.md](kernel-start-1.50.md)
 2. [PSPTEK](https://uofw.github.io/upspd/docs/hardware/PSPTEK.htm), memory map, "PSP VirtualMobileEngine Controller" and "System Config"
 3. ghidra-allegrex, [issue 56](https://github.com/kotcrab/ghidra-allegrex/issues/56)
-4. psp-media-engine-cracking-the-unknown, [`mt-mf-vme.md`](https://github.com/mcidclan/psp-media-engine-cracking-the-unknown/blob/main/mt-mf-vme.md). The author measured on a PSP Slim and calls the result a work in progress
+4. psp-media-engine-cracking-the-unknown, [`mt-mf-vme.md`](https://github.com/mcidclan/psp-media-engine-cracking-the-unknown/blob/f921778663f0c72d929006bacba9f7d0390de49f/mt-mf-vme.md#L43-L56). The author measured on a PSP Slim and calls the result a work in progress
 5. uOFW wiki, [ME](https://github.com/uofw/upspd/wiki/ME)
 6. psp-media-engine-reload, [`README.md`](https://github.com/mcidclan/psp-media-engine-reload). The license is MIT
 7. The software decoder in the same program (`mebooter.prx` of 1.50, the function at `0x883B7AC4`), which uses the same tables
-8. FFmpeg, [`atrac3plus.c`](https://github.com/FFmpeg/FFmpeg/blob/master/libavcodec/atrac3plus.c), a decoder in software. We used only these facts. It does not describe the hardware
+8. FFmpeg, [`atrac3plus.c`](https://github.com/FFmpeg/FFmpeg/blob/65a7c554fe200af5911f90c19c1ee06717434cf1/libavcodec/atrac3plus.c#L721-L750), a decoder in software. We used only these facts. It does not describe the hardware

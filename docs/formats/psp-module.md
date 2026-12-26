@@ -6,7 +6,7 @@ This page describes the formats of type 0 and [type 1](#type-1). The updater pro
 
 ## Evidence
 
-All facts on this page are `documented`. The source is PPSSPP: [PrxDecrypter.cpp](https://github.com/hrydgard/ppsspp/blob/96a3b9134c/Core/ELF/PrxDecrypter.cpp), [PrxDecrypter.h](https://github.com/hrydgard/ppsspp/blob/96a3b9134c/Core/ELF/PrxDecrypter.h) and [kirk_engine.c](https://github.com/hrydgard/ppsspp/blob/96a3b9134c/ext/libkirk/kirk_engine.c). Our tool uses these facts, and all hashes and signatures agree for the six targets. We did not measure this on a console.
+All facts on this page are `documented`. The source is PPSSPP [1], if a section gives no other label or source. Our tool uses these facts, and all hashes and signatures agree for the six targets. We did not measure this on a console.
 
 ## Header
 
@@ -98,7 +98,7 @@ The lists `kd/pspbtcnf*.txt` show which files have the layer. `inferred` from th
 
 #### Binary list
 
-All values have 32 bits and are little-endian. `documented` in the tool [btcnf.py](https://github.com/PSP-Archive/ARK-4/blob/main/contrib/PC/btcnf/btcnf.py) of ARK-4, and the list of 6.61 agrees.
+All values have 32 bits and are little-endian. `documented` [2], and the list of 6.61 agrees.
 
 | Offset | Contents |
 |---|---|
@@ -199,3 +199,11 @@ python3 -I tools/decrypt_psp.py firmware/DATA.PSP firmware/updater.elf
 The tool writes only into the firmware folder of the main folder, and not over an existing file. In a worktree, give the full path. It stops if a hash or signature is incorrect. It does not decompress a program.
 
 The tool uses `libcrypto` from OpenSSL for AES, because Python has no AES.
+
+## Sources
+
+1. PPSSPP, [`PrxDecrypter.cpp`](https://github.com/hrydgard/ppsspp/blob/96a3b9134c/Core/ELF/PrxDecrypter.cpp), [`PrxDecrypter.h`](https://github.com/hrydgard/ppsspp/blob/96a3b9134c/Core/ELF/PrxDecrypter.h) and [`kirk_engine.c`](https://github.com/hrydgard/ppsspp/blob/96a3b9134c/ext/libkirk/kirk_engine.c): the header, the types and the two layers. These files contain keys. Our pages and tools do not
+2. ARK-4, [`btcnf.py`](https://github.com/PSP-Archive/ARK-4/blob/7c03c3735503dc3fad999f4687b890fefef6467d/contrib/PC/btcnf/btcnf.py#L33-L138): the [binary list](#binary-list)
+3. `sysmem.prx` and `loadcore.prx` of 1.50: the [program](#program) and its relocations
+4. The loaders of 2.50 and `boot2` of 6.61: the [layer of the console](#layer-of-the-console)
+5. The modules in the official updaters that this page names: the [results](#results) and the [images of the Media Engine](#images-of-the-media-engine)

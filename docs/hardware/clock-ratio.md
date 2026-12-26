@@ -50,3 +50,10 @@ The module is `crates/psp-core/src/clock_ratio.rs`.
 - **When does a new ratio start?** Write a ratio on a console and measure the CPU counter against the microsecond clock.
 - **How many instructions does the CPU run in each microsecond?** Set 222 MHz and then 333 MHz with `scePowerSetClockFrequency`. At each speed, run a loop with a known number of instructions. Read the CPU counter and the microsecond clock before and after it. Do this with registers only, with loads from the cache and with uncached loads. This also tells if the counter counts each cycle.
 - **Which devices use the bus clock?** Change only the bus ratio, and measure the timers and the LCD.
+
+## Sources
+
+There are no outside sources.
+
+1. `sysreg.prx` of 1.50: the registers and the behavior of the driver
+2. A run of the firmware 1.50 in the emulator: the frequencies that the firmware sets

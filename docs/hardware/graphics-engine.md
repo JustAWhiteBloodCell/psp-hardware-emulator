@@ -1073,8 +1073,8 @@ That programs do not do this is a `guess`. Firmware 1.50 gives the same pictures
 3. uOFW, [`src/kd/ge/ge.c`](https://github.com/uofw/uofw/blob/f7b0623168842f02cddbdbf9437ac0c2380c51c8/src/kd/ge/ge.c) and [`include/common/hardware.h`](https://github.com/uofw/uofw/blob/f7b0623168842f02cddbdbf9437ac0c2380c51c8/include/common/hardware.h). They describe a later firmware
 4. YAPSPD, [chapter 11](http://hitmen.c02.at/files/yapspd/psp_doc/chap11.html), "3D Graphics Processing"
 5. PPSSPP 1.18.1, [`GPU`](https://github.com/hrydgard/ppsspp/tree/v1.18.1/GPU): `GPUState.h`, `ge_constants.h`, `GPUCommon.cpp` and the files in `Software`
-6. PSPSDK, [`src/gu`](https://github.com/pspdev/pspsdk/tree/master/src/gu)
-7. JPCSP, [`MMIOHandlerGe.java`](https://github.com/jpcsp/jpcsp/blob/master/src/jpcsp/memory/mmio/MMIOHandlerGe.java)
+6. PSPSDK, [`src/gu`](https://github.com/pspdev/pspsdk/tree/c3da4314d783ac26323e5cdaf8163ac369c2089d/src/gu)
+7. JPCSP, [`MMIOHandlerGe.java`](https://github.com/jpcsp/jpcsp/blob/00ac4d6daedd89c0492093ae83fb0d3d819af414/src/jpcsp/memory/mmio/MMIOHandlerGe.java#L677-L678)
 8. PPSSPP, `GPU/Common/SplineCommon.cpp`, the changes for [Bezier surfaces](https://github.com/hrydgard/ppsspp/commit/04c03ad9226285ea1967752f3572f3a815d037cc) and [splines](https://github.com/hrydgard/ppsspp/commit/cadf5d8b2dcd05d483ab3b4ae48911735eb9c67a), and the change that added the [parts 0 and 1 of each step](https://github.com/hrydgard/ppsspp/commit/410a17443a87234dc93d65d65d80ad91041dd8bf), of 2026-10-01
 9. PPSSPP, the change for a [normal of 0](https://github.com/hrydgard/ppsspp/commit/201e1be9efc59750896ba3c6707cc630bba00917) of 2026-11-04
 10. PPSSPP, the change for the [direction to the viewer](https://github.com/hrydgard/ppsspp/commit/6f6d3e2a81f473c0aac90e82b66ea8ab17951a25) of 2026-09-30
@@ -1115,15 +1115,15 @@ That programs do not do this is a `guess`. Firmware 1.50 gives the same pictures
 45. PPSSPP, the change for the [alpha of smooth lines](https://github.com/hrydgard/ppsspp/commit/2fc53315a61e54ee0c0c6ae7a39e12c955967d45) of 2026-10-01
 46. PPSSPP, the change for the [lines of a surface](https://github.com/hrydgard/ppsspp/commit/159851b83631eb6304fd513c424563d82201617c) of 2026-10-02
 47. PPSSPP, the change for the [last line of a patch](https://github.com/hrydgard/ppsspp/commit/7adf0c15ee98686c41db0715020fc589f5458da2) of 2026-10-20
-48. pspautotests, the programs and the pictures [`bezier`](https://github.com/hrydgard/pspautotests/blob/master/tests/gpu/primitives/bezier.cpp) and [`spline`](https://github.com/hrydgard/pspautotests/blob/master/tests/gpu/primitives/spline.cpp)
-49. pspautotests, the program and the picture [`indices`](https://github.com/hrydgard/pspautotests/blob/master/tests/gpu/primitives/indices.cpp)
+48. pspautotests, the programs and the pictures [`bezier`](https://github.com/hrydgard/pspautotests/blob/59f23c0475926067c3605a05d9e58ec7d13904f8/tests/gpu/primitives/bezier.cpp) and [`spline`](https://github.com/hrydgard/pspautotests/blob/59f23c0475926067c3605a05d9e58ec7d13904f8/tests/gpu/primitives/spline.cpp)
+49. pspautotests, the program and the picture [`indices`](https://github.com/hrydgard/pspautotests/blob/59f23c0475926067c3605a05d9e58ec7d13904f8/tests/gpu/primitives/indices.cpp)
 50. PPSSPP, the change for the [size of an index](https://github.com/hrydgard/ppsspp/commit/16ea2cbf88e48646c66a0621aa8cc0e89c6c2322) of 2026-09-28
-51. pspautotests, the program and the picture [`triangle`](https://github.com/hrydgard/pspautotests/blob/master/tests/gpu/triangle/triangle.c)
+51. pspautotests, the program and the picture [`triangle`](https://github.com/hrydgard/pspautotests/blob/59f23c0475926067c3605a05d9e58ec7d13904f8/tests/gpu/triangle/triangle.c)
 52. pspautotests, the [exact](https://github.com/hrydgard/pspautotests/tree/46f66ae/tests/gpu/exact) tests of 2026. See [Console checksums](../testing.md#console-checksums)
-53. pspautotests, the program and the picture [`continue`](https://github.com/hrydgard/pspautotests/blob/master/tests/gpu/primitives/continue.cpp)
-54. pspautotests, the program and the picture [`immediate`](https://github.com/hrydgard/pspautotests/blob/master/tests/gpu/primitives/immediate.cpp)
-55. pspautotests, the program and the values [`fog`](https://github.com/hrydgard/pspautotests/blob/master/tests/gpu/commands/fog.cpp)
-56. pspautotests, the programs, pictures and texels of the [texture matrix](https://github.com/hrydgard/pspautotests/tree/master/tests/gpu/texmtx)
+53. pspautotests, the program and the picture [`continue`](https://github.com/hrydgard/pspautotests/blob/59f23c0475926067c3605a05d9e58ec7d13904f8/tests/gpu/primitives/continue.cpp)
+54. pspautotests, the program and the picture [`immediate`](https://github.com/hrydgard/pspautotests/blob/59f23c0475926067c3605a05d9e58ec7d13904f8/tests/gpu/primitives/immediate.cpp)
+55. pspautotests, the program and the values [`fog`](https://github.com/hrydgard/pspautotests/blob/59f23c0475926067c3605a05d9e58ec7d13904f8/tests/gpu/commands/fog.cpp)
+56. pspautotests, the programs, pictures and texels of the [texture matrix](https://github.com/hrydgard/pspautotests/tree/59f23c0475926067c3605a05d9e58ec7d13904f8/tests/gpu/texmtx)
 57. PPSSPP documentation, [texture cache](https://www.ppsspp.org/docs/psp-hardware/gpu/texture-cache/). The author measured this on a console
-58. pspsdk, [`sceGuTexImage.c`](https://github.com/pspdev/pspsdk/blob/master/src/gu/sceGuTexImage.c) and [`sceGuTexMode.c`](https://github.com/pspdev/pspsdk/blob/master/src/gu/sceGuTexMode.c)
+58. pspsdk, [`sceGuTexImage.c`](https://github.com/pspdev/pspsdk/blob/c3da4314d783ac26323e5cdaf8163ac369c2089d/src/gu/sceGuTexImage.c#L36) and [`sceGuTexMode.c`](https://github.com/pspdev/pspsdk/blob/c3da4314d783ac26323e5cdaf8163ac369c2089d/src/gu/sceGuTexMode.c#L29)
 59. PPSSPP, the [report about Final Fantasy Type-0](https://github.com/hrydgard/ppsspp/issues/20104)
