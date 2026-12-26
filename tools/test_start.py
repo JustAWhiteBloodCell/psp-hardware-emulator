@@ -12,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import id_storage
 import ipl_image
 import region_leaves
+import setup_programs
 import start as tool
 
 VERSION_OF = tool.version_of
@@ -31,13 +32,14 @@ class StartTest(unittest.TestCase):
         self.version = "2.50"
         self.patch("TOP", self.top)
         self.patch("run", self.run_command)
-        self.patch("absent_tools", lambda: [])
+        self.patch("run", self.run_command, setup_programs)
+        self.patch("absent_tools", lambda: [], setup_programs)
         names = frozenset({"kirk1", "module-console-1"})
         self.patch("NAMES", {"1.50": names, "2.50": names})
         self.patch("version_of", lambda _: self.version)
 
-    def patch(self, name, value):
-        patcher = mock.patch.object(tool, name, value)
+    def patch(self, name, value, module=tool):
+        patcher = mock.patch.object(module, name, value)
         patcher.start()
         self.addCleanup(patcher.stop)
 
@@ -149,28 +151,29 @@ class StartTest(unittest.TestCase):
         self.assertEqual(self.commands, [])
 
     def test_an_old_rust_is_not_sufficient(self):
+        self.patch("TOP", self.top, setup_programs)
         (self.top / "Cargo.toml").write_text('rust-version = "1.101"\n')
         for text, is_new in (("cargo 1.85.0 (d73d2caf9 2024-12-31)", False), ("cargo 1.101.0", True),
                              ("cargo 2.0.0", True), ("", False)):
             with self.subTest(text):
-                self.assertEqual(tool.is_new_rust(text), is_new)
+                self.assertEqual(setup_programs.is_new_rust(text), is_new)
 
     def test_installs_the_absent_programs_after_a_question(self):
         absent = [["install this"], []]
-        self.patch("absent_tools", lambda: absent.pop(0))
+        self.patch("absent_tools", lambda: absent.pop(0), setup_programs)
         with mock.patch("builtins.input", return_value=""):
             self.assertEqual(self.start(self.updater), 0)
         self.assertEqual(self.commands[0], ["sh", "-c", "install this"])
 
     def test_installs_nothing_without_an_answer(self):
-        self.patch("absent_tools", lambda: ["install this"])
+        self.patch("absent_tools", lambda: ["install this"], setup_programs)
         with mock.patch("builtins.input", side_effect=EOFError):
             self.assertEqual(self.start(self.updater), 1)
         self.assertIn("install this", self.text.getvalue())
         self.assertEqual(self.commands, [])
 
     def test_stops_if_a_program_is_still_absent(self):
-        self.patch("absent_tools", lambda: ["install this"])
+        self.patch("absent_tools", lambda: ["install this"], setup_programs)
         with mock.patch("builtins.input", return_value=""):
             self.assertEqual(self.start(self.updater), 1)
         self.assertEqual(self.commands, [["sh", "-c", "install this"]])
@@ -182,7 +185,7 @@ class StartTest(unittest.TestCase):
 
     def test_installs_before_it_loads_an_updater(self):
         absent = [["install curl"], [], []]
-        self.patch("absent_tools", lambda: absent.pop(0))
+        self.patch("absent_tools", lambda: absent.pop(0), setup_programs)
         with mock.patch("builtins.input", return_value=""):
             self.assertEqual(self.start("https://invented.example/EBOOT.PBP"), 0)
         self.assertEqual([words[0] for words in self.commands[:2]], ["sh", "curl"])
