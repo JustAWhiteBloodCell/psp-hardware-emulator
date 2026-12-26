@@ -1,6 +1,7 @@
 //! See docs/design.md#saved-states
 
 use super::MediaEngine;
+use crate::cpu_clock;
 use crate::saved_state::{SectionId, StateError, StateFile};
 
 const CPU: SectionId = SectionId {
@@ -32,6 +33,8 @@ impl MediaEngine {
             interrupt_controller: _,
             system_registers: _,
             vme: _,
+            clock_ratio,
+            speed,
             is_in_reset,
             // They are 0 and false in a new machine, so the next step examines all parts again.
             quiet_ticks: _,
@@ -46,6 +49,12 @@ impl MediaEngine {
         } else {
             file.section(VIDEO_UNIT, |section| cpu.video_unit.state(section))?;
         }
-        private.state(file)
+        private.state(file)?;
+        // An old state does not have it. The register of that state gives the ratio.
+        if file.is_without(cpu_clock::STATE) {
+            speed.set_register(clock_ratio.borrow().value);
+            return Ok(());
+        }
+        speed.state(file)
     }
 }

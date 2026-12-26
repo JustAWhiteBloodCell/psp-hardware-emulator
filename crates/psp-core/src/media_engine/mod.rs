@@ -2,6 +2,7 @@
 
 mod private_devices;
 mod saved_state;
+mod speed;
 mod view;
 mod vme;
 
@@ -11,6 +12,7 @@ use crate::{
     address::PhysAddr,
     bus::Bus,
     cpu::{Cpu, Stop, StopCause},
+    cpu_clock::Pace,
     fault::Fault,
     interrupt_controller::InterruptController,
     memory::Memory,
@@ -18,6 +20,8 @@ use crate::{
     system_registers::{MediaEngineState, SystemRegisters},
     warning::Warning,
 };
+use private_devices::Register;
+use speed::Speed;
 use std::{cell::RefCell, rc::Rc};
 use vme::Vme;
 
@@ -33,6 +37,9 @@ pub struct MediaEngine {
     interrupt_controller: Rc<RefCell<InterruptController>>,
     system_registers: Rc<RefCell<SystemRegisters>>,
     vme: Vme,
+    speed: Speed,
+    /// The register that divides the clock.
+    clock_ratio: Rc<RefCell<Register>>,
     is_in_reset: bool,
     /// The ticks that only count, if the main CPU uses no device.
     quiet_ticks: u32,
@@ -45,27 +52,30 @@ impl MediaEngine {
         let interrupt_controller = Rc::default();
         let mut private = Bus::new(Memory::local_ram());
         let vme = Vme::default();
-        private_devices::attach(&mut private, &interrupt_controller, &system_registers, &vme);
+        let clock_ratio =
+            private_devices::attach(&mut private, &interrupt_controller, &system_registers, &vme);
         Self {
             cpu: Cpu::new(Processor::MediaEngine),
             private,
             interrupt_controller,
             system_registers,
             vme,
+            speed: Speed::default(),
+            clock_ratio,
             is_in_reset: false,
             quiet_ticks: 0,
             is_running: false,
         }
     }
 
-    /// Does the work of one tick: one instruction, if the main CPU permits it.
+    /// Does the work of one tick, if the main CPU permits it.
     pub fn step(&mut self, shared: &mut Bus) -> Result<(), Stop> {
         if self.quiet_ticks != 0 && !shared.has_change() {
             self.skip_quiet(1);
             return Ok(());
         }
         match self.state() {
-            MediaEngineState::Running => self.run(shared)?,
+            MediaEngineState::Running => self.run_tick(shared)?,
             MediaEngineState::NoClock => {}
             MediaEngineState::Reset => self.reset(),
         }
@@ -91,7 +101,7 @@ impl MediaEngine {
     pub(crate) fn skip_quiet(&mut self, ticks: u32) {
         self.quiet_ticks -= ticks;
         if self.is_running {
-            self.cpu.skip_idle(ticks);
+            self.skip_ticks(ticks);
         }
     }
 
@@ -110,9 +120,27 @@ impl MediaEngine {
         }
     }
 
+    fn skip_ticks(&mut self, ticks: u32) {
+        let instructions = self.speed.clock.skip_ticks(ticks);
+        self.cpu.skip_idle(instructions);
+    }
+
     fn running_idle_ticks(&self) -> u32 {
+        self.idle_instructions()
+            .map_or(0, |instructions| self.speed.clock.ticks_with(instructions))
+            // The private devices get no time, so this is 0 only if the bus checks its events.
+            .min(self.private.quiet_ticks())
+    }
+
+    /// It is always false if the bus checks its events.
+    fn has_idle_instruction(&self) -> bool {
+        self.private.quiet_ticks() != 0 && self.idle_instructions().is_some_and(|count| count != 0)
+    }
+
+    /// Nothing if the CPU has work, or if it must see new lines.
+    fn idle_instructions(&self) -> Option<u32> {
         if !self.cpu.is_halted() {
-            return 0;
+            return None;
         }
         let controller = self.interrupt_controller.borrow();
         let is_called = self
@@ -121,18 +149,16 @@ impl MediaEngine {
             .link
             .calls(Processor::MediaEngine);
         if is_called || !controller.has_lines(self.private.interrupts()) {
-            return 0;
+            return None;
         }
-        let ticks = self.cpu.idle_instructions(controller.is_active());
-        // The private devices get no time, so this is 0 only if the bus checks its events.
-        ticks.min(self.private.quiet_ticks())
+        Some(self.cpu.idle_instructions(controller.is_active()))
     }
 
     /// The same as this number of idle ticks.
     pub(crate) fn skip_idle(&mut self, ticks: u32) {
         self.quiet_ticks = self.quiet_ticks.saturating_sub(ticks);
         match self.state() {
-            MediaEngineState::Running => self.cpu.skip_idle(ticks),
+            MediaEngineState::Running => self.skip_ticks(ticks),
             MediaEngineState::NoClock | MediaEngineState::Reset => {}
         }
     }
@@ -149,6 +175,7 @@ impl MediaEngine {
     pub fn warnings(&self) -> Vec<Warning> {
         let mut warnings = self.private.warnings();
         warnings.extend_from_slice(self.cpu.video_unit.warnings());
+        warnings.extend_from_slice(self.speed.warnings.list());
         warnings
     }
 
@@ -206,9 +233,19 @@ impl MediaEngine {
         }
     }
 
+    fn run_tick(&mut self, shared: &mut Bus) -> Result<(), Stop> {
+        self.speed.clock.start_tick();
+        while self.speed.clock.is_in_tick() {
+            self.run(shared)?;
+            self.speed.clock.count(1);
+        }
+        self.speed.set_register(self.clock_ratio.borrow().value);
+        Ok(())
+    }
+
     fn run(&mut self, shared: &mut Bus) -> Result<(), Stop> {
         // The Media Engine is halted most of the time. See docs/design.md#idle-steps
-        if self.running_idle_ticks() != 0 {
+        if self.has_idle_instruction() {
             self.cpu.skip_idle(1);
             return Ok(());
         }

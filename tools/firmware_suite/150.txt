@@ -2,7 +2,7 @@
 updater 8c1510e901c0891cc761c546967540f7fd4a148144583e852fa9da218e505801
 bootrom 6435ea9904c3e4358b22bece61a833ae567c09ba5871ae3df1ced8bb63de697d
 driver Mesa 25.0.7-2+deb13u1 (LLVM 19.1.7), llvmpipe (LLVM 19.1.7, 256 bits)
-reason The machine gives its sound to the host, so a start of the output loses nothing
+reason The Media Engine has its own speed, so with a disc the company name starts one frame later
 
 [first-start]
 steps 6444438000
@@ -96,4 +96,4 @@ warning UMD controller: did no work for command 0x105 (3 times)
 warning UMD controller: invented the data of command 0x108 (3 times)
 warning UMD controller: did no work for command 0x109 (3 times)
 warning VME DMA: did not run the configuration of command 0x1d (5 times)
-picture 1740 6e426e714c742348887938593644035b1f4fde6c8d0efa14f86e162bbbe0e17e menu, title of the disc
+picture 1740 139cd8a59fc898ba565e411aa729b15ddcee2dd3713d888f8666b14c7188a3d0 menu, title of the disc

@@ -49,7 +49,7 @@ A tick is the fixed unit of the time: 1/222 of a microsecond. All devices get th
 - **More than one instruction.** After an instruction that uses a device, the machine first does the work of this access. Then the next instruction of the same tick runs. The Media Engine and the time come after the last instruction.
 - **Unknown speeds.** The CPU keeps its old speed, and the register gives a warning.
 - **Saved states.** The section `CPU clock` has the speed and the remainder. A state from before this section gets the speed from its registers and a remainder of 0.
-- **The Media Engine** still runs one instruction in each tick.
+- **The Media Engine** has its own `CpuClock`, with its own [ratio](hardware/media-engine.md#clock) and the same PLL. `media_engine/speed.rs` connects them.
 - **It is not exact.** On a console, many instructions need more than one cycle, and the caches change this number. One instruction for each cycle is a `guess`. The [clock ratio](hardware/clock-ratio.md#open-questions) page has the test.
 - **Test.** `crates/psp-core/tests/cpu_clock.rs` compares large jumps with single ticks. `crates/psp-core/tests/idle/speed.rs` compares `Machine::run` and `Machine::skip_idle` with single steps at different speeds.
 
@@ -213,7 +213,7 @@ The module is `crates/psp-core/src/media_engine/`. [media-engine.md](hardware/me
 - **One type for the two CPUs.** `Cpu::new` gets a `Processor`. It selects the value of coprocessor register 22, and it tells if there is a VFPU.
 - **A trait for the memory.** `Cpu::step` takes a generic `impl Access`, with the functions that read and write. The compiler makes one version for each CPU, so the main CPU does not become slower.
 - **`MediaEngine`.** This struct has a `Cpu` and a private `Bus` with the local RAM and the private devices. For each step, it makes a `View` from the private `Bus` and the shared one. The view examines the private `Bus` first, and sends all other accesses to the shared one.
-- **Steps.** `Machine::step` runs the instructions of the main CPU for one [tick](#ticks), then one of the Media Engine, and then moves the time. The sequence is fixed, so each run gives the same result. The Media Engine does no step if it is in reset or has no clock.
+- **Steps.** `Machine::step` runs the instructions of the main CPU for one [tick](#ticks), then the ones of the Media Engine, and then moves the time. The sequence is fixed, so each run gives the same result. The Media Engine does no step if it is in reset or has no clock.
 - **Reset.** `SystemRegisters` tells if the Media Engine runs: reset bit 2 is 0 and clock bit 0 is 1. A reset makes a new `Cpu`, which starts at `0x1FC00000`. The local RAM and the private registers keep their contents, which is a `guess`.
 - **Interrupts.** A write of 1 to `0x1C100044` of `Bus` sets line 31 of the Media Engine. The same write in the view sets line 31 of the main CPU. The semaphore also needs to know which CPU writes.
 - **Faults.** A fault of the Media Engine stops the machine, and the message names the CPU.

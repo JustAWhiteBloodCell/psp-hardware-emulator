@@ -24,20 +24,21 @@ pub(super) fn attach(
     interrupts: &Rc<RefCell<InterruptController>>,
     registers: &Rc<RefCell<SystemRegisters>>,
     vme: &Vme,
-) {
+) -> Rc<RefCell<Register>> {
     let protection = Box::new(MemoryProtection::new(Processor::MediaEngine));
     bus.attach(PhysAddr(0x1C00_0000), 0x48, protection);
     let link = Box::new(Link(registers.clone()));
     bus.attach(PhysAddr(0x1C10_0000 + LINK), 8, link);
     let clocks = Box::new(Register::new("the bus clock bits", 0x0007_FFFF));
     bus.attach(PhysAddr(0x1C10_0050), 4, clocks);
-    let frequency = Box::new(Register {
+    let clock_ratio = Rc::new(RefCell::new(Register {
         other_value: Some(0xBC20_0020),
         ..Register::new("the clock frequency", 0x01FF_01FF)
-    });
-    bus.attach(PhysAddr(0x1C20_0000), 4, frequency);
+    }));
+    bus.attach(PhysAddr(0x1C20_0000), 4, Box::new(clock_ratio.clone()));
     bus.attach(PhysAddr(0x1C30_0000), 0x30, Box::new(interrupts.clone()));
     vme.attach(bus);
+    clock_ratio
 }
 
 /// The interrupt and the semaphore are shared, but they must know who writes.
@@ -61,13 +62,13 @@ impl Device for Link {
     }
 }
 
-/// One register that keeps its value. It has no effect.
-struct Register {
+/// One register that keeps its value.
+pub(super) struct Register {
     name: &'static str,
     bits: u32,
     /// See docs/hardware/media-engine.md#emulation
     other_value: Option<u32>,
-    value: u32,
+    pub value: u32,
 }
 
 impl Register {

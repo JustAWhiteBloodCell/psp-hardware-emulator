@@ -187,6 +187,88 @@ fn a_saved_state_keeps_the_part_of_the_instruction() {
     assert_eq!(state(&loaded.machine), state(&expected));
 }
 
+/// Counts the loops of the Media Engine, which does not halt.
+fn media_engine_loops(main: &[(u32, u32)], media_engine: &[(u32, u32)]) -> u32 {
+    let start = [&[CLOCK_ON], main].concat();
+    let busy = |start| Task {
+        is_busy: true,
+        start,
+        ..Task::default()
+    };
+    let result = compare(busy(&start), busy(media_engine));
+    result.machine.media_engine.cpu.register(16)
+}
+
+/// The register at this address is private, but the two CPUs have one PLL.
+#[test]
+fn the_media_engine_has_its_own_ratio() {
+    const HALF: (u32, u32) = (CPU_RATIO, 0x0001_0002);
+    let quarter = STEPS as u32 / 4;
+    let cases: [(&[_], &[_], u32); 5] = [
+        (&[], &[], quarter),
+        (&[HALF], &[], quarter),
+        (&[], &[HALF], quarter / 2),
+        (&[FAST], &[], quarter * 3 / 2),
+        (&[FAST], &[HALF], quarter * 3 / 4),
+    ];
+    for (main, media_engine, expected) in cases {
+        let loops = media_engine_loops(main, media_engine);
+        let range = expected - 15..=expected;
+        let text = format!("{main:x?}, {media_engine:x?}: {loops}, {expected}");
+        assert!(range.contains(&loops), "{text}");
+    }
+}
+
+/// The start value 0 has no known meaning. The program of the firmware writes it back after a wait.
+#[test]
+fn the_start_value_gives_the_full_speed_of_the_media_engine() {
+    let changes = [(CPU_RATIO, 0x0001_0002), (CPU_RATIO, 0)];
+    let loops = media_engine_loops(&[], &changes);
+    assert!((4980..=5000).contains(&loops), "{loops} loops");
+}
+
+#[test]
+fn an_unknown_ratio_of_the_media_engine_gives_a_warning() {
+    let busy = |start| Task {
+        is_busy: true,
+        start,
+        ..Task::default()
+    };
+    let result = compare(busy(&[CLOCK_ON]), busy(&[(CPU_RATIO, 0x0003_0002)]));
+    let warnings = result.machine.warnings();
+    let warning = warnings.iter().find(|warning| warning.value == 0x0003_0002);
+    assert_eq!(warning.unwrap().device, "Media Engine");
+    let loops = result.machine.media_engine.cpu.register(16);
+    assert!((4980..=5000).contains(&loops), "{loops} loops");
+}
+
+/// The Media Engine waits with half of the speed, as the program of the firmware does.
+#[test]
+fn a_slow_media_engine_wakes_at_the_same_time_in_the_two_machines() {
+    let main = Task {
+        status: SWITCH | TIMER,
+        timer: 1501,
+        start: &[CLOCK_ON, FAST],
+        handler: &[(SEND_INTERRUPT, 1), (PLL, 0x83), (PLL, 0x85)],
+        ..Task::default()
+    };
+    let media_engine = Task {
+        status: SWITCH | CONTROLLER | TIMER,
+        timer: 700,
+        start: &[(MASK, OTHER_CPU), (CPU_RATIO, 0x0001_0002)],
+        handler: &[
+            (CPU_RATIO, 0),
+            (ACTIVE, OTHER_CPU),
+            (CPU_RATIO, 0x0001_0003),
+        ],
+        ..Task::default()
+    };
+    for is_busy in [false, true] {
+        let result = compare(Task { is_busy, ..main }, media_engine);
+        assert!(result.interrupts.iter().all(|&count| count > 8));
+    }
+}
+
 /// A state from before the change has the registers, but no speed.
 #[test]
 fn an_old_state_gets_its_speed_from_the_registers() {
@@ -195,6 +277,8 @@ fn an_old_state_gets_its_speed_from_the_registers() {
     first.run(&mut step, 5000).unwrap();
     let bytes = first.save_state(&origin(), step).unwrap();
     let old = without_section(&bytes, "CPU clock");
+    let old = without_section(&old, "Media Engine CPU clock");
+    let old = without_section(&old, "Media Engine clock ratio");
     assert!(StateFile::load(&old).is_ok());
     let mut machine = fast_machine().load_state(&origin(), &old).unwrap().machine;
     let before = machine.cpu.register(16);

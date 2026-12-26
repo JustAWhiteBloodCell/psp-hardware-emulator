@@ -38,7 +38,8 @@ The main CPU has its scratchpad at `0x00010000`. For the Media Engine, this addr
 | `0x1C100044` | A write of 1 sends interrupt 31 to the other CPU | Yes |
 | `0x1C100048` | Semaphore. The Media Engine uses bit 1. See [sysreg.md](sysreg.md#two-cpus) | Yes |
 | `0x1C100050` | Clocks. The program writes `0x07` and `0x27` | Probably not. See [Private registers](#private-registers) |
-| `0x1C200000` | Clock frequency. The program writes `0x00010002` before it sleeps, and the old value after that. 2.50 also writes it at the start of an exception | Unknown |
+| `0x1C200000` | [Clock ratio](#clock). 2.50 also writes it at the start of an exception | Probably not |
+| `0x1C200004` | Ratio of the bus clock. The program only reads it before it waits | Yes |
 | `0x1C300000` to `0x1C300008` | [Interrupt controller](interrupts.md) | Probably not |
 | `0x1CC00010` | VME reset. The start code writes 1 and waits until the register does not read 1. `documented` [2]: it reads `0xFFFFFFFF` during the reset, and then 0 | No. `documented` [2] |
 | `0x1CC00030`, `0x1CC00040`, `0x1CC00070` | Unknown. The start code writes 8, 2 and 1 | No. `documented` [2] |
@@ -193,6 +194,19 @@ The Media Engine runs only if the two conditions are correct:
 
 The boot ROM and the IPL write 0 to bit 2 of the reset register, long before the program for the Media Engine is in the memory. The clock bit is 0 at that time. Thus the emulator must examine the clock bit also. We saw this in the run.
 
+### Clock
+
+The register at `0x1C200000` divides the clock of the Media Engine. Its format is the same as for the [main CPU](clock-ratio.md#registers): bits 0 to 8 are the denominator, and bits 16 to 24 are the numerator. The program has the same function as the driver of the main CPU, which refuses a numerator above the denominator. `inferred` from `meimg.img` of 6.61 at `0x88301B78`
+
+The clock comes from the same PLL as the one of the main CPU. `inferred` from `meimg.img` of 6.61 at `0x883003C0`: before the program waits with `halt`, it makes its own clock as fast as the bus.
+
+- It reads the ratio of the bus. The bus has PLL / 2 × numerator / denominator.
+- If the numerator of the bus is 1, it writes a ratio of 1 / (2 × denominator) for itself. With the same PLL, this is exactly the frequency of the bus.
+- If not, it writes 1/2, which is the frequency of a bus with the ratio 1.
+- After the wait, it writes its old value.
+
+This is a conclusion from a calculation, and not a measurement. See the open questions.
+
 ### Commands
 
 The two CPUs exchange commands in the shared RAM:
@@ -233,11 +247,11 @@ When the user starts a disc in the menu of 1.50, the firmware plays an animation
 
 The module is `crates/psp-core/src/media_engine/`.
 
-- The two CPUs have the same speed: each one runs one instruction in each step. This is a `guess`.
+- The Media Engine has its own [speed](../design.md#ticks): the frequency of the PLL, multiplied by its own ratio. The ratio of the main CPU does not change it. One instruction for each cycle is a `guess`.
 - A reset changes only the CPU. The local RAM and the private registers keep their values. This is a `guess`.
 - After the reset, all registers of this CPU are as after power-on, thus usually 0. This is a `guess`. It is different from the [reset of the main CPU](cpu.md#reset), for which we have evidence.
 - The registers with "Probably not" in the [table](#registers) are private. The main CPU cannot see them.
-- `0x1C200000` is also private, and it is 0 at the start. This is a `guess`. It has two fields, bits 0 to 8 and 16 to 24, because the program compares these fields. The exception handler of 2.50 writes the value `0xBC200020`, which has `0x20` in the two fields. `inferred` from `meimg.img` of 2.50 at `0x8830214C` For this value, the register keeps only the two fields. This is a `guess`. Each other value with more bits is a fault. The clocks have no effect on the speed.
+- `0x1C200000` is also private, and it is 0 at the start. This is a `guess`. The value 0 gives the ratio 1, which is also a `guess`. A console probably has a different start value, because the program writes it back after each wait. Another value with the numerator 0 or with a ratio above 1 gives a warning, and the CPU keeps its old speed. It has two fields, bits 0 to 8 and 16 to 24, because the program compares these fields. The exception handler of 2.50 writes the value `0xBC200020`, which has `0x20` in the two fields. `inferred` from `meimg.img` of 2.50 at `0x8830214C` For this value, the register keeps only the two fields. This is a `guess`. Each other value with more bits is a fault.
 - The reset of the VME is complete immediately. This is a `guess`.
 - `0x1CC00030`, `0x1CC00040` and `0x1CC00070` accept only the value of the start code. A read of them is a fault.
 - The [DMA of the VME](#dma-of-the-vme) does the fills, the copies `0x40`, `0x50`, `0x58` and `0x5A`, and the commands in the subsequent points. All other commands are a fault, and also each word outside the buffers and lines that overlap.
@@ -289,7 +303,8 @@ The state -4 needs only the first answer. The answer for the DMA is necessary fo
 - **Does the Media Engine see the graphics memory or other devices?** Read `0x04008000` on a console from the Media Engine.
 - **When does the unit for variable lengths give an error?** Use an invented table on a console that has a symbol with the length 0. Read the error bit and the position.
 - **What does a write of `0x82` to the control register of the DMA change?** Start a transfer, and read `0x1C300004` and the control register before and after the write.
-- **What is the speed of the two CPUs?** Read the Count register of each CPU at the same time.
+- **What is the speed of the two CPUs?** Read the Count register of each CPU at the same time. Do this for two indexes of the PLL and for two ratios of each CPU. This tells if the clock of the Media Engine comes from the same PLL.
+- **What is the clock ratio of the Media Engine at the start?** Read `0x1C200000` in the first instructions of a program on the Media Engine.
 - **What do the video registers do?** See the questions of [Video decoder](video-decoder.md#open-questions).
 - **Do bits 16 to 20 of `mtvme` select a CPU register or a bank?** Write two different values from two CPU registers to one number on a console, and read them.
 
