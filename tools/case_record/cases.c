@@ -9,6 +9,8 @@
 #define LANE(matrix, row, value) {VECTORS + (matrix) * 16 + (row) + 1, value}
 #define LANES(matrix, x, y, z, w) \
     LANE(matrix, 0, x), LANE(matrix, 1, y), LANE(matrix, 2, z), LANE(matrix, 3, w)
+/* The prefixes S, T and D and the condition bits are 0 to 3. */
+#define CONTROL(index, value) {CONTROLS + (index) + 1, value}
 #define CASE(code, ...) {code, {__VA_ARGS__}}
 
 #define GROUP(id, name, kind, ...) static const struct one_case cases_##id[] = {__VA_ARGS__};

@@ -2,7 +2,7 @@
 
 A case is a short program for the CPU, the FPU or the VFPU, with the registers and the memory before it and after it. A console runs the cases, and we compare the results with our CPU. The [VFPU recorder](../vfpu_record/README.md) is different: it runs one instruction with many operands.
 
-The program has only three cases now, one for each unit. They examine the recorder itself. **We did not start the program on a console.** Do not start it before this page has the list of all groups.
+The program has only a few cases now: one for each unit, and three for the prefixes. They examine the recorder itself. **We did not start the program on a console.** Do not start it before this page has the list of all groups.
 
 What the program does:
 

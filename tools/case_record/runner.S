@@ -26,10 +26,13 @@
     .endm
 
     /* The place of the control register in the state, and its number */
-    .macro each_control macro
+    .macro each_prefix macro
     \macro 0, 128
     \macro 1, 129
     \macro 2, 130
+    .endm
+
+    .macro each_other_control macro
     \macro 3, 131
     \macro 4, 136
     \macro 5, 137
@@ -52,10 +55,11 @@
     sw $8, AT(CONTROLS + \place, AFTER)
     .endm
 
-    /* The VFPU needs some time before a different instruction can read its registers. */
+    /* The VFPU needs some time before a different instruction can read its registers. This is not
+     * vnop, because an instruction of the VFPU could remove a prefix. */
     .macro pause
     .rept 8
-    vnop
+    nop
     .endr
     .endm
 
@@ -77,7 +81,7 @@ run_case:
     beqz KIND, load_scalars
     move $6, $8
     each_column lv.q, BEFORE
-    each_control load_control
+    each_other_control load_control
     pause
 
 load_scalars:
@@ -97,12 +101,27 @@ load_scalars:
     lw $3, AT(GENERAL + 1, BEFORE)
     lw $4, AT(GENERAL + 2, BEFORE)
     lw $5, AT(GENERAL + 3, BEFORE)
+
+    /* The prefixes are last: no VFPU instruction is between them and the case. */
+    beqz KIND, start_case
+    nop
+    each_prefix load_control
+    pause
+
+start_case:
     lui $24, %hi(end_of_case)
     addiu $24, $24, %lo(end_of_case)
     jr CASE
     nop
 
 end_of_case:
+    /* The prefixes are first, before all other VFPU instructions. */
+    beqz KIND, store_scalars
+    nop
+    pause
+    each_prefix store_control
+
+store_scalars:
     sw $2, AT(GENERAL, AFTER)
     sw $3, AT(GENERAL + 1, AFTER)
     sw $4, AT(GENERAL + 2, AFTER)
@@ -125,8 +144,7 @@ end_of_case:
 
     beqz KIND, end_of_state
     nop
-    pause
-    each_control store_control
+    each_other_control store_control
     each_column sv.q, AFTER
     vsync
 
