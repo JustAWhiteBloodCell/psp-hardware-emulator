@@ -180,6 +180,19 @@ class StartTest(unittest.TestCase):
             self.assertEqual(self.start("https://invented.example/EBOOT.PBP"), 0)
         self.assertEqual(len(self.used("curl")), 1)
 
+    def test_installs_before_it_loads_an_updater(self):
+        absent = [["install curl"], [], []]
+        self.patch("absent_tools", lambda: absent.pop(0))
+        with mock.patch("builtins.input", return_value=""):
+            self.assertEqual(self.start("https://invented.example/EBOOT.PBP"), 0)
+        self.assertEqual([words[0] for words in self.commands[:2]], ["sh", "curl"])
+
+    def test_loads_a_wrong_file_from_an_address_again(self):
+        self.patch("version_of", VERSION_OF)
+        for _ in range(2):
+            self.assertEqual(self.start("https://invented.example/EBOOT.PBP"), 1)
+        self.assertEqual(len(self.used("curl")), 2)
+
     def test_removes_the_second_line_of_a_double_key_name(self):
         keys = self.top / "firmware/keys.txt"
         keys.parent.mkdir()

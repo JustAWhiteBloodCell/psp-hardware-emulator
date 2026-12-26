@@ -32,8 +32,10 @@ PACKAGES = ("sudo apt update && sudo apt install -y build-essential git curl pyt
             "libssl3t64 libsdl3-dev mesa-vulkan-drivers")
 RUST = ("curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y "
         "&& ~/.cargo/bin/rustup update stable")
-COMPILER = ("curl -L https://github.com/pspdev/pspdev/releases/latest/download/"
-            "pspdev-debian-latest.tar.gz | tar -xz -C ~")
+# An interruption leaves only a folder with a different name.
+COMPILER = ("new=$(mktemp -d ~/pspdev-new-XXXXXX) && curl --fail --location --output $new/pspdev.tar.gz "
+            "https://github.com/pspdev/pspdev/releases/latest/download/pspdev-debian-latest.tar.gz && "
+            "tar -xzf $new/pspdev.tar.gz -C $new && mv -T $new/pspdev ~/pspdev && rm -r $new")
 FIRST_START = """
 This is the first start of this console. In the window:
   1. A blue page tells that the settings are corrupted. This is correct. Press the key C.
@@ -103,9 +105,13 @@ def install(commands):
         raise SetupError("this computer still needs:\n" + "\n".join(absent))
 
 
+def is_address(place):
+    return place.startswith(("https://", "http://"))
+
+
 def local_file(place):
     """Load a file from a web address of the user. Each address has its own name."""
-    if not place.startswith(("https://", "http://")):
+    if not is_address(place):
         return Path(place).resolve()
     name = hashlib.sha256(place.encode()).hexdigest()[:16]
     file = TOP / "firmware/updaters" / f"from-web-{name}.PBP"
@@ -113,7 +119,13 @@ def local_file(place):
     if not file.exists():
         with new_file(file) as part:
             run("curl", "--fail", "--location", "--output", part, "--", place)
+            version_of(part)  # A page of a web site must not get the name of the updater.
     return file
+
+
+def install_absent_tools():
+    if commands := absent_tools():
+        install(commands)
 
 
 def version_of(updater):
@@ -149,7 +161,9 @@ def remove_double_names(file):
     lines = [line for line in text.splitlines() if "=" not in line or line[0] == "#"]
     if len(lines) + len(names) == len(text.splitlines()):
         return
-    shutil.copy2(file, file.with_name("keys-with-double-names.txt"))
+    with tempfile.NamedTemporaryFile(dir=file.parent, prefix="keys-old-", suffix=".txt", delete=False) as old:
+        old.write(text.encode())
+    print(f"keys.txt had names that came two times. The old file is {old.name}")
     with new_file(file) as part:
         part.write_text("\n".join([*lines, *names.values(), ""]))
         shutil.copymode(file, part)
@@ -235,6 +249,8 @@ def start(console, disc):
 
 
 def setup(updater, disc):
+    if is_address(updater):
+        install_absent_tools()
     updater = local_file(updater)
     for file in filter(None, (updater, disc)):
         if not file.is_file():
@@ -242,8 +258,7 @@ def setup(updater, disc):
     version = version_of(updater)
     if version not in NAMES:
         raise SetupError(CANNOT_START.format(version, ", ".join(NAMES)))
-    if commands := absent_tools():
-        install(commands)
+    install_absent_tools()
     start(make_console(updater, version), disc)
 
 
