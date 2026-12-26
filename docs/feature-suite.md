@@ -224,7 +224,7 @@ The sequence is the sequence of the work. The first group has what the first gam
 | `sleep` | The callback before a sleep, the wake-up, and open files after it | `guest/suite/sleep` | See [Sleep](#sleep). The suite presses the power switch. On a console, a person does this |
 | `exit` | The callback for the exit, and the start of a second program | `guest/suite/exit` | See [Exit](#exit). The second start writes the last line. The suite does not press HOME |
 | `dialogs` | Messages of the system and the keyboard on the screen | `guest/suite/dialogs` | See [Dialogs](#dialogs). The suite closes them. On a console, a person does this |
-| `fonts` | The font library with the fonts of the firmware | To write, later | It compares sizes, and not pixels, because the fonts are data of Sony |
+| `fonts` | The font library with the fonts of the firmware | Not possible on 1.50 | See [Fonts](#fonts) |
 
 ### Not in the suite
 
@@ -345,6 +345,20 @@ A program loads the library with `sceUtilityLoadAvModule`, which is in 2.00 and 
 A game for 1.50 possibly has its own copy of the library on the disc. This is a `guess`. We do not use such a copy, because it is Sony code.
 
 The program thus needs a newer firmware that accepts our programs, for example 6.61 with ARK-4. [pspsascore.h](https://github.com/pspdev/pspsdk/blob/c3da4314d783ac26323e5cdaf8163ac369c2089d/src/sascore/pspsascore.h) of PSPSDK describes the functions, the limits and the errors, so most checks can have a `documented` value.
+
+### Fonts
+
+There is no program for `sceLibFont`, because 1.50 does not have this library. Its flash memory has 17 font files in `flash0:/font`, but no module for a program that reads them. `inferred` from these trials:
+
+- We looked in all 122 decrypted modules of the flash memory for the library and for the numbers of its 29 functions. [pspfont.h](https://github.com/pspdev/pspsdk/blob/7e849948b1877b350d6a2957454ba7886018329b/src/font/pspfont.h) of PSPSDK describes these functions. No module contains one of the numbers. The same search finds all 29 in `libfont_hv.prx` of 6.61.
+- `utility.prx` 1.50 does not have `sceUtilityLoadModule` or `sceUtilityLoadAvModule`, which load a library from the flash memory.
+- The dialogs and the menu draw their text with `scePaf`. We found no use of `sceLibFont` in them.
+
+The first version with the file `libfont_hv.prx` is 2.00. It is in the folder `vsh/module`, and its library has the name `sceLibFont_HV`. We do not know if a program can use it.
+
+A game for 1.50 possibly has its own copy of the library on the disc. This is a `guess`. We do not use such a copy, because it is Sony code.
+
+A program thus needs a newer firmware that accepts our programs. First examine if that firmware gives `sceLibFont` to a program. The program must compare sizes and not pixels, because the fonts are data of Sony.
 
 ### Clock
 
