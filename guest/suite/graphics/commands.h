@@ -122,6 +122,10 @@ enum command {
 	SURFACE_FRONT = 0x38,
 	TEXTURE_SCALE = 0x48,
 	TEXTURE_OFFSET = 0x4A,
+
+	/* Levels and dithering. The commands of a level are those of level 0 plus its number. */
+	LEVEL_SLOPE = 0xD0,
+	DITHER_LINE = 0xE2,
 };
 
 enum primitive { POINTS, LINES, LINE_STRIP, TRIANGLES, TRIANGLE_STRIP, TRIANGLE_FAN, RECTANGLES };

@@ -2,7 +2,7 @@
 
 The feature suite tells a person which features operate on a firmware image. The person can be the developer of a custom firmware (CFW) who wants to know if games will load.
 
-**A part of this page is a design.** The [command](#command) and the programs `module`, `threads`, `clock`, `exit`, `save-data`, `sound`, `memory`, `files-stick`, `files-disc`, `graphics`, `display`, `buttons`, `shading` and `vertices` exist now. The other programs do not. The label `guess` shows which parts need a trial first.
+**A part of this page is a design.** The [command](#command) and the programs `module`, `threads`, `clock`, `exit`, `save-data`, `sound`, `memory`, `files-stick`, `files-disc`, `graphics`, `display`, `buttons`, `shading`, `vertices` and `texels` exist now. The other programs do not. The label `guess` shows which parts need a trial first.
 
 The suite has small programs of our own. Each program examines one feature and writes its result. The same programs run in the emulator and on a console.
 
@@ -206,6 +206,7 @@ The sequence is the sequence of the work. The first group has what the first gam
 | `graphics` | Areas of the [page](hardware/graphics-engine.md): lists, shapes, transformation, textures, blending, pixel tests and copies | `guest/suite/graphics` | It reads the pixels from the graphics memory. See [Graphics](#graphics) |
 | `shading` | Light, fog, smooth colors and linear filters | `guest/suite/shading` | See [Shading](#shading) |
 | `vertices` | Morphing, bones and curved surfaces | `guest/suite/vertices` | See [Vertices](#vertices) |
+| `texels` | Texture levels, the filter for a smaller picture, compressed textures and dithering | `guest/suite/texels` | See [Texels](#texels) |
 | `display` | Vertical blank, pixel formats, change of the buffer, and the frame time | `guest/suite/display` | See [Display](#display) |
 | `buttons` | Each button and the analog stick | `guest/suite/buttons` | See [Buttons](#buttons) |
 | `sound` | Output 0 with its channels and volumes, and output 1 with other sample rates | `guest/suite/sound` | See [Sound](#sound). `tones` plays, but examines nothing. Emulator: write the words of the output to a file |
@@ -451,7 +452,7 @@ The program has 63 checks:
 
 On 1.50, all 63 checks passed from the disc and from the stick. With the deliberate error, the result was `FAIL`. `inferred` from three runs in the emulator, with the software driver for the GPU of the host. The expected values are `documented` on the page of the graphics engine, and no console verified them with this program.
 
-It only measures the number of pixels of a line and of a triangle with centers on its side. [Shading](#shading) has light, fog, smooth colors and linear filters. [Vertices](#vertices) has curved surfaces, bones and morphing. No program examines levels, compressed textures and dithering. Each of them is a later program or a later check.
+It only measures the number of pixels of a line and of a triangle with centers on its side. [Shading](#shading) has light, fog, smooth colors and linear filters. [Vertices](#vertices) has curved surfaces, bones and morphing. [Texels](#texels) has levels, compressed textures and dithering.
 
 ### Display
 
@@ -507,6 +508,24 @@ The program has 37 checks. It uses the code of `graphics` for its lists. Most ch
 - Two sources disagree about the bone weights of morph vertices. The program shows the pixels for each of the two rules as a `measure`. A console can give the answer. See [Morphing](hardware/graphics-engine.md#morphing).
 - On 1.50, all 37 checks passed from the disc and from the stick. With the deliberate error, the result was `FAIL`. `inferred` from the runs in the emulator, with the software driver
 - It does not examine a surface with morph vertices, bones or indices, the lines of a surface with more than one division, and the culling of a surface.
+
+### Texels
+
+The program has 35 checks. It uses the code of `graphics` for its lists, and all its rectangles are in through mode.
+
+| Area | Checks |
+|---|---|
+| Constant level | Levels 0 to 2, the limits, the nearest level, and the switch for the levels |
+| Mixture of two levels | One quarter and one half |
+| Level from the size and from the slope | Three sizes, three slopes, and the bias for each of the two |
+| Texels of a level | The location of all texels of level 1, and one palette for each level |
+| Smaller picture | The nearest and the linear filter with two texels for each pixel |
+| Compressed textures | The colors of DXT1 and its alpha, the location of the blocks, and the alpha of DXT3 and DXT5 |
+| Dithering | All 16 numbers of the matrix, the limits 0 and 255, RGB565 and clear mode |
+
+- The expected values are `documented` on the page of the graphics engine. The steps between two colors or two values of alpha have no fraction. Thus the open questions about the rounding have no effect.
+- On 1.50, all 35 checks passed from the disc and from the stick. With the deliberate error, the result was `FAIL`. `inferred` from the runs in the emulator, with the software driver
+- It does not examine levels with perspective, a level that changes in one shape, and many transparent layers with dithering.
 
 ## Expected results
 
