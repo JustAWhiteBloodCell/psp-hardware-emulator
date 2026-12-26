@@ -23,26 +23,38 @@ pub struct Group {
     pub cases: Vec<Case>,
 }
 
+#[derive(Debug, PartialEq, Eq)]
+pub struct Recording {
+    pub groups: Vec<Group>,
+    /// If this is false, a case stopped the console after these groups.
+    pub is_complete: bool,
+}
+
 const MAGIC: &[u8] = b"PSPCASE\0\x01\0\0\0";
 /// The magic number, the version and the firmware.
 const START_SIZE: usize = 16;
 const NAME_SIZE: usize = 16;
 const END: &str = "END";
 
-/// A file that is damaged or not complete gives an error.
-pub fn read(data: &[u8]) -> Result<Vec<Group>, String> {
+/// A damaged file gives an error. A file that is not complete gives its complete groups.
+pub fn read(data: &[u8]) -> Result<Recording, String> {
     if !data.starts_with(MAGIC) {
         return Err("the file is not a case recording of version 1".to_owned());
     }
     let mut rest = data.get(START_SIZE..).ok_or(NOT_COMPLETE)?;
     let mut groups = Vec::new();
-    loop {
-        let group = read_group(&mut rest)?;
-        if group.name == END {
-            return Ok(groups);
+    let is_complete = loop {
+        match read_group(&mut rest) {
+            Ok(group) if group.name == END => break true,
+            Ok(group) => groups.push(group),
+            Err(error) if error == NOT_COMPLETE => break false,
+            Err(error) => return Err(error),
         }
-        groups.push(group);
-    }
+    };
+    Ok(Recording {
+        groups,
+        is_complete,
+    })
 }
 
 /// Moves `rest` to the subsequent group.
@@ -108,8 +120,32 @@ fn a_group_has_its_cases() {
     for (number, kind) in [(0, Kind::Scalar), (1, Kind::Vector)] {
         let cases = vec![invented(kind); 2];
         let name = "two words".to_owned();
-        let groups = read(&file(NAME, number, &cases));
-        assert_eq!(groups, Ok(vec![Group { name, kind, cases }]));
+        let recording = Recording {
+            groups: vec![Group { name, kind, cases }],
+            is_complete: true,
+        };
+        assert_eq!(
+            read(&file(NAME, number, &recording.groups[0].cases)),
+            Ok(recording)
+        );
+    }
+}
+
+#[cfg(test)]
+const END_SIZE: usize = 28;
+
+#[test]
+fn a_file_that_ends_too_early_gives_its_complete_groups() {
+    let good = file(NAME, 0, &[invented(Kind::Scalar)]);
+    for (removed, groups) in [
+        (1, 1),
+        (END_SIZE, 1),
+        (END_SIZE + 1, 0),
+        (good.len() - 16, 0),
+    ] {
+        let recording = read(&good[..good.len() - removed]).unwrap();
+        assert!(!recording.is_complete, "{removed}");
+        assert_eq!(recording.groups.len(), groups, "{removed}");
     }
 }
 
@@ -117,8 +153,7 @@ fn a_group_has_its_cases() {
 fn a_damaged_file_is_an_error() {
     let good = file(NAME, 0, &[invented(Kind::Scalar)]);
     for (bytes, reason) in [
-        (good[..good.len() - 1].to_vec(), "not complete"),
-        (good[..60].to_vec(), "not complete"),
+        (good[..15].to_vec(), "not complete"),
         (b"VFPUREC\0\x01\0\0\0".to_vec(), "not a case recording"),
         ([&good[..70], &[9], &good[71..]].concat(), "two words"),
         (file(NAME, 2, &[]), "kind 2"),

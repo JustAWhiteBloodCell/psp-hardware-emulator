@@ -36,8 +36,19 @@ void use_new_code(void)
     sceKernelIcacheInvalidateAll();
 }
 
-/* If a case stops the program, the screen shows the name of its group. */
-static int record(void)
+/* The size of a file on the Memory Stick is correct only after a close. Without PSP_O_APPEND, the
+ * size became 0 on firmware 1.50 in our emulator. */
+static int keep_file(const char *path)
+{
+    if (sceIoClose(file) < 0)
+        return 0;
+    file = sceIoOpen(path, PSP_O_WRONLY | PSP_O_APPEND, 0777);
+    return file >= 0;
+}
+
+/* If a case stops the program, the screen shows the name of its group, and the file has all groups
+ * before it. */
+static int record(const char *path)
 {
     if (!write_start(sceKernelDevkitVersion()))
         return 0;
@@ -46,7 +57,7 @@ static int record(void)
         pspDebugScreenPuts("Group ");
         pspDebugScreenPuts(groups[i].name);
         pspDebugScreenPuts("                ");
-        if (!write_group(&groups[i]))
+        if (!keep_file(path) || !write_group(&groups[i]))
             return 0;
     }
     return write_end();
@@ -57,8 +68,8 @@ static const char *make_file(const char *path)
     file = sceIoOpen(path, PSP_O_WRONLY | PSP_O_CREAT | PSP_O_TRUNC, 0777);
     if (file < 0)
         return "ERROR: the program cannot make the file.";
-    int is_complete = record();
-    if (sceIoClose(file) < 0 || !is_complete)
+    int is_complete = record(path);
+    if (file < 0 || sceIoClose(file) < 0 || !is_complete)
         return "ERROR: the file is not complete. Is the Memory Stick full?";
     return "Complete.";
 }

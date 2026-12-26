@@ -14,7 +14,7 @@ What the program does not do:
 - It does not write to the flash memory of the console, and it does not change the firmware or the settings. It refuses to write to a device that is not the Memory Stick or the computer.
 - It does not read data that identifies you or your console.
 
-If a case stops the program, the screen shows the name of its group. Hold the power switch up until the console goes off.
+If a case stops the program, the screen shows the name of its group. Hold the power switch up until the console goes off. The program closes the file after each group, so the file has all groups before this one. Keep it: the results are good, and the readers accept it as a file that is not complete.
 
 ## Build
 

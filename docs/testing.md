@@ -196,6 +196,7 @@ CASE_RECORDING=$PWD/firmware/cases/cases.bin cargo test --release -p psp-core --
 - The default test run does not include this test. Without a file, it fails with the text "NOT RUN".
 - The table has one line for each group, with the number of equal, different and stopped cases. A stopped case is not a pass.
 - Each different case has a line with its instructions, and with each register that is different.
+- If a case stopped the console, the file ends after the last complete group. The test compares these groups, shows the table and fails at its end.
 
 ## Speed of blended triangles
 
