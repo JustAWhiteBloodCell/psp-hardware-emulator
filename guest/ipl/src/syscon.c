@@ -1,5 +1,8 @@
 #include "syscon.h"
 
+#include <stddef.h>
+
+#include "bytes.h"
 #include "hw.h"
 #include "registers.h"
 
@@ -8,7 +11,11 @@ enum { TO_SYSCON = 1 << 3, FROM_SYSCON = 1 << 4 };
 enum { WORDS_OF_16_BITS = 0xCF, PORT_OFF = 4, PORT_ON = 6, HAS_DATA = 1 << 2, OVERRUN = 1 << 0 };
 enum { MOST_WORDS = 8, MOST_READS = 2000000, MOST_TRIES = 16 };
 /* The parts of an answer. */
-enum { LENGTH = 1, RESULT = 2, DATA = 3, SUCCESS = 0x82, AGAIN = 0x80, AGAIN_TOO = 0x81 };
+enum { STATUS = 0, LENGTH = 1, RESULT = 2, DATA = 3, SUCCESS = 0x82, AGAIN = 0x80, AGAIN_TOO = 0x81 };
+/* The bytes of a command before its data. */
+enum { HEADER = 2 };
+
+static uint8_t last_status;
 
 /* See docs/hardware/ipl-1.50.md#4-syscon-port */
 void syscon_start(void)
@@ -41,16 +48,18 @@ static uint8_t checksum(const uint8_t *data, uint32_t size)
 }
 
 /* See docs/hardware/ipl-1.50.md#5-syscon-commands */
-static void send(uint8_t command)
+static void send(uint8_t command, const uint8_t *argument, uint32_t size)
 {
-	const uint8_t bytes[] = {command, 2};
+	uint8_t bytes[MOST_WORDS * 2] = {command, HEADER + size};
 
+	bytes_copy(bytes + HEADER, argument, size);
+	bytes[HEADER + size] = checksum(bytes, HEADER + size);
 	hw_write(GPIO_CLEAR, TO_SYSCON);
 	for (int i = 0; i < MOST_WORDS && hw_read(SYSCON_STATUS) & HAS_DATA; i++)
 		hw_read(SYSCON_DATA);
 	hw_write(SYSCON_INTERRUPT_CLEAR, 3);
-	hw_write(SYSCON_DATA, bytes[0] << 8 | bytes[1]);
-	hw_write(SYSCON_DATA, checksum(bytes, sizeof bytes) << 8);
+	for (uint32_t at = 0; at <= HEADER + size; at += 2)
+		hw_write(SYSCON_DATA, bytes[at] << 8 | bytes[at + 1]);
 	hw_write(SYSCON_CONTROL_1, PORT_ON);
 	hw_write(GPIO_SET, TO_SYSCON);
 }
@@ -81,31 +90,42 @@ static bool receive(uint8_t *answer)
 	       && answer[answer[LENGTH]] == checksum(answer, answer[LENGTH]);
 }
 
-static bool exchange(uint8_t command, uint8_t *answer)
+static bool exchange(uint8_t command, const uint8_t *argument, uint32_t size, uint8_t *answer)
 {
 	bool is_correct;
 
-	send(command);
+	send(command, argument, size);
 	is_correct = wait_for_answer() && receive(answer);
 	hw_write(SYSCON_CONTROL_1, PORT_OFF);
 	hw_write(GPIO_CLEAR, TO_SYSCON);
 	return is_correct;
 }
 
-bool syscon_read(enum syscon_command command, uint8_t *data, uint32_t size)
+bool syscon_ask(enum syscon_command command, const uint8_t *argument, uint32_t argument_size,
+                uint8_t *data, uint32_t size)
 {
 	uint8_t answer[MOST_WORDS * 2];
 
 	for (int i = 0; i < MOST_TRIES; i++) {
-		if (!exchange(command, answer))
+		if (!exchange(command, argument, argument_size, answer))
 			return false;
 		if (answer[RESULT] == AGAIN || answer[RESULT] == AGAIN_TOO)
 			continue;
 		if (answer[RESULT] != SUCCESS || answer[LENGTH] < DATA + size)
 			return false;
-		for (uint32_t at = 0; at < size; at++)
-			data[at] = answer[DATA + at];
+		bytes_copy(data, answer + DATA, size);
+		last_status = answer[STATUS];
 		return true;
 	}
 	return false;
+}
+
+bool syscon_read(enum syscon_command command, uint8_t *data, uint32_t size)
+{
+	return syscon_ask(command, NULL, 0, data, size);
+}
+
+uint8_t syscon_status(void)
+{
+	return last_status;
 }

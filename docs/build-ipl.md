@@ -85,7 +85,7 @@ The build is correct if `guest/ipl/build/ipl.bin` exists:
 ls -l guest/ipl/build/ipl.bin
 ```
 
-With `psp-gcc` 15.2.0, the file has 11,908 bytes. A different version of the compiler can give a different size. The build also makes blocks with the invented key. You do not need them here.
+With `psp-gcc` 15.2.0, the file has 12,976 bytes. A different version of the compiler can give a different size. The build also makes blocks with the invented key. You do not need them here.
 
 ### 2. Encrypt the program
 
@@ -137,9 +137,9 @@ Among the last lines, you see this text. The IPL found its 1920 logical blocks a
 
 ```text
 own IPL
-main memory: ok
 syscon: version 00010600
 core voltage: NOT SET, see docs/own-ipl.md#power
+main memory: ok
 logical blocks: 00000780
 files: 00000045
 ```
@@ -154,7 +154,7 @@ target/fast/psp --console firmware/consoles/psp-150-own-ipl
 
 You see the logo, and then the blue page about the settings. Answer the questions as in [step 9 of the first lesson](setup.md#9-answer-the-questions). Then the menu shows, as in the first picture of this page.
 
-**Do not let this console sleep.** A short press of the power switch starts the sleep, and our IPL cannot continue the firmware after it. If this occurs, end the program and start it again. We did not try this last step.
+A short press of the power switch starts the sleep, and a new press ends it. We tried this in the menu, and the menu came back.
 
 ## Test a change
 
@@ -178,7 +178,7 @@ The debug port shows these texts at the end of a run:
 |---|---|
 | `kd/pspbtcnf.txt: NO TABLE for this tag` | The blocks have no table. Do step 2 again with `--tables 00000000`, and then step 3 |
 | No line `own IPL`, and `the CPU is at 0x80010788` | The boot ROM refused the blocks, because their key and the key file of the start are different. Do step 2 again with `--user-key`, and start with `firmware/keys.txt` |
-| `start reason: ERROR, a return from sleep is not possible` | The console slept. Our IPL has no code for the return. End the program and start it again |
+| `wake-up: ERROR, the data of the sleep is not correct` | Our IPL did not find the kernel after a sleep. End the program and start it again |
 | A different line with `ERROR` | The line tells the part or the file. See [Our own IPL](own-ipl.md) |
 
 The address `0x80010788` is in our boot ROM, so a change of the boot ROM can change it.

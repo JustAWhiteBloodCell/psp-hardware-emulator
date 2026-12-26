@@ -29,11 +29,18 @@ static void add_answer(uint8_t result)
 	answer_at = 0;
 }
 
-/* The command is 01 02 and the checksum FC. */
+/* The command is 01 02 and the checksum FC, or 24 03 32 and A6 with an argument. */
+static int is_correct_command(void)
+{
+	if (!strcmp(fault, "argument"))
+		return sent_count == 2 && sent[0] == 0x2403 && sent[1] == 0x32A6;
+	return sent_count == 2 && sent[0] == 0x0102 && sent[1] == 0xFC00;
+}
+
 static void do_command(void)
 {
 	exchanges++;
-	if (!strcmp(fault, "silent") || sent_count != 2 || sent[0] != 0x0102 || sent[1] != 0xFC00)
+	if (!strcmp(fault, "silent") || !is_correct_command())
 		return;
 	if (!strcmp(fault, "again") && exchanges < 3)
 		add_answer(0x80);
@@ -71,12 +78,18 @@ void hw_write(uint32_t address, uint32_t value)
 
 int main(int count, char **arguments)
 {
+	const uint8_t selection = SYSCON_HIDDEN_ADDRESS;
 	uint8_t data[4];
+	bool is_correct;
 
 	fault = count > 1 ? arguments[1] : "";
 	syscon_start();
-	if (!syscon_read(SYSCON_VERSION, data, sizeof data))
+	is_correct = strcmp(fault, "argument")
+	             ? syscon_read(SYSCON_VERSION, data, sizeof data)
+	             : syscon_ask(SYSCON_READ_SCRATCHPAD, &selection, 1, data, sizeof data);
+	if (!is_correct)
 		return puts("no answer") < 0;
-	printf("%02x %02x %02x %02x, exchanges %d\n", data[0], data[1], data[2], data[3], exchanges);
+	printf("%02x %02x %02x %02x, exchanges %d, status %02x\n", data[0], data[1], data[2], data[3],
+	       exchanges, syscon_status());
 	return EXIT_SUCCESS;
 }

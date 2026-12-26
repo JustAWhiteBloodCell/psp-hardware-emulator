@@ -21,6 +21,8 @@ import test_decrypt_psp as invented
 
 # The invented kernel needs 6 million steps. A test fails if its last line is absent.
 STEPS = 8_000_000
+# A frame has 3.7 million steps. The kernel sleeps before frame 4.
+SLEEP_STEPS, WAKE_UP = 26_000_000, ("--press", "power", "4", "5")
 LOAD = 0x84000000
 CONFIG, SYSMEM, LOADCORE = "kd/pspbtcnf.txt", "kd/sysmem.prx", "kd/loadcore.prx"
 THIRD, USER = "kd/third.prx", "vsh/module/a_user_module.prx"
@@ -38,14 +40,14 @@ def sum_of(data):
     return total
 
 
-def start(image, steps=STEPS):
+def start(image, steps=STEPS, *options):
     """Give the lines of the debug text."""
     with tempfile.TemporaryDirectory(dir=BUILD) as folder:
         nand, keys = Path(folder) / "nand.bin", Path(folder) / "keys.txt"
         keys.write_text(ipl_blocks.key_file() + f"kirk7-21 = {invented.SLOT.hex()}\n")
         nand.write_bytes(image)
         command = [PROGRAM, "--boot", REPO / "bootrom/build/bootrom.bin", nand,
-                   keys, str(steps)]
+                   keys, str(steps), *options]
         result = subprocess.run(command, capture_output=True, text=True, check=False)
     if result.returncode:
         raise AssertionError(result.stdout + result.stderr)
@@ -59,10 +61,10 @@ def make_files():
     return {CONFIG: TEXT} | {name: invented.make_module(data) for name, data in programs.items()}
 
 
-def start_files(files, has_table=True):
+def start_files(files, has_table=True, *options):
     tables = ipl_blocks.make_tables(invented.KEYS, [invented.TAG]) if has_table else b""
     blocks = ipl_blocks.make_blocks((BUILD / "ipl.bin").read_bytes(), LOAD, LOAD, tables)
-    return start(nand_image.make_image(blocks, files))
+    return start(nand_image.make_image(blocks, files), *options)
 
 
 def describe(name, base):
@@ -88,9 +90,10 @@ def words(*numbers):
 class StartTest(unittest.TestCase):
     def test_the_ipl_starts_the_hardware(self):
         lines = start(ipl_image.make_image((BUILD / "ipl.blocks").read_bytes()))
-        self.assertEqual(lines[:2], ["own IPL", "main memory: ok"])
-        self.assertRegex(lines[2], "^syscon: version (?!0{8})[0-9a-f]{8}$")
-        self.assertEqual(lines[3], "core voltage: NOT SET, see docs/own-ipl.md#power")
+        self.assertEqual(lines[0], "own IPL")
+        self.assertRegex(lines[1], "^syscon: version (?!0{8})[0-9a-f]{8}$")
+        self.assertEqual(lines[2:4], ["core voltage: NOT SET, see docs/own-ipl.md#power",
+                                      "main memory: ok"])
         self.assertEqual(lines[4:6], ["logical blocks: 00000000", "flash0: ERROR"])
 
     def test_an_absent_file_is_visible(self):
@@ -164,6 +167,31 @@ class KernelTest(unittest.TestCase):
     def test_the_configuration_file_can_be_a_module(self):
         lines = start_files(self.files | {CONFIG: invented.make_module(TEXT)})
         self.assertEqual(lines[:-1], self.lines[:-1])
+
+
+class SleepTest(unittest.TestCase):
+    """See docs/hardware/wake-up-1.50.md. An invented kernel sleeps, and the power switch ends it."""
+
+    def lines(self, kernel):
+        files = make_files() | {SYSMEM: invented.make_module((BUILD / kernel).read_bytes())}
+        lines = start_files(files, True, SLEEP_STEPS, *WAKE_UP)
+        self.assertIn("kernel: sleep", lines)
+        self.assertEqual(lines.count("own IPL"), 2, lines)
+        # The second start must not continue as a cold start.
+        self.assertEqual(lines.count("main memory: ok"), 1, lines)
+        return lines
+
+    def test_the_kernel_continues_after_a_sleep(self):
+        lines = self.lines("sleeper.prx")
+        self.assertIn("kernel: awake, return 89123460, memory ok", lines)
+        values = next(line for line in lines if line.startswith("values:")).split()[1:]
+        self.assertEqual([values[0], values[1], values[2]], ["00000054", "00000080", "000000ff"])
+        self.assertEqual(lines[lines.index("PLL index: 00000003") + 1], "kernel: end")
+
+    def test_a_wrong_hidden_address_stops(self):
+        lines = self.lines("sleeper_wrong.prx")
+        self.assertIn("wake-up: ERROR, the data of the sleep is not correct", lines)
+        self.assertFalse([line for line in lines if line.startswith("kernel: awake")])
 
 
 if __name__ == "__main__":

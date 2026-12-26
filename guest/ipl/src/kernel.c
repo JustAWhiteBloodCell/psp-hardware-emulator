@@ -39,8 +39,7 @@ static int decrypt_for_loadcore(uint32_t file, uint32_t size, uint32_t *result_s
 	return error;
 }
 
-/* See docs/hardware/ipl-handover.md#state-of-the-hardware */
-static void set_hardware(void)
+void kernel_set_hardware(void)
 {
 	hw_set(BUS_CLOCK_ENABLE, 0x708E);
 	hw_set(DEVICE_CLOCK_ENABLE, 0x00A00201);
@@ -137,7 +136,7 @@ void kernel_start(struct file_list *list)
 	struct setups *setups = without_cache(SETUP);
 
 	memset(setups, 0, sizeof *setups);
-	set_hardware();
+	kernel_set_hardware();
 	set_files(list);
 	if (start_sysmem(&list->files[0], list->files[1].size, setups))
 		start_loadcore(&list->files[1], setups);

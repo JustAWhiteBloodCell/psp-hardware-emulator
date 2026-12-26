@@ -14,10 +14,13 @@ class SysconTest(unittest.TestCase):
         return result.stdout.strip()
 
     def test_reads_an_answer(self):
-        self.assertEqual(self.read("none"), "11 22 33 44, exchanges 1")
+        self.assertEqual(self.read("none"), "11 22 33 44, exchanges 1, status 01")
 
     def test_sends_the_command_again_if_syscon_asks_for_it(self):
-        self.assertEqual(self.read("again"), "11 22 33 44, exchanges 3")
+        self.assertEqual(self.read("again"), "11 22 33 44, exchanges 3, status 01")
+
+    def test_sends_data_with_a_command(self):
+        self.assertEqual(self.read("argument"), "11 22 33 44, exchanges 1, status 01")
 
     def test_an_incorrect_answer_is_an_error(self):
         for fault in ("silent", "checksum", "overrun", "refused"):

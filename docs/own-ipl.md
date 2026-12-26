@@ -43,7 +43,7 @@ The IPL stops after an error, and the last line of the debug port tells the file
 
 The kernel calls the IPL to decrypt files, so the IPL must stay in the graphics memory at that time. The IPL uses the main memory without the cache. It writes back and invalidates the caches before each start of a module, and at each call from the kernel.
 
-The [sequence of the memory controller](hardware/memory-controller.md) is the first work of the IPL. It then writes a different number to each 64 KB of the main memory and reads the numbers again. `main memory: ok` is the result.
+The [sequence of the memory controller](hardware/memory-controller.md) is the first work of the IPL. After a cold start, it then writes a different number to each 64 KB of the main memory and reads the numbers again. `main memory: ok` is the result.
 
 The IPL writes the [state of the hardware](hardware/ipl-handover.md#state-of-the-hardware) of the clocks, the resets and GPIO. See [Power](#power) for syscon, the clock chip and the core voltage.
 
@@ -56,7 +56,7 @@ The program first clears its variables, because the boot ROM copies only the dat
 | Command | Use |
 |---|---|
 | `0x01` | The version of syscon goes to the debug port |
-| `0x0E` | The reason for the start. The IPL refuses a return from sleep, because it has no code for it |
+| `0x0E` | The reason for the start. See [Return from sleep](#return-from-sleep) |
 
 **Two parts are not complete, because our pages do not have the facts:**
 
@@ -65,21 +65,26 @@ The program first clears its variables, because the boot ROM copies only the dat
 
 The kernel starts in the emulator without these two parts. We do not know if a console needs them.
 
-## Plan for the return from sleep
+## Return from sleep
 
-The IPL refuses a return from sleep now. This is the plan to support it. The facts are in [Wake-up of the 1.50 kernel](hardware/wake-up-1.50.md).
+If bit 7 of the start reason is 1, the IPL does not read the flash memory. It continues the kernel, which is still in the main RAM. [Wake-up of the 1.50 kernel](hardware/wake-up-1.50.md) has the facts. `src/resume.c` does these steps:
 
-| Step | Work | Evidence |
-|---|---|---|
-| 1 | Read the start reason before the first write to the main RAM. The test of the RAM writes one word in each 64 KB, so it must be only for a cold start | Sufficient |
-| 2 | Send syscon commands with a data byte. The scratchpad needs `0x24` with a selection | Sufficient |
-| 3 | Calculate the hidden address. This needs a SHA-1 in our own code, because KIRK needs a buffer in the main RAM, which has the data of the kernel | `inferred`, and a [run](hardware/wake-up-1.50.md#comparison-with-a-run) agrees. The code is ready in `src/wake.c` and `src/sha1.c` |
-| 4 | Fill the structure (ready in `src/wake.c`) in the graphics memory, and jump to the hidden address | The values are `inferred`. Our function at `0x14` sets the PLL index that it gets, and writes it to the debug port. This is a `guess` |
-| 5 | Start the memory controller in the same way as for a cold start | Nobody examined this for a console. The emulator does not show an error |
+1. It reads the hidden address and the seed from the scratchpad of syscon, and it reads the fuse ID. `src/wake.c` calculates the address.
+2. It examines the address: the `jal` of the kernel and the word 0 must be there. If not, the IPL stops with an error. It does not search the RAM, and it does not start the firmware again.
+3. It reads the other values from syscon and fills the structure, which is in the graphics memory.
+4. It sets the same [state of the hardware](hardware/ipl-handover.md#state-of-the-hardware) as for a cold start, and jumps to the address.
 
-If the hidden address does not have the correct form, the IPL stops with an error. It does not search the RAM for the `jal`.
+The main RAM has the data of the kernel at that time, so three parts are different from a cold start:
 
-`tests/test_wake.py` and `tests/test_power.py` examine the ready parts on the computer, with an invented fuse ID and invented syscon data. The IPL does not use `src/wake.c` yet, so it still refuses the return. As the next test, an invented kernel in `guest/ipl/tests/kernel/` must sleep and wake up in the emulator. The last trial is a sleep in the menu of 1.50.
+- The IPL reads the start reason before the test of the main RAM. That test writes one word in each 64 KB, so only a cold start does it.
+- `src/sha1.c` calculates the SHA-1. KIRK needs a buffer in the main RAM.
+- The stack stays in the scratchpad of the CPU. The kernel restores this memory itself.
+
+**These parts are not examined for a console:**
+
+- The kernel calls a function of the IPL with the index of the PLL. Our function sets this index and writes it to the debug port. This is a `guess`. If the change does not end, the line also has `ERROR`, and the kernel continues.
+- The memory controller starts in the same way as for a cold start. The emulator does not show an error here, because its RAM needs no controller.
+- The values of the battery. The emulator has no battery.
 
 ## Flash memory
 
@@ -127,7 +132,7 @@ With the option `--user-key`, the blocks and the modules have the same key, and 
 |---|---|
 | Start from power-on, with a prepared invented console and its settings | The logo, and then the menu, up to the end of the run at frame 1000 |
 | Power-off with a long press of the power switch in the menu, and then a new start | Our IPL starts again, and the menu comes back |
-| Sleep with a short press in the menu, and then a wake-up | **The console does not come back.** Our IPL writes `start reason: ERROR, a return from sleep is not possible` and stops. It has [no code for this](#power) |
+| Sleep with a short press in the menu, and then a wake-up | The menu comes back, and it reacts to a button. The debug port shows `wake-up: the kernel continues` and `PLL index: 00000003` |
 
 ### Two runs with the invented key
 
@@ -155,9 +160,11 @@ guest/ipl/test.sh target/debug/psp
 
 The script builds the IPL and starts it in the emulator, with our boot ROM and the invented key. The IPL writes its results to the debug port, and the emulator shows this text at the end. The tests compare the lines.
 
-The modules in `tests/kernel/` are an invented `sysmem` and `loadcore`. They write the values that they receive, and `loadcore` calls the decryption function of the IPL. They also write a sum of each file.
+`tests/kernel/sleeper.c` is an invented kernel that sleeps immediately. It examines its memory and the structure after the wake-up. A second version hides a wrong address, and the IPL must then stop.
 
-`tests/test_flash.py`, `tests/test_memory.py`, `tests/test_syscon.py` and `tests/test_power.py` examine the code on the computer, with invented images. They do not need the PSP toolchain.
+The other modules in `tests/kernel/` are an invented `sysmem` and `loadcore`. They write the values that they receive, and `loadcore` calls the decryption function of the IPL. They also write a sum of each file.
+
+`tests/test_flash.py`, `tests/test_memory.py`, `tests/test_syscon.py`, `tests/test_power.py`, `tests/test_wake.py` and `tests/test_pll.py` examine the code on the computer, with invented images. They do not need the PSP toolchain.
 
 `tools/check.sh` runs the script after the Rust tests, because they build the emulator. The script tells "SKIPPED" if the PSP toolchain is absent.
 

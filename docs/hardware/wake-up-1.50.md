@@ -66,7 +66,7 @@ We saved the state of the emulator in a sleep of the menu, and one after the wak
 | Size | 84 bytes |
 | `0x04` | `0x80`, which is the start reason in the emulator after a sleep |
 | `0x08` | `0xFF`, which is the answer of the emulator to `0x0F` |
-| `0x1C` | `0x3C`, thus 30 seconds. The clock of the emulator started at 0 in this run |
+| `0x1C` | `0x3C`, thus 30 seconds. This is possible for the clock, but we did not compare it with the state of syscon |
 | `0x20` | `0x020F7FFF`, which agrees with the buttons |
 | `0x18`, and `0x24` to `0x30` | 0. The emulator has no battery, so this does not examine the names |
 | `0x0C`, and `0x48` to `0x50` | Addresses in the memory of the IPL. We found no reader, so our IPL gives 0 |
