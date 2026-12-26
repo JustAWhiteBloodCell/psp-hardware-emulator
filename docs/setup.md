@@ -24,7 +24,7 @@ To play a game, you need the updater of 2.50. Do the steps 1, 2, 4 and 5 here, a
 
 ## Quickstart
 
-If you do not want to use a terminal after the first command, use the [desktop app](launcher.md#start-the-app). It does the same steps in a window.
+If you do not want to use a terminal after the first command, use the [desktop app](use-the-app.md). It does the same steps in a window.
 
 You need `git`, `python3` and your updater. Replace the path in the last line:
 

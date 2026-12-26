@@ -123,6 +123,10 @@ pub struct Shown {
 
 impl Shown {
     pub fn new(project: &Project) -> Self {
+        Self::with_height(project, 640.0)
+    }
+
+    pub fn with_height(project: &Project, height: f32) -> Self {
         let text = gpui_platform::current_platform(true).text_system();
         let mut cx = HeadlessAppContext::with_platform(
             text,
@@ -131,7 +135,7 @@ impl Shown {
         );
         let place = Place::above(&project.folder).unwrap();
         let build = |_: &mut _, cx: &mut gpui::App| cx.new(|cx| Launcher::new(place, cx));
-        let window = cx.open_window(size(px(960.0), px(640.0)), build).unwrap();
+        let window = cx.open_window(size(px(960.0), px(height)), build).unwrap();
         Self { cx, window }
     }
 

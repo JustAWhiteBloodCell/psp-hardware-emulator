@@ -14,7 +14,7 @@ python3 -I tools/start.py /path/to/EBOOT.PBP
 
 The last command asks before it installs an absent program. The [quickstart](docs/setup.md#quickstart) tells what you see, and how to start a game.
 
-**With a window in place of the terminal,** use the [desktop app](docs/launcher.md#start-the-app). It makes and starts the consoles, and it needs no updater in the command.
+**With a window in place of the terminal,** use the [desktop app](docs/use-the-app.md). It makes and starts the consoles, and it needs no updater in the command.
 
 This repo contains no firmware, no games and no keys. You supply your own files. See [firmware/README.md](firmware/README.md).
 

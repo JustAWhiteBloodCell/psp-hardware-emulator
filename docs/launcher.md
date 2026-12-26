@@ -1,29 +1,12 @@
 # Desktop app
 
-This page describes the design of the desktop app in `launcher/`. With the app, a person uses the emulator without a terminal: it does the setup, and it manages consoles, Memory Sticks and discs. The app is not complete.
+This page describes the design of the desktop app in `launcher/`. With the app, a person uses the emulator without a terminal: it does the setup, and it manages consoles, Memory Sticks and discs.
 
-## Start the app
+**If you want to use the app, read [Use the app](use-the-app.md).** It has the commands for the start and all steps.
 
-These commands get everything and start the app on Debian 13. You can paste them without a change:
+One function is absent in the window, but `consoles.rs` has it: the backup of a console in a folder that the person selects.
 
-```bash
-sudo apt install -y git python3 &&
-git clone https://github.com/JustAWhiteBloodCell/psp-hardware-emulator.git &&
-cd psp-hardware-emulator &&
-python3 -I tools/launcher.py
-```
-
-The last command shows the absent programs, and it installs them after you press Enter. Then it builds the app. The first time, this needs the Internet and some minutes. With 3 jobs of cargo on an AMD computer, the app needed 6 minutes, and the largest program used 1.2 GB of memory.
-
-**If you have the folder already,** and each time later, use this command in the folder `psp-hardware-emulator`. It gets the newest version, and it also builds the emulator again if a console uses it:
-
-```bash
-git pull && python3 -I tools/launcher.py
-```
-
-In the app, click "New console", and select the updater of a firmware from 1.50 to 2.50.
-
-The app needs all packages of the [emulator](../README.md#build), and also `libfontconfig-dev` and `libxkbcommon-x11-dev`.
+`tools/launcher.py` builds the app and starts it. With 3 jobs of cargo on an AMD computer, the build needed 6 minutes, and the largest program used 1.2 GB of memory. The app needs all packages of the [emulator](../README.md#build), and also `libfontconfig-dev` and `libxkbcommon-x11-dev`.
 
 ## Decisions
 
@@ -40,6 +23,7 @@ A console is a folder. See [Files of a console](playing.md#files-of-a-console). 
 - **Lock.** Each change first takes the lock of the emulator. If the emulator uses the console, there is an error and no change.
 - **State.** To find out if a console runs, the app takes the lock for a moment. If the emulator starts in this moment, it reports that the folder is in use. The app thus does not read the states while it starts the emulator.
 - **Copies.** A copy has the name `.NAME.new` until it is complete, and the list does not show it. Empty parts of a Memory Stick use no space in the copy.
+- **Name.** GPUI has no field for text, so `new_name.rs` has a small one. It writes only at the end of the name, and it has no support for an input method, for example for Japanese.
 - **Deletion.** The app deletes a folder only if it knows each file in it. It never follows a link.
 
 ## Discs
@@ -101,6 +85,10 @@ On Linux, the app has 441 packages with GPUI 0.3.0 and its options for Wayland a
 On 2026-12-26 we opened the real window for 10 seconds with Wayland and with X11. Both used the GPU through Vulkan. We did not try the dialog for a file, a drop on the window, or the installation of the packages.
 
 On the same day, the wizard made a complete console of 1.50 in an empty clone, and `nand.bin` was equal to the one of `tools/start.py`.
+
+`app/tests/clicks.rs` does the steps of [Use the app](use-the-app.md) only with clicks and keys. A test answers the dialog for a file, so the real dialog has no test.
+
+`app/tests/guide.rs` makes the pictures of [Use the app](use-the-app.md), with invented consoles and discs.
 
 ### Trial with the real setup
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the desktop app and start it. See docs/launcher.md#start-the-app."""
+"""Build the desktop app and start it. See docs/use-the-app.md#start-the-app."""
 import argparse
 import subprocess
 import sys

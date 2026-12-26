@@ -6,6 +6,7 @@ This page lists all pages of the project. They describe the hardware of the Sony
 
 | You want to | Read |
 |---|---|
+| Use a window and no terminal | [Use the app](use-the-app.md) |
 | Start quickly, with one command | [Quickstart](setup.md#quickstart) |
 | Start a firmware for the first time | [From an empty clone to the menu](setup.md) |
 | Build the emulator | [Build](../README.md#build) |
@@ -39,6 +40,7 @@ This project depends on the work of many people. Thank you to all of them. These
 
 - [From an empty clone to the menu](setup.md): all steps for a new person, with the keys
 - [Build and start our own IPL](build-ipl.md): build, encrypt, and start 1.50 with it
+- [Use the app](use-the-app.md): consoles, Memory Sticks and discs in a window
 - [How to play](playing.md): from your files to a game
 - [Menu bar](menu-bar.md): the menus of the window
 - [Our own programs for the PSP](guest-programs.md): how to build and start them
@@ -75,7 +77,7 @@ This project depends on the work of many people. Thank you to all of them. These
 - [Our own IPL](own-ipl.md): how it operates, and what it does not do
 - [Setup for a different program](setup-events.md): the events of `tools/start.py` for the launcher app
 - [Design](design.md): the parts of the emulator and their interfaces
-- [Desktop app](launcher.md): the app that manages consoles, sticks and discs
+- [Desktop app](launcher.md): the design of the app that manages consoles, sticks and discs
 - [Speed](speed.md): where the time goes, and the ways to make the CPU faster
 
 ## How we work
