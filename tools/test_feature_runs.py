@@ -9,6 +9,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import feature_runs as tool
 import invented_disc
+import stick_changes
 from feature_results import Kind
 
 LAST_LINE = "5555550000 steps, the CPU is at 0x880402ec\n"
@@ -18,6 +19,8 @@ printf '%s\\n' "$@" > {folder}/arguments
 while [ "$1" != --nand-changes ]; do shift; done
 cp "$2" {folder}/seen
 echo "changed by the run" > "$2"
+while [ "$1" != --memory-stick ]; do shift; done
+cp "$2" {folder}/stick
 echo "1 steps, the CPU is at 0x1"
 """
 
@@ -53,9 +56,10 @@ class InputTest(unittest.TestCase):
             with self.assertRaises(tool.RunError):
                 tool.read_presses(text)
 
-    def test_the_file_for_150_is_correct(self):
-        path = Path(__file__).resolve().parent / "feature_suite/150-presses.txt"
-        self.assertEqual(len(tool.read_presses(path.read_text())), 4)
+    def test_the_files_with_the_buttons_are_correct(self):
+        folder = Path(__file__).resolve().parent / "feature_suite"
+        for name, count in {"150-presses.txt": 4, "661-ark-presses.txt": 3}.items():
+            self.assertEqual(len(tool.read_presses((folder / name).read_text())), count)
 
     def test_finds_the_sectors_of_the_program_in_an_image(self):
         program = b"\x7fELF" + bytes(range(1, 256)) * 9
@@ -98,9 +102,9 @@ class RunTest(unittest.TestCase):
             path.write_bytes(data)
         (self.folder / "psp").chmod(0o755)
 
-    def run_way(self, way, presses=None):
+    def run_way(self, way, presses=None, stick_files=None):
         setup = tool.Setup(self.folder / "psp", Path("boot"), Path("keys"), self.folder / "console",
-                           self.folder / "runs", {"PATH": "/usr/bin:/bin"}, presses)
+                           self.folder / "runs", {"PATH": "/usr/bin:/bin"}, presses, stick_files)
         return tool.run(setup, self.folder / "program", way)
 
     def arguments(self):
@@ -136,8 +140,33 @@ class RunTest(unittest.TestCase):
         text = " ".join(self.arguments())
         self.assertRegex(text, r"--disc \S+/FILES-DISC.ISO --remove-disc 1 157 ")
 
-    def test_a_program_that_is_not_built_or_a_way_that_is_absent_did_not_run(self):
-        self.assertEqual(self.run_way("iso").kind, Kind.NOT_RUN)
+    def files_of_the_stick(self):
+        return stick_changes.read_files((self.folder / "stick").read_bytes())
+
+    def test_the_iso_is_the_only_game_on_its_stick(self):
+        self.assertIn("--presses", self.run_way("iso").reason)
+        self.assertEqual(self.run_way("iso", (("down", 7),)).kind, Kind.NOT_STARTED)
+        self.assertEqual(set(self.files_of_the_stick()), {"ISO/PROGRAM.ISO"})
+        text = " ".join(self.arguments())
+        self.assertIn("--press down 7 11", text)
+        self.assertNotIn("--disc", text)
+
+    def test_each_stick_gets_the_files_of_the_firmware(self):
+        extra = self.folder / "extra"
+        (extra / "PSP/GAME").mkdir(parents=True)
+        (extra / "PSP/FIRMWARE.BIN").write_bytes(b"firmware")
+        program = {"stick": "PSP/GAME/PROGRAM/EBOOT.PBP", "iso": "ISO/PROGRAM.ISO"}
+        for way, path in program.items():
+            self.run_way(way, (("down", 7),), extra)
+            self.assertEqual(set(self.files_of_the_stick()), {"PSP/FIRMWARE.BIN", path})
+        self.assertFalse((extra / "PSP/GAME/PROGRAM").exists())
+
+    def test_old_results_in_the_files_of_the_firmware_are_an_error(self):
+        (self.folder / "extra/suite").mkdir(parents=True)
+        with self.assertRaises(tool.RunError):
+            self.run_way("disc", None, self.folder / "extra")
+
+    def test_a_program_that_is_not_built_did_not_run(self):
         (self.folder / "program/build/PROGRAM.ISO").unlink()
         outcome = self.run_way("disc")
         self.assertEqual(outcome.kind, Kind.NOT_RUN)

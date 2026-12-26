@@ -61,7 +61,7 @@ One source gives two forms:
 
 | Form | How we make it | Evidence that 1.50 starts it |
 |---|---|---|
-| `EBOOT.PBP` for the stick | The [two folders](guest-programs.md#form-for-150) for 1.50, and one folder with a usual package for CFW | A run of `colors`, for the two folders. The usual package on a CFW is a `guess` |
+| `EBOOT.PBP` for the stick | The [two folders](guest-programs.md#form-for-150) for 1.50, and one folder with a usual package for CFW | A run of `colors`, for the two folders. The usual package operates on 6.61 with ARK-4. `inferred` from the run of `threads` |
 | ISO for the disc drive | The option `--program` of [`tools/invented_disc.py`](formats/invented-disc.md#use) | A run of `colors`. See [Trials](#trials) |
 
 Each program has its own disc and its own run. Thus a program that stops the machine does not prevent the others.
@@ -143,13 +143,19 @@ No way that we know is correct for each firmware:
 
 Thus the way is a list of buttons: `--presses FILE`, with one button and one frame in each line. The run ends 1000 frames after the last button. For 1.50, use [`tools/feature_suite/150-presses.txt`](../tools/feature_suite/150-presses.txt).
 
-For each other firmware, the user makes this file. The developer of a CFW knows its menu, and the suite does not. Without this file, the column `stick` shows `NOT RUN`, and the column `disc` still has its results.
+For 6.61 with ARK-4, use [`tools/feature_suite/661-ark-presses.txt`](../tools/feature_suite/661-ark-presses.txt).
+
+For each other firmware, the user makes this file. The developer of a CFW knows its menu, and the suite does not. Without this file, the columns `stick` and `iso` show `NOT RUN`, and the column `disc` still has its results.
+
+`--stick-files FOLDER` puts the files of that folder on each stick, in addition to the program. ARK-4 needs its folder in `PSP/SAVEDATA`. Without it, the menu shows the error 80020148 and does not start our program. `inferred` from two runs with the same console. The folder must not have old results in `SUITE`.
 
 ### ISO on the stick
 
 A CFW starts a game from an ISO file on the stick, with its own disc driver. This is the usual way for a player of a CFW. It thus answers the question of its developer: do games load? It examines the CFW and not our drive.
 
-The table has this column from the start. It shows `NOT RUN` until a CFW gets to its menu in the emulator. The first trial that ARK-4 permits uses this way. It needs the menu of the CFW, so it needs `--presses`.
+The suite puts the ISO into the folder `ISO` of a stick, and no other game. It needs the menu of the CFW, so it needs `--presses`. With ARK-4, the ISO has the same place in the menu as a program of the stick, so the same file operates for the two ways.
+
+Official firmware does not show an ISO. Use `--ways stick,disc` for it.
 
 ### Console
 
@@ -163,7 +169,8 @@ The table has this column from the start. It shows `NOT RUN` until a CFW gets to
 | Official 1.50 | Yes, with two folders | Yes | `inferred` from our runs |
 | Official 2.50 | `REFUSED` (80020148) | `REFUSED` (80020148) | `inferred` from our runs |
 | Other official versions from 2.00 | Probably `REFUSED` | Probably `REFUSED` | `guess` |
-| PRO and ARK-4 | Probably yes | Probably yes | `guess`. We have no CFW that gets to its menu |
+| 6.61 with ARK-4 | Yes, with the folder of ARK-4 on the stick | We did not complete a run | `inferred` from the run of `threads`. It also passed from an ISO on the stick |
+| PRO | Probably yes | Probably yes | `guess`. We have no image with PRO |
 
 ### Refusal
 

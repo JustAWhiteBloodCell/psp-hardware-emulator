@@ -5,6 +5,7 @@ See docs/feature-suite.md#start-on-any-firmware.
 import re
 import shutil
 import subprocess
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -52,6 +53,8 @@ class Setup:
     folder: Path
     environment: dict
     presses: tuple | None = None
+    # The files that the firmware needs on each stick.
+    stick_files: Path | None = None
 
 
 @dataclass(frozen=True)
@@ -113,7 +116,7 @@ def run(setup, guest, way):
     image, changes = folder / "stick.img", folder / "stick.changes"
     try:
         copy_console(setup.console, folder)
-        stick_image.make_image(guest / "build/stick", image)
+        make_stick(setup, guest, way, image)
         code, text = start(setup, folder, options(setup, guest, way))
         files = read_files(image, changes)
         if any(name.upper().startswith("SUITE/") for name in files):
@@ -128,13 +131,27 @@ def run(setup, guest, way):
 def reason_for_no_run(setup, guest, way):
     if not guest.is_dir():
         return "no program exists"
-    if way == "iso":
-        return "this needs a custom firmware"
-    if way == "stick" and setup.presses is None:
+    if way != "disc" and setup.presses is None:
         return "the menu of the firmware needs --presses"
     if not all(path.exists() for path in (disc_of(guest), package_of(guest))):
         return "the program is not built. Run guest/test.sh"
     return None
+
+
+def make_stick(setup, guest, way, image):
+    """Put the program and the files of the firmware on a stick. An ISO is the only game on it."""
+    with tempfile.TemporaryDirectory(dir=image.parent) as folder:
+        stick = Path(folder)
+        if setup.stick_files:
+            shutil.copytree(setup.stick_files, stick, dirs_exist_ok=True)
+        if any(path.name.upper() == "SUITE" for path in stick.iterdir()):
+            raise RunError(f"{setup.stick_files} has old results in the folder SUITE")
+        if way == "iso":
+            (stick / "ISO").mkdir(exist_ok=True)
+            shutil.copy(disc_of(guest), stick / "ISO")
+        else:
+            shutil.copytree(guest / "build/stick", stick, dirs_exist_ok=True)
+        stick_image.make_image(stick, image)
 
 
 def disc_of(guest):
@@ -163,7 +180,7 @@ def options(setup, guest, way):
     presses = [part for button, frame in setup.presses
                for part in ("--press", button, frame, frame + PRESS_FRAMES)]
     last = max((frame for _, frame in setup.presses), default=0)
-    if guest.name in NEEDS_DISC:
+    if guest.name in NEEDS_DISC and way == "stick":
         # A disc that is inside at the start can start by itself.
         presses += ["--disc", disc_of(guest), "--remove-disc", 1, last + FRAMES_BEFORE_DISC]
     if guest.name in NEEDS_BUTTONS:
@@ -208,7 +225,8 @@ def program_sectors(guest, image, way):
     if way == "disc":
         program = (guest / "build/EBOOT.BIN").read_bytes()
         return sectors_of(disc_of(guest).read_bytes(), program, DISC_SECTOR)
-    return sectors_of(image.read_bytes(), package_of(guest).read_bytes(), stick_changes.SECTOR)
+    program = disc_of(guest) if way == "iso" else package_of(guest)
+    return sectors_of(image.read_bytes(), program.read_bytes(), stick_changes.SECTOR)
 
 
 def has_new_picture(folder):

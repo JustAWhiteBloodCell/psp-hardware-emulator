@@ -82,7 +82,7 @@ def run_program(setup, feature, way):
     return outcome(files, feature, way)
 
 
-def prepare(console, presses):
+def prepare(args, presses):
     """Build the emulator, and make a new folder on the disk for the files of the runs."""
     firmware = default_root()
     boot_rom, keys = REPO / "bootrom/build/bootrom.bin", firmware / "keys.txt"
@@ -92,13 +92,13 @@ def prepare(console, presses):
     (firmware / "suite").mkdir(exist_ok=True)
     folder = Path(tempfile.mkdtemp(prefix="features-", dir=firmware / "suite"))
     build(folder / "psp")
-    return feature_runs.Setup(folder / "psp", boot_rom, keys, console, folder,
-                              suite_driver.environment(), presses)
+    return feature_runs.Setup(folder / "psp", boot_rom, keys, args.console, folder,
+                              suite_driver.environment(), presses, args.stick_files)
 
 
 def run_all(args, features):
     presses = feature_runs.read_presses(args.presses.read_text()) if args.presses else None
-    setup = prepare(args.console, presses)
+    setup = prepare(args, presses)
     rows = {feature: [run_program(setup, feature, way) for way in args.ways]
             for feature in features}
     print(f"the files of the runs are in {setup.folder}")
@@ -137,13 +137,15 @@ def read_arguments(argv):
     source.add_argument("--results", type=Path, metavar="FOLDER",
                         help="the folder SUITE of a Memory Stick, after the programs ran")
     parser.add_argument("--presses", type=Path, metavar="FILE",
-                        help="the buttons that start the program of the stick, with --console")
+                        help="the buttons that start the program of the stick or the ISO, with --console")
+    parser.add_argument("--stick-files", type=Path, metavar="FOLDER",
+                        help="files that the firmware needs on each stick, with --console")
     parser.add_argument("--only", choices=FEATURES, help="one program")
     parser.add_argument("--ways", type=read_ways, default=list(WAYS),
                         help="the columns of the table, for example stick,disc")
     args = parser.parse_args(argv)
-    if args.presses and not args.console:
-        parser.error("--presses needs --console")
+    if (args.presses or args.stick_files) and not args.console:
+        parser.error("--presses and --stick-files need --console")
     return args
 
 

@@ -1,0 +1,6 @@
+# Starts the program of the suite from the stick with 6.61 and ARK-4. See docs/feature-suite.md#stick
+# The console has completed settings, and the stick has only this program.
+# The menu starts at the column Game. "Memory Stick" is below the first item, and it has one entry.
+down 1100
+cross 1200
+cross 1400
