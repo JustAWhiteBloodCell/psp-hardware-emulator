@@ -23,6 +23,7 @@ The emulator must run official firmware and custom firmware. The first custom fi
 - The emulator uses Rust. SDL3, through the Rust `sdl3` package, does the window, the rendering and the controller input. We do not use GPUI or iced. A small menu bar in the SDL window is sufficient. The GPU of the host draws the graphics of the PSP. Only `crates/gpu` can have `unsafe` code, for the few GPU calls that `sdl3` does not have.
 - Emulate hardware, not firmware behavior. Do not patch firmware or replace its functions. Do not add special code for one version.
 - The Python tools can use libcrypto from OpenSSL. They have no other dependencies.
+- The license of the project is GPL 3.0 or later. Each new dependency must permit this. The rule about the code of [other projects](#other-projects) does not change.
 - The owner supplies firmware as updater `EBOOT.PBP` files.
 - Those files do not contain the boot ROM of the CPU, so the project makes its own version. A user can supply a real dump. Read [docs/hardware/boot.md](docs/hardware/boot.md) for the limits.
 - You can emulate syscon, and other chips that have a CPU, at the protocol level. Write this on the page of that chip.

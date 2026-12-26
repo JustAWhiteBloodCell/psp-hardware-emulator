@@ -140,3 +140,13 @@ The [index of the documents](docs/README.md) lists all pages. Good first pages:
 - [Design](docs/design.md): the parts of the emulator
 - [Hardware sources](docs/hardware/sources.md): where our facts come from
 - [AGENTS.md](AGENTS.md): the goal, the decisions and the work rules
+
+## License
+
+Copyright (C) 2026 White Blood Cell and the contributors.
+
+This project is free software. You can give it to other people and change it under the terms of the GNU General Public License, version 3 or (as you prefer) a later version. There is no warranty. The file [LICENSE](LICENSE) has the full text.
+
+- The license is for our own code and documents. Firmware, games and keys are not part of the project.
+- The libraries that we use keep their own licenses. [Rust rules](docs/rust.md#dependencies) has the list, and `licenses/` has the texts.
+- The names and the graphics of the PSP belong to Sony. Sony has no relation to this project.
