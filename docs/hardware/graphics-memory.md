@@ -45,7 +45,23 @@ That a texture continues from the first range into the second one is `inferred` 
 | 1.50 and 2.50 | No module of the updater. A game can use it |
 | 6.61 | `display_01g.prx`, two times, always with the width `0x400` |
 
-Thus 6.61 writes `0x200` to `0x80`, and then 0 to `0x70`. `inferred` from the code and from a run
+We recorded all writes to the two registers. `inferred` from runs of the emulator:
+
+| Run | Writes |
+|---|---|
+| 1.50, from power-on to the menu | None. Before a sleep and after it, it writes the values in [Emulation](#emulation) |
+| 6.61 with ARK-4, first start of the kernel | `0x200` to `0x80`, and then 0 to `0x70` |
+| 6.61, second start of the kernel for a game | `0x200` to `0x80`. The translation is already on |
+
+**We found no texture for which the limit is important, in small parts of one game.** On 6.61, we recorded each texture read that starts in the first range and continues after `0x04200000`. A test of the emulator with such a texture showed that the record operates.
+
+| Part of the game | Length | Textures past the end |
+|---|---|---|
+| The menu | 135 frames | None |
+| The end of a video, and the time after it | 70 frames | None |
+| The first mission | 7 frames | None |
+
+An earlier examination of 642 textures of this game also found none. The search does not cover the remaining game, other games, the menu of 6.61, or the third and fourth ranges. A direct access of a program to an address from `0x04200000` stops the emulator, and no run stopped.
 
 We do not know which bits change for each width. A source says only that more bits change. `documented` [3] The effect on the first range is also not known. The logo at the start of 6.61 is there: at `0x04000000`, with 512 pixels for each line. Our emulator shows it correctly, but this is no evidence, because we write and read it with the same addresses.
 
