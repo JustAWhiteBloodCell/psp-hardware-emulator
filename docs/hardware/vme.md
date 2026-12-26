@@ -74,6 +74,12 @@ The VME has two configurations, and one of them is selected. A load, the CPU and
 
 It is a `guess` that `0x1D` also selects the other configuration.
 
+### Command `0x1D`
+
+The program uses `0x1D` one time, when it starts. Its next 8 commands are `0x21`, and they clear all 8 buffers. `inferred` from the programs of 1.50 and 6.61 Thus nothing reads the words that this run wrote, and [our limit](media-engine.md#emulation) has no known effect on the sound. We do not know if the run changes a state that is not in the buffers.
+
+A game on 6.61 gives the warning two times: at the start of the firmware, and when the kernel starts again for the game.
+
 ## Fields
 
 The offsets start at `0x040F8000`. We read the 40 configurations of the program and compared them with [2]. A label is for the full row.
