@@ -7,6 +7,7 @@ make -s host
 python3 -I tests/test_memory.py
 python3 -I tests/test_flash.py
 python3 -I tests/test_syscon.py
+python3 -I tests/test_power.py
 export PSP_PREFIX="${PSP_PREFIX:-$HOME/pspdev/bin/psp-}"
 if command -v "${PSP_PREFIX}gcc" >/dev/null; then
     make -s

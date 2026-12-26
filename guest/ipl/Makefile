@@ -19,7 +19,7 @@ KERNEL := $(BUILD)/sysmem.prx $(BUILD)/loadcore.prx
 
 .PHONY: all host clean
 all: $(BUILD)/ipl.blocks $(KERNEL)
-host: $(BUILD)/host_read $(BUILD)/host_memory $(BUILD)/host_syscon
+host: $(BUILD)/host_read $(BUILD)/host_memory $(BUILD)/host_syscon $(BUILD)/host_power
 
 $(BUILD)/host_read: tests/host_read.c $(FLASH) $(HEADERS) Makefile | $(BUILD)
 	$(CC) $(HOST_FLAGS) -o $@ $< $(FLASH)
@@ -29,6 +29,9 @@ $(BUILD)/host_memory: tests/host_memory.c src/memory.c $(HEADERS) Makefile | $(B
 
 $(BUILD)/host_syscon: tests/host_syscon.c src/syscon.c $(HEADERS) Makefile | $(BUILD)
 	$(CC) $(HOST_FLAGS) -o $@ $< src/syscon.c
+
+$(BUILD)/host_power: tests/host_power.c src/power.c $(HEADERS) Makefile | $(BUILD)
+	$(CC) $(HOST_FLAGS) -o $@ $< src/power.c
 
 $(BUILD)/ipl.blocks: $(BUILD)/ipl.bin ../../tools/ipl_blocks.py
 	python3 -I ../../tools/ipl_blocks.py $< $(LOAD) $@ $(BUILD)/keys.txt

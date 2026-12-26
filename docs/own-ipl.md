@@ -75,7 +75,7 @@ The IPL only reads. It has no function that writes or erases a page.
 - A block with a mark, with no valid state or with a wrong ECC of the spare data is not used.
 - If a logical block has two copies, the IPL uses the newer one.
 - A part of a long name must have the correct number. If not, the IPL does not use the long name.
-- A folder has 65536 entries or less, so a loop in its clusters ends. For a loop in the clusters of a file, the IPL reads incorrect data up to the size of the file. The signature of a module finds this.
+- A folder has 65536 entries or less, so a loop in its clusters ends. For a loop in the clusters of a file, the IPL reads incorrect data up to the size of the file. The signature of a module finds this. A configuration file without a `~PSP` header has no signature, so the IPL does not find it there.
 - **The IPL does not correct errors with the ECC of the pages.** The emulator makes no such error.
 
 ## Blocks
@@ -130,7 +130,7 @@ The script builds the IPL and starts it in the emulator, with our boot ROM and t
 
 The modules in `tests/kernel/` are an invented `sysmem` and `loadcore`. They write the values that they receive, and `loadcore` calls the decryption function of the IPL. They also write a sum of each file.
 
-`tests/test_flash.py`, `tests/test_memory.py` and `tests/test_syscon.py` examine the code on the computer, with invented images. They do not need the PSP toolchain.
+`tests/test_flash.py`, `tests/test_memory.py`, `tests/test_syscon.py` and `tests/test_power.py` examine the code on the computer, with invented images. They do not need the PSP toolchain.
 
 `tools/check.sh` runs the script after the Rust tests, because they build the emulator. The script tells "SKIPPED" if the PSP toolchain is absent.
 
