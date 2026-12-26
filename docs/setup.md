@@ -242,7 +242,7 @@ The logo comes first. Then you see a blue page. It tells in nine languages that 
 
 Now you see the menu, as in the first picture of this page. Click `End` on the menu bar to stop. The program keeps your settings in the [folder of the console](playing.md#files-of-a-console) for the next start.
 
-The [README](../README.md#start-a-firmware) has all options and all keys.
+The [README](../README.md#start-a-firmware) has all options and all keys. To start the same firmware with an IPL that we wrote ourselves, follow [Build our own IPL](build-ipl.md).
 
 ## Insert a disc or a Memory Stick
 

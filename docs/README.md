@@ -38,6 +38,7 @@ This project depends on the work of many people. Thank you to all of them. These
 ## Guides
 
 - [From an empty clone to the menu](setup.md): all steps for a new person, with the keys
+- [Build and start our own IPL](build-ipl.md): build, encrypt, and start 1.50 with it
 - [How to play](playing.md): from your files to a game
 - [Menu bar](menu-bar.md): the menus of the window
 - [Our own programs for the PSP](guest-programs.md): how to build and start them

@@ -14,7 +14,7 @@ The usual way of the emulator is still the official IPL. The emulator has no cod
 | 2 | The IPL starts the main memory and examines it | Complete |
 | 3 | The IPL reads the files of `flash0` | Complete |
 | 4 | The IPL decrypts the modules | Complete |
-| 5 | The IPL starts the kernel | Complete. The menu of 1.50 starts in our [trial](#trials-with-the-files-of-150) with two runs. `inferred`, because no console started it |
+| 5 | The IPL starts the kernel | Complete. The menu of 1.50 starts in our [trials](#trials-with-the-files-of-150). `inferred`, because no console started it |
 
 ## Start
 
@@ -82,19 +82,10 @@ The IPL only reads. It has no function that writes or erases a page.
 
 `tools/ipl_blocks.py` divides the program into the [blocks](hardware/boot-rom.md#6-ipl-blocks) that the boot ROM reads. Each block is an input of [KIRK command 1](hardware/kirk.md#data-layout-of-command-1) with CMAC.
 
-The usual key is an invented one, so a console does not start these blocks. The tool also writes a key file with this key for the emulator:
+[Build and start our own IPL](build-ipl.md) has the commands and the warnings. The tool has two keys:
 
-```bash
-python3 -I tools/ipl_blocks.py guest/ipl/build/ipl.bin 0x84000000 IPL_BLOCKS KEY_FILE
-```
-
-The option `--user-key` uses `kirk1` from `firmware/keys.txt`. The tool then writes no key file, and it refuses an output that is not in `firmware/`:
-
-```bash
-python3 -I tools/ipl_blocks.py guest/ipl/build/ipl.bin 0x84000000 firmware/IPL_BLOCKS --user-key
-```
-
-**Do not write the blocks to a real console, and do not share them.** A console can accept blocks with the key of the user. We never tried our IPL on a console, and it does not set the [core voltage and the clock chip](#power). An incorrect IPL can make the console unable to start.
+- **An invented key** is the default. A console does not start these blocks. The tool also writes a key file with this key for the emulator.
+- **The key of the user**, with the option `--user-key`. The tool reads `kirk1` from `firmware/keys.txt`. It then writes no key file, and it refuses an output that is not in `firmware/`. A console can accept these blocks, so nobody writes them to a console or shares them.
 
 ## Tables
 
@@ -112,25 +103,31 @@ The header of a [module](formats/psp-module.md) needs a table of `0x90` bytes th
 
 ## Trials with the files of 1.50
 
-KIRK has one key for the IPL blocks and for the modules. If the blocks of our IPL use the invented key, the modules of Sony still need the real one. **Thus a start from power-on in one run is then not possible.**
+KIRK has one key for the IPL blocks and for the modules. If the blocks of our IPL use the invented key, the modules of Sony still need the real one. **Then a start from power-on in one run is not possible.**
 
-With the option `--user-key`, the blocks and the modules have the same key, so one run is probably sufficient. This is a `guess`, because we did not try it with the files of 1.50. The tests of the option use only invented keys.
+With the option `--user-key`, the blocks and the modules have the same key, and one run is sufficient. All results of this section are `inferred` from runs in the emulator only.
 
-For our trials with the invented key, we divide the start into two runs of the emulator:
+| Trial with the key of the user | Result |
+|---|---|
+| Start from power-on, with a prepared invented console and its settings | The logo, and then the menu, up to the end of the run at frame 1000 |
+| Power-off with a long press of the power switch in the menu, and then a new start | Our IPL starts again, and the menu comes back |
+| Sleep with a short press in the menu, and then a wake-up | **The console does not come back.** Our IPL writes `start reason: ERROR, a return from sleep is not possible` and stops. It has [no code for this](#power) |
+
+### Two runs with the invented key
+
+Before the option existed, we divided the start into two runs. This way is still necessary if the blocks must have the invented key:
 
 1. The first run uses the key file with the invented key. The boot ROM decrypts all blocks and jumps to the IPL. `--save-state` writes the state at the first instruction of the IPL.
 2. The second run uses the same boot ROM and the same image, and the key file of the user. `--load-state` continues from the state.
 
-This is possible because a [saved state](formats/saved-state.md) does not contain keys. The IPL reads no more blocks after the jump.
-
-**This is only a method for our trials.** A console has one key, and it cannot do this. A restart of the console in the second run also fails, because the boot ROM then needs the invented key again.
-
-Only the table of the tag `00000000` is necessary. The configuration file has this tag too.
+This is possible because a [saved state](formats/saved-state.md) does not contain keys. The IPL reads no more blocks after the jump. A console has one key, and it cannot do this. A restart in the second run also fails, because the boot ROM then needs the invented key again.
 
 | Image | Result |
 |---|---|
 | The files of `flash0`, and an empty `flash1` | The logo, and then the screen that tells that the settings are damaged |
 | A prepared invented console with its settings | The logo, and then the menu. The background continued to move until the end of the run, at frame 1621 |
+
+Only the table of the tag `00000000` is necessary in the two ways. The configuration file has this tag too.
 
 We did not start a program from the menu, and we did not try other versions.
 
