@@ -243,6 +243,7 @@ impl Launcher {
     fn side_item(&self, page: Page, name: &'static str, cx: &Context<'_, Self>) -> Stateful<Div> {
         div()
             .id(name)
+            .debug_selector(|| name.to_owned())
             .px_3()
             .py_2()
             .rounded_md()

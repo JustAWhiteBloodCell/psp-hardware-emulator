@@ -2,13 +2,16 @@
 //!
 //! Each change is complete or absent, because only a correct result is saved.
 
-use crate::partition::{self, Partition, StickFiles};
+use crate::{
+    partition::{self, Partition, StickFiles},
+    placement::is_usual,
+};
 use fatfs::{FileSystem, FsOptions};
 use std::{
     cell::RefCell,
     fmt,
     fs::{self, OpenOptions},
-    io::{self, Read, Seek, SeekFrom, Write},
+    io::{self, ErrorKind, Read, Seek, SeekFrom, Write},
     path::{Path, PathBuf},
     rc::Rc,
 };
@@ -46,7 +49,14 @@ struct Shared(Rc<RefCell<Partition>>);
 /// An empty path is the root of the stick.
 pub fn list(stick: &StickFiles, folder: &str) -> Result<Vec<Entry>> {
     let (volume, _) = open(stick)?;
-    let mut entries = entries(&open_folder(&volume, folder)?)?;
+    let mut entries = match open_folder(&volume, folder) {
+        Ok(folder) => entries(&folder)?,
+        // The PSP makes these folders only when it needs them.
+        Err(Error::Io(error)) if error.kind() == ErrorKind::NotFound && is_usual(folder) => {
+            Vec::new()
+        }
+        Err(error) => return Err(error),
+    };
     entries.sort_by_key(|entry| (!entry.is_folder, entry.name.to_lowercase()));
     Ok(entries)
 }

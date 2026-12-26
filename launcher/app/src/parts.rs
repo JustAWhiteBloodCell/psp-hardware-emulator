@@ -57,8 +57,12 @@ pub fn button(
         Weight::Second => line(),
         Weight::Danger => danger(),
     };
+    let label = label.into();
+    let name = label.clone();
     div()
         .id(id)
+        // A test finds the button with its text.
+        .debug_selector(move || name.into())
         .px_4()
         .py_1p5()
         .rounded_md()
@@ -68,7 +72,7 @@ pub fn button(
         .active(|style| style.opacity(0.7))
         .cursor_pointer()
         .flex_none()
-        .child(label.into())
+        .child(label)
         .on_click(click)
 }
 

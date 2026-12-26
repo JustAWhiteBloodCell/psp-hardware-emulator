@@ -7,6 +7,10 @@ pub const SAVED_GAMES: &str = "PSP/SAVEDATA";
 const PACKAGE: &str = "EBOOT.PBP";
 const USUAL_NAME: &str = "PROGRAM";
 
+pub(crate) fn is_usual(folder: &str) -> bool {
+    [PROGRAMS, SAVED_GAMES].contains(&folder)
+}
+
 /// Gives the folder on the stick for `source`. `open` is the folder that the person sees.
 /// The PSP finds a package only in a folder of its own.
 pub fn folder_for(source: &Path, open: &str) -> String {

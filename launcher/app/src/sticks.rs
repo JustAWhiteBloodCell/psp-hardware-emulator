@@ -85,6 +85,8 @@ impl Launcher {
         if self.is_busy() {
             return;
         }
+        // A new stick can get the same name, and its menu must be closed.
+        self.sticks.menu = None;
         if let Err(error) = act(&self.stick_store()) {
             self.tell(error.to_string());
         }

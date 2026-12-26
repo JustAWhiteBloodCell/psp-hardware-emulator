@@ -192,3 +192,13 @@ fn the_changes_from_before_the_app_stay_in_a_copy() {
         assert!(fs::read(&copy).unwrap() == first);
     }
 }
+
+#[test]
+fn a_new_stick_has_empty_folders_for_programs_and_saved_games() {
+    let stick = Stick::new(FAT16);
+    assert!(matches!(stick::list(&stick.files, "PSP/GAME"), Ok(list) if list.is_empty()));
+    assert!(matches!(
+        stick::list(&stick.files, "PSP/PHOTO"),
+        Err(Error::Io(_))
+    ));
+}
