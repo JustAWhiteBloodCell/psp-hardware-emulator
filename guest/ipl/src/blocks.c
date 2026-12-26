@@ -27,13 +27,14 @@ struct spare {
 
 static bool read_spare(uint32_t block, struct spare *spare)
 {
-	if (!nand_read(block * PAGES, &page))
+	uint32_t words[SPARE_WORDS];
+
+	nand_read_spare(block * PAGES, words);
+	if ((words[2] & 0xFFF) != spare_ecc(words[0], words[1]))
 		return false;
-	if ((page.spare[2] & 0xFFF) != spare_ecc(page.spare[0], page.spare[1]))
-		return false;
-	spare->status = page.spare[0] >> 8 & 255;
-	spare->logical = (page.spare[0] >> 16 & 255) << 8 | page.spare[0] >> 24;
-	spare->state = page.spare[2] >> 16;
+	spare->status = words[0] >> 8 & 255;
+	spare->logical = (words[0] >> 16 & 255) << 8 | words[0] >> 24;
+	spare->state = words[2] >> 16;
 	return true;
 }
 

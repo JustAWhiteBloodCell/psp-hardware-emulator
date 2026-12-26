@@ -3,7 +3,7 @@
 #include "hw.h"
 #include "registers.h"
 
-enum { NAND_CLOCK = 1 << 13, NAND_IO = 1 << 1, RESET_CHIP = 0xFF, IS_READY = 1 };
+enum { NAND_CLOCK = 1 << 13, NAND_IO = 1 << 1, RESET_CHIP = 0xFF, READ_SPARE = 0x50, IS_READY = 1 };
 enum { READ_PAGE = 0x301, IS_MOVING = 1, EXAMINE_ECC = 1 << 16, NUMBER_SHIFT = 10 };
 #define TIMES 0x0B040205
 
@@ -38,4 +38,16 @@ bool nand_read(uint32_t number, struct nand_page *page)
 	for (int i = 0; i < SPARE_WORDS; i++)
 		page->spare[i] = hw_read(NAND_SPARE_BUFFER + i * 4);
 	return true;
+}
+
+void nand_read_spare(uint32_t number, uint32_t *spare)
+{
+	wait_until_ready();
+	hw_write(NAND_COMMAND, READ_SPARE);
+	hw_write(NAND_ADDRESS, number << NUMBER_SHIFT);
+	/* The first word has the ECC of the page. */
+	hw_read(NAND_SERIAL_DATA);
+	for (int i = 0; i < SPARE_WORDS; i++)
+		spare[i] = hw_read(NAND_SERIAL_DATA);
+	hw_write(NAND_CONTROLLER_RESET, 1);
 }

@@ -23,6 +23,15 @@ bool nand_read(uint32_t number, struct nand_page *page)
 	       && fread(page->spare, sizeof page->spare, 1, image) == 1;
 }
 
+void nand_read_spare(uint32_t number, uint32_t *spare)
+{
+	struct nand_page page = {0};
+
+	nand_read(number, &page);
+	for (int i = 0; i < SPARE_WORDS; i++)
+		spare[i] = page.spare[i];
+}
+
 int main(int count, char **arguments)
 {
 	struct volume volume;

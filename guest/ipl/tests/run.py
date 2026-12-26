@@ -19,7 +19,8 @@ import ipl_image
 import nand_image
 import test_decrypt_psp as invented
 
-STEPS = 100_000_000
+# The invented kernel needs 6 million steps. A test fails if its last line is absent.
+STEPS = 8_000_000
 LOAD = 0x84000000
 CONFIG, SYSMEM, LOADCORE = "kd/pspbtcnf.txt", "kd/sysmem.prx", "kd/loadcore.prx"
 THIRD, USER = "kd/third.prx", "vsh/module/a_user_module.prx"

@@ -55,7 +55,7 @@ The program first clears its variables, because the boot ROM copies only the dat
 
 The IPL only reads. It has no function that writes or erases a page.
 
-- One pass through the spare data of all blocks gives the place of each logical block.
+- One pass through the spare data of all blocks gives the place of each logical block. The IPL uses the [direct command](hardware/nand.md#direct-commands) for the spare data, because it does not move the page.
 - A block with a mark, with no valid state or with a wrong ECC of the spare data is not used.
 - If a logical block has two copies, the IPL uses the newer one.
 - A part of a long name must have the correct number. If not, the IPL does not use the long name.

@@ -1,4 +1,4 @@
-/* Reads pages of the NAND. See docs/hardware/nand.md#read-with-dma */
+/* Reads pages of the NAND. See docs/hardware/nand.md */
 #ifndef NAND_H
 #define NAND_H
 
@@ -15,5 +15,7 @@ struct nand_page {
 
 void nand_start(void);
 bool nand_read(uint32_t number, struct nand_page *page);
+/* Reads only bytes 4 to 15 of the spare data. This does not move the page, so it is faster. */
+void nand_read_spare(uint32_t number, uint32_t *spare);
 
 #endif
