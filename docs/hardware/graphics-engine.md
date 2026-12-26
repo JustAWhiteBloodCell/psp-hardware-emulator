@@ -4,6 +4,18 @@
 
 The graphics engine (GE) draws points, lines, triangles and rectangles. It also copies rectangles in memory. The CPU writes commands to a list in memory, and the GE reads this list. The usual target is the [graphics memory](graphics-memory.md).
 
+This diagram shows the way of a picture from a list to the screen. The page [Display](display.md) has the last two parts.
+
+```mermaid
+flowchart LR
+    cpu["CPU"] -- "writes commands" --> list["Display list in memory"]
+    list -- "the GE reads it" --> ge["Graphics engine"]
+    data["Vertices and textures"] --> ge
+    ge -- "draws pixels" --> buffer["Framebuffer in the graphics memory"]
+    buffer -- "reads the picture" --> scanout["Scanout"]
+    scanout --> lcd["LCD"]
+```
+
 We did not verify these facts on our console. This page describes the PSP-1000.
 
 ## Registers

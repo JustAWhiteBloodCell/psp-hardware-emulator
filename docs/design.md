@@ -10,6 +10,31 @@ This page gives the parts of the emulator and the interfaces between them.
 | `crates/psp` | The program. It shows the screen in an SDL3 window or writes it to an image. With `--boot`, it starts the machine |
 | `crates/gpu` | The GPU calls that the safe interface of `sdl3` does not have. `crates/psp` uses it for the renderer |
 
+This diagram shows how the parts work together. The sections below and the page [Graphics engine](hardware/graphics-engine.md#renderer) give the details.
+
+```mermaid
+flowchart TD
+    subgraph program["crates/psp"]
+        window["Window, input and sound"]
+        files["Files of the user"]
+        renderer["Renderer"]
+        video["Video library"]
+    end
+    subgraph core["crates/psp-core"]
+        machine["Machine"] --> cpu["Main CPU"]
+        machine --> me["Media Engine"]
+        machine --> bus["Bus"]
+        bus --> memory["Memory"]
+        bus --> devices["Devices"]
+    end
+    window -- "buttons" --> machine
+    machine -- "pictures and sound" --> window
+    files --> machine
+    devices -- "draws" --> renderer
+    me -- "videos" --> video
+    renderer --> gpu["crates/gpu"]
+```
+
 ## Interfaces
 
 - **Machine.** `Machine` contains the CPU, the bus and all devices. One `step` runs the instructions of one [tick](#ticks), moves the time forward by it, and gives the interrupt signal to the CPU.

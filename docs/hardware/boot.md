@@ -12,6 +12,22 @@ We did not verify these facts on our console yet.
 
 [ipl-1.50.md](ipl-1.50.md) lists the hardware that the 1.50 IPL uses after that.
 
+This diagram shows which program starts the next one for 1.50. The page [What the IPL leaves for the kernel](ipl-handover.md#sequence) has the evidence for the steps after the IPL.
+
+```mermaid
+flowchart TD
+    rom["Boot ROM at 0xBFC00000"] --> second["Second stage in the scratchpad"]
+    second --> pin{"GPIO pin 4"}
+    pin -- low --> nand["IPL blocks from the NAND"]
+    pin -- high --> stick["IPL blocks from the Memory Stick"]
+    nand --> kirk["KIRK decrypts each block"]
+    stick --> kirk
+    kirk --> ipl["IPL"]
+    ipl -- "calls, and gets control back" --> sysmem["sysmem"]
+    ipl -- "jumps" --> loadcore["loadcore"]
+    loadcore -- "starts the other modules, then" --> init["init"]
+```
+
 ## Why the boot ROM is important
 
 It is a mask ROM in the CPU, so no updater contains it. We recreate its behavior. But some firmware also uses its exact bytes.
