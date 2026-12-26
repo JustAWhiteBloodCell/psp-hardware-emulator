@@ -2,12 +2,11 @@
 
 use crate::{
     app::Launcher,
-    parts::{self, Weight, button},
+    parts::{self, Weight, act, button, card, in_line},
     wizard::{WizardStep, Work},
 };
 use gpui::{
-    ClickEvent, ClipboardItem, Context, Div, FontWeight, SharedString, Stateful, div, prelude::*,
-    px, relative,
+    ClipboardItem, Context, Div, FontWeight, SharedString, Stateful, div, prelude::*, px, relative,
 };
 use launcher_core::setup::{Failure, Question, Status, Step};
 
@@ -28,16 +27,6 @@ pub fn render(launcher: &Launcher, cx: &Context<'_, Launcher>) -> Div {
     }
 }
 
-fn act(
-    cx: &Context<'_, Launcher>,
-    act: impl Fn(&mut Launcher, &mut Context<'_, Launcher>) + 'static,
-) -> impl Fn(&ClickEvent, &mut gpui::Window, &mut gpui::App) + 'static {
-    cx.listener(move |launcher, _, _, cx| {
-        act(launcher, cx);
-        cx.notify();
-    })
-}
-
 fn select_file(problem: Option<SharedString>, cx: &Context<'_, Launcher>) -> Div {
     let select = act(cx, |_, cx| Launcher::select_file(cx, "Select EBOOT.PBP"));
     let cancel = act(cx, |launcher, _| launcher.close_wizard());
@@ -45,7 +34,7 @@ fn select_file(problem: Option<SharedString>, cx: &Context<'_, Launcher>) -> Div
         .child("The app does all other steps. You can also drop the file on this window.")
         .children(problem.map(|text| div().text_color(parts::danger()).child(text)))
         .child(
-            line()
+            in_line()
                 .child(button("cancel", "Cancel", Weight::Second, cancel))
                 .child(button("select", "Select the file", Weight::First, select)),
         )
@@ -66,7 +55,7 @@ fn work_page(page: Div, work: &Work, cx: &Context<'_, Launcher>) -> Div {
     page.child(div().text_color(parts::quiet_text()).child(
         "The first setup builds the emulator, which takes some minutes. You can use the other pages.",
     ))
-    .child(line().child(button("stop", "Stop", Weight::Second, stop)))
+    .child(in_line().child(button("stop", "Stop", Weight::Second, stop)))
 }
 
 fn steps(steps: &[(Step, Status)]) -> Div {
@@ -82,7 +71,7 @@ fn steps(steps: &[(Step, Status)]) -> Div {
             Status::Works(_) | Status::Waits | Status::Complete | Status::Failed => None,
         };
         let is_quiet = *status == Status::Waits;
-        line()
+        in_line()
             .child(div().w(px(20.0)).flex_none().text_color(color).child(sign))
             .child(
                 div()
@@ -129,7 +118,7 @@ fn ask(question: &Question, cx: &Context<'_, Launcher>) -> Div {
                 .child(question.address.clone()),
         )
         .child(
-            line()
+            in_line()
                 .child(button(
                     "no",
                     "No",
@@ -158,7 +147,7 @@ fn problem(work: &Work, cx: &Context<'_, Launcher>) -> Div {
         .children(failure.and_then(|failure| commands(failure, cx)))
         .children(details)
         .child(
-            line()
+            in_line()
                 .child(button(
                     "back",
                     "Close",
@@ -191,7 +180,7 @@ fn commands(failure: &Failure, cx: &Context<'_, Launcher>) -> Option<Div> {
             .gap_2()
             .child("Open a terminal, and start these commands. Then select \"Try again\".")
             .child(code(text.into()))
-            .child(line().child(button("copy", "Copy the commands", Weight::Second, copy))),
+            .child(in_line().child(button("copy", "Copy the commands", Weight::Second, copy))),
     )
 }
 
@@ -212,7 +201,7 @@ fn details(text: SharedString, is_open: bool, cx: &Context<'_, Launcher>) -> Div
         .flex()
         .flex_col()
         .gap_2()
-        .child(line().child(button("details", label, Weight::Second, toggle)))
+        .child(in_line().child(button("details", label, Weight::Second, toggle)))
         .when(is_open, |part| part.child(code(text)))
 }
 
@@ -236,7 +225,7 @@ fn ready(cx: &Context<'_, Launcher>) -> Div {
         )
         .child(parts::first_start())
         .child(
-            line()
+            in_line()
                 .child(button(
                     "close",
                     "Close",
@@ -245,22 +234,6 @@ fn ready(cx: &Context<'_, Launcher>) -> Div {
                 ))
                 .child(button("start", "Start", Weight::First, start)),
         )
-}
-
-fn card() -> Div {
-    div()
-        .flex()
-        .flex_col()
-        .gap_3()
-        .p_4()
-        .rounded_lg()
-        .border_1()
-        .border_color(parts::line())
-        .bg(parts::panel())
-}
-
-fn line() -> Div {
-    div().flex().items_center().gap_2()
 }
 
 fn code(text: SharedString) -> Stateful<Div> {

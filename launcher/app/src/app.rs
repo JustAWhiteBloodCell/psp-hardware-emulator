@@ -3,12 +3,13 @@
 use crate::{
     consoles_page, discs_page,
     parts::{self, Weight},
+    sticks::SticksState,
+    sticks_page,
     wizard::Wizard,
     wizard_page,
 };
 use gpui::{
-    AnyElement, Context, Div, ExternalPaths, PathPromptOptions, SharedString, Stateful, Window,
-    div, prelude::*, px,
+    AnyElement, Context, Div, ExternalPaths, SharedString, Stateful, Window, div, prelude::*, px,
 };
 use launcher_core::{
     consoles::{Console, Consoles, State},
@@ -19,7 +20,6 @@ use launcher_core::{
 use std::{
     collections::HashSet,
     path::{Path, PathBuf},
-    process::Stdio,
     sync::{Arc, Mutex, PoisonError},
     time::Duration,
 };
@@ -31,6 +31,7 @@ const REFRESH: Duration = Duration::from_secs(2);
 pub enum Page {
     Consoles,
     Discs,
+    Sticks,
     Setup,
 }
 
@@ -55,10 +56,13 @@ pub struct Launcher {
     first_runs: HashSet<String>,
     /// The number of the last task of a wizard.
     pub(crate) last_task: u64,
+    pub(crate) sticks: SticksState,
     page: Page,
     message: Option<SharedString>,
+    /// The job in the background.
+    pub(crate) busy: Option<&'static str>,
     /// Texts from the threads that wait for the emulators.
-    failures: Arc<Mutex<Vec<String>>>,
+    pub(crate) failures: Arc<Mutex<Vec<String>>>,
 }
 
 impl Launcher {
@@ -75,8 +79,10 @@ impl Launcher {
             wizard: None,
             first_runs: HashSet::new(),
             last_task: 0,
+            sticks: SticksState::default(),
             page: Page::Consoles,
             message: None,
+            busy: None,
             failures: Arc::default(),
         };
         launcher.load();
@@ -162,6 +168,10 @@ impl Launcher {
         self.open_console = None;
         self.deletion = None;
         self.open_disc = None;
+        self.sticks = SticksState::default();
+        if page == Page::Sticks {
+            self.load_sticks();
+        }
         if page == Page::Discs {
             self.load_discs();
         }
@@ -170,35 +180,6 @@ impl Launcher {
     /// Shows a text until the person closes it.
     pub(crate) fn tell(&mut self, text: impl Into<SharedString>) {
         self.message = Some(text.into());
-    }
-
-    pub(crate) fn start_console(&mut self, name: &str, disc: Option<&Path>) {
-        let mut command = self.place.emulator(name, disc);
-        let emulator = match command.stdout(Stdio::null()).stderr(Stdio::piped()).spawn() {
-            Ok(emulator) => emulator,
-            Err(error) => {
-                self.tell(format!(
-                    "The emulator cannot start: {error}. Make a new console, which builds it."
-                ));
-                return;
-            }
-        };
-        let failures = Arc::clone(&self.failures);
-        std::thread::spawn(move || {
-            let text = match emulator.wait_with_output() {
-                Ok(output) if output.status.success() => return,
-                Ok(output) => {
-                    let text = String::from_utf8_lossy(&output.stderr).into_owned();
-                    text.lines().next_back().unwrap_or("no reason").to_owned()
-                }
-                Err(error) => error.to_string(),
-            };
-            let text = format!("The emulator stopped because of an error: {text}");
-            failures
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .push(text);
-        });
     }
 
     /// A disc and an updater have different pages.
@@ -230,33 +211,13 @@ impl Launcher {
         self.show(Page::Discs);
     }
 
-    /// Opens the dialog of the system for one file.
-    pub(crate) fn select_file(cx: &Context<'_, Self>, prompt: &'static str) {
-        let selected = cx.prompt_for_paths(PathPromptOptions {
-            files: true,
-            directories: false,
-            multiple: false,
-            prompt: Some(prompt.into()),
-        });
-        cx.spawn(async move |this, cx| {
-            let selected = selected.await;
-            this.update(cx, |launcher, cx| {
-                match selected {
-                    Ok(Ok(Some(paths))) => {
-                        if let Some(path) = paths.first() {
-                            launcher.use_file(path, cx);
-                        }
-                    }
-                    // The person closed the dialog.
-                    Ok(Ok(None)) | Err(_) => {}
-                    Ok(Err(error)) => launcher.tell(format!(
-                        "The dialog cannot open: {error}. Drop the file on this window."
-                    )),
-                }
-                cx.notify();
-            })
-        })
-        .detach();
+    /// The files go to the page that the person sees.
+    fn drop_files(&mut self, paths: &[PathBuf], cx: &mut Context<'_, Self>) {
+        if self.page == Page::Sticks && self.sticks.open.is_some() {
+            self.add_files(paths.to_vec(), cx);
+        } else if let Some(path) = paths.first() {
+            self.use_file(path, cx);
+        }
     }
 
     fn side_bar(&self, cx: &Context<'_, Self>) -> Div {
@@ -272,6 +233,7 @@ impl Launcher {
             .border_r_1()
             .border_color(parts::line())
             .child(self.side_item(Page::Consoles, "Consoles", cx))
+            .child(self.side_item(Page::Sticks, "Memory Sticks", cx))
             .child(self.side_item(Page::Discs, "Discs", cx))
             .when(self.wizard.is_some(), |bar| {
                 bar.child(self.side_item(Page::Setup, "Setup", cx))
@@ -323,6 +285,7 @@ impl Launcher {
         match self.page {
             Page::Consoles => consoles_page::render(self, cx).into_any_element(),
             Page::Discs => discs_page::render(self, cx).into_any_element(),
+            Page::Sticks => sticks_page::render(self, cx).into_any_element(),
             Page::Setup => wizard_page::render(self, cx).into_any_element(),
         }
     }
@@ -338,9 +301,7 @@ impl Render for Launcher {
             .text_color(parts::text())
             .drag_over::<ExternalPaths>(|style, _, _, _| style.bg(parts::line()))
             .on_drop(cx.listener(|launcher, files: &ExternalPaths, _, cx| {
-                if let Some(path) = files.paths().first() {
-                    launcher.use_file(path, cx);
-                }
+                launcher.drop_files(files.paths(), cx);
                 cx.notify();
             }))
             .child(self.side_bar(cx))
@@ -354,6 +315,7 @@ impl Render for Launcher {
                     .gap_4()
                     .p_6()
                     .overflow_y_scroll()
+                    .children(self.busy.map(|text| parts::card().child(text)))
                     .children(self.message(cx))
                     .child(self.page(cx)),
             )

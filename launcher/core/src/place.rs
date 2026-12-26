@@ -37,6 +37,20 @@ impl Place {
         self.0.join("firmware/games")
     }
 
+    /// The Memory Sticks that are in no console.
+    pub fn sticks(&self) -> PathBuf {
+        self.0.join("firmware/sticks")
+    }
+
+    pub fn new_stick(&self, contents: &Path, image: &Path, megabytes: Option<u32>) -> Command {
+        let mut command = self.tool("tools/stick_image.py");
+        command.arg(contents).arg(image);
+        if let Some(megabytes) = megabytes {
+            command.arg("--megabytes").arg(megabytes.to_string());
+        }
+        command
+    }
+
     /// Starts one console in its own window.
     pub fn emulator(&self, console: &str, disc: Option<&Path>) -> Command {
         let mut command = Command::new(self.0.join("target/fast/psp"));
@@ -49,23 +63,23 @@ impl Place {
     }
 
     pub fn check(&self, updater: &Path) -> Command {
-        let mut command = self.setup_tool();
+        let mut command = self.tool(SETUP);
         command.arg("--check").arg(updater);
         command
     }
 
     pub fn setup(&self, updater: &Path, console: &str) -> Command {
-        let mut command = self.setup_tool();
+        let mut command = self.tool(SETUP);
         command.args(["--events", "--setup-only", "--console"]);
         command.arg(self.consoles().join(console)).arg(updater);
         command
     }
 
-    fn setup_tool(&self) -> Command {
+    fn tool(&self, name: &str) -> Command {
         let mut command = Command::new("python3");
         command
             .arg("-I")
-            .arg(self.0.join(SETUP))
+            .arg(self.0.join(name))
             .current_dir(&self.0);
         command
     }

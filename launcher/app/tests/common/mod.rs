@@ -79,6 +79,14 @@ impl Project {
         }
     }
 
+    /// The tools that make a stick need no firmware.
+    pub fn use_real_tools(&self) {
+        let tools = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tools");
+        for tool in ["stick_image.py", "fat_names.py", "fat_volume.py"] {
+            fs::copy(tools.join(tool), self.folder.join("tools").join(tool)).unwrap();
+        }
+    }
+
     pub fn folder(&self) -> &Path {
         &self.folder
     }

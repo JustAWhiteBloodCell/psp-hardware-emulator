@@ -52,7 +52,18 @@ An ISO file stays at its place. The app writes only its path into `firmware/laun
 
 The app writes new data only into `stick.changes`, as the emulator does. See [the format](formats/stick-image.md). `partition.rs` shows the first partition of the stick with these changes. A write has an effect only after `save`, so an error in the middle changes nothing.
 
-`stick.rs` lists, adds, copies and deletes files with `fatfs`. Before its first write to a stick with changes, it copies them to `stick.changes.first`. This copy then stays. The tests read each result with the Python tools of this project, on FAT16 and FAT32. We did not examine a stick that the firmware wrote.
+`stick.rs` lists, adds, copies and deletes files with `fatfs`. Before its first write to a stick with changes, it copies them to `stick.changes.first`. This copy then stays. The tests read each result with the Python tools of this project, on FAT16 and FAT32. A [trial](#trial-with-real-sticks) did the same with a stick that the firmware wrote.
+
+`sticks.rs` manages complete sticks. A stick is in a console, or it is free. A free stick is in `firmware/sticks/`, as `NAME.img` and `NAME.changes`. These rules apply:
+
+- A change of a stick in a console first takes the lock of this console.
+- The files of a stick always move together, because `stick.changes` is correct only for its own image.
+- During a job of the app, no stick moves and no stick is deleted, because a free stick has no lock.
+- `Load` in the menu bar of the emulator refuses a state if the stick changed after `Save`. See [playing](playing.md#save-your-progress). If the console has such a state, the page of the stick tells this.
+- If the computer stops during a move, `stick.changes` can be at a different place than its image. The page then shows its path.
+- A backup is a free copy with the present files. The app deletes only free sticks.
+- `tools/stick_image.py` makes each new stick.
+- If a person adds a single `EBOOT.PBP`, `placement.rs` selects a folder of its own in `PSP/GAME`. The PSP does not find it at a different place.
 
 ## Setup
 
@@ -98,3 +109,15 @@ On the same day, the wizard made a complete console of 1.50 in an empty clone, a
 ```sh
 CLONE=FOLDER UPDATER=EBOOT.PBP cargo test -p launcher --test real_setup -- --ignored
 ```
+
+### Trial with real sticks
+
+`app/tests/real_stick.rs` adds a program to a stick that the firmware wrote, and to a new stick. `PROGRAM` is the folder of a [program](guest-programs.md) without `%`. `PROJECT` is an empty clone with two consoles that have completed settings: `old` with a used stick, and `new` without a stick.
+
+```sh
+PROJECT=FOLDER PROGRAM=FOLDER cargo test -p launcher --test real_stick -- --ignored
+```
+
+On 2026-12-26, the used stick had a file that a program saved through firmware 1.50. The Python tools found all old files without a change, and the new files were equal to the originals.
+
+The app also made a new stick of 1 GB and added the program `colors`. The menu of 1.50 showed the free space of 1022 MB and the program, "Invented colors". The program started, and the run ended during the animation of the firmware. Thus we did not see the picture of the program.

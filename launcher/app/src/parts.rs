@@ -1,8 +1,9 @@
 //! The parts that all pages use.
 
+use crate::app::Launcher;
 use gpui::{
-    AnyElement, App, ClickEvent, Div, ElementId, Rgba, SharedString, Stateful, Window, div,
-    prelude::*, px, rgb,
+    AnyElement, App, ClickEvent, Context, Div, ElementId, Rgba, SharedString, Stateful, Window,
+    div, prelude::*, px, rgb,
 };
 
 pub fn background() -> Rgba {
@@ -136,4 +137,44 @@ pub fn first_start() -> Div {
         .gap_1()
         .child("At the first start, do these steps in the window of the console:")
         .children(steps)
+}
+
+/// Does `act` after a click, and draws the page again.
+pub fn act(
+    cx: &Context<'_, Launcher>,
+    act: impl Fn(&mut Launcher, &mut Context<'_, Launcher>) + 'static,
+) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
+    cx.listener(move |launcher, _, _, cx| {
+        act(launcher, cx);
+        cx.notify();
+    })
+}
+
+pub fn card() -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .gap_3()
+        .p_4()
+        .rounded_lg()
+        .border_1()
+        .border_color(line())
+        .bg(panel())
+}
+
+pub fn in_line() -> Div {
+    div().flex().items_center().gap_2()
+}
+
+#[expect(clippy::cast_precision_loss, reason = "the text has only one decimal")]
+pub fn size_text(bytes: u64) -> String {
+    let units = [("GB", 1 << 30), ("MB", 1 << 20), ("KB", 1 << 10)];
+    let unit = units.into_iter().find(|&(_, size)| bytes >= size);
+    unit.map_or_else(
+        || format!("{bytes} bytes"),
+        |(name, size)| {
+            let text = format!("{:.1}", bytes as f64 / size as f64);
+            format!("{} {name}", text.trim_end_matches(".0"))
+        },
+    )
 }

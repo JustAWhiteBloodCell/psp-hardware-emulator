@@ -115,11 +115,15 @@ impl Consoles {
 
     /// Gives `name`, or `name 2` and so on if there is such a folder.
     pub fn free_name(&self, name: &str) -> String {
-        let is_free = |name: &String| !matches!(self.new_folder(name), Err(Error::Exists));
-        std::iter::once(name.to_owned())
-            .chain((2..=MOST_COPIES).map(|number| format!("{name} {number}")))
-            .find(is_free)
-            .unwrap_or_default()
+        first_free(name, |name| {
+            !matches!(self.new_folder(name), Err(Error::Exists))
+        })
+    }
+
+    /// Does `act` while the emulator cannot start.
+    pub fn with_folder<T>(&self, name: &str, act: impl FnOnce(&Path) -> T) -> Result<T> {
+        let console = self.lock(name)?;
+        Ok(act(&console.folder))
     }
 
     /// Makes the folder for a setup, or uses the one of a setup that stopped.
@@ -273,6 +277,14 @@ impl Consoles {
             Err(TryLockError::Error(error)) => Err(error.into()),
         }
     }
+}
+
+/// Gives `name`, `name 2` and so on. An empty name tells that there are too many.
+pub(crate) fn first_free(name: &str, is_free: impl Fn(&String) -> bool) -> String {
+    std::iter::once(name.to_owned())
+        .chain((2..=MOST_COPIES).map(|number| format!("{name} {number}")))
+        .find(is_free)
+        .unwrap_or_default()
 }
 
 /// Does not make a lock file.
