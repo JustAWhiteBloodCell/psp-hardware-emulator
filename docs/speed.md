@@ -11,7 +11,7 @@ All times and counts on this page are `inferred` from the emulator, and no numbe
 - The two scenes are from a real game on 6.61: its title, and the start of a mission.
 - **Measured with a software driver** (llvmpipe with 8 threads), except in [The GPU in a virtual machine](#the-gpu-in-a-virtual-machine). The waits and the times of a real GPU are very different.
 - The program is a release build of commit `6d18eaf`, without a window and without pictures. A window reads each picture, so it needs more time.
-- At this commit, the main CPU always has 222 MHz. The later [clock of the CPU](design.md#ticks) gives it a maximum of 333 MHz in this game. Only the next six sections, the [JIT trial](#jit-trial) and [The two CPUs at work](#the-two-cpus-at-work) use the later clock.
+- At this commit, the main CPU always has 222 MHz. The later [clock of the CPU](design.md#ticks) gives it a maximum of 333 MHz in this game. Only the next six sections, the [JIT trial](#jit-trial), [The two CPUs at work](#the-two-cpus-at-work) and [The fast path of the main CPU](#the-fast-path-of-the-main-cpu) use the later clock.
 - No other large program ran during the measurement of the times. The first 20 frames after the load of the state are not in the numbers.
 - There were two runs for each scene. The tables have the first one. All large parts of the second one differ by less than 4 %.
 - The instrument was a patch outside git. A thread read the active part of the emulator each millisecond.
@@ -343,6 +343,44 @@ These ticks needed 3.53 s. This is the mean of three runs, and the instrument ma
 
 The mission needs 20 ms less for each frame. The loop alone gives approximately a third of this, and the decoded code gives the other part. In a complete run with the software driver, the mission is only 3 % faster, because the graphics need most of the time.
 
+## The fast path of the main CPU
+
+These numbers are from the mission on 2026-12-27: 60 frames, without the work of the renderer. The main CPU needed approximately 97 ms for each frame, and this was the largest part of the CPU part. An instrument measured the parts at commit `862a83a`:
+
+| Part of the main CPU | Time for each frame |
+|---|---|
+| Execute on the fast path (11 ms of it are the FPU) | 48 ms |
+| Find the decoded instruction | 17 ms |
+| VFPU, as single steps | 13 ms |
+| Loop of the fast path | 9 ms |
+| Accesses to devices | 5.3 ms |
+| Fetch of the single steps, start and end of the runs, and others | 3.5 ms |
+
+Each frame had 5.2 million instructions on the fast path and 244,000 single steps. Of these single steps, 125,000 were for the VFPU, 43,000 for skipped slots, 24,000 for `ins` and `ext`, and 12,000 for `lwr`.
+
+**The changes.** These are times of the CPU part at commit `0962421` and after each change, as the means of 6 alternate runs. They contain the load of the state. The runs of one version differ by up to 4 %, so the small gains are not exact.
+
+| Mission, 60 frames | Time | Gain for each frame |
+|---|---|---|
+| Before | 7.38 s | |
+| `lwl` and its relatives, operations with bits, and skipped slots | 7.19 s | 3.1 ms |
+| Calculations of the VFPU | 7.07 s | 2.0 ms |
+| [One page of code](design.md#the-page-of-a-run) at a time | 6.83 s | 4.0 ms |
+| The address calculation in the loop of the fast path | 6.72 s | 1.9 ms |
+| One rounding for each result of the FPU | 6.48 s | 3.9 ms |
+
+The total is 14.9 ms for each frame, or 12 % of the CPU part. No other scene became slower, as the means of 4 runs:
+
+| Scene | Before | After |
+|---|---|---|
+| Title, 60 frames | 1.04 s | 1.00 s |
+| Start animation of 2.50, 199 frames | 2.68 s | 2.28 s |
+| Menu of 2.50, 200 frames | 1.07 s | 1.04 s |
+
+- **The pictures, the saved states and the messages stayed equal** in complete runs of these four scenes with the software driver.
+- **The position of the code has a large effect.** With the loads and stores in their own function, the mission needed 8.05 s and not 7.21 s. Measure each change of `cpu/fast.rs` in the mission.
+- **A shorter path for operands without a prefix gave no visible gain.** We tried it for the scalar product, and the emulator does not have it.
+
 ## Possible changes
 
 This is a proposal. The gains are calculated limits, not measurements. The emulator has A, most of D, and E now, and B was only a trial. [More waiting draws](#more-waiting-draws) has the measured gains of the two.
@@ -352,11 +390,11 @@ This is a proposal. The gains are calculated limits, not measurements. The emula
 | **A. Let more than 256 draws wait** (the emulator has this now) | A minimum of 2 waits in each frame, and not 25. If one thread of the driver keeps its present work of 24 s, the run cannot become shorter than this | None from the rule: the limit has no effect on the pixels. But more textures stay on the GPU, so a limit counts their bytes |
 | **B. Draw opaque shapes without the old colors** | 84 % fewer triangles to read, and fewer copies. Alone, it removes only 17 % of the waits, because 1,230 of 1,479 groups also have other draws | Small. Each vertex and texel must have an alpha of exactly 255, also after the light and the linear filter. A test must compare the pixels with the present method |
 | **C. Calculate the positions on the CPU of the host** | No waits for positions. The calculation has a cost that we did not measure | Medium. The CPU and the GPU can round differently, so two triangles can wrongly be in one group. The comparison needs a safe distance, and a proof for it |
-| **D. FPU and VFPU loads and stores on the fast path** (the emulator has this now, and also the calculations of the FPU) | A part of the 3.08 s of the single steps, and longer runs of the fast path | None for the graphics. The rules for exceptions must stay the same |
+| **D. FPU and VFPU loads and stores on the fast path** (the emulator has this now, and also the calculations of the FPU and the VFPU) | A part of the 3.08 s of the single steps, and longer runs of the fast path | None for the graphics. The rules for exceptions must stay the same |
 | **E. A short loop for the Media Engine while the main CPU is halted** (the emulator has this now, with decoded code) | Very little in the mission. At the title, a part of its 2.79 s | None for the graphics. The loop must end at the same events as the [quiet steps](design.md#quiet-steps) |
 
 - We expected A and B together to be better than each one alone. In the measurement, B added little.
-- **D made the CPU part of the mission 17 % faster.** This is a measurement of 60 frames without the work of the renderer, as the mean of two runs. The time was 10.45 s before, 9.36 s with the loads and stores, and 8.67 s with the calculations and branches of the FPU too. With the software driver, the complete run is only approximately 3 % faster. The calculations of the VFPU are not on the fast path. [Decoded code](design.md#decoded-code) has the rules and the other scenes.
+- **D made the CPU part of the mission 17 % faster.** This is a measurement of 60 frames without the work of the renderer, as the mean of two runs. The time was 10.45 s before, 9.36 s with the loads and stores, and 8.67 s with the calculations and branches of the FPU too. With the software driver, the complete run is only approximately 3 % faster. The calculations of the VFPU came [later](#the-fast-path-of-the-main-cpu). [Decoded code](design.md#decoded-code) has the rules and the other scenes.
 - **E made the CPU part of the title 43 % shorter.** That is 13 ms less for each frame. These are times on 2026-12-27 without the work of the renderer, as the means of four runs. The times contain the load of the state. [Quiet steps](design.md#quiet-steps) has the rules.
 
   | Scene | Before | Short loop | Short loop and decoded code |
@@ -467,7 +505,7 @@ We read the documentation on 2026-12-26. Later we tried only Cranelift, in the [
 ## Recommendation
 
 1. **Make the graphics faster first.** The emulator has A now, but the mission is not faster with the software driver. The [kept buffers](#kept-buffers) make the mission approximately 8 times faster with the GPU in our virtual machine, but not with the software driver. Thus the graphics need more work.
-2. **D is done**, without the calculations of the VFPU. They stay single steps.
+2. **D is done**, also for the [calculations of the VFPU](#the-fast-path-of-the-main-cpu).
 3. **Do not add a JIT now.** The [trial](#jit-trial) gave almost no gain. The fast path now has the FPU, but this alone is no new proof for a JIT. A JIT needs a new measurement against this faster interpreter.
 4. **For a later JIT, use Cranelift** in `crates/jit`, and keep the interpreter as the reference. Start with x86-64. The same translator can then serve ARM64, and we write no encoder and no code memory. The price is a large dependency with an interface that is not stable.
 
