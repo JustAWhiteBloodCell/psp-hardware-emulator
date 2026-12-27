@@ -2,7 +2,7 @@
 
 This page tells where the time of the emulator goes, and compares the ways to make machine code for the main CPU (a JIT). It is a base for the decisions of the owner. From its proposals, the emulator has [more waiting draws](#more-waiting-draws), [kept buffers](#kept-buffers), a [larger fast path](#possible-changes) and [short loops](#the-two-cpus-at-work) for the two CPUs.
 
-**Result.** In a heavy scene, the renderer has the largest cost. With the software driver, this cost is the wait for the drawing. With the GPU in our virtual machine, it was the [creation of new buffers](#one-frame-of-the-mission), and the renderer now [keeps them](#kept-buffers). A JIT alone does not help there. After the graphics are faster, the main CPU becomes the limit, and full speed then needs faster machine code. But a [JIT trial](#jit-trial) for the main CPU alone gave almost no gain. The GPU in our virtual machine is now faster than the software driver. With it, the title is [faster than full speed](#one-frame-now), but the mission is not.
+**Result.** In a heavy scene, the renderer has the largest cost. With the software driver, this cost is the wait for the drawing. With the GPU in our virtual machine, it was the [creation of new buffers](#one-frame-of-the-mission), and the renderer now [keeps them](#kept-buffers). A JIT alone does not help there. After the graphics are faster, the main CPU becomes the limit, and full speed then needs faster machine code. But a [JIT trial](#jit-trial) for the main CPU alone gave almost no gain. The GPU in our virtual machine is now faster than the software driver. With it and without a window, the title is [faster than full speed](#one-frame-now), but the mission is not. [With a window](#with-a-window), the title is also slower than full speed.
 
 ## Conditions
 
@@ -187,6 +187,57 @@ Full speed needs 16.7 ms for each frame. We measured the complete frame on 2026-
 - **The emulator had the largest part of the title**, and the Media Engine had most of it. The short loops made this part shorter.
 - **The mission with the GPU had two large limits**: the emulator and the waits for the GPU. The main CPU needed approximately 103 ms of the emulator time.
 - **The drawing limited the mission with the software driver.**
+
+## With a window
+
+All other times on this page are from runs without a window. A window also reads each picture from the GPU and shows it. We measured this cost on 2026-12-27 at commit `862a83a`, with timers in a trial program. Each value without the speed limit has two runs. A run of the menu has 900 frames with the GPU and 300 with the software driver, and a run of the title has 300.
+
+| Time for one frame, without the speed limit | No window | Window |
+|---|---|---|
+| Menu of 1.50, GPU in a virtual machine | 6.9 ms and 7.4 ms | 12.7 ms and 11.3 ms |
+| Menu of 1.50, software driver | 29.7 ms and 29.4 ms | 34.6 ms and 34.4 ms |
+| Title, GPU in a virtual machine | 14.6 ms and 14.3 ms | 18.3 ms and 18.2 ms |
+
+**The menu is at full speed in the window with the GPU, but the title is not.** With the speed limit, the menu needs 16.68 ms (one run with 600 frames, and no late frame). The title needs 19.6 ms to 20.7 ms.
+
+These are the parts of one frame of the title in the window, with the GPU and without the speed limit:
+
+| Part | Time |
+|---|---|
+| Emulator with its draws | 10.9 ms |
+| Read of the picture | 5.4 ms |
+| New texture and copy | 0.7 ms |
+| Presentation | 1.3 ms |
+| Events and sound | less than 0.1 ms |
+
+- **The read of the picture has the largest cost.** It waits for the GPU and copies the pixels to the memory of the PSP. Without a window, nobody reads this picture. A part of the wait then goes into the draws, so the difference is smaller than the read.
+- **The program does not wait for the display or for the sound.** Only `pace.rs` limits the speed.
+
+**Sound.** SDL keeps 7 words when it converts the rate, but the program saw only 0 words as an empty queue. Thus it did not add the [silence](design.md#interfaces) again after a gap. In these runs of the title with 300 frames, a queue with less than 1 ms is empty:
+
+| Program | Empty queue |
+|---|---|
+| Before the correction | 215 and 196 times |
+| With the correction | 18 and 20 times |
+
+The remaining gaps come from the low speed.
+
+**Lost time.** After a slow frame, `pace.rs` now makes the next frames shorter. We measured this with our [program with two tones](guest-programs.md#invented-tones), which was at full speed. In a run of 1,200 frames, the trial program made each 60th frame 30 ms longer. Each value has one run, and the two have the correction of the sound:
+
+| Speed limit | Time for one frame | Empty queue |
+|---|---|---|
+| The lost time does not come back | 17.00 ms | 7 times |
+| Up to 50 ms come back | 16.68 ms | 1 time |
+
+The trial program lost all time if a frame was more than 50 ms late. The present code gives the last 50 ms back also then, and we did not measure this difference. For the title alone, there was no clear gain.
+
+These are the conditions and limits:
+
+- **The window was in a nested display** (Xephyr), and not on a usual desktop. It has no access to the GPU, so SDL used OpenGL with the software driver for the window. A real display can have a different time for the presentation.
+- **The renderer used the GPU only with `MESA_VK_WSI_DEBUG=sw`** in this display. Without it, SDL finds no GPU there. The setting changes only how Vulkan shows a picture in a window, and the renderer does not do this.
+- **The menu made no sound.** The sound of the other programs was silence on the real sound device. We counted the empty queue, and we did not listen.
+- **The runs of the title differ by up to 1 ms** with the same settings.
+- **The window now [keeps its texture](design.md#interfaces).** The times are from before this change, and we did not measure it. Its gain is less than 0.7 ms.
 
 ## Where the time goes
 
