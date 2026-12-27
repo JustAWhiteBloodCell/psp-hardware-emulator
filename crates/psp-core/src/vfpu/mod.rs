@@ -122,7 +122,7 @@ impl Vfpu {
         let prefixes = self.control.prefixes;
         let result = self.execute(instruction, rt);
         if result.is_err() {
-            // Only the prefixes change before an instruction is known.
+            // Registers can also change before this, but a second attempt writes the same values.
             self.control.prefixes = prefixes;
         }
         result.ok()

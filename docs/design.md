@@ -149,7 +149,7 @@ While the two CPUs work, each tick has instructions of both. `run_two_cpus` in `
 - **The parts.** `decoded_code.rs` keeps the entries. `cpu/decode.rs` makes an entry from an instruction. `cpu/fast.rs` runs it.
 - **What the fast part does.** It does the usual instructions that use only registers and memory: arithmetic, the operations with bits, loads, stores, branches and jumps. It also skips the slot of a likely branch. If this slot has a jump, `Cpu::step` does it, because the jump still has an effect. The fast part stops before each other instruction, before an access to a device, before an exception and before the timer signal. It then changed nothing for this instruction, and `Cpu::step` does it. Thus there is no second copy of the rare cases.
 - **The FPU and the VFPU.** The fast part also does the calculations, moves, branches, loads and stores of the FPU, and those of the VFPU. `cpu/fast_coprocessor.rs` connects them, and the calculations use the present functions of the FPU and the VFPU. If the coprocessor is off or an exception is necessary, the fast part changes nothing and `Cpu::step` does the instruction. `Cpu::step` also does `ctc1`, `lvl.q`, `lvr.q`, `svl.q` and `svr.q`.
-- **An unknown instruction of the VFPU.** A calculation takes the [prefixes](hardware/vfpu.md) before it knows if we emulate the instruction. Thus `Vfpu::try_execute` gives them back if the instruction is not known, and `Cpu::step` finds them again. No other state changes before this.
+- **An unknown instruction of the VFPU.** A calculation takes the [prefixes](hardware/vfpu.md) before it knows if we emulate the instruction. Thus `Vfpu::try_execute` gives them back if the instruction is not known, and `Cpu::step` finds them again. A matrix instruction can write some rows before it finds an unknown prefix. `Cpu::step` then writes the same rows again and stops, so the state is the same.
 - **Speed of the FPU and the VFPU.** These are times on 2026-12-27, before the calculations of the VFPU were in the fast part, without the work of the renderer, as the means of 2 or 3 runs. The mission is from a [real game](speed.md#conditions). An earlier trial on 2026-12-25 had no gain, but its scenes were different.
 
   | Scene | Without the FPU and the VFPU | Loads and stores | All |
@@ -176,7 +176,7 @@ Most instructions come from the same page as the one before. Thus `CodePage` in 
 
 - **A different page.** `CodePage::find` examines the segment, the permission and the alignment, as before. It compares the complete address, so the same page through a different segment is also a different page.
 - **Changed code.** A store only empties the entry of its word. The fast part finds an empty entry, and `find` decodes the word again.
-- **A page that loses its place.** Only a fetch gives the entries to a different page, and each fetch from a different page goes through `find`. Thus the kept page is always the page of the last fetch.
+- **A page that loses its place.** Only a fetch gives the entries to a different page, and each fetch from a different page goes through `find`. Thus the kept page is always the page of the last fetch. `Memory::slice_mut` also takes the place of a page, and it does not empty the entries. This is safe because a load or a store of the fast part never calls it. Keep this rule.
 - **Its life.** It exists only during one run of the fast part. The next run, the other CPU, a DMA channel or a load of a state never finds an old one. It is not in a saved state.
 
 ## Saved states
