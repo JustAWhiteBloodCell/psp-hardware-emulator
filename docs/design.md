@@ -60,7 +60,7 @@ flowchart TD
 - **Sound.** With `--window`, `Host` gives the [sound](hardware/audio.md#sound-for-the-host) of each frame to `Speaker`, which puts it into an audio stream of SDL. SDL plays it in its own thread. The program never waits for it, so the sound does not change the run.
   - `Volume` uses the volume and the mute of the console. After the start of 1.50, the speakers are at -11 dB, thus 0.28 of the full level.
   - The device opens at the first sound, and again if the rate changes. If this is not possible, there is one warning, and the run continues without sound.
-  - An empty buffer first gets 50 ms of silence, so a slow frame does not make a gap. If the buffer has more than 1/7 second, the new sound of this frame is lost, so the sound does not become late. The program tells the number of lost samples at the end of the run.
+  - An empty buffer first gets 50 ms of silence, so a slow frame does not make a gap. A buffer with less than 1 ms is also empty: when SDL converts the rate, its last 7 words can stay there (`inferred` from runs with a window, with SDL 3.2.10). If the buffer has more than 1/7 second, the new sound of this frame is lost, so the sound does not become late. The program tells the number of lost samples at the end of the run.
   - If the host is slower than the console, the sound has gaps.
 - **End of a run.** SDL catches SIGINT and SIGTERM, and changes them into the event that also closes a window. `Host` reads the events after each frame, also without a window. The run then ends as after the last step, with the same files and the same exit code.
 

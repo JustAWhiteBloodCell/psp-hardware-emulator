@@ -13,10 +13,17 @@ fn an_empty_buffer_gets_a_short_silence_first() {
     assert_eq!(buffer.silence_before(0, FRAME, 48_000), Some(2400));
 }
 
+/// SDL keeps some words when it converts the rate, so the number does not become 0 again.
+#[test]
+fn the_last_words_in_sdl_are_an_empty_buffer() {
+    let mut buffer = Buffer::default();
+    assert_eq!(buffer.silence_before(7, FRAME, 44_100), Some(2205));
+}
+
 #[test]
 fn a_buffer_with_sound_gets_no_silence() {
     let mut buffer = Buffer::default();
-    assert_eq!(buffer.silence_before(1, FRAME, 44_100), Some(0));
+    assert_eq!(buffer.silence_before(FRAME, FRAME, 44_100), Some(0));
     let queued = LARGEST - FRAME;
     assert_eq!(buffer.silence_before(queued, FRAME, 44_100), Some(0));
     assert_eq!(buffer.warning(), None);

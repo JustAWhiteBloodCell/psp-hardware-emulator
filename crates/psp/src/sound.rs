@@ -13,6 +13,9 @@ const WORD: usize = size_of::<u32>();
 /// The parts of a second. The sound is late by the first one, so that a slow frame makes no gap.
 const SILENCE: usize = 20;
 const LARGEST_BUFFER: usize = 7;
+/// With fewer words than this, the device has nothing to play. SDL can keep the last words, so the
+/// number does not always become 0.
+const EMPTY_BUFFER: usize = 1000;
 
 /// Uses the sound device of the host only after the first sound.
 #[derive(Default)]
@@ -87,7 +90,7 @@ impl Buffer {
     /// The words of silence before the new words. It is nothing if the new words have no space.
     pub fn silence_before(&mut self, queued: usize, new: usize, rate: u32) -> Option<usize> {
         let rate = rate as usize;
-        if queued == 0 {
+        if queued < rate / EMPTY_BUFFER {
             Some(rate / SILENCE)
         } else if queued + new <= rate / LARGEST_BUFFER {
             Some(0)
