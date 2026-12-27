@@ -1,4 +1,4 @@
-//! The folders of the project and the programs in it. See docs/launcher.md#design
+//! The folders of the project and the programs in it. See docs/launcher.md#decisions
 
 use std::{
     path::{Path, PathBuf},
