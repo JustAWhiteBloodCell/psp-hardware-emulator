@@ -11,7 +11,7 @@ All times and counts on this page are `inferred` from the emulator, and no numbe
 - The two scenes are from a real game on 6.61: its title, and the start of a mission.
 - **Measured with a software driver** (llvmpipe with 8 threads), except in [The GPU in a virtual machine](#the-gpu-in-a-virtual-machine). The waits and the times of a real GPU are very different.
 - The program is a release build of commit `6d18eaf`, without a window and without pictures. A window reads each picture, so it needs more time.
-- At this commit, the main CPU always has 222 MHz. The later [clock of the CPU](design.md#ticks) gives it a maximum of 333 MHz in this game. Only the next six sections, the [JIT trial](#jit-trial), [The two CPUs at work](#the-two-cpus-at-work) and [The fast path of the main CPU](#the-fast-path-of-the-main-cpu) use the later clock.
+- At this commit, the main CPU always has 222 MHz. The later [clock of the CPU](design.md#ticks) gives it a maximum of 333 MHz in this game. Only the next seven sections, the [JIT trial](#jit-trial), [The two CPUs at work](#the-two-cpus-at-work) and [The fast path of the main CPU](#the-fast-path-of-the-main-cpu) use the later clock.
 - No other large program ran during the measurement of the times. The first 20 frames after the load of the state are not in the numbers.
 - There were two runs for each scene. The tables have the first one. All large parts of the second one differ by less than 4 %.
 - The instrument was a patch outside git. A thread read the active part of the emulator each millisecond.
@@ -67,7 +67,7 @@ All other pixels of these two pictures are equal. In the title, 158 pictures wer
 
 **The emulator has change A of the [possible changes](#possible-changes). Change B is only a trial, and the emulator does not have it.** With A, a maximum of 16,384 [draws can wait](design.md#waiting-draws), and their textures can have 64 MiB. Before, the maximum was 256 draws.
 
-We measured the two changes on `fab64d8`, which has none of them. The next three sections, [The two CPUs at work](#the-two-cpus-at-work) and the [JIT trial](#jit-trial) use commits with A, and also the measurements of D and E. The other times on this page are from commits without A.
+We measured the two changes on `fab64d8`, which has none of them. The next four sections, [The two CPUs at work](#the-two-cpus-at-work) and the [JIT trial](#jit-trial) use commits with A, and also the measurements of D and E. The other times on this page are from commits without A.
 
 | Mission | Without the changes | A | A and B (trial) |
 |---|---|---|---|
@@ -174,7 +174,7 @@ Full speed needs 16.7 ms for each frame. We measured the complete frame on 2026-
 - **Two of nine runs in the second column were slow** with the software driver, with 1,211 ms and 1,213 ms. The others needed a maximum of 1,120 ms. We do not know the cause.
 - **The time for new images of the textures also went away**, but the renderer still makes them. Possibly it was a cost of the new buffers (`guess`).
 
-**The parts of one frame before the short loops.** They are from commit `9617668` with the two changes, as a mean of two runs. The instrument makes a frame up to 6 % longer. The emulator needs less time now, and we did not measure the parts again.
+**The parts of one frame before the short loops.** They are from commit `9617668` with the two changes, as a mean of two runs. The instrument makes a frame up to 6 % longer. The emulator needs less time now. The [next section](#images-that-nobody-reads) has the present parts for the GPU.
 
 | Part | Mission, GPU | Mission, software driver | Title, GPU | Title, software driver |
 |---|---|---|---|---|
@@ -187,6 +187,32 @@ Full speed needs 16.7 ms for each frame. We measured the complete frame on 2026-
 - **The emulator had the largest part of the title**, and the Media Engine had most of it. The short loops made this part shorter.
 - **The mission with the GPU had two large limits**: the emulator and the waits for the GPU. The main CPU needed approximately 103 ms of the emulator time.
 - **The drawing limited the mission with the software driver.**
+
+## Images that nobody reads
+
+We examined the mission on the GPU again on 2026-12-27, at commit `862a83a`. A frame is 1/60 s of the PSP. These are two runs, and the instrument makes a frame approximately 5 % longer:
+
+| Part of one frame | Mission | Title |
+|---|---|---|
+| Complete frame, with the instrument | 329 ms and 322 ms | 14.5 ms and 14.8 ms |
+| Main CPU | 97 ms and 92 ms | 2.7 ms and 2.7 ms |
+| Media Engine and VME | 20 ms and 19 ms | 5.0 ms and 5.1 ms |
+| All other parts of the emulator without the renderer | 12 ms and 13 ms | 1.4 ms and 1.5 ms |
+| Wait for the colors | 94 ms and 94 ms | 2.1 ms and 2.1 ms |
+| Wait for the positions of the triangles | 31 ms and 31 ms | 0.3 ms and 0.3 ms |
+| Wait for the depths | 0.9 ms and 1.0 ms | 0.3 ms and 0.3 ms |
+| Work of the renderer on the CPU | 74 ms and 72 ms | 2.7 ms and 2.8 ms |
+
+**The game reads the result of no wait.** In 39 frames, all 105 groups of draws had the same end:
+
+- **Colors and depths.** The game continues with its second color buffer. The renderer has only one color buffer on the GPU, so it writes the old one to the memory. No CPU, DMA channel or copy of the GE read it. With a displayed picture, the picture is the only reader, one time for each frame.
+- **Positions.** The renderer needs them itself, to [divide the draws into passes](design.md#positions-from-the-gpu).
+
+**The GPU got its work late.** The renderer submitted the draws only when it needed the pixels, and then it waited. Before that, the emulator worked for 26 ms to 127 ms, and the GPU had nothing to do.
+
+**The mission draws 2.67 images for each displayed frame.** These are 160 images in one second, and the title draws exactly one for each frame. The mission changes its two buffers without a wait for the display. The probable cause is that a list [takes no time](hardware/graphics-engine.md#emulation) in the emulator, so the game never waits for the GE (`guess`). On a console, the memory can also be slower.
+
+**This measurement on a console is missing:** the time from the start of a list to its end, for different numbers of vertices, pixels and textures. The number of images that the same scene draws in one second is also necessary. Without them, we do not give the lists a time.
 
 ## With a window
 
