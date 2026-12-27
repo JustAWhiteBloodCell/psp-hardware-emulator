@@ -55,7 +55,7 @@ flowchart TD
 - **NAND changes.** The owner decided that the emulator never changes the image. With `--nand-changes`, a separate file keeps the changed pages. `psp-core` gives and accepts the pages through `Machine::nand`, and `psp` has the [file](formats/nand-changes.md).
 - **Memory Stick.** The owner decided to use one image file, and a tool that makes it from a folder. The emulator never changes the image. With `--memory-stick-changes`, a separate [file](formats/stick-image.md#changes) keeps the changed sectors.
 - **Clock of the console.** The owner decided that the clock continues from the last run, and that equal runs stay equal. With `--syscon-state`, a [file](formats/syscon-state.md) keeps the clock and the memory of syscon. `Machine::syscon_state` gives them, and first gives all cycles to the devices. Only the option `--add-closed-time` lets the time of the host change a run.
-- **Screen.** `screen::to_rgb` changes a framebuffer into RGB pixels. The image file and the window use the same function. The window keeps one texture for all pictures (`picture_texture.rs`), and makes a new one only if SDL lost it.
+- **Screen.** `screen::to_rgb` changes a framebuffer into RGB pixels. The image file and the [window](#window) use the same function.
 - **Frames.** `boot::run` calls a function after each 3,703,700 steps, which is one picture of the LCD at 222 MHz. The window shows the scanout there, and waits if the host is faster than 59.94 pictures each second. After a slow frame, the next frames are shorter, until a maximum of 50 ms of the lost time is back. Thus one slow frame does not make the queue of the sound shorter for always. The machine does not know the window, so the result is the same without it. The buttons change only between two frames. The same buttons in the same frames thus give the same result, with or without a window. The frame does not start at the vertical blank.
 - **Sound.** With `--window`, `Host` gives the [sound](hardware/audio.md#sound-for-the-host) of each frame to `Speaker`, which puts it into an audio stream of SDL. SDL plays it in its own thread. The program never waits for it, so the sound does not change the run.
   - `Volume` uses the volume and the mute of the console. After the start of 1.50, the speakers are at -11 dB, thus 0.28 of the full level.
@@ -535,6 +535,36 @@ We could also keep the depth in a color image and let the shader do the depth te
 ### Blending
 
 The shader blends with integers and then does the logic operation. The blending of the host rounds in a different way, and it does not know the 16-bit formats. If the factors or the operation drop the old color, there is no copy.
+
+## Window
+
+The GPU draws the window, with the same device as the [renderer](#renderer). The picture still comes from the memory. If this is not possible, the renderer of SDL draws the window.
+
+| Part | Work |
+|---|---|
+| `window.rs` | The events, the menu and the speed |
+| `window/gpu_screen.rs` and `contents.rs` | The first choice. The bar and the picture are two images of the GPU |
+| `window/sdl_screen.rs` | The second choice, and `--capture` and `--capture-window` |
+| `layout.rs` | The place of the bar and the picture, also for the mouse |
+| `ClaimedWindow` in `crates/gpu` | The images of the window |
+
+- **Bar.** SDL draws the [menu bar](menu-bar.md) into a surface in the memory. The GPU gets it only if its pixels changed.
+- **Same pixels.** The two choices give equal pixels in a window with its usual size, and in one with scale 1. `tests/contents.rs` compares them. With a scale that is not a whole number, a line can be different.
+- **No wait for the display.** [`pace.rs`](#interfaces) gives the speed, so the window uses the mode "mailbox", or "immediate" if the first one is absent. If the host has only the mode that waits, the program uses the second choice. A display that is slower than 59.94 Hz then does not make the run slow or put gaps into the sound.
+- **No image is free.** If the window is minimized or the GPU is late, the program does not show this picture. The run continues.
+- **Size.** Each image of the window has its present size, so a change of the size needs no event.
+
+**Sequence at the end.** The device has the window from the start to the end of a `ClaimedWindow`. At its end, also after an error, it does these steps:
+
+1. SDL waits for the GPU.
+2. The device releases the window.
+3. The window and this reference to the device go away. The value has the two, so neither can go away before step 2.
+
+`Load` does not change the window, because all machines of a run use [the same device](menu-bar.md#save-and-load).
+
+**Errors.** If the GPU cannot show a picture during the run, for example because the host lost the device, the run ends with a message. The program does not try again and does not change to the second choice. It writes the files for the next run as usual.
+
+**Second choice.** It starts if there is no device, if the device cannot use the window, or if the only mode waits for the display. The program shows one warning. A user can select it with `--sdl-renderer`. It keeps one texture for all pictures (`picture_texture.rs`), and makes a new one only if SDL lost it.
 
 ## Decisions
 

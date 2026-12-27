@@ -17,6 +17,7 @@ use crate::{
     states::{self, States},
     stick_moves::StickMoves,
     video_library::HostDecoder,
+    window::Window,
 };
 use psp_core::{
     graphics_engine::{GraphicsEngine, Stalls},
@@ -46,6 +47,7 @@ pub struct Request<'a> {
     disc: disc_options::Options<'a>,
     shows_reads: bool,
     has_window: bool,
+    has_sdl_renderer: bool,
     accepts_each_certificate: bool,
     has_busy_video_unit: bool,
     graphics: graphics::Options,
@@ -70,6 +72,7 @@ impl<'a> Request<'a> {
             disc: disc_options::Options::default(),
             shows_reads: false,
             has_window: false,
+            has_sdl_renderer: false,
             accepts_each_certificate: false,
             has_busy_video_unit: false,
             graphics: graphics::Options::default(),
@@ -82,6 +85,9 @@ impl<'a> Request<'a> {
         request.disc.examine()?;
         if request.menu_state.is_some() && !request.has_window {
             return Err("--menu-state needs --window".into());
+        }
+        if request.has_sdl_renderer && !request.has_window {
+            return Err("--sdl-renderer needs --window".into());
         }
         if request.shows_reads
             && request.disc.file.is_none()
@@ -170,6 +176,7 @@ impl<'a> Request<'a> {
             "--accept-certificates" => self.accepts_each_certificate = true,
             "--show-reads" => self.shows_reads = true,
             "--window" => self.has_window = true,
+            "--sdl-renderer" => self.has_sdl_renderer = true,
             "--fast-stalls" => self.graphics.stalls = Stalls::Fast,
             "--draw-pictures" => {
                 let (Some(folder), Some(frame)) = (values.next(), values.next()) else {
@@ -221,7 +228,7 @@ impl<'a> Request<'a> {
             presses: &self.presses,
             stick_moves: &self.stick_moves,
             slots,
-            host: Host::open(self.has_window)?,
+            host: self.open_host()?,
             series: self.series_after(first / STEPS_PER_FRAME),
             power_notice: PowerNotice::default(),
             menu_state,
@@ -239,6 +246,17 @@ impl<'a> Request<'a> {
         }
         session.end(&machine)?;
         Ok(code)
+    }
+
+    fn open_host(&self) -> Result<Host> {
+        if !self.has_window {
+            return Host::without_window();
+        }
+        Ok(Host::with_window(if self.has_sdl_renderer {
+            Window::open()?
+        } else {
+            Window::open_on(&self.graphics.gpu)?
+        }))
     }
 
     /// The machine has all options that are not a file for the next run and not a medium.

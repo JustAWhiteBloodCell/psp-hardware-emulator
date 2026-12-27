@@ -2,6 +2,7 @@
 
 pub mod boot;
 pub mod console_folder;
+pub mod contents;
 pub mod controls;
 mod disc_options;
 pub mod draw_pictures;

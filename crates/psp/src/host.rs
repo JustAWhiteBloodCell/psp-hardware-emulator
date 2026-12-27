@@ -29,12 +29,12 @@ pub struct Wishes {
 }
 
 impl Host {
-    pub fn open(has_window: bool) -> Result<Self, Box<dyn Error>> {
-        Ok(if has_window {
-            Self::Window(Box::new(Window::open()?), Speaker::default())
-        } else {
-            Self::Signals(sdl3::init()?.event_pump()?)
-        })
+    pub fn with_window(window: Window) -> Self {
+        Self::Window(Box::new(window), Speaker::default())
+    }
+
+    pub fn without_window() -> Result<Self, Box<dyn Error>> {
+        Ok(Self::Signals(sdl3::init()?.event_pump()?))
     }
 
     pub fn has_window(&self) -> bool {

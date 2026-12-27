@@ -7,6 +7,15 @@ use sdl3::{rect::Rect, render::FRect};
 /// The lines of the bar and of the picture.
 pub const HEIGHT: usize = menu_bar::HEIGHT + screen::HEIGHT;
 
+/// A rectangle in the pixels of the window.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Place {
+    pub x: u32,
+    pub y: u32,
+    pub width: u32,
+    pub height: u32,
+}
+
 /// The largest rectangle with the shape of the contents, in the middle of the window.
 pub struct Layout(FRect);
 
@@ -38,6 +47,22 @@ impl Layout {
             (x - place.x) * contents.w / place.w,
             (y - place.y) * contents.h / place.h,
         )
+    }
+
+    /// The bar, and the picture directly below it.
+    pub fn places(&self) -> (Place, Place) {
+        let Self(place) = self;
+        let bar = Rect::new(0, 0, 1, menu_bar::HEIGHT as u32);
+        let bar = FRect::from(bar).h * place.h / contents().h;
+        let [left, right] = [place.x, place.x + place.w].map(|x| x as u32);
+        let [top, middle, bottom] = [0.0, bar, place.h].map(|line| (place.y + line) as u32);
+        let between = |top, bottom| Place {
+            x: left,
+            y: top,
+            width: right - left,
+            height: bottom - top,
+        };
+        (between(top, middle), between(middle, bottom))
     }
 }
 

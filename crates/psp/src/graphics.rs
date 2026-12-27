@@ -34,7 +34,7 @@ impl Gpu {
         self.made.get()
     }
 
-    fn device(&self) -> Result<Device, Box<dyn Error>> {
+    pub fn device(&self) -> Result<Device, Box<dyn Error>> {
         if let Some(device) = self.device.get() {
             return Ok(device.clone());
         }

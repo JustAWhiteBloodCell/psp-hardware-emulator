@@ -1,6 +1,6 @@
 use psp::{
     controls::Controls,
-    layout::{HEIGHT, Layout},
+    layout::{HEIGHT, Layout, Place},
     menu::Item,
 };
 use psp_core::screen::WIDTH;
@@ -64,6 +64,45 @@ fn a_click_starts_an_item_only_between_the_edges_of_the_bar() {
         for (x, y) in [(751.5, 5.0), (800.0, 5.0), (760.0, 24.0), (760.0, -0.5)] {
             assert!(!starts_end(size, left + x, top + y), "{size:?} {x} {y}");
         }
+    }
+}
+
+fn place(x: u32, y: u32, width: u32, height: u32) -> Place {
+    Place {
+        x,
+        y,
+        width,
+        height,
+    }
+}
+
+#[test]
+fn the_picture_is_directly_below_the_bar() {
+    for (size, bar, picture) in [
+        ((480, 284), place(0, 0, 480, 12), place(0, 12, 480, 272)),
+        ((960, 568), place(0, 0, 960, 24), place(0, 24, 960, 544)),
+        (
+            (1200, 568),
+            place(120, 0, 960, 24),
+            place(120, 24, 960, 544),
+        ),
+        ((960, 668), place(0, 50, 960, 24), place(0, 74, 960, 544)),
+    ] {
+        assert_eq!(Layout::new(size).places(), (bar, picture), "{size:?}");
+    }
+}
+
+/// The GPU refuses a rectangle that is not in the window.
+#[test]
+fn each_window_contains_the_bar_and_the_picture() {
+    for (width, height) in (1..700)
+        .step_by(23)
+        .flat_map(|x| [(x, 5), (x, 401), (3, x)])
+    {
+        let (bar, picture) = Layout::new((width, height)).places();
+        assert_eq!(bar.y + bar.height, picture.y);
+        assert!(picture.x + picture.width <= width, "{width} x {height}");
+        assert!(picture.y + picture.height <= height, "{width} x {height}");
     }
 }
 

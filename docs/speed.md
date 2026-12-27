@@ -239,6 +239,24 @@ These are the conditions and limits:
 - **The runs of the title differ by up to 1 ms** with the same settings.
 - **The window now [keeps its texture](design.md#interfaces).** The times are from before this change, and we did not measure it. Its gain is less than 0.7 ms.
 
+## With a window of the GPU
+
+The GPU now draws the [window](design.md#window), and the renderer of SDL is the second choice. We measured the two on 2026-12-27 with one trial program and the GPU in a virtual machine. Each value has two runs with 300 frames.
+
+| Median time for one frame, without the speed limit | Renderer of SDL | GPU |
+|---|---|---|
+| Menu of 1.50, no display | 7.5 ms and 7.5 ms | 7.4 ms and 7.3 ms |
+| Title, no display | 15.4 ms and 15.5 ms | 14.8 ms and 14.7 ms |
+| Menu of 1.50, Xephyr | 10.4 ms and 10.3 ms | **13.5 ms and 13.5 ms** |
+| Title, Xephyr | 17.4 ms and 17.6 ms | 16.7 ms and 16.6 ms |
+
+- **"No display" is the offscreen driver of SDL.** The program does all its work for a window, but no screen shows it. The renderer of SDL had one frame of 63 ms to 359 ms in each of these runs, so the table has the median and not the mean.
+- **With the speed limit and no display**, the title needs 16.68 ms with the GPU, which is full speed. Approximately half of the frames are late, and the next ones are shorter.
+- **The menu is slower in Xephyr.** The upload and the presentation need 0.7 ms with the GPU, and 1.8 ms with the renderer of SDL. But then the read of the events needs 4.9 ms, not 0.04 ms. With the speed limit, 106 and 112 of the 300 frames were late.
+- **The cause is probably the way of the pictures to Xephyr** (`inferred`). It has no access to the GPU, so the driver sends each picture as 2 MB of data to it. In a window with half the width and height, and without a display, this time is not there. Another mode without a wait ("immediate") does not remove it.
+
+**We did not measure a real display.** There, the driver usually gives the image to the display without this copy, so the time can be shorter (`guess`). A run on a usual desktop, with and without `--sdl-renderer`, can give the answer.
+
 ## Where the time goes
 
 This section and the next ones use commit `6d18eaf`, with the slower clock.
