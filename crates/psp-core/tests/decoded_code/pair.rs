@@ -79,7 +79,7 @@ impl Pair {
         let [fast, slow] = self
             .machines
             .each_mut()
-            .map(|machine| machine.save_state(&origin, 0).unwrap());
+            .map(|machine| machine.state_without_hash(&origin, 0).unwrap());
         assert!(fast == slow, "the states are different");
     }
 }

@@ -99,7 +99,7 @@ impl Engines {
     fn compare_saved_states(&mut self) {
         let origin = Origin::new(b"the ROM", b"the image");
         let states = self.0.each_mut();
-        let [fast, slow] = states.map(|machine| machine.save_state(&origin, 0).unwrap());
+        let [fast, slow] = states.map(|machine| machine.state_without_hash(&origin, 0).unwrap());
         assert!(fast == slow, "the states are different");
     }
 
