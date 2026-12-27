@@ -53,6 +53,24 @@ fn a_file_has_its_sections() {
     assert_eq!(bytes.len(), 12 + 2 * (12 + 5 + 4) + 20);
 }
 
+/// The hash is the only difference, and a load needs it.
+#[test]
+fn the_bytes_without_the_hash_are_not_a_file() {
+    let mut file = StateFile::save();
+    state(&mut file, &mut [5, 6]).unwrap();
+    let bytes = file.bytes_without_hash().unwrap();
+    assert_eq!(load(&bytes), Err(StateError::Damaged));
+    assert_eq!(with_hash(bytes), saved());
+}
+
+#[test]
+fn a_loaded_file_gives_no_bytes() {
+    let bytes = saved();
+    let load = || StateFile::load(&bytes).unwrap();
+    assert_eq!(load().into_bytes(), Ok(Vec::new()));
+    assert_eq!(load().bytes_without_hash(), Ok(Vec::new()));
+}
+
 #[test]
 fn the_sequence_of_the_sections_is_not_important() {
     let mut file = StateFile::save();

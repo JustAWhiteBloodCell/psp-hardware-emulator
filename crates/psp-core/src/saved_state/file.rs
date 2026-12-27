@@ -146,13 +146,20 @@ impl<'a> StateFile<'a> {
 
     /// The complete file. A loaded file gives nothing.
     pub fn into_bytes(self) -> Result<Vec<u8>, StateError> {
+        let mut bytes = self.bytes_without_hash()?;
+        if !bytes.is_empty() {
+            let hash = sha1(&bytes);
+            bytes.extend(hash);
+        }
+        Ok(bytes)
+    }
+
+    /// All bytes before the hash. The hash is slow, and a comparison of two states does not need
+    /// it. But a file always needs it, and `load` refuses these bytes.
+    pub fn bytes_without_hash(self) -> Result<Vec<u8>, StateError> {
         self.check_owners()?;
         match self.data {
-            Data::Save(mut bytes) => {
-                let hash = sha1(&bytes);
-                bytes.extend(hash);
-                Ok(bytes)
-            }
+            Data::Save(bytes) => Ok(bytes),
             Data::Load(_) => Ok(Vec::new()),
         }
     }

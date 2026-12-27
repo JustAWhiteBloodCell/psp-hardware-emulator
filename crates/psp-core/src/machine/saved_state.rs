@@ -27,12 +27,30 @@ pub struct Loaded {
 
 impl Machine {
     /// Saves the state after this number of steps.
-    pub fn save_state(&mut self, origin: &Origin, mut step: u64) -> Result<Vec<u8>, StateError> {
+    pub fn save_state(&mut self, origin: &Origin, step: u64) -> Result<Vec<u8>, StateError> {
+        self.state_file(origin, step)?.into_bytes()
+    }
+
+    /// The same bytes without the hash, to compare two machines. This is much faster. A file always
+    /// needs the hash, and `load_state` refuses these bytes.
+    pub fn state_without_hash(
+        &mut self,
+        origin: &Origin,
+        step: u64,
+    ) -> Result<Vec<u8>, StateError> {
+        self.state_file(origin, step)?.bytes_without_hash()
+    }
+
+    fn state_file(
+        &mut self,
+        origin: &Origin,
+        mut step: u64,
+    ) -> Result<StateFile<'static>, StateError> {
         self.bus.write_back().map_err(StateError::WriteBack)?;
         let mut file = StateFile::save();
         origin.clone().state(&mut file)?;
         self.state(&mut file, &mut step)?;
-        file.into_bytes()
+        Ok(file)
     }
 
     /// The step of a state, without a load. A program can prepare the new machine with it.

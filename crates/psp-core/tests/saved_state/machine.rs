@@ -95,6 +95,18 @@ fn a_saved_machine_has_the_pixels_of_the_gpu() {
     assert_eq!(loaded.machine.bus.read32(PIXEL), Ok(0x0403_0201));
 }
 
+#[test]
+fn a_machine_refuses_a_state_without_its_hash() {
+    let bytes = machine().state_without_hash(&origin(), 7).unwrap();
+    let error = machine().load_state(&origin(), &bytes).err();
+    assert_eq!(error, Some(StateError::Damaged));
+    let file = machine().save_state(&origin(), 7).unwrap();
+    assert!(
+        file.strip_prefix(&bytes[..])
+            .is_some_and(|hash| hash.len() == 20)
+    );
+}
+
 /// Each load gives a new machine or an error.
 #[test]
 fn a_machine_refuses_a_state_that_is_not_for_it() {
