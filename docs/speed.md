@@ -2,21 +2,88 @@
 
 This page tells where the time of the emulator goes, and compares the ways to make machine code for the main CPU (a JIT). It is a base for a decision of the owner. Nothing here is a change of the emulator.
 
-**Result.** In a heavy scene, the wait for the GPU has the largest cost. A JIT alone does not help there. After the graphics are faster, the main CPU becomes the limit, and full speed then needs a JIT.
+**Result.** In a heavy scene, the wait for the GPU has the largest cost. A JIT alone does not help there. After the graphics are faster, the main CPU becomes the limit, and full speed then needs a JIT. The GPU in our virtual machine is slower than the software driver.
 
 ## Conditions
 
 All times and counts on this page are `inferred` from the emulator, and no number is from a console.
 
-- The two scenes are from a game on 6.61: its title, and the start of its first mission.
-- **Measured with a software driver** (llvmpipe with 8 threads), so not with a real GPU. The waits and the times of the driver can be very different there.
+- The two scenes are from a real game on 6.61: its title, and the start of a mission.
+- **Measured with a software driver** (llvmpipe with 8 threads), except in [The GPU in a virtual machine](#the-gpu-in-a-virtual-machine). The waits and the times of a real GPU are very different.
 - The program is a release build of commit `6d18eaf`, without a window and without pictures. A window reads each picture, so it needs more time.
-- At this commit, the main CPU always has 222 MHz. The later [clock of the CPU](design.md#ticks) gives it 333 MHz in this game. It then does more instructions in each second, so we expect a lower speed. We did not measure this.
+- At this commit, the main CPU always has 222 MHz. The later [clock of the CPU](design.md#ticks) gives it a maximum of 333 MHz in this game. Only the next two sections use the later clock.
 - No other large program ran during the measurement of the times. The first 20 frames after the load of the state are not in the numbers.
 - There were two runs for each scene. The tables have the first one. All large parts of the second one differ by less than 4 %.
 - The instrument was a patch outside git. A thread read the active part of the emulator each millisecond.
 
+## With the correct clock
+
+We measured the two scenes again on 2026-12-26, at commit `fab64d8`. The method is the same, but the title starts from a different saved state. No other large program ran. The numbers are for the first run and the second run.
+
+| Measured with a software driver | Title, 300 frames | Mission, 60 frames |
+|---|---|---|
+| Time on the console | 5.0 s | 0.99 s |
+| Time of the run | 12.9 s and 13.2 s | 72.7 s and 66.0 s |
+| Speed | 39 % and 38 % | 1.4 % and 1.5 % |
+| CPU time of all threads | 22.6 s and 22.8 s | 134 s and 126 s |
+| Load of the computer (`uptime`) at the start | 5.5 and 3.2 | 4.1 and 2.0 |
+| Draws in each frame | 11 | 9,177 |
+| Waits for the positions in each frame | 1 | 37 |
+
+The mission is slower than in the table below, because the faster main CPU makes more draws in each frame (`inferred` from the two counts).
+
+## The GPU in a virtual machine
+
+The computer of these tests is a virtual machine. It uses the real GPU of its host through the driver Venus (Mesa 25.0.7, AMD Radeon 780M). **We did not measure a GPU without a virtual machine**, and these numbers do not tell its speed.
+
+We measured on 2026-12-26 at commit `fab64d8`, with a load between 1.1 and 4.8. There were two rounds, and each run had a maximum of 60 s with its start. The first frame after the load of the state is not in the numbers.
+
+| Measured with the GPU in a virtual machine | Title | Mission |
+|---|---|---|
+| Measured frames | 62 and 108 | 2, only one round |
+| Time for each frame | 0.78 s and 0.45 s | 11.1 s |
+| The same with the software driver | 0.04 s | 1.1 s to 1.2 s |
+| CPU time in the system for each frame, all threads | 0.42 s and 0.26 s | 6.3 s |
+| Submissions in each frame | 13 | 285 |
+| Waits for the GPU in each frame | 3 | 38 |
+| New pipelines | 2 | 11 |
+
+- **The mission has only one round with 2 frames**, so its numbers are not exact. In the other round, the time limit stopped the program before it wrote its numbers.
+- **The two rounds of the title are very different.** The slow one had the highest load. We do not know if this is the only cause.
+- **Each submission needs 20 ms to 33 ms of CPU time in the system.** This is almost the same in the two scenes, so the submissions are probably the largest cost (`inferred`). The number of new buffers changes together with them, so the buffers can also be the cause.
+- **A new pipeline** usually needs less than 0.5 ms. In four of the six mission runs, with the runs of the trial below, one of them needed 19 ms to 25 ms. With the software driver, each one needs 78 ms to 116 ms.
+- **All compute programs together** need 3 ms to 6 ms, and 1.1 s to 1.4 s with the software driver. The host can keep compiled programs, so the first start can be slower than our numbers.
+
+**Two pixels are different.** The GPU and the software driver give different results for the same commands (`inferred` from runs from the same saved state):
+
+| Picture of the mission | Pixel | Software driver | GPU in a virtual machine |
+|---|---|---|---|
+| Frame 8317 | (5, 40) | (16, 20, 24) | (24, 32, 41) |
+| Frame 8324 | (129, 1) | (0, 8, 8) | (57, 69, 82) |
+
+All other pixels of these two pictures are equal. In the title, 158 pictures were equal. We do not know the cause, and we have no picture from a console. It is thus a `guess` which value is correct. A picture of the same frame from a console can give the answer.
+
+## Trial of the changes A and B
+
+**This is only a trial. The emulator does not have these changes.** We tried A and B of the [possible changes](#possible-changes) on `fab64d8`. A lets a maximum of 16,384 draws wait, and their textures can have 64 MiB.
+
+| Mission | Without the changes | A | A and B |
+|---|---|---|---|
+| Software driver, 60 frames, two runs | 72.7 s and 66.0 s | 71.5 s and 80.4 s | 74.8 s and 71.2 s |
+| GPU in a virtual machine, each frame, two rounds | 11.1 s, only one round | 4.2 s and 3.7 s | 3.6 s and 3.6 s |
+| Submissions in each frame, 20 frames | 302 | 38 | 38 |
+| Waits for the GPU in each frame, 20 frames | 40 | 8 | 8 |
+
+- **With the software driver, there is no gain.** The waits for the positions become shorter, but the change of the target becomes longer by approximately the same time.
+- **With the GPU in the virtual machine, the mission is approximately 3 times faster.** This factor is not exact, because the first column has only one round. B adds little.
+- **The title has no proven gain.** In approximately 49 s, the GPU made 62 and 108 frames without the changes. With A it made 94 and 92, and with A and B 105 and 111.
+- **The pixels are equal with the software driver**: 268 pictures of the menu of 6.61, 1,064 of the menu of 1.50, 301 of the title and 61 of the mission.
+- With the GPU, the two different pixels above are the same with and without the changes.
+- In the mission, a maximum of 3,488 draws waited, and their textures had 6.0 MB.
+
 ## Where the time goes
+
+This section and the next ones use commit `6d18eaf`, with the slower clock.
 
 | Measured with a software driver | Title, 300 frames | Mission, 60 frames |
 |---|---|---|
@@ -89,7 +156,7 @@ The renderer collects a maximum of 256 [waiting draws](design.md#waiting-draws).
 
 ## Possible changes
 
-This is a proposal. The gains are calculated limits, not measurements.
+This is a proposal. The gains are calculated limits, not measurements. For A and B, there is also a [trial](#trial-of-the-changes-a-and-b).
 
 | Change | Expected gain in the mission | Risk for the pixels |
 |---|---|---|
@@ -102,7 +169,7 @@ This is a proposal. The gains are calculated limits, not measurements.
 - A and B together are better than each one alone: fewer waits, and fewer triangles in each wait.
 - For D, there was a [trial](design.md#decoded-code) without a measurable gain. Its scenes were different, and we do not know the part of FPU instructions in them. A new trial must use the mission.
 - Two larger changes of the renderer are in [design.md](design.md#positions-from-the-gpu).
-- Measure A on a real GPU first. A wait can have a very different cost there.
+- We tried A only with a software driver and with a GPU in a virtual machine. Measure it also on a GPU without a virtual machine, because a wait can have a very different cost there.
 
 ## What a JIT can give
 
@@ -159,7 +226,7 @@ We read the documentation on 2026-12-26. We did not install or try a library, so
 
 These results can change the recommendation:
 
-- **A measurement on a real GPU.** If the waits are short there, the main CPU is the limit earlier, and the JIT comes before A and B.
+- **A measurement on a GPU without a virtual machine.** If the waits are short there, the main CPU is the limit earlier, and the JIT comes before A and B.
 - **The time of the translation.** Before the decision is final, a small trial (`spike`) must translate the blocks of the mission. If the translation causes visible stops, dynasm-rs is the next candidate, because it only encodes instructions.
 - **The dependencies.** If the owner does not want a dependency of this size, use an own generator for x86-64. ARM64 is then a second project.
 - **Only x86-64.** If ARM64 is not a target, the largest advantage of Cranelift is gone.
