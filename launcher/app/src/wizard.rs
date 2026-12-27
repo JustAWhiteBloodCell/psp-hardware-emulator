@@ -62,10 +62,6 @@ impl Wizard {
         matches!(&self.step, WizardStep::Works(work) if work.setup.console().is_some())
     }
 
-    pub(crate) fn has_ark(&self) -> bool {
-        self.ark.is_some()
-    }
-
     fn work(&mut self) -> Option<&mut Work> {
         match &mut self.step {
             WizardStep::Works(work) => Some(work),

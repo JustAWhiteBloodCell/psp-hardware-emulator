@@ -35,9 +35,7 @@ fn a_console_with_6_61_needs_a_complete_folder_of_ark() {
     window.click(&["Yes"]);
     assert!(project.has(&format!("{CONSOLE}/nand.bin")));
     assert_eq!(text_of(&project, "custom-firmware"), "ARK-4");
-    // The start of 6.61 has no blue page.
     assert!(window.shows("first start"));
-    assert!(!window.shows("blue page"));
 }
 
 #[test]
@@ -58,7 +56,7 @@ fn a_different_updater_does_not_use_the_folder() {
     window.click(&["Select a different updater"]);
     window.select(&other);
     window.click(&["Yes"]);
-    assert!(window.shows("blue page"));
+    assert!(window.shows("first start"));
     assert!(project.has("firmware/consoles/PSP 2.50/nand.bin"));
     // The folder was correct, and then the setup stopped.
     let mut window = window_with_updater(&project);

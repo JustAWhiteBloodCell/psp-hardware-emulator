@@ -65,7 +65,7 @@ When the folder is correct, the setup starts immediately. The page "Consoles" sh
 ### The first start
 
 1. Click "Start". A new window shows the console.
-2. A blue page tells that the settings are corrupted. This is correct, because a new console has no settings. Press the key C. Firmware 6.61 with ARK-4 does not show this page.
+2. If a blue page tells that the settings are corrupted, press the key C. This is correct for 1.50 to 1.52, because a new console has no settings. A console of 2.00 to 2.50 from an older version of this project can also show it.
 3. Select your settings. The right arrow key goes to the next page.
 4. On the last page, press the key X.
 5. When you see the menu, click `End` above the picture. This writes your settings.

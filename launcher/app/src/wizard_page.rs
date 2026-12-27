@@ -25,7 +25,7 @@ pub fn render(launcher: &Launcher, cx: &Context<'_, Launcher>) -> Div {
         WizardStep::SelectFile(problem) => page.child(select_file(problem.clone(), cx)),
         WizardStep::SelectArk(problem) => page.child(ark_page::render(problem.clone(), cx)),
         WizardStep::ReadsFile => page.child(parts::empty("The app examines the file.")),
-        WizardStep::Works(work) => work_page(page, work, wizard.has_ark(), cx),
+        WizardStep::Works(work) => work_page(page, work, cx),
     }
 }
 
@@ -42,10 +42,10 @@ fn select_file(problem: Option<SharedString>, cx: &Context<'_, Launcher>) -> Div
         )
 }
 
-fn work_page(page: Div, work: &Work, has_ark: bool, cx: &Context<'_, Launcher>) -> Div {
+fn work_page(page: Div, work: &Work, cx: &Context<'_, Launcher>) -> Div {
     let page = page.child(steps(work.setup.steps()));
     if work.setup.console().is_some() {
-        return page.child(ready(has_ark, cx));
+        return page.child(ready(cx));
     }
     if let Some(question) = work.setup.question() {
         return page.child(ask(question, cx));
@@ -207,7 +207,7 @@ fn details(text: SharedString, is_open: bool, cx: &Context<'_, Launcher>) -> Div
         .when(is_open, |part| part.child(code(text)))
 }
 
-fn ready(has_ark: bool, cx: &Context<'_, Launcher>) -> Div {
+fn ready(cx: &Context<'_, Launcher>) -> Div {
     let start = act(cx, |launcher, _| {
         let name = launcher
             .wizard
@@ -225,7 +225,7 @@ fn ready(has_ark: bool, cx: &Context<'_, Launcher>) -> Div {
                 .font_weight(FontWeight::BOLD)
                 .child("The console is ready."),
         )
-        .child(parts::first_start(has_ark))
+        .child(parts::first_start())
         .child(
             in_line()
                 .child(button(
