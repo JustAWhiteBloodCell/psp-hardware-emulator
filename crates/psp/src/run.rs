@@ -47,7 +47,7 @@ pub struct Request<'a> {
     disc: disc_options::Options<'a>,
     shows_reads: bool,
     has_window: bool,
-    has_sdl_renderer: bool,
+    has_gpu_window: bool,
     accepts_each_certificate: bool,
     has_busy_video_unit: bool,
     graphics: graphics::Options,
@@ -72,7 +72,7 @@ impl<'a> Request<'a> {
             disc: disc_options::Options::default(),
             shows_reads: false,
             has_window: false,
-            has_sdl_renderer: false,
+            has_gpu_window: false,
             accepts_each_certificate: false,
             has_busy_video_unit: false,
             graphics: graphics::Options::default(),
@@ -86,8 +86,8 @@ impl<'a> Request<'a> {
         if request.menu_state.is_some() && !request.has_window {
             return Err("--menu-state needs --window".into());
         }
-        if request.has_sdl_renderer && !request.has_window {
-            return Err("--sdl-renderer needs --window".into());
+        if request.has_gpu_window && !request.has_window {
+            return Err("--gpu-window needs --window".into());
         }
         if request.shows_reads
             && request.disc.file.is_none()
@@ -176,7 +176,7 @@ impl<'a> Request<'a> {
             "--accept-certificates" => self.accepts_each_certificate = true,
             "--show-reads" => self.shows_reads = true,
             "--window" => self.has_window = true,
-            "--sdl-renderer" => self.has_sdl_renderer = true,
+            "--gpu-window" => self.has_gpu_window = true,
             "--fast-stalls" => self.graphics.stalls = Stalls::Fast,
             "--draw-pictures" => {
                 let (Some(folder), Some(frame)) = (values.next(), values.next()) else {
@@ -252,10 +252,10 @@ impl<'a> Request<'a> {
         if !self.has_window {
             return Host::without_window();
         }
-        Ok(Host::with_window(if self.has_sdl_renderer {
-            Window::open()?
-        } else {
+        Ok(Host::with_window(if self.has_gpu_window {
             Window::open_on(&self.graphics.gpu)?
+        } else {
+            Window::open()?
         }))
     }
 

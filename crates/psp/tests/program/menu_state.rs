@@ -14,9 +14,9 @@ fn a_state_for_the_menu_needs_a_window() {
 
 #[test]
 fn the_choice_of_the_renderer_needs_a_window() {
-    with_files("sdl-renderer-window", &[], |files| {
-        let error = refuse(files, "5", &["--sdl-renderer"]);
-        assert!(error.contains("--sdl-renderer needs --window"), "{error}");
+    with_files("gpu-window", &[], |files| {
+        let error = refuse(files, "5", &["--gpu-window"]);
+        assert!(error.contains("--gpu-window needs --window"), "{error}");
     });
 }
 

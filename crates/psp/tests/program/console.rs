@@ -35,7 +35,11 @@ fn make_place(name: &str, [rom, nand, keys]: [&str; 3]) -> Temporary {
 
 /// Starts the program and waits for its first picture, or for its end after an error.
 fn start(place: &Temporary, pictures: &str) -> Child {
-    let options = ["--pictures", pictures, "1"];
+    start_with(place, pictures, &[])
+}
+
+fn start_with(place: &Temporary, pictures: &str, more: &[&str]) -> Child {
+    let options = [&["--pictures", pictures, "1"], more].concat();
     let mut child = command(place.path(), &options)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -54,7 +58,10 @@ fn start(place: &Temporary, pictures: &str) -> Child {
 
 /// Sends SIGTERM after the first picture, as the end of a session of the computer does.
 fn run_one_frame(place: &Temporary, pictures: &str) -> Output {
-    let mut child = start(place, pictures);
+    end(start(place, pictures))
+}
+
+fn end(mut child: Child) -> Output {
     if child.try_wait().unwrap().is_some() {
         return child.wait_with_output().unwrap();
     }
@@ -62,6 +69,21 @@ fn run_one_frame(place: &Temporary, pictures: &str) -> Output {
     let sent = Command::new("kill").args(["-s", "TERM", &id]).status();
     assert!(sent.unwrap().success());
     child.wait_with_output().unwrap()
+}
+
+/// This driver of SDL has no GPU, so only a window that asks for one gives the warning.
+#[test]
+fn the_gpu_draws_the_window_only_with_the_option() {
+    let place = with_files("window-type", &RED_PIXEL, |files| {
+        make_place("window-type-place", files)
+    });
+    for (pictures, options) in [("default", &[][..]), ("gpu", &["--gpu-window"])] {
+        let output = end(start_with(&place, pictures, options));
+        let text = String::from_utf8_lossy(&output.stderr);
+        assert!(output.status.success(), "{text}");
+        let warns = text.contains("the renderer of SDL draws the window");
+        assert_eq!(warns, !options.is_empty(), "{text}");
+    }
 }
 
 #[test]

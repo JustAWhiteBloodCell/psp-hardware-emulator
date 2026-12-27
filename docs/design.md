@@ -538,19 +538,19 @@ The shader blends with integers and then does the logic operation. The blending 
 
 ## Window
 
-The GPU draws the window, with the same device as the [renderer](#renderer). The picture still comes from the memory. If this is not possible, the renderer of SDL draws the window.
+The renderer of SDL draws the window. With the option `--gpu-window`, the GPU draws it, with the same device as the [renderer](#renderer). The picture comes from the memory in the two types. The renderer of SDL stays the default until someone measures a real display.
 
 | Part | Work |
 |---|---|
 | `window.rs` | The events, the menu and the speed |
-| `window/gpu_screen.rs` and `contents.rs` | The first choice. The bar and the picture are two images of the GPU |
-| `window/sdl_screen.rs` | The second choice, and `--capture` and `--capture-window` |
+| `window/gpu_screen.rs` and `contents.rs` | The type for `--gpu-window`. The bar and the picture are two images of the GPU |
+| `window/sdl_screen.rs` | The default, and always for `--capture` and `--capture-window` |
 | `layout.rs` | The place of the bar and the picture, also for the mouse |
 | `ClaimedWindow` in `crates/gpu` | The images of the window |
 
 - **Bar.** SDL draws the [menu bar](menu-bar.md) into a surface in the memory. The GPU gets it only if its pixels changed.
-- **Same pixels.** The two choices give equal pixels in a window with its usual size, and in one with scale 1. `tests/contents.rs` compares them. With a scale that is not a whole number, a line can be different.
-- **No wait for the display.** [`pace.rs`](#interfaces) gives the speed, so the window uses the mode "mailbox", or "immediate" if the first one is absent. If the host has only the mode that waits, the program uses the second choice. A display that is slower than 59.94 Hz then does not make the run slow or put gaps into the sound.
+- **Same pixels.** The two types give equal pixels in a window with its usual size, and in one with scale 1. `tests/contents.rs` compares them. With a scale that is not a whole number, a line can be different.
+- **No wait for the display.** [`pace.rs`](#interfaces) gives the speed, so the window of the GPU uses the mode "mailbox", or "immediate" if the first one is absent. If the host has only the mode that waits, the program uses the renderer of SDL. A display that is slower than 59.94 Hz then does not make the run slow or put gaps into the sound.
 - **No image is free.** If the window is minimized or the GPU is late, the program does not show this picture. The run continues.
 - **Size.** Each image of the window has its present size, so a change of the size needs no event.
 
@@ -562,9 +562,9 @@ The GPU draws the window, with the same device as the [renderer](#renderer). The
 
 `Load` does not change the window, because all machines of a run use [the same device](menu-bar.md#save-and-load).
 
-**Errors.** If the GPU cannot show a picture during the run, for example because the host lost the device, the run ends with a message. The program does not try again and does not change to the second choice. It writes the files for the next run as usual.
+**Errors.** If the GPU cannot show a picture during the run, for example because the host lost the device, the run ends with one message and the window closes. The program does not try again and does not change to the renderer of SDL. It writes the files for the next run as usual.
 
-**Second choice.** It starts if there is no device, if the device cannot use the window, or if the only mode waits for the display. The program shows one warning. A user can select it with `--sdl-renderer`. It keeps one texture for all pictures (`picture_texture.rs`), and makes a new one only if SDL lost it.
+**Renderer of SDL.** It also starts with `--gpu-window` if there is no device, if the device cannot use the window, or if the only mode waits for the display. The program then shows one warning. The renderer keeps one texture for all pictures (`picture_texture.rs`), and makes a new one only if SDL lost it.
 
 ## Decisions
 
