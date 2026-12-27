@@ -38,15 +38,11 @@ CUSTOM_FILE = "custom-firmware"
 NAND_PARTS = 4
 FIRST_START = """
 This is the first start of this console. In the window:
-  1. A blue page tells that the settings are corrupted. This is correct. Press the key C.
+  1. If a blue page tells that the settings are corrupted, press the key C.
+     This is correct for 1.50 to 1.52.
   2. Select your settings. The right arrow key goes to the next page.
   3. On the last page, press the key X.
   4. When you see the menu, click End above the picture."""
-FIRST_START_ARK = """
-This is the first start of this console. In the window:
-  1. Select your settings. The right arrow key goes to the next page.
-  2. On the last page, press the key X.
-  3. When you see the menu, click End above the picture."""
 CANNOT_START = """the emulator cannot start firmware {} now. It starts these: {}.
 From 2.60, the first program of the firmware needs data of the real boot ROM, and we have no dump
 of it. 6.61 starts with files of ARK-4 and the option --ark. 1.00 needs a NAND dump."""
@@ -132,9 +128,10 @@ def make_nand(updater, image, ark, out):
         run(*python, "tools/psar.py", "extract", parts / "DATA.PSAR", files)
         out.progress(2, NAND_PARTS)
         ipl, options = files / "ipl/psp_ipl.bin", ["--invented-regions"]
-        if ark:
-            # Without these empty folders, 6.61 tells that its settings are corrupted.
+        if (files / "flash1").is_dir():
+            # Without these empty folders, the firmware tells that its settings are corrupted.
             options += ["--flash1", files / "flash1"]
+        if ark:
             ipl = ark.ipl
             add_modules(ark, files)
         elif not ipl.exists():
@@ -225,13 +222,12 @@ def examine_regions(console):
                          "Give this folder a different name, and use the same command again", "no-regions")
 
 
-def start(console, version, disc):
+def start(console, disc):
     if disc:
         examine_regions(console)
     emulator = TOP / "target/fast/psp", "--console", console
     if not (console / "nand.changes").exists():
-        text = FIRST_START_ARK if version == ark_files.VERSION else FIRST_START
-        print(text + ("\nThen the game starts." if disc else ""), flush=True)
+        print(FIRST_START + ("\nThen the game starts." if disc else ""), flush=True)
         run(*emulator)
         if not disc:
             return
@@ -296,7 +292,7 @@ def setup(args, out):
     if args.setup_only:
         out.ready(console)
     else:
-        start(console, version, disc)
+        start(console, disc)
 
 
 def read_arguments(argv):

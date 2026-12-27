@@ -38,15 +38,15 @@ The last command does everything else. If a program is absent, it asks before it
 
 If your updater is on a web server, you can give its address, which starts with `https://`, in place of the path. The command then loads the file one time.
 
-**To start a game,** add its ISO file. We tried a game only with firmware 2.50:
+**To start a game,** add its ISO file. We tried a game with firmware 2.50, and with [6.61](#start-661-with-ark-4):
 
 ```bash
 python3 -I tools/start.py /path/to/EBOOT.PBP "/path/to/game.iso"
 ```
 
-At the first start, a blue page tells that the settings are corrupted. This is correct:
+Do these steps at the first start:
 
-1. Press the key C.
+1. If a blue page tells that the settings are corrupted, press the key C. This is correct for a console with 1.50 to 1.52, and for an older console that has no folders of `flash1`.
 2. Select your settings, and press the right arrow key for each next page.
 3. Press the key X on the last page.
 4. When you see the menu, the console is ready. If you gave a game, click `End` above the picture. The window then opens again with your game.
@@ -366,7 +366,7 @@ On 2026-12-26 we followed the steps on Debian 13 with firmware 1.50, in an empty
 We started `tools/start.py` in an empty clone, with the updater of 2.50 and an [invented disc](formats/invented-disc.md). The emulator had no display, and a script pressed the buttons.
 
 1. The command made the keys, the emulator, the image with 257 files and the stick.
-2. The first start showed the blue page and the questions. The menu came before frame 1890.
+2. The first start showed the blue page and the questions. The menu came before frame 1890. A new console with 2.50 does not show this page now. See [the next section](#folders-of-flash1).
 3. The command then started the console again with the disc. The settings were there, and the firmware started the disc without a button.
 4. The console showed "The game could not be started. (80020148)". This is correct, because the invented disc has no program. The firmware did read the disc.
 
@@ -381,6 +381,19 @@ These are the times on our computer, without the installation of the programs. A
 | Build of the emulator | 28 seconds |
 | Image and stick | Approx. 1 second |
 
+### Folders of flash1
+
+The updaters of 2.00, 2.01, 2.50 and 6.61 have empty folders for `flash1`. Those of 1.50 to 1.52 do not have them. `tools/start.py` puts these folders into the image of a new console. It does not change a console that you have.
+
+On 2026-12-26 we compared images of 2.00, 2.01 and 2.50 with the emulator from `7c168c7`. We made the images with `tools/nand_image.py`. For each version, there was one run with the folders and one without. The emulator had no display and used the software driver.
+
+| Image | Result, the same for the three versions |
+|---|---|
+| Without the folders | The blue page |
+| With the folders | No blue page. The question for the language was there at frame 600. After the questions, the menu was there at frame 1440, and it obeyed a button |
+
+There are two updaters of 2.00, and we started only the first one. We did not press a button on the blue page in these runs.
+
 ### 6.61 with ARK-4
 
 On 2026-12-26 we used the command in an empty clone, with the source from `7382fa4`. The emulator had no display and used the software driver, and a script pressed the buttons.
@@ -392,7 +405,9 @@ On 2026-12-26 we used the command in an empty clone, with the source from `7382f
 5. Three more starts with the command, one of them without `--ark`, did not change the image and the stick. The firmware wrote to `nand.changes` in the first of them only. A start without a press then went to the menu, with no question.
 6. A key file with the 150 names of an older command got only the two absent names. All old lines were the same.
 
-We did not try a game with this command, and we did not open the menu of ARK-4 in this console. The [results for 6.61](targets.md#firmware-661-with-ark-4) come from a console that we made with separate steps.
+Then we gave the command a real game, with the source from `7c168c7` and the same console. The emulator started with the disc. For the pictures, we started the emulator again with the same console and disc. The game showed its title while it loaded, and its first message was there at frame 1200. Nobody pressed "OK", so we did not see the menu of the game.
+
+We did not open the menu of ARK-4 in this console. The [results for 6.61](targets.md#firmware-661-with-ark-4) come from a console that we made with separate steps.
 
 ### A disc without region codes
 

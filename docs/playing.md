@@ -54,10 +54,10 @@ python3 -I tools/psar.py extract firmware/unpacked/my-updater-250/DATA.PSAR firm
 ```
 
 ```bash
-python3 -I tools/nand_image.py firmware/unpacked/my-firmware-250/ipl/psp_ipl.bin firmware/unpacked/my-firmware-250/flash0 firmware/consoles/psp-250/nand.bin --invented-regions
+python3 -I tools/nand_image.py firmware/unpacked/my-firmware-250/ipl/psp_ipl.bin firmware/unpacked/my-firmware-250/flash0 firmware/consoles/psp-250/nand.bin --invented-regions --flash1 firmware/unpacked/my-firmware-250/flash1
 ```
 
-The firmware reads a disc only with the last option.
+The firmware reads a disc only with the option `--invented-regions`. With the last option, the first start has [no blue page](setup.md#folders-of-flash1).
 
 ### 5. Make a Memory Stick
 
@@ -73,7 +73,7 @@ python3 -I tools/stick_image.py firmware/sticks/my-stick firmware/consoles/psp-2
 target/fast/psp --console firmware/consoles/psp-250
 ```
 
-1. A blue page tells that the setting information is corrupted. This is correct, because the image has no settings. Press circle, which is the key C.
+1. If a blue page tells that the setting information is corrupted, press circle, which is the key C. This is correct for a console with 1.50 to 1.52, and for an older console that has no folders of `flash1`.
 2. Select the language, the time zone, the date and your name. Press the right arrow key to go to the next page.
 3. On the last page, press cross, which is the key X.
 4. Wait for the menu of the console.
@@ -161,7 +161,7 @@ We tried only one game: its title, its player name, the pages of its menus and t
 
 | Message | Reason and correction |
 |---|---|
-| "Setting information is corrupted." | Usual in the first setup. If it comes later, the file `nand.changes` is absent |
+| "Setting information is corrupted." | Usual in the first setup of 1.50 to 1.52, and of an image without the [folders of `flash1`](setup.md#folders-of-flash1). Press circle. If it comes later, the file `nand.changes` is absent |
 | "Set the time and date." after the first setup | The file `syscon` is absent. Set the date again |
 | "To start, you must update to version ..." | The game needs a newer firmware. See [6.61 with ARK-4](setup.md#start-661-with-ark-4) |
 | "The disc could not be read." | The usual cause is an image without region codes, made without `--invented-regions` (`inferred` from [two runs](setup.md#a-disc-without-region-codes)). Make a new image with this option in a new folder of a console, and do the first setup again. Other causes: the [type of the disc](hardware/umd.md#region-codes) does not agree with its region codes, or the ISO file has no [CD-XA data](hardware/umd.md#disc-image) |

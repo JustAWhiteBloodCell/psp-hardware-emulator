@@ -60,7 +60,8 @@ class StartTest(unittest.TestCase):
                 file.write("psar-names-661 = 33\n")
         if "tools/psar.py" in words:
             (Path(words[-1]) / "flash0/kd").mkdir(parents=True)
-            (Path(words[-1]) / "flash1/registry").mkdir(parents=True)
+            if self.version != "1.50":
+                (Path(words[-1]) / "flash1/registry").mkdir(parents=True)
             if self.has_ipl_file:
                 ipl = Path(words[-1]) / "ipl"
                 ipl.mkdir()
@@ -103,7 +104,23 @@ class StartTest(unittest.TestCase):
             [emulator, "--console", console],
             [emulator, "--console", console, "--disc", str(self.disc)]])
         self.assertIn("--invented-regions", self.used("tools/nand_image.py")[0])
-        self.assertNotIn("--flash1", self.used("tools/nand_image.py")[0])
+
+    def test_a_console_gets_the_folders_of_flash1_that_its_updater_has(self):
+        for version, has_folders in (("2.50", True), ("1.50", False)):
+            self.version = version
+            self.commands.clear()
+            self.assertEqual(self.start(self.updater), 0)
+            words = self.used("tools/nand_image.py")[0]
+            self.assertEqual("--flash1" in words, has_folders)
+            self.assertEqual(any(word.endswith("files/flash1") for word in words), has_folders)
+
+    def test_each_version_gets_the_same_steps_for_the_first_start(self):
+        ark = "--ark", make_release(self.top / "ARK4")
+        for version, words in (("1.50", ()), ("2.50", ()), ("6.61", ark)):
+            self.version = version
+            self.assertEqual(self.start(self.updater, *words), 0)
+            self.assertIn("1. If a blue page tells that the settings are corrupted, press the key C.",
+                          self.text.getvalue(), version)
 
     def test_a_second_start_makes_nothing_again(self):
         self.start(self.updater, self.disc)
@@ -156,7 +173,6 @@ class StartTest(unittest.TestCase):
         console = self.top / "firmware/consoles/psp-661"
         self.assertEqual((console / "firmware-version").read_text(), "6.61")
         self.assertEqual((console / "custom-firmware").read_text(), "ARK-4")
-        self.assertNotIn("blue page", self.text.getvalue())
 
     def test_6_61_reads_one_key_from_its_updater(self):
         self.start_ark()
