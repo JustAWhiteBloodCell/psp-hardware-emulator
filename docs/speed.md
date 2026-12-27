@@ -11,7 +11,7 @@ All times and counts on this page are `inferred` from the emulator, and no numbe
 - The two scenes are from a real game on 6.61: its title, and the start of a mission.
 - **Measured with a software driver** (llvmpipe with 8 threads), except in [The GPU in a virtual machine](#the-gpu-in-a-virtual-machine). The waits and the times of a real GPU are very different.
 - The program is a release build of commit `6d18eaf`, without a window and without pictures. A window reads each picture, so it needs more time.
-- At this commit, the main CPU always has 222 MHz. The later [clock of the CPU](design.md#ticks) gives it a maximum of 333 MHz in this game. Only the next four sections and the [JIT trial](#jit-trial) use the later clock.
+- At this commit, the main CPU always has 222 MHz. The later [clock of the CPU](design.md#ticks) gives it a maximum of 333 MHz in this game. Only the next four sections, the [JIT trial](#jit-trial) and [The two CPUs at work](#the-two-cpus-at-work) use the later clock.
 - No other large program ran during the measurement of the times. The first 20 frames after the load of the state are not in the numbers.
 - There were two runs for each scene. The tables have the first one. All large parts of the second one differ by less than 4 %.
 - The instrument was a patch outside git. A thread read the active part of the emulator each millisecond.
@@ -205,6 +205,37 @@ At `6d18eaf`, the renderer collected a maximum of 256 [waiting draws](design.md#
 
 **Most of these draws are opaque.** For 80 % of the draws that need the positions, and for 84 % of their triangles, each vertex and each texel has an alpha of 255 (measured with a software driver). The usual case is a palette in format 5650. With this alpha, the [formula of the blending](hardware/graphics-engine.md#blending) gives exactly the new color. We calculated all 65,536 pairs of a new and an old color.
 
+## The two CPUs at work
+
+These numbers are from the mission on 2026-12-27: 60 frames at commit `407d309`, without the work of the renderer.
+
+- **The two CPUs work in 27.5 million ticks.** This is 12 % of all ticks. They have 41.2 million instructions of the main CPU and 20.6 million of the Media Engine.
+- **Only 1.5 % of these ticks have an event**, for example an access to a device, an interrupt or a `halt`. In 84 % of them, the Media Engine uses one of its private devices.
+
+These ticks needed 3.53 s. This is the mean of three runs, and the instrument made the runs 5 % slower.
+
+| Part of the tick | Main CPU | Media Engine | The two CPUs |
+|---|---|---|---|
+| Fetch the instruction | 0.17 s | 0.17 s | |
+| Execute it | 0.97 s | 0.46 s | |
+| Examine the interrupt and count | 0.19 s | 0.18 s | |
+| Clock, state and interrupt lines | 0.33 s | 0.60 s | |
+| Private devices and VME | | 0.25 s | |
+| Shared devices, time of the bus and end of the tick | | | 0.23 s |
+
+**The shared RAM.** In one period with the two CPUs at work, no CPU used a word of the main RAM that the other one changed, and no CPU changed a word that the other one used. The count contains the DMA of the VME, but not the other DMA channels, the graphics engine and KIRK. This result is from one scene of one game. It is no proof that one CPU can run ahead of the other one, so the emulator does not do this.
+
+**The loop for these ticks.** The emulator now does them [in step](design.md#two-cpus-in-step), with the same sequence as single steps. These are times of the CPU part, as the means of 4 to 10 runs. They contain the load of the state.
+
+| Scene | Before | With the loop |
+|---|---|---|
+| Mission, 60 frames | 8.49 s | 7.29 s |
+| Title, 60 frames | 1.06 s | 1.04 s |
+| Start animation of 2.50, 199 frames | 2.58 s | 2.60 s |
+| Menu of 2.50, 200 frames | 1.05 s | 1.05 s |
+
+The mission needs 20 ms less for each frame. The loop alone gives approximately a third of this, and the decoded code gives the other part. In a complete run with the software driver, the mission is only 3 % faster, because the graphics need most of the time.
+
 ## Possible changes
 
 This is a proposal. The gains are calculated limits, not measurements. The emulator has A, most of D, and E now, and B was only a trial. [More waiting draws](#more-waiting-draws) has the measured gains of the two.
@@ -250,7 +281,7 @@ These are calculated limits from the times above. "No time" is not possible, so 
 
 These parts stay slow with a JIT, or make it difficult:
 
-- **The two CPUs go tick by tick.** While the Media Engine works, the main CPU can do only one instruction before the other CPU continues. Blocks of machine code cannot do this. In the mission, it is 10 % of the steps. At the title, the main CPU is usually halted then, so blocks for the Media Engine are possible.
+- **The two CPUs go tick by tick.** While the Media Engine works, the main CPU can do only one instruction before the other CPU continues. Blocks of machine code cannot do this. In the mission, it is 10 % of the steps. The emulator now has a [faster loop](#the-two-cpus-at-work) for these ticks. At the title, the main CPU is usually halted then, so blocks for the Media Engine are possible.
 - **The FPU and the VFPU.** If the JIT does not translate them, a block ends after a mean of 2.8 instructions. Their special cases must agree with the interpreter bit by bit. A call of the present function is the safe first solution, and it is slower than machine code.
 - **The end of a block.** The JIT must stop before the next event, the timer signal and an access to a device, as the fast path does.
 - **Changed code.** `Memory` must remove a block when a write changes its bytes, as it does for the decoded code.
