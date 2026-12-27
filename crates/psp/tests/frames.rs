@@ -103,11 +103,47 @@ fn a_fast_host_waits_for_the_next_frame() {
     assert_eq!(pace.delay(FRAME + work) + work, FRAME);
 }
 
-/// The lost time does not come back as frames that are too fast.
-#[test]
-fn a_slow_host_does_not_wait() {
+/// The host that works for these times. The result is the time at the end of each frame.
+fn ends(work: &[Duration]) -> Vec<Duration> {
     let mut pace = Pace::default();
-    let late = Duration::from_secs(3);
-    assert_eq!(pace.delay(late), Duration::ZERO);
-    assert_eq!(pace.delay(late), FRAME);
+    let mut now = Duration::ZERO;
+    let end_of_frame = |time: &Duration| {
+        now += *time;
+        now += pace.delay(now);
+        now
+    };
+    work.iter().map(end_of_frame).collect()
+}
+
+const FAST: Duration = Duration::from_millis(5);
+
+#[test]
+fn the_time_of_one_slow_frame_comes_back() {
+    let slow = Duration::from_millis(40);
+    let ends = ends(&[FAST, slow, FAST, FAST, FAST]);
+    assert_eq!(ends[1], FRAME + slow);
+    assert_eq!(ends[2..], [FRAME + slow + FAST, FRAME * 4, FRAME * 5]);
+}
+
+/// Without the limit, the frames after them are too fast for a long time.
+#[test]
+fn many_slow_frames_give_only_50_ms_back() {
+    let slow = Duration::from_millis(20);
+    let mut work = vec![slow; 100];
+    work.extend([FAST; 10]);
+    let ends = ends(&work);
+    let most = Duration::from_millis(50);
+    assert_eq!(ends[99], slow * 100);
+    assert_eq!(ends[109] + most, slow * 100 + FRAME * 10);
+}
+
+#[test]
+fn a_long_pause_gives_only_50_ms_back() {
+    let pause = Duration::from_secs(3);
+    let mut work = vec![pause];
+    work.extend([FAST; 5]);
+    let ends = ends(&work);
+    let fast = [1, 2, 3, 4].map(|frame| pause + FAST * frame);
+    assert_eq!(ends[1..5], fast);
+    assert_eq!(ends[5] + Duration::from_millis(50), pause + FRAME * 5);
 }
