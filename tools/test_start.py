@@ -119,8 +119,9 @@ class StartTest(unittest.TestCase):
         for version, words in (("1.50", ()), ("2.50", ()), ("6.61", ark)):
             self.version = version
             self.assertEqual(self.start(self.updater, *words), 0)
-            self.assertIn("1. If a blue page tells that the settings are corrupted, press the key C.",
-                          self.text.getvalue(), version)
+            text = self.text.getvalue()
+            self.assertIn("1. If a blue page tells that the settings are corrupted, press the key C.", text, version)
+            self.assertIn("This is correct for 1.50 to 1.52. With 6.61, do not press it.", text, version)
 
     def test_a_second_start_makes_nothing_again(self):
         self.start(self.updater, self.disc)

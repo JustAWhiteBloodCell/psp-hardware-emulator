@@ -73,7 +73,7 @@ python3 -I tools/stick_image.py firmware/sticks/my-stick firmware/consoles/psp-2
 target/fast/psp --console firmware/consoles/psp-250
 ```
 
-1. If a blue page tells that the setting information is corrupted, press circle, which is the key C. This is correct for a console with 1.50 to 1.52, and for an older console that has no folders of `flash1`.
+1. If a blue page tells that the setting information is corrupted, press circle, which is the key C. This is correct for a console with 1.50 to 1.52, and for an older console that has no folders of `flash1`. With 6.61, [do not press it](#errors).
 2. Select the language, the time zone, the date and your name. Press the right arrow key to go to the next page.
 3. On the last page, press cross, which is the key X.
 4. Wait for the menu of the console.

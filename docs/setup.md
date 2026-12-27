@@ -46,7 +46,7 @@ python3 -I tools/start.py /path/to/EBOOT.PBP "/path/to/game.iso"
 
 Do these steps at the first start:
 
-1. If a blue page tells that the settings are corrupted, press the key C. This is correct for a console with 1.50 to 1.52, and for an older console that has no folders of `flash1`.
+1. If a blue page tells that the settings are corrupted, press the key C. This is correct for a console with 1.50 to 1.52, and for an older console that has no folders of `flash1`. With 6.61, [do not press it](playing.md#errors).
 2. Select your settings, and press the right arrow key for each next page.
 3. Press the key X on the last page.
 4. When you see the menu, the console is ready. If you gave a game, click `End` above the picture. The window then opens again with your game.

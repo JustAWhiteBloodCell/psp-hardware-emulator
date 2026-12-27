@@ -39,7 +39,7 @@ NAND_PARTS = 4
 FIRST_START = """
 This is the first start of this console. In the window:
   1. If a blue page tells that the settings are corrupted, press the key C.
-     This is correct for 1.50 to 1.52.
+     This is correct for 1.50 to 1.52. With 6.61, do not press it.
   2. Select your settings. The right arrow key goes to the next page.
   3. On the last page, press the key X.
   4. When you see the menu, click End above the picture."""
