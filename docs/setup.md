@@ -394,6 +394,8 @@ On 2026-12-26 we compared images of 2.00, 2.01 and 2.50 with the emulator from `
 
 There are two updaters of 2.00, and we started only the first one. We did not press a button on the blue page in these runs.
 
+Then `tools/start.py` from `859c61a` made a new console with 2.50. Its image was equal to the image from the commands in [How to play](playing.md#4-make-the-image-of-the-firmware). The menu came with no press of the key C, and the next start read an [invented disc](formats/invented-disc.md). A script pressed the buttons, and there was no window.
+
 ### 6.61 with ARK-4
 
 On 2026-12-26 we used the command in an empty clone, with the source from `7382fa4`. The emulator had no display and used the software driver, and a script pressed the buttons.
