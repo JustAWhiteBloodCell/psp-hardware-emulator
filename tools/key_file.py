@@ -45,9 +45,10 @@ def remove_double_names(file):
 def add_lines(file, new):
     """Add the lines with absent names. A name that is there does not change."""
     old = key_lines(file)
-    text = file.read_text() if old else FIRST_LINE
+    is_there = file.exists()
+    text = file.read_text() if is_there else FIRST_LINE
     lines = [line for name, line in new.items() if name not in old]
     with new_file(file) as part:
         part.write_text("\n".join([text.rstrip("\n"), *lines, ""]))
-        if old:
+        if is_there:
             shutil.copymode(file, part)

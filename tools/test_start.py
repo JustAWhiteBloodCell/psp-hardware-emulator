@@ -122,6 +122,15 @@ class StartTest(unittest.TestCase):
         self.start(self.updater)
         self.assertEqual(keys.read_text(), "kirk1 = 99\nmodule-console-1 = 22\n")
 
+    def test_a_key_file_with_only_comments_keeps_them(self):
+        keys = self.top / "firmware/keys.txt"
+        keys.parent.mkdir()
+        keys.write_text("# my note\n")
+        keys.chmod(0o600)
+        self.start(self.updater)
+        self.assertEqual(keys.read_text(), "# my note\nkirk1 = 11\nmodule-console-1 = 22\n")
+        self.assertEqual(keys.stat().st_mode & 0o777, 0o600)
+
     def test_a_failure_during_the_write_keeps_the_old_key_file(self):
         keys = self.top / "firmware/keys.txt"
         keys.parent.mkdir()
