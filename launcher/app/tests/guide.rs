@@ -38,7 +38,7 @@ fn a_picture_shows_the_first_run_of_a_console() {
     let running = project.folder().join("firmware/consoles/PSP 2.50/lock");
     let emulator = File::create(running).unwrap();
     emulator.try_lock().unwrap();
-    let mut shown = Shown::with_height(&project, 440.0);
+    let mut shown = Shown::with_height(&project, 465.0);
     shown.picture("app-consoles");
 }
 

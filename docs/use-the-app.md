@@ -66,6 +66,8 @@ When the folder is correct, the setup starts immediately. The page "Consoles" sh
 
 1. Click "Start". A new window shows the console.
 2. If a blue page tells that the settings are corrupted, press the key C. This is correct for 1.50 to 1.52, because a new console has no settings. A console of 2.00 to 2.50 from an older version of this project can also show it.
+
+   With 6.61, do not press it. This repair [destroys the partition table](formats/nand-image.md#repair-with-661) of the console. A new console of 6.61 does not show the page. If you see it, click `End` and make a new console.
 3. Select your settings. The right arrow key goes to the next page.
 4. On the last page, press the key X.
 5. When you see the menu, click `End` above the picture. This writes your settings.
