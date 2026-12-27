@@ -124,7 +124,26 @@ On 2026-12-26 we did this with the updater of 6.61 and a real ARK-4 release:
 - With the correct folder, the setup was complete after less than one minute. The Rust packages were already on the computer.
 - `nand.bin`, `firmware-version` and `custom-firmware` were equal to the files of `tools/start.py` in the same clone.
 
-We did not start this console from the app. [Targets](targets.md#firmware-661-with-ark-4) has the start of a console that `tools/start.py` made.
+The next trial starts such a console from the app.
+
+### Trial of the first start
+
+On 2026-12-26 we made two consoles in the window at commit `1b5c12d`, and started them there. The app and the emulator ran in the same display as in the [trial with real clicks](#trial-with-real-clicks-and-keys), with the software driver. The clone was empty, and the updaters and the ARK-4 release were real.
+
+| Step | 6.61 with ARK-4 | 2.50 |
+|---|---|---|
+| Select the files in the dialog | The updater, and then the folder | The updater |
+| Setup in the wizard | Complete after 51 seconds, with the build of the emulator | Complete after 6 seconds |
+| Click "Start" | The questions, with no blue page | The questions, with no blue page |
+| Do the steps of the text | Four presses of the right arrow key, then X, and the menu | The same |
+| Click "End" | "Ready", without the text for the first start | The same |
+| Start it again | The menu, without a question | The same |
+
+The setup of 6.61 was fast, because the Rust packages were already on the computer. The trial has these limits:
+
+- We changed no setting in the questions, and we opened no entry of the menu.
+- We did not start 1.50 to 1.52, so we did not see the blue page here. We also did not try 2.00 and 2.01.
+- We did not try the GPU, Wayland or a controller, and we did not listen to the sound.
 
 ### Trial with real sticks
 
