@@ -112,10 +112,13 @@ impl Window {
     /// Shows the picture of one frame, and waits for the end of the frame.
     pub fn show(&mut self, rgb: Option<&[u8]>) -> Result<ControlFlow<()>, Box<dyn Error>> {
         let menu = &self.controls.menu;
-        match &mut self.screen {
-            Screen::Gpu(screen) => screen.show(rgb, menu)?,
-            Screen::Sdl(screen) => screen.show(rgb, menu)?,
-        }
+        let result = match &mut self.screen {
+            Screen::Gpu(screen) => screen.show(rgb, menu),
+            Screen::Sdl(screen) => screen.show(rgb, menu),
+        };
+        // After an error, `hold` must not try again and give the same error.
+        self.is_closed |= result.is_err();
+        result?;
         std::thread::sleep(self.pace.delay(self.start.elapsed()));
         self.handle_events();
         Ok(if self.is_closed {

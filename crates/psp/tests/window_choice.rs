@@ -14,6 +14,13 @@ fn show_some_pictures(window: &mut Window) {
     }
 }
 
+/// Regression: the program tried to show the last picture again, and gave the same error two times.
+fn examine_an_error(window: &mut Window) {
+    let too_short = &PICTURE[..3];
+    assert!(window.show(Some(too_short)).is_err());
+    assert!(window.show(Some(&PICTURE)).unwrap().is_break());
+}
+
 #[test]
 fn the_gpu_draws_the_window() {
     software_gpu::run("the_gpu_draws_the_window", |_| {
@@ -23,6 +30,7 @@ fn the_gpu_draws_the_window() {
             show_some_pictures(&mut window);
             assert!(window.capture(&PICTURE).is_err());
         }
+        examine_an_error(&mut Window::open_on(&gpu).unwrap());
         assert_eq!(gpu.made(), 1);
     });
 }
