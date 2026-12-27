@@ -5,6 +5,7 @@
 #include <pspkernel.h>
 #include <psppower.h>
 #include "console.h"
+#include "ge.h"
 #include "output.h"
 #include "stream.h"
 
@@ -46,6 +47,25 @@ void show_case(const char *name)
     pspDebugScreenPuts("                        ");
 }
 
+static void show_number(uint32_t number)
+{
+    char text[] = {'0' + number / 100 % 10, '0' + number / 10 % 10, '0' + number % 10, 0};
+    pspDebugScreenPuts(text);
+}
+
+/* The owner can see that the old clock is back. */
+static void show_clock(void)
+{
+    uint32_t cpu, bus;
+    read_clock(&cpu, &bus);
+    pspDebugScreenSetXY(0, 10);
+    pspDebugScreenPuts("Clock now: ");
+    show_number(cpu);
+    pspDebugScreenPuts("/");
+    show_number(bus);
+    pspDebugScreenPuts(" MHz");
+}
+
 static const char *make_file(const char *program, const struct part *part)
 {
     char path[MOST_PATH], name[16];
@@ -59,6 +79,8 @@ static const char *make_file(const char *program, const struct part *part)
         return "ERROR: the program cannot make the file.\n";
     pspDebugScreenPuts(path);
     int is_complete = measure_on_console(part);
+    if (part->changes_clock)
+        show_clock();
     if (sceIoClose(file) < 0 || !is_complete)
         return "ERROR: the file is not complete.\n";
     return "Complete.\n";

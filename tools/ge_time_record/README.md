@@ -80,12 +80,13 @@ Do not put the files in git.
 
 ### Clock
 
-The part `clock` does not start with the other parts. It changes the clock of the console, and this is a question for its owner.
+The part `clock` does not start with the other parts, and it has its own command. It changes the clock of the console for some seconds. The owner permitted this on 2026-12-27, for the later measurement.
 
 - It calls `scePowerSetClockFrequency`, the usual function of games for this. The CPU and the bus get 222/111, 333/166, 333/111 and 222/166 MHz, one after the other.
 - 333 MHz for the CPU and 167 MHz for the bus are the highest values that the function accepts. `documented` in [psppower.h](https://github.com/pspdev/pspsdk/blob/c3da4314d783ac26323e5cdaf8163ac369c2089d/src/power/psppower.h) of PSPSDK
+- After 20 seconds, the part starts no more lists and ends. We expect less than 10 seconds, but this is a `guess`.
 - If the console refuses a clock, the file does not have the cases of this clock.
-- At its end, the program sets the clock that it found at its start. It also does this after an error.
+- At its end, the program sets the clock that it found at its start. It also does this after an error. The screen then shows the clock, for example `Clock now: 222/111 MHz`.
 - If you started it from the Memory Stick, HOME stops the measurement, and the program sets the old clock first. With PSPLINK, the program does not use HOME. If you stop it with the power switch, the console sets its clock again at the next start. `inferred` from [the start of 1.50](../../docs/hardware/clock-ratio.md#behavior)
 - The program does not write the clock into the settings or the flash memory.
 

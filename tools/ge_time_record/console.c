@@ -8,12 +8,13 @@
 
 #define UNCACHED 0x40000000
 #define LIST_TIME 2000000 /* microseconds for one list */
-#define RUN_TIME 90000000 /* microseconds for the full program */
+#define RUN_TIME 90000000 /* microseconds for a part */
+#define CLOCK_TIME 20000000 /* the same for a part that changes the clock */
 #define CANCEL_ALL 1
 
 static SceUID finished;
 static int callback;
-static uint32_t start_time;
+static uint32_t start_time, most_time;
 static volatile uint32_t finish_time;
 static volatile int must_stop;
 static PspGeContext old_context;
@@ -119,7 +120,7 @@ static void cancel_lists(void)
 int ge_run(const uint32_t *list, const uint32_t *end, const uint32_t *stall, uint32_t step,
            struct list_time *time)
 {
-    if (must_stop || time_since(start_time) > RUN_TIME)
+    if (must_stop || time_since(start_time) > most_time)
         return 0;
     sceKernelDcacheWritebackAll();
     uint32_t start = sceKernelGetSystemTimeLow();
@@ -159,6 +160,7 @@ int measure_on_console(const struct part *part)
     read_clock(&cpu, &bus);
     read_picture(&own_picture);
     sceGeSaveContext(&old_context);
+    most_time = part->changes_clock ? CLOCK_TIME : RUN_TIME;
     start_time = sceKernelGetSystemTimeLow();
     int is_complete = start_callback()
         && measure_part(part, sceKernelDevkitVersion(), sceGeEdramGetSize());
