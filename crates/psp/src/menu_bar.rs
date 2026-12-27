@@ -6,7 +6,7 @@ use sdl3::{
     Error,
     pixels::Color,
     rect::Rect,
-    render::{FRect, WindowCanvas},
+    render::{Canvas, FRect, RenderTarget},
 };
 
 /// The height in lines of the picture.
@@ -19,7 +19,8 @@ const BACKGROUND: Color = Color::RGB(40, 40, 40);
 const GRAY: Color = Color::RGB(140, 140, 140);
 const LIGHT: Color = Color::RGB(235, 235, 235);
 
-pub fn draw(canvas: &mut WindowCanvas, menu: &Menu) -> Result<(), Error> {
+/// The canvas has the coordinates of the contents, so the bar is at its top.
+pub fn draw<T: RenderTarget>(canvas: &mut Canvas<T>, menu: &Menu) -> Result<(), Error> {
     canvas.set_draw_color(BACKGROUND);
     canvas.fill_rect(rectangle(0, 0, WIDTH, HEIGHT))?;
     if let Some(message) = menu.message() {
@@ -31,7 +32,7 @@ pub fn draw(canvas: &mut WindowCanvas, menu: &Menu) -> Result<(), Error> {
     draw_items(canvas, menu.note().as_slice())
 }
 
-fn draw_items(canvas: &mut WindowCanvas, texts: &[Text]) -> Result<(), Error> {
+fn draw_items<T: RenderTarget>(canvas: &mut Canvas<T>, texts: &[Text]) -> Result<(), Error> {
     for text in texts {
         let left = text.column * CHARACTER;
         let color = match text.look {

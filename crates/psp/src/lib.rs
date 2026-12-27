@@ -13,7 +13,7 @@ pub mod iso_file;
 pub mod layout;
 pub mod live_file;
 pub mod menu;
-mod menu_bar;
+pub mod menu_bar;
 pub mod menu_state;
 pub mod nand_changes;
 pub mod next_run;

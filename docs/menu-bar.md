@@ -62,7 +62,7 @@ A state does not have [the changes of the Memory Stick](design.md#saved-states),
 
 - `crates/psp/src/menu.rs` has the items and the selection. It does not use SDL.
 - `crates/psp/src/controls.rs` gives each event to the menu or to the PSP.
-- `crates/psp/src/menu_bar.rs` draws the bar.
+- `crates/psp/src/menu_bar.rs` draws the bar on the window, or on a surface in the memory.
 - `crates/psp/src/layout.rs` calculates the place of the bar and the picture in the window. A window with a different shape has black areas around them. The mouse uses this calculation, and a test compares it with the one of the SDL renderer.
 - `crates/psp/src/session.rs` starts the items between two frames.
 - `crates/psp/src/menu_state.rs` has the state of `Save` and `Load`.
