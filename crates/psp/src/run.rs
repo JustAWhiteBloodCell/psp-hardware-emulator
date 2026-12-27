@@ -1,5 +1,7 @@
 //! Runs the machine and shows what it did.
 
+mod window_measurement;
+
 use crate::{
     boot, disc_options,
     draw_pictures::DrawPictures,
@@ -25,6 +27,8 @@ use psp_core::{
     screen::{HEIGHT, WIDTH},
 };
 use std::{error::Error, fs, num::NonZeroU64, process::ExitCode, rc::Rc, slice::Iter};
+
+pub use window_measurement::Frames;
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 

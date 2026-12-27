@@ -255,7 +255,42 @@ With `--gpu-window`, the GPU draws the [window](design.md#window) and not the re
 - **The menu is slower in Xephyr.** The upload and the presentation need 0.7 ms with the GPU, and 1.8 ms with the renderer of SDL. But then the read of the events needs 4.9 ms, not 0.04 ms. With the speed limit, 106 and 112 of the 300 frames were late.
 - **We measured this slower menu, but its cause is a `guess`.** Xephyr has no access to the GPU, so the driver possibly sends each picture as 2 MB of data to it. In a window with half the width and height, and without a display, the longer time does not occur. The mode "immediate" does not remove it. A profile of Xephyr and of the driver can give the answer.
 
-**We did not measure a real display.** There, the driver usually gives the image to the display without this copy, so the time can be shorter (`guess`). A run on a usual desktop, with and without `--gpu-window`, can give the answer.
+**We did not measure a real display.** There, the driver usually gives the image to the display without this copy, so the time can be shorter (`guess`). The measurement below can give the answer.
+
+### Your display
+
+This command compares the two types of window on your display. Do the [first setup](playing.md#6-do-the-first-setup) of the console before it, and replace the name of its folder:
+
+```bash
+cargo run --profile fast -p psp -- --measure-windows firmware/consoles/psp-150
+```
+
+1. Close the other programs that use the GPU or much time of the CPU.
+2. Start the command in the folder of this repo. The firmware starts without a window. This part has 2,400 frames, and it needed 35 seconds in our virtual machine.
+3. A window shows the menu for 21 seconds, and the GPU draws it. Do not click or press a key.
+4. A second window does the same with the renderer of SDL.
+5. The program shows a table like this one. The numbers here are invented:
+
+```text
+window            median      mean  with wait         late
+SDL renderer     7.50 ms   7.60 ms   16.68 ms    0 of 1200
+SDL_GPU          7.40 ms   7.40 ms   16.68 ms    0 of 1200
+```
+
+| Column | Meaning |
+|---|---|
+| `median` and `mean` | The time for one frame, without the wait of the speed limit |
+| `with wait` | The mean with this wait. Full speed is 16.68 ms |
+| `late` | The frames that had no time to wait. After a slow frame, the next ones can also be late, until the lost time is back |
+
+The program reads the files of the console, but it does not write them. Only the empty file `lock` can be new in the folder. It prevents a second program with the same console. If you close a window, there is no table.
+
+We tried the command two times in Xephyr on 2026-12-27, with a console of 1.50 and the GPU in a virtual machine. All files of the console stayed equal. These are the results:
+
+| Window | Median | Mean | Late frames of 1,200 |
+|---|---|---|---|
+| Renderer of SDL | 11.3 ms and 11.5 ms | 11.5 ms and 11.7 ms | 6 and 1 |
+| GPU | 13.3 ms and 13.9 ms | 14.7 ms and 15.2 ms | 492 and 593 |
 
 ## Where the time goes
 

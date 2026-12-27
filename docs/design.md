@@ -538,7 +538,7 @@ The shader blends with integers and then does the logic operation. The blending 
 
 ## Window
 
-The renderer of SDL draws the window. With the option `--gpu-window`, the GPU draws it, with the same device as the [renderer](#renderer). The picture comes from the memory in the two types. The renderer of SDL stays the default until someone measures a real display.
+The renderer of SDL draws the window. With the option `--gpu-window`, the GPU draws it, with the same device as the [renderer](#renderer). The picture comes from the memory in the two types. The renderer of SDL stays the default until someone [measures a real display](speed.md#your-display).
 
 | Part | Work |
 |---|---|

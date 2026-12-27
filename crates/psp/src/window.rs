@@ -5,6 +5,7 @@ mod sdl_screen;
 
 use crate::{
     controls::Controls,
+    frame_times::FrameTime,
     graphics::Gpu,
     layout::{self, Layout},
     menu::{Item, Status},
@@ -19,7 +20,11 @@ use psp_core::{
 };
 use sdl_screen::{Pixels, SdlScreen};
 use sdl3::{EventPump, GamepadSubsystem, event::Event, gamepad::Gamepad};
-use std::{error::Error, ops::ControlFlow, time::Instant};
+use std::{
+    error::Error,
+    ops::ControlFlow,
+    time::{Duration, Instant},
+};
 
 const SCALE: u32 = 2;
 
@@ -40,6 +45,9 @@ pub struct Window {
     item: Option<Item>,
     start: Instant,
     pace: Pace,
+    /// The end of the last frame, as a time since the start.
+    last_end: Duration,
+    last_frame: FrameTime,
     is_closed: bool,
 }
 
@@ -80,6 +88,8 @@ impl Window {
             item: None,
             start: Instant::now(),
             pace: Pace::default(),
+            last_end: Duration::ZERO,
+            last_frame: FrameTime::default(),
             is_closed: false,
         })
     }
@@ -119,13 +129,35 @@ impl Window {
         // After an error, `hold` must not try again and give the same error.
         self.is_closed |= result.is_err();
         result?;
-        std::thread::sleep(self.pace.delay(self.start.elapsed()));
+        self.wait();
         self.handle_events();
         Ok(if self.is_closed {
             ControlFlow::Break(())
         } else {
             ControlFlow::Continue(())
         })
+    }
+
+    fn wait(&mut self) {
+        let now = self.start.elapsed();
+        let delay = self.pace.delay(now);
+        std::thread::sleep(delay);
+        let end = self.start.elapsed();
+        self.last_frame = FrameTime {
+            work: now.saturating_sub(self.last_end),
+            complete: end.saturating_sub(self.last_end),
+            is_late: delay.is_zero(),
+        };
+        self.last_end = end;
+    }
+
+    /// The times of the last frame. The work includes all that the run did since the frame before.
+    pub fn last_frame(&self) -> FrameTime {
+        self.last_frame
+    }
+
+    pub fn uses_gpu(&self) -> bool {
+        matches!(self.screen, Screen::Gpu(_))
     }
 
     /// Changes the menu bar to agree with the console. Call it one time for each frame.

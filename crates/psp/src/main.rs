@@ -1,4 +1,10 @@
-use psp::{console_folder::ConsoleFolder, ppm, run::Request, test_picture, window::Window};
+use psp::{
+    console_folder::ConsoleFolder,
+    ppm,
+    run::{Frames, Request},
+    test_picture,
+    window::Window,
+};
 use psp_core::screen::{HEIGHT, PixelFormat, WIDTH, to_rgb};
 use std::{env, error::Error, fs, path::Path, process::ExitCode};
 
@@ -11,6 +17,10 @@ const USAGE: &str = "usage: psp [OPTION]
   --console FOLDER [OPTION OF --boot]...
                   start the console that has its files in FOLDER, in a window.
                   See docs/playing.md.
+  --measure-windows FOLDER
+                  start this console without a change to its files, show it with
+                  the two types of window, and compare their times.
+                  See docs/speed.md.
   --boot BOOT_ROM NAND KEYS STEPS [--picture FILE]
          [--pictures FOLDER FRAMES] [--press BUTTON FIRST LAST]... [--window]
          [--move-stick X Y FIRST LAST]...
@@ -96,17 +106,33 @@ fn run() -> Result<ExitCode, Box<dyn Error>> {
         ["--boot", boot_rom, nand, keys, steps, ref options @ ..] => {
             return Request::new([boot_rom, nand, keys], steps, options)?.run();
         }
-        ["--console", folder, ref options @ ..] => return run_console(folder, options),
+        ["--console", folder, ref options @ ..] => {
+            return with_console(folder, options, play);
+        }
+        ["--measure-windows", folder] => return with_console(folder, &[], measure),
         _ => return Err(USAGE.into()),
     }
     Ok(ExitCode::SUCCESS)
 }
 
 /// The run has no last step, and the options of the user come last.
-fn run_console(folder: &str, options: &[&str]) -> Result<ExitCode, Box<dyn Error>> {
+fn with_console(
+    folder: &str,
+    options: &[&str],
+    run: fn(&Request<'_>) -> Result<ExitCode, Box<dyn Error>>,
+) -> Result<ExitCode, Box<dyn Error>> {
     let console = ConsoleFolder::open(Path::new(""), folder)?;
     let all_options: Vec<_> = console.options().iter().map(String::as_str).collect();
     let all_options = [&all_options, options].concat();
     let files = console.files().each_ref().map(String::as_str);
-    Request::new(files, &u64::MAX.to_string(), &all_options)?.run()
+    run(&Request::new(files, &u64::MAX.to_string(), &all_options)?)
+}
+
+fn play(request: &Request<'_>) -> Result<ExitCode, Box<dyn Error>> {
+    request.run()
+}
+
+fn measure(request: &Request<'_>) -> Result<ExitCode, Box<dyn Error>> {
+    println!("{}", request.measure_windows(&Frames::MENU)?);
+    Ok(ExitCode::SUCCESS)
 }

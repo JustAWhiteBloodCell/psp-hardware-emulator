@@ -7,6 +7,7 @@ pub mod controls;
 mod disc_options;
 pub mod draw_pictures;
 pub mod draw_watch;
+pub mod frame_times;
 pub mod graphics;
 mod host;
 pub mod input;

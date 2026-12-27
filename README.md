@@ -128,7 +128,7 @@ Then start the firmware:
 cargo run --profile fast -p psp -- --boot bootrom/build/bootrom.bin firmware/nand/NAME.bin firmware/keys.txt 300000000
 ```
 
-The last number is the maximum number of steps. The program shows the debug text of the firmware. Then it tells where the CPU stopped, and why. Add `--window` to see each picture and hear the sound while the machine runs. The window stays open after the last step. It has a [menu bar](docs/menu-bar.md) above the picture. See [Buttons](#buttons) for the keys. With `--gpu-window`, the GPU draws the [window](docs/design.md#window) and not the renderer of SDL. Add `--picture FILE.ppm` to write the last picture of the firmware to a file. If the scanout is off, there is no picture, and the program tells this.
+The last number is the maximum number of steps. The program shows the debug text of the firmware. Then it tells where the CPU stopped, and why. Add `--window` to see each picture and hear the sound while the machine runs. The window stays open after the last step. It has a [menu bar](docs/menu-bar.md) above the picture. See [Buttons](#buttons) for the keys. With `--gpu-window`, the GPU draws the [window](docs/design.md#window) and not the renderer of SDL. You can [compare the two](docs/speed.md#your-display) on your display. Add `--picture FILE.ppm` to write the last picture of the firmware to a file. If the scanout is off, there is no picture, and the program tells this.
 
 ### Pictures and buttons
 
