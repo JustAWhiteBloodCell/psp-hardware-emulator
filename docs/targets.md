@@ -33,7 +33,7 @@ These versions are not targets, and the firmware suite does not start them. No v
 - 2.00 to 2.50 use KIRK command 8 with the [key of the emulated console](hardware/kirk.md#key-of-the-console), which gives a warning.
 - The ID storage had only an invented region table.
 - 2.50 also starts a real game from an image, with the option `--disc`. The game shows its loading picture, its question about the Memory Stick, its title and its page for a player name, and it accepts the buttons. Without a stick, it continues. Its video plays, and we played a part of its first level.
-- We did not test a disc, a Memory Stick, a saved state or the sleep with 1.51, 1.52, 2.00 and 2.01. For 2.50, see [the next section](#tests-with-250). We looked at the pictures, but we have no hashes for them.
+- [Tests with 1.51, 1.52, 2.00 and 2.01](#tests-with-151-152-200-and-201) and [tests with 2.50](#tests-with-250) tell what we tried after these starts. We looked at the pictures, but we have no hashes for them.
 
 ### Firmware 6.61 with ARK-4
 
@@ -77,6 +77,25 @@ We did not test the entries of the ARK-4 menu, the sound of the firmware, the se
 The updater of 6.61 ran on 1.50 from an emulated Memory Stick, with the option `--video-never-ready`. The menu showed its title. The updater then showed its own screen with the text "The update cannot be started" and the code `80000025`, because the console has [no certificate](hardware/kirk.md#effects-of-command-18-in-150).
 
 With an [invented certificate](formats/nand-image.md#invented-certificate) and the option `--accept-certificates`, the updater continued to a different check. It then showed "The system configuration of this PSP system does not appear to be correct" and the code `DRNFFFFFFD8`. The emulator gave no warning about absent hardware, so the check is probably about the data of the console. This is a `guess`. We did not examine it. Thus this way gives no files of 6.61 now.
+
+### Tests with 1.51, 1.52, 2.00 and 2.01
+
+On 2026-12-27, `tools/start.py --setup-only` made a new console for each version, from our updater and in an empty clone at commit `0962421`. A script then pressed the buttons that [the setup page](setup.md#quickstart) tells. All results are correct for these versions:
+
+| Test | 1.51 and 1.52 | 2.00 and 2.01 |
+|---|---|---|
+| First start | The blue page, C, four times right, X, and the menu at frame 1740 | No blue page. Four times right, X, and the menu at frame 1440 |
+| Second start | The menu, with no question. It shows the empty stick of the setup with 1022 MB | The same |
+| Saved state | A run from a state in the menu gives the same end state as the run without a load | The same |
+| Sleep | The menu comes back after two sleeps, and it obeys the buttons | The same |
+| Memory Stick | The menu shows an insertion, a removal and the title of our program. The format gets to "Format completed." | The same |
+| Disc | The menu shows the title of the [invented disc](formats/invented-disc.md) | The firmware starts the disc itself, and shows "The game could not be started. (80020148)", because the disc has no program. After circle, the menu shows the title |
+
+- **The button presses** are those of the [firmware suite](testing.md#tier-3-firmware-suite), 240 frames earlier for 2.00 and 2.01. These two also need one more press of down before the format, because "System Settings" has the new line "Character Set". The suite itself still operates with 1.50 only.
+- **Two updaters of 2.00.** The files are different, but they give the same NAND image.
+- **Keys.** The clone had a copy of our key file, so we did not try the download of the keys.
+- **Not tried:** a window, a real GPU, the sound, a real game, a start of our program and the power-off. We did not examine the files of the stick after the format.
+- **More warnings than 1.50** for 2.00 and 2.01 with the disc: the drive invented the answer to [packet `0xFC`](hardware/umd.md#disc), and the video unit gave 0 for the values of the macroblocks.
 
 ### Tests with 2.50
 

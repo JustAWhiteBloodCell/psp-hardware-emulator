@@ -394,7 +394,7 @@ On 2026-12-26 we compared images of 2.00, 2.01 and 2.50 with the emulator from `
 | Without the folders | The blue page |
 | With the folders | No blue page. The question for the language was there at frame 600. After the questions, the menu was there at frame 1440, and it obeyed a button |
 
-There are two updaters of 2.00, and we started only the first one. We did not press a button on the blue page in these runs.
+There are two updaters of 2.00, and they [give the same image](targets.md#tests-with-151-152-200-and-201). We did not press a button on the blue page in these runs.
 
 Then `tools/start.py` from `859c61a` made a new console with 2.50. Its image was equal to the image from the commands in [How to play](playing.md#4-make-the-image-of-the-firmware). The menu came with no press of the key C, and the next start read an [invented disc](formats/invented-disc.md). A script pressed the buttons, and there was no window.
 

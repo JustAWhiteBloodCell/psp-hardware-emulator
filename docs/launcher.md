@@ -126,6 +126,8 @@ On 2026-12-26 we did this with the updater of 6.61 and a real ARK-4 release:
 
 The next trial starts such a console from the app.
 
+On 2026-12-27 we did it with the updater of 2.01. The test passed after 32 seconds, with the build of the emulator. `nand.bin`, `stick.img` and `firmware-version` were equal to the files of `tools/start.py`. We did not try the wizard with 1.51, 1.52 and 2.00, but it uses the same tool for all versions. The clone had a copy of our key file, so the wizard did not get the keys.
+
 ### Trial of the first start
 
 On 2026-12-26 we made two consoles in the window at commit `1b5c12d`, and started them there. We did the same with 1.50 at commit `d5c568d`. The app and the emulator ran in the same display as in the [trial with real clicks](#trial-with-real-clicks-and-keys), with the software driver. The clone was empty, and the updaters and the ARK-4 release were real.
@@ -144,7 +146,7 @@ Then we added our [invented disc](formats/invented-disc.md) on the page "Discs",
 The setups of 6.61 and 1.50 were fast, because the Rust packages were already on the computer. The trial has these limits:
 
 - We changed no setting in the questions, and we opened no entry of the menu.
-- We did not try 1.51, 1.52, 2.00 and 2.01.
+- We did not start a console of 1.51, 1.52, 2.00 or 2.01 from the app. The text of the app is correct for them, because [the same presses](targets.md#tests-with-151-152-200-and-201) operate without the app. For the wizard, see [the trial with the real setup](#trial-with-the-real-setup).
 - We did not try the GPU, Wayland or a controller, and we did not listen to the sound.
 
 ### Trial with real sticks
