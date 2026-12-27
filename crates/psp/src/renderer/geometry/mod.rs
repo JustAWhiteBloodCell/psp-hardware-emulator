@@ -1,20 +1,23 @@
 //! Calculates the triangles of the draws with a transformation. See docs/design.md#transformation
 
 mod bones;
+mod buffers;
 mod curve;
 pub mod light;
 mod matrix;
 mod model;
 mod surface;
 
+pub use buffers::Buffers;
 pub use model::Model;
 
 use super::Error;
 use bones::weight_bytes;
+use buffers::Storage;
 use curve::Sample;
 use model::point_bytes;
 use sdl3::gpu::{
-    Buffer, BufferUsageFlags, CommandBuffer, ComputePass, ComputePipeline, Device, ShaderFormat,
+    Buffer, CommandBuffer, ComputePass, ComputePipeline, Device, ShaderFormat,
     StorageBufferReadWriteBinding,
 };
 
@@ -69,6 +72,7 @@ impl Geometry {
         &self,
         device: &Device,
         command: &CommandBuffer,
+        buffers: &mut Buffers,
         models: &[&Model],
         results: &Buffer,
         flat: u32,
@@ -78,8 +82,9 @@ impl Geometry {
         }
         let (places, end) = places(models);
         let models = || models.iter().copied().zip(&places);
-        let points = self.points(device, command, models(), end)?;
-        let vertices = storage(device, &[], end.vertex * CLIP_VERTEX_SIZE)?;
+        let points = self.points(device, command, buffers, models(), end)?;
+        let size = end.vertex * CLIP_VERTEX_SIZE;
+        let vertices = buffers.vertices.fill(device, &[], size)?;
         let draws = models().flat_map(|(model, place)| {
             let first_point = match model.grid {
                 Some(_) => end.point + place.surface_vertex,
@@ -89,8 +94,9 @@ impl Geometry {
             let settings = model.transformation.at(first_point, place.vertex, count);
             settings.words().collect::<Vec<_>>()
         });
-        let draws = words(device, draws)?;
-        let (groups, count) = group_list(device, models().map(|(model, _)| model.vertex_count()))?;
+        let draws = buffers.transformations.words(device, draws)?;
+        let counts = models().map(|(model, _)| model.vertex_count());
+        let (groups, count) = group_list(device, &mut buffers.groups, counts)?;
         let inputs = [points, draws, groups];
         run(
             device,
@@ -100,9 +106,10 @@ impl Geometry {
             &vertices,
             |pass| pass.dispatch(count, 1, 1),
         )?;
-        let (shapes, count) = shape_list(device, models())?;
+        let (shapes, count) = shape_list(device, &mut buffers.shapes, models())?;
         let draws = models().flat_map(|(model, _)| model.clipping.words(flat));
-        let inputs = [shapes, vertices, words(device, draws)?];
+        let draws = buffers.clippings.words(device, draws)?;
+        let inputs = [shapes, vertices, draws];
         run(device, command, &self.clip, &inputs, results, |pass| {
             pass.dispatch(count, 1, 1);
         })?;
@@ -116,21 +123,28 @@ impl Geometry {
         &self,
         device: &Device,
         command: &CommandBuffer,
+        buffers: &mut Buffers,
         models: impl Iterator<Item = (&'a Model, &'a Place)> + Clone,
         end: Place,
     ) -> Result<Buffer, Error> {
         let bytes = models.clone().flat_map(|(model, _)| &model.points);
         let bytes: Vec<u8> = bytes.flat_map(point_bytes).collect();
         let size = (end.point + end.surface_vertex) * POINT_SIZE;
-        let points = storage(device, &bytes, size)?;
-        self.move_with_bones(device, command, models.clone(), &points)?;
+        let points = buffers.points.fill(device, &bytes, size)?;
+        self.move_with_bones(
+            device,
+            command,
+            &mut buffers.weights,
+            models.clone(),
+            &points,
+        )?;
         let grids = models.filter_map(|(model, place)| Some((model.grid.as_ref()?, place)));
         let samples = grids.clone().flat_map(|(grid, _)| &grid.samples);
         let samples: Vec<u8> = samples.flat_map(Sample::bytes).collect();
         if samples.is_empty() {
             return Ok(points);
         }
-        let samples = storage(device, &samples, samples.len() as u32)?;
+        let samples = buffers.samples.bytes(device, &samples)?;
         run(
             device,
             command,
@@ -153,6 +167,7 @@ impl Geometry {
         &self,
         device: &Device,
         command: &CommandBuffer,
+        buffer: &mut Storage,
         models: impl Iterator<Item = (&'a Model, &'a Place)> + Clone,
         points: &Buffer,
     ) -> Result<(), Error> {
@@ -162,7 +177,7 @@ impl Geometry {
         if weights.is_empty() {
             return Ok(());
         }
-        let weights = storage(device, &weights, weights.len() as u32)?;
+        let weights = buffer.bytes(device, &weights)?;
         run(device, command, &self.bones, &[weights], points, |pass| {
             for (bones, points, place) in models {
                 let count = points.len() as u32;
@@ -192,21 +207,11 @@ fn places(models: &[&Model]) -> (Vec<Place>, Place) {
     (places.collect(), end)
 }
 
-/// A buffer that the shaders can read and write. It starts with the bytes.
-fn storage(device: &Device, bytes: &[u8], size: u32) -> Result<Buffer, Error> {
-    let usage = BufferUsageFlags::COMPUTE_STORAGE_READ | BufferUsageFlags::COMPUTE_STORAGE_WRITE;
-    Ok(gpu::new_buffer(device, usage, bytes, size)?)
-}
-
-fn words(device: &Device, words: impl Iterator<Item = u32>) -> Result<Buffer, Error> {
-    let bytes: Vec<u8> = words.flat_map(u32::to_ne_bytes).collect();
-    storage(device, &bytes, bytes.len() as u32)
-}
-
 /// The three vertices and the draw of each shape, so one call of the shader is sufficient. The last
 /// group is full. Also gives the number of the groups.
 fn shape_list<'a>(
     device: &Device,
+    buffer: &mut Storage,
     models: impl Iterator<Item = (&'a Model, &'a Place)>,
 ) -> Result<(Buffer, u32), Error> {
     let shapes = (0..).zip(models).flat_map(|(draw, (model, place))| {
@@ -219,19 +224,23 @@ fn shape_list<'a>(
     let mut shapes: Vec<[u32; 4]> = shapes.collect();
     let groups = shapes.len().div_ceil(GROUP_SIZE as usize);
     shapes.resize(groups * GROUP_SIZE as usize, [NO_DRAW; 4]);
-    let buffer = words(device, shapes.as_flattened().iter().copied())?;
+    let buffer = buffer.words(device, shapes.as_flattened().iter().copied())?;
     Ok((buffer, groups as u32))
 }
 
 /// Divides the vertices of all draws into groups. A group has only one draw, so one call
 /// of the shader is sufficient. Also gives the number of the groups.
-fn group_list(device: &Device, counts: impl Iterator<Item = u32>) -> Result<(Buffer, u32), Error> {
+fn group_list(
+    device: &Device,
+    buffer: &mut Storage,
+    counts: impl Iterator<Item = u32>,
+) -> Result<(Buffer, u32), Error> {
     let groups = (0..).zip(counts).flat_map(|(draw, count)| {
         let starts = (0..count).step_by(GROUP_SIZE as usize);
         starts.map(move |first| [draw, first])
     });
     let groups: Vec<[u32; 2]> = groups.collect();
-    let buffer = words(device, groups.as_flattened().iter().copied())?;
+    let buffer = buffer.words(device, groups.as_flattened().iter().copied())?;
     Ok((buffer, groups.len() as u32))
 }
 

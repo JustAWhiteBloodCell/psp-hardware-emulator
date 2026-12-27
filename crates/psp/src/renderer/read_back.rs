@@ -6,6 +6,7 @@ use super::{
     passes::{Job, Shapes},
     shapes::VERTEX_SIZE,
 };
+use gpu::KeptDownload;
 use sdl3::gpu::{Buffer, Device};
 
 /// The CPU waits only if this number of shapes or more needs a copy of the old colors. Without the
@@ -32,6 +33,7 @@ pub fn needs_positions(job: &Job) -> bool {
 /// jobs. `first` is the number of the first triangle of a model in the buffer.
 pub fn read(
     device: &Device,
+    kept: &mut KeptDownload,
     jobs: &[Job],
     vertices: &Buffer,
     first: usize,
@@ -47,7 +49,7 @@ pub fn read(
             start += size;
         }
     }
-    let bytes = gpu::read_buffer(device, vertices, &ranges)?;
+    let bytes = gpu::read_buffer(device, kept, vertices, &ranges)?;
     let vertices = bytes.as_chunks::<{ VERTEX_SIZE as usize }>().0;
     let positions = vertices.iter().map(position).collect::<Vec<_>>();
     Ok(positions.as_chunks().0.to_vec())

@@ -3,7 +3,7 @@
 
 use super::{
     Error,
-    geometry::{Geometry, Model, RESULTS},
+    geometry::{Buffers, Geometry, Model, RESULTS},
     pieces::{Piece, flat_corners, pieces},
     read_back::{self, FEWEST_TO_READ},
     reciprocals::{self, Table},
@@ -13,7 +13,7 @@ use super::{
     sharing::{Share, shares},
     targets::Targets,
 };
-use gpu::{Image, Kind};
+use gpu::{Image, KeptBuffer, KeptDownload, Kind};
 use psp_core::graphics_engine::state::Area;
 use sdl3::{
     gpu::{
@@ -49,6 +49,10 @@ pub enum Shapes {
 
 pub struct Passes {
     geometry: Geometry,
+    buffers: Buffers,
+    /// The vertices of all triangles.
+    vertices: KeptBuffer,
+    positions: KeptDownload,
     /// The shader reads single texels, so the settings of the sampler have no effect.
     sampler: Sampler,
     /// The shader always needs its images. This one is for a draw that does not use them.
@@ -91,8 +95,13 @@ impl Passes {
     pub fn new(device: &Device, geometry: Geometry) -> Result<Self, Error> {
         let blank = Image::new(device, Kind::Color, 1, 1)?;
         blank.upload(&[0; 4])?;
+        let usage =
+            BufferUsageFlags::GRAPHICS_STORAGE_READ | BufferUsageFlags::COMPUTE_STORAGE_WRITE;
         Ok(Self {
             geometry,
+            buffers: Buffers::new(),
+            vertices: KeptBuffer::new(usage),
+            positions: KeptDownload::default(),
             sampler: device.create_sampler(SamplerCreateInfo::new())?,
             blank,
             reciprocals: reciprocals::table(),
@@ -113,6 +122,10 @@ impl Passes {
 
     pub fn compute_calls(&self) -> u64 {
         self.compute_calls
+    }
+
+    pub fn new_buffers(&self) -> u64 {
+        self.buffers.made() + self.vertices.made() + self.positions.made()
     }
 
     /// Draws all jobs in their sequence.
@@ -139,7 +152,7 @@ impl Passes {
             });
         }
         let vertices = submit(device, |command| self.vertices(device, command, jobs))?;
-        let positions = read_back::read(device, jobs, &vertices, flat.len())?;
+        let positions = read_back::read(device, &mut self.positions, jobs, &vertices, flat.len())?;
         self.waits += 1;
         let pieces = pieces(jobs, &flat, Some(&positions));
         submit(device, |command| {
@@ -180,14 +193,13 @@ impl Passes {
         });
         let models: Vec<&Model> = models.collect();
         let bytes = shapes::bytes(flat.flatten());
-        let usage =
-            BufferUsageFlags::GRAPHICS_STORAGE_READ | BufferUsageFlags::COMPUTE_STORAGE_WRITE;
         let count: usize = shapes().map(Shapes::count).sum();
-        let buffer = gpu::new_buffer(device, usage, &bytes, count as u32 * 3 * VERTEX_SIZE)?;
+        let size = count as u32 * 3 * VERTEX_SIZE;
+        let buffer = self.vertices.fill(device, &bytes, size)?;
         let flat = bytes.len() as u32 / (3 * VERTEX_SIZE);
-        self.compute_calls += self
-            .geometry
-            .record(device, command, &models, &buffer, flat)?;
+        self.compute_calls +=
+            self.geometry
+                .record(device, command, &mut self.buffers, &models, &buffer, flat)?;
         Ok(buffer)
     }
 

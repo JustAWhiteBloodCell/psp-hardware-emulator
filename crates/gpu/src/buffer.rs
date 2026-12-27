@@ -1,6 +1,6 @@
 //! A buffer on the GPU with data from the CPU.
 
-use crate::{Error, transfer};
+use crate::{Error, KeptDownload, KeptUpload, transfer};
 use sdl3::{
     gpu::{
         Buffer, BufferRegion, BufferUsageFlags, CopyPass, Device, TransferBuffer,
@@ -31,12 +31,13 @@ pub fn new_buffer(
 }
 
 fn upload(device: &Device, buffer: &Buffer, bytes: &[u8]) -> Result<(), Error> {
-    let source = transfer::upload_buffer(device, bytes)?;
+    let mut kept = KeptUpload::default();
+    let source = kept.fill(device, bytes)?;
     let command = transfer::copy(device, |pass| {
-        let from = TransferBufferLocation::new().with_transfer_buffer(&source);
+        let from = TransferBufferLocation::new().with_transfer_buffer(source);
         let to = BufferRegion::new()
             .with_buffer(buffer)
-            .with_size(source.len());
+            .with_size(bytes.len() as u32);
         pass.upload_to_gpu_buffer(from, to, false);
     })?;
     Ok(command.submit()?)
@@ -46,6 +47,7 @@ fn upload(device: &Device, buffer: &Buffer, bytes: &[u8]) -> Result<(), Error> {
 /// start and a size.
 pub fn read_buffer(
     device: &Device,
+    kept: &mut KeptDownload,
     buffer: &Buffer,
     ranges: &[(u32, u32)],
 ) -> Result<Vec<u8>, Error> {
@@ -62,7 +64,7 @@ pub fn read_buffer(
     if size == 0 {
         return Err(Error::Length(0));
     }
-    transfer::download(device, size, |pass, destination| {
+    kept.read(device, size, |pass, destination| {
         let mut offset = 0;
         for &range in ranges {
             copy_range(pass, buffer, range, destination, offset);

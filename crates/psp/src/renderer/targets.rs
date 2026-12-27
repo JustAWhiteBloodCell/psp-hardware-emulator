@@ -5,7 +5,7 @@ use super::{
     depth_target::DepthTarget,
     target::{Part, Target},
 };
-use gpu::{Image, Kind};
+use gpu::{Image, KeptDownload, KeptUpload, Kind};
 use psp_core::{
     graphics_engine::state::{Area, ColorBuffer, DepthBuffer},
     memory::Memory,
@@ -23,6 +23,10 @@ pub struct Targets {
     /// The colors from before a group of shapes. It has the size of the color image.
     old_colors: Option<Image>,
     copied_pixels: u64,
+    color_upload: KeptUpload,
+    depth_upload: KeptUpload,
+    /// Each download waits for the GPU, so one buffer is sufficient.
+    download: KeptDownload,
 }
 
 impl Targets {
@@ -43,14 +47,21 @@ impl Targets {
         if !self.contain_color(color, part) {
             self.write(memory)?;
             self.old_colors = None;
-            self.color = Some(Target::read(device, color, part, memory)?);
+            self.color = Some(Target::read(
+                device,
+                &mut self.color_upload,
+                color,
+                part,
+                memory,
+            )?);
         }
         let (Some(color), Some(buffer)) = (&self.color, depth) else {
             return Ok(());
         };
         if !self.contain_depth(buffer, part) {
-            write_depth(&mut self.depth, memory)?;
-            let depth = DepthTarget::read(device, buffer, part, color.image(), memory)?;
+            write_depth(&mut self.depth, &mut self.download, memory)?;
+            let kept = &mut self.depth_upload;
+            let depth = DepthTarget::read(device, kept, buffer, part, color.image(), memory)?;
             self.depth = Some(depth);
         }
         Ok(())
@@ -69,9 +80,9 @@ impl Targets {
     /// Writes all pixels to the memory.
     pub fn write(&mut self, memory: &mut Memory) -> Result<(), Error> {
         if let Some(color) = self.color.take() {
-            color.write(memory)?;
+            color.write(&mut self.download, memory)?;
         }
-        write_depth(&mut self.depth, memory)
+        write_depth(&mut self.depth, &mut self.download, memory)
     }
 
     /// Copies the colors of an area. The color buffer must be there.
@@ -109,6 +120,10 @@ impl Targets {
         self.copied_pixels
     }
 
+    pub fn new_buffers(&self) -> u64 {
+        self.color_upload.made() + self.depth_upload.made() + self.download.made()
+    }
+
     /// Nothing if no draw needed them.
     pub fn old_colors(&self) -> Option<&Image> {
         self.old_colors.as_ref()
@@ -142,9 +157,13 @@ impl Targets {
     }
 }
 
-fn write_depth(depth: &mut Option<DepthTarget>, memory: &mut Memory) -> Result<(), Error> {
+fn write_depth(
+    depth: &mut Option<DepthTarget>,
+    kept: &mut KeptDownload,
+    memory: &mut Memory,
+) -> Result<(), Error> {
     match depth.take() {
-        Some(depth) => depth.write(memory),
+        Some(depth) => depth.write(kept, memory),
         None => Ok(()),
     }
 }

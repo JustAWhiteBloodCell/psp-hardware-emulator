@@ -1,6 +1,6 @@
 //! An image on the GPU that the CPU can read.
 
-use crate::{Error, transfer};
+use crate::{Error, KeptDownload, KeptUpload, transfer};
 use sdl3::{
     gpu::{
         CopyPass, Device, SampleCount, Texture, TextureCreateInfo, TextureFormat, TextureRegion,
@@ -82,14 +82,19 @@ impl Image {
 
     /// Replaces all pixels. The bytes have the same sequence as in `download`.
     pub fn upload(&self, pixels: &[u8]) -> Result<(), Error> {
+        self.upload_with(&mut KeptUpload::default(), pixels)
+    }
+
+    /// The same as `upload`, with a buffer that stays.
+    pub fn upload_with(&self, kept: &mut KeptUpload, pixels: &[u8]) -> Result<(), Error> {
         if pixels.len() != self.size() as usize {
             return Err(Error::Length(pixels.len()));
         }
-        let buffer = transfer::upload_buffer(&self.device, pixels)?;
+        let buffer = kept.fill(&self.device, pixels)?;
         let command = transfer::copy(&self.device, |pass| {
             let (width, height) = (self.texture.width(), self.texture.height());
             let source = TextureTransferInfo::new()
-                .with_transfer_buffer(&buffer)
+                .with_transfer_buffer(buffer)
                 .with_pixels_per_row(width)
                 .with_rows_per_layer(height);
             let destination = TextureRegion::new()
@@ -104,7 +109,12 @@ impl Image {
 
     /// Waits for the GPU and returns the pixels, line by line from the top.
     pub fn download(&self) -> Result<Vec<u8>, Error> {
-        transfer::download(&self.device, self.size(), |pass, buffer| {
+        self.download_with(&mut KeptDownload::default())
+    }
+
+    /// The same as `download`, with a buffer that stays.
+    pub fn download_with(&self, kept: &mut KeptDownload) -> Result<Vec<u8>, Error> {
+        kept.read(&self.device, self.size(), |pass, buffer| {
             self.copy_to(buffer, pass);
         })
     }
@@ -114,7 +124,7 @@ impl Image {
         self.texture.width() * self.texture.height() * self.kind.pixel_size()
     }
 
-    /// The buffer must have the size of all pixels, and the pass must be active.
+    /// The buffer must have space for all pixels, and the pass must be active.
     fn copy_to(&self, buffer: &TransferBuffer, copy: &CopyPass) {
         let (width, height) = (self.texture.width(), self.texture.height());
         let source = SDL_GPUTextureRegion {
@@ -130,10 +140,10 @@ impl Image {
             rows_per_layer: height,
             ..Default::default()
         };
-        // SAFETY: `download` is the only caller. The pass is active, and it, the texture and the
+        // SAFETY: `download_with` is the only caller. The pass is active, and it, the texture and the
         // buffer come from the same device. The region is the full texture. `new` made the texture
-        // with the format of `kind`, so a pixel has `pixel_size` bytes, and all pixels have the size
-        // of the buffer. SDL reads the two structures only during the call.
+        // with the format of `kind`, so a pixel has `pixel_size` bytes, and all pixels have space
+        // in the buffer. SDL reads the two structures only during the call.
         unsafe { SDL_DownloadFromGPUTexture(copy.raw(), &raw const source, &raw const destination) }
     }
 }

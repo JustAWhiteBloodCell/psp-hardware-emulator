@@ -11,6 +11,7 @@ mod dithering;
 mod fog;
 #[path = "../reference/geometry/mod.rs"]
 mod geometry;
+mod kept_buffers;
 mod light;
 mod lines;
 mod model;

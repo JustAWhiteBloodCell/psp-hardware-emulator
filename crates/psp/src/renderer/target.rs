@@ -1,7 +1,7 @@
 //! A color buffer of the PSP on the GPU.
 
 use super::Error;
-use gpu::{Image, Kind};
+use gpu::{Image, KeptDownload, KeptUpload, Kind};
 use psp_core::{graphics_engine::state::ColorBuffer, memory::Memory};
 use sdl3::gpu::Device;
 
@@ -23,6 +23,7 @@ impl Target {
     /// Reads a part of the buffer from the memory. A line has the width of the stride.
     pub fn read(
         device: &Device,
+        kept: &mut KeptUpload,
         buffer: ColorBuffer,
         part: Part,
         memory: &Memory,
@@ -36,7 +37,7 @@ impl Target {
             .collect();
         // No draw changes the other pixels of the last line, so their color has no effect.
         rgba.resize((buffer.stride * part.lines) as usize * 4, 0);
-        image.upload(&rgba)?;
+        image.upload_with(kept, &rgba)?;
         Ok(Self {
             image,
             buffer,
@@ -54,9 +55,9 @@ impl Target {
     }
 
     /// Writes the part back to the memory. A pixel without a change keeps its bits.
-    pub fn write(&self, memory: &mut Memory) -> Result<(), Error> {
+    pub fn write(&self, kept: &mut KeptDownload, memory: &mut Memory) -> Result<(), Error> {
         let format = self.buffer.format;
-        let rgba = self.image.download()?;
+        let rgba = self.image.download_with(kept)?;
         let (colors, _) = rgba.as_chunks();
         let pixels = memory.slice_mut(self.buffer.address, size(self.buffer, self.part))?;
         for (pixel, &color) in pixels.chunks_exact_mut(format.size()).zip(colors) {

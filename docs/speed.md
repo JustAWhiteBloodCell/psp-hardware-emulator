@@ -1,8 +1,8 @@
 # Speed
 
-This page tells where the time of the emulator goes, and compares the ways to make machine code for the main CPU (a JIT). It is a base for the decisions of the owner. From its proposals, the emulator has only [more waiting draws](#more-waiting-draws) and a [larger fast path](#possible-changes).
+This page tells where the time of the emulator goes, and compares the ways to make machine code for the main CPU (a JIT). It is a base for the decisions of the owner. From its proposals, the emulator has only [more waiting draws](#more-waiting-draws), [kept buffers](#kept-buffers) and a [larger fast path](#possible-changes).
 
-**Result.** In a heavy scene, the renderer has the largest cost. With the software driver, this cost is the wait for the drawing. With the GPU in our virtual machine, it is the [creation of new buffers](#one-frame-of-the-mission). A JIT alone does not help there. After the graphics are faster, the main CPU becomes the limit, and full speed then needs faster machine code. But a [JIT trial](#jit-trial) for the main CPU alone gave almost no gain. The GPU in our virtual machine is slower than the software driver.
+**Result.** In a heavy scene, the renderer has the largest cost. With the software driver, this cost is the wait for the drawing. With the GPU in our virtual machine, it was the [creation of new buffers](#one-frame-of-the-mission), and the renderer now [keeps them](#kept-buffers). A JIT alone does not help there. After the graphics are faster, the main CPU becomes the limit, and full speed then needs faster machine code. But a [JIT trial](#jit-trial) for the main CPU alone gave almost no gain. The GPU in our virtual machine is now faster than the software driver.
 
 ## Conditions
 
@@ -11,7 +11,7 @@ All times and counts on this page are `inferred` from the emulator, and no numbe
 - The two scenes are from a real game on 6.61: its title, and the start of a mission.
 - **Measured with a software driver** (llvmpipe with 8 threads), except in [The GPU in a virtual machine](#the-gpu-in-a-virtual-machine). The waits and the times of a real GPU are very different.
 - The program is a release build of commit `6d18eaf`, without a window and without pictures. A window reads each picture, so it needs more time.
-- At this commit, the main CPU always has 222 MHz. The later [clock of the CPU](design.md#ticks) gives it a maximum of 333 MHz in this game. Only the next four sections, the [JIT trial](#jit-trial) and [The two CPUs at work](#the-two-cpus-at-work) use the later clock.
+- At this commit, the main CPU always has 222 MHz. The later [clock of the CPU](design.md#ticks) gives it a maximum of 333 MHz in this game. Only the next five sections, the [JIT trial](#jit-trial) and [The two CPUs at work](#the-two-cpus-at-work) use the later clock.
 - No other large program ran during the measurement of the times. The first 20 frames after the load of the state are not in the numbers.
 - There were two runs for each scene. The tables have the first one. All large parts of the second one differ by less than 4 %.
 - The instrument was a patch outside git. A thread read the active part of the emulator each millisecond.
@@ -67,7 +67,7 @@ All other pixels of these two pictures are equal. In the title, 158 pictures wer
 
 **The emulator has change A of the [possible changes](#possible-changes). Change B is only a trial, and the emulator does not have it.** With A, a maximum of 16,384 [draws can wait](design.md#waiting-draws), and their textures can have 64 MiB. Before, the maximum was 256 draws.
 
-We measured the two changes on `fab64d8`, which has none of them. The next section uses a commit with A. All other times on this page are from commits without A.
+We measured the two changes on `fab64d8`, which has none of them. The next two sections use commits with A. All other times on this page are from commits without A.
 
 | Mission | Without the changes | A | A and B (trial) |
 |---|---|---|---|
@@ -122,7 +122,7 @@ We divided the time of one mission frame on 2026-12-27, at commit `fe0df18`, whi
 
 Each group ends because the game changes the address of the color buffer. The depth buffer stays the same.
 
-These are the three proposals from the study. The gains are calculated, except for the last one. The emulator has none of them.
+These are the three proposals from the study. The gains are calculated, except for the last one. The emulator now has the first one, with the [measured gain](#kept-buffers) below.
 
 | Proposal | Largest gain for each frame | Limit |
 |---|---|---|
@@ -131,6 +131,24 @@ These are the three proposals from the study. The gains are calculated, except f
 | Sort the draws into fewer passes | 0.25 s with the software driver, measured with incorrect pixels. No visible gain with the GPU | The sequence of the draws must stay correct |
 
 **We did not measure** a GPU without a virtual machine, so the slow creation of buffers can be a problem of this virtual machine only. We also did not measure other scenes or the cost of the instrument. SDL has no timestamps for the GPU, so we do not know the time of the shaders. The cause of the time in the compute calls is also not known.
+
+## Kept buffers
+
+The renderer now [keeps its buffers](design.md#kept-buffers). We measured the gain on 2026-12-27, against commit `fe0df18` and with the same frames. Each value is the time for one frame, from two alternate runs:
+
+| Scene and driver | New buffers each time | Kept buffers |
+|---|---|---|
+| Mission, 6 frames, GPU in a virtual machine | 4.17 s and 3.88 s | 0.45 s and 0.48 s |
+| Title, GPU in a virtual machine | 630 ms and 887 ms | 32 ms and 28 ms |
+| Mission, 19 frames, software driver | 1.15 s and 1.15 s | 1.14 s and 1.13 s |
+| Title, 180 frames, software driver | 43 ms and 47 ms | 41 ms and 42 ms |
+
+- **The title had 65 frames in each run with the GPU**, but the last run with new buffers had only 48.
+- **The load was between 1.3 and 3.0.** It was 4.8 at the start of the first mission run with new buffers.
+- **The gain is larger than the calculated one.** Possibly the first use of a new buffer also has a cost (`guess`).
+- **SDL seldom makes memory in secret.** In 67 frames of the mission on the GPU, approximately 5 of 1,267 uploads were slow. They needed approximately 0.7 s together. The title had none in 395 frames.
+- **The pixels are equal with the software driver**: 268 pictures of the menu of 6.61, 1,064 of the menu of 1.50, 301 of the title and 61 of the mission. With the GPU, 34 pictures of the title and 7 of the mission are equal. The version with new buffers made no more of them in 52 s.
+- **We did not measure a GPU without a virtual machine.** The gain can be much smaller there.
 
 ## Where the time goes
 
@@ -359,7 +377,7 @@ We read the documentation on 2026-12-26. Later we tried only Cranelift, in the [
 
 ## Recommendation
 
-1. **Make the graphics faster first.** The emulator has A now, but the mission is not faster with the software driver. Thus the graphics need more work.
+1. **Make the graphics faster first.** The emulator has A now, but the mission is not faster with the software driver. The [kept buffers](#kept-buffers) make the mission approximately 8 times faster with the GPU in our virtual machine, but not with the software driver. Thus the graphics need more work.
 2. **D is done**, without the calculations of the VFPU. They stay single steps.
 3. **Do not add a JIT now.** The [trial](#jit-trial) gave almost no gain. The fast path now has the FPU, but this alone is no new proof for a JIT. A JIT needs a new measurement against this faster interpreter.
 4. **For a later JIT, use Cranelift** in `crates/jit`, and keep the interpreter as the reference. Start with x86-64. The same translator can then serve ARM64, and we write no encoder and no code memory. The price is a large dependency with an interface that is not stable.

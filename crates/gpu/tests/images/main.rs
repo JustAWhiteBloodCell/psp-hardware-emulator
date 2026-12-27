@@ -1,6 +1,7 @@
+mod kept;
 mod software_gpu;
 
-use gpu::{Error, Image, Kind, LARGEST_SIDE, new_buffer, read_buffer};
+use gpu::{Error, Image, KeptDownload, Kind, LARGEST_SIDE, new_buffer, read_buffer};
 use sdl3::{
     gpu::{BufferUsageFlags, ColorTargetInfo, DepthStencilTargetInfo, LoadOp, StoreOp},
     pixels::Color,
@@ -123,7 +124,8 @@ fn a_buffer_gives_the_bytes_of_each_range() {
         let bytes: Vec<u8> = (0..64).collect();
         let usage = BufferUsageFlags::COMPUTE_STORAGE_READ;
         let buffer = new_buffer(device, usage, &bytes, 64).unwrap();
-        let read = |ranges: &[_]| read_buffer(device, &buffer, ranges);
+        let read =
+            |ranges: &[_]| read_buffer(device, &mut KeptDownload::default(), &buffer, ranges);
         assert_eq!(read(&[(0, 64)]).unwrap(), bytes);
         let parts = [&bytes[40..64], &bytes[4..12]].concat();
         assert_eq!(read(&[(40, 24), (4, 8)]).unwrap(), parts);
@@ -143,7 +145,7 @@ fn a_range_must_be_in_the_buffer() {
             &[(0, 8), (60, 8)],
             &[(u32::MAX, 8)],
         ] {
-            let result = read_buffer(device, &buffer, ranges);
+            let result = read_buffer(device, &mut KeptDownload::default(), &buffer, ranges);
             assert!(matches!(result, Err(Error::Length(_))), "{ranges:?}");
         }
     });

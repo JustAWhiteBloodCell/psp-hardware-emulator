@@ -1,7 +1,7 @@
 //! A depth buffer of the PSP on the GPU.
 
 use super::{Error, switches::unsupported, target::Part};
-use gpu::{Image, Kind};
+use gpu::{Image, KeptDownload, KeptUpload, Kind};
 use psp_core::{address::PhysAddr, graphics_engine::state::DepthBuffer, memory::Memory};
 use sdl3::gpu::Device;
 
@@ -19,6 +19,7 @@ impl DepthTarget {
     /// Reads the lines from their start to the end of the drawing area.
     pub fn read(
         device: &Device,
+        kept: &mut KeptUpload,
         buffer: DepthBuffer,
         part: Part,
         color: &Image,
@@ -43,7 +44,7 @@ impl DepthTarget {
             let bytes = memory.slice(target.line(y), target.line_size())?;
             line[..bytes.len()].copy_from_slice(bytes);
         }
-        target.image.upload(&depths)?;
+        target.image.upload_with(kept, &depths)?;
         Ok(target)
     }
 
@@ -56,8 +57,8 @@ impl DepthTarget {
         self.buffer == buffer && self.width >= part.last_line && self.lines >= part.lines
     }
 
-    pub fn write(&self, memory: &mut Memory) -> Result<(), Error> {
-        let depths = self.image.download()?;
+    pub fn write(&self, kept: &mut KeptDownload, memory: &mut Memory) -> Result<(), Error> {
+        let depths = self.image.download_with(kept)?;
         for (line, y) in depths.chunks_exact(self.image_line()).zip(0..self.lines) {
             let bytes = memory.slice_mut(self.line(y), self.line_size())?;
             bytes.copy_from_slice(&line[..self.line_size()]);

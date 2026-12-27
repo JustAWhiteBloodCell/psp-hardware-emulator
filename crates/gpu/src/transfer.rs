@@ -11,6 +11,15 @@ use std::{
     slice,
 };
 
+/// Which memory `map` gives.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Mapping {
+    /// The memory with the present data.
+    Present,
+    /// The same memory, or different memory if the GPU still needs the present data.
+    Free,
+}
+
 /// Runs `record` in a copy pass. The result is ready to submit.
 pub fn copy(device: &Device, record: impl FnOnce(&CopyPass)) -> Result<CommandBuffer, Error> {
     let command = device.acquire_command_buffer()?;
@@ -27,66 +36,68 @@ pub fn copy(device: &Device, record: impl FnOnce(&CopyPass)) -> Result<CommandBu
     }
 }
 
-/// Makes a buffer that has these bytes.
+pub fn new_buffer(
+    device: &Device,
+    usage: TransferBufferUsage,
+    size: u32,
+) -> Result<TransferBuffer, Error> {
+    let buffer = device.create_transfer_buffer().with_usage(usage);
+    Ok(buffer.with_size(size).build()?)
+}
+
+/// Writes the bytes to the start of the buffer. The commands before this call keep the old bytes.
 ///
 /// The `map` of `sdl3` makes a slice from the null pointer when SDL cannot map a buffer.
-pub fn upload_buffer(device: &Device, bytes: &[u8]) -> Result<TransferBuffer, Error> {
-    let length = Error::Length(bytes.len());
-    let size = match u32::try_from(bytes.len()) {
-        Ok(size) if size > 0 => size,
-        _ => return Err(length),
-    };
-    let buffer = device
-        .create_transfer_buffer()
-        .with_usage(TransferBufferUsage::UPLOAD)
-        .with_size(size)
-        .build()?;
-    let pointer = map(device, &buffer)?;
-    // SAFETY: The buffer has the length of `bytes`, and SDL maps all of it. The buffer is new, so
-    // the GPU does not use it, and its memory is not a part of `bytes`.
+pub fn write(device: &Device, buffer: &TransferBuffer, bytes: &[u8]) -> Result<(), Error> {
+    if bytes.is_empty() || bytes.len() > buffer.len() as usize {
+        return Err(Error::Length(bytes.len()));
+    }
+    let pointer = map(device, buffer, Mapping::Free)?;
+    // SAFETY: The buffer has the length of `bytes` or more, and SDL maps all of it. SDL gives
+    // memory that the GPU does not use, and it is not a part of `bytes`.
     unsafe { ptr::copy_nonoverlapping(bytes.as_ptr(), pointer.as_ptr(), bytes.len()) };
-    unmap(device, &buffer);
-    Ok(buffer)
+    unmap(device, buffer);
+    Ok(())
 }
 
 /// Waits for the GPU and returns the bytes that `record` copies into the buffer.
 pub fn download(
     device: &Device,
+    buffer: &TransferBuffer,
     size: u32,
     record: impl FnOnce(&CopyPass, &TransferBuffer),
 ) -> Result<Vec<u8>, Error> {
-    let buffer = device
-        .create_transfer_buffer()
-        .with_usage(TransferBufferUsage::DOWNLOAD)
-        .with_size(size)
-        .build()?;
-    let command = copy(device, |pass| record(pass, &buffer))?;
+    if size > buffer.len() {
+        return Err(Error::Length(size as usize));
+    }
+    let command = copy(device, |pass| record(pass, buffer))?;
     let fence = command.submit_and_acquire_fence(device)?;
     device.wait_fences(true, &[fence])?;
-    read(device, &buffer)
+    read(device, buffer, size)
 }
 
-/// The GPU must not use the buffer now.
-fn read(device: &Device, buffer: &TransferBuffer) -> Result<Vec<u8>, Error> {
-    let pointer = map(device, buffer)?;
-    // SAFETY: The pointer is not null, and SDL maps all `len` bytes of the buffer. A byte needs no
-    // alignment, and each value is correct. `download` is the only caller, and it waits for
-    // the GPU, so nothing writes to the bytes. The slice ends before the call that unmaps them.
-    let bytes = unsafe { slice::from_raw_parts(pointer.as_ptr(), buffer.len() as usize) }.to_vec();
+/// The GPU must not use the buffer now, and the buffer must have `size` bytes or more.
+fn read(device: &Device, buffer: &TransferBuffer, size: u32) -> Result<Vec<u8>, Error> {
+    let pointer = map(device, buffer, Mapping::Present)?;
+    // SAFETY: The pointer is not null, and SDL maps the full buffer. `download` is the only
+    // caller. It examines the size, and it waits for the GPU, so nothing writes to the bytes. A byte
+    // needs no alignment, and each value is correct. The slice ends before the call that unmaps them.
+    let bytes = unsafe { slice::from_raw_parts(pointer.as_ptr(), size as usize) }.to_vec();
     unmap(device, buffer);
     Ok(bytes)
 }
 
 /// The caller must call `unmap` after its last use of the pointer.
-fn map(device: &Device, buffer: &TransferBuffer) -> Result<NonNull<u8>, Error> {
+fn map(device: &Device, buffer: &TransferBuffer, mapping: Mapping) -> Result<NonNull<u8>, Error> {
+    let cycle = mapping == Mapping::Free;
     // SAFETY: `buffer` comes from `device`, and the two references keep them alive.
-    let pointer = unsafe { SDL_MapGPUTransferBuffer(device.raw(), buffer.raw(), false) };
+    let pointer = unsafe { SDL_MapGPUTransferBuffer(device.raw(), buffer.raw(), cycle) };
     Ok(mapped(pointer)?.cast())
 }
 
 /// The buffer must be mapped, and the caller must not use the pointer again.
 fn unmap(device: &Device, buffer: &TransferBuffer) {
-    // SAFETY: `read` and `upload_buffer` are the only callers. They map the buffer first, and they
+    // SAFETY: `read` and `write` are the only callers. They map the buffer first, and they
     // do not use its bytes after this call.
     unsafe { SDL_UnmapGPUTransferBuffer(device.raw(), buffer.raw()) }
 }

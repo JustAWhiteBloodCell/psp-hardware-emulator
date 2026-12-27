@@ -105,6 +105,11 @@ impl GpuRenderer {
         self.passes.waits()
     }
 
+    /// All buffers that the renderer made. After the first frames, similar frames must not add one.
+    pub fn new_buffers(&self) -> u64 {
+        self.passes.new_buffers() + self.targets.new_buffers()
+    }
+
     /// The CPU waits for the positions if this number of shapes needs copies of the old colors. The
     /// number has no effect on the pixels.
     pub fn set_fewest_to_read(&mut self, shapes: usize) {
