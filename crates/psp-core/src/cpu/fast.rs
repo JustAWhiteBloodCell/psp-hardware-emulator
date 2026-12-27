@@ -81,7 +81,10 @@ impl Cpu {
         let [s, t, d] = [instruction.rs, instruction.rt, instruction.rd]
             .map(|register| usize::from(register & REGISTER));
         let (rs, rt) = (self.registers.get(s), self.registers.get(t));
-        let at = |size| physical(VirtAddr(rs.wrapping_add(value)), size, is_kernel);
+        let at = Place {
+            address: VirtAddr(rs.wrapping_add(value)),
+            is_kernel,
+        };
         let (target, result) = match operation {
             Operation::NotDecoded | Operation::Other => return None,
             Operation::Multiplier => {
@@ -114,23 +117,23 @@ impl Cpu {
             Operation::Ori => (t, rs | value),
             Operation::Xori => (t, rs ^ value),
             Operation::Lui => (t, value << 16),
-            Operation::Lb => (t, i8::from_le_bytes(memory.load(at(1)?)?) as u32),
-            Operation::Lbu => (t, u8::from_le_bytes(memory.load(at(1)?)?).into()),
-            Operation::Lh => (t, i16::from_le_bytes(memory.load(at(2)?)?) as u32),
-            Operation::Lhu => (t, u16::from_le_bytes(memory.load(at(2)?)?).into()),
-            Operation::Lw => (t, u32::from_le_bytes(memory.load(at(4)?)?)),
-            Operation::Sb => return stored(memory.store(at(1)?, [rt as u8])),
-            Operation::Sh => return stored(memory.store(at(2)?, (rt as u16).to_le_bytes())),
-            Operation::Sw => return stored(memory.store(at(4)?, rt.to_le_bytes())),
+            Operation::Lb => (t, i8::from_le_bytes(at.load(memory)?) as u32),
+            Operation::Lbu => (t, u8::from_le_bytes(at.load(memory)?).into()),
+            Operation::Lh => (t, i16::from_le_bytes(at.load(memory)?) as u32),
+            Operation::Lhu => (t, u16::from_le_bytes(at.load(memory)?).into()),
+            Operation::Lw => (t, u32::from_le_bytes(at.load(memory)?)),
+            Operation::Sb => return stored(at.store(memory, [rt as u8])),
+            Operation::Sh => return stored(at.store(memory, (rt as u16).to_le_bytes())),
+            Operation::Sw => return stored(at.store(memory, rt.to_le_bytes())),
             Operation::Part => return self.fast_part(Instruction(value), memory, is_kernel),
             Operation::Bits => return self.special3(Instruction(value)).ok(),
             Operation::Fpu => return self.fast_fpu(Instruction(value), rt),
-            Operation::Lwc1 => return self.set_fpu_word(t, memory.load(at(4)?)?),
-            Operation::Swc1 => return stored(memory.store(at(4)?, self.fpu_word(t)?)),
-            Operation::LvS => return self.set_single(instruction.rd, memory.load(at(4)?)?),
-            Operation::SvS => return stored(memory.store(at(4)?, self.single(instruction.rd)?)),
-            Operation::LvQ => return self.set_quad(instruction.rd, memory.load(at(16)?)?),
-            Operation::SvQ => return stored(memory.store(at(16)?, self.quad(instruction.rd)?)),
+            Operation::Lwc1 => return self.set_fpu_word(t, at.load(memory)?),
+            Operation::Swc1 => return stored(at.store(memory, self.fpu_word(t)?)),
+            Operation::LvS => return self.set_single(instruction.rd, at.load(memory)?),
+            Operation::SvS => return stored(at.store(memory, self.single(instruction.rd)?)),
+            Operation::LvQ => return self.set_quad(instruction.rd, at.load(memory)?),
+            Operation::SvQ => return stored(at.store(memory, self.quad(instruction.rd)?)),
             Operation::Vfpu => return self.fast_vfpu(Instruction(value), rt),
             Operation::Beq => return Some(self.fast_branch(instruction, rs == rt)),
             Operation::Bne => return Some(self.fast_branch(instruction, rs != rt)),
@@ -166,6 +169,29 @@ impl Cpu {
     fn fast_jump(&self, target: u32) -> Control {
         let region = self.pc.0.wrapping_add(4) & 0xF000_0000;
         Control::Jump(VirtAddr(region | target))
+    }
+}
+
+/// The place of a load or a store. The number of bytes gives the necessary alignment.
+#[derive(Clone, Copy)]
+struct Place {
+    address: VirtAddr,
+    is_kernel: bool,
+}
+
+impl Place {
+    #[inline]
+    fn load<const N: usize>(self, memory: &mut impl FastMemory) -> Option<[u8; N]> {
+        memory.load(physical(self.address, N as u32, self.is_kernel)?)
+    }
+
+    #[inline]
+    fn store<const N: usize>(
+        self,
+        memory: &mut impl FastMemory,
+        data: [u8; N],
+    ) -> Option<Result<(), Fault>> {
+        memory.store(physical(self.address, N as u32, self.is_kernel)?, data)
     }
 }
 
