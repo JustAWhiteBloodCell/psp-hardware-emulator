@@ -397,8 +397,9 @@ Draws after each other share a render pass. `GpuRenderer::render_passes` counts 
 The renderer keeps its buffers and uses them again. A new buffer had the largest cost for each frame with a GPU in a virtual machine. See the [measured gain](speed.md#kept-buffers).
 
 - **Each purpose has its own buffer**, because one group of draws uses many of them together. `geometry/buffers.rs` has those of the compute shaders.
+- **All textures share one upload buffer.** Each decoded texture still has a new image, because the draws use it for a longer time.
 - **A buffer has a power of two as its size**, and a minimum of 4 KiB. The renderer replaces it only if the data is larger.
-- **A buffer with more than 16 MiB does not stay.** It is only for one use. We selected this limit ourselves. The largest measured buffer has 8 MiB, and all kept buffers together have 38 MiB. These values are from the mission, without the memory that SDL makes for `cycle`.
+- **A buffer with more than 16 MiB does not stay.** It is only for one use. We selected this limit ourselves. The largest measured buffer has 8 MiB, and all kept buffers together have 32 MiB. These values are from the mission, without the memory that SDL makes for `cycle`.
 - **The GPU can still need the old data.** SDL has the parameter `cycle` for this (`documented`, [SDL_gpu](https://wiki.libsdl.org/SDL3/CategoryGPU)). SDL then uses different memory, and it makes new memory only if none is free. Thus the renderer has no code of its own for this.
 - **The buffers for downloads do not need `cycle`**, because each download waits for the GPU.
 - **The outputs of the compute shaders also do not need it.** The renderer submits each command buffer before it records the next one, and the GPU does them in this sequence.
