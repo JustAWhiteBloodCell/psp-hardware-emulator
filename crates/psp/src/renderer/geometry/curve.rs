@@ -1,6 +1,7 @@
 //! The locations on a surface in one direction.
 //! See docs/hardware/graphics-engine.md#curved-surfaces
 
+use super::bytes::add_words;
 use psp_core::graphics_engine::renderer::SurfaceKind;
 
 /// The bits for the open edges of a spline.
@@ -24,13 +25,9 @@ pub struct Sample {
 }
 
 impl Sample {
-    pub fn bytes(&self) -> impl Iterator<Item = u8> {
-        let start = [
-            self.first_point.to_ne_bytes(),
-            self.coordinate.to_ne_bytes(),
-        ];
-        let parts = self.parts.map(i32::to_ne_bytes);
-        start.into_iter().chain(parts).flatten()
+    pub fn write(&self, bytes: &mut Vec<u8>) {
+        add_words(bytes, [self.first_point, self.coordinate.to_bits()]);
+        add_words(bytes, self.parts.map(i32::cast_unsigned));
     }
 }
 
@@ -131,5 +128,22 @@ fn part(at: i32, first: i32, last: i32) -> i32 {
         before / distance
     } else {
         FULL - after / distance
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{super::bytes::tests::words, *};
+
+    #[test]
+    fn the_bytes_of_a_sample_have_the_sequence_of_the_shader() {
+        let sample = Sample {
+            first_point: 1,
+            coordinate: 0.5,
+            parts: [3, 4, 5, -1, 7, 8],
+        };
+        let mut bytes = Vec::new();
+        sample.write(&mut bytes);
+        assert_eq!(words(&bytes), [1, 0x3F00_0000, 3, 4, 5, u32::MAX, 7, 8]);
     }
 }

@@ -64,13 +64,4 @@ impl Storage {
     pub fn bytes(&mut self, device: &Device, bytes: &[u8]) -> Result<Buffer, Error> {
         self.fill(device, bytes, bytes.len() as u32)
     }
-
-    pub fn words(
-        &mut self,
-        device: &Device,
-        words: impl Iterator<Item = u32>,
-    ) -> Result<Buffer, Error> {
-        let bytes: Vec<u8> = words.flat_map(u32::to_ne_bytes).collect();
-        self.bytes(device, &bytes)
-    }
 }

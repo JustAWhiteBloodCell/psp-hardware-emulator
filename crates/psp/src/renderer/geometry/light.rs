@@ -1,6 +1,7 @@
 //! The lights and the material of a draw, for the shader `light.glsl`.
 //! See docs/hardware/graphics-engine.md#light
 
+use super::bytes::add_words;
 use psp_core::graphics_engine::state::{Light, State};
 
 /// A kind of light, and the components of a light.
@@ -44,30 +45,32 @@ struct LightBlock {
 
 impl Lighting {
     /// The structure in the shader has the same sequence. It ends at a multiple of 16 bytes.
-    pub fn words(&self) -> impl Iterator<Item = u32> {
+    pub fn write(&self, bytes: &mut Vec<u8>) {
+        for light in &self.lights {
+            light.write(bytes);
+        }
         let [x, y, z] = self.viewer.map(f32::to_bits);
-        let numbers = [
-            x,
-            y,
-            z,
-            self.power.to_bits(),
-            self.emissive,
-            self.ambient,
-            self.diffuse,
-            self.specular,
-            self.vertex_colors,
-            self.ambient_light,
-            self.count,
-            self.is_on,
-            self.has_second_color,
-            0,
-            0,
-            0,
-        ];
-        self.lights
-            .iter()
-            .flat_map(LightBlock::words)
-            .chain(numbers)
+        add_words(
+            bytes,
+            [
+                x,
+                y,
+                z,
+                self.power.to_bits(),
+                self.emissive,
+                self.ambient,
+                self.diffuse,
+                self.specular,
+                self.vertex_colors,
+                self.ambient_light,
+                self.count,
+                self.is_on,
+                self.has_second_color,
+                0,
+                0,
+                0,
+            ],
+        );
     }
 
     pub fn new(state: &State) -> Self {
@@ -105,29 +108,31 @@ impl Lighting {
 
 impl LightBlock {
     /// The structure `Light` in the shader has the same sequence.
-    fn words(&self) -> impl Iterator<Item = u32> {
-        let [x, y, z] = self.position;
-        let [turned_x, turned_y, turned_z] = self.direction;
-        let [constant, linear, quadratic] = self.attenuation;
-        [
-            x.to_bits(),
-            y.to_bits(),
-            z.to_bits(),
-            self.kind,
-            turned_x.to_bits(),
-            turned_y.to_bits(),
-            turned_z.to_bits(),
-            self.spot_limit.to_bits(),
-            constant.to_bits(),
-            linear.to_bits(),
-            quadratic.to_bits(),
-            self.spot_power.to_bits(),
-            self.ambient,
-            self.diffuse,
-            self.specular,
-            self.components,
-        ]
-        .into_iter()
+    fn write(&self, bytes: &mut Vec<u8>) {
+        let [x, y, z] = self.position.map(f32::to_bits);
+        let [turned_x, turned_y, turned_z] = self.direction.map(f32::to_bits);
+        let [constant, linear, quadratic] = self.attenuation.map(f32::to_bits);
+        add_words(
+            bytes,
+            [
+                x,
+                y,
+                z,
+                self.kind,
+                turned_x,
+                turned_y,
+                turned_z,
+                self.spot_limit.to_bits(),
+                constant,
+                linear,
+                quadratic,
+                self.spot_power.to_bits(),
+                self.ambient,
+                self.diffuse,
+                self.specular,
+                self.components,
+            ],
+        );
     }
 
     fn new(light: &Light) -> Self {
@@ -186,4 +191,49 @@ fn short_power(power: f32) -> f32 {
         return LARGEST_POWER;
     }
     f32::from_bits(power.to_bits() & 0xFFF8_0000)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{super::bytes::tests::words, *};
+
+    /// The words have the numbers from `first`, in the sequence of `light.glsl`.
+    fn light(first: u32) -> LightBlock {
+        let word = |at| first + at;
+        let numbers = |at| [0, 1, 2].map(|next| f32::from_bits(first + at + next));
+        LightBlock {
+            position: numbers(0),
+            kind: word(3),
+            direction: numbers(4),
+            spot_limit: f32::from_bits(word(7)),
+            attenuation: numbers(8),
+            spot_power: f32::from_bits(word(11)),
+            ambient: word(12),
+            diffuse: word(13),
+            specular: word(14),
+            components: word(15),
+        }
+    }
+
+    #[test]
+    fn the_bytes_have_the_sequence_of_the_shader() {
+        let lighting = Lighting {
+            lights: [100, 116, 132, 148].map(light),
+            viewer: [164, 165, 166].map(f32::from_bits),
+            power: f32::from_bits(167),
+            emissive: 168,
+            ambient: 169,
+            diffuse: 170,
+            specular: 171,
+            vertex_colors: 172,
+            ambient_light: 173,
+            count: 174,
+            is_on: 175,
+            has_second_color: 176,
+        };
+        let mut bytes = Vec::new();
+        lighting.write(&mut bytes);
+        let expected: Vec<u32> = (100..177).chain([0; 3]).collect();
+        assert_eq!(words(&bytes), expected);
+    }
 }

@@ -4,6 +4,7 @@ use super::{
     super::{shapes, switches},
     CLIP_VERTEX_SIZE, POINT_SIZE,
     bones::Bones,
+    bytes::{add_numbers, add_words},
     light::{self, DIFFUSE_AND_SPECULAR, Lighting},
     matrix::{Matrix, combine},
     surface::Grid,
@@ -162,28 +163,32 @@ fn corners(primitive: Primitive, vertices: &[u32], state: &State) -> (Kind, Vec<
 
 impl Transformation {
     /// The structure in the shader has the same sequence. It ends at a multiple of 16 bytes.
-    pub fn words(&self) -> impl Iterator<Item = u32> {
+    pub fn write(&self, bytes: &mut Vec<u8>) {
         let matrices = [&self.world, &self.clip, &self.texture_matrix].into_iter();
         let vectors = matrices.flatten().chain(&self.lights).chain(&self.viewers);
-        let vectors = vectors.chain([&self.view_depth]).flatten();
-        let mapping = self.texture_scale.iter().chain(&self.texture_offset);
-        let switches = [
-            self.texture_mode,
-            self.matrix_input,
-            self.has_reversed_normals,
-            self.has_fog,
-            self.fog_end.to_bits(),
-            self.fog_slope.to_bits(),
-            self.is_through,
-            self.first_point,
-            self.first_result,
-            self.count,
-            0,
-            0,
-        ];
-        let bits = |number: &f32| number.to_bits();
-        let numbers = vectors.map(bits).chain(self.lighting.words());
-        numbers.chain(mapping.map(bits)).chain(switches)
+        for &vector in vectors.chain([&self.view_depth]) {
+            add_numbers(bytes, vector);
+        }
+        self.lighting.write(bytes);
+        add_numbers(bytes, self.texture_scale);
+        add_numbers(bytes, self.texture_offset);
+        add_words(
+            bytes,
+            [
+                self.texture_mode,
+                self.matrix_input,
+                self.has_reversed_normals,
+                self.has_fog,
+                self.fog_end.to_bits(),
+                self.fog_slope.to_bits(),
+                self.is_through,
+                self.first_point,
+                self.first_result,
+                self.count,
+                0,
+                0,
+            ],
+        );
     }
 
     /// The place of the vertices in the buffers.
@@ -199,29 +204,31 @@ impl Transformation {
 
 impl Clipping {
     /// The structure in the shader has the same sequence. It ends at a multiple of 16 bytes.
-    pub fn words(&self, first_result: u32) -> impl Iterator<Item = u32> + use<> {
+    pub fn write(&self, first_result: u32, bytes: &mut Vec<u8>) {
         let [scale_x, scale_y, scale_z] = self.viewport_scale.map(f32::to_bits);
         let [center_x, center_y, center_z] = self.viewport_center.map(f32::to_bits);
         let [offset_x, offset_y] = self.screen_offset.map(f32::to_bits);
-        [
-            scale_x,
-            scale_y,
-            scale_z,
-            self.is_depth_clamped,
-            center_x,
-            center_y,
-            center_z,
-            self.is_smooth,
-            offset_x,
-            offset_y,
-            self.kind as u32,
-            self.is_through,
-            first_result,
-            0,
-            0,
-            0,
-        ]
-        .into_iter()
+        add_words(
+            bytes,
+            [
+                scale_x,
+                scale_y,
+                scale_z,
+                self.is_depth_clamped,
+                center_x,
+                center_y,
+                center_z,
+                self.is_smooth,
+                offset_x,
+                offset_y,
+                self.kind as u32,
+                self.is_through,
+                first_result,
+                0,
+                0,
+                0,
+            ],
+        );
     }
 }
 
@@ -303,9 +310,128 @@ fn clipping(kind: Kind, state: &State) -> Clipping {
 }
 
 /// The structure `Point` in the shader has the same sequence.
-pub fn point_bytes(point: &Vertex) -> impl Iterator<Item = u8> {
-    let texture = point.texture.map(f32::to_ne_bytes).into_iter();
-    let vectors = point.normal.into_iter().chain(point.position);
-    let words = texture.chain([point.color]);
-    words.chain(vectors.map(f32::to_ne_bytes)).flatten()
+pub fn write_point(point: &Vertex, bytes: &mut Vec<u8>) {
+    let [u, v] = point.texture.map(f32::to_ne_bytes);
+    let [normal_x, normal_y, normal_z] = point.normal.map(f32::to_ne_bytes);
+    let [x, y, z] = point.position.map(f32::to_ne_bytes);
+    let words = [u, v, point.color, normal_x, normal_y, normal_z, x, y, z];
+    bytes.extend_from_slice(words.as_flattened());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        super::{
+            TRANSFORMATION_SIZE,
+            bytes::tests::{numbers, words},
+        },
+        *,
+    };
+
+    /// A matrix with the numbers from `first`, column after column.
+    fn matrix(first: u8) -> Matrix {
+        let number = |at: usize| f32::from(first + at as u8);
+        std::array::from_fn(|column| std::array::from_fn(|row| number(column * 4 + row)))
+    }
+
+    #[test]
+    fn the_bytes_of_a_transformation_have_the_sequence_of_the_shader() {
+        let transformation = Transformation {
+            world: matrix(1),
+            clip: matrix(17),
+            texture_matrix: matrix(33),
+            lights: [[49.0, 50.0, 51.0, 52.0], [53.0, 54.0, 55.0, 56.0]],
+            viewers: [[57.0, 58.0, 59.0, 60.0], [61.0, 62.0, 63.0, 64.0]],
+            view_depth: [65.0, 66.0, 67.0, 68.0],
+            lighting: Lighting::default(),
+            texture_scale: [69.0, 70.0],
+            texture_offset: [71.0, 72.0],
+            texture_mode: 201,
+            matrix_input: 202,
+            has_reversed_normals: 203,
+            has_fog: 204,
+            fog_end: 205.0,
+            fog_slope: -0.5,
+            is_through: 207,
+            first_point: 0,
+            first_result: 0,
+            count: 0,
+        };
+        let mut bytes = Vec::new();
+        transformation.at(208, 209, 210).write(&mut bytes);
+        assert_eq!(bytes.len(), TRANSFORMATION_SIZE);
+        let (vectors, rest) = bytes.split_at(68 * 4);
+        let (lighting, rest) = rest.split_at(80 * 4);
+        let (mapping, switches) = rest.split_at(4 * 4);
+        let expected: Vec<f32> = (1..=68_u8).map(f32::from).collect();
+        assert_eq!(numbers(vectors), expected);
+        assert_eq!(lighting, [0; 80 * 4]);
+        assert_eq!(numbers(mapping), [69.0, 70.0, 71.0, 72.0]);
+        let expected = [
+            201,
+            202,
+            203,
+            204,
+            0x434D_0000,
+            0xBF00_0000,
+            207,
+            208,
+            209,
+            210,
+            0,
+            0,
+        ];
+        assert_eq!(words(switches), expected);
+    }
+
+    #[test]
+    fn the_bytes_of_a_clipping_have_the_sequence_of_the_shader() {
+        let clipping = Clipping {
+            viewport_scale: [1.0, 2.0, -1.0],
+            is_depth_clamped: 4,
+            viewport_center: [0.5, 0.25, 4.0],
+            is_smooth: 8,
+            screen_offset: [8.0, 16.0],
+            kind: Kind::Rectangle,
+            is_through: 12,
+        };
+        let mut bytes = Vec::new();
+        clipping.write(13, &mut bytes);
+        let expected = [
+            0x3F80_0000,
+            0x4000_0000,
+            0xBF80_0000,
+            4,
+            0x3F00_0000,
+            0x3E80_0000,
+            0x4080_0000,
+            8,
+            0x4100_0000,
+            0x4180_0000,
+            3,
+            12,
+            13,
+            0,
+            0,
+            0,
+        ];
+        assert_eq!(words(&bytes), expected);
+    }
+
+    #[test]
+    fn the_bytes_of_a_point_have_the_sequence_of_the_shader() {
+        let point = Vertex {
+            position: [1.0, 2.0, -1.0],
+            normal: [0.5, 0.25, 4.0],
+            texture: [8.0, 16.0],
+            color: [1, 2, 3, 4],
+            ..Vertex::default()
+        };
+        let mut bytes = Vec::new();
+        write_point(&point, &mut bytes);
+        assert_eq!(bytes.len(), POINT_SIZE as usize);
+        assert_eq!(bytes[8..12], [1, 2, 3, 4]);
+        bytes.drain(8..12);
+        assert_eq!(numbers(&bytes), [8.0, 16.0, 0.5, 0.25, 4.0, 1.0, 2.0, -1.0]);
+    }
 }

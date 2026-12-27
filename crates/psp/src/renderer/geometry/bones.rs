@@ -1,6 +1,6 @@
 //! The bones of a draw, for the shader `bones.comp`.
 
-use super::{matrix::Matrix, model::columns};
+use super::{bytes::add_numbers, matrix::Matrix, model::columns};
 use psp_core::graphics_engine::{renderer::Vertex, state::State};
 
 const MOST_BONES: usize = 8;
@@ -41,6 +41,23 @@ impl Bones {
     }
 }
 
-pub fn weight_bytes(vertex: &Vertex) -> impl Iterator<Item = u8> {
-    vertex.weights.into_iter().flat_map(f32::to_ne_bytes)
+pub fn write_weights(vertex: &Vertex, bytes: &mut Vec<u8>) {
+    add_numbers(bytes, vertex.weights);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{super::bytes::tests::numbers, *};
+
+    #[test]
+    fn each_vertex_has_eight_weights() {
+        let weights = [1.0, 0.5, 0.25, 2.0, 0.0, -1.0, 4.0, 8.0];
+        let vertex = Vertex {
+            weights,
+            ..Vertex::default()
+        };
+        let mut bytes = Vec::new();
+        write_weights(&vertex, &mut bytes);
+        assert_eq!(numbers(&bytes), weights);
+    }
 }

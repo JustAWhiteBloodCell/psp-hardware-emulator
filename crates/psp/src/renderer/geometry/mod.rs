@@ -2,8 +2,10 @@
 
 mod bones;
 mod buffers;
+mod bytes;
 mod curve;
 pub mod light;
+mod lists;
 mod matrix;
 mod model;
 mod surface;
@@ -12,10 +14,9 @@ pub use buffers::Buffers;
 pub use model::Model;
 
 use super::Error;
-use bones::weight_bytes;
+use bones::write_weights;
 use buffers::Storage;
-use curve::Sample;
-use model::point_bytes;
+use model::write_point;
 use sdl3::gpu::{
     Buffer, CommandBuffer, ComputePass, ComputePipeline, Device, ShaderFormat,
     StorageBufferReadWriteBinding,
@@ -29,6 +30,7 @@ const GROUP_SIZE: u32 = 64;
 const NO_DRAW: u32 = u32::MAX;
 const POINT_SIZE: u32 = 36;
 const CLIP_VERTEX_SIZE: u32 = 64;
+const TRANSFORMATION_SIZE: usize = 656;
 
 /// The programs that calculate the triangles. They keep no data of a draw.
 #[derive(Clone)]
@@ -85,18 +87,19 @@ impl Geometry {
         let points = self.points(device, command, buffers, models(), end)?;
         let size = end.vertex * CLIP_VERTEX_SIZE;
         let vertices = buffers.vertices.fill(device, &[], size)?;
-        let draws = models().flat_map(|(model, place)| {
+        let mut draws = Vec::with_capacity(models().len() * TRANSFORMATION_SIZE);
+        for (model, place) in models() {
             let first_point = match model.grid {
                 Some(_) => end.point + place.surface_vertex,
                 None => place.point,
             };
             let count = model.vertex_count();
             let settings = model.transformation.at(first_point, place.vertex, count);
-            settings.words().collect::<Vec<_>>()
-        });
-        let draws = buffers.transformations.words(device, draws)?;
-        let counts = models().map(|(model, _)| model.vertex_count());
-        let (groups, count) = group_list(device, &mut buffers.groups, counts)?;
+            settings.write(&mut draws);
+        }
+        let draws = buffers.transformations.bytes(device, &draws)?;
+        let (groups, count) = lists::groups(models().map(|(model, _)| model.vertex_count()));
+        let groups = buffers.groups.bytes(device, &groups)?;
         let inputs = [points, draws, groups];
         run(
             device,
@@ -106,9 +109,14 @@ impl Geometry {
             &vertices,
             |pass| pass.dispatch(count, 1, 1),
         )?;
-        let (shapes, count) = shape_list(device, &mut buffers.shapes, models())?;
-        let draws = models().flat_map(|(model, _)| model.clipping.words(flat));
-        let draws = buffers.clippings.words(device, draws)?;
+        let shapes = models().map(|(model, place)| (place.vertex, &model.corners[..]));
+        let (shapes, count) = lists::shapes(shapes);
+        let shapes = buffers.shapes.bytes(device, &shapes)?;
+        let mut draws = Vec::new();
+        for (model, _) in models() {
+            model.clipping.write(flat, &mut draws);
+        }
+        let draws = buffers.clippings.bytes(device, &draws)?;
         let inputs = [shapes, vertices, draws];
         run(device, command, &self.clip, &inputs, results, |pass| {
             pass.dispatch(count, 1, 1);
@@ -127,8 +135,10 @@ impl Geometry {
         models: impl Iterator<Item = (&'a Model, &'a Place)> + Clone,
         end: Place,
     ) -> Result<Buffer, Error> {
-        let bytes = models.clone().flat_map(|(model, _)| &model.points);
-        let bytes: Vec<u8> = bytes.flat_map(point_bytes).collect();
+        let mut bytes = Vec::with_capacity((end.point * POINT_SIZE) as usize);
+        for point in models.clone().flat_map(|(model, _)| &model.points) {
+            write_point(point, &mut bytes);
+        }
         let size = (end.point + end.surface_vertex) * POINT_SIZE;
         let points = buffers.points.fill(device, &bytes, size)?;
         self.move_with_bones(
@@ -139,8 +149,10 @@ impl Geometry {
             &points,
         )?;
         let grids = models.filter_map(|(model, place)| Some((model.grid.as_ref()?, place)));
-        let samples = grids.clone().flat_map(|(grid, _)| &grid.samples);
-        let samples: Vec<u8> = samples.flat_map(Sample::bytes).collect();
+        let mut samples = Vec::new();
+        for sample in grids.clone().flat_map(|(grid, _)| &grid.samples) {
+            sample.write(&mut samples);
+        }
         if samples.is_empty() {
             return Ok(points);
         }
@@ -172,8 +184,10 @@ impl Geometry {
         points: &Buffer,
     ) -> Result<(), Error> {
         let models = models.filter_map(|(model, place)| Some((model.bones?, &model.points, place)));
-        let weighted = models.clone().flat_map(|(_, points, _)| points);
-        let weights: Vec<u8> = weighted.flat_map(weight_bytes).collect();
+        let mut weights = Vec::new();
+        for point in models.clone().flat_map(|(_, points, _)| points) {
+            write_weights(point, &mut weights);
+        }
         if weights.is_empty() {
             return Ok(());
         }
@@ -205,43 +219,6 @@ fn places(models: &[&Model]) -> (Vec<Place>, Place) {
         place
     });
     (places.collect(), end)
-}
-
-/// The three vertices and the draw of each shape, so one call of the shader is sufficient. The last
-/// group is full. Also gives the number of the groups.
-fn shape_list<'a>(
-    device: &Device,
-    buffer: &mut Storage,
-    models: impl Iterator<Item = (&'a Model, &'a Place)>,
-) -> Result<(Buffer, u32), Error> {
-    let shapes = (0..).zip(models).flat_map(|(draw, (model, place))| {
-        let corners = model.corners.iter();
-        corners.map(move |corners| {
-            let [first, second, third] = corners.map(|corner| place.vertex + corner);
-            [first, second, third, draw]
-        })
-    });
-    let mut shapes: Vec<[u32; 4]> = shapes.collect();
-    let groups = shapes.len().div_ceil(GROUP_SIZE as usize);
-    shapes.resize(groups * GROUP_SIZE as usize, [NO_DRAW; 4]);
-    let buffer = buffer.words(device, shapes.as_flattened().iter().copied())?;
-    Ok((buffer, groups as u32))
-}
-
-/// Divides the vertices of all draws into groups. A group has only one draw, so one call
-/// of the shader is sufficient. Also gives the number of the groups.
-fn group_list(
-    device: &Device,
-    buffer: &mut Storage,
-    counts: impl Iterator<Item = u32>,
-) -> Result<(Buffer, u32), Error> {
-    let groups = (0..).zip(counts).flat_map(|(draw, count)| {
-        let starts = (0..count).step_by(GROUP_SIZE as usize);
-        starts.map(move |first| [draw, first])
-    });
-    let groups: Vec<[u32; 2]> = groups.collect();
-    let buffer = buffer.words(device, groups.as_flattened().iter().copied())?;
-    Ok((buffer, groups.len() as u32))
 }
 
 /// Runs the shader `count` times.
