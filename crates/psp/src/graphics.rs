@@ -6,13 +6,43 @@ use crate::{
 };
 use psp_core::graphics_engine::{GraphicsEngine, Stalls, renderer::Renderer};
 use sdl3::gpu::{Device, ShaderFormat};
-use std::{error::Error, rc::Rc};
+use std::{
+    cell::{Cell, OnceCell},
+    error::Error,
+    rc::Rc,
+};
 
 /// The options of the user for the draws.
 #[derive(Default)]
 pub struct Options {
     pub stalls: Stalls,
     pub watches: Vec<Rc<dyn DrawWatch>>,
+    pub gpu: Gpu,
+}
+
+/// All machines of one run use the same device, because a window can have only one. They share
+/// no buffer and no image. After an error, the next call tries again.
+#[derive(Default)]
+pub struct Gpu {
+    device: OnceCell<Device>,
+    made: Cell<u64>,
+}
+
+impl Gpu {
+    /// All devices that the program made.
+    pub fn made(&self) -> u64 {
+        self.made.get()
+    }
+
+    fn device(&self) -> Result<Device, Box<dyn Error>> {
+        if let Some(device) = self.device.get() {
+            return Ok(device.clone());
+        }
+        let video = sdl3::init()?.video()?;
+        let device = Device::new(&video, ShaderFormat::SPIRV, false)?;
+        self.made.set(self.made.get() + 1);
+        Ok(self.device.get_or_init(|| device).clone())
+    }
 }
 
 /// A program with no draw commands does not need a GPU, so an error is only a message here.
@@ -25,7 +55,8 @@ pub fn engine(options: &Options) -> GraphicsEngine {
 }
 
 pub fn engine_with_renderer(options: &Options) -> Result<GraphicsEngine, Box<dyn Error>> {
-    let renderer = renderer().map_err(|error| format!("there is no renderer: {error}"))?;
+    let renderer =
+        renderer(&options.gpu).map_err(|error| format!("there is no renderer: {error}"))?;
     let mut renderer: Box<dyn Renderer> = Box::new(renderer);
     for watch in &options.watches {
         renderer = Box::new(WatchingRenderer::new(renderer, watch.clone()));
@@ -33,8 +64,6 @@ pub fn engine_with_renderer(options: &Options) -> Result<GraphicsEngine, Box<dyn
     Ok(GraphicsEngine::with_renderer(renderer).with_stalls(options.stalls))
 }
 
-fn renderer() -> Result<GpuRenderer, Box<dyn Error>> {
-    let video = sdl3::init()?.video()?;
-    let device = Device::new(&video, ShaderFormat::SPIRV, false)?;
-    Ok(GpuRenderer::new(device)?)
+fn renderer(gpu: &Gpu) -> Result<GpuRenderer, Box<dyn Error>> {
+    Ok(GpuRenderer::new(gpu.device()?)?)
 }

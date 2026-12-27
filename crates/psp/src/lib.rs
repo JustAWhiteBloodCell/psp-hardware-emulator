@@ -6,7 +6,7 @@ pub mod controls;
 mod disc_options;
 pub mod draw_pictures;
 pub mod draw_watch;
-mod graphics;
+pub mod graphics;
 mod host;
 pub mod input;
 pub mod iso_file;
