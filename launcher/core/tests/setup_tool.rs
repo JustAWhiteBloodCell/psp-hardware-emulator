@@ -21,6 +21,8 @@ fn read(line: &str) -> Option<Event> {
         })),
         "updater" => Some(Event::Check(Updater {
             firmware: value.parse().ok()?,
+            needs_ark: false,
+            absent: Vec::new(),
             refusal: Some("too new".to_owned()),
         })),
         _ => None,

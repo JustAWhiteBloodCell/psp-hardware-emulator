@@ -2,7 +2,7 @@ mod common;
 
 use common::Folder;
 use launcher_core::place::Place;
-use std::path::Path;
+use std::{path::Path, process::Command};
 
 #[test]
 fn the_app_finds_the_project_above_its_own_file() {
@@ -13,6 +13,24 @@ fn the_app_finds_the_project_above_its_own_file() {
     assert_eq!(place.consoles(), folder.path().join("firmware/consoles"));
     // The folder for temporary files can itself be in a project.
     assert!(Place::above(Path::new("/no project/app")).is_none());
+}
+
+#[test]
+fn the_setup_gets_the_folder_of_ark_only_if_there_is_one() {
+    let folder = Folder::new();
+    folder.write("tools/start.py", b"");
+    let place = Place::above(folder.path()).unwrap();
+    let (updater, ark) = (Path::new("/E.PBP"), Path::new("/ARK4"));
+    let last = |command: Command, count: usize| {
+        let all: Vec<_> = command.get_args().map(ToOwned::to_owned).collect();
+        all[all.len() - count..].to_vec()
+    };
+    assert_eq!(last(place.check(updater, None), 2), ["--check", "/E.PBP"]);
+    let with_ark = ["--ark", "/ARK4", "/E.PBP"];
+    assert_eq!(last(place.check(updater, Some(ark)), 3), with_ark);
+    assert_eq!(last(place.setup(updater, Some(ark), "PSP"), 3), with_ark);
+    let without = last(place.setup(updater, None, "PSP"), 3);
+    assert_eq!(without[0], "--console");
 }
 
 #[test]

@@ -1,7 +1,7 @@
 //! Lines in the format of tools/start.py. See docs/launcher.md#setup
 
 use launcher_core::{
-    setup::{Event, Failure, Question, Step, Updater},
+    setup::{Event, Failure, Question, Step},
     setup_lines::read,
 };
 
@@ -72,18 +72,31 @@ fn an_error_tells_the_commands_and_can_have_no_step() {
     );
     assert_eq!(no_file.step, None);
     assert_eq!(no_file.commands, [""; 0]);
+    let ark = failure(
+        r#"{"event": "error", "step": null, "code": "ark-files", "text": "T", "commands": [],
+            "absent": ["A"]}"#,
+    );
+    assert_eq!(ark.absent, ["A"]);
 }
 
 #[test]
 fn a_check_has_a_reason_only_if_the_firmware_cannot_start() {
     let check = |line| match read(line) {
-        Some(Event::Check(Updater { firmware, refusal })) => (firmware.to_string(), refusal),
+        Some(Event::Check(check)) => (check.firmware.to_string(), check.absent, check.refusal),
         event => panic!("{event:?}"),
     };
-    let good = r#"{"event": "check", "version": "2.50", "can_start": true, "reason": null}"#;
-    assert_eq!(check(good), (name("2.50"), None));
-    let bad = r#"{"event": "check", "version": "6.60", "can_start": false, "reason": "R"}"#;
-    assert_eq!(check(bad), (name("6.60"), Some(name("R"))));
+    let good = r#"{"event": "check", "version": "2.50", "can_start": true, "reason": null,
+                   "needs_ark": false, "absent": []}"#;
+    assert_eq!(check(good), (name("2.50"), vec![], None));
+    let bad = r#"{"event": "check", "version": "6.60", "can_start": false, "reason": "R",
+                  "needs_ark": false, "absent": []}"#;
+    assert_eq!(check(bad), (name("6.60"), vec![], Some(name("R"))));
+    let ark = r#"{"event": "check", "version": "6.61", "can_start": false, "reason": "R",
+                  "needs_ark": true, "absent": ["A", "B"]}"#;
+    assert_eq!(
+        check(ark),
+        (name("6.61"), vec![name("A"), name("B")], Some(name("R")))
+    );
 }
 
 /// The app then shows the line to the person.
@@ -98,7 +111,9 @@ fn an_incomplete_or_unknown_line_is_no_event() {
         r#"{"event": "ask", "id": "new", "text": "T", "address": "A"}"#,
         r#"{"event": "progress", "step": "nand", "done": -1, "of": 9}"#,
         r#"{"event": "steps", "steps": [{"id": "keys"}]}"#,
-        r#"{"event": "check", "version": "2.50", "can_start": false, "reason": null}"#,
+        r#"{"event": "check", "version": "2.50", "can_start": false, "reason": null, "needs_ark": false, "absent": []}"#,
+        r#"{"event": "check", "version": "2.50", "can_start": true, "reason": null}"#,
+        r#"{"event": "error", "step": null, "code": "ark-files", "text": "T", "commands": []}"#,
     ] {
         assert_eq!(read(line), None, "{line}");
     }

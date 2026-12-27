@@ -2,6 +2,7 @@
 
 mod actions;
 pub mod app;
+mod ark_page;
 mod consoles_page;
 mod discs_page;
 mod files_page;

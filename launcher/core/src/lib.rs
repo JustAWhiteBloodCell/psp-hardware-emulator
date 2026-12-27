@@ -1,5 +1,6 @@
 //! The logic of the desktop app, without a window. See docs/launcher.md
 
+pub mod ark;
 pub mod consoles;
 pub mod copies;
 pub mod disc_list;

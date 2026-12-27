@@ -1,6 +1,9 @@
 #![allow(dead_code, reason = "each test file uses a different part")]
 
-use gpui::{AppContext, Context, HeadlessAppContext, WindowHandle, px, size};
+use gpui::{
+    AppContext, Context, ExternalPaths, FileDropEvent, HeadlessAppContext, Modifiers,
+    TestAppContext, VisualTestContext, WindowHandle, point, px, size,
+};
 use launcher::app::Launcher;
 use launcher_core::place::Place;
 use std::{
@@ -17,12 +20,36 @@ from pathlib import Path
 def write(event, **values):
     print(json.dumps({"event": event, **values}), flush=True)
 
+def option(name):
+    return Path(sys.argv[sys.argv.index(name) + 1]) if name in sys.argv else None
+
+def problem():
+    """The code, the text and the absent files, if the version or the folder of ARK-4 is not correct."""
+    if version == "6.60":
+        return "cannot-start", "The emulator cannot start firmware 6.60 yet.", []
+    if ark and version != "6.61":
+        return "cannot-start", "ARK-4 needs the updater of 6.61.", []
+    if version != "6.61" or console and all((console / name).exists() for name in ("nand.bin", "stick.img")):
+        return None
+    if not ark:
+        return "needs-ark", "Use --ark in the terminal.", []
+    absent = [name for name in ("cipl_01g.bin", "ARK_01234/FLASH0.ARK") if not (ark / name).is_file()]
+    return ("ark-files", "Use --ark again in the terminal.", absent) if absent else None
+
 updater = Path(sys.argv[-1]).read_text()
+version = {"new": "6.60", "old": "1.50", "ark": "6.61"}.get(updater, "2.50")
+ark, console = option("--ark"), option("--console")
+code, reason, absent = problem() or (None, None, [])
 if "--check" in sys.argv:
-    is_new = updater == "new"
-    write("check", version={"new": "6.60", "old": "1.50"}.get(updater, "2.50"), can_start=not is_new,
-          reason="The emulator cannot start firmware 6.60 yet." if is_new else None)
+    write("check", version=version, can_start=code is None, reason=reason, needs_ark=version == "6.61", absent=absent)
     sys.exit()
+if code:
+    write("error", step=None, code=code, text=reason, commands=[],
+          **({"absent": absent} if code == "ark-files" else {}))
+    sys.exit(1)
+(console / "firmware-version").write_text(version)
+if version == "6.61":
+    (console / "custom-firmware").write_text("ARK-4")
 names = {"programs": "Look for the necessary programs", "keys": "Get the keys",
          "emulator": "Build the emulator", "nand": "Make the image of the firmware"}
 write("steps", steps=[{"id": name, "text": text} for name, text in names.items()])
@@ -47,10 +74,8 @@ if updater == "slow":
     write("ask", id="network", text="Wait here", address="https://example.org")
     sys.stdin.readline()
 write("done", step="nand")
-folder = Path(sys.argv[sys.argv.index("--console") + 1])
-(folder / "nand.bin").touch()
-(folder / "firmware-version").write_text("2.50")
-write("ready", console=str(folder))
+(console / "nand.bin").touch()
+write("ready", console=str(console))
 "#;
 
 pub struct Project {
@@ -85,6 +110,13 @@ impl Project {
         for tool in ["stick_image.py", "fat_names.py", "fat_volume.py"] {
             fs::copy(tools.join(tool), self.folder.join("tools").join(tool)).unwrap();
         }
+    }
+
+    /// Only the names of an ARK-4 release, for the invented tool above.
+    pub fn ark(&self, folder: &str) -> PathBuf {
+        self.write(&format!("{folder}/cipl_01g.bin"), b"invented");
+        self.write(&format!("{folder}/ARK_01234/FLASH0.ARK"), b"invented");
+        self.folder.join(folder)
     }
 
     pub fn folder(&self) -> &Path {
@@ -159,5 +191,60 @@ impl Shown {
             let file = Path::new(&folder).join(format!("{name}.png"));
             picture.save(file).unwrap();
         }
+    }
+}
+
+/// The app, used only with clicks, keys and selected files.
+pub struct Window(pub VisualTestContext);
+
+impl Window {
+    pub fn new(project: &Project) -> Self {
+        let mut cx = TestAppContext::single();
+        let place = Place::above(project.folder()).unwrap();
+        let window = cx.open_window(size(px(960.0), px(640.0)), |_, cx| Launcher::new(place, cx));
+        cx.run_until_parked();
+        Self(VisualTestContext::from_window(window.into(), &cx))
+    }
+
+    /// Clicks each button in the middle. If two have the same text, it takes the last one.
+    pub fn click(&mut self, names: &[&'static str]) {
+        for name in names {
+            let bounds = self.0.debug_bounds(name);
+            let bounds = bounds.unwrap_or_else(|| panic!("there is no button \"{name}\""));
+            self.0.simulate_click(bounds.center(), Modifiers::none());
+            self.0.run_until_parked();
+        }
+    }
+
+    /// Answers the dialog of the system.
+    pub fn select(&mut self, path: &Path) {
+        self.select_all(vec![path.to_owned()]);
+    }
+
+    pub fn select_all(&mut self, paths: Vec<PathBuf>) {
+        self.0.simulate_path_prompt_response(|_| Some(paths));
+        self.0.run_until_parked();
+    }
+
+    /// Writes a new name into the field in place of the old one.
+    pub fn write(&mut self, old: &str, new: &str) {
+        for _ in old.chars() {
+            self.0.simulate_keystrokes("backspace");
+        }
+        self.0.simulate_input(new);
+    }
+
+    pub fn drop_file(&mut self, path: &Path) {
+        let position = point(px(500.0), px(400.0));
+        let paths = ExternalPaths(vec![path.to_owned()].into());
+        self.0
+            .simulate_event(FileDropEvent::Entered { position, paths });
+        self.0.simulate_event(FileDropEvent::Submit { position });
+        self.0.run_until_parked();
+    }
+
+    /// Finds a part with its selector.
+    pub fn shows(&mut self, name: &'static str) -> bool {
+        self.0.debug_bounds(name).is_some()
     }
 }

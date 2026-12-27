@@ -1,7 +1,7 @@
 mod common;
 
 use common::Folder;
-use launcher_core::consoles::{Consoles, Error, State};
+use launcher_core::consoles::{Console, Consoles, Error, State};
 use std::{fs, fs::File, ops::ControlFlow, path::Path};
 
 const GO_ON: fn(u64, u64) -> ControlFlow<()> = |_, _| ControlFlow::Continue(());
@@ -240,11 +240,19 @@ fn the_list_tells_the_firmware() {
     let (folder, consoles) = root_with(&["new", "old"]);
     folder.write("new/firmware-version", b"2.50");
     let list = consoles.list().unwrap();
-    let firmware: Vec<_> = list
-        .iter()
-        .map(|c| c.firmware.map(|v| v.to_string()))
-        .collect();
+    let firmware: Vec<_> = list.iter().map(Console::firmware_text).collect();
     assert_eq!(firmware, [Some("2.50".to_owned()), None]);
+}
+
+#[test]
+fn a_copy_also_tells_the_custom_firmware() {
+    let (folder, consoles) = root_with(&["PSP"]);
+    folder.write("PSP/firmware-version", b"6.61");
+    folder.write("PSP/custom-firmware", b"ARK-4");
+    consoles.duplicate("PSP", "copy", GO_ON).unwrap();
+    consoles.delete("PSP").unwrap();
+    let copy = &consoles.list().unwrap()[0];
+    assert_eq!(copy.firmware_text().unwrap(), "6.61 with ARK-4");
 }
 
 #[test]
@@ -258,12 +266,30 @@ fn a_new_console_gets_a_name_that_is_free() {
 fn a_setup_that_stopped_can_continue_with_the_same_updater() {
     let (folder, consoles) = root_with(&["ready"]);
     let updater = folder.write("EBOOT.PBP", b"");
-    consoles.begin_setup("PSP", &updater).unwrap();
+    consoles.begin_setup("PSP", &updater, None).unwrap();
     assert_eq!(consoles.updater("PSP"), Some(updater.clone()));
-    consoles.begin_setup("PSP", &updater).unwrap();
+    consoles.begin_setup("PSP", &updater, None).unwrap();
     fs::remove_file(&updater).unwrap();
     assert_eq!(consoles.updater("PSP"), None);
     consoles.delete("PSP").unwrap();
-    let result = consoles.begin_setup("ready", &updater);
+    let result = consoles.begin_setup("ready", &updater, None);
     assert!(matches!(result, Err(Error::Exists)));
+}
+
+#[test]
+fn a_setup_that_stopped_knows_the_folder_of_ark() {
+    let (folder, consoles) = root_with(&[]);
+    let updater = folder.write("EBOOT.PBP", b"");
+    let ark = folder.path().join("ARK4");
+    fs::create_dir(&ark).unwrap();
+    consoles.begin_setup("PSP", &updater, Some(&ark)).unwrap();
+    assert_eq!(consoles.ark("PSP"), Some(ark.clone()));
+    fs::remove_dir(&ark).unwrap();
+    assert_eq!(consoles.ark("PSP"), None);
+    fs::create_dir(&ark).unwrap();
+    // A different updater does not use the folder.
+    consoles.begin_setup("PSP", &updater, None).unwrap();
+    assert_eq!(consoles.ark("PSP"), None);
+    consoles.begin_setup("PSP", &updater, Some(&ark)).unwrap();
+    consoles.delete("PSP").unwrap();
 }

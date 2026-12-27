@@ -22,6 +22,10 @@ pub enum Event {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Updater {
     pub firmware: Version,
+    /// 6.61 needs the folder of an ARK-4 release, also if the person gave a correct one.
+    pub needs_ark: bool,
+    /// The names of the files that the folder of ARK-4 does not have.
+    pub absent: Vec<String>,
     /// The reason why the emulator cannot start this firmware.
     pub refusal: Option<String>,
 }
@@ -48,6 +52,8 @@ pub struct Failure {
     pub text: String,
     /// The person starts these commands and then tries again.
     pub commands: Vec<String>,
+    /// Only `ark-files` has these names.
+    pub absent: Vec<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

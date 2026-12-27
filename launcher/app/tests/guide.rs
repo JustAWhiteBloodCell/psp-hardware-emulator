@@ -18,6 +18,15 @@ fn a_picture_shows_the_page_for_the_updater() {
 }
 
 #[test]
+fn a_picture_shows_the_page_for_the_folder_of_ark() {
+    let project = Project::new("guide-ark");
+    let updater = project.write("EBOOT.PBP", b"ark");
+    let mut shown = Shown::with_height(&project, 290.0);
+    shown.act(|launcher, cx| launcher.use_file(&updater, cx));
+    shown.picture("app-ark-folder");
+}
+
+#[test]
 fn a_picture_shows_the_first_run_of_a_console() {
     let project = Project::new("guide-consoles");
     for version in ["1.50", "2.50"] {

@@ -2,7 +2,8 @@
 
 The desktop app makes PSP consoles on your computer, and starts them in a window. You do not need a terminal after the first command. You need these files:
 
-- **The updater of a firmware from 1.50 to 2.50.** It is a file with the name `EBOOT.PBP`. This project has no firmware, and this page does not tell where to get it.
+- **The updater of a firmware from 1.50 to 2.50, or of 6.61.** It is a file with the name `EBOOT.PBP`. This project has no firmware, and this page does not tell where to get it.
+- **The folder of an ARK-4 release,** only for firmware 6.61. [Firmware 6.61 with ARK-4](#firmware-661-with-ark-4) has the steps.
 - **An ISO file,** if you want to start a disc.
 
 If you want to use only a terminal, read the [quickstart](setup.md#quickstart).
@@ -45,10 +46,26 @@ This page of the app tells you which file to select:
 
 The name of the new console is its version, for example "PSP 2.50". If you click "Stop" or an error comes, nothing is lost. Click "Continue the setup" on the page "Consoles", or "Try again".
 
+### Firmware 6.61 with ARK-4
+
+ARK-4 is custom firmware. The emulator starts 6.61 only with files of ARK-4, because we have no copy of the [boot ROM](hardware/boot.md) of the PSP. This project does not have ARK-4, and this page does not tell where to get it.
+
+1. If your ARK-4 release is a ZIP file, extract it first.
+2. Do the steps of [Make a console](#make-a-console) with the updater of 6.61. The app then asks for ARK-4.
+3. Click "Select the folder", and select the folder of the release. You can also drop the folder on the window.
+
+This is the page for the folder:
+
+![The page that asks for the folder of ARK-4, with three buttons](pictures/app-ark-folder.png)
+
+If the app shows names of absent files, select a different folder, or extract the release again. If you selected the incorrect updater, click "Select a different updater".
+
+When the folder is correct, the setup starts immediately. The page "Consoles" shows "Firmware 6.61 with ARK-4" for this console.
+
 ### The first start
 
 1. Click "Start". A new window shows the console.
-2. A blue page tells that the settings are corrupted. This is correct, because a new console has no settings. Press the key C.
+2. A blue page tells that the settings are corrupted. This is correct, because a new console has no settings. Press the key C. Firmware 6.61 with ARK-4 does not show this page.
 3. Select your settings. The right arrow key goes to the next page.
 4. On the last page, press the key X.
 5. When you see the menu, click `End` above the picture. This writes your settings.
@@ -133,7 +150,8 @@ Click "Close" next to a message to remove it.
 
 | Message | What to do |
 |---|---|
-| "the emulator cannot start firmware ..." | Use an updater from 1.50 to 2.50 |
+| "the emulator cannot start firmware ..." | Use an updater from 1.50 to 2.50, or of 6.61 |
+| "This folder is not a complete ARK-4 release." | Extract the release again, and select its folder |
 | "... is not a correct updater" | Select a different file. A firmware file has the name `EBOOT.PBP`, but a program for the PSP has the same name |
 | "Open a terminal, and start these commands." | Click "Copy the commands", and start them in a terminal. Then click "Try again" |
 | "the setup cannot continue without the network" | Click "Try again", and then "Yes" |

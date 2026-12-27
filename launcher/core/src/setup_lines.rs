@@ -20,9 +20,12 @@ pub fn read(line: &str) -> Option<Event> {
             step: step(),
             code: text(&line, "code")?,
             text: text(&line, "text")?,
-            commands: list(&line, "commands", |command| {
-                Some(command.as_str()?.to_owned())
-            })?,
+            commands: list(&line, "commands", read_text)?,
+            absent: if line.get("code")? == "ark-files" {
+                list(&line, "absent", read_text)?
+            } else {
+                Vec::new()
+            },
         }),
         "ready" => Event::Ready(text(&line, "console")?.into()),
         "check" => Event::Check(read_check(&line)?),
@@ -45,8 +48,14 @@ fn read_check(line: &Value) -> Option<Updater> {
     };
     Some(Updater {
         firmware: text(line, "version")?.parse().ok()?,
+        needs_ark: line.get("needs_ark")?.as_bool()?,
+        absent: list(line, "absent", read_text)?,
         refusal,
     })
+}
+
+fn read_text(value: &Value) -> Option<String> {
+    Some(value.as_str()?.to_owned())
 }
 
 fn text(value: &Value, name: &str) -> Option<String> {

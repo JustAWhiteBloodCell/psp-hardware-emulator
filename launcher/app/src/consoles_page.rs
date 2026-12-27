@@ -33,7 +33,12 @@ pub fn render(launcher: &Launcher, cx: &Context<'_, Launcher>) -> Div {
                 let is_open = launcher.open_console.as_ref() == Some(&console.name);
                 let is_first = launcher.has_help(&console.name);
                 row(launcher, console, is_open, cx).when(is_first, |row| {
-                    row.child(div().px_4().py_3().child(parts::first_start()))
+                    row.child(
+                        div()
+                            .px_4()
+                            .py_3()
+                            .child(parts::first_start(console.custom_firmware.is_some())),
+                    )
                 })
             }
         }))
@@ -46,7 +51,7 @@ fn row(launcher: &Launcher, console: &Console, is_open: bool, cx: &Context<'_, L
         State::Incomplete => ("The setup is not complete", parts::danger()),
     };
     let firmware = console
-        .firmware
+        .firmware_text()
         .map(|version| format!("Firmware {version}"));
     let detail = div()
         .flex()

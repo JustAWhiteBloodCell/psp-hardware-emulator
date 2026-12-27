@@ -12,7 +12,7 @@ use std::{
 const IMAGE: &str = "nand.bin";
 const LOCK: &str = "lock";
 /// All files of a console. Each program first writes a file with `.new` at its end.
-const FILES: [&str; 8] = [
+const FILES: [&str; 9] = [
     IMAGE,
     "stick.img",
     "nand.changes",
@@ -21,11 +21,16 @@ const FILES: [&str; 8] = [
     "stick.changes.first",
     "menu.state",
     FIRMWARE,
+    CUSTOM_FIRMWARE,
 ];
 /// tools/start.py writes the version into this file.
 const FIRMWARE: &str = "firmware-version";
+/// tools/start.py writes `ARK-4` here. Other consoles do not have this file.
+const CUSTOM_FIRMWARE: &str = "custom-firmware";
 /// The app writes the path of the updater here, to continue a setup.
 const UPDATER: &str = "updater-path";
+/// The path of the folder of ARK-4, also to continue a setup.
+const ARK: &str = "ark-path";
 const MOST_COPIES: u32 = 9999;
 const LONGEST_NAME: usize = 64;
 
@@ -35,6 +40,18 @@ pub struct Console {
     pub state: State,
     /// An old console does not tell it.
     pub firmware: Option<Version>,
+    pub custom_firmware: Option<String>,
+}
+
+impl Console {
+    /// For example `6.61 with ARK-4`.
+    pub fn firmware_text(&self) -> Option<String> {
+        let version = self.firmware?;
+        Some(match &self.custom_firmware {
+            Some(custom) => format!("{version} with {custom}"),
+            None => version.to_string(),
+        })
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -101,11 +118,12 @@ impl Consoles {
             let name = entry.file_name().into_string().unwrap_or_default();
             if is_safe(&name) && entry.file_type()?.is_dir() {
                 let state = state_of(&entry.path())?;
-                let firmware = fs::read_to_string(entry.path().join(FIRMWARE));
+                let fact = |file| fs::read_to_string(entry.path().join(file)).ok();
                 consoles.push(Console {
                     name,
                     state,
-                    firmware: firmware.ok().and_then(|text| text.trim().parse().ok()),
+                    firmware: fact(FIRMWARE).and_then(|text| text.trim().parse().ok()),
+                    custom_firmware: fact(CUSTOM_FIRMWARE).map(|text| text.trim().to_owned()),
                 });
             }
         }
@@ -127,7 +145,7 @@ impl Consoles {
     }
 
     /// Makes the folder for a setup, or uses the one of a setup that stopped.
-    pub fn begin_setup(&self, name: &str, updater: &Path) -> Result<()> {
+    pub fn begin_setup(&self, name: &str, updater: &Path, ark: Option<&Path>) -> Result<()> {
         if !is_safe(name) {
             return Err(Error::Name);
         }
@@ -136,15 +154,29 @@ impl Consoles {
         if console.folder.join(IMAGE).exists() {
             return Err(Error::Exists);
         }
-        // With a path that is not text, the person selects the file again.
-        let path = updater.to_str().unwrap_or_default();
-        Ok(fs::write(console.folder.join(UPDATER), path)?)
+        write_path(&console.folder.join(UPDATER), updater)?;
+        let file = console.folder.join(ARK);
+        match ark {
+            Some(ark) => write_path(&file, ark)?,
+            None if file.exists() => fs::remove_file(file)?,
+            None => {}
+        }
+        Ok(())
     }
 
     /// The updater of a setup that stopped, if the file still exists.
     pub fn updater(&self, name: &str) -> Option<PathBuf> {
-        let path = fs::read_to_string(self.folder(name).ok()?.join(UPDATER)).ok()?;
-        Some(PathBuf::from(path)).filter(|path| path.is_file())
+        self.path_in(name, UPDATER).filter(|path| path.is_file())
+    }
+
+    /// The folder of ARK-4 for a setup that stopped, if it still exists.
+    pub fn ark(&self, name: &str) -> Option<PathBuf> {
+        self.path_in(name, ARK).filter(|path| path.is_dir())
+    }
+
+    fn path_in(&self, name: &str, file: &str) -> Option<PathBuf> {
+        let path = fs::read_to_string(self.folder(name).ok()?.join(file)).ok()?;
+        Some(path.into())
     }
 
     pub fn rename(&self, old: &str, new: &str) -> Result<()> {
@@ -279,6 +311,11 @@ impl Consoles {
     }
 }
 
+/// With a path that is not text, the person selects it again.
+fn write_path(file: &Path, path: &Path) -> io::Result<()> {
+    fs::write(file, path.to_str().unwrap_or_default())
+}
+
 /// Gives `name`, `name 2` and so on. An empty name tells that there are too many.
 pub(crate) fn first_free(name: &str, is_free: impl Fn(&String) -> bool) -> String {
     std::iter::once(name.to_owned())
@@ -340,7 +377,7 @@ fn remove_rest(folder: &Path) -> Result<()> {
 
 fn is_known(file: &str) -> bool {
     let file = file.strip_suffix(".new").unwrap_or(file);
-    file == LOCK || file == UPDATER || FILES.contains(&file)
+    [LOCK, UPDATER, ARK].contains(&file) || FILES.contains(&file)
 }
 
 /// The name is also the name of the folder.

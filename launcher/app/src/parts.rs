@@ -128,19 +128,27 @@ pub fn empty(text: impl Into<SharedString>) -> Div {
 }
 
 /// The same steps are in tools/start.py. Without them, the blue page looks like an error.
-pub fn first_start() -> Div {
+/// 6.61 with ARK-4 has no blue page.
+pub fn first_start(has_ark: bool) -> Div {
+    let blue =
+        "A blue page tells that the settings are corrupted. This is correct. Press the key C.";
     let steps = [
-        "1. A blue page tells that the settings are corrupted. This is correct. Press the key C.",
-        "2. Select your settings. The right arrow key goes to the next page.",
-        "3. On the last page, press the key X.",
-        "4. When you see the menu, click \"End\" above the picture.",
+        "Select your settings. The right arrow key goes to the next page.",
+        "On the last page, press the key X.",
+        "When you see the menu, click \"End\" above the picture.",
     ];
+    let steps = (!has_ark).then_some(blue).into_iter().chain(steps);
     div()
+        .debug_selector(move || if has_ark { "first start" } else { "blue page" }.to_owned())
         .flex()
         .flex_col()
         .gap_1()
         .child("At the first start, do these steps in the window of the console:")
-        .children(steps)
+        .children(
+            (1..)
+                .zip(steps)
+                .map(|(number, step)| format!("{number}. {step}")),
+        )
 }
 
 /// Does `act` after a click, and draws the page again.

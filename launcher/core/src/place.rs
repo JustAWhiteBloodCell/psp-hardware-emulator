@@ -62,16 +62,19 @@ impl Place {
         command
     }
 
-    pub fn check(&self, updater: &Path) -> Command {
+    /// `ark` is the folder of an ARK-4 release. Only 6.61 uses it.
+    pub fn check(&self, updater: &Path, ark: Option<&Path>) -> Command {
         let mut command = self.tool(SETUP);
-        command.arg("--check").arg(updater);
+        command.arg("--check");
+        add_files(&mut command, updater, ark);
         command
     }
 
-    pub fn setup(&self, updater: &Path, console: &str) -> Command {
+    pub fn setup(&self, updater: &Path, ark: Option<&Path>, console: &str) -> Command {
         let mut command = self.tool(SETUP);
         command.args(["--events", "--setup-only", "--console"]);
-        command.arg(self.consoles().join(console)).arg(updater);
+        command.arg(self.consoles().join(console));
+        add_files(&mut command, updater, ark);
         command
     }
 
@@ -83,4 +86,11 @@ impl Place {
             .current_dir(&self.0);
         command
     }
+}
+
+fn add_files(command: &mut Command, updater: &Path, ark: Option<&Path>) {
+    if let Some(ark) = ark {
+        command.arg("--ark").arg(ark);
+    }
+    command.arg(updater);
 }

@@ -192,6 +192,11 @@ impl Launcher {
 
     /// A disc and an updater have different pages.
     pub fn use_file(&mut self, path: &Path, cx: &mut Context<'_, Self>) {
+        if self.wants_ark() && path.is_dir() {
+            self.page = Page::Setup;
+            self.use_ark(path, cx);
+            return;
+        }
         let extension = path.extension().unwrap_or_default().to_ascii_lowercase();
         if ["iso", "cso", "zso", "dax"]
             .iter()

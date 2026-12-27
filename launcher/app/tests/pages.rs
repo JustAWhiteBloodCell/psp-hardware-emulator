@@ -75,6 +75,23 @@ fn a_firmware_that_cannot_start_makes_no_console() {
 }
 
 #[test]
+fn the_page_shows_the_absent_files_of_ark() {
+    let project = Project::new("ark-page");
+    let updater = project.write("EBOOT.PBP", b"ark");
+    let folder = project.folder().join("empty");
+    fs::create_dir(&folder).unwrap();
+    let mut shown = Shown::new(&project);
+    shown.act(|launcher, cx| launcher.use_file(&updater, cx));
+    shown.act(|launcher, cx| launcher.use_file(&folder, cx));
+    shown.picture("setup-ark-files");
+    shown.act(|launcher, cx| launcher.use_file(&project.ark("ARK4"), cx));
+    shown.act(|launcher, cx| launcher.answer(true, cx));
+    shown.picture("setup-ark-ready");
+    shown.act(|launcher, _| launcher.show(Page::Consoles));
+    shown.picture("consoles-ark");
+}
+
+#[test]
 fn a_setup_with_an_error_continues_in_the_same_folder() {
     let project = Project::new("error");
     let updater = project.write("EBOOT.PBP", b"absent");

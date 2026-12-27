@@ -4,57 +4,8 @@ mod common;
 #[path = "../../core/tests/common/disc.rs"]
 mod disc;
 
-use common::Project;
-use gpui::{Modifiers, TestAppContext, VisualTestContext, px, size};
-use launcher::app::Launcher;
-use launcher_core::place::Place;
-use std::{
-    fs,
-    os::unix::fs::PermissionsExt,
-    path::{Path, PathBuf},
-    thread,
-    time::Duration,
-};
-
-struct Window(VisualTestContext);
-
-impl Window {
-    fn new(project: &Project) -> Self {
-        let mut cx = TestAppContext::single();
-        let place = Place::above(project.folder()).unwrap();
-        let window = cx.open_window(size(px(960.0), px(640.0)), |_, cx| Launcher::new(place, cx));
-        cx.run_until_parked();
-        Self(VisualTestContext::from_window(window.into(), &cx))
-    }
-
-    /// Clicks each button in the middle. If two have the same text, it takes the last one.
-    fn click(&mut self, names: &[&'static str]) {
-        for name in names {
-            let bounds = self.0.debug_bounds(name);
-            let bounds = bounds.unwrap_or_else(|| panic!("there is no button \"{name}\""));
-            self.0.simulate_click(bounds.center(), Modifiers::none());
-            self.0.run_until_parked();
-        }
-    }
-
-    /// Answers the dialog of the system.
-    fn select(&mut self, path: &Path) {
-        self.select_all(vec![path.to_owned()]);
-    }
-
-    fn select_all(&mut self, paths: Vec<PathBuf>) {
-        self.0.simulate_path_prompt_response(|_| Some(paths));
-        self.0.run_until_parked();
-    }
-
-    /// Writes a new name into the field in place of the old one.
-    fn write(&mut self, old: &str, new: &str) {
-        for _ in old.chars() {
-            self.0.simulate_keystrokes("backspace");
-        }
-        self.0.simulate_input(new);
-    }
-}
+use common::{Project, Window};
+use std::{fs, os::unix::fs::PermissionsExt, thread, time::Duration};
 
 fn console(project: &Project) {
     project.use_real_tools();

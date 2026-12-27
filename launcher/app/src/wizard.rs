@@ -3,6 +3,9 @@
 use crate::app::{Launcher, Page};
 use gpui::{AppContext, Context, SharedString};
 use launcher_core::{
+    ark,
+    consoles::Console,
+    discs::Version,
     setup::{Event, Setup, Updater},
     setup_lines,
     setup_tool::{self, Error, Stopper, Tool},
@@ -19,7 +22,9 @@ pub struct Wizard {
     /// A setup that stopped continues in its folder.
     pub(crate) console: Option<String>,
     pub(crate) step: WizardStep,
-    updater: Option<PathBuf>,
+    pub(crate) updater: Option<PathBuf>,
+    /// The folder of an ARK-4 release, only for the present updater.
+    pub(crate) ark: Option<PathBuf>,
     /// Only the task with this number can change the wizard. Each new file gets a new number.
     id: u64,
 }
@@ -27,6 +32,8 @@ pub struct Wizard {
 pub enum WizardStep {
     /// The text tells why the last file is not possible.
     SelectFile(Option<SharedString>),
+    /// 6.61 needs a folder of ARK-4. The text tells why the last one is not possible.
+    SelectArk(Option<SharedString>),
     ReadsFile,
     Works(Box<Work>),
 }
@@ -55,10 +62,14 @@ impl Wizard {
         matches!(&self.step, WizardStep::Works(work) if work.setup.console().is_some())
     }
 
+    pub(crate) fn has_ark(&self) -> bool {
+        self.ark.is_some()
+    }
+
     fn work(&mut self) -> Option<&mut Work> {
         match &mut self.step {
             WizardStep::Works(work) => Some(work),
-            WizardStep::SelectFile(_) | WizardStep::ReadsFile => None,
+            WizardStep::SelectFile(_) | WizardStep::SelectArk(_) | WizardStep::ReadsFile => None,
         }
     }
 }
@@ -68,15 +79,17 @@ impl Launcher {
     pub fn open_wizard(&mut self, console: Option<String>, cx: &mut Context<'_, Self>) {
         self.stop_setup();
         let updater = console.as_ref().and_then(|name| self.store.updater(name));
+        let ark = console.as_ref().and_then(|name| self.store.ark(name));
         self.wizard = Some(Wizard {
             console,
             step: WizardStep::SelectFile(None),
             updater: None,
+            ark: None,
             id: 0,
         });
         self.show(Page::Setup);
         if let Some(updater) = updater {
-            self.use_updater(&updater, cx);
+            self.examine(&updater, ark, cx);
         }
     }
 
@@ -104,6 +117,15 @@ impl Launcher {
 
     /// Finds the version of the file, and then does the complete setup.
     pub(crate) fn use_updater(&mut self, file: &Path, cx: &mut Context<'_, Self>) {
+        self.examine(file, None, cx);
+    }
+
+    pub(crate) fn examine(
+        &mut self,
+        file: &Path,
+        ark: Option<PathBuf>,
+        cx: &mut Context<'_, Self>,
+    ) {
         let Some(wizard) = &mut self.wizard else {
             return;
         };
@@ -116,7 +138,9 @@ impl Launcher {
         self.last_task += 1;
         wizard.id = self.last_task;
         let id = wizard.id;
-        let (command, log) = (self.place.check(file), self.place.log());
+        let command = self.place.check(file, ark.as_deref());
+        wizard.ark = ark;
+        let log = self.place.log();
         let answer = cx.background_spawn(async move { check(command, &log) });
         cx.spawn(async move |this, cx| {
             let answer = answer.await;
@@ -135,34 +159,57 @@ impl Launcher {
     }
 
     fn checked(&mut self, answer: Result<Updater, String>, cx: &mut Context<'_, Self>) {
-        let refusal = match answer {
+        let Some(wizard) = &mut self.wizard else {
+            return;
+        };
+        wizard.step = match answer {
             Ok(Updater {
                 firmware,
                 refusal: None,
+                ..
             }) => {
-                self.begin(&format!("PSP {firmware}"), cx);
+                self.begin(firmware, cx);
                 return;
             }
+            Ok(Updater {
+                needs_ark: true,
+                absent,
+                refusal: Some(reason),
+                ..
+            }) => WizardStep::SelectArk(
+                wizard
+                    .ark
+                    .take()
+                    .map(|_| ark::problem(&absent).unwrap_or(reason).into()),
+            ),
             Ok(Updater {
                 refusal: Some(refusal),
                 ..
             })
-            | Err(refusal) => refusal,
+            | Err(refusal) => WizardStep::SelectFile(Some(refusal.into())),
         };
-        if let Some(wizard) = &mut self.wizard {
-            wizard.step = WizardStep::SelectFile(Some(refusal.into()));
-        }
     }
 
-    /// `usual` is the name of a new console.
-    fn begin(&mut self, usual: &str, cx: &mut Context<'_, Self>) {
+    /// The folder of a setup that stopped is only for its own firmware.
+    fn begin(&mut self, firmware: Version, cx: &mut Context<'_, Self>) {
+        self.load();
         let Some(wizard) = &mut self.wizard else {
             return;
         };
-        let free = || self.store.free_name(usual);
+        let is_different = |console: &Console| {
+            Some(&console.name) == wizard.console.as_ref()
+                && console.firmware.is_some_and(|old| old != firmware)
+        };
+        if self.consoles.iter().any(is_different) {
+            wizard.console = None;
+        }
+        let free = || self.store.free_name(&format!("PSP {firmware}"));
         let name = wizard.console.get_or_insert_with(free).clone();
         let updater = wizard.updater.clone().unwrap_or_default();
-        if let Err(error) = self.store.begin_setup(&name, &updater) {
+        if let Err(error) = self
+            .store
+            .begin_setup(&name, &updater, wizard.ark.as_deref())
+        {
             wizard.step = WizardStep::SelectFile(Some(error.to_string().into()));
             return;
         }
@@ -178,7 +225,7 @@ impl Launcher {
             return;
         };
         let mut work = Box::new(Work::default());
-        let command = self.place.setup(updater, name);
+        let command = self.place.setup(updater, wizard.ark.as_deref(), name);
         match Tool::start(command, &self.place.log(), setup_lines::read) {
             Ok(tool) => {
                 work.stopper = Some(tool.stopper());
@@ -210,6 +257,12 @@ impl Launcher {
     /// Gives the tool back if it must continue now.
     fn apply(&mut self, tool: Tool, event: Result<Option<Event>, Error>) -> Option<Tool> {
         let log = self.place.log();
+        if let (Ok(Some(Event::Error(failure))), Some(wizard)) = (&event, &mut self.wizard)
+            && ark::is_reason(&failure.code)
+        {
+            wizard.step = WizardStep::SelectArk(ark::problem(&failure.absent).map(Into::into));
+            return None;
+        }
         let work = self.wizard.as_mut().and_then(Wizard::work)?;
         match event {
             Ok(Some(event)) => {

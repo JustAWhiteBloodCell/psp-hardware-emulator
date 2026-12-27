@@ -60,6 +60,7 @@ fn a_failure_shows_at_its_step() {
         code: name("no-network"),
         text: name("The computer is not online."),
         commands: Vec::new(),
+        absent: Vec::new(),
     };
     setup.apply(Event::Error(failure.clone()));
     assert_eq!(statuses(&setup), [Status::Failed, Status::Waits]);
