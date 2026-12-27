@@ -2,7 +2,7 @@
 
 This page tells where the time of the emulator goes, and compares the ways to make machine code for the main CPU (a JIT). It is a base for the decisions of the owner. From its proposals, the emulator has only [more waiting draws](#more-waiting-draws).
 
-**Result.** In a heavy scene, the renderer has the largest cost. With the software driver, this cost is the wait for the drawing. With the GPU in our virtual machine, it is the [creation of new buffers](#one-frame-of-the-mission). A JIT alone does not help there. After the graphics are faster, the main CPU becomes the limit, and full speed then needs a JIT. The GPU in our virtual machine is slower than the software driver.
+**Result.** In a heavy scene, the renderer has the largest cost. With the software driver, this cost is the wait for the drawing. With the GPU in our virtual machine, it is the [creation of new buffers](#one-frame-of-the-mission). A JIT alone does not help there. After the graphics are faster, the main CPU becomes the limit, and full speed then needs faster machine code. But a [JIT trial](#jit-trial) for the main CPU alone gave almost no gain. The GPU in our virtual machine is slower than the software driver.
 
 ## Conditions
 
@@ -11,7 +11,7 @@ All times and counts on this page are `inferred` from the emulator, and no numbe
 - The two scenes are from a real game on 6.61: its title, and the start of a mission.
 - **Measured with a software driver** (llvmpipe with 8 threads), except in [The GPU in a virtual machine](#the-gpu-in-a-virtual-machine). The waits and the times of a real GPU are very different.
 - The program is a release build of commit `6d18eaf`, without a window and without pictures. A window reads each picture, so it needs more time.
-- At this commit, the main CPU always has 222 MHz. The later [clock of the CPU](design.md#ticks) gives it a maximum of 333 MHz in this game. Only the next four sections use the later clock.
+- At this commit, the main CPU always has 222 MHz. The later [clock of the CPU](design.md#ticks) gives it a maximum of 333 MHz in this game. Only the next four sections and the [JIT trial](#jit-trial) use the later clock.
 - No other large program ran during the measurement of the times. The first 20 frames after the load of the state are not in the numbers.
 - There were two runs for each scene. The tables have the first one. All large parts of the second one differ by less than 4 %.
 - The instrument was a patch outside git. A thread read the active part of the emulator each millisecond.
@@ -247,9 +247,57 @@ These parts stay slow with a JIT, or make it difficult:
 - **Changed code.** `Memory` must remove a block when a write changes its bytes, as it does for the decoded code.
 - **The VME, the devices and the graphics** do not change.
 
+## JIT trial
+
+**The emulator does not have a JIT.** On 2026-12-27, we tried one with Cranelift 0.139.1, outside `main` and from commit `fe0df18`. It translated only the main CPU, without the FPU and the VFPU. Each block needed 1,000 runs before its translation. The results were exact in the comparisons below, but the gain was too small.
+
+**The translation is fast enough for a small number of blocks.** These numbers are for the first second of each scene, with the fastest settings of Cranelift:
+
+| | Menu of 6.61 | Title | Mission |
+|---|---|---|---|
+| Different blocks | 3,292 | 4,846 | 15,701 |
+| Translation of all blocks | 0.24 s to 0.28 s | 0.39 s to 0.41 s | 1.5 s |
+| Blocks with 1,000 runs or more | 530 | 263 | 2,476 |
+| Translation of only these blocks | 0.04 s | 0.02 s | 0.20 s |
+
+One instruction needs approximately 16 µs. Thus the trial translated a maximum of 125 instructions in each frame, for approximately 2 ms. This limit does not use the clock of the host.
+
+**The gain in 60 frames of the mission.** The first two rows are without the work of the renderer:
+
+| Two runs, one for the last row | `main` | Trial, JIT on | Trial, JIT off |
+|---|---|---|---|
+| Fast path | 2.51 s and 2.57 s | 2.30 s and 2.34 s | 3.26 s and 3.27 s |
+| Complete program without the renderer | 10.7 s and 10.6 s | 10.5 s and 10.5 s | 11.3 s and 11.5 s |
+| Complete program with the software driver | 74.4 s | 73.6 s | 73.9 s |
+
+- **With the JIT off, the fast path was slower than on `main`.** The cause is not known.
+- The title had no gain. Its fast path needs only 0.1 s of 1.9 s.
+- The optimized settings of Cranelift did not make the program faster.
+
+**Why the gain is small.** The fast path starts 90 million times. In 75 million of these starts it does nothing, because the first instruction needs a single step:
+
+| Kind of these single steps | Part |
+|---|---|
+| Load or store of the FPU | 38 % |
+| Calculation or branch of the FPU | 31 % |
+| Load or store of the VFPU | 15 % |
+| Calculation or branch of the VFPU | 9 % |
+| Skipped slot of a likely branch | 3 % |
+| All others | 4 % |
+
+The main CPU also did 27.5 million steps tick by tick, while the Media Engine worked. The blocks did none of them.
+
+**Comparisons.** 95,356 runs of real blocks were equal to the interpreter. In 60 frames of the title and of the mission, the pictures and the saved states were equal.
+
+**Not tested:**
+
+- We did not run the firmware suite or the full `tools/check.sh`. We also did not use other games, a different host or runs of more than 60 frames.
+- We compared single blocks of the menu, but not a complete run of a menu.
+- We put 18 deliberate errors into the code, and the last tests did not find two of them. In the first, user mode can use the addresses of the kernel. In the second, blocks stay after their page loses its place in the decoded code. The real blocks found the first error in an earlier version.
+
 ## Library or own generator
 
-We read the documentation on 2026-12-26. We did not install or try a library, so we have no measurement of our own.
+We read the documentation on 2026-12-26. Later we tried only Cranelift, in the [JIT trial](#jit-trial). For the others, we have no measurement of our own.
 
 | | Cranelift | dynasm-rs | iced-x86 | Own generator |
 |---|---|---|---|---|
@@ -271,13 +319,13 @@ We read the documentation on 2026-12-26. We did not install or try a library, so
 
 ## Recommendation
 
-1. **Make the graphics faster first.** The emulator has A now, but the mission is not faster with the software driver. Thus the graphics need more work, and a JIT still has no visible effect in the mission.
-2. **Then try D again**, because it is small, and a JIT also needs a fast solution for the FPU and the VFPU.
-3. **For the JIT, use Cranelift** in `crates/jit`, and keep the interpreter as the reference. Start with x86-64. The same translator can then serve ARM64, and we write no encoder and no code memory. The price is a large dependency with an interface that is not stable.
+1. **Make the graphics faster first.** The emulator has A now, but the mission is not faster with the software driver. Thus the graphics need more work.
+2. **Then do the FPU and VFPU steps of D**, before a JIT. They are most of the single steps in the mission, and they stop the blocks of a JIT too frequently.
+3. **Do not add a JIT now.** The [trial](#jit-trial) gave almost no gain. Examine it again only after the fast path does the FPU and the VFPU.
+4. **For a later JIT, use Cranelift** in `crates/jit`, and keep the interpreter as the reference. Start with x86-64. The same translator can then serve ARM64, and we write no encoder and no code memory. The price is a large dependency with an interface that is not stable.
 
 These results can change the recommendation:
 
-- **A measurement on a GPU without a virtual machine.** If the waits are short there, the main CPU is the limit earlier, and the JIT comes before more work on the graphics.
-- **The time of the translation.** Before the decision is final, a small trial (`spike`) must translate the blocks of the mission. If the translation causes visible stops, dynasm-rs is the next candidate, because it only encodes instructions.
+- **A measurement on a GPU without a virtual machine.** If the waits are short there, the main CPU is the limit earlier, and D comes before more work on the graphics.
 - **The dependencies.** If the owner does not want a dependency of this size, use an own generator for x86-64. ARM64 is then a second project.
 - **Only x86-64.** If ARM64 is not a target, the largest advantage of Cranelift is gone.
