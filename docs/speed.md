@@ -1,6 +1,6 @@
 # Speed
 
-This page tells where the time of the emulator goes, and compares the ways to make machine code for the main CPU (a JIT). It is a base for the decisions of the owner. From its proposals, the emulator has only [more waiting draws](#more-waiting-draws).
+This page tells where the time of the emulator goes, and compares the ways to make machine code for the main CPU (a JIT). It is a base for the decisions of the owner. From its proposals, the emulator has only [more waiting draws](#more-waiting-draws) and a [larger fast path](#possible-changes).
 
 **Result.** In a heavy scene, the renderer has the largest cost. With the software driver, this cost is the wait for the drawing. With the GPU in our virtual machine, it is the [creation of new buffers](#one-frame-of-the-mission). A JIT alone does not help there. After the graphics are faster, the main CPU becomes the limit, and full speed then needs faster machine code. But a [JIT trial](#jit-trial) for the main CPU alone gave almost no gain. The GPU in our virtual machine is slower than the software driver.
 
@@ -163,7 +163,7 @@ In the mission, one thread of the driver alone needs 24.0 s of CPU time (measure
 
 ## Single steps of the main CPU
 
-The fast path does only instructions of the CPU that use registers and memory. `Machine::step` or `Cpu::step` does all others. These are the 216 million steps of the main CPU in the mission:
+At `6d18eaf`, the fast path did only instructions of the CPU that use registers and memory. Now it also does [most of D](#possible-changes). `Machine::step` or `Cpu::step` does all others. These are the 216 million steps of the main CPU in the mission:
 
 | Reason, measured with a software driver | Steps | Part of all steps | Part of the single steps |
 |---|---|---|---|
@@ -207,18 +207,18 @@ At `6d18eaf`, the renderer collected a maximum of 256 [waiting draws](design.md#
 
 ## Possible changes
 
-This is a proposal. The gains are calculated limits, not measurements. The emulator has A now, and B was only a trial. [More waiting draws](#more-waiting-draws) has the measured gains of the two.
+This is a proposal. The gains are calculated limits, not measurements. The emulator has A and most of D now, and B was only a trial. [More waiting draws](#more-waiting-draws) has the measured gains of the two.
 
 | Change | Expected gain in the mission | Risk for the pixels |
 |---|---|---|
 | **A. Let more than 256 draws wait** (the emulator has this now) | A minimum of 2 waits in each frame, and not 25. If one thread of the driver keeps its present work of 24 s, the run cannot become shorter than this | None from the rule: the limit has no effect on the pixels. But more textures stay on the GPU, so a limit counts their bytes |
 | **B. Draw opaque shapes without the old colors** | 84 % fewer triangles to read, and fewer copies. Alone, it removes only 17 % of the waits, because 1,230 of 1,479 groups also have other draws | Small. Each vertex and texel must have an alpha of exactly 255, also after the light and the linear filter. A test must compare the pixels with the present method |
 | **C. Calculate the positions on the CPU of the host** | No waits for positions. The calculation has a cost that we did not measure | Medium. The CPU and the GPU can round differently, so two triangles can wrongly be in one group. The comparison needs a safe distance, and a proof for it |
-| **D. FPU and VFPU loads and stores on the fast path** | A part of the 3.08 s of the single steps, and longer runs of the fast path | None for the graphics. The rules for exceptions must stay the same |
+| **D. FPU and VFPU loads and stores on the fast path** (the emulator has this now, and also the calculations of the FPU) | A part of the 3.08 s of the single steps, and longer runs of the fast path | None for the graphics. The rules for exceptions must stay the same |
 | **E. A short loop for the Media Engine while the main CPU is halted** | Very little in the mission. At the title, a part of its 2.79 s | None for the graphics. The loop must end at the same events as the [quiet steps](design.md#quiet-steps) |
 
 - We expected A and B together to be better than each one alone. In the measurement, B added little.
-- For D, there was a [trial](design.md#decoded-code) without a measurable gain. Its scenes were different, and we do not know the part of FPU instructions in them. A new trial must use the mission.
+- **D made the CPU part of the mission 17 % faster.** This is a measurement of 60 frames without the work of the renderer, as the mean of two runs. The time was 10.45 s before, 9.36 s with the loads and stores, and 8.67 s with the calculations and branches of the FPU too. With the software driver, the complete run is only approximately 3 % faster. The calculations of the VFPU are not on the fast path. [Decoded code](design.md#decoded-code) has the rules and the other scenes.
 - Two larger changes of the renderer are in [design.md](design.md#positions-from-the-gpu).
 - We measured A only with a software driver and with a GPU in a virtual machine. Measure it also on a GPU without a virtual machine, because a wait can have a very different cost there.
 
@@ -320,12 +320,12 @@ We read the documentation on 2026-12-26. Later we tried only Cranelift, in the [
 ## Recommendation
 
 1. **Make the graphics faster first.** The emulator has A now, but the mission is not faster with the software driver. Thus the graphics need more work.
-2. **Then do the FPU and VFPU steps of D**, before a JIT. They are most of the single steps in the mission, and they stop the blocks of a JIT too frequently.
-3. **Do not add a JIT now.** The [trial](#jit-trial) gave almost no gain. Examine it again only after the fast path does the FPU and the VFPU.
+2. **D is done**, without the calculations of the VFPU. They stay single steps.
+3. **Do not add a JIT now.** The [trial](#jit-trial) gave almost no gain. The fast path now has the FPU, but this alone is no new proof for a JIT. A JIT needs a new measurement against this faster interpreter.
 4. **For a later JIT, use Cranelift** in `crates/jit`, and keep the interpreter as the reference. Start with x86-64. The same translator can then serve ARM64, and we write no encoder and no code memory. The price is a large dependency with an interface that is not stable.
 
 These results can change the recommendation:
 
-- **A measurement on a GPU without a virtual machine.** If the waits are short there, the main CPU is the limit earlier, and D comes before more work on the graphics.
+- **A measurement on a GPU without a virtual machine.** If the waits are short there, the main CPU is the limit earlier, and more work on the CPU comes before more work on the graphics.
 - **The dependencies.** If the owner does not want a dependency of this size, use an own generator for x86-64. ARM64 is then a second project.
 - **Only x86-64.** If ARM64 is not a target, the largest advantage of Cranelift is gone.
