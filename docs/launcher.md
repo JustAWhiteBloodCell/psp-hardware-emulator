@@ -56,7 +56,7 @@ The app writes new data only into `stick.changes`, as the emulator does. See [th
 - The tool asks before it uses the network. The app shows the question, and the tool waits for the answer.
 - The app never installs a program. If one is absent, it shows the commands. The person starts them and tries again.
 - If the tool writes an unknown line or stops without a reason, the person sees an error with the full output.
-- The person selects only the updater. The app makes the name of the console from the version.
+- The person selects the updater, and for 6.61 also the folder of ARK-4. The app makes the name of the console from the version.
 - **6.61 also needs the folder of an ARK-4 release.** The app examines the folder with `--check`, and the setup starts only if `can_start` is true. If files are absent, the app shows the names in `absent`, because the text in `reason` is for a person in a terminal.
 - The app never sends the folder with a different updater. If the version is also different, the setup gets a new console, because the old folder has the facts of its own version.
 - The file `setup-updater` in the console folder has the path of the updater. The button "Continue the setup" uses it. `ark-path` has the folder of ARK-4.

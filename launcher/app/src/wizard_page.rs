@@ -33,7 +33,8 @@ fn select_file(problem: Option<SharedString>, cx: &Context<'_, Launcher>) -> Div
     let select = act(cx, |_, cx| Launcher::select_file(cx, "Select EBOOT.PBP"));
     let cancel = act(cx, |launcher, _| launcher.close_wizard());
     parts::empty("Select the update file of a PSP. Its usual name is EBOOT.PBP.")
-        .child("The app does all other steps. You can also drop the file on this window.")
+        .child("You can also drop the file on this window.")
+        .child("For firmware 6.61, the app then asks for the folder of an ARK-4 release.")
         .children(problem.map(|text| div().text_color(parts::danger()).child(text)))
         .child(
             in_line()

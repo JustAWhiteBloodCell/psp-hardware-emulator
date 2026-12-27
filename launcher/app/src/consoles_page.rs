@@ -19,11 +19,11 @@ pub fn render(launcher: &Launcher, cx: &Context<'_, Launcher>) -> Div {
     let new = button("new console", "New console", Weight::First, new);
     let page = div().flex().flex_col().gap_3();
     if launcher.consoles.is_empty() {
-        let text = "There is no console yet. You need one file for a new console: \
-                    the update file of a PSP.";
+        let text = "There is no console yet. You need the update file of a PSP for a new console.";
+        let ark = "Firmware 6.61 also needs an ARK-4 release.";
         return page
             .child(parts::header("Consoles", None))
-            .child(parts::empty(text).child(new));
+            .child(parts::empty(text).child(ark).child(new));
     }
     page.child(parts::header("Consoles", Some(new)))
         .children(launcher.consoles.iter().map(|console| {

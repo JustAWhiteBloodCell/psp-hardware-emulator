@@ -12,7 +12,7 @@ use std::fs::File;
 #[test]
 fn a_picture_shows_the_page_for_the_updater() {
     let project = Project::new("guide-new");
-    let mut shown = Shown::with_height(&project, 290.0);
+    let mut shown = Shown::with_height(&project, 330.0);
     shown.act(|launcher, cx| launcher.open_wizard(None, cx));
     shown.picture("app-new-console");
 }
