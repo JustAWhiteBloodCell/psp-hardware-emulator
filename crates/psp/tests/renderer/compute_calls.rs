@@ -206,6 +206,21 @@ fn a_list_needs_two_calls() {
     });
 }
 
+/// A heavy scene has thousands of draws with one target.
+#[test]
+fn a_list_with_many_draws_needs_two_calls() {
+    software_gpu::run(
+        "compute_calls::a_list_with_many_draws_needs_two_calls",
+        |device| {
+            let mut draws = Draws::plain(10, 66);
+            draws.commands = vec![draws.commands.concat(); 60];
+            let one = draws.in_one_list(device);
+            assert_same("600 draws", &one, &draws.in_many_lists(device), 0);
+            assert_eq!(one.renderer.borrow().compute_calls(), 2);
+        },
+    );
+}
+
 /// Nothing reads the pixels between the lists, so the draws of all lists wait for the same calls.
 #[test]
 fn lists_without_a_reader_share_their_calls() {

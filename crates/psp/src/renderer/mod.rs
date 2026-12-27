@@ -121,6 +121,16 @@ impl GpuRenderer {
         self.waiting.largest_buffer = bytes;
     }
 
+    /// The largest number of waiting draws. The number has no effect on the pixels.
+    pub fn set_most_draws(&mut self, draws: usize) {
+        self.waiting.most_draws = draws;
+    }
+
+    /// The bytes of all images that waiting draws can keep. The number has no effect on the pixels.
+    pub fn set_most_image_bytes(&mut self, bytes: usize) {
+        self.waiting.most_image_bytes = bytes;
+    }
+
     fn draw_shapes(
         &mut self,
         draw: &Draw<'_>,
@@ -156,7 +166,7 @@ impl GpuRenderer {
             return Ok(());
         }
         self.read_targets(state, area, memory)?;
-        if !self.waiting.has_space(&shapes)? {
+        if !self.waiting.has_space(&shapes, &sampling)? {
             self.draw_waiting()?;
         }
         self.waiting.add(Job {

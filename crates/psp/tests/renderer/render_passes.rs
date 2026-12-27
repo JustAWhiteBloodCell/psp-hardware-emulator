@@ -38,8 +38,7 @@ fn draws_share_a_render_pass() {
             ),
             ("depth", [&DRAW[..], &depth, &DRAW, &no_depth].concat(), 3),
             ("two buffers", [&DRAW[..], &DRAW, &second].concat(), 2),
-            // Without a limit, the textures of a long list can fill the memory of the GPU.
-            ("a long list", DRAW.repeat(600), 3),
+            ("a long list", DRAW.repeat(600), 1),
         ];
         for (name, commands, passes) in cases {
             let mut bench = Bench::new(device);
@@ -50,6 +49,25 @@ fn draws_share_a_render_pass() {
             bench.run(&[&DEPTH_BUFFER[..], &commands].concat()).unwrap();
             let after = bench.renderer.borrow().render_passes();
             assert_eq!(after - before, passes, "{name}");
+        }
+    });
+}
+
+/// A call of a compute shader has a limit, so a list must not collect all its draws.
+#[test]
+fn the_waiting_draws_have_a_limit() {
+    software_gpu::run("render_passes::the_waiting_draws_have_a_limit", |device| {
+        // The limit, the draws of the list and the groups of draws.
+        for (limit, draws, groups) in [(3, 3, 1), (3, 4, 2), (3, 7, 3), (1, 3, 3)] {
+            let mut bench = Bench::new(device);
+            bench
+                .draw(&[], RECTANGLES, &[(1, 1, 7), (5, 5, 7)])
+                .unwrap();
+            bench.renderer.borrow_mut().set_most_draws(limit);
+            let before = bench.renderer.borrow().render_passes();
+            bench.run(&DRAW.repeat(draws)).unwrap();
+            let passes = bench.renderer.borrow().render_passes() - before;
+            assert_eq!(passes, groups, "{draws} draws, limit {limit}");
         }
     });
 }

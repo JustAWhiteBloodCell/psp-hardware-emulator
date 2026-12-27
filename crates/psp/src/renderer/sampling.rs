@@ -29,6 +29,8 @@ pub struct Sampling {
 /// A texture on the GPU. The renderer keeps it for the next draws.
 pub struct Decoded {
     pub image: Image,
+    /// The size of the image.
+    pub bytes: usize,
     places: [Place; MOST_LEVELS],
 }
 
@@ -128,6 +130,7 @@ fn decode(device: &Device, contents: &[Contents<'_>]) -> Result<(Decoded, usize)
     let rgba = lines(&levels);
     let decoded = Decoded {
         image: Image::new(device, Kind::Color, width(&levels), height(&levels))?,
+        bytes: rgba.len(),
         places: places(&levels),
     };
     decoded.image.upload(&rgba)?;

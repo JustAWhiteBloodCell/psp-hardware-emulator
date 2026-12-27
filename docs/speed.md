@@ -1,6 +1,6 @@
 # Speed
 
-This page tells where the time of the emulator goes, and compares the ways to make machine code for the main CPU (a JIT). It is a base for a decision of the owner. Nothing here is a change of the emulator.
+This page tells where the time of the emulator goes, and compares the ways to make machine code for the main CPU (a JIT). It is a base for the decisions of the owner. From its proposals, the emulator has only [more waiting draws](#more-waiting-draws).
 
 **Result.** In a heavy scene, the wait for the GPU has the largest cost. A JIT alone does not help there. After the graphics are faster, the main CPU becomes the limit, and full speed then needs a JIT. The GPU in our virtual machine is slower than the software driver.
 
@@ -51,7 +51,7 @@ We measured on 2026-12-26 at commit `fab64d8`, with a load between 1.1 and 4.8. 
 - **The mission has only one round with 2 frames**, so its numbers are not exact. In the other round, the time limit stopped the program before it wrote its numbers.
 - **The two rounds of the title are very different.** The slow one had the highest load. We do not know if this is the only cause.
 - **Each submission needs 20 ms to 33 ms of CPU time in the system.** This is almost the same in the two scenes, so the submissions are probably the largest cost (`inferred`). The number of new buffers changes together with them, so the buffers can also be the cause.
-- **A new pipeline** usually needs less than 0.5 ms. In four of the six mission runs, with the runs of the trial below, one of them needed 19 ms to 25 ms. With the software driver, each one needs 78 ms to 116 ms.
+- **A new pipeline** usually needs less than 0.5 ms. In four of the six mission runs, with the runs of the changes below, one of them needed 19 ms to 25 ms. With the software driver, each one needs 78 ms to 116 ms.
 - **All compute programs together** need 3 ms to 6 ms, and 1.1 s to 1.4 s with the software driver. The host can keep compiled programs, so the first start can be slower than our numbers.
 
 **Two pixels are different.** The GPU and the software driver give different results for the same commands (`inferred` from runs from the same saved state):
@@ -63,11 +63,13 @@ We measured on 2026-12-26 at commit `fab64d8`, with a load between 1.1 and 4.8. 
 
 All other pixels of these two pictures are equal. In the title, 158 pictures were equal. We do not know the cause, and we have no picture from a console. It is thus a `guess` which value is correct. A picture of the same frame from a console can give the answer.
 
-## Trial of the changes A and B
+## More waiting draws
 
-**This is only a trial. The emulator does not have these changes.** We tried A and B of the [possible changes](#possible-changes) on `fab64d8`. A lets a maximum of 16,384 draws wait, and their textures can have 64 MiB.
+**The emulator has change A of the [possible changes](#possible-changes). Change B is only a trial, and the emulator does not have it.** With A, a maximum of 16,384 [draws can wait](design.md#waiting-draws), and their textures can have 64 MiB. Before, the maximum was 256 draws.
 
-| Mission | Without the changes | A | A and B |
+We measured the two changes on `fab64d8`, which has none of them. All other times on this page are also from commits without A.
+
+| Mission | Without the changes | A | A and B (trial) |
 |---|---|---|---|
 | Software driver, 60 frames, two runs | 72.7 s and 66.0 s | 71.5 s and 80.4 s | 74.8 s and 71.2 s |
 | GPU in a virtual machine, each frame, two rounds | 11.1 s, only one round | 4.2 s and 3.7 s | 3.6 s and 3.6 s |
@@ -132,7 +134,7 @@ The fast path does only instructions of the CPU that use registers and memory. `
 
 ## Waits for the positions
 
-The renderer collects a maximum of 256 [waiting draws](design.md#waiting-draws). If 8 shapes or more need the [old colors](design.md#old-colors), it waits for their positions. In the mission, each group of waiting draws needed one wait.
+At `6d18eaf`, the renderer collected a maximum of 256 [waiting draws](design.md#waiting-draws). Now this limit is 16,384. If 8 shapes or more need the [old colors](design.md#old-colors), it waits for their positions. In the mission, each group of waiting draws needed one wait.
 
 | Mission, measured with a software driver | Number |
 |---|---|
@@ -156,20 +158,20 @@ The renderer collects a maximum of 256 [waiting draws](design.md#waiting-draws).
 
 ## Possible changes
 
-This is a proposal. The gains are calculated limits, not measurements. For A and B, there is also a [trial](#trial-of-the-changes-a-and-b).
+This is a proposal. The gains are calculated limits, not measurements. The emulator has A now, and B was only a trial. [More waiting draws](#more-waiting-draws) has the measured gains of the two.
 
 | Change | Expected gain in the mission | Risk for the pixels |
 |---|---|---|
-| **A. Let more than 256 draws wait** | A minimum of 2 waits in each frame, and not 25. If one thread of the driver keeps its present work of 24 s, the run cannot become shorter than this | None from the rule: the limit has no effect on the pixels. But more textures stay on the GPU, so the limit must count their bytes |
+| **A. Let more than 256 draws wait** (the emulator has this now) | A minimum of 2 waits in each frame, and not 25. If one thread of the driver keeps its present work of 24 s, the run cannot become shorter than this | None from the rule: the limit has no effect on the pixels. But more textures stay on the GPU, so a limit counts their bytes |
 | **B. Draw opaque shapes without the old colors** | 84 % fewer triangles to read, and fewer copies. Alone, it removes only 17 % of the waits, because 1,230 of 1,479 groups also have other draws | Small. Each vertex and texel must have an alpha of exactly 255, also after the light and the linear filter. A test must compare the pixels with the present method |
 | **C. Calculate the positions on the CPU of the host** | No waits for positions. The calculation has a cost that we did not measure | Medium. The CPU and the GPU can round differently, so two triangles can wrongly be in one group. The comparison needs a safe distance, and a proof for it |
 | **D. FPU and VFPU loads and stores on the fast path** | A part of the 3.08 s of the single steps, and longer runs of the fast path | None for the graphics. The rules for exceptions must stay the same |
 | **E. A short loop for the Media Engine while the main CPU is halted** | Very little in the mission. At the title, a part of its 2.79 s | None for the graphics. The loop must end at the same events as the [quiet steps](design.md#quiet-steps) |
 
-- A and B together are better than each one alone: fewer waits, and fewer triangles in each wait.
+- We expected A and B together to be better than each one alone. In the measurement, B added little.
 - For D, there was a [trial](design.md#decoded-code) without a measurable gain. Its scenes were different, and we do not know the part of FPU instructions in them. A new trial must use the mission.
 - Two larger changes of the renderer are in [design.md](design.md#positions-from-the-gpu).
-- We tried A only with a software driver and with a GPU in a virtual machine. Measure it also on a GPU without a virtual machine, because a wait can have a very different cost there.
+- We measured A only with a software driver and with a GPU in a virtual machine. Measure it also on a GPU without a virtual machine, because a wait can have a very different cost there.
 
 ## What a JIT can give
 
@@ -220,13 +222,13 @@ We read the documentation on 2026-12-26. We did not install or try a library, so
 
 ## Recommendation
 
-1. **Make the graphics faster first**, with A and B. Before this, a JIT has no visible effect in the mission.
+1. **Make the graphics faster first.** The emulator has A now, but the mission is not faster with the software driver. Thus the graphics need more work, and a JIT still has no visible effect in the mission.
 2. **Then try D again**, because it is small, and a JIT also needs a fast solution for the FPU and the VFPU.
 3. **For the JIT, use Cranelift** in `crates/jit`, and keep the interpreter as the reference. Start with x86-64. The same translator can then serve ARM64, and we write no encoder and no code memory. The price is a large dependency with an interface that is not stable.
 
 These results can change the recommendation:
 
-- **A measurement on a GPU without a virtual machine.** If the waits are short there, the main CPU is the limit earlier, and the JIT comes before A and B.
+- **A measurement on a GPU without a virtual machine.** If the waits are short there, the main CPU is the limit earlier, and the JIT comes before more work on the graphics.
 - **The time of the translation.** Before the decision is final, a small trial (`spike`) must translate the blocks of the mission. If the translation causes visible stops, dynasm-rs is the next candidate, because it only encodes instructions.
 - **The dependencies.** If the owner does not want a dependency of this size, use an own generator for x86-64. ARM64 is then a second project.
 - **Only x86-64.** If ARM64 is not a target, the largest advantage of Cranelift is gone.

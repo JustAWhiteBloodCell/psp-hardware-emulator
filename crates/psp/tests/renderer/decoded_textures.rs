@@ -280,3 +280,36 @@ fn an_error_keeps_no_texture() {
     assert!(result.is_ok());
     assert_eq!(textures.count(), 1);
 }
+
+/// A waiting draw keeps its image on the GPU. An image that many draws use counts one time.
+#[test]
+fn the_images_of_the_waiting_draws_have_a_limit() {
+    software_gpu::run(
+        "decoded_textures::the_images_of_the_waiting_draws_have_a_limit",
+        |device| {
+            const IMAGE: usize = 16 * 16 * 4;
+            const FIRST: u32 = 0xA000_8000;
+            const SECOND: u32 = 0xA000_9000;
+            // The addresses of the textures, the limit and the groups of draws.
+            let cases = [
+                (&[FIRST, SECOND, FIRST, SECOND][..], 2 * IMAGE, 1),
+                (&[FIRST, SECOND, FIRST, SECOND], 2 * IMAGE - 1, 4),
+                (&[FIRST, FIRST, SECOND, SECOND], 2 * IMAGE - 1, 2),
+                (&[FIRST, FIRST], 1, 1),
+            ];
+            for (textures, limit, groups) in cases {
+                let mut bench = bench(device, 5);
+                bench.renderer.borrow_mut().set_most_image_bytes(limit);
+                let before = bench.renderer.borrow().render_passes();
+                bench.store_textured(&CORNERS);
+                let draws = textures
+                    .iter()
+                    .flat_map(|&texture| [texture, 0x0100_2000, RECTANGLES | 2]);
+                let list: Vec<u32> = [0x1280_011E].into_iter().chain(draws).collect();
+                bench.run(&list).unwrap();
+                let passes = bench.renderer.borrow().render_passes() - before;
+                assert_eq!(passes, groups, "{textures:x?}, {limit} bytes");
+            }
+        },
+    );
+}

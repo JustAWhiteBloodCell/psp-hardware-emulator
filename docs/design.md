@@ -360,10 +360,13 @@ The waiting draws go to the GPU in these conditions:
 
 - A different part needs the pixels in the memory. See [Closed graphics memory](#closed-graphics-memory).
 - A draw needs a buffer that the GPU does not have.
-- 256 draws wait. Each one can keep a texture on the GPU, so more draws can fill its memory.
+- 16,384 draws wait.
+- With one more draw, the different textures of the waiting draws have more than 64 MiB on the GPU. A texture that many draws use counts one time. One texture can be larger than the limit.
 - With one more draw, a buffer for the points, the vertices or the results has more than 128 MiB. Each Vulkan driver permits a storage buffer of [this size](https://docs.vulkan.org/spec/latest/chapters/limits.html) (`documented`). A draw that is larger is a fault.
 
-These limits also keep a call below the maximum of 65,535 groups (`documented`, same page). A vertex has 64 bytes, so 128 MiB have 32,768 full groups. The 256 draws add a maximum of one group each.
+These limits also keep a call below the maximum of 65,535 groups (`documented`, same page). A vertex has 64 bytes, so 128 MiB have 32,768 full groups. The 16,384 draws add a maximum of one group each, so a call has 49,152 groups or less.
+
+We selected 64 MiB ourselves. The largest measured values are 3,488 waiting draws and 6.0 MB of textures, in a mission of a real game. See [Speed](speed.md#more-waiting-draws).
 
 Draws after each other share a render pass. `GpuRenderer::render_passes` counts the passes, and the next section tells when a new one starts.
 
