@@ -134,8 +134,16 @@ While the main CPU works, the other parts usually only count. `Machine::run` in 
 `Memory` keeps the instructions of the main RAM a second time, in a decoded form. The main CPU uses them in the [quiet steps](#quiet-steps), so it does not find the operation and the fields again in each step. This is a cache of the host. It is not the instruction cache of the PSP, which we do [not emulate](hardware/cpu.md#cache). A program cannot see it, because it always agrees with the memory.
 
 - **The parts.** `decoded_code.rs` keeps the entries. `cpu/decode.rs` makes an entry from an instruction. `cpu/fast.rs` runs it.
-- **What the fast part does.** It does the usual instructions of the CPU that use only registers and memory: arithmetic, loads, stores, branches and jumps. It stops before each other instruction, before an access to a device, before an exception and before the timer signal. It then changed nothing for this instruction, and `Cpu::step` does it. Thus there is no second copy of the rare cases.
-- **The FPU and the VFPU are not in it.** We tried this on 2026-12-25. Two screens of a game had no measurable gain without the renderer (3.56 → 3.53 s and 2.39 → 2.42 s), and the start animation became slower (4.01 → 4.41 s).
+- **What the fast part does.** It does the usual instructions that use only registers and memory: arithmetic, loads, stores, branches and jumps. It stops before each other instruction, before an access to a device, before an exception and before the timer signal. It then changed nothing for this instruction, and `Cpu::step` does it. Thus there is no second copy of the rare cases.
+- **The FPU and the VFPU.** The fast part also does the calculations, moves, branches, loads and stores of the FPU, and `lv.s`, `sv.s`, `lv.q` and `sv.q` of the VFPU. `cpu/fast_coprocessor.rs` connects them, and the calculations use the present functions of the FPU. If the coprocessor is off or an exception is necessary, the fast part changes nothing and `Cpu::step` does the instruction. It also does `ctc1`, the accesses to a part of a vector and the calculations of the VFPU.
+- **Speed of the FPU and the VFPU.** These are times on 2026-12-27 without the work of the renderer, as the means of 2 or 3 runs. The mission is from a [real game](speed.md#conditions). An earlier trial on 2026-12-25 had no gain, but its scenes were different.
+
+  | Scene | Without the FPU and the VFPU | Loads and stores | All |
+  |---|---|---|---|
+  | Mission, 60 frames | 10.45 s | 9.36 s | 8.67 s |
+  | Start animation of 2.50, 199 frames | 2.83 s | 2.66 s | 2.73 s |
+  | Title, 60 frames | 1.92 s | 1.89 s | 1.91 s |
+
 - **Who removes entries.** Only `Memory` can write to its bytes, and it does this in two functions. `store` removes the entries of its words. `slice_mut` removes the pages of its range before it gives the bytes. All CPUs, DMA channels, devices, KIRK, the graphics engine and the renderer write through these two. A load of a state and the exchange of the main RAM remove all entries. A new function that changes the bytes must also do this.
 - **Addresses.** An entry belongs to a physical address. A write through one segment thus changes the code for all segments. The permission of user mode is examined in each step, as usual.
 - **Other memories.** Code in the scratchpad, the graphics memory, the shared RAM and the boot ROM has no entries. The Media Engine also does not use them.
