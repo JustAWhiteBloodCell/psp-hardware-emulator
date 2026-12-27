@@ -1,4 +1,6 @@
-use crate::{access::Access, address::PhysAddr, bus::Bus, fault::Fault};
+use crate::{
+    access::Access, address::PhysAddr, bus::Bus, cpu::Cpu, fault::Fault, quiet_ticks::QuietBus,
+};
 
 /// We do not know if the Media Engine can use the graphics memory.
 const GRAPHICS_MEMORY: std::ops::Range<u32> = 0x0400_0000..0x0420_0000;
@@ -22,6 +24,21 @@ impl<'a> View<'a> {
         } else {
             Ok(self.shared)
         }
+    }
+}
+
+impl QuietBus for View<'_> {
+    fn run_fast(&mut self, _: &mut Cpu, _: u32) -> u32 {
+        0
+    }
+
+    /// The private devices get no time.
+    fn advance(&mut self, ticks: u32) {
+        self.shared.advance(ticks);
+    }
+
+    fn has_change(&self) -> bool {
+        self.private.has_change() || self.shared.has_change()
     }
 }
 

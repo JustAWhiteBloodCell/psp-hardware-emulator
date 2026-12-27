@@ -1,6 +1,7 @@
 //! The second CPU and its private devices. See docs/hardware/media-engine.md.
 
 mod private_devices;
+mod quiet;
 mod saved_state;
 mod speed;
 mod view;
@@ -75,15 +76,22 @@ impl MediaEngine {
             return Ok(());
         }
         match self.state() {
-            MediaEngineState::Running => self.run_tick(shared)?,
+            MediaEngineState::Running => {
+                self.speed.clock.start_tick();
+                self.run_instructions(shared)?;
+            }
             MediaEngineState::NoClock => {}
             MediaEngineState::Reset => self.reset(),
         }
+        self.find_quiet_ticks();
+        Ok(())
+    }
+
+    fn find_quiet_ticks(&mut self) {
         self.is_running = self.state() == MediaEngineState::Running;
         // The machine must see each request first.
         let has_request = self.system_registers.borrow().has_request();
         self.quiet_ticks = if has_request { 0 } else { self.idle_ticks() };
-        Ok(())
     }
 
     /// The last tick had no instruction, and the next one also has no instruction.
@@ -142,16 +150,20 @@ impl MediaEngine {
         if !self.cpu.is_halted() {
             return None;
         }
+        self.settled_signal()
+            .map(|signal| self.cpu.idle_instructions(signal))
+    }
+
+    /// The signal of the interrupt controller, or nothing if the controller must get new lines.
+    fn settled_signal(&self) -> Option<bool> {
         let controller = self.interrupt_controller.borrow();
         let is_called = self
             .system_registers
             .borrow()
             .link
             .calls(Processor::MediaEngine);
-        if is_called || !controller.has_lines(self.private.interrupts()) {
-            return None;
-        }
-        Some(self.cpu.idle_instructions(controller.is_active()))
+        let is_settled = !is_called && controller.has_lines(self.private.interrupts());
+        is_settled.then(|| controller.is_active())
     }
 
     /// The same as this number of idle ticks.
@@ -233,8 +245,8 @@ impl MediaEngine {
         }
     }
 
-    fn run_tick(&mut self, shared: &mut Bus) -> Result<(), Stop> {
-        self.speed.clock.start_tick();
+    /// The instructions that the present tick still has.
+    fn run_instructions(&mut self, shared: &mut Bus) -> Result<(), Stop> {
         while self.speed.clock.is_in_tick() {
             self.run(shared)?;
             self.speed.clock.count(1);

@@ -1,6 +1,7 @@
 //! Compares a machine that jumps over idle steps with one that does each step.
 //! See docs/design.md#idle-steps
 
+mod busy_media_engine;
 mod outside;
 mod program;
 mod run;

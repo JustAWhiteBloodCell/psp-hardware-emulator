@@ -10,6 +10,7 @@ impl Machine {
         while *tick < end {
             *tick += self.skip_idle(end - *tick);
             self.run_quiet(tick, end)?;
+            self.run_media_engine(tick, end)?;
             if *tick < end {
                 self.step()?;
                 *tick += 1;
@@ -39,6 +40,41 @@ impl Machine {
             *tick += 1;
         }
         Ok(())
+    }
+
+    /// Does the ticks in which only the Media Engine has work, because the main CPU is halted.
+    fn run_media_engine(&mut self, tick: &mut u64, end: u64) -> Result<(), Stop> {
+        let limit = u64::from(self.halted_ticks()).min(end - *tick) as u32;
+        if limit == 0 {
+            return Ok(());
+        }
+        let Some((done, result)) = self.media_engine.run_quiet(&mut self.bus, limit) else {
+            return Ok(());
+        };
+        *tick += u64::from(done);
+        let is_in_tick = result.is_err() || self.media_engine.is_in_tick(&self.bus);
+        // The main CPU is before the Media Engine in each tick.
+        let halted = done + u32::from(is_in_tick);
+        self.cpu.skip_idle(self.cpu_clock.skip_ticks(halted));
+        result?;
+        if is_in_tick {
+            self.media_engine.finish_tick(&mut self.bus)?;
+            self.bus.advance(1);
+            self.handle_change()?;
+            *tick += 1;
+        }
+        Ok(())
+    }
+
+    /// The ticks before the main CPU can continue after a `halt`, and before the next event.
+    fn halted_ticks(&self) -> u32 {
+        if !self.cpu.is_halted() || !self.is_settled || self.bus.has_change() {
+            return 0;
+        }
+        let instructions = self.cpu.idle_instructions(self.is_interrupt_active());
+        self.cpu_clock
+            .ticks_with(instructions)
+            .min(self.bus.quiet_ticks())
     }
 
     /// The ticks before the next work of a part that is not the main CPU.

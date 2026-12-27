@@ -1,0 +1,45 @@
+//! The ticks in which only the Media Engine has work. See docs/design.md#quiet-steps
+
+use super::{MediaEngine, View};
+use crate::{
+    bus::Bus, cpu::Stop, cpu_clock::UsualClock, quiet_ticks::run_ticks,
+    system_registers::MediaEngineState,
+};
+
+impl MediaEngine {
+    /// Gives the number of complete ticks, or nothing if `step` must do the next tick. It ends
+    /// early after an access to a device, after `halt` and after a stop. The present tick is then
+    /// possibly not complete. See `is_in_tick`.
+    pub(crate) fn run_quiet(
+        &mut self,
+        shared: &mut Bus,
+        limit: u32,
+    ) -> Option<(u32, Result<(), Stop>)> {
+        let is_working = self.state() == MediaEngineState::Running && !self.cpu.is_halted();
+        if !is_working || self.private.has_change() || self.private.quiet_ticks() == 0 {
+            return None;
+        }
+        let signal = self.settled_signal()?;
+        self.cpu.set_interrupt(signal);
+        self.is_in_reset = false;
+        let (cpu, clock) = (&mut self.cpu, &mut self.speed.clock);
+        let view = &mut View::new(&mut self.private, shared);
+        Some(if clock.is_usual() {
+            run_ticks(cpu, view, &mut UsualClock, limit)
+        } else {
+            run_ticks(cpu, view, clock, limit)
+        })
+    }
+
+    /// Tells if `finish_tick` must do the remaining work of this tick.
+    pub(crate) fn is_in_tick(&self, shared: &Bus) -> bool {
+        self.speed.clock.is_in_tick() || self.private.has_change() || shared.has_change()
+    }
+
+    pub(crate) fn finish_tick(&mut self, shared: &mut Bus) -> Result<(), Stop> {
+        self.run_private_devices(shared)?;
+        self.run_instructions(shared)?;
+        self.find_quiet_ticks();
+        Ok(())
+    }
+}
