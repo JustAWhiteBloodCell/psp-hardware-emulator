@@ -5,7 +5,7 @@ use super::{
     decoded_textures::DecodedTextures,
     texture::{Contents, Source, Texels},
 };
-use gpu::{Image, Kind};
+use gpu::{Image, KeptUpload, Kind};
 use psp_core::{
     fault::Fault,
     graphics_engine::state::{State, Texture},
@@ -70,6 +70,7 @@ impl Sampling {
         state: &State,
         memory: &Memory,
         textures: &mut DecodedTextures<Decoded>,
+        upload: &mut KeptUpload,
     ) -> Result<Self, Error> {
         let Some(texture) = state.texture().filter(|_| state.clear().is_none()) else {
             return Ok(Self {
@@ -78,7 +79,7 @@ impl Sampling {
             });
         };
         let contents = read_levels(&texture, state, memory)?;
-        let decoded = textures.get(contents, |contents| decode(device, contents))?;
+        let decoded = textures.get(contents, |contents| decode(device, upload, contents))?;
         let settings = Settings {
             has_perspective: (!state.vertex_type().is_through).into(),
             levels: decoded.places,
@@ -125,7 +126,11 @@ fn read_levels<'a>(
 }
 
 /// Also gives the bytes of the image.
-fn decode(device: &Device, contents: &[Contents<'_>]) -> Result<(Decoded, usize), Error> {
+fn decode(
+    device: &Device,
+    upload: &mut KeptUpload,
+    contents: &[Contents<'_>],
+) -> Result<(Decoded, usize), Error> {
     let levels: Vec<Texels> = contents.iter().map(Contents::decode).collect();
     let rgba = lines(&levels);
     let decoded = Decoded {
@@ -133,7 +138,7 @@ fn decode(device: &Device, contents: &[Contents<'_>]) -> Result<(Decoded, usize)
         bytes: rgba.len(),
         places: places(&levels),
     };
-    decoded.image.upload(&rgba)?;
+    decoded.image.upload_with(upload, &rgba)?;
     Ok((decoded, rgba.len()))
 }
 

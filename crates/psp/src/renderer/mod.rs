@@ -31,6 +31,7 @@ pub use pipeline::Pipelines;
 use decoded_textures::DecodedTextures;
 use error::report;
 use geometry::Model;
+use gpu::KeptUpload;
 use passes::{Job, Passes, Shapes};
 use psp_core::{
     fault::Fault,
@@ -56,6 +57,7 @@ pub struct GpuRenderer {
     passes: Passes,
     targets: Targets,
     textures: DecodedTextures<sampling::Decoded>,
+    texture_upload: KeptUpload,
     waiting: Waiting,
     /// The last field, so the device is still there when the other fields release their parts.
     device: Device,
@@ -80,6 +82,7 @@ impl GpuRenderer {
             passes: Passes::new(&device, geometry)?,
             targets: Targets::default(),
             textures: DecodedTextures::new(MOST_DECODED),
+            texture_upload: KeptUpload::default(),
             waiting: Waiting::new(),
             device,
         })
@@ -107,7 +110,7 @@ impl GpuRenderer {
 
     /// All buffers that the renderer made. After the first frames, similar frames must not add one.
     pub fn new_buffers(&self) -> u64 {
-        self.passes.new_buffers() + self.targets.new_buffers()
+        self.passes.new_buffers() + self.targets.new_buffers() + self.texture_upload.made()
     }
 
     /// The CPU waits for the positions if this number of shapes needs copies of the old colors. The
@@ -162,7 +165,8 @@ impl GpuRenderer {
         if shapes.is_empty() {
             return Ok(());
         }
-        let sampling = Sampling::read(&self.device, state, memory, &mut self.textures)?;
+        let upload = &mut self.texture_upload;
+        let sampling = Sampling::read(&self.device, state, memory, &mut self.textures, upload)?;
         let steps = self.steps(steps::steps(switches::primitive(draw, state), state))?;
         let Some(area) = switches::drawing_area(state)? else {
             return Ok(());

@@ -76,6 +76,25 @@ fn decoded(bench: &Bench) -> u64 {
     bench.renderer.borrow().decoded_textures()
 }
 
+/// See docs/design.md#kept-buffers
+#[test]
+fn all_textures_share_one_upload_buffer() {
+    software_gpu::run(
+        "decoded_textures::all_textures_share_one_upload_buffer",
+        |device| {
+            let new_buffers = |bench: &Bench| bench.renderer.borrow().new_buffers();
+            let mut bench = bench(device, 3);
+            draw(&mut bench, &[0x1E00_0000]);
+            let before = new_buffers(&bench);
+            draw(&mut bench, &[0x1E00_0001]);
+            assert_eq!(new_buffers(&bench), before + 1);
+            draw(&mut bench, &[0xA000_9000]);
+            assert_eq!(decoded(&bench), 2);
+            assert_eq!(new_buffers(&bench), before + 1);
+        },
+    );
+}
+
 #[test]
 fn a_second_draw_does_not_decode_the_texture_again() {
     software_gpu::run(
