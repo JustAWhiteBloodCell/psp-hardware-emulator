@@ -407,9 +407,9 @@ On 2026-12-26 we used the command in an empty clone, with the source from `7382f
 5. Three more starts with the command, one of them without `--ark`, did not change the image and the stick. The firmware wrote to `nand.changes` in the first of them only. A start without a press then went to the menu, with no question.
 6. A key file with the 150 names of an older command got only the two absent names. All old lines were the same.
 
-Then we gave the command a real game, with the source from `7c168c7` and the same console. The emulator started with the disc. For the pictures, we started the emulator again with the same console and disc. The game showed its title while it loaded, and its first message was there at frame 1200. Nobody pressed "OK", so we did not see the menu of the game.
+Then we gave the command a real game, with the source from `7c168c7` and the same console. The emulator started with the disc. For the pictures, we started the emulator again with the same console and disc. The game showed its title while it loaded, and its first message was there at frame 1200. After a press of "OK", it told that the stick has no data of the game. We continued from a saved state and selected "NO", and the title menu was there at frame 2880. We stopped there.
 
-We did not open the menu of ARK-4 in this console. The [results for 6.61](targets.md#firmware-661-with-ark-4) come from a console that we made with separate steps.
+In this console, SELECT opened the menu of ARK-4, which showed the version `ARK 4.20.69 r206`. SELECT closed it again, and the menu of the firmware then obeyed a button. The [results for 6.61](targets.md#firmware-661-with-ark-4) come from a console that we made with separate steps.
 
 ### A disc without region codes
 
