@@ -2,7 +2,7 @@
 
 This page tells where the time of the emulator goes, and compares the ways to make machine code for the main CPU (a JIT). It is a base for the decisions of the owner. From its proposals, the emulator has only [more waiting draws](#more-waiting-draws).
 
-**Result.** In a heavy scene, the wait for the GPU has the largest cost. A JIT alone does not help there. After the graphics are faster, the main CPU becomes the limit, and full speed then needs a JIT. The GPU in our virtual machine is slower than the software driver.
+**Result.** In a heavy scene, the renderer has the largest cost. With the software driver, this cost is the wait for the drawing. With the GPU in our virtual machine, it is the [creation of new buffers](#one-frame-of-the-mission). A JIT alone does not help there. After the graphics are faster, the main CPU becomes the limit, and full speed then needs a JIT. The GPU in our virtual machine is slower than the software driver.
 
 ## Conditions
 
@@ -11,7 +11,7 @@ All times and counts on this page are `inferred` from the emulator, and no numbe
 - The two scenes are from a real game on 6.61: its title, and the start of a mission.
 - **Measured with a software driver** (llvmpipe with 8 threads), except in [The GPU in a virtual machine](#the-gpu-in-a-virtual-machine). The waits and the times of a real GPU are very different.
 - The program is a release build of commit `6d18eaf`, without a window and without pictures. A window reads each picture, so it needs more time.
-- At this commit, the main CPU always has 222 MHz. The later [clock of the CPU](design.md#ticks) gives it a maximum of 333 MHz in this game. Only the next two sections use the later clock.
+- At this commit, the main CPU always has 222 MHz. The later [clock of the CPU](design.md#ticks) gives it a maximum of 333 MHz in this game. Only the next four sections use the later clock.
 - No other large program ran during the measurement of the times. The first 20 frames after the load of the state are not in the numbers.
 - There were two runs for each scene. The tables have the first one. All large parts of the second one differ by less than 4 %.
 - The instrument was a patch outside git. A thread read the active part of the emulator each millisecond.
@@ -50,7 +50,7 @@ We measured on 2026-12-26 at commit `fab64d8`, with a load between 1.1 and 4.8. 
 
 - **The mission has only one round with 2 frames**, so its numbers are not exact. In the other round, the time limit stopped the program before it wrote its numbers.
 - **The two rounds of the title are very different.** The slow one had the highest load. We do not know if this is the only cause.
-- **Each submission needs 20 ms to 33 ms of CPU time in the system.** This is almost the same in the two scenes, so the submissions are probably the largest cost (`inferred`). The number of new buffers changes together with them, so the buffers can also be the cause.
+- **The creation of the buffers has the largest cost, not the submissions.** A [later test](#one-frame-of-the-mission) showed this. For each submission, the CPU time in the system is 20 ms to 33 ms. But the number of new buffers changes together with the submissions.
 - **A new pipeline** usually needs less than 0.5 ms. In four of the six mission runs, with the runs of the changes below, one of them needed 19 ms to 25 ms. With the software driver, each one needs 78 ms to 116 ms.
 - **All compute programs together** need 3 ms to 6 ms, and 1.1 s to 1.4 s with the software driver. The host can keep compiled programs, so the first start can be slower than our numbers.
 
@@ -67,7 +67,7 @@ All other pixels of these two pictures are equal. In the title, 158 pictures wer
 
 **The emulator has change A of the [possible changes](#possible-changes). Change B is only a trial, and the emulator does not have it.** With A, a maximum of 16,384 [draws can wait](design.md#waiting-draws), and their textures can have 64 MiB. Before, the maximum was 256 draws.
 
-We measured the two changes on `fab64d8`, which has none of them. All other times on this page are also from commits without A.
+We measured the two changes on `fab64d8`, which has none of them. The next section uses a commit with A. All other times on this page are from commits without A.
 
 | Mission | Without the changes | A | A and B (trial) |
 |---|---|---|---|
@@ -82,6 +82,55 @@ We measured the two changes on `fab64d8`, which has none of them. All other time
 - **The pixels are equal with the software driver**: 268 pictures of the menu of 6.61, 1,064 of the menu of 1.50, 301 of the title and 61 of the mission.
 - With the GPU, the two different pixels above are the same with and without the changes.
 - In the mission, a maximum of 3,488 draws waited, and their textures had 6.0 MB.
+
+## One frame of the mission
+
+We divided the time of one mission frame on 2026-12-27, at commit `fe0df18`, which has A. The load was between 0.8 and 2.4, and no other large program ran. The numbers are for each frame.
+
+| Measured with the GPU in a virtual machine, two runs with 7 and 9 frames | Time |
+|---|---|
+| Complete frame | 3.60 s and 3.65 s |
+| Creation of 53 new buffers | 2.20 s and 2.25 s |
+| Recording of the compute calls | 0.40 s and 0.39 s |
+| Calls that submit the commands | 0.27 s and 0.31 s |
+| Emulator without the renderer | 0.23 s and 0.22 s |
+| Waits for the GPU | 0.17 s and 0.13 s |
+| All other parts | 0.33 s and 0.34 s |
+
+- **The spread is large.** Two runs with an earlier version of the instrument needed 3.4 s and 5.0 s.
+- **A test without the emulator shows the cause.** Two new buffers together need 19 ms to 47 ms. A submission without work needs 0.24 ms, with its wait.
+- **A part of the creation can be a hidden wait for the GPU.** In a run that waits after each submission, the creation needs 1.49 s.
+- **Passes, copies and triangles are not the limit on this GPU.** Runs without copies, without triangles or with one pass for each group needed 3.5 s to 3.8 s.
+
+| Measured with the software driver, 19 frames | Time |
+|---|---|
+| Complete frame, three runs | 1.16 s to 1.19 s |
+| Drawing of the triangles: the difference to a run without them | 0.73 s |
+| Copies of the old colors: the difference to a run without them | 0.02 s |
+| Compute work, from a run that waits after each submission | 0.12 s |
+| Emulator without the renderer | 0.17 s |
+| Creation of the new buffers | less than 0.001 s |
+
+| Counts | Each frame |
+|---|---|
+| Draws, and those that read the old colors | 8,488 and 7,614 |
+| Groups of waiting draws | 2.6 |
+| Render passes, almost all with a copy of the old colors | 2,236 |
+| Copied pixels | 9.6 million |
+| Submissions | 37 |
+| Waits for the GPU | 8 |
+
+Each group ends because the game changes the address of the color buffer. The depth buffer stays the same.
+
+These are the three proposals from the study. The gains are calculated, except for the last one. The emulator has none of them.
+
+| Proposal | Largest gain for each frame | Limit |
+|---|---|---|
+| Keep the buffers and use them again | 1.5 s to 2.2 s with the GPU in the virtual machine. Less than 0.01 s with the software driver | The renderer must not write into a buffer that the GPU still uses |
+| Keep the depth buffer on the GPU while its address stays the same | Less than 0.1 s | The CPU and other targets can use the same memory |
+| Sort the draws into fewer passes | 0.25 s with the software driver, measured with incorrect pixels. No visible gain with the GPU | The sequence of the draws must stay correct |
+
+**We did not measure** a GPU without a virtual machine, so the slow creation of buffers can be a problem of this virtual machine only. We also did not measure other scenes or the cost of the instrument. SDL has no timestamps for the GPU, so we do not know the time of the shaders. The cause of the time in the compute calls is also not known.
 
 ## Where the time goes
 
