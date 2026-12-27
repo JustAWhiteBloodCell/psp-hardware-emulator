@@ -56,7 +56,7 @@ These versions are not targets, and the firmware suite does not start them. No v
 | First, with the one command, commit `7382fa4` | The same frames. The questions need only four presses of right | The menu, at frame 1500 or earlier |
 | Second, with the changes of the NAND, the state of syscon and the Memory Stick | None | The menu, with an entry for the Memory Stick. The run had 1486 frames |
 
-**ARK-4 is active.** If the user pushes SELECT in the menu, the menu of ARK-4 opens and shows its version, `ARK 4.20.69 r206`. This program first reads data of the battery with syscon command `0x74`. We do not know the answer of a console without a battery, so our answer is a `guess`. Build `7b75538` does not have this command and stops there. A later build has the command. We saw the menu with it, in a run that started from a saved state.
+**ARK-4 is active.** If the user pushes SELECT in the menu, the menu of ARK-4 opens and shows its version, `ARK 4.20.69 r206`. This program first reads data of the battery with syscon command `0x74`. We do not know the answer of a console without a battery, so our answer is a `guess`. Build `7b75538` does not have this command and stops there. A later build has the command. With build `859c61a`, we opened and closed the menu in a [run from power-on](setup.md#661-with-ark-4).
 
 Two warnings of these runs can be important for a program:
 
