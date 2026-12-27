@@ -332,6 +332,15 @@ The software driver needs approximately 87 ms to make one pipeline, and a draw w
 - **Owners.** Each clone of `Pipelines` is an owner of the same `Rc<RefCell<...>>`. The last owner releases the pipelines. SDL keeps a pipeline until the GPU does not use it.
 - **The device.** The renderer has the device as its last field, so the device is there when the renderer releases its parts. A pipeline does not keep the device. If an owner continues after the end of the device, as the shared programs of a test do, the release does nothing. `sdl3` examines this.
 
+### Threads and the GPU device
+
+**Each thread that uses the GPU, except the main thread, must end before the program releases the last device.** The emulator uses the GPU only in its main thread, so it obeys this rule.
+
+- **The cause is in a driver** (`inferred`, from our trials). `libvulkan_virtio.so` of Mesa 25.0.7 leaves a cleanup function for each thread that used it. SDL unloads the driver with the last device. If such a thread ends later, the C library calls a function that is no longer in the memory, and the program ends with SIGSEGV.
+- **Our code is not the cause.** A small C program with only SDL has the same fault in a second thread. It does not have the fault in the main thread, or if the driver stays loaded.
+- **Only a test program on the real GPU has this fault now**, after all its work. Rust runs each test in its own thread. The usual tests use llvmpipe, which does not have the fault.
+- We did not examine other drivers.
+
 ### Decoded textures
 
 `decoded_textures.rs` keeps the decoded textures for the next draws, as images on the GPU. It is a cache of the host, and it has no effect on the pixels. It is not the [texture cache](hardware/graphics-engine.md#texture-cache) of the GE, which we do not emulate.
