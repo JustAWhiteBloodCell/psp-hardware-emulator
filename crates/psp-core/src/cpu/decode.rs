@@ -56,6 +56,10 @@ pub(super) enum Operation {
     Sb,
     Sh,
     Sw,
+    /// `lwl`, `lwr`, `swl` and `swr`, which use a part of a word.
+    Part,
+    /// Opcode `SPECIAL3`: the operations with bits and bytes.
+    Bits,
     Fpu,
     Lwc1,
     Swc1,
@@ -91,6 +95,13 @@ pub(crate) struct Decoded {
 impl Decoded {
     pub(crate) fn is_empty(self) -> bool {
         self.operation == Operation::NotDecoded
+    }
+
+    pub(super) fn is_jump(self) -> bool {
+        matches!(
+            self.operation,
+            Operation::J | Operation::Jal | Operation::Jr | Operation::Jalr
+        )
     }
 
     pub(crate) fn new(instruction: Instruction) -> Self {
@@ -136,6 +147,8 @@ impl Decoded {
             Operation::NotDecoded
             | Operation::Other
             | Operation::Multiplier
+            | Operation::Part
+            | Operation::Bits
             | Operation::Fpu
             | Operation::Addu
             | Operation::Subu
@@ -217,6 +230,8 @@ fn operation(instruction: Instruction) -> Operation {
         opcode::SV_S => Operation::SvS,
         opcode::LV_Q if instruction.0 & SECOND_TYPE == 0 => Operation::LvQ,
         opcode::SV_Q if instruction.0 & SECOND_TYPE == 0 => Operation::SvQ,
+        opcode::LWL | opcode::LWR | opcode::SWL | opcode::SWR => Operation::Part,
+        opcode::SPECIAL3 => Operation::Bits,
         _ => Operation::Other,
     }
 }

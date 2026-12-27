@@ -8,6 +8,7 @@ mod data;
 mod decode;
 mod fast;
 mod fast_coprocessor;
+mod fast_parts;
 mod floating_point;
 mod immediate;
 mod instruction;

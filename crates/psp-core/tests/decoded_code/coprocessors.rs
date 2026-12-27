@@ -22,6 +22,9 @@ pub const SV_Q: u32 = 0x3E;
 const STATUS: u32 = 12;
 const CAUSE: u32 = 13;
 const EBASE: u32 = 25;
+pub const EPC: u32 = 14;
+/// User mode, and the exception level that `eret` ends.
+pub const USER_PROGRAM: u32 = 1 << 4 | 1 << 1;
 pub const BOTH_ON: u32 = 3 << 29;
 const WORDS: [u32; 8] = [
     0x3F80_0000,
@@ -36,7 +39,6 @@ const WORDS: [u32; 8] = [
 
 /// Counts the exceptions in register 20 and continues after the instruction.
 fn handler() -> Vec<u32> {
-    const EPC: u32 = 14;
     vec![
         immediate(0x09, 20, 20, 1),
         mfc0(21, CAUSE),

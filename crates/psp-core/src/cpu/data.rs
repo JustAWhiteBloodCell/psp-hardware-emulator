@@ -116,26 +116,26 @@ impl Cpu {
     }
 }
 
-fn word_of(at: PhysAddr) -> PhysAddr {
+pub(super) fn word_of(at: PhysAddr) -> PhysAddr {
     PhysAddr(at.0 & !3)
 }
 
-fn bit_offset(at: VirtAddr) -> u32 {
+pub(super) fn bit_offset(at: VirtAddr) -> u32 {
     (at.0 & 3) * 8
 }
 
-fn load_left(register: u32, word: u32, offset: u32) -> u32 {
+pub(super) fn load_left(register: u32, word: u32, offset: u32) -> u32 {
     register & (0x00FF_FFFF >> offset) | word << (24 - offset)
 }
 
-fn load_right(register: u32, word: u32, offset: u32) -> u32 {
+pub(super) fn load_right(register: u32, word: u32, offset: u32) -> u32 {
     register & (0xFFFF_FF00 << (24 - offset)) | word >> offset
 }
 
-fn store_left(word: u32, register: u32, offset: u32) -> u32 {
+pub(super) fn store_left(word: u32, register: u32, offset: u32) -> u32 {
     word & (0xFFFF_FF00 << offset) | register >> (24 - offset)
 }
 
-fn store_right(word: u32, register: u32, offset: u32) -> u32 {
+pub(super) fn store_right(word: u32, register: u32, offset: u32) -> u32 {
     word & (0x00FF_FFFF >> (24 - offset)) | register << offset
 }

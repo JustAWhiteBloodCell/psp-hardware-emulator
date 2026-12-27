@@ -18,8 +18,8 @@ const SHARED: u32 = 0x8890_0000;
 const SYSCALL: u32 = 0x0C;
 /// `mfc0 $18, count`.
 const READ_COUNT: u32 = 0x4012_4800;
-/// `ext $13, $16, 1, 4`, which is not on the fast path.
-const EXTRACT: u32 = 0x7E0D_1840;
+/// `clz $13, $16`, which is not on the fast path.
+const COUNT_ZEROS: u32 = 0x0200_6816;
 /// These registers are free in the work.
 const A: u32 = 10;
 const B: u32 = 11;
@@ -303,7 +303,15 @@ fn the_two_cpus_write_the_same_word() {
 /// The other CPU does only usual instructions in the same ticks.
 #[test]
 fn a_slow_instruction_of_one_cpu() {
-    let slow = [EXTRACT, 0, READ_COUNT, EXTRACT, EXTRACT, add(SUM, 18), 0];
+    let slow = [
+        COUNT_ZEROS,
+        0,
+        READ_COUNT,
+        COUNT_ZEROS,
+        COUNT_ZEROS,
+        add(SUM, 18),
+        0,
+    ];
     let usual = [add(SUM, 16), 0, 0];
     for (main, media_engine) in [
         (&usual[..], &slow[..]),

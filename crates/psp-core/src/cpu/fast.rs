@@ -31,7 +31,7 @@ impl Cpu {
         let is_kernel = self.cop0.is_kernel();
         let mut done = 0;
         while done < limit {
-            let Some(next) = self.run_decoded(memory, is_kernel) else {
+            let Some(next) = self.run_next(memory, is_kernel) else {
                 break;
             };
             if next == Control::Next && self.slot == Control::Next {
@@ -46,11 +46,21 @@ impl Cpu {
     }
 
     /// Gives nothing and changes nothing if `step` must do the instruction.
-    fn run_decoded(&mut self, memory: &mut impl FastMemory, is_kernel: bool) -> Option<Control> {
-        if self.slot == Control::Skip {
-            return None;
-        }
+    fn run_next(&mut self, memory: &mut impl FastMemory, is_kernel: bool) -> Option<Control> {
         let instruction = memory.decoded(physical(self.pc, 4, is_kernel)?)?;
+        if self.slot == Control::Skip {
+            // A jump still jumps there, so `step` does it.
+            return (!instruction.is_jump()).then_some(Control::Next);
+        }
+        self.run_decoded(instruction, memory, is_kernel)
+    }
+
+    fn run_decoded(
+        &mut self,
+        instruction: Decoded,
+        memory: &mut impl FastMemory,
+        is_kernel: bool,
+    ) -> Option<Control> {
         let Decoded {
             operation,
             value,
@@ -102,6 +112,8 @@ impl Cpu {
             Operation::Sb => return stored(memory.store(at(1)?, [rt as u8])),
             Operation::Sh => return stored(memory.store(at(2)?, (rt as u16).to_le_bytes())),
             Operation::Sw => return stored(memory.store(at(4)?, rt.to_le_bytes())),
+            Operation::Part => return self.fast_part(Instruction(value), memory, is_kernel),
+            Operation::Bits => return self.special3(Instruction(value)).ok(),
             Operation::Fpu => return self.fast_fpu(Instruction(value), rt),
             Operation::Lwc1 => return self.set_fpu_word(t, memory.load(at(4)?)?),
             Operation::Swc1 => return stored(memory.store(at(4)?, self.fpu_word(t)?)),
@@ -147,13 +159,13 @@ impl Cpu {
 }
 
 /// A store outside of a memory, or into the boot ROM, is for `step`.
-fn stored(result: Option<Result<(), Fault>>) -> Option<Control> {
+pub(super) fn stored(result: Option<Result<(), Fault>>) -> Option<Control> {
     matches!(result, Some(Ok(()))).then_some(Control::Next)
 }
 
 /// Gives nothing if the access causes an exception or a stop.
 #[inline]
-fn physical(at: VirtAddr, size: u32, is_kernel: bool) -> Option<PhysAddr> {
+pub(super) fn physical(at: VirtAddr, size: u32, is_kernel: bool) -> Option<PhysAddr> {
     let is_permitted = is_kernel || !segment::is_kernel_only(at);
     if !is_permitted || at.0 & (size - 1) != 0 {
         return None;

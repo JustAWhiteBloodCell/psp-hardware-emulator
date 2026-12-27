@@ -9,5 +9,6 @@ mod encode;
 mod media_engine;
 mod operations;
 mod pair;
+mod parts_and_bits;
 mod places;
 mod writes;
