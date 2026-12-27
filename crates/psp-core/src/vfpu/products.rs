@@ -47,7 +47,6 @@ impl Vfpu {
         if !is_s_known && prefixes.s != Source::NO_EFFECT {
             return Err(Unknown);
         }
-        self.ignore_prefix_t(prefixes.t, size)?;
         let [d, s, t] = [0, 8, 16].map(|bit| Vector::new(instruction >> bit, size));
         let is_cross = size == Size::Triple;
         let unknown_overlap = if is_cross {
@@ -58,6 +57,7 @@ impl Vfpu {
         if d.registers() & unknown_overlap != 0 {
             return Err(Unknown);
         }
+        self.ignore_prefix_t(prefixes.t, size)?;
         for lane in (0..size.lanes()).rev() {
             // Each step can change the operand S of the next step.
             let step = prefixes.only_if(lane == size.lanes() - 1);

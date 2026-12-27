@@ -117,6 +117,17 @@ impl Vfpu {
         Ok(Action::Continue)
     }
 
+    /// The same as `execute`, but an instruction that is not known changes nothing.
+    pub fn try_execute(&mut self, instruction: u32, rt: u32) -> Option<Action> {
+        let prefixes = self.control.prefixes;
+        let result = self.execute(instruction, rt);
+        if result.is_err() {
+            // Only the prefixes change before an instruction is known.
+            self.control.prefixes = prefixes;
+        }
+        result.ok()
+    }
+
     /// Each instruction that calculates uses the prefixes one time.
     fn take_prefixes(&mut self) -> Prefixes {
         std::mem::take(&mut self.control.prefixes)

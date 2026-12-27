@@ -53,6 +53,13 @@ impl Cpu {
         Some(Control::Next)
     }
 
+    /// The calculations, the moves, the prefixes and the branches of the VFPU.
+    pub(super) fn fast_vfpu(&mut self, instruction: Instruction, rt: u32) -> Option<Control> {
+        self.require_vfpu()?;
+        let action = self.vfpu.try_execute(instruction.0, rt)?;
+        Some(self.complete(instruction, action))
+    }
+
     fn require_vfpu(&self) -> Option<()> {
         if self.processor.has_vfpu() {
             self.require(VFPU)

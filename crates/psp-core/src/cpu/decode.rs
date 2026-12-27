@@ -67,6 +67,7 @@ pub(super) enum Operation {
     SvS,
     LvQ,
     SvQ,
+    Vfpu,
     Beq,
     Bne,
     Blez,
@@ -150,6 +151,7 @@ impl Decoded {
             | Operation::Part
             | Operation::Bits
             | Operation::Fpu
+            | Operation::Vfpu
             | Operation::Addu
             | Operation::Subu
             | Operation::And
@@ -232,6 +234,14 @@ fn operation(instruction: Instruction) -> Operation {
         opcode::SV_Q if instruction.0 & SECOND_TYPE == 0 => Operation::SvQ,
         opcode::LWL | opcode::LWR | opcode::SWL | opcode::SWR => Operation::Part,
         opcode::SPECIAL3 => Operation::Bits,
+        opcode::COP2
+        | opcode::VFPU0
+        | opcode::VFPU1
+        | opcode::VFPU3
+        | opcode::VFPU4
+        | opcode::VFPU5
+        | opcode::VFPU6
+        | opcode::VFPU7 => Operation::Vfpu,
         _ => Operation::Other,
     }
 }

@@ -11,4 +11,5 @@ mod operations;
 mod pair;
 mod parts_and_bits;
 mod places;
+mod vector_unit;
 mod writes;

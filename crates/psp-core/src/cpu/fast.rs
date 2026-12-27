@@ -121,6 +121,7 @@ impl Cpu {
             Operation::SvS => return stored(memory.store(at(4)?, self.single(instruction.rd)?)),
             Operation::LvQ => return self.set_quad(instruction.rd, memory.load(at(16)?)?),
             Operation::SvQ => return stored(memory.store(at(16)?, self.quad(instruction.rd)?)),
+            Operation::Vfpu => return self.fast_vfpu(Instruction(value), rt),
             Operation::Beq => return Some(self.fast_branch(instruction, rs == rt)),
             Operation::Bne => return Some(self.fast_branch(instruction, rs != rt)),
             Operation::Blez => return Some(self.fast_branch(instruction, rs as i32 <= 0)),
