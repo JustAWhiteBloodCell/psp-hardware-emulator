@@ -162,12 +162,22 @@ While the two CPUs work, each tick has instructions of both. `run_two_cpus` in `
 - **Addresses.** An entry belongs to a physical address. A write through one segment thus changes the code for all segments. The permission of user mode is examined in each step, as usual.
 - **Other memories.** Code in the scratchpad, the graphics memory, the shared RAM and the boot ROM has no entries. The local RAM of the Media Engine also has none.
 - **The Media Engine.** It uses the same entries, because it runs its code from the main RAM. In the title and the mission of a [real game](speed.md#conditions), this was all of its code. `FastMemory` gives the fast part the memory as each CPU sees it. The Media Engine has no VFPU, so the fast part leaves these instructions to `Cpu::step`.
+- **One page at a time.** The fast part keeps the place of the [page that runs](#the-page-of-a-run).
 - **Memory of the host.** There are 512 pages of 4 KiB of code, with 8 bytes for each instruction. This is 4 MiB, and it does not grow. The machine allocates it at the start, because a step must not allocate. If a program uses more pages, a new page replaces the oldest one.
 - **Cost of a store.** Each store into the main RAM looks into the table of the pages. It writes 8 bytes more if its page has code.
 - **Saved states.** The entries are not in them. A loaded machine decodes its code again.
 - **Speed.** 199 frames of the start animation of 2.50 need 3.86 s of CPU time with it, and 4.72 s without it. These are the means of 6 runs in the profile `fast`, and they contain the renderer.
 - **Reference.** `Machine::step` never uses the entries, and neither does a debug build with `Machine::check_events` on.
 - **Test.** `crates/psp-core/tests/decoded_code/` runs each program with `Machine::run` and with single steps, and compares the two. It changes code in each way that is above.
+
+### The page of a run
+
+Most instructions come from the same page as the one before. Thus `CodePage` in `cpu/code_page.rs` keeps the address of this page and the number of its first entry. For the same page, the fast part does not translate the address and does not look into the table of the pages.
+
+- **A different page.** `CodePage::find` examines the segment, the permission and the alignment, as before. It compares the complete address, so the same page through a different segment is also a different page.
+- **Changed code.** A store only empties the entry of its word. The fast part finds an empty entry, and `find` decodes the word again.
+- **A page that loses its place.** Only a fetch gives the entries to a different page, and each fetch from a different page goes through `find`. Thus the kept page is always the page of the last fetch.
+- **Its life.** It exists only during one run of the fast part. The next run, the other CPU, a DMA channel or a load of a state never finds an old one. It is not in a saved state.
 
 ## Saved states
 

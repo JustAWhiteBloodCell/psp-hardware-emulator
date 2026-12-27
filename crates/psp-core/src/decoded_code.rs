@@ -40,6 +40,16 @@ impl DecodedCode {
             .unwrap_or_default()
     }
 
+    /// The number of the first entry in the page of this offset.
+    pub fn first_entry(&self, offset: usize) -> Option<usize> {
+        self.entry(offset & !((1 << PAGE_BITS) - 1))
+    }
+
+    #[inline]
+    pub fn at(&self, entry: usize) -> Decoded {
+        self.entries.get(entry).copied().unwrap_or_default()
+    }
+
     /// Keeps an instruction. If its page has no slot, it gets the oldest one.
     #[cold]
     pub fn keep(&mut self, offset: usize, instruction: Decoded) {

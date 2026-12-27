@@ -1,8 +1,8 @@
 //! Runs the usual instructions from the decoded code. See docs/design.md#decoded-code
 
 use super::{
-    Cpu, Instruction, branch::LINK_REGISTER, control::Control, decode::Decoded, decode::Operation,
-    segment,
+    Cpu, Instruction, branch::LINK_REGISTER, code_page::CodePage, control::Control,
+    decode::Decoded, decode::Operation, segment,
 };
 use crate::{
     address::{PhysAddr, VirtAddr},
@@ -16,6 +16,10 @@ const REGISTER: u8 = 0x1F;
 pub(crate) trait FastMemory {
     /// The instruction at this address, if this memory keeps decoded instructions.
     fn decoded(&mut self, at: PhysAddr) -> Option<Decoded>;
+    /// The number of the first entry in the page of this address.
+    fn first_entry(&self, at: PhysAddr) -> Option<usize>;
+    /// The entry with this number. It is empty if there is no entry.
+    fn entry(&self, number: usize) -> Decoded;
     fn load<const N: usize>(&mut self, at: PhysAddr) -> Option<[u8; N]>;
     fn store<const N: usize>(&mut self, at: PhysAddr, data: [u8; N]) -> Option<Result<(), Fault>>;
 }
@@ -30,8 +34,9 @@ impl Cpu {
         let limit = limit.min(self.cop0.instructions_before_timer());
         let is_kernel = self.cop0.is_kernel();
         let mut done = 0;
+        let mut page = CodePage::NONE;
         while done < limit {
-            let Some(next) = self.run_next(memory, is_kernel) else {
+            let Some(next) = self.run_next(memory, is_kernel, &mut page) else {
                 break;
             };
             if next == Control::Next && self.slot == Control::Next {
@@ -46,8 +51,13 @@ impl Cpu {
     }
 
     /// Gives nothing and changes nothing if `step` must do the instruction.
-    fn run_next(&mut self, memory: &mut impl FastMemory, is_kernel: bool) -> Option<Control> {
-        let instruction = memory.decoded(physical(self.pc, 4, is_kernel)?)?;
+    fn run_next(
+        &mut self,
+        memory: &mut impl FastMemory,
+        is_kernel: bool,
+        page: &mut CodePage,
+    ) -> Option<Control> {
+        let instruction = page.decoded(self.pc, is_kernel, memory)?;
         if self.slot == Control::Skip {
             // A jump still jumps there, so `step` does it.
             return (!instruction.is_jump()).then_some(Control::Next);

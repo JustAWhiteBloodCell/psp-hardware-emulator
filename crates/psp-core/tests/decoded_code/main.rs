@@ -2,6 +2,7 @@
 //! again. See docs/design.md#decoded-code
 
 mod closed;
+mod code_pages;
 mod coprocessor_data;
 mod coprocessors;
 #[path = "../cpu/encode.rs"]

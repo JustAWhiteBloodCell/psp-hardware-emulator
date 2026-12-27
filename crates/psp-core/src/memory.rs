@@ -336,6 +336,16 @@ impl FastMemory for Memory {
         Self::decoded(self, at)
     }
 
+    fn first_entry(&self, at: PhysAddr) -> Option<usize> {
+        let offset = at.0.checked_sub(MAIN_RAM)? as usize;
+        self.decoded.first_entry(offset)
+    }
+
+    #[inline]
+    fn entry(&self, number: usize) -> Decoded {
+        self.decoded.at(number)
+    }
+
     #[inline]
     fn load<const N: usize>(&mut self, at: PhysAddr) -> Option<[u8; N]> {
         Self::load(self, at)

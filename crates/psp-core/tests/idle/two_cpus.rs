@@ -364,3 +364,44 @@ fn a_stop_of_each_cpu_has_the_correct_step() {
         }
     }
 }
+
+/// One CPU runs its loop from one page. The other one goes through so many pages of code that the
+/// first page loses its place in the decoded code, and comes back.
+#[test]
+fn one_cpu_takes_the_place_of_the_code_of_the_other_one() {
+    const MANY: u32 = 0x8940_0000;
+    const PAGES: u32 = 600;
+    let mut through_the_pages = load(A, MANY).to_vec();
+    // `jalr $10` and its slot
+    through_the_pages.extend([A << 21 | 31 << 11 | 0x09, 0]);
+    let new = |main: &[u32], media_engine: &[u32]| {
+        let main = Task {
+            start: &[CLOCK_ON],
+            ..busy(0, main, &[])
+        };
+        let mut machine = ram_machine(main, busy(0, media_engine, &[]));
+        for page in 0..PAGES {
+            let at = MANY + page * 0x1000;
+            let next = 2 << 26 | (at + 0x1000) >> 2 & 0x03FF_FFFF;
+            let last = 31 << 21 | 0x08;
+            let jump = if page + 1 == PAGES { last } else { next };
+            for (place, word) in (at..).step_by(4).zip([add_number(SUM, page), jump, 0]) {
+                machine
+                    .bus
+                    .write32(PhysAddr(place & 0x1FFF_FFFF), word)
+                    .unwrap();
+            }
+        }
+        machine
+    };
+    let small = [add_number(SUM, 1), add(SUM, 16)];
+    for (main, media_engine) in [
+        (&through_the_pages[..], &small[..]),
+        (&small, &through_the_pages),
+        (&through_the_pages, &through_the_pages),
+    ] {
+        let machine = compare_runs(|| new(main, media_engine), &[1, 2, 3, 353, 997, 5000]);
+        let loops = [&machine.cpu, &machine.media_engine.cpu].map(|cpu| cpu.register(16));
+        assert!(loops.iter().all(|&count| count > 2), "{loops:?}");
+    }
+}

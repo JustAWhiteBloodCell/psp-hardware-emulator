@@ -53,6 +53,15 @@ impl FastMemory for View<'_> {
         self.shared.memory.decoded(at)
     }
 
+    fn first_entry(&self, at: PhysAddr) -> Option<usize> {
+        self.shared.memory.first_entry(at)
+    }
+
+    #[inline]
+    fn entry(&self, number: usize) -> Decoded {
+        self.shared.memory.entry(number)
+    }
+
     fn load<const N: usize>(&mut self, at: PhysAddr) -> Option<[u8; N]> {
         self.bus(at).ok()?.memory.load(at)
     }

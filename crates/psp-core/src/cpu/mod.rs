@@ -2,6 +2,7 @@
 
 mod bits;
 mod branch;
+mod code_page;
 mod control;
 mod cop0;
 mod data;
