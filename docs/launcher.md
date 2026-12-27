@@ -116,6 +116,16 @@ We did not try the dialog of GNOME, the dialog with Wayland, or a different keyb
 CLONE=FOLDER UPDATER=EBOOT.PBP cargo test -p launcher --test real_setup -- --ignored
 ```
 
+For 6.61, add `ARK=FOLDER` with the folder of an ARK-4 release. The test then gives an empty folder first, and examines that this makes no console.
+
+On 2026-12-26 we did this with the updater of 6.61 and a real ARK-4 release:
+
+- For the empty folder, the page showed the names of all 8 absent files.
+- With the correct folder, the setup was complete after less than one minute. The Rust packages were already on the computer.
+- `nand.bin`, `firmware-version` and `custom-firmware` were equal to the files of `tools/start.py` in the same clone.
+
+We did not start this console from the app. [Targets](targets.md#firmware-661-with-ark-4) has the start of a console that `tools/start.py` made.
+
 ### Trial with real sticks
 
 `app/tests/real_stick.rs` adds a program to a stick that the firmware wrote, and to a new stick. `PROGRAM` is the folder of a [program](guest-programs.md) without `%`. `PROJECT` is an empty clone with two consoles that have completed settings: `old` with a used stick, and `new` without a stick.
