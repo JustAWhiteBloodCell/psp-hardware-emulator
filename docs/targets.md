@@ -39,18 +39,21 @@ These versions are not targets, and the firmware suite does not start them. No v
 
 6.61 gets to its menu with build `7b75538`, from power-on. The firmware suite does not do this start.
 
-**The user must supply a file of ARK-4 for this start: the new cIPL for the PSP-1000.** The official IPL of 6.61 needs the bytes of a real [boot ROM](hardware/cfw-start.md#hash-of-the-boot-rom), and we have no dump. The cIPL of ARK-4 does not need them. We did not change it, and the emulator has no code for ARK-4 or for 6.61.
+[One command](setup.md#start-661-with-ark-4) makes the console and starts it.
+
+**The user must supply files of ARK-4 for this start. The most important one is the new cIPL for the PSP-1000.** The official IPL of 6.61 needs the bytes of a real [boot ROM](hardware/cfw-start.md#hash-of-the-boot-rom), and we have no dump. The cIPL of ARK-4 does not need them. We did not change it, and the emulator has no code for ARK-4 or for 6.61.
 
 | Input | Contents |
 |---|---|
 | Boot ROM | Our own one |
-| NAND image | The cIPL, the files of `flash0` from the updater of 6.61, six files of ARK-4, and [four partitions](formats/nand-image.md). See the [trial](hardware/cfw-start.md#trial-with-the-files-of-661) |
-| Key file | It also needs the keys for the modules of 6.61, and the line `kirk17-curve` |
+| NAND image | The cIPL, the files of `flash0` from the updater of 6.61, six files of ARK-4, the seven empty folders of the updater for `flash1`, and [four partitions](formats/nand-image.md). See the [trial](hardware/cfw-start.md#trial-with-the-files-of-661) |
+| Key file | It also needs the lines `kirk17-curve` and `psar-names-661`. `tools/start.py` gets them |
 | Memory Stick | Optional. The folder of ARK-4 in `PSP/SAVEDATA`, with no changes |
 
 | Start | Buttons | Result |
 |---|---|---|
-| First | Right at the frames 1002, 1062, 1122, 1182, 1242 and 1302, and cross at the frame 1440 | The questions of the firmware, and then the menu. The run had 1918 frames |
+| First, with separate steps | Right at the frames 1002, 1062, 1122, 1182, 1242 and 1302, and cross at the frame 1440 | The questions of the firmware, and then the menu. The run had 1918 frames |
+| First, with the one command, commit `7382fa4` | The same frames. The questions need only four presses of right | The menu, at frame 1500 or earlier |
 | Second, with the changes of the NAND, the state of syscon and the Memory Stick | None | The menu, with an entry for the Memory Stick. The run had 1486 frames |
 
 **ARK-4 is active.** If the user pushes SELECT in the menu, the menu of ARK-4 opens and shows its version, `ARK 4.20.69 r206`. This program first reads data of the battery with syscon command `0x74`. We do not know the answer of a console without a battery, so our answer is a `guess`. Build `7b75538` does not have this command and stops there. A later build has the command. We saw the menu with it, in a run that started from a saved state.

@@ -9,7 +9,7 @@ This lesson starts the menu of firmware 1.50 on a computer that has nothing yet.
 ## Before you start
 
 - **A computer with Debian 13.** A different Linux system needs the same programs, but its packages have other names.
-- **The updater of a firmware from Sony.** It is a file with the name `EBOOT.PBP`. The [quickstart](#quickstart) accepts each version from 1.50 to 2.50. [The steps](#the-steps) are for 1.50. This repo has no firmware, and this page does not tell where to get it.
+- **The updater of a firmware from Sony.** It is a file with the name `EBOOT.PBP`. The [quickstart](#quickstart) accepts each version from 1.50 to 2.50. 6.61 also needs [files of ARK-4](#start-661-with-ark-4). [The steps](#the-steps) are for 1.50. This repo has no firmware, and this page does not tell where to get it.
 - **A connection to the Internet**, for the downloads.
 
 Git ignores all your files in the folder `firmware/`. Do not share them.
@@ -246,6 +246,38 @@ Now you see the menu, as in the first picture of this page. Click `End` on the m
 
 The [README](../README.md#start-a-firmware) has all options and all keys. To start the same firmware with an IPL that we wrote ourselves, follow [Build our own IPL](build-ipl.md).
 
+## Start 6.61 with ARK-4
+
+The official start of 6.61 needs data of a real [boot ROM](hardware/cfw-start.md#hash-of-the-boot-rom), and we have no dump. The custom firmware ARK-4 has a start program that does not need this data. Thus you need two things:
+
+- The updater of 6.61, with the name `EBOOT.PBP`.
+- The folder of an ARK-4 release, after you extracted it. The setup uses only files of its inner folder `PC/MagicMemoryCreator/TM/DCARK`. This repo has no file of ARK-4, and this page does not tell where to get one.
+
+First do [step 2](#2-get-the-source). Then use one command. Replace the two paths:
+
+```bash
+python3 -I tools/start.py /path/to/EBOOT.PBP --ark /path/to/ARK4
+```
+
+The command examines the names of the files before the long work. Then it does the same as the quickstart. It also reads one key from your updater, puts seven files of ARK-4 into the console, and puts the folder `ARK_01234` onto the Memory Stick. It does not change these files. Your console is then in `firmware/consoles/psp-661`.
+
+At the first start, answer the questions of the firmware:
+
+1. Select your language, and press the right arrow key. Do the same for the time zone, the date and the nickname.
+2. On the page "Setting List", press the key X.
+3. When you see the menu, the console is ready.
+
+Use the same command for each later start. It keeps your settings and your saved games. When the console is complete, the command also operates without `--ark`.
+
+**To start a game,** add its ISO file after the updater:
+
+```bash
+python3 -I tools/start.py /path/to/EBOOT.PBP "/path/to/game.iso" --ark /path/to/ARK4
+```
+
+- **A different release of ARK-4.** The command does not change a complete console. Make a new one with `--console firmware/consoles/NAME`. We tried only the version `ARK 4.20.69 r206`.
+- **What operates.** See [Firmware 6.61 with ARK-4](targets.md#firmware-661-with-ark-4).
+
 ## Insert a disc or a Memory Stick
 
 The two are options of the start. **If you want a different disc or a different stick, click `End` and start the program again.** While the program runs, the menu bar can only remove the present one and insert it again:
@@ -307,6 +339,8 @@ Official firmware starts only programs that Sony signed. 1.50 has [one exception
 | `... does not exist. See docs/playing.md` | The message starts with the absent file. `nand.bin` comes from step 7, `bootrom.bin` from step 5, and `keys.txt` from step 4 |
 | "The disc could not be read." in the menu | The usual cause is an image without region codes, made without `--invented-regions` (`inferred` from [two runs](#a-disc-without-region-codes)). Make a new image with this option in a new folder of a console, and do the first setup again. Other causes: the [type of the disc](hardware/umd.md#region-codes) does not agree with its region codes, or the ISO file has no [CD-XA data](hardware/umd.md#disc-image) |
 | `start: ... cannot read a disc, because its image has no region codes` | You made this console with an older command. Give its folder a different name, and use the same command again |
+| `start: firmware 6.61 needs files of ARK-4` | Use the command that the message shows, with the folder of your release. See [Start 6.61 with ARK-4](#start-661-with-ark-4) |
+| `start: ... is not the folder of a complete ARK-4 release` | The message has the names of the absent files. Extract the full release again, and give its top folder |
 | "To start, you must update the system software." in the menu | The game needs a newer firmware. Make a console with 2.50. See [How to play](playing.md) |
 | `these changes are for a different Memory Stick image` | You made a new `stick.img`. See [A Memory Stick](#insert-a-memory-stick) |
 | `this tool needs libcrypto from OpenSSL` | Install the package `libssl3t64` |
@@ -346,6 +380,19 @@ These are the times on our computer, without the installation of the programs. A
 | Boot ROM | Less than 1 second |
 | Build of the emulator | 28 seconds |
 | Image and stick | Approx. 1 second |
+
+### 6.61 with ARK-4
+
+On 2026-12-26 we used the command in an empty clone, with the source from `7382fa4`. The emulator had no display and used the software driver, and a script pressed the buttons.
+
+1. Without `--ark`, and with a wrong folder, the command stopped before all work. It showed the reason.
+2. The setup needed 47 seconds, and 30 of them were for the build. The programs and the Rust packages were on the computer before.
+3. The question for the language was there at frame 870. With the software driver and with pictures, frame 960 came after 45 seconds. A console needs 16 seconds for it. We did not measure a real GPU.
+4. After four presses of the right button and one of the cross button, the menu was there at frame 1500.
+5. Three more starts with the command, one of them without `--ark`, did not change the image and the stick. The firmware wrote to `nand.changes` in the first of them only. A start without a press then went to the menu, with no question.
+6. A key file with the 150 names of an older command got only the two absent names. All old lines were the same.
+
+We did not try a game with this command, and we did not open the menu of ARK-4 in this console. The [results for 6.61](targets.md#firmware-661-with-ark-4) come from a console that we made with separate steps.
 
 ### A disc without region codes
 

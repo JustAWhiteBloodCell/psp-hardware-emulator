@@ -100,6 +100,7 @@ The folder of a console has these files. Git does not copy it, so a new computer
 | `nand.bin` | The image of the firmware | You |
 | `stick.img` | The Memory Stick at its start. It can be absent | You |
 | `firmware-version` | The version of the firmware, for example `2.50`. It can be absent | `tools/start.py` |
+| `custom-firmware` | The text `ARK-4`. Only a console with 6.61 has it | `tools/start.py` |
 | `nand.changes` | The settings | The program |
 | `syscon` | The clock | The program |
 | `stick.changes` | The data that the game saved on the Memory Stick | The program |
@@ -151,7 +152,7 @@ See [Menu bar](menu-bar.md#save-and-load).
 - **The first level.** It starts, but it is slow and needs much memory. With a software renderer, 2000 frames took 510 seconds, and approximately 1400 of them were in the level. A console needs 33 seconds for them.
 - **Network.** There is no WLAN and no USB. Do not start a game with more than one player.
 - **Speed.** The emulator can be slower than a console, and the sound then has gaps. With a software renderer and a busy computer, the first 2450 frames of a game took 116 seconds, and a console needs 41. We did not test a real GPU.
-- **Newer firmware.** This page is for 2.50. A game that needs a newer version does not start. See [Firmware versions](targets.md).
+- **Newer firmware.** This page is for 2.50. A game that needs a newer version does not start. For such a game, [start 6.61 with ARK-4](setup.md#start-661-with-ark-4). See also [Firmware versions](targets.md).
 - **Programs that Sony did not sign.** Firmware 2.50 refuses them.
 
 We tried only one game: its title, its player name, the pages of its menus and the start of its first level.
@@ -162,7 +163,7 @@ We tried only one game: its title, its player name, the pages of its menus and t
 |---|---|
 | "Setting information is corrupted." | Usual in the first setup. If it comes later, the file `nand.changes` is absent |
 | "Set the time and date." after the first setup | The file `syscon` is absent. Set the date again |
-| "To start, you must update to version ..." | The game needs a newer firmware |
+| "To start, you must update to version ..." | The game needs a newer firmware. See [6.61 with ARK-4](setup.md#start-661-with-ark-4) |
 | "The disc could not be read." | The usual cause is an image without region codes, made without `--invented-regions` (`inferred` from [two runs](setup.md#a-disc-without-region-codes)). Make a new image with this option in a new folder of a console, and do the first setup again. Other causes: the [type of the disc](hardware/umd.md#region-codes) does not agree with its region codes, or the ISO file has no [CD-XA data](hardware/umd.md#disc-image) |
 | "The game could not be started. (80020148)" | The program is not from Sony, or the package on the stick is not correct |
 | "Corrupted Data" in the list of the Memory Stick | The folder contains no correct package |
