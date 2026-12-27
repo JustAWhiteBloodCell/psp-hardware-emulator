@@ -4,6 +4,7 @@ use super::{Error, switches::unsupported, target::Part};
 use gpu::{Image, KeptDownload, KeptUpload, Kind};
 use psp_core::{address::PhysAddr, graphics_engine::state::DepthBuffer, memory::Memory};
 use sdl3::gpu::Device;
+use std::ops::Range;
 
 const DEPTH_SIZE: u32 = 2;
 
@@ -50,6 +51,13 @@ impl DepthTarget {
 
     pub fn image(&self) -> &Image {
         &self.image
+    }
+
+    /// From the first byte to the last one that the target can write. The bytes between two lines are
+    /// in this area, but the target does not have them.
+    pub fn addresses(&self) -> Range<u64> {
+        let end = u64::from(self.line(self.lines - 1).0) + self.line_size() as u64;
+        self.buffer.address.0.into()..end
     }
 
     /// The target has at least this part of the same buffer.

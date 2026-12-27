@@ -1,9 +1,9 @@
 //! The renderer and the memory that it changed. See docs/hardware/graphics-engine.md#renderer.
 
 use super::{
-    changes::Changes,
+    changes::{Changes, texture_areas},
     command::Command,
-    renderer::{Draw, Renderer},
+    renderer::{ALL, Draw, Renderer},
     state::State,
     unsupported,
 };
@@ -17,7 +17,7 @@ pub struct Pixels(Rc<RefCell<OnGpu>>);
 #[derive(Default)]
 struct OnGpu {
     renderer: Option<Box<dyn Renderer>>,
-    /// The renderer has pixels that the memory does not have.
+    /// The renderer has these areas, and the memory possibly has old pixels.
     changes: Changes,
 }
 
@@ -42,32 +42,30 @@ impl Pixels {
         memory: &mut Memory,
     ) -> Result<(), Fault> {
         let mut pixels = self.0.borrow_mut();
-        if pixels.changes.are_in_texture(state) {
-            pixels.write_back(memory)?;
+        for area in texture_areas(state) {
+            pixels.write_back_all(&area, memory)?;
         }
         pixels.changes.add_draw(state);
         pixels.renderer(command)?.draw(draw, state, memory)
     }
 
-    /// The engine reads this area next, and it needs the new pixels.
+    /// After this, the memory has the pixels of all buffers with an address in this area. A
+    /// different part can then also change them.
     pub fn show(&self, area: &Range<u64>, memory: &mut Memory) -> Result<(), Fault> {
-        let mut pixels = self.0.borrow_mut();
-        if pixels.changes.overlap(area) {
-            pixels.write_back(memory)?;
-        }
-        Ok(())
+        self.0.borrow_mut().write_back_all(area, memory)
     }
 
     /// After this, the memory has all pixels.
     pub fn write_back(&self, memory: &mut Memory) -> Result<(), Fault> {
-        self.0.borrow_mut().write_back(memory)
+        self.show(&ALL, memory)
     }
 
     /// Lets a different part use the memory. The first access to the graphics memory gets the
     /// pixels. The GE draws only in this memory. See docs/design.md#closed-graphics-memory
     pub fn release(&self, memory: &mut Memory) {
         if !self.is_in_memory() {
-            memory.close(self.0.clone());
+            let areas = self.0.borrow().changes.areas().to_vec();
+            memory.close(areas, self.0.clone());
         }
     }
 
@@ -81,13 +79,20 @@ impl OnGpu {
         let renderer = self.renderer.as_mut();
         renderer.ok_or_else(|| unsupported("the draw command", command.0))
     }
+
+    /// Writes all buffers with a common byte.
+    fn write_back_all(&mut self, addresses: &Range<u64>, memory: &mut Memory) -> Result<(), Fault> {
+        while let Some(area) = self.changes.take(addresses) {
+            if let Some(renderer) = &mut self.renderer {
+                renderer.write_back(&area, memory)?;
+            }
+        }
+        Ok(())
+    }
 }
 
 impl NewerData for OnGpu {
-    fn write_back(&mut self, memory: &mut Memory) -> Result<(), Fault> {
-        match &mut self.renderer {
-            Some(renderer) if self.changes.take() => renderer.write_back(memory),
-            _ => Ok(()),
-        }
+    fn write_back(&mut self, area: &Range<u64>, memory: &mut Memory) -> Result<(), Fault> {
+        self.write_back_all(area, memory)
     }
 }

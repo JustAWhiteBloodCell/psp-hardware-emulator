@@ -6,6 +6,7 @@ use super::{
     *,
 };
 use psp_core::{bus::Bus, saved_state::StateFile};
+use std::ops::Range;
 
 const DRAW: u32 = 0x0400_0001;
 /// A color buffer of 480 x 272 pixels in the graphics memory, and vertices in the main RAM.
@@ -149,4 +150,121 @@ fn a_saved_state_has_the_pixels() {
     assert_eq!(save(false, true), open);
     assert_eq!(save(false, false), open);
     assert_eq!(save(true, false), open);
+}
+
+const DEPTH_TEST_ON: u32 = 0x2300_0001;
+const SECOND_TARGET: PhysAddr = PhysAddr(0x0410_0000);
+/// A color buffer with 16 bits at the second address.
+const SECOND: [u32; 2] = [0x9C10_0000, 0xD200_0000];
+/// From the first pixel to the last one: 271 lines with 512 pixels, and 480 pixels.
+const PIXELS: u64 = 271 * 512 + 480;
+
+fn area(start: PhysAddr, size: u64) -> Range<u64> {
+    let start = u64::from(start.0);
+    start..start + size
+}
+
+#[test]
+fn a_reader_of_one_buffer_does_not_open_the_other_one() {
+    let (mut bench, recorder) = bench();
+    run_with_stalls(&mut bench, &[], &[DRAW]);
+    run_with_stalls(&mut bench, &SECOND, &[DRAW]);
+    assert_eq!(bench.memory.read(SECOND_TARGET), Ok(Recorder::PIXEL));
+    assert_eq!(recorder.take_written(), [area(SECOND_TARGET, PIXELS * 2)]);
+    assert_eq!(bench.memory.read(TARGET), Ok(Recorder::PIXEL));
+    assert_eq!(recorder.take_written(), [area(TARGET, PIXELS * 4)]);
+    assert_eq!(bench.memory.openings(), 2);
+}
+
+/// The first byte after a buffer, and a different buffer, are open for the CPU.
+#[test]
+fn a_write_beside_the_buffers_stays_for_the_next_list() {
+    let (mut bench, recorder) = bench();
+    run_with_stalls(&mut bench, &[], &[DRAW]);
+    let after = PhysAddr(TARGET.0 + PIXELS as u32 * 4);
+    bench.memory.write(after, [5]).unwrap();
+    run_with_stalls(&mut bench, &[], &[DRAW]);
+    assert_eq!(bench.memory.read(after), Ok([5]));
+    assert_eq!(recorder.take_written(), []);
+}
+
+/// The renderer also keeps the depths that a draw only compares. A write must open them, or the next
+/// draw compares old depths.
+#[test]
+fn a_write_to_depths_that_a_draw_only_compares_opens_them() {
+    let (mut bench, recorder) = bench();
+    let only_compare = [DEPTH_TEST_ON, 0xE700_0001];
+    run_with_stalls(&mut bench, &only_compare, &[DRAW]);
+    bench.memory.write(SECOND_TARGET, [5]).unwrap();
+    assert_eq!(recorder.take_written(), [area(SECOND_TARGET, PIXELS * 2)]);
+}
+
+/// Two buffers with a common byte have a sequence, so the renderer writes the two.
+#[test]
+fn buffers_with_a_common_byte_open_together() {
+    let (mut bench, recorder) = bench();
+    // The depths start at the last pixel of the colors.
+    let end = 0x1000 + (PIXELS as u32 - 4) * 4;
+    let depths = [DEPTH_TEST_ON, 0x9E00_0000 | end];
+    run_with_stalls(&mut bench, &depths, &[DRAW]);
+    assert_eq!(bench.memory.read(TARGET), Ok(Recorder::PIXEL));
+    let size = u64::from(end - 0x1000) + PIXELS * 2;
+    assert_eq!(recorder.take_written(), [area(TARGET, size)]);
+}
+
+/// With 128 pixels in each line, the pixels after the stride are in the 3 lines after the last one.
+#[test]
+fn a_wide_drawing_area_has_more_lines() {
+    let last = 0x1000 + (272 + 3) * 128 * 4 - 1;
+    for (offset, expected) in [(last, 1), (last + 1, 0)] {
+        let (mut bench, recorder) = bench();
+        run_with_stalls(&mut bench, &[0x9D04_0080], &[DRAW]);
+        bench
+            .memory
+            .read::<1>(PhysAddr(0x0400_0000 + offset))
+            .unwrap();
+        assert_eq!(write_backs(&recorder), expected, "{offset:#x}");
+    }
+}
+
+/// A copy of lines with 16 pixels of 32 bits. The stride is also 16.
+fn copy(source: u32, destination: u32, lines: u32) -> [u32; 8] {
+    let high = |command: u32, at: u32| command << 24 | (at >> 24) << 16 | 0x10;
+    [
+        0xB200_0000 | source & 0xFF_FFFF,
+        high(0xB3, source),
+        0xB400_0000 | destination & 0xFF_FFFF,
+        high(0xB5, destination),
+        0xEB00_0000,
+        0xEC00_0000,
+        0xEE00_000F | (lines - 1) << 10,
+        0xEA00_0001,
+    ]
+}
+
+#[test]
+fn a_copy_opens_only_its_two_areas() {
+    let main = 0x0810_0000;
+    let (first, second) = (TARGET.0, SECOND_TARGET.0);
+    let areas = [area(TARGET, PIXELS * 4), area(SECOND_TARGET, PIXELS * 2)];
+    let cases = [
+        ("no buffer", main, main + 0x100, 1, vec![]),
+        ("64 bytes before", first - 64, main, 1, vec![]),
+        ("a second line", first - 64, main, 2, vec![0]),
+        ("a line across the start", first - 48, main, 1, vec![0]),
+        ("from the first", first, main, 1, vec![0]),
+        ("to the second", main, second, 1, vec![1]),
+        ("from one to the other", second, first, 1, vec![1, 0]),
+    ];
+    for (name, source, destination, lines, expected) in cases {
+        let (mut bench, recorder) = bench();
+        run_with_stalls(&mut bench, &[], &[DRAW]);
+        run_with_stalls(&mut bench, &SECOND, &[DRAW]);
+        run_with_stalls(&mut bench, &[], &copy(source, destination, lines));
+        let expected: Vec<_> = expected
+            .into_iter()
+            .map(|at: usize| areas[at].clone())
+            .collect();
+        assert_eq!(recorder.take_written(), expected, "{name}");
+    }
 }

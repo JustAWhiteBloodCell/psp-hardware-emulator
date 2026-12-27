@@ -16,6 +16,7 @@ use psp_core::{
     memory::Memory,
     video_decoder::{DecodeError, Picture, VideoDecoder},
 };
+use std::ops::Range;
 
 /// The sections that a sleep does not make new. A section that is not in this list must be equal
 /// to the one of a new machine.
@@ -300,7 +301,7 @@ impl Renderer for Gpu {
         Ok(())
     }
 
-    fn write_back(&mut self, memory: &mut Memory) -> Result<(), Fault> {
+    fn write_back(&mut self, _: &Range<u64>, memory: &mut Memory) -> Result<(), Fault> {
         memory.write(PICTURE, [1, 2, 3, 4])
     }
 }

@@ -165,8 +165,11 @@ impl List {
             }
             command::START_COPY => {
                 drawing.set_new_state();
-                drawing.pixels.write_back(memory)?;
-                copy::run(command, &state.copy(), memory)?;
+                let copy = state.copy();
+                for area in copy::areas(command, &copy) {
+                    drawing.pixels.show(&area, memory)?;
+                }
+                copy::run(command, &copy, memory)?;
             }
             command::LOAD_PALETTE => {
                 drawing.set_new_state();

@@ -6,8 +6,23 @@ use super::{
     unsupported,
 };
 use crate::{address::PhysAddr, fault::Fault, memory::Memory};
+use std::ops::Range;
 
 const LARGEST_STRIDE: u32 = 1024;
+
+/// The addresses from the first byte to the last one, for the source and for the destination.
+pub fn areas(command: Command, copy: &Copy) -> [Range<u64>; 2] {
+    let pixel_size = pixel_size(command);
+    [&copy.source, &copy.destination].map(|area| {
+        let line = |line| u64::from(line_address(area, line, pixel_size));
+        let length = u64::from(copy.width * pixel_size);
+        line(0)..line(copy.height.saturating_sub(1)) + length
+    })
+}
+
+fn pixel_size(command: Command) -> u32 {
+    if command.argument() & 1 == 0 { 2 } else { 4 }
+}
 
 /// Copies the lines from top to bottom.
 pub fn run(command: Command, copy: &Copy, memory: &mut Memory) -> Result<(), Fault> {
@@ -16,7 +31,7 @@ pub fn run(command: Command, copy: &Copy, memory: &mut Memory) -> Result<(), Fau
             return Err(unsupported("the copy stride", area.stride));
         }
     }
-    let pixel_size = if command.argument() & 1 == 0 { 2 } else { 4 };
+    let pixel_size = pixel_size(command);
     let length = copy.width * pixel_size;
     for line in 0..copy.height {
         let source = line_address(&copy.source, line, pixel_size);

@@ -9,7 +9,7 @@ use psp_core::{
     },
     memory::Memory,
 };
-use std::{cell::RefCell, rc::Rc};
+use std::{cell::RefCell, ops::Range, rc::Rc};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Call {
@@ -25,22 +25,30 @@ pub enum Call {
 #[derive(Clone, Default)]
 pub struct Recorder {
     calls: Rc<RefCell<Vec<Call>>>,
-    target: Option<PhysAddr>,
+    written: Rc<RefCell<Vec<Range<u64>>>>,
+    targets: Vec<PhysAddr>,
 }
 
 impl Recorder {
-    /// The bytes that `write_back` writes to the target of the last draw.
+    /// The bytes that `write_back` writes to each target in the area.
     pub const PIXEL: [u8; 4] = [1, 2, 3, 4];
 
     pub fn take(&self) -> Vec<Call> {
         self.calls.take()
+    }
+
+    /// The areas of all write-backs after the last call.
+    pub fn take_written(&self) -> Vec<Range<u64>> {
+        self.written.take()
     }
 }
 
 impl Renderer for Recorder {
     fn draw(&mut self, draw: &Draw<'_>, state: &State, _: &mut Memory) -> Result<(), Fault> {
         let target = state.color_buffer().address;
-        self.target = Some(target);
+        if !self.targets.contains(&target) {
+            self.targets.push(target);
+        }
         self.calls.borrow_mut().push(Call::Draw {
             shape: draw.shape,
             vertices: draw.vertices.to_vec(),
@@ -49,11 +57,11 @@ impl Renderer for Recorder {
         Ok(())
     }
 
-    fn write_back(&mut self, memory: &mut Memory) -> Result<(), Fault> {
+    fn write_back(&mut self, area: &Range<u64>, memory: &mut Memory) -> Result<(), Fault> {
         self.calls.borrow_mut().push(Call::WriteBack);
-        match self.target.take() {
-            Some(target) => memory.write(target, Self::PIXEL),
-            None => Ok(()),
-        }
+        self.written.borrow_mut().push(area.clone());
+        let is_in_area = |target: &mut PhysAddr| area.contains(&target.0.into());
+        let mut targets = self.targets.extract_if(.., is_in_area);
+        targets.try_for_each(|target| memory.write(target, Self::PIXEL))
     }
 }

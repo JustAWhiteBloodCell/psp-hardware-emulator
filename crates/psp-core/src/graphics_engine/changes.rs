@@ -1,77 +1,92 @@
-//! The memory that the renderer changed. See docs/hardware/graphics-engine.md#renderer.
+//! The memory that the renderer has, because a draw uses it. See docs/hardware/graphics-engine.md#renderer.
 
 use super::{
     state::{State, TextureLevel},
     texture_memory::in_second_range,
 };
+use crate::closed_memory::have_common_byte;
 use std::ops::Range;
 
 const DEPTH_SIZE: u64 = 2;
+/// The address after the graphics memory. A draw after it is a fault.
+const MEMORY_END: u64 = 0x0420_0000;
 
-/// Each area has the first address and the address after the last byte.
+/// Each area has the first address and the address after the last byte. Two areas have no common
+/// byte.
 #[derive(Default)]
 pub struct Changes(Vec<Range<u64>>);
 
 impl Changes {
-    /// Adds the buffers that a draw with this state can change.
+    /// Adds the buffers of a draw with this state. The renderer also keeps a depth buffer that the
+    /// draw only reads, so a write by a different part must open its area.
     pub fn add_draw(&mut self, state: &State) {
         let color = state.color_buffer();
         let color_size = color.format.size() as u64;
         self.add(buffer(state, color.address.0, color.stride, color_size));
-        if can_change_depth(state) {
+        if uses_depth(state) {
             let depth = state.depth_buffer();
             self.add(buffer(state, depth.address.0, depth.stride, DEPTH_SIZE));
         }
     }
 
     fn add(&mut self, area: Range<u64>) {
-        if !self.0.contains(&area) {
-            self.0.push(area);
+        if self.0.contains(&area) {
+            return;
         }
+        let mut all = area;
+        while let Some(at) = self.0.iter().position(|old| have_common_byte(old, &all)) {
+            let old = self.0.swap_remove(at);
+            all = old.start.min(all.start)..old.end.max(all.end);
+        }
+        self.0.push(all);
     }
 
-    /// Tells if a draw with this state reads a texture from the changed areas.
-    pub fn are_in_texture(&self, state: &State) -> bool {
-        let Some(texture) = state.texture().filter(|_| state.clear().is_none()) else {
-            return false;
-        };
-        (0..=texture.last_level as u8)
-            .map(|index| level(&state.texture_level(index), texture.format))
-            .any(|read| {
-                self.overlap(&read)
-                    || in_second_range(&read).is_some_and(|area| self.overlap(&area))
-            })
+    pub fn areas(&self) -> &[Range<u64>] {
+        &self.0
     }
 
-    /// An area without bytes has no overlap.
-    pub fn overlap(&self, read: &Range<u64>) -> bool {
-        let overlaps = |area: &Range<u64>| read.start < area.end && area.start < read.end;
-        !read.is_empty() && self.0.iter().any(overlaps)
+    /// Removes one area that has a common byte with these addresses.
+    pub fn take(&mut self, addresses: &Range<u64>) -> Option<Range<u64>> {
+        let mut areas = self.0.iter();
+        let at = areas.position(|area| have_common_byte(area, addresses))?;
+        Some(self.0.swap_remove(at))
     }
 
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
-
-    /// Returns true if there were changes.
-    pub fn take(&mut self) -> bool {
-        !std::mem::take(self).is_empty()
-    }
 }
 
-fn can_change_depth(state: &State) -> bool {
+/// The addresses that a draw with this state reads as a texture.
+pub fn texture_areas(state: &State) -> impl Iterator<Item = Range<u64>> {
+    let texture = state.texture().filter(|_| state.clear().is_none());
+    texture.into_iter().flat_map(move |texture| {
+        (0..=texture.last_level as u8).flat_map(move |index| {
+            let read = level(&state.texture_level(index), texture.format);
+            let second = in_second_range(&read);
+            [Some(read), second].into_iter().flatten()
+        })
+    })
+}
+
+fn uses_depth(state: &State) -> bool {
     match state.clear() {
         Some(clear) => clear.depth,
-        None => state.depth_test().is_some() && state.writes_depth(),
+        None => state.depth_test().is_some(),
     }
 }
 
-/// The buffer from its start to the last pixel in the scissor area.
+/// The buffer from its start to the last pixel in the scissor area. A pixel after the stride is in a
+/// later line. The renderer then has complete lines.
 fn buffer(state: &State, address: u32, stride: u32, pixel_size: u64) -> Range<u64> {
     let (x, y) = state.scissor().end;
-    let pixels = u64::from(y) * u64::from(stride) + u64::from(x) + 1;
+    let (x, y, stride) = (u64::from(x), u64::from(y), u64::from(stride));
+    let pixels = match x.checked_div(stride) {
+        None | Some(0) => y * stride + x + 1,
+        Some(lines) => (y + lines + 1) * stride,
+    };
     let start = u64::from(address);
-    start..start + pixels * pixel_size
+    start..(start + pixels * pixel_size).min(MEMORY_END)
 }
 
 /// A swizzled or compressed level has blocks of 8 lines or less, so the height is a multiple of 8.

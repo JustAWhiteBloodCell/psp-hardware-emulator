@@ -19,6 +19,8 @@ const SIGNAL: u32 = 0x0E00_0000;
 const RECTANGLES: u32 = 6 << 16;
 const COLOR_BUFFER: u32 = 0x9C00_1000;
 const TARGET: PhysAddr = PhysAddr(0x0400_1000);
+/// A pixel has the 4 bytes that the recorder writes.
+const FORMAT_8888: u32 = 0xD200_0003;
 
 fn bench() -> (Bench, Recorder) {
     bench_with(Stalls::default())
@@ -38,6 +40,7 @@ fn bench_with(stalls: Stalls) -> (Bench, Recorder) {
         0x000B_000A,
     ];
     bench.store(VERTEX_DATA, &vertices);
+    bench.run(&[FORMAT_8888, END]).unwrap();
     (bench, recorder)
 }
 

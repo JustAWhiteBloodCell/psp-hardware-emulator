@@ -1028,7 +1028,7 @@ These commands stop the machine: `0x07`, and `0xF7` if one of the commands `0xF0
 `renderer.rs` has the trait `Renderer`. A renderer draws with the state, and it does not read commands. `crates/psp` has a renderer that uses the GPU. See [design.md](../design.md#renderer). The tests of `psp-core` use one that only keeps a record of its calls.
 
 - `draw` receives a primitive, its decoded vertices, the state and the memory. The renderer reads the buffers and textures from the memory.
-- `write_back` writes the changed buffers to the memory. The engine calls it before a copy. It also calls it before a draw, a palette load or a command that reads a changed buffer. A read or write by a different part also starts it. See [Closed graphics memory](../design.md#closed-graphics-memory).
+- `write_back` writes the buffers in one area to the memory. The engine calls it before a copy, a draw, a palette load or a command that uses this area. A read or write by a different part also starts it. See [Closed graphics memory](../design.md#closed-graphics-memory).
 - The CPU can change the memory after `write_back`. Thus the renderer must read the buffers again at the next draw.
 
 The CPU does not run during a list. Thus, without [fast stalls](#fast-stalls), the CPU and the scanout always see complete pixels in the memory.

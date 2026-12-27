@@ -419,13 +419,32 @@ The renderer keeps its buffers and uses them again. A new buffer had the largest
 
 ### Closed graphics memory
 
-A write-back needs a wait for the GPU, but often nothing reads the pixels. Thus a part with newer data can close the graphics memory. `closed_memory.rs` then keeps the old bytes, and the memory has no bytes for these addresses.
+A write-back needs a wait for the GPU, but often nothing reads the pixels. Thus a part with newer data can close the graphics memory. `closed_memory.rs` then keeps the old bytes and the areas that the part has. The memory has no bytes for these addresses.
 
-- The first access opens the memory. The part writes its data back, and then the access occurs. This is the same for the CPU, for each device and for the picture. An access goes through `Memory`, so a device cannot get old bytes, and it needs no code for this.
-- The usual path of the CPU does not find the region, so it has no new test. Only the slow path examines the closed memory.
+- Each area is the addresses from the first byte to the last one of a buffer. Two areas never have a common byte: if two buffers have one, the areas become one area.
+- An access to an area opens this area only. The part writes its data back, and then the access occurs. Also after a read, the area is with the memory.
+- An access to more than one area gets the bytes of all of them.
+- An access beside the areas gets the old bytes, or changes them, without a write-back.
+- The part gets a memory with only the area. Thus an error in it is a fault, and it does not change other bytes.
+- This is the same for the CPU, for each device and for the picture. An access goes through `Memory`, so a device cannot get old bytes, and it needs no code for this.
+- The usual path of the CPU does not find the region, so it has no new test. Only the slow path examines the closed memory. While one area stays closed, all accesses to the graphics memory use the slow path.
 - The mirrors of the graphics memory do not exist in the emulator, and an access there stays a fault.
-- "Closed" is not state of the console. A save opens the memory first.
+- "Closed" is not state of the console. A save opens the full memory first.
 - The part has newer data only for the graphics memory, because the GE [draws only there](hardware/graphics-engine.md#buffers).
+
+These accesses open an area:
+
+| Access | Areas |
+|---|---|
+| CPU, Media Engine, DMA, other devices and the picture | Those with a common byte |
+| Copy of the GE | Those of the source and of the destination |
+| Texture, palette, vertices, indices and commands | Those with a common byte |
+| Saved state, power off, fast stalls and the watch of the draws | All |
+| Reset of the GE | None |
+
+A target is a buffer that the renderer has on the GPU. It has one target for the colors and one for the depths, and it writes a target only if the area touches it. `GpuRenderer::target_uploads` and `target_write_backs` count them, and `Memory::openings` counts the areas that an access opened.
+
+A target has complete lines from its first to its last pixel. The bytes between two lines of a depth buffer are in the area, but the target does not have them. A write there opens the area first, so the next draw reads the new bytes.
 
 The graphics engine closes the memory after each run of its list, also at a stall. It opens the memory for itself before the next run, without a write-back. Thus the renderer continues with its images if nothing read the pixels. With [fast stalls](hardware/graphics-engine.md#fast-stalls), the engine does not close the memory. `pixels.rs` has the renderer and the areas that it changed.
 

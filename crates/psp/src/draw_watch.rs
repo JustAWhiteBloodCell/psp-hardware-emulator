@@ -3,7 +3,7 @@
 use psp_core::{
     fault::Fault,
     graphics_engine::{
-        renderer::{Draw, Renderer},
+        renderer::{ALL, Draw, Renderer},
         state::State,
     },
     memory::Memory,
@@ -11,6 +11,7 @@ use psp_core::{
 use std::{
     cell::{Cell, RefCell},
     fmt,
+    ops::Range,
     rc::Rc,
 };
 
@@ -114,17 +115,17 @@ impl Renderer for WatchingRenderer {
         if !self.watch.is_on() {
             return self.renderer.draw(draw, state, memory);
         }
-        self.renderer.write_back(memory)?;
+        self.renderer.write_back(&ALL, memory)?;
         let old = self.watch.read(state, memory);
         self.renderer.draw(draw, state, memory)?;
-        self.renderer.write_back(memory)?;
+        self.renderer.write_back(&ALL, memory)?;
         let new = self.watch.read(state, memory);
         let bytes = old.zip(new).map(|(old, new)| [old, new]);
         self.watch.add_draw(draw, state, bytes);
         Ok(())
     }
 
-    fn write_back(&mut self, memory: &mut Memory) -> Result<(), Fault> {
-        self.renderer.write_back(memory)
+    fn write_back(&mut self, area: &Range<u64>, memory: &mut Memory) -> Result<(), Fault> {
+        self.renderer.write_back(area, memory)
     }
 }

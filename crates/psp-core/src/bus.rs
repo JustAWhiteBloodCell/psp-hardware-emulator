@@ -226,21 +226,21 @@ impl Bus {
     /// Gives nothing if there is no memory at this address.
     #[inline]
     fn load<const N: usize>(&mut self, at: PhysAddr) -> Result<Option<[u8; N]>, Fault> {
-        let bytes = self.memory.load(at);
-        if bytes.is_none() && self.memory.open_at(at)? {
-            return Ok(self.memory.load(at));
+        if let Some(bytes) = self.memory.load(at) {
+            return Ok(Some(bytes));
         }
-        Ok(bytes)
+        let bytes = self.memory.open_at(at, N)?;
+        Ok(bytes.and_then(|bytes| bytes.first_chunk().copied()))
     }
 
     /// Tells if there is memory at this address.
     #[inline]
     fn store<const N: usize>(&mut self, at: PhysAddr, data: [u8; N]) -> Result<bool, Fault> {
-        let mut result = self.memory.store(at, data);
-        if result.is_none() && self.memory.open_at(at)? {
-            result = self.memory.store(at, data);
+        if let Some(stored) = self.memory.store(at, data) {
+            return stored.map(|()| true);
         }
-        result.transpose().map(|stored| stored.is_some())
+        let place = self.memory.open_at(at, N)?;
+        Ok(place.map(|place| place.copy_from_slice(&data)).is_some())
     }
 
     fn read_narrow(&mut self, at: PhysAddr, width: Narrow) -> Result<u32, Fault> {

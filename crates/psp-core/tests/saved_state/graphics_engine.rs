@@ -15,7 +15,7 @@ use psp_core::{
     memory::Memory,
     saved_state::{StateError, StateFile},
 };
-use std::{cell::RefCell, rc::Rc};
+use std::{cell::RefCell, ops::Range, rc::Rc};
 
 const RUN: u32 = 0x100;
 const LIST: u32 = 0x108;
@@ -144,7 +144,7 @@ impl Renderer for Gpu {
         Ok(())
     }
 
-    fn write_back(&mut self, memory: &mut Memory) -> Result<(), Fault> {
+    fn write_back(&mut self, _: &Range<u64>, memory: &mut Memory) -> Result<(), Fault> {
         memory.write(PIXEL, [1, 2, 3, 4])
     }
 }
@@ -224,7 +224,7 @@ impl Renderer for Record {
         Ok(())
     }
 
-    fn write_back(&mut self, _: &mut Memory) -> Result<(), Fault> {
+    fn write_back(&mut self, _: &Range<u64>, _: &mut Memory) -> Result<(), Fault> {
         Ok(())
     }
 }

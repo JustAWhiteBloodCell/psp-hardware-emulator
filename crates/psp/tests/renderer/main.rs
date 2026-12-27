@@ -12,6 +12,7 @@ mod fog;
 #[path = "../reference/geometry/mod.rs"]
 mod geometry;
 mod kept_buffers;
+mod kept_targets;
 mod light;
 mod lines;
 mod model;

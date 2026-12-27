@@ -6,7 +6,7 @@ use crate::{
     pair::{CODE, DATA, Pair},
 };
 use psp_core::{address::PhysAddr, closed_memory::NewerData, fault::Fault, memory::Memory};
-use std::{cell::RefCell, rc::Rc};
+use std::{cell::RefCell, ops::Range, rc::Rc};
 
 const START: u32 = 0x0400_0000;
 /// `addiu v0, v0, 7`
@@ -26,7 +26,7 @@ const VFPU_ON: u32 = 1 << 30;
 struct Part;
 
 impl NewerData for Part {
-    fn write_back(&mut self, memory: &mut Memory) -> Result<(), Fault> {
+    fn write_back(&mut self, _: &Range<u64>, memory: &mut Memory) -> Result<(), Fault> {
         for at in (START..START + 16).step_by(4) {
             memory.write(PhysAddr(at), ADD.to_le_bytes())?;
         }
@@ -41,7 +41,13 @@ fn closed(program: &[u32]) -> Pair {
     let addresses = [(3, 0xA000_0000 | START), (9, DATA)];
     pair.set(&[(2, 0), (4, 0x0506_0708), (5, VFPU_ON)]);
     pair.set(&addresses);
-    pair.each(|machine| machine.bus.memory.close(Rc::new(RefCell::new(Part))));
+    pair.each(|machine| {
+        let area = START.into()..(START + 16).into();
+        machine
+            .bus
+            .memory
+            .close([area], Rc::new(RefCell::new(Part)));
+    });
     pair
 }
 

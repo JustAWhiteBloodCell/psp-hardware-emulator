@@ -4,6 +4,7 @@ use super::Error;
 use gpu::{Image, KeptDownload, KeptUpload, Kind};
 use psp_core::{graphics_engine::state::ColorBuffer, memory::Memory};
 use sdl3::gpu::Device;
+use std::ops::Range;
 
 /// The part of a buffer that a draw can change. It ends after the last pixel of the last line.
 #[derive(Clone, Copy, Debug)]
@@ -47,6 +48,12 @@ impl Target {
 
     pub fn image(&self) -> &Image {
         &self.image
+    }
+
+    /// From the first byte to the last one that the target can write.
+    pub fn addresses(&self) -> Range<u64> {
+        let start = u64::from(self.buffer.address.0);
+        start..start + size(self.buffer, self.part) as u64
     }
 
     /// The target has at least this part of the same buffer.

@@ -3,7 +3,7 @@
 use psp::renderer::{Geometry, GpuRenderer, Pipelines};
 use psp_core::{
     address::PhysAddr,
-    device::Device as _,
+    device::Device as EngineDevice,
     fault::Fault,
     graphics_engine::{
         GraphicsEngine,
@@ -11,10 +11,12 @@ use psp_core::{
         state::State,
     },
     memory::Memory,
+    saved_state::StateFile,
 };
 use sdl3::gpu::Device;
 use std::{
     cell::{OnceCell, RefCell},
+    ops::Range,
     rc::Rc,
 };
 
@@ -73,8 +75,8 @@ impl Renderer for Shared {
         self.0.borrow_mut().draw(draw, state, memory)
     }
 
-    fn write_back(&mut self, memory: &mut Memory) -> Result<(), Fault> {
-        self.0.borrow_mut().write_back(memory)
+    fn write_back(&mut self, area: &Range<u64>, memory: &mut Memory) -> Result<(), Fault> {
+        self.0.borrow_mut().write_back(area, memory)
     }
 }
 
@@ -82,6 +84,9 @@ pub struct Bench {
     pub renderer: Rc<RefCell<GpuRenderer>>,
     engine: GraphicsEngine,
     pub memory: Memory,
+    /// Writes all pixels to the memory after each list. This is slow, but no buffer can stay too
+    /// long.
+    pub writes_all: bool,
 }
 
 impl Bench {
@@ -98,6 +103,7 @@ impl Bench {
             engine: GraphicsEngine::with_renderer(Box::new(Shared(renderer.clone()))),
             renderer,
             memory: Memory::new([0; 0x1000]),
+            writes_all: false,
         };
         bench.store(TARGET, &[OLD; (SIDE * SIDE) as usize]);
         let commands = [
@@ -129,7 +135,11 @@ impl Bench {
     pub fn run_without_a_reader(&mut self, commands: &[u32]) -> Result<(), Fault> {
         self.store(LIST, &[commands, &[END]].concat());
         self.engine.write(LIST_REGISTER, LIST, &mut self.memory)?;
-        self.engine.write(RUN_REGISTER, 1, &mut self.memory)
+        self.engine.write(RUN_REGISTER, 1, &mut self.memory)?;
+        if self.writes_all {
+            self.write_all();
+        }
+        Ok(())
     }
 
     /// Runs the commands and then draws all corners with the depth 0.
@@ -180,6 +190,25 @@ impl Bench {
         self.store_textured(corners);
         let vertices = [0x0100_2000, primitive | corners.len() as u32];
         self.run(&[&[0x1280_011E], commands, &vertices].concat())
+    }
+
+    /// Resets the graphics engine.
+    pub fn reset(&mut self) {
+        self.engine.write(0, 1, &mut self.memory).unwrap();
+    }
+
+    /// Writes all pixels to the memory, also those that nothing reads.
+    pub fn write_all(&mut self) {
+        self.engine.write_back(&mut self.memory).unwrap();
+    }
+
+    /// The bytes of a saved state with the engine and the memory.
+    pub fn save(&mut self) -> Vec<u8> {
+        self.write_all();
+        let mut file = StateFile::save();
+        EngineDevice::state(&mut self.engine, &mut file).unwrap();
+        self.memory.state(&mut file).unwrap();
+        file.into_bytes().unwrap()
     }
 
     pub fn state(&self) -> &State {

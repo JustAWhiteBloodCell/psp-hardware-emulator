@@ -2,6 +2,10 @@
 
 use super::state::State;
 use crate::{fault::Fault, memory::Memory};
+use std::ops::Range;
+
+/// All buffers have an address in this area.
+pub const ALL: Range<u64> = 0..u64::MAX;
 
 pub trait Renderer {
     /// Draws into the buffers of the state. The memory has their contents from before the first
@@ -9,9 +13,10 @@ pub trait Renderer {
     /// earlier buffer back before it reads a different one.
     fn draw(&mut self, draw: &Draw<'_>, state: &State, memory: &mut Memory) -> Result<(), Fault>;
 
-    /// Writes all changed buffers to the memory. After this, the CPU can change them, so the next
-    /// draw must read them again.
-    fn write_back(&mut self, memory: &mut Memory) -> Result<(), Fault>;
+    /// Writes each changed buffer with an address in this area to the memory. After this, the CPU
+    /// can change them, so the next draw must read them again. The memory possibly has only this
+    /// area, so the renderer must not use other addresses.
+    fn write_back(&mut self, area: &Range<u64>, memory: &mut Memory) -> Result<(), Fault>;
 }
 
 pub struct Draw<'a> {

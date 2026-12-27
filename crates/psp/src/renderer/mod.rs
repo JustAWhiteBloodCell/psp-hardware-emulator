@@ -44,6 +44,7 @@ use psp_core::{
 use rules::Rules;
 use sampling::Sampling;
 use sdl3::gpu::{Device, GraphicsPipeline};
+use std::ops::Range;
 use steps::Step;
 use target::Part;
 use targets::Targets;
@@ -91,6 +92,16 @@ impl GpuRenderer {
     /// All pixels that the renderer copied for draws that need the present pixels.
     pub fn copied_pixels(&self) -> u64 {
         self.targets.copied_pixels()
+    }
+
+    /// How many color and depth buffers went from the memory to the GPU.
+    pub fn target_uploads(&self) -> u64 {
+        self.targets.uploads()
+    }
+
+    /// How many color and depth buffers went from the GPU to the memory. Each one is a wait.
+    pub fn target_write_backs(&self) -> u64 {
+        self.targets.write_backs()
     }
 
     /// All render passes on the GPU. Each one has a cost, so a test can find too many of them.
@@ -227,9 +238,11 @@ impl GpuRenderer {
         self.passes.draw(&self.device, &jobs, &mut self.targets)
     }
 
-    fn write_targets(&mut self, memory: &mut Memory) -> Result<(), Error> {
-        self.draw_waiting()?;
-        self.targets.write(memory)
+    fn write_targets(&mut self, area: &Range<u64>, memory: &mut Memory) -> Result<(), Error> {
+        if self.targets.touch(area) {
+            self.draw_waiting()?;
+        }
+        self.targets.write(area, memory)
     }
 }
 
@@ -238,7 +251,7 @@ impl Renderer for GpuRenderer {
         self.draw_shapes(draw, state, memory).map_err(report)
     }
 
-    fn write_back(&mut self, memory: &mut Memory) -> Result<(), Fault> {
-        self.write_targets(memory).map_err(report)
+    fn write_back(&mut self, area: &Range<u64>, memory: &mut Memory) -> Result<(), Fault> {
+        self.write_targets(area, memory).map_err(report)
     }
 }

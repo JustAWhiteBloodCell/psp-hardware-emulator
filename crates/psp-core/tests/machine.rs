@@ -20,6 +20,7 @@ use psp_core::{
     screen::{HEIGHT, WIDTH},
     syscon::KeptState,
 };
+use std::ops::Range;
 
 const T0: u32 = 8;
 const T1: u32 = 9;
@@ -441,7 +442,7 @@ impl Renderer for RedPixel {
         memory.write(PhysAddr(0x0400_0000), [0xFF, 0, 0, 0])
     }
 
-    fn write_back(&mut self, _: &mut Memory) -> Result<(), Fault> {
+    fn write_back(&mut self, _: &Range<u64>, _: &mut Memory) -> Result<(), Fault> {
         Ok(())
     }
 }

@@ -14,6 +14,7 @@ use psp_core::{
     saved_state::{Origin, StateError, StateFile},
     vfpu::Vfpu,
 };
+use std::ops::Range;
 
 fn load(saved: &Origin, now: &Origin, is_rom_visible: bool) -> Result<bool, StateError> {
     let mut file = StateFile::save();
@@ -54,7 +55,7 @@ impl Renderer for Gpu {
         Ok(())
     }
 
-    fn write_back(&mut self, memory: &mut Memory) -> Result<(), Fault> {
+    fn write_back(&mut self, _: &Range<u64>, memory: &mut Memory) -> Result<(), Fault> {
         memory.write(PIXEL, [1, 2, 3, 4])
     }
 }

@@ -7,13 +7,18 @@ use super::{
 };
 use gpu::{Image, KeptDownload, KeptUpload, Kind};
 use psp_core::{
-    graphics_engine::state::{Area, ColorBuffer, DepthBuffer},
+    closed_memory::have_common_byte,
+    graphics_engine::{
+        renderer::ALL,
+        state::{Area, ColorBuffer, DepthBuffer},
+    },
     memory::Memory,
 };
 use sdl3::gpu::{
     BlitInfo, ColorTargetInfo, CommandBuffer, DepthStencilTargetInfo, Device, Filter, LoadOp,
     RenderPass, StoreOp,
 };
+use std::ops::Range;
 
 /// The memory does not have the new pixels. The two images have the same size.
 #[derive(Default)]
@@ -23,6 +28,8 @@ pub struct Targets {
     /// The colors from before a group of shapes. It has the size of the color image.
     old_colors: Option<Image>,
     copied_pixels: u64,
+    uploads: u64,
+    write_backs: u64,
     color_upload: KeptUpload,
     depth_upload: KeptUpload,
     /// Each download waits for the GPU, so one buffer is sufficient.
@@ -45,8 +52,9 @@ impl Targets {
         memory: &mut Memory,
     ) -> Result<(), Error> {
         if !self.contain_color(color, part) {
-            self.write(memory)?;
+            self.write(&ALL, memory)?;
             self.old_colors = None;
+            self.uploads += 1;
             self.color = Some(Target::read(
                 device,
                 &mut self.color_upload,
@@ -59,7 +67,11 @@ impl Targets {
             return Ok(());
         };
         if !self.contain_depth(buffer, part) {
-            write_depth(&mut self.depth, &mut self.download, memory)?;
+            if let Some(depth) = self.depth.take() {
+                depth.write(&mut self.download, memory)?;
+                self.write_backs += 1;
+            }
+            self.uploads += 1;
             let kept = &mut self.depth_upload;
             let depth = DepthTarget::read(device, kept, buffer, part, color.image(), memory)?;
             self.depth = Some(depth);
@@ -77,12 +89,30 @@ impl Targets {
         self.depth.as_ref().is_some_and(is_correct)
     }
 
-    /// Writes all pixels to the memory.
-    pub fn write(&mut self, memory: &mut Memory) -> Result<(), Error> {
-        if let Some(color) = self.color.take() {
+    /// Tells if a target has an address in this area.
+    pub fn touch(&self, area: &Range<u64>) -> bool {
+        let color = self.color.as_ref().map(Target::addresses);
+        let depth = self.depth.as_ref().map(DepthTarget::addresses);
+        color
+            .into_iter()
+            .chain(depth)
+            .any(|target| have_common_byte(&target, area))
+    }
+
+    /// Writes the targets with an address in this area to the memory. If the two targets have a
+    /// common byte, the depth comes last.
+    pub fn write(&mut self, area: &Range<u64>, memory: &mut Memory) -> Result<(), Error> {
+        let color = &mut self.color;
+        if let Some(color) = color.take_if(|color| have_common_byte(&color.addresses(), area)) {
             color.write(&mut self.download, memory)?;
+            self.write_backs += 1;
         }
-        write_depth(&mut self.depth, &mut self.download, memory)
+        let depth = &mut self.depth;
+        if let Some(depth) = depth.take_if(|depth| have_common_byte(&depth.addresses(), area)) {
+            depth.write(&mut self.download, memory)?;
+            self.write_backs += 1;
+        }
+        Ok(())
     }
 
     /// Copies the colors of an area. The color buffer must be there.
@@ -120,6 +150,14 @@ impl Targets {
         self.copied_pixels
     }
 
+    pub fn uploads(&self) -> u64 {
+        self.uploads
+    }
+
+    pub fn write_backs(&self) -> u64 {
+        self.write_backs
+    }
+
     pub fn new_buffers(&self) -> u64 {
         self.color_upload.made() + self.depth_upload.made() + self.download.made()
     }
@@ -154,16 +192,5 @@ impl Targets {
         record(&pass);
         device.end_render_pass(pass);
         Ok(())
-    }
-}
-
-fn write_depth(
-    depth: &mut Option<DepthTarget>,
-    kept: &mut KeptDownload,
-    memory: &mut Memory,
-) -> Result<(), Error> {
-    match depth.take() {
-        Some(depth) => depth.write(kept, memory),
-        None => Ok(()),
     }
 }

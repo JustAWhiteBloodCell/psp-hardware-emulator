@@ -12,7 +12,7 @@ use psp_core::{
     },
     memory::Memory,
 };
-use std::{cell::Cell, rc::Rc};
+use std::{cell::Cell, ops::Range, rc::Rc};
 
 const LIST: u32 = 0x0810_0000;
 const VERTICES: u32 = 0x0820_0000;
@@ -51,7 +51,7 @@ impl Renderer for Painter {
         Ok(())
     }
 
-    fn write_back(&mut self, memory: &mut Memory) -> Result<(), Fault> {
+    fn write_back(&mut self, _: &Range<u64>, memory: &mut Memory) -> Result<(), Fault> {
         self.writes.set(self.writes.get() + 1);
         for (at, color) in self.pixels.drain(..) {
             memory.write(PhysAddr(at), color.to_le_bytes())?;

@@ -46,7 +46,9 @@ fn draws_share_a_render_pass() {
                 .draw(&[], RECTANGLES, &[(1, 1, 7), (5, 5, 7)])
                 .unwrap();
             let before = bench.renderer.borrow().render_passes();
-            bench.run(&[&DEPTH_BUFFER[..], &commands].concat()).unwrap();
+            let commands = [&DEPTH_BUFFER[..], &commands].concat();
+            bench.run_without_a_reader(&commands).unwrap();
+            bench.write_all();
             let after = bench.renderer.borrow().render_passes();
             assert_eq!(after - before, passes, "{name}");
         }

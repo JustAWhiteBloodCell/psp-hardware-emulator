@@ -6,7 +6,7 @@ use crate::{
     fault::Fault,
     saved_state::{SectionId, StateError, StateFile},
 };
-use std::{cell::RefCell, rc::Rc};
+use std::{cell::RefCell, ops::Range, rc::Rc};
 
 pub const BOOT_ROM_SIZE: usize = 0x1000;
 const MAIN_RAM: u32 = 0x0800_0000;
@@ -80,11 +80,11 @@ impl Memory {
         }
     }
 
-    /// Only the graphics memory, with this data.
-    pub(crate) fn graphics_memory(data: Vec<u8>) -> Self {
+    /// One area of the graphics memory, with its data.
+    pub(crate) fn one_area(base: u32, data: Vec<u8>) -> Self {
         let region = Region {
             name: "graphics memory",
-            base: GRAPHICS_MEMORY,
+            base,
             data,
             writable: true,
         };
@@ -96,8 +96,9 @@ impl Memory {
         }
     }
 
-    pub(crate) fn into_graphics_memory(mut self) -> Vec<u8> {
-        self.graphics_data().map_or_default(std::mem::take)
+    pub(crate) fn into_area(self) -> Vec<u8> {
+        let data = self.regions.into_iter().map(|region| region.data);
+        data.flatten().collect()
     }
 
     fn graphics_data(&mut self) -> Option<&mut Vec<u8>> {
@@ -106,23 +107,29 @@ impl Memory {
         Some(&mut region.data)
     }
 
-    /// The part has newer data for the graphics memory. The next access by a different part gets
-    /// that data first. See docs/design.md#closed-graphics-memory
-    pub fn close(&mut self, part: Rc<RefCell<dyn NewerData>>) {
+    /// The part has newer data for these areas of the graphics memory. The areas must have no common
+    /// byte. The next access to an area by a different part gets that data first. See
+    /// docs/design.md#closed-graphics-memory
+    pub fn close(
+        &mut self,
+        areas: impl IntoIterator<Item = Range<u64>>,
+        part: Rc<RefCell<dyn NewerData>>,
+    ) {
         if self.closed.is_none()
             && let Some(data) = self.graphics_data()
         {
-            self.closed = Some(Closed::new(std::mem::take(data), part));
+            let data = std::mem::take(data);
+            self.closed = Some(Closed::new(GRAPHICS_MEMORY, data, areas, part));
         }
     }
 
-    /// Opens the graphics memory for the part with the newer data. It gets the old bytes, if there
-    /// was no access.
+    /// Opens the graphics memory for the part with the newer data. An area gets its old bytes, if
+    /// there was no access to it.
     pub fn uncover(&mut self) -> Result<(), Fault> {
         let Some(closed) = self.closed.take() else {
             return Ok(());
         };
-        self.openings += u64::from(closed.is_open());
+        self.openings += closed.openings();
         let new = closed.uncover()?;
         if let Some(data) = self.graphics_data() {
             *data = new;
@@ -130,31 +137,39 @@ impl Memory {
         Ok(())
     }
 
-    /// How many times an access needed the newer data. This is not state of the console.
+    /// How many times an access needed the newer data of an area. This is not state of the console.
     pub fn openings(&self) -> u64 {
-        self.openings + u64::from(self.closed.as_ref().is_some_and(Closed::is_open))
+        self.openings + self.closed.as_ref().map_or(0, Closed::openings)
     }
 
-    /// Opens the memory for a write, and tells if it was closed.
+    /// The bytes in the closed graphics memory, with the newer data. The result is nothing if the
+    /// memory is not closed, or if the address is in a different region.
     #[cold]
-    pub(crate) fn open_at(&mut self, at: PhysAddr) -> Result<bool, Fault> {
-        match &self.closed {
-            Some(closed) if is_graphics_memory(at) => closed.bytes()?,
-            _ => return Ok(false),
+    pub(crate) fn open_at(
+        &mut self,
+        at: PhysAddr,
+        size: usize,
+    ) -> Result<Option<&mut [u8]>, Fault> {
+        let Some(closed) = self.closed.as_mut().filter(|_| is_graphics_memory(at)) else {
+            return Ok(None);
         };
+        let addresses = in_graphics_memory(at, size)?;
+        closed.open(&addresses)?;
+        if closed.has_areas() {
+            let closed = self.closed.as_mut();
+            return Ok(closed.map(|closed| closed.slice_mut(&addresses)));
+        }
         self.uncover()?;
-        Ok(true)
+        let start = (at.0 - GRAPHICS_MEMORY) as usize;
+        let data = self.graphics_data();
+        Ok(data.map(|data| &mut data[start..start + size]))
     }
 
     /// The data of the closed graphics memory.
     #[cold]
     fn closed_slice(&self, at: PhysAddr, size: usize) -> Result<&[u8], Fault> {
         match &self.closed {
-            Some(closed) if is_graphics_memory(at) => {
-                let start = (at.0 - GRAPHICS_MEMORY) as usize;
-                let bytes = closed.bytes()?.get(start..start + size);
-                bytes.ok_or(Fault::Unmapped(at))
-            }
+            Some(closed) if is_graphics_memory(at) => closed.slice(in_graphics_memory(at, size)?),
             _ => Err(Fault::Unmapped(at)),
         }
     }
@@ -226,8 +241,12 @@ impl Memory {
 
     pub fn write<const N: usize>(&mut self, at: PhysAddr, data: [u8; N]) -> Result<(), Fault> {
         check_alignment(at, N)?;
-        self.open_at(at)?;
-        self.store(at, data).ok_or(Fault::Unmapped(at))?
+        if let Some(stored) = self.store(at, data) {
+            return stored;
+        }
+        let place = self.open_at(at, N)?.ok_or(Fault::Unmapped(at))?;
+        place.copy_from_slice(&data);
+        Ok(())
     }
 
     /// Writes to an address with the correct alignment. The result is nothing if there is no
@@ -263,19 +282,19 @@ impl Memory {
     }
 
     pub fn slice_mut(&mut self, at: PhysAddr, size: usize) -> Result<&mut [u8], Fault> {
-        self.open_at(at)?;
-        for (number, region) in self.regions.iter_mut().enumerate() {
-            if let Some(start) = region.offset(at, size) {
-                if !region.writable {
-                    return Err(Fault::ReadOnly(at));
-                }
-                if number == FIRST {
-                    self.decoded.forget(start, size);
-                }
-                return Ok(&mut region.data[start..][..size]);
-            }
+        let mut regions = self.regions.iter().enumerate();
+        let found = regions.find_map(|(number, region)| Some((number, region.offset(at, size)?)));
+        let Some((number, start)) = found else {
+            return self.open_at(at, size)?.ok_or(Fault::Unmapped(at));
+        };
+        let region = &mut self.regions[number];
+        if !region.writable {
+            return Err(Fault::ReadOnly(at));
         }
-        Err(Fault::Unmapped(at))
+        if number == FIRST {
+            self.decoded.forget(start, size);
+        }
+        Ok(&mut region.data[start..][..size])
     }
 
     /// Tells if a program can read the boot ROM.
@@ -285,7 +304,7 @@ impl Memory {
 
     /// The boot ROM is not in the state, because it is a file of the user.
     pub fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
-        self.open_at(PhysAddr(GRAPHICS_MEMORY))
+        self.open_at(PhysAddr(GRAPHICS_MEMORY), GRAPHICS_MEMORY_SIZE)
             .map_err(StateError::WriteBack)?;
         self.decoded.forget_all();
         let had_boot_rom = self.has_boot_rom();
@@ -354,6 +373,16 @@ impl FastMemory for Memory {
     fn store<const N: usize>(&mut self, at: PhysAddr, data: [u8; N]) -> Option<Result<(), Fault>> {
         Self::store(self, at, data)
     }
+}
+
+/// The addresses of an access, if all of them are in the graphics memory.
+fn in_graphics_memory(at: PhysAddr, size: usize) -> Result<Range<u64>, Fault> {
+    let start = u64::from(at.0);
+    let end = start + size as u64;
+    if end > u64::from(GRAPHICS_MEMORY) + GRAPHICS_MEMORY_SIZE as u64 {
+        return Err(Fault::Unmapped(at));
+    }
+    Ok(start..end)
 }
 
 fn is_graphics_memory(at: PhysAddr) -> bool {
