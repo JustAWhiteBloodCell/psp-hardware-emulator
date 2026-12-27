@@ -3,6 +3,7 @@
 use super::{
     Instruction,
     names::{function, opcode},
+    vector::{SECOND_TYPE, quad_number, single_number},
 };
 
 /// The bit of the opcode that makes a branch likely.
@@ -55,6 +56,10 @@ pub(super) enum Operation {
     Sw,
     Lwc1,
     Swc1,
+    LvS,
+    SvS,
+    LvQ,
+    SvQ,
     Beq,
     Bne,
     Blez,
@@ -73,7 +78,8 @@ pub(crate) struct Decoded {
     pub(super) operation: Operation,
     pub(super) rs: u8,
     pub(super) rt: u8,
-    /// The register `rd`. For a branch, it is 1 if the branch is likely.
+    /// The register `rd`. For a branch, it is 1 if the branch is likely. For a load or store of the
+    /// VFPU, it is the number of the vector.
     pub(super) rd: u8,
     /// The shift, the operand, the distance from `pc` or the instruction, as the operation needs.
     pub(super) value: u32,
@@ -106,6 +112,14 @@ impl Decoded {
             | Operation::Sw
             | Operation::Lwc1
             | Operation::Swc1 => (0, instruction.signed_immediate()),
+            Operation::LvS | Operation::SvS => (
+                single_number(instruction) as usize,
+                vector_offset(instruction),
+            ),
+            Operation::LvQ | Operation::SvQ => (
+                quad_number(instruction) as usize,
+                vector_offset(instruction),
+            ),
             Operation::Beq
             | Operation::Bne
             | Operation::Blez
@@ -145,6 +159,11 @@ impl Decoded {
             value,
         }
     }
+}
+
+/// The two low bits of the offset have a different function.
+fn vector_offset(instruction: Instruction) -> u32 {
+    instruction.signed_immediate() & !3
 }
 
 fn is_likely(instruction: Instruction) -> bool {
@@ -189,6 +208,10 @@ fn operation(instruction: Instruction) -> Operation {
         opcode::SW => Operation::Sw,
         opcode::LWC1 => Operation::Lwc1,
         opcode::SWC1 => Operation::Swc1,
+        opcode::LV_S => Operation::LvS,
+        opcode::SV_S => Operation::SvS,
+        opcode::LV_Q if instruction.0 & SECOND_TYPE == 0 => Operation::LvQ,
+        opcode::SV_Q if instruction.0 & SECOND_TYPE == 0 => Operation::SvQ,
         _ => Operation::Other,
     }
 }

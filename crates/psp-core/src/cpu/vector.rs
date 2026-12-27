@@ -7,11 +7,11 @@ use crate::{
     vfpu::{Size, Vector},
 };
 
-const VFPU: u32 = 2;
+pub(super) const VFPU: u32 = 2;
 const QUAD_BYTES: u32 = 16;
 /// Bit 0 selects a row, and bit 1 selects a type of access.
 const TRANSPOSED: u32 = 1;
-const SECOND_TYPE: u32 = 2;
+pub(super) const SECOND_TYPE: u32 = 2;
 
 impl Cpu {
     /// The VFPU instructions, and the loads and stores of its registers.
@@ -106,14 +106,22 @@ impl Cpu {
     }
 }
 
+/// The number of the register for `lv.s` and `sv.s`.
+pub(super) fn single_number(instruction: Instruction) -> u32 {
+    instruction.rt() as u32 | (instruction.0 & 3) << 5
+}
+
+/// The number of the register for the accesses to four words.
+pub(super) fn quad_number(instruction: Instruction) -> u32 {
+    instruction.rt() as u32 | (instruction.0 & TRANSPOSED) << 5
+}
+
 fn single_register(instruction: Instruction) -> Vector {
-    let number = instruction.rt() as u32 | (instruction.0 & 3) << 5;
-    Vector::new(number, Size::Single)
+    Vector::new(single_number(instruction), Size::Single)
 }
 
 fn quad_register(instruction: Instruction) -> Vector {
-    let number = instruction.rt() as u32 | (instruction.0 & TRANSPOSED) << 5;
-    Vector::new(number, Size::Quad)
+    Vector::new(quad_number(instruction), Size::Quad)
 }
 
 fn block_of(at: PhysAddr) -> PhysAddr {

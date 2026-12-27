@@ -2,7 +2,7 @@
 //! the others.
 
 use crate::{
-    coprocessors::{BOTH_ON, LWC1, SWC1, compare, data, pair},
+    coprocessors::{BOTH_ON, LV_Q, LV_S, LWC1, SV_Q, SV_S, SWC1, compare, data, pair},
     encode::{NOP, immediate, jump},
     pair::{CODE, DATA, Pair},
 };
@@ -21,11 +21,23 @@ struct Kind {
     size: u32,
 }
 
-const KINDS: [Kind; 1] = [Kind {
-    load: LWC1,
-    store: SWC1,
-    size: 4,
-}];
+const KINDS: [Kind; 3] = [
+    Kind {
+        load: LWC1,
+        store: SWC1,
+        size: 4,
+    },
+    Kind {
+        load: LV_S,
+        store: SV_S,
+        size: 4,
+    },
+    Kind {
+        load: LV_Q,
+        store: SV_Q,
+        size: 16,
+    },
+];
 
 fn add(value: u16) -> u32 {
     immediate(0x09, 2, 2, value)
@@ -49,6 +61,41 @@ fn each_register_of_the_fpu() {
         let bytes = memory.slice(start, 0x44).unwrap();
         assert_eq!(bytes[usize::from(offset)..][..4], bytes[0x40..]);
     }
+}
+
+/// The low bits of the offset are a part of the number of the register.
+#[test]
+fn each_register_of_the_vfpu() {
+    for (load, store, numbers, size) in [(LV_S, SV_S, 128, 4), (LV_Q, SV_Q, 64, 16)] {
+        let access = |opcode, number: u32, offset| {
+            let part = (number >> 5) as u16;
+            data(opcode, number & 0x1F, offset | part)
+        };
+        let loads = (0..numbers).map(|number| (number, (number * size % 32) as u16));
+        let loads = loads.map(|(number, offset)| access(load, number, offset));
+        let stores = (0..numbers).map(|number| (number, (number * size) as u16 + 0x100));
+        let stores = stores.map(|(number, offset)| access(store, number, offset));
+        // The second loads use the results, so each register gets a different value.
+        let again = (0..numbers).map(|number| access(load, number, (number * size) as u16));
+        let program: Vec<u32> = loads.chain(stores).chain(again).collect();
+        let mut pair = pair(BOTH_ON, &program);
+        let words: Vec<u32> = (0..256).map(|word| word * 0x0101_0101).collect();
+        pair.put(DATA, &words);
+        pair.run(START + program.len() as u64);
+        pair.compare_saved_states();
+    }
+}
+
+/// `lv.q` with bit 1 is not known, so the machine stops before a change.
+#[test]
+fn an_unknown_load_stops_the_machine() {
+    let mut pair = pair(BOTH_ON, &[data(LV_Q, 1, 2)]);
+    let [fast, slow] = &mut pair.machines;
+    let mut step = 0;
+    let stop = fast.run(&mut step, 50).unwrap_err();
+    assert_eq!(step, START);
+    (0..step).for_each(|_| slow.step().unwrap());
+    assert_eq!(slow.step().unwrap_err(), stop);
 }
 
 #[test]
