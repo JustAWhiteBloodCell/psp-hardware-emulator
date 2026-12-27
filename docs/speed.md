@@ -207,7 +207,7 @@ At `6d18eaf`, the renderer collected a maximum of 256 [waiting draws](design.md#
 
 ## Possible changes
 
-This is a proposal. The gains are calculated limits, not measurements. The emulator has A and most of D now, and B was only a trial. [More waiting draws](#more-waiting-draws) has the measured gains of the two.
+This is a proposal. The gains are calculated limits, not measurements. The emulator has A, most of D, and E now, and B was only a trial. [More waiting draws](#more-waiting-draws) has the measured gains of the two.
 
 | Change | Expected gain in the mission | Risk for the pixels |
 |---|---|---|
@@ -215,10 +215,19 @@ This is a proposal. The gains are calculated limits, not measurements. The emula
 | **B. Draw opaque shapes without the old colors** | 84 % fewer triangles to read, and fewer copies. Alone, it removes only 17 % of the waits, because 1,230 of 1,479 groups also have other draws | Small. Each vertex and texel must have an alpha of exactly 255, also after the light and the linear filter. A test must compare the pixels with the present method |
 | **C. Calculate the positions on the CPU of the host** | No waits for positions. The calculation has a cost that we did not measure | Medium. The CPU and the GPU can round differently, so two triangles can wrongly be in one group. The comparison needs a safe distance, and a proof for it |
 | **D. FPU and VFPU loads and stores on the fast path** (the emulator has this now, and also the calculations of the FPU) | A part of the 3.08 s of the single steps, and longer runs of the fast path | None for the graphics. The rules for exceptions must stay the same |
-| **E. A short loop for the Media Engine while the main CPU is halted** | Very little in the mission. At the title, a part of its 2.79 s | None for the graphics. The loop must end at the same events as the [quiet steps](design.md#quiet-steps) |
+| **E. A short loop for the Media Engine while the main CPU is halted** (the emulator has this now, with decoded code) | Very little in the mission. At the title, a part of its 2.79 s | None for the graphics. The loop must end at the same events as the [quiet steps](design.md#quiet-steps) |
 
 - We expected A and B together to be better than each one alone. In the measurement, B added little.
 - **D made the CPU part of the mission 17 % faster.** This is a measurement of 60 frames without the work of the renderer, as the mean of two runs. The time was 10.45 s before, 9.36 s with the loads and stores, and 8.67 s with the calculations and branches of the FPU too. With the software driver, the complete run is only approximately 3 % faster. The calculations of the VFPU are not on the fast path. [Decoded code](design.md#decoded-code) has the rules and the other scenes.
+- **E made the CPU part of the title 43 % shorter.** That is 13 ms less for each frame. These are times on 2026-12-27 without the work of the renderer, as the means of four runs. The times contain the load of the state. [Quiet steps](design.md#quiet-steps) has the rules.
+
+  | Scene | Before | Short loop | Short loop and decoded code |
+  |---|---|---|---|
+  | Title, 60 frames | 1.83 s | 1.42 s | 1.05 s |
+  | Mission, 60 frames | 8.73 s | 8.89 s | 8.57 s |
+  | Start animation of 2.50, 199 frames | 2.67 s | 2.79 s | 2.56 s |
+
+- **The last step also made the main CPU faster.** The compiler must put the functions for the load and for the decoded instruction into the loop. Without a hint, it did not do this after the second CPU used them, and the animation became 6 % slower.
 - Two larger changes of the renderer are in [design.md](design.md#positions-from-the-gpu).
 - We measured A only with a software driver and with a GPU in a virtual machine. Measure it also on a GPU without a virtual machine, because a wait can have a very different cost there.
 

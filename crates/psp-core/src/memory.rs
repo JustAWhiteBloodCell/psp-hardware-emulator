@@ -1,7 +1,7 @@
 use crate::{
     address::PhysAddr,
     closed_memory::{Closed, NewerData},
-    cpu::{Decoded, Instruction},
+    cpu::{Decoded, FastMemory, Instruction},
     decoded_code::DecodedCode,
     fault::Fault,
     saved_state::{SectionId, StateError, StateFile},
@@ -194,6 +194,7 @@ impl Memory {
 
     /// The value at an address with the correct alignment, or nothing if there is no memory. A
     /// closed memory also gives nothing.
+    #[inline]
     pub(crate) fn load<const N: usize>(&self, at: PhysAddr) -> Option<[u8; N]> {
         self.regions.iter().find_map(|region| {
             let offset = at.0.checked_sub(region.base)? as usize;
@@ -202,15 +203,22 @@ impl Memory {
     }
 
     /// The decoded instruction at this address, if it is in the main RAM.
+    #[inline]
     pub(crate) fn decoded(&mut self, at: PhysAddr) -> Option<Decoded> {
         let offset = at.0.wrapping_sub(MAIN_RAM) as usize;
         if offset >= MAIN_RAM_SIZE {
             return None;
         }
         let kept = self.decoded.get(offset);
-        if !kept.is_empty() {
-            return Some(kept);
+        if kept.is_empty() {
+            self.decode(at, offset)
+        } else {
+            Some(kept)
         }
+    }
+
+    #[cold]
+    fn decode(&mut self, at: PhysAddr, offset: usize) -> Option<Decoded> {
         let new = Decoded::new(Instruction(u32::from_le_bytes(self.load(at)?)));
         self.decoded.keep(offset, new);
         Some(new)
@@ -320,6 +328,21 @@ impl Memory {
                 region.base = RESET_VECTOR;
             }
         }
+    }
+}
+
+impl FastMemory for Memory {
+    fn decoded(&mut self, at: PhysAddr) -> Option<Decoded> {
+        Self::decoded(self, at)
+    }
+
+    #[inline]
+    fn load<const N: usize>(&mut self, at: PhysAddr) -> Option<[u8; N]> {
+        Self::load(self, at)
+    }
+
+    fn store<const N: usize>(&mut self, at: PhysAddr, data: [u8; N]) -> Option<Result<(), Fault>> {
+        Self::store(self, at, data)
     }
 }
 

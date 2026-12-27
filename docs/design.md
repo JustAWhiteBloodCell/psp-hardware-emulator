@@ -120,18 +120,19 @@ A device needs its cycles only when a program looks at it, or when time changes 
 
 ## Quiet steps
 
-While the main CPU works, the other parts usually only count. `Machine::run` in `crates/psp-core/src/machine/run.rs` does these steps in a short loop, which has only the instruction and the time of the bus. `boot::run` uses it.
+While the main CPU works, the other parts usually only count. `Machine::run` in `crates/psp-core/src/machine/run.rs` does these steps in a short loop, which has only the instruction and the time of the bus. `boot::run` uses it. The loop itself is in `quiet_ticks.rs`.
 
-- **The limit.** The loop ends one step before the next event of the bus, before the next work of the Media Engine, and at the limit of the caller. The main CPU looks at its own timer and at its signal in each step, as usual.
+- **The Media Engine alone.** The same loop runs the Media Engine while the main CPU is halted. `media_engine/quiet.rs` starts it. It also ends before the timer of the main CPU, so the main CPU never wakes up in it. The private devices of the Media Engine get no time, so they have no events. If the two CPUs work, they go tick by tick.
+- **The limit.** For the main CPU, the loop ends one step before the next event of the bus, before the next work of the Media Engine, and at the limit of the caller. The main CPU looks at its own timer and at its signal in each step, as usual.
 - **The clock of the CPU.** The loop is generic over `Pace`. At 222 MHz it uses `UsualClock`, so the compiler removes all calculations of the [clock](#ticks). For each other speed it uses `CpuClock`.
 - **An access to a device.** It can give work to each part. Thus the step with the access is the last one of the loop, and it ends with the same code as `Machine::step`.
-- **The Media Engine.** It gets its steps after the loop. The last instruction can stop its clock, so the count uses the state before the loop.
+- **The other CPU.** It gets its steps after the loop. The last instruction can stop its clock, so the count uses the state before the loop.
 - **Speed.** 199 frames of the start animation of 2.50 need 4.81 s of CPU time with it, and 5.24 s without it. These are the means of 6 runs in the profile `fast`, and they contain the renderer. The timer of the CPU writes its signal only when it ends. A write in each step stops the short loop for some cycles, because the next step reads the signal together with the byte beside it (`guess`: we did not measure the cause).
-- **Test.** `crates/psp-core/tests/idle/run.rs` compares `Machine::run` with single steps, for all programs of the idle steps.
+- **Test.** `crates/psp-core/tests/idle/run.rs` compares `Machine::run` with single steps, for all programs of the idle steps. `busy_media_engine.rs` in the same folder does this for a halted main CPU, and it also compares the saved states.
 
 ## Decoded code
 
-`Memory` keeps the instructions of the main RAM a second time, in a decoded form. The main CPU uses them in the [quiet steps](#quiet-steps), so it does not find the operation and the fields again in each step. This is a cache of the host. It is not the instruction cache of the PSP, which we do [not emulate](hardware/cpu.md#cache). A program cannot see it, because it always agrees with the memory.
+`Memory` keeps the instructions of the main RAM a second time, in a decoded form. The two CPUs use them in the [quiet steps](#quiet-steps), so they do not find the operation and the fields again in each step. This is a cache of the host. It is not the instruction cache of the PSP, which we do [not emulate](hardware/cpu.md#cache). A program cannot see it, because it always agrees with the memory.
 
 - **The parts.** `decoded_code.rs` keeps the entries. `cpu/decode.rs` makes an entry from an instruction. `cpu/fast.rs` runs it.
 - **What the fast part does.** It does the usual instructions that use only registers and memory: arithmetic, loads, stores, branches and jumps. It stops before each other instruction, before an access to a device, before an exception and before the timer signal. It then changed nothing for this instruction, and `Cpu::step` does it. Thus there is no second copy of the rare cases.
@@ -146,7 +147,8 @@ While the main CPU works, the other parts usually only count. `Machine::run` in 
 
 - **Who removes entries.** Only `Memory` can write to its bytes, and it does this in two functions. `store` removes the entries of its words. `slice_mut` removes the pages of its range before it gives the bytes. All CPUs, DMA channels, devices, KIRK, the graphics engine and the renderer write through these two. A load of a state and the exchange of the main RAM remove all entries. A new function that changes the bytes must also do this.
 - **Addresses.** An entry belongs to a physical address. A write through one segment thus changes the code for all segments. The permission of user mode is examined in each step, as usual.
-- **Other memories.** Code in the scratchpad, the graphics memory, the shared RAM and the boot ROM has no entries. The Media Engine also does not use them.
+- **Other memories.** Code in the scratchpad, the graphics memory, the shared RAM and the boot ROM has no entries. The local RAM of the Media Engine also has none.
+- **The Media Engine.** It uses the same entries, because it runs its code from the main RAM. In the title and the mission of a [real game](speed.md#conditions), this was all of its code. `FastMemory` gives the fast part the memory as each CPU sees it. The Media Engine has no VFPU, so the fast part leaves these instructions to `Cpu::step`.
 - **Memory of the host.** There are 512 pages of 4 KiB of code, with 8 bytes for each instruction. This is 4 MiB, and it does not grow. The machine allocates it at the start, because a step must not allocate. If a program uses more pages, a new page replaces the oldest one.
 - **Cost of a store.** Each store into the main RAM looks into the table of the pages. It writes 8 bytes more if its page has code.
 - **Saved states.** The entries are not in them. A loaded machine decodes its code again.

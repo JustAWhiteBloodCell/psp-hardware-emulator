@@ -7,15 +7,23 @@ use super::{
 use crate::{
     address::{PhysAddr, VirtAddr},
     fault::Fault,
-    memory::Memory,
 };
 
 const REGISTER: u8 = 0x1F;
 
+/// The memory as one CPU sees it. Each function gives nothing if there is no memory that it can
+/// use at once, and it then changes nothing. The addresses have the correct alignment.
+pub(crate) trait FastMemory {
+    /// The instruction at this address, if this memory keeps decoded instructions.
+    fn decoded(&mut self, at: PhysAddr) -> Option<Decoded>;
+    fn load<const N: usize>(&mut self, at: PhysAddr) -> Option<[u8; N]>;
+    fn store<const N: usize>(&mut self, at: PhysAddr, data: [u8; N]) -> Option<Result<(), Fault>>;
+}
+
 impl Cpu {
     /// Runs instructions that use only registers and memory, and gives their number. It stops
     /// before each other instruction and before the timer signal, and `step` does these.
-    pub(crate) fn run_fast(&mut self, memory: &mut Memory, limit: u32) -> u32 {
+    pub(crate) fn run_fast(&mut self, memory: &mut impl FastMemory, limit: u32) -> u32 {
         if self.halted || self.cop0.has_interrupt() {
             return 0;
         }
@@ -38,7 +46,7 @@ impl Cpu {
     }
 
     /// Gives nothing and changes nothing if `step` must do the instruction.
-    fn run_decoded(&mut self, memory: &mut Memory, is_kernel: bool) -> Option<Control> {
+    fn run_decoded(&mut self, memory: &mut impl FastMemory, is_kernel: bool) -> Option<Control> {
         if self.slot == Control::Skip {
             return None;
         }

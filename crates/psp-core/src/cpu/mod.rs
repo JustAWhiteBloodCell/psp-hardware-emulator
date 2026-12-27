@@ -30,6 +30,7 @@ pub use stop::{Exception, Stop, StopCause};
 use crate::{access::Access, address::VirtAddr, fpu::Fpu, processor::Processor, vfpu::Vfpu};
 use control::Control;
 use cop0::Cop0;
+pub(crate) use fast::FastMemory;
 use names::opcode;
 use registers::Registers;
 use stop::Trap;

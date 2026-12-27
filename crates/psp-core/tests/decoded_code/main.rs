@@ -6,6 +6,7 @@ mod coprocessor_data;
 mod coprocessors;
 #[path = "../cpu/encode.rs"]
 mod encode;
+mod media_engine;
 mod operations;
 mod pair;
 mod places;

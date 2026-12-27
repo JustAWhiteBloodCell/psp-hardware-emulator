@@ -1,5 +1,10 @@
 use crate::{
-    access::Access, address::PhysAddr, bus::Bus, cpu::Cpu, fault::Fault, quiet_ticks::QuietBus,
+    access::Access,
+    address::PhysAddr,
+    bus::Bus,
+    cpu::{Cpu, Decoded, FastMemory},
+    fault::Fault,
+    quiet_ticks::QuietBus,
 };
 
 /// We do not know if the Media Engine can use the graphics memory.
@@ -28,8 +33,8 @@ impl<'a> View<'a> {
 }
 
 impl QuietBus for View<'_> {
-    fn run_fast(&mut self, _: &mut Cpu, _: u32) -> u32 {
-        0
+    fn run_fast(&mut self, cpu: &mut Cpu, limit: u32) -> u32 {
+        cpu.run_fast(self, limit)
     }
 
     /// The private devices get no time.
@@ -39,6 +44,21 @@ impl QuietBus for View<'_> {
 
     fn has_change(&self) -> bool {
         self.private.has_change() || self.shared.has_change()
+    }
+}
+
+impl FastMemory for View<'_> {
+    /// Only the shared main RAM has decoded code, and no private part is at its addresses.
+    fn decoded(&mut self, at: PhysAddr) -> Option<Decoded> {
+        self.shared.memory.decoded(at)
+    }
+
+    fn load<const N: usize>(&mut self, at: PhysAddr) -> Option<[u8; N]> {
+        self.bus(at).ok()?.memory.load(at)
+    }
+
+    fn store<const N: usize>(&mut self, at: PhysAddr, data: [u8; N]) -> Option<Result<(), Fault>> {
+        self.bus(at).ok()?.memory.store(at, data)
     }
 }
 

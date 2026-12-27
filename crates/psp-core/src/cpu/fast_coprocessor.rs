@@ -26,19 +26,19 @@ impl Cpu {
 
     /// `number` is the number of the vector in the instruction.
     pub(super) fn single(&self, number: u8) -> Option<[u8; 4]> {
-        self.require(VFPU)?;
+        self.require_vfpu()?;
         Some(self.vfpu.read(vector(number, Size::Single))[0].to_le_bytes())
     }
 
     pub(super) fn set_single(&mut self, number: u8, bytes: [u8; 4]) -> Option<Control> {
-        self.require(VFPU)?;
+        self.require_vfpu()?;
         let values = [Some(u32::from_le_bytes(bytes)), None, None, None];
         self.vfpu.write(vector(number, Size::Single), values);
         Some(Control::Next)
     }
 
     pub(super) fn quad(&self, number: u8) -> Option<[u8; 16]> {
-        self.require(VFPU)?;
+        self.require_vfpu()?;
         let words = self.vfpu.read(vector(number, Size::Quad));
         let mut bytes = [0; 16];
         bytes.copy_from_slice(words.map(u32::to_le_bytes).as_flattened());
@@ -46,11 +46,19 @@ impl Cpu {
     }
 
     pub(super) fn set_quad(&mut self, number: u8, bytes: [u8; 16]) -> Option<Control> {
-        self.require(VFPU)?;
+        self.require_vfpu()?;
         let words = bytes.as_chunks().0;
         let values = std::array::from_fn(|lane| Some(u32::from_le_bytes(words[lane])));
         self.vfpu.write(vector(number, Size::Quad), values);
         Some(Control::Next)
+    }
+
+    fn require_vfpu(&self) -> Option<()> {
+        if self.processor.has_vfpu() {
+            self.require(VFPU)
+        } else {
+            None
+        }
     }
 
     fn require(&self, coprocessor: u32) -> Option<()> {
