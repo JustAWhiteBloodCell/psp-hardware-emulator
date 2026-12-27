@@ -182,6 +182,8 @@ class StartTest(unittest.TestCase):
         event = self.start_app(self.updater, "--ark", self.top)[1][-1]
         self.assertEqual((event["code"], event["step"]), ("ark-files", None))
         self.assertIn("cipl_01g.bin", event["text"])
+        self.assertEqual(len(event["absent"]), 8)
+        self.assertIn("kd/ark_inferno.prx", event["absent"])
         self.assertEqual(self.commands, [])
         self.assertFalse((self.top / "firmware/consoles").exists())
 
@@ -210,12 +212,16 @@ class StartTest(unittest.TestCase):
 
     def test_check_tells_that_6_61_needs_ark(self):
         self.version, release = "6.61", make_release(self.top / "ARK4")
-        for words, can_start in (((), False), (("--ark", self.top), False), (("--ark", release), True)):
+        (release / "PC/MagicMemoryCreator/TM/DCARK/cipl_01g.bin").unlink()
+        complete = make_release(self.top / "complete")
+        for words, can_start, absent in (((), False, []), (("--ark", release), False, ["cipl_01g.bin"]),
+                                         (("--ark", complete), True, [])):
             lines = io.StringIO()
             self.patch("take_output", lambda lines=lines: lines)
             self.assertEqual(self.start("--check", self.updater, *words), 0)
             event = json.loads(lines.getvalue())
             self.assertEqual((event["can_start"], event["needs_ark"]), (can_start, True))
+            self.assertEqual(event["absent"], absent)
             self.assertEqual(event["reason"] is None, can_start)
 
     def test_an_unfinished_image_gets_a_different_name(self):
@@ -379,6 +385,7 @@ class StartTest(unittest.TestCase):
             event = json.loads(lines.getvalue())
             self.assertEqual((event["version"], event["can_start"]), (version, can_start))
             self.assertFalse(event["needs_ark"])
+            self.assertEqual(event["absent"], [])
             self.assertEqual(event["reason"] is None, can_start)
         self.assertEqual(sorted(p.name for p in self.top.iterdir()), ["EBOOT.PBP", "game.iso"])
 

@@ -32,5 +32,6 @@ def find(release):
     if absent:
         raise SetupError(f"{release} is not the folder of a complete ARK-4 release. "
                          f"These files are absent in {folder}:\n  " + "\n  ".join(absent) +
-                         "\nGive the correct folder after --ark, and use the same command again", "ark-files")
+                         "\nGive the correct folder after --ark, and use the same command again", "ark-files",
+                         absent=absent)
     return ArkFiles(folder / IPL, tuple(folder / name for name in MODULES), folder / SAVE_DATA)

@@ -19,13 +19,15 @@
 
 | Event | Values |
 |---|---|
-| `check` | `version`, `can_start`, `reason` and `needs_ark`. `reason` is null if the emulator can start this version with the given options. `needs_ark` is true for 6.61, also if the folder of ARK-4 is correct |
+| `check` | `version`, `can_start`, `reason`, `needs_ark` and `absent`. `reason` is null if the emulator can start this version with the given options. `needs_ark` is true for 6.61, also if the folder of ARK-4 is correct. `absent` is a list with the names of the absent files of ARK-4. It is empty if no file is absent, and also without `--ark` |
 | `steps` | `steps`, a list with the `id` and the `text` of each necessary step |
 | `start`, `done` | `step`, the id of the step that starts or ends |
 | `progress` | `step`, `done` and `of`. Only the step `nand` has this event. `done` is the number of complete parts |
 | `ask` | `id`, `text` and `address`. See [The question](#the-question) |
 | `error` | `step`, `code`, `text` and `commands`. `step` is null before the first step. `commands` is a list of the commands that a person can start, and it can be empty |
 | `ready` | `console`, the full path of the folder. This is the last event of a correct setup |
+
+The names in `absent` start from the folder that has the files. For a release, this is its inner folder `DCARK`, and for each other folder it is the folder itself. An example is `kd/ark_inferno.prx`.
 
 The ids of the steps are `programs`, `keys`, `boot-rom`, `emulator`, `nand` and `stick`.
 
@@ -43,7 +45,7 @@ The tool uses the network for the keys, for an updater with a web address, and f
 | `not-an-updater` | The file is not a correct updater |
 | `cannot-start` | The emulator cannot start this version, or `--ark` came with a version that is not 6.61 |
 | `needs-ark` | 6.61 needs `--ark` with the folder of an ARK-4 release |
-| `ark-files` | The folder of `--ark` has not all necessary files. `text` has the names |
+| `ark-files` | The folder of `--ark` has not all necessary files. Only this error has one more value, the list `absent` with their names |
 | `wrong-folder` | The folder of `--console` is not in `firmware/consoles` |
 | `console-exists` | The folder has the image of a different firmware. A stopped setup without an image does not cause this error |
 | `absent-programs` | A program is absent. `commands` has the installation |

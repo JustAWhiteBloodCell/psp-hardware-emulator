@@ -270,14 +270,14 @@ def is_complete(console):
 
 def check(args, out):
     version = version_of(existing(Path(args.updater).resolve()))
-    reason = None
+    reason, absent = None, []
     try:
         examine_version(version, args.ark)
         find_ark(args, version)
     except SetupError as error:
-        reason = str(error)
+        reason, absent = str(error), error.values.get("absent", [])
     out.write("check", version=version, can_start=reason is None, reason=reason,
-              needs_ark=version == ark_files.VERSION)
+              needs_ark=version == ark_files.VERSION, absent=absent)
 
 
 def setup(args, out):
@@ -326,7 +326,7 @@ def main(argv):
     try:
         (check if args.check else setup)(args, out)
     except SetupError as error:
-        out.error(error, error.code, error.commands)
+        out.error(error, error.code, error.commands, **error.values)
         return 1
     except subprocess.CalledProcessError as error:
         out.error(f"this command failed: {' '.join(error.cmd)}", "command-failed")
