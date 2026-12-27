@@ -90,7 +90,19 @@ In 6.61, all names in the archive are numbers of 5 digits. Special files contain
 
 The list of the PSP-1000 has 331 names: 312 files for `flash0`, 11 folders for `flash0`, 7 folders for `flash1` and the IPL. The archive has 436 entries. It has all numbers of the list. The other 105 entries are the 7 lists and 98 files, probably for the other models.
 
-The key is not in the project. The [key file](../../firmware/README.md#keys) has the name for it.
+#### Key of the name lists
+
+The key is not in the project. This command reads it from the updater of the user, and adds the line `psar-names-661` to the [key file](../../firmware/README.md#keys). It shows no value:
+
+```bash
+python3 -I tools/name_list_key.py EBOOT.PBP
+```
+
+- The function at `0x1858` puts the key into the registers `$a2` and `$a3`, with `lui` and `ori`. `$a3` has the high half of the number, and the first byte of the key is its highest byte.
+- The same function gets the address of the start value with `lui` and `addiu`. The 8 bytes are in the first segment of the program.
+- The tool looks for this sequence of instructions, and not for an address. It then opens the list `00001` with the key. Only a list with a correct hash is a result.
+
+These facts are `inferred` from the updater program of 6.61. We did not try the tool with a different version. An updater with full paths has no name list, and the tool then tells this.
 
 ## Results
 

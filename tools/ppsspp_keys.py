@@ -32,16 +32,21 @@ def numbers(source, name, count):
     return found
 
 
-def curve(source):
-    """Return the ECDSA numbers of KIRK command 1. Each one has 21 bytes, high byte first."""
-    sizes = {"ec_p": 20, "ec_a": 20, "ec_N1": 21, "Gx1": 20, "Gy1": 20, "Px1": 20, "Py1": 20}
+# The numbers of KIRK commands 1 and 17, with their sizes. Command 17 gets the public point as input.
+CURVE_1 = {"ec_p": 20, "ec_a": 20, "ec_N1": 21, "Gx1": 20, "Gy1": 20, "Px1": 20, "Py1": 20}
+CURVE_17 = {"ec_p": 20, "ec_a": 20, "ec_N2": 21, "Gx2": 20, "Gy2": 20}
+
+
+def curve(source, sizes):
+    """Return the ECDSA numbers of one command. Each one has 21 bytes, high byte first."""
     return b"".join(bytes(numbers(source, name, size)).rjust(21, b"\0")
                     for name, size in sizes.items())
 
 
 def kirk_keys(source):
     yield "kirk1", bytes(numbers(source, "kirk1_key", 16))
-    yield "kirk1-ecdsa", curve(source)
+    yield "kirk1-ecdsa", curve(source, CURVE_1)
+    yield "kirk17-curve", curve(source, CURVE_17)
     vault = bytes(numbers(source, "keyvault", SLOTS * 16))
     for slot in range(SLOTS):
         yield f"kirk7-{slot:02x}", vault[slot * 16:][:16]

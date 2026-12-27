@@ -44,7 +44,7 @@ python3 -I tools/check_keys.py
 | `kirk7-NN` | 16 | KIRK command 4 and command 7 | All versions, but not with all numbers. See [the next table](#names-for-each-version) |
 | `module-TTTTTTTT-NN` | 144 | The first layer of the modules with this tag. It uses `kirk7-NN` | All versions, with different tags |
 | `module-console-1`, `module-console-2` | 16 | The [layer of the console](../docs/formats/psp-module.md#layer-of-the-console) in a NAND image | 2.00 and later |
-| `kirk1-ecdsa` | 147 | Programs with an ECDSA signature. Seven numbers of 21 bytes: `p`, `a`, the order, the base point and the public point | Optional. The files of 1.50 to 2.50 have no such signature |
+| `kirk1-ecdsa` | 147 | Programs with an ECDSA signature. Seven numbers of 21 bytes: `p`, `a`, the order, the base point and the public point | 6.61. The files of 1.50 to 2.50 have no such signature |
 | `kirk17-curve` | 105 | [KIRK command 17](../docs/hardware/kirk.md#data-layout-of-command-17). Five numbers of 21 bytes: `p`, `a`, the order and the base point | 6.61 |
 | `psar-names-NNN` | 16 | The [name lists](../docs/formats/psar.md#name-lists) in the updater of version N.NN. The DES key, and then the start value | 6.61. The emulator does not use it |
 | `kirk18` | 16 | [KIRK command 18](../docs/hardware/kirk.md#data-layout-of-command-18). This is the key of one console | Optional. No version needs it for the menu |
@@ -56,9 +56,9 @@ python3 -I tools/check_keys.py
 | All | `module-0e000000-51` | `55` | `kirk1` |
 | 1.50 to 1.52 | `module-00000000-42`, `module-02000000-45`, `module-03000000-46`, `module-0b000000-4e` | | |
 | 2.00 to 2.50 | `module-4467415d-59`, `module-207bbf2f-5a`, `module-3ace4dce-5b` | | The two names `module-console-` |
-| 6.61 | `module-4c9494f0-43`, `module-380290f0-5a`, `module-457b90f0-5b` | | The two names `module-console-`, `kirk17-curve` and `psar-names-661` |
+| 6.61 | `module-0b000000-4e` | All | The two names `module-console-`, `kirk1-ecdsa`, `kirk17-curve` and `psar-names-661` |
 
-Each table also needs the key `kirk7-NN` with the number at the end of its name. We decrypted all modules of 1.50 to 1.52, 2.00, 2.01, 2.50 and 6.61, and recorded which names the tools used. A program or a game can use more key numbers. 6.61 also needs a [file of ARK-4](../docs/targets.md#firmware-661-with-ark-4). The versions from 2.71 have different tags and do not start now, so they are not in this list.
+Each table also needs the key `kirk7-NN` with the number at the end of its name. We decrypted all modules of 1.50 to 1.52, 2.00, 2.01 and 2.50, and recorded which names the tools used. For 6.61, we recorded the names for the setup only. The firmware brings the tables of its own modules, so the setup does not need `module-4c9494f0-43`, `module-380290f0-5a` and `module-457b90f0-5b`. Only a person who wants to decrypt these modules with `tools/decrypt_psp.py` needs them. A program or a game can use more key numbers. 6.61 also needs a [file of ARK-4](../docs/targets.md#firmware-661-with-ark-4). The versions from 2.71 have different tags and do not start now, so they are not in this list.
 
 ### Where to get them
 
@@ -72,13 +72,12 @@ We used the commit `96a3b9134c` of PPSSPP, from 2026-11-26. A different version 
 
 | Names | From the command |
 |---|---|
-| `kirk1`, `kirk1-ecdsa` | Yes |
+| `kirk1`, `kirk1-ecdsa`, `kirk17-curve` | Yes |
 | `kirk7-00` to `kirk7-7f` | Yes, all 128 |
 | 18 tables | Yes. These are all tables for 1.50 to 2.50, but none for the modules of 6.61 |
 | `module-console-1`, `module-console-2` | Yes |
-| `kirk17-curve` | No. The [sources](../docs/hardware/kirk.md#sources) of that page describe the curve. We have no command that gets it |
-| The three tables of 6.61 | No. We have no command for them |
-| `psar-names-661` | No. The updater program of 6.61 contains the key. We have no command that gets it |
+| The three tables for the modules of 6.61 | No. We have no command for them, and the setup does not need them |
+| `psar-names-661` | No. The updater program of 6.61 contains the key, and [`tools/name_list_key.py`](../docs/formats/psar.md#key-of-the-name-lists) reads it from your updater |
 | `kirk18` | No. It is in the hardware of one console, and we have no command for it |
 
-**Thus the commands of this repo make all keys for 1.50 to 2.50.** For 6.61, you must get the other names yourself. [Step 4 of the setup](../docs/setup.md#4-make-the-key-file) has all commands, also for the download of the PPSSPP source.
+**Thus the commands of this repo make all necessary keys for 1.50 to 2.50 and for 6.61.** [Step 4 of the setup](../docs/setup.md#4-make-the-key-file) has all commands, also for the download of the PPSSPP source.

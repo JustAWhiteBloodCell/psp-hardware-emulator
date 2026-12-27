@@ -161,15 +161,15 @@ Then make the key file:
 python3 -I tools/ppsspp_keys.py ~/ppsspp-keys
 ```
 
-You see `wrote 150 keys to` and the name of the file. Then examine the file. This command shows names, but no key:
+You see `wrote 151 keys to` and the name of the file. Then examine the file. This command shows names, but no key:
 
 ```bash
 python3 -I tools/check_keys.py
 ```
 
-The lines `complete      firmware 1.50 to 1.52` and `complete      firmware 2.00 to 2.50` must be there. 6.61 is not complete, because the first command does not write all its keys. [Keys](../firmware/README.md#keys) tells which ones are absent.
+The lines `complete      firmware 1.50 to 1.52` and `complete      firmware 2.00 to 2.50` must be there. 6.61 is not complete, because one of its keys is in its own updater. [Keys](../firmware/README.md#keys) has the command for it.
 
-If you have a key file with 148 keys from an older version of the command, move it to a different place first. The command does not write over a file.
+If you have a key file with 148 or 150 keys from an older version of the command, move it to a different place first. The command does not write over a file.
 
 ### 5. Build the boot ROM and the emulator
 

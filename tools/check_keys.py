@@ -21,7 +21,8 @@ UPDATER = frozenset({"kirk1", "kirk7-55"}) | with_slots("module-0e000000-51")
 FILES_1_50 = with_slots("module-00000000-42", "module-02000000-45", "module-03000000-46",
                         "module-0b000000-4e")
 FILES_2_00 = with_slots("module-4467415d-59", "module-207bbf2f-5a", "module-3ace4dce-5b")
-FILES_6_61 = with_slots("module-4c9494f0-43", "module-380290f0-5a", "module-457b90f0-5b")
+# The updater program has this table and ECDSA signatures. The firmware brings the other tables.
+FILES_6_61 = with_slots("module-0b000000-4e") | {"kirk1-ecdsa", "kirk17-curve", "psar-names-661"}
 CONSOLE = frozenset({"module-console-1", "module-console-2"})
 
 
@@ -36,7 +37,7 @@ USES = (
     Use("firmware 1.50 to 1.52", UPDATER | FILES_1_50, True),
     Use("firmware 2.00 to 2.50", UPDATER | FILES_2_00 | CONSOLE, True),
     Use("firmware 6.61 with ARK-4",
-        UPDATER | FILES_6_61 | CONSOLE | {"kirk17-curve", "psar-names-661"}, True),
+        UPDATER | FILES_6_61 | CONSOLE | ALL_SLOTS, True),
     Use("programs with an ECDSA signature", frozenset({"kirk1-ecdsa"})),
     Use("all key numbers of KIRK commands 4 and 7", ALL_SLOTS),
     Use("the certificate of one console", frozenset({"kirk18"})),
