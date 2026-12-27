@@ -79,8 +79,12 @@ pub(crate) fn run_one_tick(
 ) -> Result<(), Stop> {
     clock.start_tick();
     while clock.is_in_tick() && !bus.has_change() {
-        cpu.step(bus)?;
-        clock.count(1);
+        let mut done = bus.run_fast(cpu, clock.in_tick());
+        if done == 0 {
+            cpu.step(bus)?;
+            done = 1;
+        }
+        clock.count(done);
     }
     Ok(())
 }

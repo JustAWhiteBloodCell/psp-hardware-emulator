@@ -132,6 +132,11 @@ impl CpuClock {
         self.owed = self.skip_ticks(1);
     }
 
+    /// The number of instructions that the present tick still has.
+    pub fn in_tick(&self) -> u32 {
+        self.owed
+    }
+
     /// The present tick still has an instruction.
     pub fn is_in_tick(&self) -> bool {
         self.owed != 0
