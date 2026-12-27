@@ -11,7 +11,7 @@ console-files = { path = "../console-files" }
 gpu = { path = "../gpu" }
 psp-core = { path = "../psp-core" }
 rust_h264 = "=0.6.1"
-sdl3 = { version = "0.24", features = ["use-pkg-config"] }
+sdl3 = { version = "0.24", features = ["use-pkg-config", "unsafe_textures"] }
 
 [[example]]
 name = "triangle_speed"

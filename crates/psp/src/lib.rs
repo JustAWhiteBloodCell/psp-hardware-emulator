@@ -17,6 +17,7 @@ pub mod menu_state;
 pub mod nand_changes;
 pub mod next_run;
 pub mod pace;
+pub mod picture_texture;
 pub mod pixel_watch;
 mod power_notice;
 pub mod ppm;

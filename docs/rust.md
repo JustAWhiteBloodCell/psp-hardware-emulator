@@ -136,6 +136,8 @@ Each new dependency needs the permission of the owner. Give the reason, the lice
 | `sdl3` | `gpu`, `psp` | Window, GPU, sound and controller | MIT |
 | `rust_h264` =0.6.1 | `psp` | [Pictures of a video](design.md#video-library) | MIT or Apache-2.0. We use MIT, with the text in `licenses/` |
 
+**The feature `unsafe_textures` of `sdl3`.** With it, a texture has no lifetime, so the window can keep one. Our code needs no `unsafe` for this. A texture must not go to a different canvas, and only `picture_texture.rs` has one. We never call `Texture::destroy`, which is `unsafe`: SDL destroys the textures together with their renderer.
+
 `rust_h264` needs no other package. Its version is exact, because we examined only this one. Before you change it, do the [trials](design.md#video-library) again.
 
 **`unsafe` in `rust_h264`.** Our rule for `unsafe` is only for our own code. The library has 60 lines with this word:

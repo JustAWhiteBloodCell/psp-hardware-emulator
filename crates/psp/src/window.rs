@@ -3,6 +3,7 @@ use crate::{
     menu::{Item, Status},
     menu_bar,
     pace::Pace,
+    picture_texture::PictureTexture,
     ppm,
 };
 use psp_core::{
@@ -14,7 +15,7 @@ use sdl3::{
     event::Event,
     gamepad::Gamepad,
     pixels::{Color, PixelFormat},
-    render::{ScaleMode, WindowCanvas},
+    render::WindowCanvas,
     sys::render::SDL_LOGICAL_PRESENTATION_LETTERBOX,
 };
 use std::{error::Error, ops::ControlFlow, time::Instant};
@@ -32,6 +33,7 @@ pub struct Window {
     item: Option<Item>,
     start: Instant,
     pace: Pace,
+    texture: PictureTexture,
     is_closed: bool,
 }
 
@@ -56,6 +58,7 @@ impl Window {
             item: None,
             start: Instant::now(),
             pace: Pace::default(),
+            texture: PictureTexture::default(),
             is_closed: false,
         })
     }
@@ -63,6 +66,11 @@ impl Window {
     /// The number that SDL gives to the window in its events.
     pub fn id(&self) -> u32 {
         self.canvas.window().id()
+    }
+
+    /// All textures that the window made. A new picture must not add one.
+    pub fn new_textures(&self) -> u64 {
+        self.texture.made()
     }
 
     /// Shows one picture until the user closes the window. No picture is a black screen. There is
@@ -174,6 +182,8 @@ impl Window {
                     Ok(gamepad) => self.open_gamepads.push(gamepad),
                     Err(error) => eprintln!("warning: cannot use the controller: {error}"),
                 }
+            } else if let Event::RenderDeviceReset { .. } = event {
+                self.texture.forget();
             } else if let Event::GamepadRemoved { .. } = event {
                 self.open_gamepads.retain(Gamepad::connected);
             }
@@ -188,14 +198,9 @@ impl Window {
     }
 
     fn draw(&mut self, rgb: &[u8]) -> Result<(), Box<dyn Error>> {
-        let textures = self.canvas.texture_creator();
-        let mut texture =
-            textures.create_texture_streaming(PixelFormat::RGB24, WIDTH as u32, HEIGHT as u32)?;
-        texture.set_scale_mode(ScaleMode::Nearest);
-        texture.update(None, rgb, WIDTH * 3)?;
         self.clear()?;
-        self.canvas
-            .copy(&texture, None, menu_bar::picture_place())?;
+        let texture = self.texture.update(&self.canvas, rgb)?;
+        self.canvas.copy(texture, None, menu_bar::picture_place())?;
         Ok(())
     }
 }
