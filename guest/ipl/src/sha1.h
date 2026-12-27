@@ -1,5 +1,5 @@
 /* SHA-1 without KIRK. After a sleep, the main memory has no free buffer for KIRK.
- * See docs/own-ipl.md#plan-for-the-return-from-sleep */
+ * See docs/own-ipl.md#return-from-sleep */
 #ifndef SHA1_H
 #define SHA1_H
 
