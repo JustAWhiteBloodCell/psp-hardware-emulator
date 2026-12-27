@@ -254,6 +254,15 @@ impl Launcher {
         }
     }
 
+    fn forget_complete_setup(&mut self) {
+        let wizard = self.wizard.as_ref().filter(|wizard| wizard.is_complete());
+        if let Some(name) = wizard.and_then(|wizard| wizard.console.as_ref())
+            && let Err(error) = self.store.complete_setup(name)
+        {
+            self.tell(error.to_string());
+        }
+    }
+
     /// Gives the tool back if it must continue now.
     fn apply(&mut self, tool: Tool, event: Result<Option<Event>, Error>) -> Option<Tool> {
         let log = self.place.log();
@@ -271,10 +280,12 @@ impl Launcher {
                     work.details = end_of(&fs::read(log).unwrap_or_default());
                 }
                 work.setup.apply(event);
-                if !asks {
-                    return Some(tool);
+                if asks {
+                    work.asks = Some(tool);
+                    return None;
                 }
-                work.asks = Some(tool);
+                self.forget_complete_setup();
+                return Some(tool);
             }
             Ok(None) => self.load(),
             Err(error) => {

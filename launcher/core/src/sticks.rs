@@ -110,7 +110,12 @@ impl Sticks {
         self.locked(&home, || {
             fs::create_dir_all(&self.folder)?;
             let name = self.free_name(console);
-            move_files(&self.files(&home), &self.files(&Home::Free(name.clone())))?;
+            let from = self.files(&home);
+            if from[0].is_file() {
+                // The setup made this stick, so it was complete.
+                consoles::forget_setup(&self.consoles.join(console))?;
+            }
+            move_files(&from, &self.files(&Home::Free(name.clone())))?;
             Ok(name)
         })
     }

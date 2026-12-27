@@ -158,3 +158,23 @@ fn the_app_tells_that_each_console_has_a_stick() {
     window.click(&["New Memory Stick", "1 GB", "More"]);
     assert!(window.0.debug_bounds("no place").is_some());
 }
+
+#[test]
+fn a_setup_without_its_stick_continues() {
+    let project = Project::new("click-no-stick");
+    let updater = project.write("EBOOT.PBP", b"no stick");
+    let mut window = Window::new(&project);
+    window.click(&["New console", "Select the file"]);
+    window.select(&updater);
+    window.click(&["Yes", "Close"]);
+    assert!(project.has("firmware/consoles/PSP 2.50/nand.bin"));
+    // The person made some space on the disk.
+    project.write("EBOOT.PBP", b"good");
+    window.click(&["Continue the setup", "Yes", "Close"]);
+    assert!(project.has("firmware/consoles/PSP 2.50/stick.img"));
+    // A console from which the person took the stick is still complete.
+    window.click(&["Memory Sticks", "More", "Take it out", "Consoles"]);
+    assert!(!project.has("firmware/consoles/PSP 2.50/stick.img"));
+    assert!(window.shows("Start"));
+    assert!(!window.shows("Continue the setup"));
+}

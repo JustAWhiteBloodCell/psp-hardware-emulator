@@ -61,7 +61,7 @@ fn one_file_makes_a_console() {
     assert!(project.has("firmware/consoles/PSP 2.50/nand.bin"));
     // A second console gets a different name.
     shown.act(|launcher, cx| launcher.use_file(&updater, cx));
-    assert!(project.has("firmware/consoles/PSP 2.50 2/updater-path"));
+    assert!(project.has("firmware/consoles/PSP 2.50 2/setup-updater"));
 }
 
 #[test]
@@ -122,7 +122,7 @@ fn the_last_of_two_files_makes_the_console() {
         consoles,
         [project.folder().join("firmware/consoles/PSP 2.50")]
     );
-    let path = fs::read_to_string(consoles[0].join("updater-path")).unwrap();
+    let path = fs::read_to_string(consoles[0].join("setup-updater")).unwrap();
     assert_eq!(path, new.to_str().unwrap());
 }
 

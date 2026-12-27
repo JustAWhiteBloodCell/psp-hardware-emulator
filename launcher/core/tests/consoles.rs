@@ -293,3 +293,36 @@ fn a_setup_that_stopped_knows_the_folder_of_ark() {
     consoles.begin_setup("PSP", &updater, Some(&ark)).unwrap();
     consoles.delete("PSP").unwrap();
 }
+
+#[test]
+fn a_setup_is_complete_only_with_its_stick() {
+    let (folder, consoles) = root_with(&[]);
+    let updater = folder.write("EBOOT.PBP", b"");
+    let state = || consoles.list().unwrap()[0].state;
+    consoles.begin_setup("PSP", &updater, None).unwrap();
+    let image = folder.write("PSP/nand.bin", b"image");
+    assert_eq!(state(), State::Incomplete);
+    consoles.begin_setup("PSP", &updater, None).unwrap();
+    assert_eq!(fs::read(image).unwrap(), b"image");
+    let stick = folder.write("PSP/stick.img", b"");
+    assert_eq!(state(), State::Idle);
+    let again = consoles.begin_setup("PSP", &updater, None);
+    assert!(matches!(again, Err(Error::Exists)));
+    consoles.complete_setup("PSP").unwrap();
+    fs::remove_file(stick).unwrap();
+    assert_eq!(state(), State::Idle);
+}
+
+/// That version kept the file, also after the person took the stick out.
+#[test]
+fn a_console_of_the_first_app_is_complete_without_its_stick() {
+    let (folder, consoles) = root_with(&["complete"]);
+    let updater = folder.write("EBOOT.PBP", b"");
+    let path = updater.to_str().unwrap().as_bytes();
+    folder.write("complete/updater-path", path);
+    folder.write("stopped/updater-path", path);
+    let states: Vec<_> = consoles.list().unwrap().iter().map(|c| c.state).collect();
+    assert_eq!(states, [State::Idle, State::Incomplete]);
+    assert_eq!(consoles.updater("stopped"), Some(updater));
+    consoles.delete("complete").unwrap();
+}

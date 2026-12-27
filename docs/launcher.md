@@ -59,7 +59,8 @@ The app writes new data only into `stick.changes`, as the emulator does. See [th
 - The person selects only the updater. The app makes the name of the console from the version.
 - **6.61 also needs the folder of an ARK-4 release.** The app examines the folder with `--check`, and the setup starts only if `can_start` is true. If files are absent, the app shows the names in `absent`, because the text in `reason` is for a person in a terminal.
 - The app never sends the folder with a different updater. If the version is also different, the setup gets a new console, because the old folder has the facts of its own version.
-- The file `updater-path` in the console folder has the path of the updater. The button "Continue the setup" uses it. `ark-path` has the folder of ARK-4.
+- The file `setup-updater` in the console folder has the path of the updater. The button "Continue the setup" uses it. `ark-path` has the folder of ARK-4.
+- **A console is not complete** if it has no image, or if it has `setup-updater` and no `stick.img`. The app removes `setup-updater` and `ark-path` after a complete setup, and also when the person takes the stick out. Thus a console without a stick is not a setup that stopped. A setup from the terminal does not have `setup-updater`, so the list cannot show that its stick is absent. The first version of the app never removed its file `updater-path`. Thus this file only gives the path to continue a setup.
 - At the first start, the firmware shows a blue page about corrupted settings. The app shows the necessary steps before this start, and while the console runs for the first time. 6.61 with ARK-4 does not show this page.
 - The button "Stop" sends SIGTERM, so that the tool can remove its incomplete files.
 

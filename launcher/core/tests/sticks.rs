@@ -1,7 +1,10 @@
 mod common;
 
 use common::Folder;
-use launcher_core::sticks::{Error, Home, Stick, Sticks};
+use launcher_core::{
+    consoles::{Consoles, State},
+    sticks::{Error, Home, Stick, Sticks},
+};
 use std::fs::{self, File};
 
 /// The console "A" has a stick with changes. The console "B" has none.
@@ -121,4 +124,21 @@ fn a_new_name_moves_all_files_of_a_free_stick() {
         assert!(matches!(error, Err(Error::Console(_))), "{name}");
     }
     assert_eq!(homes(&sticks), [in_console("A"), free("My games")]);
+}
+
+/// The app can stop after the last step of the setup and before it removes these files.
+#[test]
+fn a_console_stays_complete_without_its_stick() {
+    let (folder, sticks) = sticks();
+    for console in ["A", "B"] {
+        folder.write(&format!("consoles/{console}/setup-updater"), b"/EBOOT.PBP");
+        folder.write(&format!("consoles/{console}/ark-path"), b"/ARK4");
+    }
+    sticks.take_out("A").unwrap();
+    assert!(matches!(sticks.take_out("B"), Err(Error::NoStick)));
+    let list = Consoles::new(&folder.path().join("consoles"))
+        .list()
+        .unwrap();
+    let states: Vec<_> = list.iter().map(|console| console.state).collect();
+    assert_eq!(states, [State::Idle, State::Incomplete]);
 }

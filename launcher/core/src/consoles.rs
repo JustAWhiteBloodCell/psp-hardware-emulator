@@ -11,10 +11,11 @@ use std::{
 
 const IMAGE: &str = "nand.bin";
 const LOCK: &str = "lock";
+const STICK: &str = "stick.img";
 /// All files of a console. Each program first writes a file with `.new` at its end.
 const FILES: [&str; 9] = [
     IMAGE,
-    "stick.img",
+    STICK,
     "nand.changes",
     "syscon",
     "stick.changes",
@@ -27,8 +28,10 @@ const FILES: [&str; 9] = [
 const FIRMWARE: &str = "firmware-version";
 /// tools/start.py writes `ARK-4` here. Other consoles do not have this file.
 const CUSTOM_FIRMWARE: &str = "custom-firmware";
-/// The app writes the path of the updater here, to continue a setup.
-const UPDATER: &str = "updater-path";
+/// The path of the updater, to continue a setup. A complete setup does not have this file.
+const UPDATER: &str = "setup-updater";
+/// The first version of the app kept this file, so it does not tell if the setup is complete.
+const OLD_UPDATER: &str = "updater-path";
 /// The path of the folder of ARK-4, also to continue a setup.
 const ARK: &str = "ark-path";
 const MOST_COPIES: u32 = 9999;
@@ -59,7 +62,7 @@ pub enum State {
     Idle,
     /// The emulator uses the folder now.
     Running,
-    /// The setup did not make the image of the firmware.
+    /// The setup did not make the image of the firmware or the Memory Stick.
     Incomplete,
 }
 
@@ -151,22 +154,27 @@ impl Consoles {
         }
         fs::create_dir_all(self.root.join(name))?;
         let console = self.lock(name)?;
-        if console.folder.join(IMAGE).exists() {
+        if !is_incomplete(&console.folder) {
             return Err(Error::Exists);
         }
         write_path(&console.folder.join(UPDATER), updater)?;
         let file = console.folder.join(ARK);
         match ark {
-            Some(ark) => write_path(&file, ark)?,
-            None if file.exists() => fs::remove_file(file)?,
-            None => {}
+            Some(ark) => Ok(write_path(&file, ark)?),
+            None => remove(&file),
         }
-        Ok(())
+    }
+
+    /// Without this, a console without a stick looks like a setup that stopped.
+    pub fn complete_setup(&self, name: &str) -> Result<()> {
+        self.with_folder(name, forget_setup)?
     }
 
     /// The updater of a setup that stopped, if the file still exists.
     pub fn updater(&self, name: &str) -> Option<PathBuf> {
-        self.path_in(name, UPDATER).filter(|path| path.is_file())
+        self.path_in(name, UPDATER)
+            .or_else(|| self.path_in(name, OLD_UPDATER))
+            .filter(|path| path.is_file())
     }
 
     /// The folder of ARK-4 for a setup that stopped, if it still exists.
@@ -333,11 +341,29 @@ fn state_of(folder: &Path) -> Result<State> {
     };
     Ok(if running {
         State::Running
-    } else if folder.join(IMAGE).is_file() {
-        State::Idle
-    } else {
+    } else if is_incomplete(folder) {
         State::Incomplete
+    } else {
+        State::Idle
     })
+}
+
+/// A person can take the stick out of a complete console.
+fn is_incomplete(folder: &Path) -> bool {
+    let has = |file| folder.join(file).exists();
+    !has(IMAGE) || has(UPDATER) && !has(STICK)
+}
+
+pub(crate) fn forget_setup(folder: &Path) -> Result<()> {
+    remove(&folder.join(ARK))?;
+    remove(&folder.join(UPDATER))
+}
+
+fn remove(file: &Path) -> Result<()> {
+    match fs::remove_file(file) {
+        Err(error) if error.kind() != ErrorKind::NotFound => Err(error.into()),
+        Ok(()) | Err(_) => Ok(()),
+    }
 }
 
 fn files_of(folder: &Path) -> Result<Vec<String>> {
@@ -377,7 +403,7 @@ fn remove_rest(folder: &Path) -> Result<()> {
 
 fn is_known(file: &str) -> bool {
     let file = file.strip_suffix(".new").unwrap_or(file);
-    [LOCK, UPDATER, ARK].contains(&file) || FILES.contains(&file)
+    [LOCK, UPDATER, OLD_UPDATER, ARK].contains(&file) || FILES.contains(&file)
 }
 
 /// The name is also the name of the folder.

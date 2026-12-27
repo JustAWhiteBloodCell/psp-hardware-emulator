@@ -51,7 +51,8 @@ if code:
 if version == "6.61":
     (console / "custom-firmware").write_text("ARK-4")
 names = {"programs": "Look for the necessary programs", "keys": "Get the keys",
-         "emulator": "Build the emulator", "nand": "Make the image of the firmware"}
+         "emulator": "Build the emulator", "nand": "Make the image of the firmware",
+         "stick": "Make the Memory Stick"}
 write("steps", steps=[{"id": name, "text": text} for name, text in names.items()])
 write("start", step="programs")
 if updater == "absent":
@@ -73,8 +74,14 @@ write("progress", step="nand", done=1, of=3)
 if updater == "slow":
     write("ask", id="network", text="Wait here", address="https://example.org")
     sys.stdin.readline()
-write("done", step="nand")
 (console / "nand.bin").touch()
+write("done", step="nand")
+write("start", step="stick")
+if updater == "no stick":
+    write("error", step="stick", code="file-error", text="The disk is full.", commands=[])
+    sys.exit(1)
+(console / "stick.img").touch()
+write("done", step="stick")
 write("ready", console=str(console))
 "#;
 
