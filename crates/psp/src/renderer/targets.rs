@@ -3,7 +3,7 @@
 use super::{
     Error,
     depth_target::{self, DepthTarget},
-    target::{Part, Target},
+    target::{self, Part, Target},
 };
 use gpu::{Image, KeptDownload, KeptUpload, Kind};
 use psp_core::{
@@ -51,8 +51,14 @@ impl Targets {
         part: Part,
         memory: &mut Memory,
     ) -> Result<(), Error> {
-        if !self.contain_color(color, part) || self.new_depths_share_bytes(depth, part) {
-            self.write(&ALL, memory)?;
+        let shares_bytes = self.new_depths_share_bytes(depth, part);
+        if !self.contain_color(color, part) || shares_bytes {
+            if shares_bytes || !self.depths_can_stay(color, part) {
+                self.write(&ALL, memory)?;
+            } else if let Some(old) = self.color.take() {
+                old.write(&mut self.download, memory)?;
+                self.write_backs += 1;
+            }
             self.old_colors = None;
             self.uploads += 1;
             self.color = Some(Target::read(
@@ -92,6 +98,18 @@ impl Targets {
         let old = self.depth.as_ref().map(DepthTarget::addresses);
         let mut areas = old.into_iter().chain([depth_target::addresses(new, part)]);
         areas.any(|area| have_common_byte(&area, &color.addresses()))
+    }
+
+    /// Tells if the depths can stay on the GPU while the color buffer changes. The two images of a
+    /// render pass must have the same size. Two buffers with a common byte go to the memory together.
+    fn depths_can_stay(&self, new: ColorBuffer, part: Part) -> bool {
+        let old = self.color.as_ref().map(Target::addresses);
+        let mut colors = old.into_iter().chain([target::addresses(new, part)]);
+        self.depth.as_ref().is_some_and(|depth| {
+            let texture = depth.image().texture();
+            (texture.width(), texture.height()) == (new.stride, part.lines)
+                && !colors.any(|area| have_common_byte(&area, &depth.addresses()))
+        })
     }
 
     fn contain_color(&self, buffer: ColorBuffer, part: Part) -> bool {

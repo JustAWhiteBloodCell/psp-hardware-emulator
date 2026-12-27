@@ -52,8 +52,7 @@ impl Target {
 
     /// From the first byte to the last one that the target can write.
     pub fn addresses(&self) -> Range<u64> {
-        let start = u64::from(self.buffer.address.0);
-        start..start + size(self.buffer, self.part) as u64
+        addresses(self.buffer, self.part)
     }
 
     /// The target has at least this part of the same buffer.
@@ -72,6 +71,12 @@ impl Target {
         }
         Ok(())
     }
+}
+
+/// From the first byte to the last one of this part.
+pub fn addresses(buffer: ColorBuffer, part: Part) -> Range<u64> {
+    let start = u64::from(buffer.address.0);
+    start..start + size(buffer, part) as u64
 }
 
 /// The bytes from the start of the buffer to the end of the part.

@@ -24,7 +24,7 @@ const MAIN_RAM: u32 = 0x0840_0000;
 /// These come after the first list, which draws the model.
 type Change = fn(&mut Bench);
 
-const CHANGES: [(&str, Change); 20] = [
+const CHANGES: [(&str, Change); 23] = [
     ("no change", |_| {}),
     ("a read of a color", |bench| read(bench, TARGET + 0x80)),
     ("a read of a depth", |bench| read(bench, DEPTHS + 0x40)),
@@ -74,6 +74,19 @@ const CHANGES: [(&str, Change); 20] = [
         draw_with(bench, &[first]);
         draw_with(bench, &[DEPTH_BUFFER | SECOND & 0xFF_FFFF]);
         read(bench, TARGET);
+    }),
+    ("two color buffers with the same depths", |bench| {
+        for colors in [SECOND, TARGET, SECOND] {
+            draw_with(bench, &[COLORS | colors & 0xFF_FFFF]);
+        }
+    }),
+    ("a second color buffer with a smaller size", |bench| {
+        let end = scissor_end(15, 7);
+        draw_with(bench, &[COLORS | SECOND & 0xFF_FFFF, end]);
+    }),
+    ("a second color buffer in the depths", |bench| {
+        draw_with(bench, &[COLORS | (DEPTHS + 0x100) & 0xFF_FFFF]);
+        draw_with(bench, &[COLORS | TARGET & 0xFF_FFFF]);
     }),
     ("a reset", Bench::reset),
 ];
@@ -235,6 +248,23 @@ fn a_reader_of_the_colors_leaves_the_depths_on_the_gpu() {
             assert_eq!(counts(&bench)[..2], [uploads, write_backs + 1]);
             read(&mut bench, DEPTHS);
             assert_eq!(counts(&bench)[..2], [uploads, write_backs + 2]);
+        },
+    );
+}
+
+/// Many programs draw into two color buffers and use the same depths for both.
+#[test]
+fn the_depths_stay_while_the_color_buffer_changes() {
+    software_gpu::run(
+        "kept_targets::the_depths_stay_while_the_color_buffer_changes",
+        |device| {
+            let [mut bench, _] = benches(device, 7);
+            draw_with(&mut bench, &[]);
+            let [uploads, write_backs, _] = counts(&bench);
+            draw_with(&mut bench, &[COLORS | SECOND & 0xFF_FFFF]);
+            assert_eq!(counts(&bench)[..2], [uploads + 1, write_backs + 1]);
+            read(&mut bench, DEPTHS);
+            assert_eq!(counts(&bench)[..2], [uploads + 1, write_backs + 2]);
         },
     );
 }

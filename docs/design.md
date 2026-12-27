@@ -442,7 +442,7 @@ These accesses open an area:
 | Saved state, power off, fast stalls and the watch of the draws | All |
 | Reset of the GE | None |
 
-A target is a buffer that the renderer has on the GPU. It has one target for the colors and one for the depths, and it writes a target only if the area touches it. `GpuRenderer::target_uploads` and `target_write_backs` count them, and `Memory::openings` counts the areas that an access opened.
+A target is a buffer that the renderer has on the GPU. It has one target for the colors and one for the depths, and it writes a target only if the area touches it. The depths stay on the GPU while the color buffer changes, if the new image has the same size and no byte is common. `GpuRenderer::target_uploads` and `target_write_backs` count them, and `Memory::openings` counts the areas that an access opened.
 
 The colors and the depths of one draw can have a common byte. The memory then gets the colors first and the depths last. If the depth buffer changes to one that shares bytes with the colors, or away from it, the renderer writes the two targets and reads them again.
 
