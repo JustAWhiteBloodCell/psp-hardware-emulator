@@ -6,6 +6,8 @@ Use the same command each time. The second time, it starts immediately.
 """
 import argparse
 import hashlib
+import shlex
+import shutil
 import signal
 import struct
 import subprocess
@@ -14,7 +16,8 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from check_keys import CONSOLE, FILES_1_50, FILES_2_00, UPDATER
+import ark_files
+from check_keys import ALL_SLOTS, CONSOLE, FILES_1_50, FILES_2_00, FILES_6_61, UPDATER
 from fw_inventory import check_updater
 from id_storage import read_storage
 from ipl_image import ImageError
@@ -24,11 +27,14 @@ from setup_programs import find_tools, run
 
 TOP = Path(__file__).resolve().parent.parent
 NAMES = {**dict.fromkeys(("1.50", "1.51", "1.52"), UPDATER | FILES_1_50),
-         **dict.fromkeys(("2.00", "2.01", "2.50"), UPDATER | FILES_2_00 | CONSOLE)}
+         **dict.fromkeys(("2.00", "2.01", "2.50"), UPDATER | FILES_2_00 | CONSOLE),
+         ark_files.VERSION: UPDATER | FILES_6_61 | CONSOLE | ALL_SLOTS}
+FROM_UPDATER = "psar-names-"
 PPSSPP = "https://github.com/hrydgard/ppsspp"
 PPSSPP_COMMIT = "96a3b9134c58dc2760afe3b9f7fe12bd8efe0580"
 CRATES = "https://crates.io"
 VERSION_FILE = "firmware-version"
+CUSTOM_FILE = "custom-firmware"
 NAND_PARTS = 4
 FIRST_START = """
 This is the first start of this console. In the window:
@@ -36,9 +42,18 @@ This is the first start of this console. In the window:
   2. Select your settings. The right arrow key goes to the next page.
   3. On the last page, press the key X.
   4. When you see the menu, click End above the picture."""
+FIRST_START_ARK = """
+This is the first start of this console. In the window:
+  1. Select your settings. The right arrow key goes to the next page.
+  2. On the last page, press the key X.
+  3. When you see the menu, click End above the picture."""
 CANNOT_START = """the emulator cannot start firmware {} now. It starts these: {}.
 From 2.60, the first program of the firmware needs data of the real boot ROM, and we have no dump
-of it. For 6.61 with a file of ARK-4, see docs/targets.md. 1.00 needs a NAND dump."""
+of it. 6.61 starts with files of ARK-4 and the option --ark. 1.00 needs a NAND dump."""
+NEEDS_ARK = """firmware 6.61 needs files of ARK-4, because we have no dump of the real boot ROM.
+Give the folder of your ARK-4 release:
+  python3 -I tools/start.py {} --ark /path/to/ARK4"""
+ONLY_WITH_ARK = "ARK-4 needs the updater of 6.61, and this is the updater of {}. Use the command without --ark"
 
 
 class Stopped(BaseException):
@@ -79,12 +94,17 @@ def run_network(*words):
         raise SetupError(f"this command failed: {' '.join(error.cmd)}", "no-network") from None
 
 
-def add_keys(necessary, out):
-    """Get the absent names from the source of PPSSPP. A name that is there does not change."""
-    file = TOP / "firmware/keys.txt"
-    old = key_lines(file)
-    if necessary <= old.keys():
-        return
+def add_keys(necessary, updater, out):
+    """Get the absent names. A name that is there does not change."""
+    absent = necessary - key_lines(TOP / "firmware/keys.txt").keys()
+    from_updater = {name for name in absent if name.startswith(FROM_UPDATER)}
+    if absent - from_updater:
+        add_ppsspp_keys(out)
+    if from_updater:
+        run(sys.executable, "-I", "tools/name_list_key.py", updater)
+
+
+def add_ppsspp_keys(out):
     out.use_network(PPSSPP, "Get the keys from the source of PPSSPP")
     with tempfile.TemporaryDirectory() as folder:
         source = Path(folder) / "ppsspp"
@@ -93,10 +113,15 @@ def add_keys(necessary, out):
         run("git", "-C", source, "checkout", "-q", "FETCH_HEAD", "--", "ext/libkirk", "Core/ELF")
         run(sys.executable, "-I", "tools/ppsspp_keys.py", source, firmware=Path(folder))
         new = key_lines(Path(folder) / "keys.txt")
-    add_lines(file, new)
+    add_lines(TOP / "firmware/keys.txt", new)
 
 
-def make_nand(updater, image, out):
+def add_modules(ark, files):
+    for module in ark.modules:
+        shutil.copyfile(module, files / "flash0/kd" / module.name)
+
+
+def make_nand(updater, image, ark, out):
     unpacked = TOP / "firmware/unpacked"
     unpacked.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=unpacked) as folder:
@@ -107,7 +132,10 @@ def make_nand(updater, image, out):
         run(*python, "tools/psar.py", "extract", parts / "DATA.PSAR", files)
         out.progress(2, NAND_PARTS)
         ipl = files / "ipl/psp_ipl.bin"
-        if not ipl.exists():
+        if ark:
+            ipl = ark.ipl
+            add_modules(ark, files)
+        elif not ipl.exists():
             ipl = Path(folder) / "ipl.bin"
             run(*python, "tools/updater_ipl.py", updater, ipl)
         out.progress(3, NAND_PARTS)
@@ -115,8 +143,10 @@ def make_nand(updater, image, out):
             run(*python, "tools/nand_image.py", ipl, files / "flash0", part, "--invented-regions")
 
 
-def make_stick(out):
-    with tempfile.TemporaryDirectory() as folder, new_file(out) as part:
+def make_stick(image, ark):
+    with tempfile.TemporaryDirectory() as folder, new_file(image) as part:
+        if ark:
+            shutil.copytree(ark.save_data, Path(folder) / "PSP/SAVEDATA" / ark.save_data.name)
         run(sys.executable, "-I", "tools/stick_image.py", folder, part, "--megabytes", 1024)
 
 
@@ -150,15 +180,15 @@ def steps_for(console, version):
         ("stick", "Make the Memory Stick", not (console / "stick.img").exists())) if is_necessary]
 
 
-def make_console(updater, version, console, out):
+def make_console(updater, version, console, ark, out):
     remove_double_names(TOP / "firmware/keys.txt")
     work = {
         "programs": lambda: find_tools(out.can_install),
-        "keys": lambda: add_keys(NAMES[version], out),
+        "keys": lambda: add_keys(NAMES[version], updater, out),
         "boot-rom": lambda: run("make", "-s", "-C", "bootrom", "build/bootrom.bin"),
         "emulator": lambda: build_emulator(out),
-        "nand": lambda: make_nand(updater, console / "nand.bin", out),
-        "stick": lambda: make_stick(console / "stick.img"),
+        "nand": lambda: make_nand(updater, console / "nand.bin", ark, out),
+        "stick": lambda: make_stick(console / "stick.img", ark),
     }
     steps = steps_for(console, version)
     out.steps(steps)
@@ -168,10 +198,12 @@ def make_console(updater, version, console, out):
 
 
 def write_version(console, version):
-    """The launcher app cannot read the version quickly from the image."""
+    """The launcher app cannot read these facts quickly from the image."""
     console.mkdir(parents=True, exist_ok=True)
-    with new_file(console / VERSION_FILE) as part:
-        part.write_text(version)
+    facts = {VERSION_FILE: version, **({CUSTOM_FILE: "ARK-4"} if version == ark_files.VERSION else {})}
+    for name, text in facts.items():
+        with new_file(console / name) as part:
+            part.write_text(text)
 
 
 def build_emulator(out):
@@ -191,12 +223,13 @@ def examine_regions(console):
                          "Give this folder a different name, and use the same command again", "no-regions")
 
 
-def start(console, disc):
+def start(console, version, disc):
     if disc:
         examine_regions(console)
     emulator = TOP / "target/fast/psp", "--console", console
     if not (console / "nand.changes").exists():
-        print(FIRST_START + ("\nThen the game starts." if disc else ""), flush=True)
+        text = FIRST_START_ARK if version == ark_files.VERSION else FIRST_START
+        print(text + ("\nThen the game starts." if disc else ""), flush=True)
         run(*emulator)
         if not disc:
             return
@@ -209,14 +242,36 @@ def existing(file):
     return file
 
 
-def why_not(version):
-    return None if version in NAMES else CANNOT_START.format(version, ", ".join(NAMES))
+def examine_version(version, ark):
+    if version not in NAMES:
+        without_ark = [name for name in NAMES if name != ark_files.VERSION]
+        raise SetupError(CANNOT_START.format(version, ", ".join(without_ark)), "cannot-start")
+    if ark and version != ark_files.VERSION:
+        raise SetupError(ONLY_WITH_ARK.format(version), "cannot-start")
+
+
+def find_ark(args, version):
+    if version != ark_files.VERSION:
+        return None
+    if not args.ark:
+        raise SetupError(NEEDS_ARK.format(shlex.quote(args.updater)), "needs-ark")
+    return ark_files.find(args.ark.resolve())
+
+
+def is_complete(console):
+    return all((console / name).exists() for name in ("nand.bin", "stick.img"))
 
 
 def check(args, out):
     version = version_of(existing(Path(args.updater).resolve()))
-    reason = why_not(version)
-    out.write("check", version=version, can_start=reason is None, reason=reason)
+    reason = None
+    try:
+        examine_version(version, args.ark)
+        find_ark(args, version)
+    except SetupError as error:
+        reason = str(error)
+    out.write("check", version=version, can_start=reason is None, reason=reason,
+              needs_ark=version == ark_files.VERSION)
 
 
 def setup(args, out):
@@ -225,21 +280,22 @@ def setup(args, out):
     disc = args.disc and existing(args.disc.resolve())
     updater = existing(local_file(args.updater, out))
     version = version_of(updater)
-    if reason := why_not(version):
-        raise SetupError(reason, "cannot-start")
+    examine_version(version, args.ark)
     console = console_folder(args.console and args.console.resolve(), version)
+    ark = None if is_complete(console) else find_ark(args, version)
     write_version(console, version)
-    make_console(updater, version, console, out)
+    make_console(updater, version, console, ark, out)
     if args.setup_only:
         out.ready(console)
     else:
-        start(console, disc)
+        start(console, version, disc)
 
 
 def read_arguments(argv):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("updater", help="the EBOOT.PBP file of a firmware updater, or its web address")
     parser.add_argument("disc", type=Path, nargs="?", help="the ISO file of a game")
+    parser.add_argument("--ark", type=Path, metavar="FOLDER", help="the folder of an ARK-4 release, only for 6.61")
     parser.add_argument("--console", type=Path, metavar="FOLDER", help="a folder in firmware/consoles")
     parser.add_argument("--setup-only", action="store_true", help="do not start the emulator")
     parser.add_argument("--events", action="store_true",

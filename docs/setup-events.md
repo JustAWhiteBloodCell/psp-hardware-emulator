@@ -9,6 +9,7 @@
 | `python3 -I tools/start.py --check UPDATER` | Writes one event `check`. It changes nothing |
 | `python3 -I tools/start.py --events --setup-only UPDATER` | Does all steps of the setup, and does not start the emulator |
 
+- `--ark FOLDER` gives the folder of an ARK-4 release. 6.61 needs it, and all other versions refuse it. The option also operates with `--check`. A console that has its image and its stick does not need it again.
 - `--console FOLDER` selects the folder of the console, which must be in `firmware/consoles`. Without it, the folder is for example `firmware/consoles/psp-250`.
 - With `--events` or `--check`, the standard output has only the events. The text of the started programs goes to the standard error.
 - `--setup-only` also operates without `--events`, for a person.
@@ -18,7 +19,7 @@
 
 | Event | Values |
 |---|---|
-| `check` | `version`, `can_start`, and `reason`, which is null if the emulator can start this version |
+| `check` | `version`, `can_start`, `reason` and `needs_ark`. `reason` is null if the emulator can start this version with the given options. `needs_ark` is true for 6.61, also if the folder of ARK-4 is correct |
 | `steps` | `steps`, a list with the `id` and the `text` of each necessary step |
 | `start`, `done` | `step`, the id of the step that starts or ends |
 | `progress` | `step`, `done` and `of`. Only the step `nand` has this event. `done` is the number of complete parts |
@@ -40,7 +41,9 @@ The tool uses the network for the keys, for an updater with a web address, and f
 |---|---|
 | `no-file` | The updater or the disc does not exist |
 | `not-an-updater` | The file is not a correct updater |
-| `cannot-start` | The emulator cannot start this version |
+| `cannot-start` | The emulator cannot start this version, or `--ark` came with a version that is not 6.61 |
+| `needs-ark` | 6.61 needs `--ark` with the folder of an ARK-4 release |
+| `ark-files` | The folder of `--ark` has not all necessary files. `text` has the names |
 | `wrong-folder` | The folder of `--console` is not in `firmware/consoles` |
 | `console-exists` | The folder has the image of a different firmware. A stopped setup without an image does not cause this error |
 | `absent-programs` | A program is absent. `commands` has the installation |
@@ -56,6 +59,15 @@ The tool uses the network for the keys, for an updater with a web address, and f
 The exit code is 0 after `ready` or `check`, 1 after `error`, 143 after SIGTERM, and 130 after SIGINT. Wrong options give 2, and no event.
 
 After SIGTERM, the tool first ends the program that it started, and then removes the incomplete files. The keys, the console image and the stick get their names only when they are complete. Complete parts stay, so a new start continues from there.
+
+## Files of the console
+
+The setup writes two small files into the folder of the console, so the app does not have to read the image:
+
+| File | Contents |
+|---|---|
+| `firmware-version` | The version, for example `2.50` |
+| `custom-firmware` | `ARK-4`. Only a console with 6.61 has this file |
 
 ## Tests
 

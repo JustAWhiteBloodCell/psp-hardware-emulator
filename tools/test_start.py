@@ -19,6 +19,7 @@ import region_leaves
 import setup_events
 import setup_programs
 import start as tool
+from test_ark_files import MODULES, make_release
 
 VERSION_OF = tool.version_of
 
@@ -34,13 +35,14 @@ class StartTest(unittest.TestCase):
         self.disc.write_bytes(b"invented")
         self.commands = []
         self.has_ipl_file = True
+        self.inputs = {}
         self.version = "2.50"
         self.patch("TOP", self.top)
         self.patch("run", self.run_command)
         self.patch("run", self.run_command, setup_programs)
         self.patch("absent_tools", lambda: [], setup_programs)
         names = frozenset({"kirk1", "module-console-1"})
-        self.patch("NAMES", {"1.50": names, "2.50": names})
+        self.patch("NAMES", {"1.50": names, "2.50": names, "6.61": names | {"psar-names-661"}})
         self.patch("version_of", lambda _: self.version)
 
     def patch(self, name, value, module=tool):
@@ -53,10 +55,19 @@ class StartTest(unittest.TestCase):
         self.commands.append(words)
         if "tools/ppsspp_keys.py" in words:
             (firmware / "keys.txt").write_text("# text\nkirk1 = 11\nmodule-console-1 = 22\n")
-        if "tools/psar.py" in words and self.has_ipl_file:
-            ipl = Path(words[-1]) / "ipl"
-            ipl.mkdir(parents=True)
-            (ipl / "psp_ipl.bin").touch()
+        if "tools/name_list_key.py" in words:
+            with (self.top / "firmware/keys.txt").open("a") as file:
+                file.write("psar-names-661 = 33\n")
+        if "tools/psar.py" in words:
+            (Path(words[-1]) / "flash0/kd").mkdir(parents=True)
+            if self.has_ipl_file:
+                ipl = Path(words[-1]) / "ipl"
+                ipl.mkdir()
+                (ipl / "psp_ipl.bin").touch()
+        for name in ("tools/nand_image.py", "tools/stick_image.py"):
+            if name in words:
+                folder = next(Path(word) for word in words[3:] if Path(word).is_dir())
+                self.inputs[name] = {p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file()}
         for name in ("tools/nand_image.py", "tools/stick_image.py"):
             if name in words:
                 next(Path(w) for w in words if w.endswith((".bin.new", ".img", ".img.new"))
@@ -118,6 +129,78 @@ class StartTest(unittest.TestCase):
         with mock.patch.object(Path, "replace", side_effect=OSError("no space")):
             self.assertEqual(self.start(self.updater), 1)
         self.assertEqual(keys.read_text(), "kirk1 = 99\n")
+
+    def start_ark(self, *words):
+        self.version, self.has_ipl_file = "6.61", False
+        self.ark = make_release(self.top / "ARK4")
+        return self.start(self.updater, "--ark", self.ark, *words)
+
+    def test_6_61_gets_the_files_of_ark(self):
+        self.assertEqual(self.start_ark(), 0)
+        nand = self.used("tools/nand_image.py")[0]
+        self.assertTrue(nand[nand.index("tools/nand_image.py") + 1].endswith("DCARK/cipl_01g.bin"))
+        self.assertEqual(self.inputs["tools/nand_image.py"], {f"kd/{name}" for name in MODULES})
+        self.assertEqual(self.inputs["tools/stick_image.py"], {"PSP/SAVEDATA/ARK_01234/FLASH0.ARK"})
+        console = self.top / "firmware/consoles/psp-661"
+        self.assertEqual((console / "firmware-version").read_text(), "6.61")
+        self.assertEqual((console / "custom-firmware").read_text(), "ARK-4")
+        self.assertNotIn("blue page", self.text.getvalue())
+
+    def test_6_61_reads_one_key_from_its_updater(self):
+        self.start_ark()
+        self.assertEqual(self.used("tools/name_list_key.py")[0][-1], str(self.updater))
+        keys = (self.top / "firmware/keys.txt").read_text()
+        self.assertIn("psar-names-661 = 33", keys)
+        self.assertIn("module-console-1 = 22", keys)
+        (self.top / "firmware/consoles/psp-661/nand.bin").unlink()
+        self.commands.clear()
+        self.start_ark()
+        self.assertEqual(self.used("tools/name_list_key.py") + self.used("git"), [])
+
+    def test_the_key_of_the_updater_needs_no_network(self):
+        keys = self.top / "firmware/keys.txt"
+        keys.parent.mkdir()
+        keys.write_text("kirk1 = 11\nmodule-console-1 = 22\n")
+        self.start_ark()
+        self.assertEqual(self.used("git"), [])
+        self.assertEqual(len(self.used("tools/name_list_key.py")), 1)
+
+    def test_tells_that_6_61_needs_ark_before_all_work(self):
+        self.version = "6.61"
+        event = self.start_app(self.updater)[1][-1]
+        self.assertEqual((event["code"], event["step"]), ("needs-ark", None))
+        self.assertIn(f"{self.updater} --ark", event["text"])
+        event = self.start_app(self.updater, "--ark", self.top)[1][-1]
+        self.assertEqual((event["code"], event["step"]), ("ark-files", None))
+        self.assertIn("cipl_01g.bin", event["text"])
+        self.assertEqual(self.commands, [])
+        self.assertFalse((self.top / "firmware/consoles").exists())
+
+    def test_a_different_version_refuses_ark(self):
+        event = self.start_app(self.updater, "--ark", make_release(self.top / "ARK4"))[1][-1]
+        self.assertEqual(event["code"], "cannot-start")
+        self.assertIn("6.61", event["text"])
+        self.assertEqual(self.commands, [])
+
+    def test_a_complete_console_with_6_61_needs_no_ark(self):
+        self.start_ark()
+        nand = self.top / "firmware/consoles/psp-661/nand.bin"
+        nand.write_bytes(b"old")
+        self.commands.clear()
+        self.assertEqual(self.start(self.updater), 0)
+        self.assertEqual(self.start(self.updater, "--ark", self.top / "absent"), 0)
+        self.assertEqual(self.used(".py"), [])
+        self.assertEqual(nand.read_bytes(), b"old")
+
+    def test_check_tells_that_6_61_needs_ark(self):
+        self.version, release = "6.61", make_release(self.top / "ARK4")
+        for words, can_start in (((), False), (("--ark", self.top), False), (("--ark", release), True)):
+            lines = io.StringIO()
+            self.patch("take_output", lambda lines=lines: lines)
+            self.assertEqual(self.start("--check", self.updater, *words), 0)
+            event = json.loads(lines.getvalue())
+            self.assertEqual((event["can_start"], event["needs_ark"]), (can_start, True))
+            self.assertEqual(event["reason"] is None, can_start)
 
     def test_an_unfinished_image_gets_a_different_name(self):
         self.start(self.updater)
@@ -279,6 +362,7 @@ class StartTest(unittest.TestCase):
             self.assertEqual(self.start("--check", self.updater), 0)
             event = json.loads(lines.getvalue())
             self.assertEqual((event["version"], event["can_start"]), (version, can_start))
+            self.assertFalse(event["needs_ark"])
             self.assertEqual(event["reason"] is None, can_start)
         self.assertEqual(sorted(p.name for p in self.top.iterdir()), ["EBOOT.PBP", "game.iso"])
 
