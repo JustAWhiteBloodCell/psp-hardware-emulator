@@ -1,0 +1,6 @@
+*.o
+*.elf
+*.prx
+*.bin
+EBOOT.PBP
+PARAM.SFO

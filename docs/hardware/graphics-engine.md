@@ -1082,7 +1082,7 @@ That programs do not do this is a `guess`. Firmware 1.50 gives the same pictures
 - **Which errors set bit 3 of the causes?** Run a third nested call, a return without a call and an unknown command.
 - **Do bits 8 and 9 of the run register stay after a write of 1?** End a list in a call and write 1. Then read the register.
 - **Does a conditional jump clear bit 1 of the run register?** Read the register after the jump.
-- **How long does a list take?** Read the kernel clock before and after lists of different lengths.
+- **How long does a list take?** The [GE time recorder](../../tools/ge_time_record/README.md) measures the cost of vertices, pixels, textures and copies. It did not run on a console yet.
 - **Which positions are outside the screen coordinates?** Draw triangles near 0 and near 4096, in steps of 1/16 pixel.
 - **What does the GE do if W is 0?** Draw a triangle with one such vertex.
 - **Which light of command `0xC1` gives S?** Draw a texture in mode 2 with two different lights.
