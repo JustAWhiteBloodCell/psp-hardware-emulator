@@ -13,16 +13,16 @@ use fpu_program::{COMPARE, branch, convert_word, single, transfer};
 use psp_core::address::VirtAddr;
 use vfpu_program::{QUAD, SINGLE, mfv, mtv, vmmov, vmov, vpfxd, vpfxs, vpfxt};
 
-const LWC1: u32 = 0x31;
-const SWC1: u32 = 0x39;
-const LV_S: u32 = 0x32;
-const SV_S: u32 = 0x3A;
-const LV_Q: u32 = 0x36;
-const SV_Q: u32 = 0x3E;
+pub const LWC1: u32 = 0x31;
+pub const SWC1: u32 = 0x39;
+pub const LV_S: u32 = 0x32;
+pub const SV_S: u32 = 0x3A;
+pub const LV_Q: u32 = 0x36;
+pub const SV_Q: u32 = 0x3E;
 const STATUS: u32 = 12;
 const CAUSE: u32 = 13;
 const EBASE: u32 = 25;
-const BOTH_ON: u32 = 3 << 29;
+pub const BOTH_ON: u32 = 3 << 29;
 const WORDS: [u32; 8] = [
     0x3F80_0000,
     0xC049_0FDB,
@@ -48,7 +48,7 @@ fn handler() -> Vec<u32> {
 }
 
 /// Register 9 has the address of the data.
-fn pair(status: u32, program: &[u32]) -> Pair {
+pub fn pair(status: u32, program: &[u32]) -> Pair {
     let handler_at = DATA + 0x1000;
     let mut pair = Pair::new(&[mtc0(3, EBASE), mtc0(4, STATUS), jump(2, CODE + 0x40), NOP]);
     pair.put(handler_at, &handler());
@@ -59,14 +59,14 @@ fn pair(status: u32, program: &[u32]) -> Pair {
 }
 
 /// Runs the program and compares also the registers of the FPU and the VFPU.
-fn compare(status: u32, program: &[u32]) -> Pair {
+pub fn compare(status: u32, program: &[u32]) -> Pair {
     let mut pair = pair(status, program);
     pair.run(4 + program.len() as u64 + 12);
     pair.compare_saved_states();
     pair
 }
 
-fn data(opcode: u32, register: u32, offset: u16) -> u32 {
+pub fn data(opcode: u32, register: u32, offset: u16) -> u32 {
     immediate(opcode, register, 9, offset)
 }
 

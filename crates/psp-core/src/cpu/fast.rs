@@ -2,7 +2,7 @@
 
 use super::{
     Cpu, Instruction, branch::LINK_REGISTER, control::Control, decode::Decoded, decode::Operation,
-    segment,
+    floating_point::FPU, segment,
 };
 use crate::{
     address::{PhysAddr, VirtAddr},
@@ -94,6 +94,15 @@ impl Cpu {
             Operation::Sb => return stored(memory.store(at(1)?, [rt as u8])),
             Operation::Sh => return stored(memory.store(at(2)?, (rt as u16).to_le_bytes())),
             Operation::Sw => return stored(memory.store(at(4)?, rt.to_le_bytes())),
+            Operation::Lwc1 | Operation::Swc1 if !self.cop0.is_coprocessor_on(FPU) => return None,
+            Operation::Lwc1 => {
+                let value = u32::from_le_bytes(memory.load(at(4)?)?);
+                self.fpu.set_register(t, value);
+                return Some(Control::Next);
+            }
+            Operation::Swc1 => {
+                return stored(memory.store(at(4)?, self.fpu.register(t).to_le_bytes()));
+            }
             Operation::Beq => return Some(self.fast_branch(instruction, rs == rt)),
             Operation::Bne => return Some(self.fast_branch(instruction, rs != rt)),
             Operation::Blez => return Some(self.fast_branch(instruction, rs as i32 <= 0)),

@@ -6,7 +6,7 @@ use crate::{
     fpu::{self, Action},
 };
 
-const FPU: u32 = 1;
+pub(super) const FPU: u32 = 1;
 
 impl Cpu {
     /// The FPU instructions, `lwc1` and `swc1`.

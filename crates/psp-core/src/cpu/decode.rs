@@ -53,6 +53,8 @@ pub(super) enum Operation {
     Sb,
     Sh,
     Sw,
+    Lwc1,
+    Swc1,
     Beq,
     Bne,
     Blez,
@@ -101,7 +103,9 @@ impl Decoded {
             | Operation::Lw
             | Operation::Sb
             | Operation::Sh
-            | Operation::Sw => (0, instruction.signed_immediate()),
+            | Operation::Sw
+            | Operation::Lwc1
+            | Operation::Swc1 => (0, instruction.signed_immediate()),
             Operation::Beq
             | Operation::Bne
             | Operation::Blez
@@ -183,6 +187,8 @@ fn operation(instruction: Instruction) -> Operation {
         opcode::SB => Operation::Sb,
         opcode::SH => Operation::Sh,
         opcode::SW => Operation::Sw,
+        opcode::LWC1 => Operation::Lwc1,
+        opcode::SWC1 => Operation::Swc1,
         _ => Operation::Other,
     }
 }
