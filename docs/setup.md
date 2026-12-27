@@ -267,6 +267,8 @@ At the first start, answer the questions of the firmware:
 2. On the page "Setting List", press the key X.
 3. When you see the menu, the console is ready.
 
+A new console with 6.61 shows no blue page. If one tells that the settings are corrupted, **do not press the key C**. See [the message in "How to play"](playing.md#errors).
+
 Use the same command for each later start. It keeps your settings and your saved games. When the console is complete, the command also operates without `--ark`.
 
 **To start a game,** add its ISO file after the updater:

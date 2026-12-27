@@ -161,7 +161,8 @@ We tried only one game: its title, its player name, the pages of its menus and t
 
 | Message | Reason and correction |
 |---|---|
-| "Setting information is corrupted." | Usual in the first setup of 1.50 to 1.52, and of an image without the [folders of `flash1`](setup.md#folders-of-flash1). Press circle. If it comes later, the file `nand.changes` is absent |
+| "Setting information is corrupted." | Usual in the first setup of 1.50 to 1.52, and of an image of 2.00 to 2.50 without the [folders of `flash1`](setup.md#folders-of-flash1). Press circle. The menu came after this in our runs with these versions. If it comes later, the file `nand.changes` is absent |
+| The same text with 6.61 | The image has no folders of `flash1`. **Do not press circle**, because the [repair destroys the partition table in `nand.changes`](formats/nand-image.md#repair-with-661). Click `End`, and [make a new console](setup.md#start-661-with-ark-4) with `--console firmware/consoles/NAME` |
 | "Set the time and date." after the first setup | The file `syscon` is absent. Set the date again |
 | "To start, you must update to version ..." | The game needs a newer firmware. See [6.61 with ARK-4](setup.md#start-661-with-ark-4) |
 | "The disc could not be read." | The usual cause is an image without region codes, made without `--invented-regions` (`inferred` from [two runs](setup.md#a-disc-without-region-codes)). Make a new image with this option in a new folder of a console, and do the first setup again. Other causes: the [type of the disc](hardware/umd.md#region-codes) does not agree with its region codes, or the ISO file has no [CD-XA data](hardware/umd.md#disc-image) |

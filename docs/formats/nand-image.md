@@ -91,7 +91,7 @@ From version 2.00, the tool also puts the [layer of the console](psp-module.md#l
 
 From version 3.00, the tool also [scrambles the pages](../hardware/nand.md#scramble-of-the-page-data) of `flash0`, `flash2` and `flash3`.
 
-The option `--flash1 FOLDER` puts the empty folders of `FOLDER` into `flash1`. The updaters of 2.00, 2.01, 2.50 and 6.61 give these folders, and those of 1.50 to 1.52 do not. A file there is an error. With them, these four versions start immediately with their first question. Without them, they show "Setting information is corrupted". `inferred` from [runs with and without the folders](../setup.md#folders-of-flash1) in the emulator. In one run of 6.61 without the folders, the picture stayed black after a press of the circle button. We did not find the cause.
+The option `--flash1 FOLDER` puts the empty folders of `FOLDER` into `flash1`. The updaters of 2.00, 2.01, 2.50 and 6.61 give these folders, and those of 1.50 to 1.52 do not. A file there is an error. With them, these four versions start immediately with their first question. Without them, they show "Setting information is corrupted". `inferred` from [runs with and without the folders](../setup.md#folders-of-flash1) in the emulator. In one run of 6.61 without the folders, the picture stayed black after a press of the circle button. See [Repair with 6.61](#repair-with-661).
 
 | Contents | First logical block | Blocks |
 |---|---|---|
@@ -214,6 +214,37 @@ If `flash1` has no format, step 2 gives the error `0x80020321` (no device). The 
 In our run with a formatted `flash1`, step 3 did not format it. The load of the module gave `0x80020321`, because `flash0:` had no assignment. `vshmain.prx` ignores this error, and step 4 was successful. We do not know if a console does the same.
 
 After the repair, `vshmain.prx` makes a new registry and shows "Initial Setup".
+
+### Table of the blocks
+
+The flash driver of 6.61 is in `lfatfs.prx`. It has a table with the place of each logical block. All facts in this section are `inferred` from the code of this module.
+
+- The table has one number of 16 bits for each of the 1920 logical blocks, thus 3840 bytes. The number is the physical block, counted from block 64. `0xFFFF` means that the logical block is absent.
+- For an absent block, a write gives the error `0x80270001`, and the driver writes nothing.
+- To change a block, the driver takes a free block, writes it, and then erases the old one. **The free block is in the segment of the old physical number. The driver does not use the logical number for this.**
+- At its start, the driver asks a function of the kernel for data from the program before it. This data has the address of a complete table. If the data is not correct, the driver reads the spare data of all blocks and makes the table itself.
+- The check of this data is a sum. For the table, it adds the first number again and again, and it never reads the other numbers. Thus the driver accepts a table with damage after its first number.
+
+### Repair with 6.61
+
+Do not start this repair with 6.61 and ARK-4 in the emulator. It destroys the partition table. This is the sequence, `inferred` from the code of the modules, from the log of one run, and from its saved states:
+
+1. The circle button starts the system again. Before this, `lfatfs.prx` writes its table to the start of the scratchpad, at `0x00010000`.
+2. The new `lfatfs.prx` copies this table. All its numbers are correct at this time.
+3. Near the end of the start, `init.prx` fills the 16 KiB of the scratchpad with 0. `modulemgr.prx` keeps the address of the data.
+4. `vshmain.prx` closes the partitions and starts the format of `flash1`, and then that of `flash2`. The flash driver starts again and reads the empty table.
+5. The driver accepts this table. In our image, logical block 0 is in physical block 64, so the first number was 0 before, and the sum does not change.
+6. Each logical block now has the old number 0, which is block 64 in segment 0. Thus the driver writes to free blocks of segment 0, and not of segment 3. In the log, the logical blocks `0x603` to `0x606` of `flash1` went to the physical blocks 544 to 547. Then the driver started again and read the empty table one more time. It erased these four blocks, and wrote `0x703` to `0x706` of `flash2` there.
+7. The log has eight erases of block 64, one for each of these writes. It is the old block for the driver. The first erase removes logical block 0 with the partition table.
+8. The system starts a second time. Its restart code cannot read `flash0`, with the error `0x80010005`, and stops with `break`. The emulator then stops with an error, because the CPU runs out of the RAM.
+
+The window stays open after this stop. This is probably the black picture. `guess`
+
+These are the limits of this result:
+
+- **ARK-4 is active in this system.** The official 6.61 cannot start alone in the emulator, so there is no direct comparison. The logged writes and erases came only through modules of Sony. In the memory, the code of `lfatfs.prx`, `init.prx`, `lowio.prx` and the format module was equal to that in the files of the updater. ARK-4 changed `vshmain.prx` and `modulemgr.prx`, but we found no change in the functions of this sequence. We could not compare its changed restart code with the original one. Thus an indirect effect of ARK-4 is possible.
+- **We do not know if a console has the same fault.** If its first number is not 0, the check fails, and the driver makes a correct table from the NAND. `inferred` from the code, but we did not run it. If the first number is 0, a console can have this fault. `guess` The test is this repair on a console with the first number 0 and no folders in `flash1`. It can destroy the partition table of that console. The place of logical block 0 in a real console is also not known.
+- **We did not start the console again with the damaged data.** It probably does not get to the menu. `guess`
 
 ### ECC
 
