@@ -312,7 +312,7 @@ It draws all primitives and curved surfaces, in through mode and with the transf
 - `target.rs` reads a color buffer from the memory into an image, and writes it back. The image has 8 bits for each color. A pixel that no draw changed gets its exact bits back. A drawn pixel loses the low bits that its format does not have.
 - The image has the width of the stride, because a line of the buffer has this length in the memory. Its height comes from the drawing area. The renderer reads and writes the last line only to the end of this area, because the buffer can end there.
 - `depth_target.rs` does the same for the depth buffer. Its image has 16 bits, so each depth keeps its value. It has the size of the color image, and only the draws that use the depth read it.
-- The renderer has one color buffer and one depth buffer at a time. `targets.rs` keeps them. If a draw needs a different address, format or stride, or more lines, it writes the old one back and reads again.
+- `kept_targets.rs` keeps the last color buffers and depth buffers on the GPU. See [Kept targets](#kept-targets).
 - `texture` reads all texture formats from the memory and changes them into 8 bits for each color. It does not use the GPU, so its tests are fast.
 - `sampling.rs` gives a texture and its settings to the shader `texture.glsl`. The shader reads single texels and calculates with integers. Thus each GPU gives the same result, and the filter of the host has no effect. `reciprocals.rs` gives it the table of 1 / Q from `reciprocal.glsl` in a uniform buffer. On a software GPU, a draw with a texture needs approximately 25 % less CPU time than with a constant table in the shader.
 - One image has all levels of a texture, one below the other. The levels of a PSP texture can have sizes that the levels of a host image cannot have.
@@ -323,8 +323,6 @@ It draws all primitives and curved surfaces, in through mode and with the transf
 - `shape.vert` reads the three corners of its triangle from the buffer. `plane.glsl` calculates the start and the changes of the [colors](hardware/graphics-engine.md#smooth-colors), of the [texture coordinates](hardware/graphics-engine.md#texture-coordinates-of-a-pixel) and of the [depth](hardware/graphics-engine.md#depth-of-a-pixel) with integers. `pixel.frag` adds the changes, and it writes the depth. Thus each GPU gives the same pixels. All three vertices do the same calculation, because a vertex shader cannot give its result to a different vertex.
 - `pipeline.rs` keeps one GPU pipeline for each set of write masks, culling, depth rules and addition of colors. See [Shared pipelines](#shared-pipelines).
 - The viewport always has 1024 x 1024 pixels. Thus the positions of the PSP have no rounding errors, and the scissor area limits the pixels.
-
-The end of each list waits for the GPU. This is slow, but simple. Measure it before you change it. Only `targets.rs` and the two targets know when the pixels move, so a faster version can keep the buffers on the GPU.
 
 ### Shared pipelines
 
