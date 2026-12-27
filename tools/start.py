@@ -250,11 +250,17 @@ def examine_version(version, ark):
         raise SetupError(ONLY_WITH_ARK.format(version), "cannot-start")
 
 
+def same_words(args):
+    """Give the files and the console of this start again, for a command that a person can paste."""
+    words = [args.updater, args.disc, *(("--console", args.console) if args.console else ())]
+    return shlex.join(str(word) for word in words if word)
+
+
 def find_ark(args, version):
     if version != ark_files.VERSION:
         return None
     if not args.ark:
-        raise SetupError(NEEDS_ARK.format(shlex.quote(args.updater)), "needs-ark")
+        raise SetupError(NEEDS_ARK.format(same_words(args)), "needs-ark")
     return ark_files.find(args.ark.resolve())
 
 

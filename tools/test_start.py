@@ -185,6 +185,13 @@ class StartTest(unittest.TestCase):
         self.assertEqual(self.commands, [])
         self.assertFalse((self.top / "firmware/consoles").exists())
 
+    def test_the_command_for_ark_keeps_the_disc_and_the_console(self):
+        self.version = "6.61"
+        console = self.top / "firmware/consoles/my psp"
+        self.assertEqual(self.start(self.updater, self.disc, "--console", console), 1)
+        command = f"start.py {self.updater} {self.disc} --console '{console}' --ark /path/to/ARK4\n"
+        self.assertIn(command, self.text.getvalue())
+
     def test_a_different_version_refuses_ark(self):
         event = self.start_app(self.updater, "--ark", make_release(self.top / "ARK4"))[1][-1]
         self.assertEqual(event["code"], "cannot-start")
