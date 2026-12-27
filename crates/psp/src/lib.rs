@@ -10,6 +10,7 @@ mod graphics;
 mod host;
 pub mod input;
 pub mod iso_file;
+pub mod layout;
 pub mod live_file;
 pub mod menu;
 mod menu_bar;

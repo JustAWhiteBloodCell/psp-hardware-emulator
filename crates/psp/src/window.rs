@@ -1,5 +1,6 @@
 use crate::{
     controls::Controls,
+    layout::{self, Layout},
     menu::{Item, Status},
     menu_bar,
     pace::Pace,
@@ -8,7 +9,7 @@ use crate::{
 };
 use psp_core::{
     buttons::{Buttons, Stick},
-    screen::{HEIGHT, WIDTH},
+    screen::WIDTH,
 };
 use sdl3::{
     EventPump, GamepadSubsystem,
@@ -40,7 +41,7 @@ pub struct Window {
 impl Window {
     pub fn open() -> Result<Self, Box<dyn Error>> {
         let sdl = sdl3::init()?;
-        let (width, height) = (WIDTH as u32, (menu_bar::HEIGHT + HEIGHT) as u32);
+        let (width, height) = (WIDTH as u32, layout::HEIGHT as u32);
         let window = sdl
             .video()?
             .window("PSP", width * SCALE, height * SCALE)
@@ -138,7 +139,7 @@ impl Window {
     /// The same, without the menu bar.
     pub fn capture_picture(&mut self, rgb: &[u8]) -> Result<Vec<u8>, Box<dyn Error>> {
         let (pixels, width, height) = self.read_window(rgb)?;
-        let bar = height * menu_bar::HEIGHT / (menu_bar::HEIGHT + HEIGHT);
+        let bar = height * menu_bar::HEIGHT / layout::HEIGHT;
         let picture = &pixels[bar * width * 3..];
         Ok(ppm::encode(picture, width, height - bar))
     }
@@ -163,9 +164,10 @@ impl Window {
     }
 
     fn handle_events(&mut self) {
+        let layout = Layout::new(self.canvas.window().size());
         for mut event in self.events.poll_iter() {
-            if let Event::MouseButtonDown { .. } = event {
-                event.convert_coords(&self.canvas);
+            if let Event::MouseButtonDown { x, y, .. } = &mut event {
+                (*x, *y) = layout.find(*x, *y);
             }
             match self.controls.handle(&event) {
                 Some(Item::End) => self.is_closed = true,
