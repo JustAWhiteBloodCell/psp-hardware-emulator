@@ -150,6 +150,7 @@ fn a_call_in_a_tick_of_two_instructions_is_not_late() {
         is_busy: true,
         start: &[CLOCK_ON, FAST],
         handler: &[(SEND_INTERRUPT, 1), (CPU_RATIO, 0x01FE_01FF)],
+        ..Task::default()
     };
     let media_engine = Task {
         status: SWITCH | CONTROLLER,

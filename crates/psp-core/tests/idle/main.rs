@@ -7,6 +7,7 @@ mod program;
 mod run;
 mod saved_state;
 mod speed;
+mod two_cpus;
 
 use program::{CONTROLLER, RECORDS, SWITCH, TIMER, Task, boot_rom};
 use psp_core::{

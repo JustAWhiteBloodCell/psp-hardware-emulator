@@ -1,10 +1,10 @@
-//! The short loop for the ticks in which only one CPU has work. See docs/design.md#quiet-steps
+//! The short loops for the ticks in which only the CPUs have work. See docs/design.md#quiet-steps
 
 use crate::{
     access::Access,
     bus::Bus,
     cpu::{Cpu, Stop},
-    cpu_clock::Pace,
+    cpu_clock::{CpuClock, Pace},
 };
 
 /// What the loop needs from the memory and the devices of its CPU.
@@ -68,4 +68,19 @@ pub(crate) fn run_ticks(
         done += ticks;
     }
     (done, Ok(()))
+}
+
+/// Does the instructions of one CPU in the next tick. It ends early after an access to a device
+/// and after a stop. The clock then possibly still has instructions for this tick.
+pub(crate) fn run_one_tick(
+    cpu: &mut Cpu,
+    bus: &mut impl QuietBus,
+    clock: &mut CpuClock,
+) -> Result<(), Stop> {
+    clock.start_tick();
+    while clock.is_in_tick() && !bus.has_change() {
+        cpu.step(bus)?;
+        clock.count(1);
+    }
+    Ok(())
 }

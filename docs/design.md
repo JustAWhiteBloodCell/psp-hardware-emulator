@@ -122,13 +122,25 @@ A device needs its cycles only when a program looks at it, or when time changes 
 
 While the main CPU works, the other parts usually only count. `Machine::run` in `crates/psp-core/src/machine/run.rs` does these steps in a short loop, which has only the instruction and the time of the bus. `boot::run` uses it. The loop itself is in `quiet_ticks.rs`.
 
-- **The Media Engine alone.** The same loop runs the Media Engine while the main CPU is halted. `media_engine/quiet.rs` starts it. It also ends before the timer of the main CPU, so the main CPU never wakes up in it. The private devices of the Media Engine get no time, so they have no events. If the two CPUs work, they go tick by tick.
+- **The Media Engine alone.** The same loop runs the Media Engine while the main CPU is halted. `media_engine/quiet.rs` starts it. It also ends before the timer of the main CPU, so the main CPU never wakes up in it. The private devices of the Media Engine get no time, so they have no events. If the two CPUs work, they go [in step](#two-cpus-in-step).
 - **The limit.** For the main CPU, the loop ends one step before the next event of the bus, before the next work of the Media Engine, and at the limit of the caller. The main CPU looks at its own timer and at its signal in each step, as usual.
 - **The clock of the CPU.** The loop is generic over `Pace`. At 222 MHz it uses `UsualClock`, so the compiler removes all calculations of the [clock](#ticks). For each other speed it uses `CpuClock`.
 - **An access to a device.** It can give work to each part. Thus the step with the access is the last one of the loop, and it ends with the same code as `Machine::step`.
 - **The other CPU.** It gets its steps after the loop. The last instruction can stop its clock, so the count uses the state before the loop.
 - **Speed.** 199 frames of the start animation of 2.50 need 4.81 s of CPU time with it, and 5.24 s without it. These are the means of 6 runs in the profile `fast`, and they contain the renderer. The timer of the CPU writes its signal only when it ends. A write in each step stops the short loop for some cycles, because the next step reads the signal together with the byte beside it (`guess`: we did not measure the cause).
 - **Test.** `crates/psp-core/tests/idle/run.rs` compares `Machine::run` with single steps, for all programs of the idle steps. `busy_media_engine.rs` in the same folder does this for a halted main CPU, and it also compares the saved states.
+
+## Two CPUs in step
+
+While the two CPUs work, each tick has instructions of both. `run_two_cpus` in `machine/run.rs` does these ticks in a short loop. It examines the state of the Media Engine and the interrupt lines only before the loop.
+
+- **The sequence.** It is the same as in `Machine::step`: the main CPU, then the Media Engine, then the time of the bus. No CPU runs ahead of the other one, so a store shows in the next instruction of the other CPU.
+- **The limit.** The loop ends one tick before the next event of the bus, and at the limit of the caller. Each CPU looks at its own timer.
+- **An access to a device.** It is always in the last tick of the loop. The usual code ends this tick, also the second instruction of the main CPU and the work of the private devices.
+- **One tick of a CPU.** `run_one_tick` in `quiet_ticks.rs` does it for each CPU. It uses the [decoded code](#decoded-code), and `Cpu::step` for all other instructions.
+- **Why the result is the same.** Without an access and without an event, no interrupt line and no clock can change.
+- **Speed.** The CPU part of the mission needs 14 % less time. [The two CPUs at work](speed.md#the-two-cpus-at-work) has the measurements.
+- **Test.** `crates/psp-core/tests/idle/two_cpus.rs` compares it with single steps at five pairs of speeds, and it also compares the saved states.
 
 ## Decoded code
 

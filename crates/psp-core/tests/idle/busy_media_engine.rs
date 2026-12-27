@@ -14,21 +14,27 @@ const HALF: u32 = 0x0001_0002;
 /// Prime numbers, so the runs end at different places of the programs.
 const LENGTHS: [u64; 4] = [1, 997, 2, 353];
 
-/// Compares also all parts that the programs do not read. Gives the numbers of interrupts.
+/// Gives the numbers of interrupts.
 fn compare_states(main: Task<'_>, media_engine: Task<'_>) -> [usize; 2] {
-    let mut machines = [(); 2].map(|()| machine(main, media_engine));
-    for machine in &mut machines {
-        machine.check_events(false);
-    }
-    let [fast, slow] = &mut machines;
+    let mut fast = compare_runs(|| machine(main, media_engine), &LENGTHS);
+    [0, 1].map(|cpu| record(&mut fast, cpu).len())
+}
+
+/// Compares also all parts that the programs do not read, and gives the machine that did the runs.
+pub fn compare_runs(new: impl Fn() -> Machine, lengths: &[u64]) -> Machine {
+    let [mut fast, mut slow] = [(); 2].map(|()| new());
+    fast.check_events(false);
+    slow.check_events(false);
     let mut step = 0;
-    for (count, length) in LENGTHS.into_iter().cycle().enumerate() {
+    let mut next_save = STEPS / 2;
+    for length in lengths.iter().cycle() {
         let start = step;
         fast.run(&mut step, (start + length).min(STEPS)).unwrap();
         (start..step).for_each(|_| slow.step().unwrap());
-        assert_eq!(state(fast), state(slow), "a run to step {step}");
-        if count % 32 == 31 || step == STEPS {
-            let [fast, slow] = [&mut *fast, slow].map(|machine| {
+        assert_eq!(state(&fast), state(&slow), "a run to step {step}");
+        if step >= next_save {
+            next_save = STEPS;
+            let [fast, slow] = [&mut fast, &mut slow].map(|machine| {
                 let state = machine.save_state(&origin(), step);
                 state.unwrap()
             });
@@ -38,7 +44,7 @@ fn compare_states(main: Task<'_>, media_engine: Task<'_>) -> [usize; 2] {
             break;
         }
     }
-    [0, 1].map(|cpu| record(fast, cpu).len())
+    fast
 }
 
 fn busy<'a>(status: u32, start: &'a [(u32, u32)], handler: &'a [(u32, u32)]) -> Task<'a> {

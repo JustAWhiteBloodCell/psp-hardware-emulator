@@ -1,6 +1,8 @@
-//! Makes a boot ROM in which both CPUs halt and count their interrupts in the main RAM.
+//! Makes a boot ROM, or the same program for the main RAM, in which both CPUs halt and count their interrupts in the main RAM.
 
 const ROM: u32 = 0xBFC0_0000;
+/// Only the main RAM has decoded code. See docs/design.md#decoded-code
+pub const RAM: u32 = 0x8880_0000;
 const MEDIA_ENGINE_CODE: usize = 0x400;
 const MAIN_HANDLER: usize = 0x800;
 const MEDIA_ENGINE_HANDLER: usize = 0xC00;
@@ -38,6 +40,9 @@ pub struct Task<'a> {
     pub is_busy: bool,
     /// The timer gives an interrupt after this number of steps, and again in each handler.
     pub timer: u32,
+    /// The instructions of the loop, before the `halt`. They cannot use the registers 8, 16, 26
+    /// and 27.
+    pub work: &'a [u32],
     /// The writes before the first `halt`.
     pub start: &'a [(u32, u32)],
     /// The writes in each interrupt.
@@ -45,30 +50,41 @@ pub struct Task<'a> {
 }
 
 pub fn boot_rom(main: Task<'_>, media_engine: Task<'_>) -> [u8; 0x1000] {
+    program(ROM, main, media_engine)
+}
+
+/// The two CPUs start at the first instruction.
+pub fn program(base: u32, main: Task<'_>, media_engine: Task<'_>) -> [u8; 0x1000] {
     let mut rom = [0; 0x1000];
     // `bne` to the code of the Media Engine.
     let distance = (MEDIA_ENGINE_CODE as u32 - 8) / 4;
     put(&mut rom, 0, &[mfc0(T0, CPU_ID), 0x1500_0000 | distance, 0]);
-    put(&mut rom, 12, &code(main, MAIN_HANDLER, RECORDS[0]));
-    let second = code(media_engine, MEDIA_ENGINE_HANDLER, RECORDS[1]);
+    put(
+        &mut rom,
+        12,
+        &code(main, base + MAIN_HANDLER as u32, RECORDS[0]),
+    );
+    let second = code(media_engine, base + MEDIA_ENGINE_HANDLER as u32, RECORDS[1]);
     put(&mut rom, MEDIA_ENGINE_CODE, &second);
     put(&mut rom, MAIN_HANDLER, &handler(main));
     put(&mut rom, MEDIA_ENGINE_HANDLER, &handler(media_engine));
     rom
 }
 
-fn code(task: Task<'_>, handler: usize, record: u32) -> Vec<u32> {
+fn code(task: Task<'_>, handler: u32, record: u32) -> Vec<u32> {
     let mut code = stores(task.start);
     code.extend(load(K1, 0xA000_0000 | record));
-    code.extend(load(T0, ROM + handler as u32));
+    code.extend(load(T0, handler));
     code.push(mtc0(T0, EBASE));
     code.extend(set_timer(task.timer));
     code.extend(load(T0, task.status));
     code.push(mtc0(T0, STATUS));
     let wait = if task.is_busy { 0 } else { HALT };
-    // `addiu s0, s0, 1` and a branch back to the wait.
+    code.extend(task.work);
+    // `addiu s0, s0, 1` and a branch back to the start of the work.
     let next = 0x2400_0000 | S0 << 21 | S0 << 16 | 1;
-    code.extend([wait, next, 0x1000_FFFD, 0]);
+    let back = 0xFFFD - task.work.len() as u32;
+    code.extend([wait, next, 0x1000_0000 | back, 0]);
     code
 }
 
@@ -101,7 +117,7 @@ fn stores(writes: &[(u32, u32)]) -> Vec<u32> {
     writes.iter().flat_map(store).collect()
 }
 
-fn load(target: u32, value: u32) -> [u32; 2] {
+pub fn load(target: u32, value: u32) -> [u32; 2] {
     let high = 0x3C00_0000 | target << 16 | value >> 16;
     let low = 0x3400_0000 | target << 21 | target << 16 | value & 0xFFFF;
     [high, low]
