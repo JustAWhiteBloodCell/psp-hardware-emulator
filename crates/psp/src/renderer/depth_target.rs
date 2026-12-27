@@ -23,7 +23,7 @@ impl DepthTarget {
         kept: &mut KeptUpload,
         buffer: DepthBuffer,
         part: Part,
-        color: &Image,
+        (image_width, height): (u32, u32),
         memory: &Memory,
     ) -> Result<Self, Error> {
         let (width, lines) = (part.last_line, part.lines);
@@ -32,7 +32,6 @@ impl DepthTarget {
             let what = "a drawing area that is wider than the stride of the depth buffer";
             return Err(unsupported(what, buffer.stride).into());
         }
-        let (image_width, height) = (color.texture().width(), color.texture().height());
         let target = Self {
             image: Image::new(device, Kind::Depth, image_width, height)?,
             buffer,
@@ -51,6 +50,12 @@ impl DepthTarget {
 
     pub fn image(&self) -> &Image {
         &self.image
+    }
+
+    /// The width and the height of the image.
+    pub fn size(&self) -> (u32, u32) {
+        let image = self.image.texture();
+        (image.width(), image.height())
     }
 
     /// From the first byte to the last one that the target can write. The bytes between two lines are

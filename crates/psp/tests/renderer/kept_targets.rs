@@ -2,7 +2,7 @@
 //! memory after each list. See docs/design.md#closed-graphics-memory
 
 use crate::{
-    bench::{Bench, FORMAT_8888, RECTANGLES, TARGET, TRIANGLES, scissor_end},
+    bench::{Bench, RECTANGLES, TARGET, TRIANGLES, scissor_end},
     model::{DEPTHS, Random, VERTICES, deep_bench, identity, words},
     software_gpu,
 };
@@ -18,13 +18,23 @@ const COLOR_STRIDE: u32 = 0x9D00_0000;
 const DEPTH_BUFFER: u32 = 0x9E00_0000;
 const DEPTH_STRIDE: u32 = 0x9F00_0000;
 const FORMAT_565: u32 = 0xD200_0000;
+const DEPTH_TEST_OFF: u32 = 0x2300_0000;
+const DEPTH_TEST_ON: u32 = 0x2300_0001;
+/// Always replaces the alpha of the pixel, which is its stencil value.
+const STENCIL_ON: [u32; 3] = [0x2400_0001, 0xDCFF_5A01, 0xDD02_0202];
+const STENCIL_OFF: u32 = 0x2400_0000;
+/// Keeps the alpha and the high bits of red.
+const WRITE_MASK: [u32; 2] = [0xE800_00F0, 0xE900_00FF];
+const NO_WRITE_MASK: [u32; 2] = [0xE800_0000, 0xE900_0000];
+/// A logic operation that needs the old color.
+const INVERTED_BY_COLOR: [u32; 2] = [0x2800_0001, 0xE600_0006];
 const SECOND: u32 = TARGET + 0x4000;
 const MAIN_RAM: u32 = 0x0840_0000;
 
 /// These come after the first list, which draws the model.
 type Change = fn(&mut Bench);
 
-const CHANGES: [(&str, Change); 23] = [
+const CHANGES: [(&str, Change); 25] = [
     ("no change", |_| {}),
     ("a read of a color", |bench| read(bench, TARGET + 0x80)),
     ("a read of a depth", |bench| read(bench, DEPTHS + 0x40)),
@@ -88,6 +98,24 @@ const CHANGES: [(&str, Change); 23] = [
         draw_with(bench, &[COLORS | (DEPTHS + 0x100) & 0xFF_FFFF]);
         draw_with(bench, &[COLORS | TARGET & 0xFF_FFFF]);
     }),
+    (
+        "a draw without depths after depths in the colors",
+        |bench| {
+            draw_with(bench, &[DEPTH_BUFFER | (TARGET + 0x200) & 0xFF_FFFF]);
+            draw_with(bench, &[DEPTH_TEST_OFF]);
+        },
+    ),
+    (
+        "a color buffer in the depths that are in the first colors",
+        |bench| {
+            draw_with(bench, &[DEPTH_BUFFER | (TARGET + 0x300) & 0xFF_FFFF]);
+            let settings = [
+                COLORS | (TARGET + 0x400) & 0xFF_FFFF,
+                DEPTH_BUFFER | SECOND & 0xFF_FFFF,
+            ];
+            draw_with(bench, &settings);
+        },
+    ),
     ("a reset", Bench::reset),
 ];
 
@@ -254,17 +282,160 @@ fn a_reader_of_the_colors_leaves_the_depths_on_the_gpu() {
 
 /// Many programs draw into two color buffers and use the same depths for both.
 #[test]
-fn the_depths_stay_while_the_color_buffer_changes() {
+fn two_color_buffers_and_their_depths_stay() {
     software_gpu::run(
-        "kept_targets::the_depths_stay_while_the_color_buffer_changes",
+        "kept_targets::two_color_buffers_and_their_depths_stay",
+        |device| {
+            let [mut bench, _] = benches(device, 7);
+            let colors = [TARGET, SECOND].map(|at| COLORS | at & 0xFF_FFFF);
+            draw_with(&mut bench, &[colors[0]]);
+            let [uploads, write_backs, _] = counts(&bench);
+            for _ in 0..3 {
+                draw_with(&mut bench, &[colors[1]]);
+                draw_with(&mut bench, &[colors[0]]);
+            }
+            assert_eq!(counts(&bench)[..2], [uploads + 1, write_backs]);
+            for (count, at) in (1..).zip([SECOND, DEPTHS, TARGET]) {
+                read(&mut bench, at);
+                assert_eq!(counts(&bench)[1], write_backs + count, "{at:#x}");
+            }
+        },
+    );
+}
+
+/// Colors and depths with a common byte go to the memory only when a different part needs them.
+#[test]
+fn depths_in_the_colors_stay_with_the_same_buffers() {
+    software_gpu::run(
+        "kept_targets::depths_in_the_colors_stay_with_the_same_buffers",
+        |device| {
+            let [mut bench, _] = benches(device, 7);
+            draw_with(&mut bench, &[DEPTH_BUFFER | (TARGET + 0x200) & 0xFF_FFFF]);
+            let before = counts(&bench);
+            for _ in 0..3 {
+                draw_with(&mut bench, &[]);
+            }
+            assert_eq!(counts(&bench)[..2], before[..2]);
+        },
+    );
+}
+
+/// The second bench never had a smaller copy, and thus shows the correct pixels.
+#[test]
+fn a_copy_of_smaller_colors_is_not_used_for_larger_ones() {
+    software_gpu::run(
+        "kept_targets::a_copy_of_smaller_colors_is_not_used_for_larger_ones",
+        |device| {
+            let draw = |bench: &mut Bench, colors: u32, last_line: u32| {
+                let end = scissor_end(15, last_line);
+                let settings = [COLORS | colors & 0xFF_FFFF, end];
+                draw_with(
+                    bench,
+                    &[&settings[..], &INVERTED_BY_COLOR, &[DEPTH_TEST_OFF]].concat(),
+                );
+            };
+            let mut benches = benches(device, 7);
+            draw(&mut benches[0], SECOND, 7);
+            let [pixels, expected] = benches.map(|mut bench| {
+                draw(&mut bench, TARGET, 15);
+                bench.write_all();
+                let at = (0..256).map(|at| (at % 16, at / 16));
+                at.map(|(x, y)| bench.pixel(x, y)).collect::<Vec<_>>()
+            });
+            assert_eq!(pixels, expected);
+        },
+    );
+}
+
+/// The area has bytes of the depths only.
+#[test]
+fn depths_in_the_colors_go_to_the_memory_with_them() {
+    software_gpu::run(
+        "kept_targets::depths_in_the_colors_go_to_the_memory_with_them",
+        |device| {
+            let [mut bench, _] = benches(device, 7);
+            draw_with(&mut bench, &[DEPTH_BUFFER | (TARGET + 0x300) & 0xFF_FFFF]);
+            let [uploads, write_backs, _] = counts(&bench);
+            let after_the_colors = u64::from(TARGET + 0x480);
+            let area = after_the_colors..after_the_colors + 4;
+            let renderer = bench.renderer.clone();
+            bench.memory.uncover().unwrap();
+            let result = renderer.borrow_mut().write_back(&area, &mut bench.memory);
+            result.unwrap();
+            assert_eq!(counts(&bench)[..2], [uploads, write_backs + 2]);
+        },
+    );
+}
+
+/// The two images of a render pass must have the same size.
+#[test]
+fn depths_for_wider_colors_come_from_the_memory() {
+    software_gpu::run(
+        "kept_targets::depths_for_wider_colors_come_from_the_memory",
         |device| {
             let [mut bench, _] = benches(device, 7);
             draw_with(&mut bench, &[]);
             let [uploads, write_backs, _] = counts(&bench);
+            let second = COLORS | SECOND & 0xFF_FFFF;
+            draw_with(&mut bench, &[second, COLOR_STRIDE | 32]);
+            assert_eq!(counts(&bench)[..2], [uploads + 2, write_backs + 1]);
+        },
+    );
+}
+
+/// A write-back of a different buffer does not submit the draws that wait.
+#[test]
+fn a_reader_of_an_earlier_buffer_leaves_the_waiting_draws() {
+    software_gpu::run(
+        "kept_targets::a_reader_of_an_earlier_buffer_leaves_the_waiting_draws",
+        |device| {
+            let [mut bench, _] = benches(device, 7);
+            draw_with(&mut bench, &[]);
             draw_with(&mut bench, &[COLORS | SECOND & 0xFF_FFFF]);
-            assert_eq!(counts(&bench)[..2], [uploads + 1, write_backs + 1]);
-            read(&mut bench, DEPTHS);
-            assert_eq!(counts(&bench)[..2], [uploads + 1, write_backs + 2]);
+            let [_, write_backs, passes] = counts(&bench);
+            read(&mut bench, TARGET);
+            assert_eq!(counts(&bench)[1..], [write_backs + 1, passes]);
+            read(&mut bench, SECOND);
+            assert!(counts(&bench)[2] > passes);
+        },
+    );
+}
+
+/// The renderer keeps 8 buffers of each kind. The oldest one leaves first.
+#[test]
+fn the_oldest_buffer_leaves_at_the_limit() {
+    software_gpu::run(
+        "kept_targets::the_oldest_buffer_leaves_at_the_limit",
+        |device| {
+            for register in [COLORS, DEPTH_BUFFER] {
+                let mut benches = benches(device, 7);
+                // The first draw has the other buffer, which stays.
+                let use_buffer = |bench: &mut Bench, number: u32| {
+                    let at = SECOND + number * 0x400;
+                    draw_with(bench, &[register | at & 0xFF_FFFF]);
+                };
+                for bench in &mut benches {
+                    for number in 0..8 {
+                        use_buffer(bench, number);
+                    }
+                }
+                let [uploads, write_backs, _] = counts(&benches[0]);
+                // The first buffer has a new use, so the second one is now the oldest.
+                let steps = [(0, 0), (8, 1), (0, 1), (2, 1), (1, 2), (3, 3)];
+                for (number, changed) in steps {
+                    for bench in &mut benches {
+                        use_buffer(bench, number);
+                    }
+                    let expected = [uploads + changed, write_backs + changed];
+                    assert_eq!(counts(&benches[0])[..2], expected, "buffer {number}");
+                }
+                for number in 0..12 {
+                    for bench in &mut benches {
+                        use_buffer(bench, number);
+                    }
+                }
+                assert_same_state(&format!("{register:#x}"), benches);
+            }
         },
     );
 }
@@ -306,25 +477,34 @@ fn random_step(random: &mut Random) -> impl Fn(&mut Bench) + use<> {
     let (kind, value) = (random.below(8), random.next());
     let depths = TARGET + random.below(24) * 0x100;
     let strides = [16, 32].map(|_| 16 << random.below(2));
-    let format = [FORMAT_565, FORMAT_8888][random.below(2) as usize];
+    let format = FORMAT_565 | random.below(4);
+    let tests = [
+        vec![DEPTH_TEST_OFF],
+        vec![DEPTH_TEST_ON],
+        STENCIL_ON.to_vec(),
+        vec![STENCIL_OFF],
+        WRITE_MASK.to_vec(),
+        NO_WRITE_MASK.to_vec(),
+    ][random.below(6) as usize]
+        .clone();
     let end = scissor_end(random.below(16), random.below(16));
     move |bench| match kind {
         0 => read(bench, near),
         1 => bench.store(near, &[value]),
         2 => copy(bench, near, depths),
         3 => draw_texture(bench, near),
-        4 => draw_with(bench, &[]),
-        _ => draw_with(
-            bench,
-            &[
+        4 => draw_with(bench, &tests),
+        _ => {
+            let settings = [
                 COLORS | near & 0xFF_FFFF,
                 COLOR_STRIDE | strides[0],
                 DEPTH_BUFFER | depths & 0xFF_FFFF,
                 DEPTH_STRIDE | 0x4_0000 | strides[1],
                 format,
                 end,
-            ],
-        ),
+            ];
+            draw_with(bench, &[&settings[..], &tests].concat());
+        }
     }
 }
 

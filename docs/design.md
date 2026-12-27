@@ -417,6 +417,21 @@ The renderer keeps its buffers and uses them again. A new buffer had the largest
 
 `GpuRenderer::new_buffers` counts the buffers that the renderer makes. It does not count the memory that SDL makes for `cycle`.
 
+### Kept targets
+
+A target is a color buffer or a depth buffer that the renderer has on the GPU. `kept_targets.rs` keeps 8 of each kind. We selected this number ourselves. Many programs draw into two color buffers and use one depth buffer for both, so a change of the color buffer needs no write-back.
+
+- **Two targets have no common byte.** If a draw needs a buffer that has a common byte with a different target, that target first goes to the memory. This is also the rule for the same address with a different format, a different stride or more lines.
+- **The colors and the depths of one draw are the exception.** They go to the memory together, the colors first and the depths last. If a later draw uses only one of them, the two go to the memory before it.
+- **The two images of a draw have the same size.** A depth buffer with a different size goes to the memory, and the renderer reads it again.
+- **A write-back removes the target from the GPU**, also for a read. The next draw reads the buffer again, because the CPU could have changed it.
+- **At the limit, the target with the oldest use goes to the memory.**
+- **The waiting draws use the last targets.** The GPU gets them before a change of the targets, or if a write-back needs their pixels. A write-back of a different target does not change them.
+
+A target has complete lines from its first to its last pixel. The bytes between two lines of a depth buffer are in its area, but the target does not have them. A write there opens the area first, so the next draw reads the new bytes.
+
+`GpuRenderer::target_uploads` and `target_write_backs` count the targets that go to the GPU and to the memory. `Memory::openings` counts the areas that an access opened.
+
 ### Closed graphics memory
 
 A write-back needs a wait for the GPU, but often nothing reads the pixels. Thus a part with newer data can close the graphics memory. `closed_memory.rs` then keeps the old bytes and the areas that the part has. The memory has no bytes for these addresses.
@@ -441,12 +456,6 @@ These accesses open an area:
 | Texture, palette, vertices, indices and commands | Those with a common byte |
 | Saved state, power off, fast stalls and the watch of the draws | All |
 | Reset of the GE | None |
-
-A target is a buffer that the renderer has on the GPU. It has one target for the colors and one for the depths, and it writes a target only if the area touches it. The depths stay on the GPU while the color buffer changes, if the new image has the same size and no byte is common. `GpuRenderer::target_uploads` and `target_write_backs` count them, and `Memory::openings` counts the areas that an access opened.
-
-The colors and the depths of one draw can have a common byte. The memory then gets the colors first and the depths last. If the depth buffer changes to one that shares bytes with the colors, or away from it, the renderer writes the two targets and reads them again.
-
-A target has complete lines from its first to its last pixel. The bytes between two lines of a depth buffer are in the area, but the target does not have them. A write there opens the area first, so the next draw reads the new bytes.
 
 The graphics engine closes the memory after each run of its list, also at a stall. It opens the memory for itself before the next run, without a write-back. Thus the renderer continues with its images if nothing read the pixels. With [fast stalls](hardware/graphics-engine.md#fast-stalls), the engine does not close the memory. `pixels.rs` has the renderer and the areas that it changed.
 

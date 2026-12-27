@@ -6,6 +6,7 @@ mod depth_target;
 mod error;
 mod geometry;
 mod groups;
+mod kept_targets;
 mod lines;
 mod passes;
 mod pieces;
@@ -32,6 +33,7 @@ use decoded_textures::DecodedTextures;
 use error::report;
 use geometry::Model;
 use gpu::KeptUpload;
+use kept_targets::Wanted;
 use passes::{Job, Passes, Shapes};
 use psp_core::{
     fault::Fault,
@@ -96,12 +98,12 @@ impl GpuRenderer {
 
     /// How many color and depth buffers went from the memory to the GPU.
     pub fn target_uploads(&self) -> u64 {
-        self.targets.uploads()
+        self.targets.kept.uploads()
     }
 
     /// How many color and depth buffers went from the GPU to the memory. Each one is a wait.
     pub fn target_write_backs(&self) -> u64 {
-        self.targets.write_backs()
+        self.targets.kept.write_backs()
     }
 
     /// All render passes on the GPU. Each one has a cost, so a test can find too many of them.
@@ -121,7 +123,7 @@ impl GpuRenderer {
 
     /// All buffers that the renderer made. After the first frames, similar frames must not add one.
     pub fn new_buffers(&self) -> u64 {
-        self.passes.new_buffers() + self.targets.new_buffers() + self.texture_upload.made()
+        self.passes.new_buffers() + self.targets.kept.new_buffers() + self.texture_upload.made()
     }
 
     /// The CPU waits for the positions if this number of shapes needs copies of the old colors. The
@@ -226,11 +228,12 @@ impl GpuRenderer {
             },
         };
         let depth = switches::depth(state).map(|_| state.depth_buffer());
-        if self.targets.contain(color, depth, part) {
+        let wanted = Wanted { color, depth, part };
+        if self.targets.kept.are_selected(wanted) {
             return Ok(());
         }
         self.draw_waiting()?;
-        self.targets.read(&self.device, color, depth, part, memory)
+        self.targets.kept.select(&self.device, wanted, memory)
     }
 
     fn draw_waiting(&mut self) -> Result<(), Error> {
@@ -239,10 +242,10 @@ impl GpuRenderer {
     }
 
     fn write_targets(&mut self, area: &Range<u64>, memory: &mut Memory) -> Result<(), Error> {
-        if self.targets.touch(area) {
+        if self.targets.kept.need_last_draw(area) {
             self.draw_waiting()?;
         }
-        self.targets.write(area, memory)
+        self.targets.kept.write(area, memory)
     }
 }
 
