@@ -70,7 +70,7 @@ This project depends on the work of many people. Thank you to all of them. These
 | [PBP package](formats/pbp.md) | [Syscon state](formats/syscon-state.md) |
 | [PSAR archive](formats/psar.md) | [Saved state](formats/saved-state.md) |
 | [~PSP module](formats/psp-module.md) | [Memory Stick image](formats/stick-image.md) |
-| | [Invented disc](formats/invented-disc.md) |
+| [Files of 6.61 with the layer](formats/layer-6.61.md) | [Invented disc](formats/invented-disc.md) |
 
 ## The emulator
 

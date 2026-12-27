@@ -94,6 +94,7 @@ The lists `kd/pspbtcnf*.txt` show which files have the layer. `inferred` from th
 - The lists themselves and `kd/pspcnf_tbl.txt` always have it.
 - 2.50 has the layer on 65 of its modules in the list for the menu. For example, `chkreg.prx` and the user modules have no `$`.
 - In 6.61, the only list for the PSP-1000 is `kd/pspbtcnf.bin`. It is [binary](#binary-list), and it also has the layer. `inferred` from `boot2` of 6.61, which starts KIRK command 8 for it and refuses it without the layer
+- [Files of 6.61 with the layer](layer-6.61.md) has the paths of 6.61, so our tool does not need the key of this list.
 - **Modules that no list names.** The kernel loads these later. We put no layer on them. This is a `guess`.
 
 #### Binary list

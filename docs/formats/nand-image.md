@@ -87,7 +87,7 @@ python3 -I tools/nand_image.py IPL_BLOCKS FLASH0_FOLDER firmware/nand/NAME.bin
 
 `FLASH0_FOLDER` is the folder `flash0` from `tools/psar.py extract`. The tool reads the new file again and compares the IPL and each file. It has the same limits for its output as the tool for the IPL.
 
-From version 2.00, the tool also puts the [layer of the console](psp-module.md#layer-of-the-console) on the modules that need it. It uses the invented key of the emulated console. The tool reads the version from `vsh/etc/version.txt`, which the updater supplies. Thus these modules in the image are different from those in the updater.
+From version 2.00, the tool also puts the [layer of the console](psp-module.md#layer-of-the-console) on the modules that need it. It uses the invented key of the emulated console. The tool reads the version from `vsh/etc/version.txt`, which the updater supplies. For 6.61, a [page](layer-6.61.md) has the paths of these modules. For all other versions, the tool reads the lists of the firmware. Thus these modules in the image are different from those in the updater.
 
 From version 3.00, the tool also [scrambles the pages](../hardware/nand.md#scramble-of-the-page-data) of `flash0`, `flash2` and `flash3`.
 

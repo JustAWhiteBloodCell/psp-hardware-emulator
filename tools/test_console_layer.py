@@ -76,7 +76,7 @@ class LayerTest(unittest.TestCase):
             self.assertEqual(remove_layer(changed[name]), MODULE)
 
     def test_reads_a_binary_list(self):
-        files = self.files("6.61")
+        files = self.files("6.60")
         files["kd/pspbtcnf.bin"] = files.pop("kd/pspbtcnf.txt")
         entries = [(b"/kd/a.prx", 0x800100EF), (b"/kd/plain.prx", 0x00020001),
                    (b"/kd/b.prx", 0x80020001), (b"/kd/none.prx", 0x80010001)]
@@ -86,7 +86,7 @@ class LayerTest(unittest.TestCase):
         self.assertEqual(different, {"kd/pspbtcnf.bin", "kd/a.prx", "kd/b.prx"})
 
     def test_refuses_an_incorrect_binary_list(self):
-        files = self.files("6.61")
+        files = self.files("6.60")
         files["kd/pspbtcnf.bin"] = files.pop("kd/pspbtcnf.txt")
         good = binary_list([(b"/kd/a.prx", 0x80010001)])
         for content in (binary_list([], magic=1), good[:0x20], good[:0x60], good[:-1]):
@@ -95,9 +95,28 @@ class LayerTest(unittest.TestCase):
                 tool.add_to_files(files, lambda: KEYS)
 
     def test_refuses_files_without_a_list(self):
-        files = self.files("6.61")
+        files = self.files("6.60")
         del files["kd/pspbtcnf.txt"]
         with self.assertRaisesRegex(ModuleError, "pspbtcnf"):
+            tool.add_to_files(files, lambda: KEYS)
+
+    def files_of_6_61(self):
+        self.decrypt.side_effect = AssertionError("this needs a key")
+        page = tool.PAGES[(6, 61)].read_text()
+        paths = [line for line in page.splitlines() if line.startswith(("kd/", "vsh/"))]
+        self.assertEqual(len(set(paths)), 73)
+        return paths, {**self.files("6.61"), **dict.fromkeys(paths, MODULE)}
+
+    def test_the_paths_of_6_61_come_from_the_page_and_need_no_key(self):
+        paths, files = self.files_of_6_61()
+        changed = tool.add_to_files(files, lambda: KEYS)
+        self.assertEqual({name for name in files if changed[name] != files[name]}, set(paths))
+        self.assertIn("kd/pspbtcnf.bin", paths)
+
+    def test_an_absent_file_of_6_61_is_an_error(self):
+        _, files = self.files_of_6_61()
+        del files["kd/sysmem.prx"]
+        with self.assertRaisesRegex(ModuleError, "kd/sysmem.prx"):
             tool.add_to_files(files, lambda: KEYS)
 
     def test_files_before_2_00_stay_and_need_no_keys(self):
