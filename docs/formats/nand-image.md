@@ -91,7 +91,7 @@ From version 2.00, the tool also puts the [layer of the console](psp-module.md#l
 
 From version 3.00, the tool also [scrambles the pages](../hardware/nand.md#scramble-of-the-page-data) of `flash0`, `flash2` and `flash3`.
 
-The option `--flash1 FOLDER` puts the empty folders of `FOLDER` into `flash1`. The updater 6.61 gives these folders. A file there is an error.
+The option `--flash1 FOLDER` puts the empty folders of `FOLDER` into `flash1`. The updater 6.61 gives these folders. A file there is an error. With them, 6.61 with ARK-4 starts immediately with its first question. Without them, it shows "Setting information is corrupted". `inferred` from two runs in the emulator. In one run without the folders, the picture stayed black after a press of the circle button. We did not find the cause.
 
 | Contents | First logical block | Blocks |
 |---|---|---|

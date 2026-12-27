@@ -131,8 +131,10 @@ def make_nand(updater, image, ark, out):
         out.progress(1, NAND_PARTS)
         run(*python, "tools/psar.py", "extract", parts / "DATA.PSAR", files)
         out.progress(2, NAND_PARTS)
-        ipl = files / "ipl/psp_ipl.bin"
+        ipl, options = files / "ipl/psp_ipl.bin", ["--invented-regions"]
         if ark:
+            # Without these empty folders, 6.61 tells that its settings are corrupted.
+            options += ["--flash1", files / "flash1"]
             ipl = ark.ipl
             add_modules(ark, files)
         elif not ipl.exists():
@@ -140,7 +142,7 @@ def make_nand(updater, image, ark, out):
             run(*python, "tools/updater_ipl.py", updater, ipl)
         out.progress(3, NAND_PARTS)
         with new_file(image) as part:
-            run(*python, "tools/nand_image.py", ipl, files / "flash0", part, "--invented-regions")
+            run(*python, "tools/nand_image.py", ipl, files / "flash0", part, *options)
 
 
 def make_stick(image, ark):

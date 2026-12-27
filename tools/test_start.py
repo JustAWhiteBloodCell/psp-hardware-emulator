@@ -60,6 +60,7 @@ class StartTest(unittest.TestCase):
                 file.write("psar-names-661 = 33\n")
         if "tools/psar.py" in words:
             (Path(words[-1]) / "flash0/kd").mkdir(parents=True)
+            (Path(words[-1]) / "flash1/registry").mkdir(parents=True)
             if self.has_ipl_file:
                 ipl = Path(words[-1]) / "ipl"
                 ipl.mkdir()
@@ -102,6 +103,7 @@ class StartTest(unittest.TestCase):
             [emulator, "--console", console],
             [emulator, "--console", console, "--disc", str(self.disc)]])
         self.assertIn("--invented-regions", self.used("tools/nand_image.py")[0])
+        self.assertNotIn("--flash1", self.used("tools/nand_image.py")[0])
 
     def test_a_second_start_makes_nothing_again(self):
         self.start(self.updater, self.disc)
@@ -148,6 +150,7 @@ class StartTest(unittest.TestCase):
         self.assertEqual(self.start_ark(), 0)
         nand = self.used("tools/nand_image.py")[0]
         self.assertTrue(nand[nand.index("tools/nand_image.py") + 1].endswith("DCARK/cipl_01g.bin"))
+        self.assertTrue(nand[nand.index("--flash1") + 1].endswith("files/flash1"))
         self.assertEqual(self.inputs["tools/nand_image.py"], {f"kd/{name}" for name in MODULES})
         self.assertEqual(self.inputs["tools/stick_image.py"], {"PSP/SAVEDATA/ARK_01234/FLASH0.ARK"})
         console = self.top / "firmware/consoles/psp-661"
