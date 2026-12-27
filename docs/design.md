@@ -288,10 +288,18 @@ It draws all primitives and curved surfaces, in through mode and with the transf
 - `lines.rs` changes a point into a square, and a line into two triangles that are a little larger than it. The shader `lines.glsl` then finds the exact pixels with integers. For a triangle, `spans.glsl` finds the pixel that gives the [level of a texture](hardware/graphics-engine.md#texture-levels). The lines of the host are not the same on all GPUs.
 - `bands.rs` operates when the drawing area is wider than the [stride](hardware/graphics-engine.md#buffers). It divides the area into bands that are as wide as the stride. The renderer draws each shape one time for each band, and the last band comes first. The viewport moves the band to its place in the image, and `place.glsl` gives the place on the screen.
 - `shape.vert` reads the three corners of its triangle from the buffer. `plane.glsl` calculates the start and the changes of the [colors](hardware/graphics-engine.md#smooth-colors), of the [texture coordinates](hardware/graphics-engine.md#texture-coordinates-of-a-pixel) and of the [depth](hardware/graphics-engine.md#depth-of-a-pixel) with integers. `pixel.frag` adds the changes, and it writes the depth. Thus each GPU gives the same pixels. All three vertices do the same calculation, because a vertex shader cannot give its result to a different vertex.
-- `pipeline.rs` keeps one GPU pipeline for each set of write masks, culling and depth rules.
+- `pipeline.rs` keeps one GPU pipeline for each set of write masks, culling, depth rules and addition of colors. See [Shared pipelines](#shared-pipelines).
 - The viewport always has 1024 x 1024 pixels. Thus the positions of the PSP have no rounding errors, and the scissor area limits the pixels.
 
 The end of each list waits for the GPU. This is slow, but simple. Measure it before you change it. Only `targets.rs` and the two targets know when the pixels move, so a faster version can keep the buffers on the GPU.
+
+### Shared pipelines
+
+The software driver needs approximately 87 ms to make one pipeline, and a draw with its wait needs approximately 5 ms. Thus renderers of the same device can share their pipelines, as they share the compute programs. The emulator has one renderer, so this is only of use to the tests.
+
+- **Contents.** A pipeline contains the two shaders and the settings of its `Key`, and no data of a draw. If a setting is absent from the key, a later draw gets the wrong pipeline.
+- **Owners.** Each clone of `Pipelines` is an owner of the same `Rc<RefCell<...>>`. The last owner releases the pipelines. SDL keeps a pipeline until the GPU does not use it.
+- **The device.** The renderer has the device as its last field, so the device is there when the renderer releases its parts. A pipeline does not keep the device. If an owner continues after the end of the device, as the shared programs of a test do, the release does nothing. `sdl3` examines this.
 
 ### Decoded textures
 

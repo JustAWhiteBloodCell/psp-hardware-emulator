@@ -100,7 +100,10 @@ pub fn words(vertices: &[Vertex], weights: usize, has_normal: bool) -> Vec<u32> 
 
 /// A bench with a depth buffer. A nearer pixel has a larger depth.
 pub fn deep_bench(device: &Device) -> Bench {
-    let mut bench = Bench::new(device);
+    with_depths(Bench::new(device))
+}
+
+pub fn with_depths(mut bench: Bench) -> Bench {
     let commands = [
         0x9E00_0000 | DEPTHS & 0xFF_FFFF,
         0x9F04_0000 | SIDE,

@@ -26,12 +26,12 @@ mod waiting;
 
 pub use error::Error;
 pub use geometry::Geometry;
+pub use pipeline::Pipelines;
 
 use decoded_textures::DecodedTextures;
 use error::report;
 use geometry::Model;
 use passes::{Job, Passes, Shapes};
-use pipeline::Pipelines;
 use psp_core::{
     fault::Fault,
     graphics_engine::{
@@ -52,25 +52,31 @@ use waiting::Waiting;
 const MOST_DECODED: usize = 64 << 20;
 
 pub struct GpuRenderer {
-    device: Device,
     pipelines: Pipelines,
     passes: Passes,
     targets: Targets,
     textures: DecodedTextures<sampling::Decoded>,
     waiting: Waiting,
+    /// The last field, so the device is still there when the other fields release their parts.
+    device: Device,
 }
 
 impl GpuRenderer {
     pub fn new(device: Device) -> Result<Self, Error> {
         let geometry = Geometry::new(&device)?;
-        Self::with_geometry(device, geometry)
+        let pipelines = Pipelines::new(&device)?;
+        Self::with_programs(device, geometry, pipelines)
     }
 
-    /// The GPU driver needs a long time to compile the geometry programs, so renderers can share
-    /// them.
-    pub fn with_geometry(device: Device, geometry: Geometry) -> Result<Self, Error> {
+    /// The GPU driver needs a long time to make the programs, so renderers of the same device can
+    /// share them.
+    pub fn with_programs(
+        device: Device,
+        geometry: Geometry,
+        pipelines: Pipelines,
+    ) -> Result<Self, Error> {
         Ok(Self {
-            pipelines: Pipelines::new(&device)?,
+            pipelines,
             passes: Passes::new(&device, geometry)?,
             targets: Targets::default(),
             textures: DecodedTextures::new(MOST_DECODED),

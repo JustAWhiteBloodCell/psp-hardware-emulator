@@ -11,7 +11,7 @@ use sdl3::{
     },
     sys::gpu::SDL_GPUColorComponentFlags,
 };
-use std::collections::HashMap;
+use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
 /// The settings that need a different pipeline.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
@@ -38,10 +38,13 @@ pub enum Direction {
     CounterClockwise,
 }
 
+/// Renderers of one device can share them: a clone uses the same pipelines. The last owner releases
+/// them. See docs/design.md#shared-pipelines
+#[derive(Clone)]
 pub struct Pipelines {
     vertex: Shader,
     pixel: Shader,
-    made: HashMap<Key, GraphicsPipeline>,
+    made: Rc<RefCell<HashMap<Key, GraphicsPipeline>>>,
 }
 
 impl Pipelines {
@@ -51,17 +54,22 @@ impl Pipelines {
         Ok(Self {
             vertex: shader(device, vertex, ShaderStage::Vertex)?,
             pixel: shader(device, pixel, ShaderStage::Fragment)?,
-            made: HashMap::new(),
+            made: Rc::default(),
         })
     }
 
+    /// The number of pipelines of all renderers that share them.
+    pub fn count(&self) -> usize {
+        self.made.borrow().len()
+    }
+
     /// Makes the pipeline at its first use.
-    pub fn get(&mut self, device: &Device, key: Key) -> Result<GraphicsPipeline, Error> {
-        if let Some(pipeline) = self.made.get(&key) {
+    pub fn get(&self, device: &Device, key: Key) -> Result<GraphicsPipeline, Error> {
+        if let Some(pipeline) = self.made.borrow().get(&key) {
             return Ok(pipeline.clone());
         }
         let pipeline = self.make(device, key)?;
-        self.made.insert(key, pipeline.clone());
+        self.made.borrow_mut().insert(key, pipeline.clone());
         Ok(pipeline)
     }
 

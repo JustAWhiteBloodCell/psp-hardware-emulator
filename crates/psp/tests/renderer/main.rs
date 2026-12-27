@@ -15,6 +15,7 @@ mod light;
 mod lines;
 mod model;
 mod model_shapes;
+mod pipelines;
 mod pixel_tests;
 mod read_back;
 mod render_passes;

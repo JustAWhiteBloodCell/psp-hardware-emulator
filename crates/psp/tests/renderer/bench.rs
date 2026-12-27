@@ -1,6 +1,6 @@
 //! Runs display lists with the renderer and reads the pixels from the memory.
 
-use psp::renderer::{Geometry, GpuRenderer};
+use psp::renderer::{Geometry, GpuRenderer, Pipelines};
 use psp_core::{
     address::PhysAddr,
     device::Device as _,
@@ -51,9 +51,18 @@ pub type TexturedCorner = (u16, u16, Corner);
 pub type Corner = (i16, i16, u32);
 
 thread_local! {
-    /// The driver compiles these programs one time for each test. All other parts of a renderer are
-    /// new in each bench.
-    static GEOMETRY: OnceCell<Geometry> = const { OnceCell::new() };
+    /// The driver makes these programs one time for each test. All other parts of a renderer are
+    /// new in each bench. See docs/testing.md#calculations-on-the-gpu
+    static PROGRAMS: OnceCell<(Geometry, Pipelines)> = const { OnceCell::new() };
+}
+
+/// The programs that all scenes of a test share.
+pub fn shared_programs(device: &Device) -> (Geometry, Pipelines) {
+    let new = || {
+        let geometry = Geometry::new(device).unwrap();
+        (geometry, Pipelines::new(device).unwrap())
+    };
+    PROGRAMS.with(|programs| programs.get_or_init(new).clone())
 }
 
 /// The tests read the counter, and the engine draws.
@@ -78,11 +87,12 @@ pub struct Bench {
 impl Bench {
     /// The color buffer has `SIDE` x `SIDE` pixels in RGBA8888.
     pub fn new(device: &Device) -> Self {
-        let geometry = GEOMETRY.with(|geometry| {
-            let new = || Geometry::new(device).unwrap();
-            geometry.get_or_init(new).clone()
-        });
-        let renderer = GpuRenderer::with_geometry(device.clone(), geometry).unwrap();
+        let (geometry, pipelines) = shared_programs(device);
+        Self::with_programs(device, geometry, pipelines)
+    }
+
+    pub fn with_programs(device: &Device, geometry: Geometry, pipelines: Pipelines) -> Self {
+        let renderer = GpuRenderer::with_programs(device.clone(), geometry, pipelines).unwrap();
         let renderer = Rc::new(RefCell::new(renderer));
         let mut bench = Self {
             engine: GraphicsEngine::with_renderer(Box::new(Shared(renderer.clone()))),

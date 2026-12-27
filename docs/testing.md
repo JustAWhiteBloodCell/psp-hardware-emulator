@@ -52,7 +52,9 @@ This rule is for the transformation and the light, which only the shaders calcul
 - The tests have a small reference in Rust. It calculates the same result on the CPU. It is only test code, and not a second renderer.
 - Write the reference from the formulas in [graphics-engine.md](hardware/graphics-engine.md), and not from the shader. Then one error does not get into both.
 - A test draws with the software Vulkan driver, downloads the pixels and compares them with the reference.
-- The driver compiles the compute shaders for approximately 0.3 seconds. Thus all scenes of one test share these programs. The other parts of the renderer are new in each scene.
+- The software driver needs approximately 1.2 seconds for the compute programs of a process, and 87 ms for each [pipeline](design.md#shared-pipelines). Thus all scenes of one test share the compute programs, the two shaders and the pipelines. With this, the renderer tests need approximately 2 minutes with 3 threads, and not 6.
+- All other parts of the renderer are new in each scene: the images, the buffers, the textures, the waiting draws and the counters. Each test has its own process and its own device.
+- Shared pipelines can hide an error when a renderer makes a pipeline again, or when it releases one. The tests in `renderer/pipelines.rs` examine this with renderers that have their own pipelines.
 - Each comparison has a tolerance. The page gives the reason for it.
 - Include unusual values: W of 0 or less, vertices behind the camera, very large coordinates and a scale of 0. Examine all types of light.
 
