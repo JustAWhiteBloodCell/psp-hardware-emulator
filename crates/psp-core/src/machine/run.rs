@@ -1,11 +1,7 @@
-//! Runs the main CPU while no other part has work. See docs/design.md#quiet-steps
+//! Runs one CPU while no other part has work. See docs/design.md#quiet-steps
 
 use super::Machine;
-use crate::{
-    bus::Bus,
-    cpu::{Cpu, Stop},
-    cpu_clock::{Pace, UsualClock},
-};
+use crate::{cpu::Stop, cpu_clock::UsualClock, quiet_ticks::run_ticks};
 
 impl Machine {
     /// Does the ticks from `tick` to `end`. After a stop, `tick` is the number of the tick that
@@ -52,44 +48,4 @@ impl Machine {
         }
         self.media_engine.quiet_ticks().min(self.bus.quiet_ticks())
     }
-}
-
-/// Gives the number of complete ticks. It ends early after an access to a device, after `halt` and
-/// after a stop.
-fn run_ticks(
-    cpu: &mut Cpu,
-    bus: &mut Bus,
-    clock: &mut impl Pace,
-    limit: u32,
-) -> (u32, Result<(), Stop>) {
-    let mut done = 0;
-    while done < limit && !cpu.is_halted() {
-        let instructions = clock.instructions_in(limit - done);
-        if instructions == 0 {
-            clock.skip_empty(limit - done);
-            bus.advance(limit - done);
-            return (limit, Ok(()));
-        }
-        let fast = cpu.run_fast(&mut bus.memory, instructions);
-        if fast != 0 {
-            let ticks = clock.count(fast);
-            bus.advance(ticks);
-            done += ticks;
-            continue;
-        }
-        // The access of this instruction must be at the correct time.
-        let empty = clock.go_to_instruction();
-        bus.advance(empty);
-        done += empty;
-        if let Err(stop) = cpu.step(bus) {
-            return (done, Err(stop));
-        }
-        let ticks = clock.count(1);
-        if bus.has_change() {
-            break;
-        }
-        bus.advance(ticks);
-        done += ticks;
-    }
-    (done, Ok(()))
 }

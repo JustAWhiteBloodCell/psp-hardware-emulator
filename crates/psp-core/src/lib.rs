@@ -55,6 +55,7 @@ pub mod memory_stick;
 pub mod nand;
 pub mod processor;
 pub mod pwm;
+mod quiet_ticks;
 mod raster;
 mod rate;
 pub mod saved_state;
