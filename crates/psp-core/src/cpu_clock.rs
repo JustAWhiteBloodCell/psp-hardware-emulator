@@ -129,7 +129,10 @@ impl CpuClock {
     }
 
     pub fn start_tick(&mut self) {
-        self.owed = self.skip_ticks(1);
+        // The two CPUs do this in each tick, so it uses no number of 64 bits.
+        let units = self.remainder + self.speed.numerator;
+        self.owed = units / self.speed.denominator;
+        self.remainder = units % self.speed.denominator;
     }
 
     /// The number of instructions that the present tick still has.
