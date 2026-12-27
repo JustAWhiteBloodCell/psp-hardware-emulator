@@ -99,6 +99,20 @@ fn an_exception_of_the_fpu_occurs_one_time() {
     assert_eq!(pair.machines[0].cpu.register(20), 1);
 }
 
+/// `mfc1`, `mtc1` and a calculation, also in the slot of a branch of the FPU.
+#[test]
+fn a_calculation_in_a_delay_slot() {
+    for slot in [single(0), transfer(0, 0), transfer(4, 5), transfer(2, 31)] {
+        for branch_type in 0..4 {
+            let branch = branch(branch_type) & !0xFFFF | 2;
+            let move_result = transfer(0, 2);
+            let program = [data(LWC1, 0, 0), data(LWC1, 1, 28), branch, slot, NOP];
+            let program = [&program[..], &[move_result, slot]].concat();
+            compare(BOTH_ON, &program);
+        }
+    }
+}
+
 #[test]
 fn each_branch_of_the_fpu() {
     for branch_type in 0..4 {
@@ -138,17 +152,24 @@ fn the_vfpu_calculates_and_uses_its_prefixes() {
     assert_ne!(pair.machines[0].cpu.register(2), 0);
 }
 
-/// Each instruction for a coprocessor that is off starts the handler.
+/// Each instruction for a coprocessor that is off starts the handler. The other one can be on.
 #[test]
 fn a_coprocessor_that_is_off_gives_an_exception() {
+    const FPU_ON: u32 = 1 << 29;
+    const VFPU_ON: u32 = 1 << 30;
     let fpu = [single(0), data(LWC1, 0, 0), data(SWC1, 0, 0x20)];
     let vfpu = [vmov(QUAD, 0, 1), data(LV_S, 0, 0), data(SV_S, 0, 0x20)];
     let quads = [data(LV_Q, 0, 0), data(SV_Q, 0, 0x20)];
-    for instruction in fpu.into_iter().chain(vfpu).chain(quads) {
-        let mut pair = pair(0, &[instruction, instruction]);
-        pair.run(4 + 2 * 7);
-        assert_eq!(pair.machines[0].cpu.register(20), 2, "{instruction:#x}");
-        pair.compare_saved_states();
+    let fpu = fpu.map(|instruction| (instruction, VFPU_ON));
+    let vfpu = vfpu.into_iter().chain(quads);
+    let vfpu = vfpu.map(|instruction| (instruction, FPU_ON));
+    for (instruction, other) in fpu.into_iter().chain(vfpu) {
+        for status in [0, other] {
+            let mut pair = pair(status, &[instruction, instruction]);
+            pair.run(4 + 2 * 7);
+            assert_eq!(pair.machines[0].cpu.register(20), 2, "{instruction:#x}");
+            pair.compare_saved_states();
+        }
     }
 }
 

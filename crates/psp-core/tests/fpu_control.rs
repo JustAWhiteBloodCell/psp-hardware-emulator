@@ -83,6 +83,22 @@ fn an_enabled_exception_keeps_the_destination_and_the_flags() {
     );
 }
 
+/// The fast path of the CPU uses this, and then `Cpu::step` does the instruction again.
+#[test]
+fn an_attempt_that_is_not_complete_changes_nothing() {
+    let status = 0x0000_1004 | DIVIDE_BY_ZERO_ENABLE;
+    let mut fpu = with_control(status);
+    fpu.set_register(0, ONE);
+    fpu.set_register(2, 7);
+    for instruction in [single(DIV), single(0x3F & !0x10)] {
+        assert_eq!(fpu.try_execute(instruction, 0), None);
+        assert_eq!(fpu.register(2), 7);
+        assert_eq!(read_control(&mut fpu, 31), status);
+    }
+    assert_eq!(fpu.try_execute(single(ADD), 0), Some(Action::Continue));
+    assert_eq!(fpu.register(2), ONE);
+}
+
 #[test]
 fn a_write_can_start_an_exception() {
     let mut fpu = Fpu::new();

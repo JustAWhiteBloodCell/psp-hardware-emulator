@@ -72,6 +72,16 @@ impl Fpu {
         Ok(Action::Continue)
     }
 
+    /// The same as `execute`, but an instruction that is not complete changes nothing.
+    pub fn try_execute(&mut self, instruction: u32, rt: u32) -> Option<Action> {
+        let status = self.status;
+        let result = self.execute(instruction, rt);
+        if result.is_err() {
+            self.status = status;
+        }
+        result.ok()
+    }
+
     fn read_control(&self, number: usize) -> Result<u32, Stop> {
         match number {
             REVISION_REGISTER => Ok(REVISION),

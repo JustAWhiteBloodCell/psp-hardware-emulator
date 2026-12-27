@@ -2,7 +2,7 @@
 
 use super::{
     Cpu, Instruction, branch::LINK_REGISTER, control::Control, decode::Decoded, decode::Operation,
-    floating_point::FPU, segment, vector::VFPU,
+    segment,
 };
 use crate::{
     address::{PhysAddr, VirtAddr},
@@ -94,30 +94,13 @@ impl Cpu {
             Operation::Sb => return stored(memory.store(at(1)?, [rt as u8])),
             Operation::Sh => return stored(memory.store(at(2)?, (rt as u16).to_le_bytes())),
             Operation::Sw => return stored(memory.store(at(4)?, rt.to_le_bytes())),
-            Operation::Lwc1 | Operation::Swc1 if !self.cop0.is_coprocessor_on(FPU) => return None,
-            Operation::Lwc1 => {
-                let value = u32::from_le_bytes(memory.load(at(4)?)?);
-                self.fpu.set_register(t, value);
-                return Some(Control::Next);
-            }
-            Operation::Swc1 => {
-                return stored(memory.store(at(4)?, self.fpu.register(t).to_le_bytes()));
-            }
-            Operation::LvS | Operation::SvS | Operation::LvQ | Operation::SvQ
-                if !self.cop0.is_coprocessor_on(VFPU) =>
-            {
-                return None;
-            }
-            Operation::LvS => {
-                self.set_single(instruction.rd, memory.load(at(4)?)?);
-                return Some(Control::Next);
-            }
-            Operation::LvQ => {
-                self.set_quad(instruction.rd, memory.load(at(16)?)?);
-                return Some(Control::Next);
-            }
-            Operation::SvS => return stored(memory.store(at(4)?, self.single(instruction.rd))),
-            Operation::SvQ => return stored(memory.store(at(16)?, self.quad(instruction.rd))),
+            Operation::Fpu => return self.fast_fpu(Instruction(value), rt),
+            Operation::Lwc1 => return self.set_fpu_word(t, memory.load(at(4)?)?),
+            Operation::Swc1 => return stored(memory.store(at(4)?, self.fpu_word(t)?)),
+            Operation::LvS => return self.set_single(instruction.rd, memory.load(at(4)?)?),
+            Operation::SvS => return stored(memory.store(at(4)?, self.single(instruction.rd)?)),
+            Operation::LvQ => return self.set_quad(instruction.rd, memory.load(at(16)?)?),
+            Operation::SvQ => return stored(memory.store(at(16)?, self.quad(instruction.rd)?)),
             Operation::Beq => return Some(self.fast_branch(instruction, rs == rt)),
             Operation::Bne => return Some(self.fast_branch(instruction, rs != rt)),
             Operation::Blez => return Some(self.fast_branch(instruction, rs as i32 <= 0)),

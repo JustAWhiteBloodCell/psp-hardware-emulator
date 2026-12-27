@@ -34,11 +34,11 @@ impl Exceptions {
     }
 }
 
-#[derive(Default)]
+#[derive(Clone, Copy, Default)]
 pub struct Status(u32);
 
 impl Status {
-    pub fn read(&self) -> u32 {
+    pub fn read(self) -> u32 {
         self.0
     }
 
@@ -47,7 +47,7 @@ impl Status {
         self.check_cause()
     }
 
-    pub fn rounding(&self) -> Rounding {
+    pub fn rounding(self) -> Rounding {
         match self.0 & 3 {
             0 => Rounding::Nearest,
             1 => Rounding::Zero,
@@ -56,15 +56,15 @@ impl Status {
         }
     }
 
-    pub fn flushes(&self) -> bool {
+    pub fn flushes(self) -> bool {
         self.0 & FLUSH != 0
     }
 
-    pub fn enables_underflow(&self) -> bool {
+    pub fn enables_underflow(self) -> bool {
         self.0 & UNDERFLOW_ENABLE != 0
     }
 
-    pub fn condition(&self) -> bool {
+    pub fn condition(self) -> bool {
         self.0 & CONDITION != 0
     }
 
@@ -80,7 +80,7 @@ impl Status {
         Ok(())
     }
 
-    fn check_cause(&self) -> Result<(), Stop> {
+    fn check_cause(self) -> Result<(), Stop> {
         let cause = self.0 >> CAUSE_SHIFT & 0x3F;
         let enables = self.0 >> ENABLES_SHIFT & 0x1F | UNIMPLEMENTED;
         if cause & enables == 0 {

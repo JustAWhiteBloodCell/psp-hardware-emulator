@@ -11,6 +11,8 @@ const LIKELY_OPCODE: u32 = 0x10;
 /// The bits of `rt` for opcode 1.
 const NOT_NEGATIVE: usize = 1;
 const LIKELY: usize = 2;
+/// `ctc1`, in the bits of `rs`. It is rare, and it can start an exception by itself.
+const WRITE_CONTROL: usize = 6;
 
 /// What the fast part of the CPU does. The names are those of the instructions.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -54,6 +56,7 @@ pub(super) enum Operation {
     Sb,
     Sh,
     Sw,
+    Fpu,
     Lwc1,
     Swc1,
     LvS,
@@ -133,6 +136,7 @@ impl Decoded {
             Operation::NotDecoded
             | Operation::Other
             | Operation::Multiplier
+            | Operation::Fpu
             | Operation::Addu
             | Operation::Subu
             | Operation::And
@@ -206,6 +210,7 @@ fn operation(instruction: Instruction) -> Operation {
         opcode::SB => Operation::Sb,
         opcode::SH => Operation::Sh,
         opcode::SW => Operation::Sw,
+        opcode::COP1 if instruction.rs() != WRITE_CONTROL => Operation::Fpu,
         opcode::LWC1 => Operation::Lwc1,
         opcode::SWC1 => Operation::Swc1,
         opcode::LV_S => Operation::LvS,

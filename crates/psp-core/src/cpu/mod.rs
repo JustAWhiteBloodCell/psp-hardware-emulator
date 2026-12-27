@@ -7,7 +7,7 @@ mod cop0;
 mod data;
 mod decode;
 mod fast;
-mod fast_vector;
+mod fast_coprocessor;
 mod floating_point;
 mod immediate;
 mod instruction;
