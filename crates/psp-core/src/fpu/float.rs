@@ -147,6 +147,9 @@ impl Finite {
     /// Rounds to 24 bits with no exponent limit. See docs/hardware/fpu.md#denormal-results.
     fn is_tiny(self, rounding: Rounding) -> bool {
         let top = self.top_exponent();
+        if top >= SMALLEST_NORMAL_EXPONENT {
+            return false;
+        }
         let (kept, _) = self.significand_at(top - FRACTION_BITS as i32, rounding);
         let carry = i32::from(kept == HIDDEN_BIT << 1);
         top + carry < SMALLEST_NORMAL_EXPONENT
