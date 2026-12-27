@@ -56,8 +56,7 @@ impl DepthTarget {
     /// From the first byte to the last one that the target can write. The bytes between two lines are
     /// in this area, but the target does not have them.
     pub fn addresses(&self) -> Range<u64> {
-        let end = u64::from(self.line(self.lines - 1).0) + self.line_size() as u64;
-        self.buffer.address.0.into()..end
+        area(self.buffer, self.width, self.lines)
     }
 
     /// The target has at least this part of the same buffer.
@@ -85,4 +84,15 @@ impl DepthTarget {
     fn image_line(&self) -> usize {
         (self.image.texture().width() * DEPTH_SIZE) as usize
     }
+}
+
+/// From the first byte to the last one of this part.
+pub fn addresses(buffer: DepthBuffer, part: Part) -> Range<u64> {
+    area(buffer, part.last_line, part.lines)
+}
+
+fn area(buffer: DepthBuffer, width: u32, lines: u32) -> Range<u64> {
+    let start = u64::from(buffer.address.0);
+    let pixels = (lines - 1) * buffer.stride + width;
+    start..start + u64::from(pixels * DEPTH_SIZE)
 }

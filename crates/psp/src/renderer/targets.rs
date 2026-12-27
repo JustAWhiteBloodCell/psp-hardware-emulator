@@ -2,7 +2,7 @@
 
 use super::{
     Error,
-    depth_target::DepthTarget,
+    depth_target::{self, DepthTarget},
     target::{Part, Target},
 };
 use gpu::{Image, KeptDownload, KeptUpload, Kind};
@@ -51,7 +51,7 @@ impl Targets {
         part: Part,
         memory: &mut Memory,
     ) -> Result<(), Error> {
-        if !self.contain_color(color, part) {
+        if !self.contain_color(color, part) || self.new_depths_share_bytes(depth, part) {
             self.write(&ALL, memory)?;
             self.old_colors = None;
             self.uploads += 1;
@@ -77,6 +77,21 @@ impl Targets {
             self.depth = Some(depth);
         }
         Ok(())
+    }
+
+    /// Tells if the colors have a common byte with a depth buffer that the next draw needs first, or
+    /// with the depth buffer that it replaces. The memory must then have the colors before the
+    /// depths.
+    fn new_depths_share_bytes(&self, depth: Option<DepthBuffer>, part: Part) -> bool {
+        let Some(color) = &self.color else {
+            return false;
+        };
+        let Some(new) = depth.filter(|&depth| !self.contain_depth(depth, part)) else {
+            return false;
+        };
+        let old = self.depth.as_ref().map(DepthTarget::addresses);
+        let mut areas = old.into_iter().chain([depth_target::addresses(new, part)]);
+        areas.any(|area| have_common_byte(&area, &color.addresses()))
     }
 
     fn contain_color(&self, buffer: ColorBuffer, part: Part) -> bool {

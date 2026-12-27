@@ -24,7 +24,7 @@ const MAIN_RAM: u32 = 0x0840_0000;
 /// These come after the first list, which draws the model.
 type Change = fn(&mut Bench);
 
-const CHANGES: [(&str, Change); 18] = [
+const CHANGES: [(&str, Change); 20] = [
     ("no change", |_| {}),
     ("a read of a color", |bench| read(bench, TARGET + 0x80)),
     ("a read of a depth", |bench| read(bench, DEPTHS + 0x40)),
@@ -64,6 +64,16 @@ const CHANGES: [(&str, Change); 18] = [
     ("a smaller area and then a larger one", |bench| {
         draw_with(bench, &[scissor_end(7, 4)]);
         draw_with(bench, &[scissor_end(11, 9)]);
+    }),
+    ("the depths in the colors", |bench| {
+        draw_with(bench, &[DEPTH_BUFFER | (TARGET + 0x200) & 0xFF_FFFF]);
+        read(bench, TARGET);
+    }),
+    ("the depths move out of the colors", |bench| {
+        let first = DEPTH_BUFFER | (TARGET + 0x200) & 0xFF_FFFF;
+        draw_with(bench, &[first]);
+        draw_with(bench, &[DEPTH_BUFFER | SECOND & 0xFF_FFFF]);
+        read(bench, TARGET);
     }),
     ("a reset", Bench::reset),
 ];

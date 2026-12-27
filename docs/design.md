@@ -444,6 +444,8 @@ These accesses open an area:
 
 A target is a buffer that the renderer has on the GPU. It has one target for the colors and one for the depths, and it writes a target only if the area touches it. `GpuRenderer::target_uploads` and `target_write_backs` count them, and `Memory::openings` counts the areas that an access opened.
 
+The colors and the depths of one draw can have a common byte. The memory then gets the colors first and the depths last. If the depth buffer changes to one that shares bytes with the colors, or away from it, the renderer writes the two targets and reads them again.
+
 A target has complete lines from its first to its last pixel. The bytes between two lines of a depth buffer are in the area, but the target does not have them. A write there opens the area first, so the next draw reads the new bytes.
 
 The graphics engine closes the memory after each run of its list, also at a stall. It opens the memory for itself before the next run, without a write-back. Thus the renderer continues with its images if nothing read the pixels. With [fast stalls](hardware/graphics-engine.md#fast-stalls), the engine does not close the memory. `pixels.rs` has the renderer and the areas that it changed.
