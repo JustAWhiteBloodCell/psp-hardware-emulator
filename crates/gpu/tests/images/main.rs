@@ -1,3 +1,4 @@
+mod claimed_window;
 mod kept;
 mod software_gpu;
 

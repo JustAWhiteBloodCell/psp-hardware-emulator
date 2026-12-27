@@ -9,6 +9,8 @@ pub enum Error {
     },
     /// The number of bytes does not agree with the size of the image.
     Length(usize),
+    /// Each picture in the window must wait for the display.
+    OnlyWaits,
     Sdl(sdl3::Error),
 }
 
@@ -19,6 +21,10 @@ impl fmt::Display for Error {
                 write!(f, "an image cannot have {width} x {height} pixels")
             }
             Self::Length(length) => write!(f, "{length} bytes do not fill the image"),
+            Self::OnlyWaits => write!(
+                f,
+                "the GPU can show pictures only at the speed of the display"
+            ),
             Self::Sdl(error) => write!(f, "SDL: {error}"),
         }
     }
