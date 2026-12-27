@@ -5,9 +5,7 @@ It installs the absent programs, makes the keys and the console, builds the emul
 Use the same command each time. The second time, it starts immediately.
 """
 import argparse
-import contextlib
 import hashlib
-import shutil
 import signal
 import struct
 import subprocess
@@ -20,6 +18,7 @@ from check_keys import CONSOLE, FILES_1_50, FILES_2_00, UPDATER
 from fw_inventory import check_updater
 from id_storage import read_storage
 from ipl_image import ImageError
+from key_file import add_lines, key_lines, new_file, remove_double_names
 from setup_events import Events, SetupError, Terminal, take_output
 from setup_programs import find_tools, run
 
@@ -73,47 +72,11 @@ def version_of(updater):
         raise SetupError(f"{updater} is not a correct updater: {error}", "not-an-updater") from None
 
 
-def key_lines(file):
-    lines = file.read_text().splitlines() if file.exists() else []
-    names = {}
-    for line in lines:
-        if "=" in line and line[0] != "#":
-            names.setdefault(line.split("=")[0].strip(), line)
-    return names
-
-
-@contextlib.contextmanager
-def new_file(out):
-    """The file gets its name only when it is complete."""
-    part = out.with_name(out.name + ".new")
-    part.unlink(missing_ok=True)
-    try:
-        yield part
-        part.replace(out)
-    finally:
-        part.unlink(missing_ok=True)
-
-
 def run_network(*words):
     try:
         run(*words)
     except subprocess.CalledProcessError as error:
         raise SetupError(f"this command failed: {' '.join(error.cmd)}", "no-network") from None
-
-
-def remove_double_names(file):
-    """The tools refuse a name that comes two times. The first line of a name stays."""
-    text = file.read_text() if file.exists() else ""
-    names = key_lines(file)
-    lines = [line for line in text.splitlines() if "=" not in line or line[0] == "#"]
-    if len(lines) + len(names) == len(text.splitlines()):
-        return
-    with tempfile.NamedTemporaryFile(dir=file.parent, prefix="keys-old-", suffix=".txt", delete=False) as old:
-        old.write(text.encode())
-    print(f"keys.txt had names that came two times. The old file is {old.name}")
-    with new_file(file) as part:
-        part.write_text("\n".join([*lines, *names.values(), ""]))
-        shutil.copymode(file, part)
 
 
 def add_keys(necessary, out):
@@ -130,12 +93,7 @@ def add_keys(necessary, out):
         run("git", "-C", source, "checkout", "-q", "FETCH_HEAD", "--", "ext/libkirk", "Core/ELF")
         run(sys.executable, "-I", "tools/ppsspp_keys.py", source, firmware=Path(folder))
         new = key_lines(Path(folder) / "keys.txt")
-    text = file.read_text() if old else "# Do not share this file. See firmware/README.md."
-    lines = [line for name, line in new.items() if name not in old]
-    with new_file(file) as part:
-        part.write_text("\n".join([text.rstrip("\n"), *lines, ""]))
-        if old:
-            shutil.copymode(file, part)
+    add_lines(file, new)
 
 
 def make_nand(updater, image, out):
