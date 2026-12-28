@@ -726,7 +726,7 @@ Bits 8, 9 and 10 of command `0xD3` select color, alpha and depth. Clear mode ign
 
 `documented` [5]
 
-- A depth has 16 bits. Source [5] puts the lines one after the other, like the lines of the color buffer.
+- A depth has 16 bits. Source [5] puts the lines one after the other, like the lines of the color buffer. A console uses a [different sequence](graphics-memory.md#sequence-of-the-depths), which our emulator does not have.
 - The test compares the new depth with the depth in the buffer. "Less" passes if the new one is smaller.
 - A pixel that fails the test changes nothing, if the stencil test is off.
 - Without the depth test, a draw does not change the depth. Command `0xE7` stops the writes, but not in clear mode.
