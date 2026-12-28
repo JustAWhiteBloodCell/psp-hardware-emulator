@@ -488,7 +488,7 @@ A picture for a window does not need the memory if the GPU has it. `Machine::sho
 | Part | When it says `false` |
 |---|---|
 | `Machine` | The scanout is off |
-| `Memory` | The graphics memory is not closed, so it has all pixels |
+| `Memory` | The graphics memory is not closed. It then has all pixels, or a list waits with [fast stalls](hardware/graphics-engine.md#fast-stalls) and the CPU could have changed them |
 | `pixels.rs` | No area of the renderer has the complete picture. This is also the answer after an access of the CPU |
 | `GpuRenderer` | No color buffer has the same address, stride and format, and all lines of the picture. A line of the picture has more pixels than the stride. A depth buffer has a common byte with the picture |
 

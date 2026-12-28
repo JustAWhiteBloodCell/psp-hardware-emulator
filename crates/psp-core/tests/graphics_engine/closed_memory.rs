@@ -5,7 +5,10 @@ use super::{
     recorder::{Call, Recorder},
     *,
 };
-use psp_core::{bus::Bus, saved_state::StateFile, scanout::Framebuffer, screen::PixelFormat};
+use psp_core::{
+    bus::Bus, graphics_engine::Stalls, saved_state::StateFile, scanout::Framebuffer,
+    screen::PixelFormat,
+};
 use std::ops::Range;
 
 const DRAW: u32 = 0x0400_0001;
@@ -320,5 +323,26 @@ fn an_access_of_the_cpu_ends_the_way_without_the_memory() {
         assert_eq!(bench.memory.show(&PICTURE), Ok(false));
         run_with_stalls(&mut bench, &[], &[DRAW]);
         assert_eq!(bench.memory.show(&PICTURE), Ok(true));
+    }
+}
+
+/// With fast stalls, the CPU can change the open memory while the list waits. The renderer does not
+/// see this, so the picture must come from the memory.
+#[test]
+fn with_fast_stalls_the_picture_of_a_waiting_list_comes_from_the_memory() {
+    for (stalls, expected) in [(Stalls::Exact, true), (Stalls::Fast, false)] {
+        let recorder = Recorder::default();
+        let engine = GraphicsEngine::with_renderer(Box::new(recorder.clone()));
+        let mut bench = Bench::with_engine(engine.with_stalls(stalls));
+        let list = [&SETTINGS[..], &[DRAW, END]].concat();
+        bench.store(START, &list);
+        bench.write(LIST, START).unwrap();
+        // The list waits after the draw.
+        bench
+            .write(STALL, START + (list.len() as u32 - 1) * 4)
+            .unwrap();
+        bench.write(RUN, 1).unwrap();
+        assert!(matches!(recorder.take()[..], [Call::Draw { .. }]));
+        assert_eq!(bench.memory.show(&PICTURE), Ok(expected), "{stalls:?}");
     }
 }
