@@ -76,7 +76,7 @@ u32 count_color(int number, u32 color)
 	return count_part(number, 0, 0, SIZE, SIZE, color);
 }
 
-void draw_buffer(int number)
+void draw_as_texture(int number, int stride, int is_swizzled)
 {
 	const struct vertex corners[] = {
 		{0, 0, 0, 0, 0, NEW_DEPTH, 0},
@@ -84,7 +84,8 @@ void draw_buffer(int number)
 	};
 
 	command(TEXTURE, 1);
-	command_address(TEXTURE_ADDRESS, TEXTURE_STRIDE, color_address(number), STRIDE);
+	command_address(TEXTURE_ADDRESS, TEXTURE_STRIDE, color_address(number), stride);
+	command(TEXTURE_MODE, is_swizzled);
 	command(TEXTURE_SIZE, LOG_SIZE << 8 | LOG_SIZE);
 	command(TEXTURE_FORMAT, FORMAT_8888);
 	command(TEXTURE_EFFECT, REPLACE);
@@ -93,10 +94,20 @@ void draw_buffer(int number)
 	command(TEXTURE, 0);
 }
 
-/* Only the clear mode writes all bits of a color to the memory. */
-void draw_word(int x, int y, u32 value)
+void draw_buffer(int number)
+{
+	draw_as_texture(number, STRIDE, 0);
+}
+
+/* Only the clear mode writes alpha from the color of a shape. */
+void rectangle_with_alpha(int left, int top, int right, int bottom, u32 value)
 {
 	command(CLEAR_MODE, 0x301);
-	rectangle(x, y, x + 1, y + 1, value, 0);
+	rectangle(left, top, right, bottom, value, 0);
 	command(CLEAR_MODE, 0);
+}
+
+void draw_word(int x, int y, u32 value)
+{
+	rectangle_with_alpha(x, y, x + 1, y + 1, value);
 }

@@ -7,7 +7,7 @@
 #include "../graphics/draw.h"
 
 enum { STRIDE = 128, PIXELS = SIZE * SIZE, TILE = 16, TILES = SIZE / TILE };
-enum target_format { FORMAT_565 = 0, FORMAT_8888 = 3 };
+enum target_format { FORMAT_565, FORMAT_5551, FORMAT_4444, FORMAT_8888 };
 
 #define COLOR_BITS 0xFFFFFFu
 
@@ -33,6 +33,9 @@ u32 count_color(int number, u32 color);
 
 /* Draws a drawn buffer as a texture into the present buffer, at the same place. */
 void draw_buffer(int number);
+void draw_as_texture(int number, int stride, int is_swizzled);
+/* Draws with all 32 bits of the color, also alpha. */
+void rectangle_with_alpha(int left, int top, int right, int bottom, u32 value);
 /* Draws one pixel with all its 32 bits. */
 void draw_word(int x, int y, u32 value);
 

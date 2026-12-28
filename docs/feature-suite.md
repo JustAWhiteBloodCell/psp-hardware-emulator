@@ -663,27 +663,28 @@ The program has 35 checks. It uses the code of `graphics` for its lists, and all
 
 ### Buffers
 
-A game draws into more than one buffer, and then uses the pixels again. An emulator that keeps the buffers on the GPU of the host must give each new pixel to the memory in time. This program examines that. It has 35 checks and uses the code of `graphics` for its lists.
+A game draws into more than one buffer, and then uses the pixels again. An emulator that keeps the buffers on the GPU of the host must give each new pixel to the memory in time. This program examines that. It has 38 checks and uses the code of `graphics` for its lists.
 
 Each buffer has 64 x 64 pixels, and a line has space for 128. The program puts them one after the other in the graphics memory.
 
 | Area | Checks |
 |---|---|
 | Buffers in turn | Six frames in two color buffers with one depth buffer. All pixels and all depths agree with a simple model |
-| Drawn texture | A buffer as a texture for a second one. A new draw into the first one does not change the copy, and the next use shows the new pixels |
+| Drawn texture | A buffer as a texture for a second one. A new draw into the first one does not change the copy, and the next use shows the new pixels. A drawn buffer as a swizzled texture, with a different color for each pixel |
 | Writes of the CPU | A word, a byte, and the bytes between the drawn pixels and the stride, before a draw and between two draws. The next draw keeps them |
 | Reads of the CPU | One buffer while a different one has newer pixels |
 | Copy | Between two drawn buffers, from the main memory, and to the main memory |
 | Drawn sources | Vertices and a palette that the GE drew as pixels in an earlier list |
 | Many buffers | 12 color buffers and 12 depth buffers |
-| Second form | A part of a buffer as RGB565, and a buffer with half of the stride |
+| Second form | A part of a buffer as RGB565, RGBA5551 and RGBA4444, and a buffer with half of the stride |
 
 - **Depths.** The bytes of a depth buffer for the CPU can have a [different sequence](hardware/graphics-memory.md#second-range), and we did not measure it. Thus the checks use the depth test: a draw with "equal" shows which pixels have a depth. The line `turns-depths-for-cpu` only measures how many depths the CPU finds at their place.
 - **The end of a list.** The program waits for it before the CPU reads or writes, and the CPU uses addresses without its cache. The vertices and the palette are always from an earlier list, because we do not know if the GE can use its new pixels as commands immediately.
 - **Expected values.** They come from the rules on the page of the [graphics engine](hardware/graphics-engine.md). All colors are flat, and all shapes are rectangles in through mode.
-- On 1.50, all 35 checks passed from the disc and from the stick, and the CPU found all 4096 depths at their place. With the deliberate error, the result was `FAIL`. `inferred` from the runs in the emulator, with the software driver.
-- From commit `0e23a0e`, the emulator keeps 8 color buffers and 8 depth buffers on the GPU. We compared a build with this change and a build without it, and the result files were equal. The build with the change was from its branch, before the rebase.
-- It does not examine depth buffers as a texture, 4444 and 5551, a swizzled drawn buffer, or a picture on the screen.
+- **Alpha.** The checks of RGBA5551 and RGBA4444 use a color where all bits of alpha are 1. Thus they do not need the rule for the bits that the format does not have.
+- On 1.50, all 38 checks passed from the disc and from the stick, and the CPU found all 4096 depths at their place. With the deliberate error, the first form with 35 checks gave `FAIL`. `inferred` from the runs in the emulator
+- From commit `0e23a0e`, the emulator keeps 8 color buffers and 8 depth buffers on the GPU. We compared a build with this change and a build without it, and the result files of the first form were equal. The build with the change was from its branch, before the rebase.
+- It does not examine depth buffers as a texture, or a picture on the screen.
 
 ## Results on 6.61 with ARK-4
 

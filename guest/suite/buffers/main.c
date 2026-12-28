@@ -5,7 +5,7 @@
 
 PSP_MODULE_INFO("SuiteBuffers", PSP_MODULE_USER, 1, 0);
 
-enum { CHECKS = 35 };
+enum { CHECKS = 38 };
 
 static void examine(void)
 {
