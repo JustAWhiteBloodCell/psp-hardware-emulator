@@ -31,7 +31,7 @@ impl Conversion {
         let stride = (self.format.stride * pixel_size) as u32;
         let mut address = self.destination;
         for line in lines.chunks_exact(line_size) {
-            memory.slice_mut(address, line_size)?.copy_from_slice(line);
+            memory.write_range(address, line)?;
             address.0 = address.0.wrapping_add(stride);
         }
         Ok(())

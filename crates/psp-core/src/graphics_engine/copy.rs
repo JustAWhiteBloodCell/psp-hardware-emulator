@@ -39,10 +39,12 @@ pub fn run(command: Command, copy: &Copy, memory: &mut Memory) -> Result<(), Fau
         if (source + 1..source + length).contains(&destination) {
             return Err(unsupported("the overlap of a copied line at", destination));
         }
-        let pixels = memory.slice(PhysAddr(source), length as usize)?.to_vec();
-        memory
-            .slice_mut(PhysAddr(destination), length as usize)?
-            .copy_from_slice(&pixels);
+        let (from, to) = (PhysAddr(source), PhysAddr(destination));
+        if memory.mixes_ranges(from, to, length as usize)? {
+            return Err(unsupported("the overlap of a copied line at", destination));
+        }
+        let pixels = memory.read_range(from, length as usize)?.into_owned();
+        memory.write_range(to, &pixels)?;
     }
     Ok(())
 }

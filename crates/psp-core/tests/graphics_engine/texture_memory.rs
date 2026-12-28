@@ -4,6 +4,8 @@ use psp_core::{address::PhysAddr, fault::Fault, graphics_engine::texture_memory,
 
 const END: u32 = 0x0420_0000;
 const START: u32 = 0x0400_0000;
+/// The end of the fourth range.
+const LAST_END: u32 = 0x0480_0000;
 
 /// Each 256 bytes have their number.
 fn memory() -> Memory {
@@ -34,8 +36,8 @@ fn the_second_range_has_two_changed_address_bits() {
 fn an_address_that_we_do_not_know_is_a_fault() {
     let memory = memory();
     for (at, size) in [
-        (END - 16, 0x20_0011),
-        (END, 16),
+        (LAST_END - 16, 17),
+        (LAST_END, 16),
         (0x0A00_0000 - 16, 32),
         (0x0001_4000 - 16, 32),
     ] {

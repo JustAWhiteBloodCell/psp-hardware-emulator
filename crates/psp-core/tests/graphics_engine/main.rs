@@ -8,6 +8,7 @@ mod list;
 mod model_vertices;
 mod open_shape;
 mod palette;
+mod ranges;
 mod recorder;
 mod registers;
 mod single_vertex;

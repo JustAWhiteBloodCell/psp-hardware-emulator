@@ -42,7 +42,7 @@ impl Pixels {
         memory: &mut Memory,
     ) -> Result<(), Fault> {
         let mut pixels = self.0.borrow_mut();
-        for area in texture_areas(state) {
+        for area in texture_areas(state, memory.width()) {
             pixels.write_back_all(&area, memory)?;
         }
         pixels.changes.add_draw(state);

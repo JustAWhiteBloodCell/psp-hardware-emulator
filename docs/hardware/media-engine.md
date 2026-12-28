@@ -263,7 +263,7 @@ The module is `crates/psp-core/src/media_engine/`.
 - The unit for variable lengths is ready immediately. This is a `guess`.
 - The control register of the DMA accepts only the four values in the [table](#dma-of-the-vme). `0x82`, `0x88` and `0x90` have no effect, and interrupt 5 stays active after them. This is a `guess`.
 - The Media Engine does the work of these two units at the end of the instruction that starts them, because a device cannot see the main RAM. The bits 9, 11 and 12 of the control register stay 0, and interrupt 5 stays active. This is a `guess`.
-- The buffers of the VME have the first addresses of the graphics memory. The other addresses of the graphics memory are a fault, because we do not know if the Media Engine can use them.
+- The buffers of the VME have the first addresses of the graphics memory. The other addresses of the graphics memory, in its four ranges, are a fault, because we do not know if the Media Engine can use them.
 - The video unit decodes complete pictures with a decoder of the host. See [Video decoder](video-decoder.md#what-we-emulate). An [option](#option-for-the-video-unit) changes this.
 - All other addresses go to the devices of the main CPU.
 - A fault of the Media Engine stops the machine.

@@ -15,6 +15,7 @@ mod kept_buffers;
 mod kept_targets;
 mod light;
 mod lines;
+mod memory_ranges;
 mod model;
 mod model_shapes;
 mod pipelines;

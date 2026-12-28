@@ -95,7 +95,7 @@ fn the_local_ram_accepts_each_width() {
 #[test]
 fn the_graphics_memory_is_a_fault() {
     let mut chip = Chip::new();
-    for at in [PhysAddr(0x0402_8000), PhysAddr(0x041F_FFFC)] {
+    for at in [0x0402_8000, 0x041F_FFFC, 0x0420_0000, 0x047F_FFFC].map(PhysAddr) {
         assert_eq!(chip.read(at), Err(Fault::Unmapped(at)));
         assert_eq!(chip.write(at, 0), Err(Fault::Unmapped(at)));
     }

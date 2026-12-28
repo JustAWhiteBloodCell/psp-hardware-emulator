@@ -40,6 +40,12 @@ impl Width {
         Some(PhysAddr(START + place))
     }
 
+    /// The second and the fourth range do not show the bytes in the sequence of the first one.
+    pub(crate) fn has_different_sequence(at: PhysAddr) -> bool {
+        let number = at.0.checked_sub(START).map(|offset| offset / RANGE);
+        matches!(number, Some(1 | 3))
+    }
+
     /// Areas of the first range that contain all bytes that these addresses show. In a range with a
     /// different sequence, an area has complete blocks.
     pub fn areas(self, addresses: &Range<u64>) -> impl Iterator<Item = Range<u64>> + use<> {

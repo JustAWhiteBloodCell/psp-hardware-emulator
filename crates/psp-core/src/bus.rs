@@ -229,7 +229,7 @@ impl Bus {
         if let Some(bytes) = self.memory.load(at) {
             return Ok(Some(bytes));
         }
-        let bytes = self.memory.open_at(at, N)?;
+        let bytes = self.memory.find_bytes(at, N)?;
         Ok(bytes.and_then(|bytes| bytes.first_chunk().copied()))
     }
 
@@ -239,7 +239,7 @@ impl Bus {
         if let Some(stored) = self.memory.store(at, data) {
             return stored.map(|()| true);
         }
-        let place = self.memory.open_at(at, N)?;
+        let place = self.memory.find_bytes(at, N)?;
         Ok(place.map(|place| place.copy_from_slice(&data)).is_some())
     }
 

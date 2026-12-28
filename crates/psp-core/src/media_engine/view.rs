@@ -7,8 +7,8 @@ use crate::{
     quiet_ticks::QuietBus,
 };
 
-/// We do not know if the Media Engine can use the graphics memory.
-const GRAPHICS_MEMORY: std::ops::Range<u32> = 0x0400_0000..0x0420_0000;
+/// We do not know if the Media Engine can use the graphics memory. These are its four ranges.
+const GRAPHICS_MEMORY: std::ops::Range<u32> = 0x0400_0000..0x0480_0000;
 
 /// Sends an access to the private parts first, and then to the shared bus.
 pub struct View<'a> {

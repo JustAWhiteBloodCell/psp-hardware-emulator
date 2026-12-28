@@ -39,7 +39,7 @@ The bus also has these rules:
 
 | Subject | Values | What we use |
 |---|---|---|
-| Graphics memory | 8 MiB [1]. 2 MiB that shows 4 times, and copies 2 and 4 have a different pixel sequence [3]. The [results of a console](graphics-memory.md#second-range) agree with [3] | 2 MiB, one time. Only a texture can use the [second range](graphics-memory.md#second-range). |
+| Graphics memory | 8 MiB [1]. 2 MiB that shows 4 times, and copies 2 and 4 have a different pixel sequence [3]. The [results of a console](graphics-memory.md#second-range) agree with [3] | 2 MiB that shows 4 times, as in [3]. [Some parts](graphics-memory.md#emulation) can use only the first range |
 | Shared RAM after the CPU reset | 2 MiB [1]. The uOFW code that we searched uses only the first 4 KiB. `exceptionman.prx` 1.50 writes code to `0x1FC01000`, and different code to `0x1FC00000`, so there are more than 4 KiB. `inferred` | 8 KiB, which is a `guess` |
 
 An access after the end of our regions is a fault, so we will see if a firmware uses more. A test on a console can give the correct sizes.

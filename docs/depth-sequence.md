@@ -1,16 +1,17 @@
 # Sequence of the depths
 
-This page proposes a change of the emulator, and a measurement on a console. The GE of a PSP stores depths in a [special sequence](hardware/graphics-memory.md#sequence-of-the-depths), and our emulator does not. Nobody wrote this change yet, and the measurement did not run.
+This page describes a change of the emulator, and proposes a measurement on a console. The GE of a PSP stores depths in a [special sequence](hardware/graphics-memory.md#sequence-of-the-depths), and our emulator does not. The [first two steps](#proposed-change) of the change are complete. The third step waits for the measurement, which did not run.
 
 ## What differs
 
-Our emulator stores a depth at its simple place L, for each format and each [width T](hardware/graphics-memory.md#address-translation). It does not have the second, third and fourth range, except for a texture that continues after the first range.
+Our emulator stores a depth at its simple place L, for each format and each [width T](hardware/graphics-memory.md#address-translation). It has the [four ranges](hardware/graphics-memory.md#emulation) for the CPU, the DMA copy, the copy of the GE, the color conversion and textures.
 
 | A program does this | A console | Our emulator |
 |---|---|---|
 | It uses the depths only for the depth test, with one format size and one T | Correct | Correct. The sequence is not visible |
-| The CPU, a DMA copy or a copy of the GE uses the second, third or fourth range | It works | The emulator stops with a fault |
-| A texture starts in one of these ranges | It works | The emulator stops with a fault |
+| The CPU, a DMA copy, a copy of the GE or a texture uses the second, third or fourth range for colors or other data | It works | Correct |
+| One of them reads or writes depths through the range that removes the change | The sequence of the pixels | The bytes of other pixels, with a warning at the first access. The depths are at their simple place, and the range changes the sequence |
+| A palette, vertices, indices or commands of the GE are in one of these ranges | Not known | The emulator stops with a fault |
 | A texture or the CPU reads the depths in the first range | The sequence of the GE | The sequence of the pixels, **with no message** |
 | It draws colors into the bytes of the depth buffer, and then tests with them | The GE finds them in its sequence | The sequence of the pixels, **with no message** |
 | It uses one depth buffer with formats of 16 and 32 bits | The depths are at other pixels after the change | The depths stay at their pixels, **with no message** |
@@ -24,39 +25,40 @@ Our emulator stores a depth at its simple place L, for each format and each [wid
 - [A game](https://github.com/hrydgard/ppsspp/issues/15885) that draws into the depth buffer as colors, and reads it through the second range.
 - [A game](https://github.com/hrydgard/ppsspp/issues/23301) that writes its videos through the second range.
 
-The missions that we use for the measurements stopped at none of these accesses. That is no evidence for the accesses with no message.
+Before the change, an access to the other ranges stopped the emulator. The missions that we use for the measurements did not stop there. That is no evidence for the accesses with no message.
 
-**Firmware.** We found no access of the firmware to the other ranges, in the modules that we [searched](hardware/graphics-memory.md#address-translation). The menus of 1.50 and 6.61 do not stop in our runs. Before a sleep, `ge.prx` copies the first range with the translation off. The CPU sees the same bytes in this range for all T, so this copy is correct with the change and without it.
+**Firmware.** We found no access of the firmware to the other ranges, in the modules that we [searched](hardware/graphics-memory.md#address-translation). The menus of 1.50 and 6.61 did not stop at such an access in our runs before the change. Before a sleep, `ge.prx` copies the first range with the translation off. The CPU sees the same bytes in this range for all T, so this copy is correct with the change and without it.
 
 ## Proposed change
 
-**One module has the rule.** A new file in `crates/psp-core`, for example `graphics_memory/sequence.rs`, changes an offset for a range and a T. Nobody else calculates with these bits. The constant in `texture_memory.rs` goes away.
+**One module has the rule.** The file `graphics_memory/width.rs` in `crates/psp-core` changes an address for a range and a T. No other code calculates with these bits.
 
-| Part | Change |
-|---|---|
-| `graphics_memory.rs` | A write to `0x70` or `0x80` gives T to `Memory`. Before this, the renderer must write its depths back, because their place depends on the old T |
-| `memory.rs` | An access from `0x04200000` to `0x047FFFFF` finds its bytes with the rule. Only the slow path does this, where the access is a fault now |
-| Accesses to many bytes | `Memory::slice` cannot give one slice for bytes that are apart. New functions `read_range` and `write_range` copy parts of 32 bytes. The DMA, the copy of the GE and the output of the Media Engine use them |
-| `texture_memory.rs` | A texture can start in each range. The function already gives a copy of the bytes when they are apart |
-| `depth_target.rs` | It reads and writes each part of 32 bytes at the place of the GE. The target keeps T and the size of the color format |
-| `kept_targets.rs` | A target fits a draw only with the same T and the same format size. If not, it is written back and read again |
-| `changes.rs` | The area of a depth buffer starts and ends at a block of 16 * T bytes, or `0x800` for T = 0 |
+| Part | Change | Complete |
+|---|---|---|
+| `graphics_memory.rs` | A write to `0x70` or `0x80` gives T to `Memory` | Yes |
+| `graphics_memory.rs` | Before a change of T, the renderer must write its depths back, because their place depends on the old T | No |
+| `memory.rs` | An access from `0x04200000` to `0x047FFFFF` finds its bytes with the rule. Only the slow path does this, where the access was a fault before | Yes |
+| Accesses to many bytes | `Memory::slice` cannot give one slice for bytes that are apart. The functions `read_range` and `write_range` copy parts of 32 bytes. The DMA copy, the copy of the GE and the color conversion use them | Yes |
+| `texture_memory.rs` | A texture can start in each range | Yes |
+| `depth_target.rs` | It reads and writes each part of 32 bytes at the place of the GE. The target keeps T and the size of the color format | No |
+| `kept_targets.rs` | A target fits a draw only with the same T and the same format size. If not, it is written back and read again | No |
+| `changes.rs` | The area of a depth buffer starts and ends at a block of 16 * T bytes, or `0x800` for T = 0 | No |
 
 **The area is the difficult part.** A larger area can touch a color buffer directly before or after the depth buffer. This opens the closed memory more often, and each time costs a wait. Buffers that start at a multiple of 16 KiB do not have this problem with T = `0x400`. For others, the area must be a list of parts. Count these openings in the mission before the change is complete.
 
 **Sequence of the work.** Each step has its own tests and its own commit:
 
-1. The module with the rule, and T in `Memory`. The examples of the hardware page are the tests.
-2. The four ranges for the CPU, the DMA, the copy of the GE and textures. This changes only accesses that are a fault now.
+1. The module with the rule, and T in `Memory`. The examples of the hardware page are the tests. This step is complete.
+2. The four ranges for the CPU, the DMA, the copy of the GE, the color conversion and textures. This changed only accesses that were a fault before, and textures past the end with the translation on. This step is complete.
 3. The depths of the renderer. This changes the bytes in the memory for each program, so do this step after the measurement.
 
-Steps 1 and 2 are not in the files of the renderer. Step 3 is, so it must wait for the present work there.
+Step 3 changes the files of the renderer, so it must also wait for the present work there.
 
 ### Speed
 
-These are expectations, not measurements:
+Only the first line is a measurement. The others are expectations:
 
-- **CPU:** no cost for the usual path. It never finds an address of the other ranges now.
+- **CPU:** no measurable cost of steps 1 and 2. Without the renderer, 60 frames of a mission took 6.98 seconds with the change and 7.08 seconds without it. 60 frames of the menu took 0.75 seconds each time. The means are from three alternate runs, and equal programs differ by approximately 0.1 seconds in the mission.
 - **Renderer:** no cost while the depths stay on the GPU. In our [frames of the mission](speed.md#kept-targets), no target moved between the memory and the GPU.
 - **Each load or write-back:** one calculation for each 32 bytes. A depth buffer of 512 x 272 pixels has 8,704 such parts.
 - **A program that changes the format size** in each frame gets two more transfers for each change. The console does the same thing with the bytes, so we cannot omit them.
@@ -64,7 +66,7 @@ These are expectations, not measurements:
 
 ### Saved states
 
-- **T is already in the state**, in the two registers of the graphics memory control. `Memory` gets it from them after a load. Thus it needs no new field.
+- **T is already in the state**, in the two registers of the graphics memory control. `Memory` gets it from them after a load, so there is no new field.
 - **The bytes of old states have a different meaning.** In them, the depths are in the sequence of the pixels. Step 3 must change the version of the section, so that a load can see this.
 - **The load of an old version converts one depth buffer:** the one in the registers of the GE. The registers also give its stride, scissor area and format size. The load gives a warning, because the state does not tell if there are other depth buffers. Depths that a program clears at the start of its next frame are correct after that.
 

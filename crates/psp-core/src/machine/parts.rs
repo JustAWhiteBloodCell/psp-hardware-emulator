@@ -203,11 +203,8 @@ impl Machine {
         bus.attach(PhysAddr(0x1C80_01A0), 0x14, idle);
         let graphics_engine = Box::new(self.kept.graphics_engine.clone());
         bus.attach(PhysAddr(0x1D40_0000), 0x1000, graphics_engine);
-        bus.attach(
-            PhysAddr(0x1D50_0000),
-            0x100,
-            Box::<GraphicsMemory>::default(),
-        );
+        let graphics_memory = Box::new(GraphicsMemory::new(&bus.memory));
+        bus.attach(PhysAddr(0x1D50_0000), 0x100, graphics_memory);
         bus.attach(
             PhysAddr(0x1D20_0000),
             0x44,

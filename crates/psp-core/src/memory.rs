@@ -1,3 +1,7 @@
+mod ranges;
+
+pub(crate) use ranges::Translation;
+
 use crate::{
     address::PhysAddr,
     closed_memory::{Closed, NewerData},
@@ -57,6 +61,8 @@ pub struct Memory {
     /// The data of the graphics memory, if a different part has newer data.
     closed: Option<Closed>,
     openings: u64,
+    /// The state of the registers has it, so the state of the memory does not.
+    translation: Rc<Translation>,
 }
 
 impl Memory {
@@ -78,6 +84,7 @@ impl Memory {
             decoded: DecodedCode::new(MAIN_RAM_SIZE),
             closed: None,
             openings: 0,
+            translation: Rc::default(),
         }
     }
 
@@ -94,6 +101,7 @@ impl Memory {
             decoded: DecodedCode::default(),
             closed: None,
             openings: 0,
+            translation: Rc::default(),
         }
     }
 
@@ -189,6 +197,7 @@ impl Memory {
             decoded: DecodedCode::default(),
             closed: None,
             openings: 0,
+            translation: Rc::default(),
         }
     }
 

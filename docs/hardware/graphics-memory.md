@@ -78,7 +78,7 @@ A depth has the place L = start of the depth buffer + (y * stride + x) * 2, as a
 - **The bytes do not move.** If the format of the color buffer changes between 16 and 32 bits, the GE finds the depths of the earlier draws at the wrong pixels. This is `inferred` from the rule. The same is true for a change of T.
 - The bytes stay in a block of 16 * T, or `0x800` for T = 0. For T = `0x400`, a block has 16 KiB. A depth buffer that does not start or end at a block thus also uses bytes before its start or after its end. `inferred` from the rule
 
-**Difference between sources.** The code of PPSSPP that our [page of the GE](graphics-engine.md#depth-buffer) cites puts the lines of the depths one after the other. The documentation of the same project [3] tells that this is not the sequence of a console. Use the rule of [3]. We did not measure it on our console. The [proposal](../depth-sequence.md) has the measurement and the change of the emulator.
+**Difference between sources.** The code of PPSSPP that our [page of the GE](graphics-engine.md#depth-buffer) cites puts the lines of the depths one after the other. The documentation of the same project [3] tells that this is not the sequence of a console. Use the rule of [3]. We did not measure it on our console. The [page about this change](../depth-sequence.md) has the measurement and the change of the emulator.
 
 ## Address translation
 
@@ -110,7 +110,7 @@ We recorded all writes to the two registers. `inferred` from runs of the emulato
 | The end of a video, and the time after it | 70 frames | None |
 | The first mission | 7 frames | None |
 
-An earlier examination of 642 textures of this game also found none. The search does not cover the remaining game, other games, the menu of 6.61, or the third and fourth ranges. A direct access of a program to an address from `0x04200000` stops the emulator, and no run stopped.
+An earlier examination of 642 textures of this game also found none. The search does not cover the remaining game, other games, the menu of 6.61, or the third and fourth ranges. At the time of these runs, a direct access of a program to an address from `0x04200000` stopped the emulator, and no run stopped.
 
 The width changes the [second and the fourth range](#second-range) and the [sequence of the depths](#sequence-of-the-depths). It does not change what the CPU and the picture see in the first range. `documented` [5] for the CPU, and `inferred` for the picture
 
@@ -126,8 +126,9 @@ The module is `crates/psp-core/src/graphics_memory.rs`. It emulates the register
 - A change of the refresh has no effect on the memory.
 - The register at `0x00` is 0 at the start, because the driver reads it before its first write. This is a `guess`.
 - At the start, `0x70` is 1 and `0x80` is 0. The two values are a `guess`. A console with a different start value shows the second range in a different sequence, also before the first sleep.
-- **Limit:** the address translation has no effect. The two registers keep their value, and the emulator gives a warning with the value of `0x80` when the translation is on. A texture that continues after `0x04200000` then has the sequence of a translation that is off, so its picture can be wrong. All other accesses from `0x04200000` are a fault.
-- **Limit:** the depths are in the sequence of the pixels. [What differs](../depth-sequence.md#what-differs) tells which programs can see this.
+- The address translation selects the sequence of the [second and the fourth range](#second-range). `width.rs` in `crates/psp-core/src/graphics_memory/` has the rule, and no other code calculates these places.
+- If the translation is on with the width 0, the ranges are the same as with the translation off. This is a `guess`. The driver does not write this combination.
+- **Limit:** the depths are in the sequence of the pixels, for each width. The emulator gives a warning with the value of `0x80` when the translation is on. [What differs](../depth-sequence.md#what-differs) tells which programs can see this.
 - The registers at `0x20`, `0x30` and `0x40` keep their value. A read before the first write is a fault, because we do not know the start value.
 - The register at `0x90` is write-only here, because the driver does not read it.
 
@@ -148,7 +149,26 @@ The driver of firmware 1.50 uses more registers and values after its start. `inf
 
 To change the refresh, the driver writes `0x00`, `0x30` and `0x20`. Then it reads `0x40`. For mode 0, it writes 1 to `0x40` if bit 1 is 1. For mode 1, it writes 3 if bit 1 is 0. `inferred` from `ge.prx`
 
-Only a texture that starts in the first range can use the [second range](#second-range). The code is `texture_memory.rs` in `crates/psp-core/src/graphics_engine/`. All other accesses after the end are a fault.
+This table shows which parts can use the four ranges. An access can start in one range and continue in the next one. After `0x047FFFFF`, each access is a fault.
+
+| Part | The four ranges | Evidence for a console |
+|---|---|---|
+| CPU | Yes | `documented` [5] |
+| DMA copy, destination | Yes | `documented` [6] |
+| DMA copy, source | Yes | `inferred` from the destination |
+| DMA of the Memory Stick to the memory | Yes, because it uses the bus as the CPU does | `inferred` from the DMA copy |
+| Color conversion, output | Yes | `documented` [6] |
+| Copy of the GE, source and destination | Yes | `documented` [8] for T = 0, and `inferred` for other widths |
+| Texture | Yes | `documented` [3] |
+| Palette, vertices, indices and commands of the GE | No, a fault | None |
+| Picture on the screen | No, a fault | None |
+| All other devices, and the CPU of the Media Engine | No, a fault | None |
+
+If the bytes of one copied line are also its source, through a different range, the copy of the GE is a fault. We do not know the result of a console.
+
+The first access that starts in the second or the fourth range gives a warning with its address, because [depths are wrong there](../depth-sequence.md#what-differs). A saved state does not have this warning.
+
+An access through a range also gets the pixels that wait on the GPU. See [Closed graphics memory](../design.md#closed-graphics-memory).
 
 ## Open questions
 

@@ -84,10 +84,8 @@ impl Channel {
         while self.descriptor.control & COUNT_BITS != 0 {
             let mut unit = [0; LARGEST_UNIT];
             let unit = &mut unit[..size];
-            unit.copy_from_slice(memory.slice(physical(self.descriptor.source), size)?);
-            memory
-                .slice_mut(physical(self.descriptor.destination), size)?
-                .copy_from_slice(unit);
+            unit.copy_from_slice(&memory.read_range(physical(self.descriptor.source), size)?);
+            memory.write_range(physical(self.descriptor.destination), unit)?;
             self.descriptor.source = self.descriptor.source.wrapping_add(size as u32);
             self.descriptor.destination = self.descriptor.destination.wrapping_add(size as u32);
             self.descriptor.control -= 1;

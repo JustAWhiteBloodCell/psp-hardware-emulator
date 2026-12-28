@@ -19,7 +19,8 @@ struct Bench(GraphicsMemory, Memory);
 
 impl Bench {
     fn new() -> Self {
-        Self(GraphicsMemory::default(), Memory::new([0; 0x1000]))
+        let memory = Memory::new([0; 0x1000]);
+        Self(GraphicsMemory::new(&memory), memory)
     }
 
     fn write(&mut self, offset: u32, value: u32) -> Result<(), Fault> {
@@ -145,7 +146,7 @@ fn an_address_translation_that_is_on_gives_a_warning() {
     assert_eq!(warnings.len(), 1);
     assert_eq!((warnings[0].value, warnings[0].count), (0x200, 2));
     let text = warnings[0].to_string();
-    assert!(text.contains("0x04200000"), "{text}");
+    assert!(text.contains("depths"), "{text}");
 }
 
 #[test]

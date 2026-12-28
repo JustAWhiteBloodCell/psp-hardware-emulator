@@ -60,7 +60,7 @@ These versions are not targets, and the firmware suite does not start them. No v
 
 Two warnings of these runs can be important for a program:
 
-- The [address translation](hardware/graphics-memory.md#address-translation) of the graphics memory has no effect.
+- The [address translation](hardware/graphics-memory.md#address-translation) of the graphics memory does not change the [sequence of the depths](hardware/graphics-memory.md#sequence-of-the-depths).
 - The CPU stays at 222 MHz and the bus at 111 MHz, although 6.61 selects other ratios.
 
 **A real game also starts, from a disc image with the option `--disc`.** We used build `6b4747b`, from power-on to the title at frame 1986. This game needs a firmware that is newer than 2.50.

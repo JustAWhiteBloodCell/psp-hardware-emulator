@@ -450,7 +450,7 @@ A write-back needs a wait for the GPU, but often nothing reads the pixels. Thus 
 - The part gets a memory with only the area. Thus an error in it is a fault, and it does not change other bytes.
 - This is the same for the CPU, for each device and for the picture. An access goes through `Memory`, so a device cannot get old bytes, and it needs no code for this.
 - The usual path of the CPU does not find the region, so it has no new test. Only the slow path examines the closed memory. While one area stays closed, all accesses to the graphics memory use the slow path.
-- The mirrors of the graphics memory do not exist in the emulator, and an access there stays a fault.
+- An access through a [different range](hardware/graphics-memory.md#second-range) of the graphics memory uses the slow path too. It changes the address to that of the first range, and then opens the area there.
 - "Closed" is not state of the console. A save opens the full memory first.
 - The part has newer data only for the graphics memory, because the GE [draws only there](hardware/graphics-engine.md#buffers).
 

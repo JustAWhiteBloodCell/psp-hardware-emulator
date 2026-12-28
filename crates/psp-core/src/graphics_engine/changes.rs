@@ -1,10 +1,8 @@
 //! The memory that the renderer has, because a draw uses it. See docs/hardware/graphics-engine.md#renderer.
 
-use super::{
-    state::{State, TextureLevel},
-    texture_memory::in_second_range,
-};
+use super::state::{State, TextureLevel};
 use crate::closed_memory::{contains, have_common_byte};
+use crate::graphics_memory::Width;
 use std::ops::Range;
 
 const DEPTH_SIZE: u64 = 2;
@@ -62,15 +60,12 @@ impl Changes {
     }
 }
 
-/// The addresses that a draw with this state reads as a texture.
-pub fn texture_areas(state: &State) -> impl Iterator<Item = Range<u64>> {
+/// The parts of the graphics memory that a draw with this state reads as a texture.
+pub fn texture_areas(state: &State, width: Width) -> impl Iterator<Item = Range<u64>> {
     let texture = state.texture().filter(|_| state.clear().is_none());
     texture.into_iter().flat_map(move |texture| {
-        (0..=texture.last_level as u8).flat_map(move |index| {
-            let read = level(&state.texture_level(index), texture.format);
-            let second = in_second_range(&read);
-            [Some(read), second].into_iter().flatten()
-        })
+        (0..=texture.last_level as u8)
+            .flat_map(move |index| width.areas(&level(&state.texture_level(index), texture.format)))
     })
 }
 

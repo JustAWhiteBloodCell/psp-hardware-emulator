@@ -7,10 +7,11 @@ pub use width::Width;
 use crate::{
     device::Device,
     fault::Fault,
-    memory::Memory,
+    memory::{Memory, Translation},
     saved_state::{SectionId, StateError, StateFile},
     warning::{Warning, Warnings},
 };
+use std::rc::Rc;
 
 const DEVICE: &str = "graphics memory control";
 const STATE: SectionId = SectionId {
@@ -36,10 +37,12 @@ const REFRESH_MODE_BITS: u32 = 0x00F0_0000;
 const REFRESH_BITS: u32 = 0x003F_FFFF;
 const REFRESH_30_BITS: u32 = 0x3FF;
 
-const NO_TRANSLATION: &str = "the address translation has no effect, \
-    so data from 0x04200000 can be in the wrong sequence, the width is";
+const SIMPLE_DEPTHS: &str = "the depths have the sequence of the pixels in 0x04000000, \
+    half of the width for the address translation is";
+const OTHER_RANGE: &str = "a part of the console uses a range with a different sequence, \
+    and depths are wrong there, the first address is";
 
-/// The memory always operates. These registers only keep their value.
+/// The memory always operates. Only the address translation has an effect.
 pub struct GraphicsMemory {
     refresh_mode: u32,
     refresh: Option<u32>,
@@ -48,10 +51,15 @@ pub struct GraphicsMemory {
     is_translation_on: bool,
     translation_width: u32,
     warnings: Warnings,
+    /// The memory has the other handle.
+    translation: Rc<Translation>,
 }
 
-impl Default for GraphicsMemory {
-    fn default() -> Self {
+impl GraphicsMemory {
+    /// The translation of this memory is off after this.
+    pub fn new(memory: &Memory) -> Self {
+        let translation = memory.translation();
+        translation.width.set(Width::OFF);
         Self {
             refresh_mode: 0,
             refresh: None,
@@ -60,15 +68,21 @@ impl Default for GraphicsMemory {
             is_translation_on: false,
             translation_width: 0,
             warnings: Warnings::new(DEVICE),
+            translation,
         }
     }
-}
 
-impl GraphicsMemory {
-    fn warn_about_translation(&mut self) {
+    fn change_translation(&mut self) {
+        self.set_width();
         if self.is_translation_on {
-            self.warnings.add(NO_TRANSLATION, self.translation_width);
+            self.warnings.add(SIMPLE_DEPTHS, self.translation_width);
         }
+    }
+
+    fn set_width(&self) {
+        let width = Width::from_register(self.translation_width);
+        let width = width.filter(|_| self.is_translation_on);
+        self.translation.width.set(width.unwrap_or(Width::OFF));
     }
 }
 
@@ -96,11 +110,11 @@ impl Device for GraphicsMemory {
             (ENABLE, 1 | 3) => self.enable = Some(value),
             (TRANSLATION_OFF, 0 | 1) => {
                 self.is_translation_on = value == 0;
-                self.warn_about_translation();
+                self.change_translation();
             }
             (TRANSLATION_WIDTH, 0 | 0x100 | 0x200 | 0x400 | 0x800) => {
                 self.translation_width = value;
-                self.warn_about_translation();
+                self.change_translation();
             }
             _ => return Err(refuse(offset, value)),
         }
@@ -108,7 +122,11 @@ impl Device for GraphicsMemory {
     }
 
     fn warnings(&self) -> Vec<Warning> {
-        self.warnings.list().to_vec()
+        let mut warnings = self.warnings.clone();
+        if let Some(at) = self.translation.first_use.get() {
+            warnings.add(OTHER_RANGE, at.0);
+        }
+        warnings.list().to_vec()
     }
 
     fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
@@ -120,6 +138,8 @@ impl Device for GraphicsMemory {
             is_translation_on,
             translation_width,
             warnings,
+            // The registers give it.
+            translation: _,
         } = self;
         let without_translation = file.has_version(OLD_STATE);
         let id = if without_translation {
@@ -140,8 +160,12 @@ impl Device for GraphicsMemory {
             }
             section.value(is_translation_on)?;
             section.value(translation_width)?;
+            let width = Width::from_register(*translation_width);
+            section.check(width.is_some(), "the address translation width")?;
             section.value(warnings)
-        })
+        })?;
+        self.set_width();
+        Ok(())
     }
 }
 

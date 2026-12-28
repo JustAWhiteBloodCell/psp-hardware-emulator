@@ -169,10 +169,9 @@ fn an_access_to_a_different_region_keeps_the_memory_closed() {
     assert_eq!(bus.read32(MAIN_RAM), Ok(5));
     assert_eq!(bus.read32(PhysAddr(0x0001_0000)), Ok(0));
     assert!(bus.contains(PhysAddr(START)));
-    // The mirrors of the graphics memory do not exist. See docs/hardware/memory.md
-    let mirror = PhysAddr(0x0420_0000);
-    assert_eq!(bus.read32(mirror), Err(Fault::Unmapped(mirror)));
-    assert_eq!(bus.memory.read::<4>(mirror), Err(Fault::Unmapped(mirror)));
+    // The second range shows the byte 0x600 there. See docs/hardware/graphics-memory.md#second-range
+    let second_range = PhysAddr(0x0420_0000);
+    assert_eq!(bus.read32(second_range), Ok(0));
     assert_eq!(part.borrow().write_backs(), 0);
     assert_eq!(bus.memory.openings(), 0);
 }

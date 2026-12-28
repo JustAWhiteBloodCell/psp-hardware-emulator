@@ -7,6 +7,7 @@ use psp_core::{
     gpio::Gpio,
     graphics_memory::GraphicsMemory,
     i2c::I2c,
+    memory::Memory,
     memory_controller::MemoryController,
     memory_protection::MemoryProtection,
     processor::Processor,
@@ -133,7 +134,8 @@ fn the_memory_controllers_keep_their_settings() {
     }
     check(0x48, MemoryController::default, controller);
 
-    let mut graphics = GraphicsMemory::default();
+    let new = || GraphicsMemory::new(&Memory::new([0; 0x1000]));
+    let mut graphics = new();
     let settings = [
         (0x00, 0x0070_0000),
         (0x20, 5),
@@ -143,8 +145,8 @@ fn the_memory_controllers_keep_their_settings() {
         (0x70, 0),
     ];
     write(&mut graphics, &settings);
-    check(0x94, GraphicsMemory::default, graphics);
-    check(0x94, GraphicsMemory::default, GraphicsMemory::default());
+    check(0x94, new, graphics);
+    check(0x94, new, new());
 }
 
 #[test]

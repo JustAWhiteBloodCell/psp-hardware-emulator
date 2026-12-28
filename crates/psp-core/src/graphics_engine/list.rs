@@ -166,7 +166,9 @@ impl List {
             command::START_COPY => {
                 drawing.set_new_state();
                 let copy = state.copy();
-                for area in copy::areas(command, &copy) {
+                let width = memory.width();
+                let areas = copy::areas(command, &copy);
+                for area in areas.iter().flat_map(|area| width.areas(area)) {
                     drawing.pixels.show(&area, memory)?;
                 }
                 copy::run(command, &copy, memory)?;

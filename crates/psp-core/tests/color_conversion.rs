@@ -255,6 +255,24 @@ fn the_bytes_after_a_line_do_not_change() {
     assert_eq!(bench.output(0, 16), [UNTOUCHED; 4]);
 }
 
+/// See docs/hardware/graphics-memory.md#second-range
+#[test]
+fn the_output_can_be_in_a_different_range() {
+    let mut bench = Bench::new(1, 1);
+    bench.fill(200, 128, 128);
+    // Lines of 16 pixels with 4 bytes, with no space between them.
+    bench.write(FORMAT, 16 << 8).unwrap();
+    bench.start();
+    let start = psp_core::address::PhysAddr(OUTPUT);
+    let expected = bench.memory.slice(start, 1024).unwrap().to_vec();
+    assert_ne!(expected, [0; 1024]);
+    bench.write(DESTINATION, 0x0420_0000).unwrap();
+    bench.start();
+    // The translation is off. The lines from 0 are at 0x600, and those from 0x200 are at 0x400.
+    let written = psp_core::address::PhysAddr(0x0400_0400);
+    assert_eq!(bench.memory.slice(written, 1024), Ok(&expected[..]));
+}
+
 /// See docs/hardware/dma.md#interrupts
 #[test]
 fn the_end_sends_the_interrupt_of_channel_1() {

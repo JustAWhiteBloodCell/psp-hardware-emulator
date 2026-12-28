@@ -113,7 +113,8 @@ fn a_stride_of_more_than_1024_is_a_fault() {
 
 #[test]
 fn a_copy_outside_the_memory_is_a_fault() {
-    let end = 0x0420_0000 - 16;
+    // The last range of the graphics memory ends there.
+    let end = 0x0480_0000 - 16;
     let fault = Bench::new().run(&list(SOURCE, end, PIXELS_32)).unwrap_err();
     assert_eq!(fault, Fault::Unmapped(PhysAddr(end + 64 + 8)));
 }
