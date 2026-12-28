@@ -600,7 +600,7 @@ The GPU draws the window, with the same device as the [renderer](#renderer). Wit
 **The GPU is the default by a decision of 2026-12-28, and not by a measurement of a real display.** That it is better there is `inferred`:
 
 - **For the GPU:** in Xephyr, the [median time of a frame](speed.md#the-picture-without-the-memory) was 7 ms and not 10 ms. The picture also stays on the GPU.
-- **Against it:** in the same runs, more than one third of its frames were late. The renderer of SDL had almost no late frame.
+- **Against it:** in the same runs, more than one third of its frames were late. The renderer of SDL had almost no late frame. The cause is a [copy that the driver makes for Xephyr](speed.md#the-late-frames-in-xephyr), and not our code.
 - **The test that can change the decision** is [`--measure-windows`](speed.md#your-display) on a real display.
 
 | Part | Work |

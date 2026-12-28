@@ -317,9 +317,9 @@ The GPU draws the [window](design.md#window), and with `--sdl-window` the render
 - **"No display" is the offscreen driver of SDL.** The program does all its work for a window, but no screen shows it. The renderer of SDL had one frame of 63 ms to 359 ms in each of these runs, so the table has the median and not the mean.
 - **With the speed limit and no display**, the title needs 16.68 ms with the GPU, which is full speed. Approximately half of the frames are late, and the next ones are shorter.
 - **The menu is slower in Xephyr.** The upload and the presentation need 0.7 ms with the GPU, and 1.8 ms with the renderer of SDL. But then the read of the events needs 4.9 ms, not 0.04 ms. With the speed limit, 106 and 112 of the 300 frames were late.
-- **We measured this slower menu, but its cause is a `guess`.** Xephyr has no access to the GPU, so the driver possibly sends each picture as 2 MB of data to it. In a window with half the width and height, and without a display, the longer time does not occur. The mode "immediate" does not remove it. A profile of Xephyr and of the driver can give the answer.
+- **The cause is a copy of each picture to Xephyr.** See [The late frames in Xephyr](#the-late-frames-in-xephyr).
 
-**We did not measure a real display.** There, the driver usually gives the image to the display without this copy, so the time can be shorter (`guess`). The measurement below can give the answer.
+**We did not measure a real display.** The driver usually does not make this copy there. The measurement below can show other causes.
 
 ### Your display
 
@@ -358,6 +358,37 @@ We tried the command two times in Xephyr on 2026-12-27, with a console of 1.50 a
 | Renderer of SDL | 11.3 ms and 11.5 ms | 11.5 ms and 11.7 ms | 6 and 1 |
 | GPU | 13.3 ms and 13.9 ms | 14.7 ms and 15.2 ms | 492 and 593 |
 
+### The late frames in Xephyr
+
+**The driver of the GPU copies each picture through the connection to the X server, and our program waits for this connection.** We measured this on 2026-12-28 with a trial program from `7cc7ac6`, the menu of 1.50 and the GPU in a virtual machine. A small library recorded the calls on the connection. Each run has 1,200 frames with the usual speed.
+
+1. The program gives the picture to the GPU, and `pace.rs` waits. These parts operate as we expect.
+2. The thread "WSI swapchain queue" of the driver sends the picture with `xcb_put_image`. These are 2.18 MB for each frame, which is the size of the window. The copy needs 6 ms to 7 ms for each megabyte.
+3. After its wait, the program reads the events of SDL. This needs the same connection, so it waits until the copy is complete. This occurs in approximately 40 % of the frames, and the median of this wait is 13 ms.
+4. The next frame starts too late, so it has no time to wait. `pace.rs` gets the lost time back, and the mean stays 16.68 ms.
+
+Almost each late frame comes immediately after such a read: 421 of 427, 445 of 448 and 426 of 426 in three runs. Usually, a late frame is alone, and the next one comes 2 or 3 frames later.
+
+| Trial | Late frames of 1,200 | Data for each frame |
+|---|---|---|
+| Usual window, three runs | 427, 448 and 426 | 2.18 MB |
+| Window with scale 1 | 0 | 0.55 MB |
+| Window with scale 3 | 1,200, with 33.6 ms for each frame | 4.91 MB |
+| The same draw without a presentation | 0 | 0 |
+| No X server (offscreen driver) | 0 | 0 |
+| Mode "immediate" | 503 | 2.18 MB |
+| Mode that waits for the display | 560 | 2.18 MB |
+| 1 or 3 frames in flight, and not 2 | 460 and 384 | 2.18 MB |
+| Read of the events before the wait of `pace.rs`, two runs | 96 and 79 | 2.18 MB |
+| Renderer of SDL | 1 | 0 |
+| Renderer of SDL with scale 3 | 6 | 0 |
+
+- **Our code does not wait at a wrong place.** The wait for an image of the window needs 0.02 ms, and the submit needs 0.5 ms. `pace.rs` counts no time twice.
+- **The driver makes this copy only in its software way without shared memory.** We select the software way with `MESA_VK_WSI_DEBUG=sw`, because Xephyr has no DRI3. In the usual way, the driver sends only a reference to the image (`documented` in [`wsi_common_x11.c`](https://sources.debian.org/src/mesa/25.0.7-2+deb13u1/src/vulkan/wsi/wsi_common_x11.c/) of Mesa 25.0.7, functions `x11_present_to_x11` and `x11_present_to_x11_sw`). Thus this cause does not occur on a usual display with DRI3 (`inferred`).
+- **It can occur with the software driver of Vulkan.** In Xephyr, this driver also sent 2.18 MB for each frame. But there, one frame of the menu needs 33 ms for other reasons.
+- **An earlier read of the events is not in the emulator.** It has less late frames in Xephyr, but it reads the buttons approximately 9 ms earlier, so the console gets older values. It has no known gain on a display without the copy.
+- We did not measure Wayland, a real display or a display with DRI3.
+
 ## The picture without the memory
 
 The renderer can give a picture to the [screen image](design.md#screen-image) and not to the memory. We measured this on 2026-12-27 with the GPU in a virtual machine, without a window and without the speed limit. Each value is the mean of 300 frames, and there are two runs. A [window of the GPU](design.md#window) uses this way.
@@ -380,7 +411,7 @@ The renderer can give a picture to the [screen image](design.md#screen-image) an
 | Renderer of SDL, before | 10.3 ms and 10.5 ms | 10.4 ms and 10.7 ms | 2 and 10 |
 | Renderer of SDL, after | 10.6 ms and 10.2 ms | 10.8 ms and 10.3 ms | 3 and 0 |
 
-- **The late frames in Xephyr stay.** The mean is thus still longer than with the renderer of SDL. The cause is possibly the [copy of each picture to Xephyr](#with-a-window-of-the-gpu) (`guess`), and the screen image does not change this copy. A real display must show if these frames are late there too.
+- **The late frames in Xephyr stay.** The mean is thus still longer than with the renderer of SDL. The cause is the [copy of each picture to Xephyr](#the-late-frames-in-xephyr), and the screen image does not change this copy.
 - **The pixels are equal.** A trial program drew the contents of the window into an image and compared this with the memory, for 210 frames of the menu and 210 frames of the title. It used the GPU in the virtual machine. 209 and 208 of the pictures came from the screen image, and no byte was different.
 - **We did not measure a mission.** A program that writes many pixels with the CPU can have much more of these accesses.
 
