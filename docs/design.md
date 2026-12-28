@@ -540,7 +540,7 @@ The simple search compares each draw with all draws before it, and it needs 145 
 Blending, the logic operations, the stencil test and a write mask for single bits need the present pixel. A shader cannot read the image that it draws on, so it reads a copy.
 
 - Shapes that cover the same pixels must see each other. `groups.rs` divides a draw into groups of triangles that do not overlap, and each group needs the colors from after the group before it.
-- `tiles.rs` divides the screen into tiles of 32 x 32 pixels. Thus `groups.rs` compares a triangle only with those near it. For a net of 4,958 triangles, this needs 0.4 ms. A comparison of all pairs needs 16 ms.
+- `tiles.rs` divides the screen into tiles of 32 x 32 pixels. Thus `groups.rs` compares a triangle only with those near it. For a net of 4,958 triangles, this needs 0.4 ms. A comparison of all pairs needs 16 ms. A draw with 16 triangles or fewer does not use the tiles, because a [direct comparison is faster](speed.md#a-faster-search-for-groups) there.
 - Two triangles with only an edge in common can be in the same group, because the GPU draws a pixel on the edge one time.
 - With the transformation, only the GPU knows the positions. Thus the CPU [reads them back](#positions-from-the-gpu) for the groups.
 - One type of blending needs no copy: the GE adds the new color to the old color, and the factor of the old color is 255. With this factor, the [formula](hardware/graphics-engine.md#blending) gives exactly the old color. Thus the shader calculates only the new part, and the GPU adds it. An invented surface with 4,864 triangles then needs 5 ms.

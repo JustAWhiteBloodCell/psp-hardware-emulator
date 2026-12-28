@@ -10,18 +10,55 @@ use std::ops::Range;
 type Point = [f64; 2];
 pub type Corners = [Point; 3];
 
-/// The groups have the sequence of the triangles.
-pub fn groups(shapes: &[Corners]) -> Vec<Range<usize>> {
+/// With more triangles than this, the search uses the tiles. See docs/speed.md#a-faster-search-for-groups
+const FEW: usize = 16;
+
+/// Many draws use one table of tiles, because a new table for each draw is slow.
+pub struct GroupSearch {
+    tiles: Tiles,
+    /// The triangles in the table have numbers below this one.
+    end: usize,
+}
+
+impl GroupSearch {
+    pub fn new() -> Self {
+        Self {
+            tiles: Tiles::new(),
+            end: 0,
+        }
+    }
+
+    /// The groups have the sequence of the triangles.
+    pub fn groups(&mut self, shapes: &[Corners]) -> Vec<Range<usize>> {
+        if shapes.len() <= FEW {
+            return divide(shapes, |group, shape| {
+                shapes[group].iter().any(|other| overlap(shape, other))
+            });
+        }
+        let first = self.end;
+        divide(shapes, |group, shape| {
+            let range = (first + group.start, first + group.end);
+            let overlaps = |other: usize| overlap(shape, &shapes[other - first]);
+            let result = self.tiles.any(shape, range, overlaps);
+            self.tiles.add(range.1, shape);
+            self.end = range.1 + 1;
+            result
+        })
+    }
+}
+
+/// `overlaps` tells if a triangle overlaps one of the present group, which ends before it.
+fn divide(
+    shapes: &[Corners],
+    mut overlaps: impl FnMut(Range<usize>, &Corners) -> bool,
+) -> Vec<Range<usize>> {
     let mut groups = Vec::new();
-    let mut tiles = Tiles::new();
     let mut start = 0;
     for (index, shape) in shapes.iter().enumerate() {
-        let overlaps = |other: usize| overlap(shape, &shapes[other]);
-        if tiles.any(shape, (start, index), overlaps) {
+        if overlaps(start..index, shape) {
             groups.push(start..index);
             start = index;
         }
-        tiles.add(index, shape);
     }
     if start < shapes.len() {
         groups.push(start..shapes.len());
@@ -149,14 +186,57 @@ mod tests {
         }
     }
 
+    /// One search has all draws, so the table also has the triangles of the draws before.
     #[test]
     fn the_tiles_do_not_change_the_groups() {
+        let mut search = GroupSearch::new();
         for seed in 1..=200 {
             let mut random = Random(seed);
             let count = random.below(300) as usize;
             let shapes: Vec<Corners> = (0..count).map(|_| random.triangle()).collect();
-            assert_eq!(groups(&shapes), slow_groups(&shapes), "seed {seed}");
+            assert_eq!(search.groups(&shapes), slow_groups(&shapes), "seed {seed}");
         }
+    }
+
+    /// The corners are at the sides of the tiles, out of the screen, or have no place.
+    #[test]
+    fn the_limit_of_the_tiles_does_not_change_the_groups() {
+        const PLACES: [f64; 16] = [
+            -33.0,
+            -0.0,
+            0.0,
+            31.0,
+            32.0,
+            32.5,
+            33.0,
+            64.0,
+            96.0,
+            512.0,
+            992.0,
+            1023.0,
+            1024.0,
+            1057.0,
+            f64::INFINITY,
+            f64::NAN,
+        ];
+        let mut search = GroupSearch::new();
+        let mut random = Random(1);
+        let mut lengths = [0; 2];
+        for count in (0..400).flat_map(|_| FEW - 2..=FEW + 3) {
+            // With few places, most triangles overlap. The last two places are not usual.
+            let places = [4, 14, 14, 16][random.below(4) as usize];
+            let mut triangle = || {
+                let place = [(); 2].map(|()| random.below(places) as usize);
+                [(); 3].map(|()| {
+                    place.map(|at| PLACES[(at + random.below(3) as usize) % places as usize])
+                })
+            };
+            let shapes: Vec<Corners> = (0..count).map(|_| triangle()).collect();
+            let expected = slow_groups(&shapes);
+            assert_eq!(search.groups(&shapes), expected, "{shapes:?}");
+            lengths[usize::from(count > FEW)] += expected.len();
+        }
+        assert!(lengths.iter().all(|&groups| groups > 2_000), "{lengths:?}");
     }
 
     /// The squares of a net have edges in common, so all of them are one group.
@@ -173,6 +253,6 @@ mod tests {
                 ]
             })
             .collect();
-        assert_eq!(groups(&shapes).len(), 1);
+        assert_eq!(GroupSearch::new().groups(&shapes).len(), 1);
     }
 }

@@ -3,7 +3,7 @@
 
 use super::{
     bands::Band,
-    groups::{self, Corners},
+    groups::{self, Corners, GroupSearch},
     passes::{Job, Shapes},
     read_back::needs_positions,
 };
@@ -41,6 +41,7 @@ pub fn pieces<'a>(
     mut positions: Option<&'a [Corners]>,
 ) -> Vec<Piece<'a>> {
     let (mut next_flat, mut next_model) = (0, flat.len());
+    let mut search = GroupSearch::new();
     let mut pieces = Vec::new();
     for job in jobs {
         let (start, known) = match &job.shapes {
@@ -55,7 +56,7 @@ pub fn pieces<'a>(
             }
         };
         let groups = match known {
-            Some(triangles) => known_groups(job, triangles),
+            Some(triangles) => known_groups(job, triangles, &mut search),
             None => unknown_groups(job),
         };
         pieces.extend(groups.into_iter().map(|group| {
@@ -84,7 +85,7 @@ struct Group {
 }
 
 /// The groups with pixels.
-fn known_groups(job: &Job, triangles: &[Corners]) -> Vec<Group> {
+fn known_groups(job: &Job, triangles: &[Corners], search: &mut GroupSearch) -> Vec<Group> {
     let add = |triangles: &[Corners], range: Range<usize>, band: Band| {
         let part = band.part(job.area)?;
         let area = groups::covered_area(&triangles[range.clone()], part)?;
@@ -108,7 +109,7 @@ fn known_groups(job: &Job, triangles: &[Corners]) -> Vec<Group> {
         let end = start + shapes.iter().map(|shape| shape.len()).sum::<usize>();
         for band in Band::all(job.area, job.stride) {
             let ranges = if job.reads_old_colors && band.number == 0 {
-                groups::groups(&triangles[start..end])
+                search.groups(&triangles[start..end])
             } else {
                 iter::once(0..end - start).collect()
             };

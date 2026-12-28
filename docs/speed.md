@@ -608,10 +608,55 @@ The decoding, the new images and the upload of the textures need approximately 5
 
 - **The wait is now shorter.** After this measurement, [one copy for adjacent draws](#one-copy-for-adjacent-draws) removed most of it.
 - **Positions from the CPU of the host can save a maximum of approximately 28 ms.** The calculation of the positions has its own cost, which is not in this value.
-- **A faster search for groups can save a maximum of approximately 13 ms.** The part then still needs 6.5 ms.
+- **A faster search for groups can save a maximum of approximately 13 ms.** The part then still needs 6.5 ms. [A later change](#a-faster-search-for-groups) saves approximately 10 ms of the frame.
 - **The graphics alone cannot give full speed.** Without the renderer and its wait, a frame still needs approximately 94 ms.
 - **The present method needs the wait.** Without the positions, a frame has 36,900 passes and needs 593 ms.
 - We did not measure other scenes, a window, or a GPU without a virtual machine.
+
+## A faster search for groups
+
+A frame of the mission needs 179 ms with the faster search, and not 189 ms. The pictures are equal. We measured this on 2026-12-28 on commit `1fe7f14`, with the change on top of it.
+
+Most draws are small. A frame of the mission has 7,734 searches for [groups](design.md#old-colors), and 88 % of them have 16 triangles or fewer. The search before this change made a new table of 1,024 tiles for each draw. Now there are two rules:
+
+- All draws that wait together use one table. The number of a triangle continues from draw to draw, so an old entry is always before the present group. Thus nothing clears the table.
+- A draw with 16 triangles or fewer does not use the table. It compares the triangles directly.
+
+These are the times for one frame of the mission with different limits. The runs had no window and no pictures, and a load of 0.9 to 1.7. We started the programs in alternate rounds, because the same program can differ by more than 10 ms.
+
+| Program | Four rounds | Median |
+|---|---|---|
+| Before the change | 192.5, 197.0, 186.5, 185.8 ms | 189.5 ms |
+| One table, no direct comparison | 191.6, 185.3, 183.8, 183.7 ms | 184.5 ms |
+| Limit of 8 triangles | 186.3, 186.6, 179.6, 184.5 ms | 185.4 ms |
+| **Limit of 16 triangles** | 184.7, 178.8, 179.8, 178.6 ms | **179.3 ms** |
+| Limit of 32 triangles | 186.2, 177.3, 178.9, 181.1 ms | 180.0 ms |
+
+The limits 16 and 32 are equal in this measurement. We use 16, because the work of a direct comparison increases with the square of the number of triangles.
+
+The other scenes do not change. These are the medians of four rounds, with a load of 0.9 to 2.1:
+
+| Scene | Before | After |
+|---|---|---|
+| Title of the game | 9.77 ms | 9.78 ms |
+| Menu of firmware 1.50 | 3.79 ms | 3.79 ms |
+| Menu of firmware 6.61 | 5.00 ms | 4.93 ms |
+
+We compared the pictures of the two programs. No pixel is different in the four scenes with the software driver, or in the mission and the title with the GPU. This shows only that the change has no effect. It does not show that the pictures are correct.
+
+**Trials show the limits of the other gains.** Each trial replaces a part with a recording or removes it. These are from commit `71b4bcf`, where a normal frame needs 189 ms:
+
+| Trial | Gain |
+|---|---|
+| Groups and passes from a recording | 21 ms |
+| Points, corners, matrices and lists of the vertices from a recording | 4 ms |
+
+- **A change of the vertex data is not worth its work.** The gain is a maximum of 4 ms.
+- **The profile was misleading there.** It gives more than 12 ms for the parts of the vertex data, but their removal saves only 4 ms. We do not know the cause.
+- **There is no valid result for the recording of the draws.** The trial without it was not faster than the normal program, and we do not know the cause. Do not use it as a limit.
+- **One round is not sufficient.** Our first trial had one round and showed a gain of more than 50 ms, which was not there in the next rounds.
+
+The GPU is in a virtual machine, so these values do not tell the speed without one. We did not measure a window.
 
 ## Possible changes
 
