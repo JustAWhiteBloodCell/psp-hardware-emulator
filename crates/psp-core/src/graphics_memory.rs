@@ -1,5 +1,9 @@
 //! The start registers of the graphics memory. See docs/hardware/graphics-memory.md.
 
+mod width;
+
+pub use width::Width;
+
 use crate::{
     device::Device,
     fault::Fault,
