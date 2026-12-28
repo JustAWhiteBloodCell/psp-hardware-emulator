@@ -130,6 +130,30 @@ Use a controller if you can, because the keyboard has no keys for the analog sti
 
 A short press of the power switch starts the sleep of the console, also in a game. The next press ends it, and the game continues. If you click `End` during the sleep, the next start is a new start of the console. The game then has only the data that it saved.
 
+## If the picture is not smooth
+
+The GPU draws the window. We did not measure this on a real display, so the picture can be less smooth on your computer. Then use the renderer of SDL:
+
+1. Close the emulator.
+2. Use your usual command, and add `--sdl-window` at its end:
+
+   ```bash
+   python3 -I tools/start.py /path/to/EBOOT.PBP "/path/to/game.iso" --sdl-window
+   ```
+
+   If you start the emulator without `tools/start.py`, use this command:
+
+   ```bash
+   target/fast/psp --console firmware/consoles/psp-250 --disc firmware/games/my-game.iso --sdl-window
+   ```
+
+- The option applies only to this start, so add it each time.
+- The [desktop app](launcher.md#consoles) does not have this option.
+- If the GPU cannot draw the window, the emulator uses the renderer of SDL without this option. It then shows a warning that starts with `the renderer of SDL draws the window`.
+- To find the better window with numbers, [compare the two](speed.md#your-display).
+
+A game that is [slower than the console](speed.md) is not smooth with the two windows.
+
 ## Save your progress
 
 There are two ways. The first one is the safer one.

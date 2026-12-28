@@ -32,13 +32,14 @@ const USAGE: &str = "usage: psp [OPTION]
          [--accept-certificates] [--video-never-ready]
          [--fast-stalls] [--save-state FILE STEP]... [--load-state FILE]
          [--menu-state FILE] [--watch-pixel X Y FRAME]
-         [--draw-pictures FOLDER FRAME] [--gpu-window]
+         [--draw-pictures FOLDER FRAME] [--sdl-window]
                   start the machine and stop it after STEPS. --picture writes
                   the last picture of the firmware to a PPM file. --pictures writes one PPM file
                   for each FRAMES frames. --press presses a button from
                   the frame FIRST to the frame LAST. --window shows each picture.
-                  --gpu-window draws the window with the GPU, and not with the
-                  renderer of SDL.
+                  The GPU draws the window. --sdl-window draws it with the
+                  renderer of SDL. Try this if the picture is not smooth.
+                  --gpu-window has no effect. Old commands can have it.
                   --move-stick moves the analog stick in the same way. X and Y
                   are from 0 (left, up) to 255 (right, down).
                   --nand-changes keeps the changes to the NAND in FILE and

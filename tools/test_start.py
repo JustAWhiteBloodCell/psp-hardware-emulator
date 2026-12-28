@@ -105,6 +105,11 @@ class StartTest(unittest.TestCase):
             [emulator, "--console", console, "--disc", str(self.disc)]])
         self.assertIn("--invented-regions", self.used("tools/nand_image.py")[0])
 
+    def test_the_other_window_applies_to_each_start_of_the_emulator(self):
+        self.assertEqual(self.start(self.updater, self.disc, "--sdl-window"), 0)
+        self.assertEqual([words[3:] for words in self.commands[-2:]],
+                         [["--sdl-window"], ["--sdl-window", "--disc", str(self.disc)]])
+
     def test_a_console_gets_the_folders_of_flash1_that_its_updater_has(self):
         for version, has_folders in (("2.50", True), ("1.50", False)):
             self.version = version
@@ -213,6 +218,11 @@ class StartTest(unittest.TestCase):
         self.assertEqual(self.start(self.updater, self.disc, "--console", console), 1)
         command = f"start.py {self.updater} {self.disc} --console '{console}' --ark /path/to/ARK4\n"
         self.assertIn(command, self.text.getvalue())
+
+    def test_the_command_for_ark_keeps_the_window(self):
+        self.version = "6.61"
+        self.assertEqual(self.start(self.updater, "--sdl-window"), 1)
+        self.assertIn(f"start.py {self.updater} --sdl-window --ark /path/to/ARK4\n", self.text.getvalue())
 
     def test_a_different_version_refuses_ark(self):
         event = self.start_app(self.updater, "--ark", make_release(self.top / "ARK4"))[1][-1]

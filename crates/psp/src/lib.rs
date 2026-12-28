@@ -38,3 +38,4 @@ pub mod test_picture;
 pub mod video_library;
 pub mod volume;
 pub mod window;
+mod window_options;

@@ -595,13 +595,19 @@ The shader blends with integers and then does the logic operation. The blending 
 
 ## Window
 
-The renderer of SDL draws the window. With the option `--gpu-window`, the GPU draws it, with the same device as the [renderer](#renderer). The renderer of SDL stays the default until someone [measures a real display](speed.md#your-display).
+The GPU draws the window, with the same device as the [renderer](#renderer). With the option `--sdl-window`, the renderer of SDL draws it. The option `--gpu-window` has no effect now. It stays because old commands can have it.
+
+**The GPU is the default by a decision of 2026-12-28, and not by a measurement of a real display.** That it is better there is `inferred`:
+
+- **For the GPU:** in Xephyr, the [median time of a frame](speed.md#the-picture-without-the-memory) was 7 ms and not 10 ms. The picture also stays on the GPU.
+- **Against it:** in the same runs, more than one third of its frames were late. The renderer of SDL had almost no late frame.
+- **The test that can change the decision** is [`--measure-windows`](speed.md#your-display) on a real display.
 
 | Part | Work |
 |---|---|
 | `window.rs` | The events, the menu and the speed |
-| `window/gpu_screen.rs` and `contents.rs` | The type for `--gpu-window`. The bar and the picture are two images of the GPU |
-| `window/sdl_screen.rs` | The default, and always for `--capture` and `--capture-window` |
+| `window/gpu_screen.rs` and `contents.rs` | The default. The bar and the picture are two images of the GPU |
+| `window/sdl_screen.rs` | The type for `--sdl-window`. It also draws the test picture, `--capture` and `--capture-window` |
 | `layout.rs` | The place of the bar and the picture, also for the mouse |
 | `ClaimedWindow` in `crates/gpu` | The images of the window |
 
@@ -623,9 +629,9 @@ The renderer of SDL draws the window. With the option `--gpu-window`, the GPU dr
 
 **Errors.** If the GPU cannot show a picture during the run, for example because the host lost the device, the run ends with one message and the window closes. The program does not try again and does not change to the renderer of SDL. It writes the files for the next run as usual.
 
-**Renderer of SDL.** It also starts with `--gpu-window` if there is no device, if the device cannot use the window, or if the only mode waits for the display. The program then shows one warning. The renderer keeps one texture for all pictures (`picture_texture.rs`), and makes a new one only if SDL lost it.
+**Renderer of SDL.** It also starts without `--sdl-window` if there is no device, if the device cannot use the window, or if the only mode waits for the display. The program then shows one warning. The renderer keeps one texture for all pictures (`picture_texture.rs`), and makes a new one only if SDL lost it.
 
-**The renderer of SDL without the memory (not made).** SDL 3.4 has [`SDL_CreateGPURenderer`](https://wiki.libsdl.org/SDL3/SDL_CreateGPURenderer), which makes a renderer with an existing GPU device. Its textures can use an [existing GPU texture](https://wiki.libsdl.org/SDL3/SDL_CreateTextureWithProperties), such as the screen image (`documented`). But this renderer also uses the GPU for the window, so it is possibly not faster than `--gpu-window` (`guess`). It also needs SDL 3.4 and new `unsafe` code. The usual renderer of SDL has its own device, and it cannot use our images.
+**The renderer of SDL without the memory (not made).** SDL 3.4 has [`SDL_CreateGPURenderer`](https://wiki.libsdl.org/SDL3/SDL_CreateGPURenderer), which makes a renderer with an existing GPU device. Its textures can use an [existing GPU texture](https://wiki.libsdl.org/SDL3/SDL_CreateTextureWithProperties), such as the screen image (`documented`). But this renderer also uses the GPU for the window, so it is possibly not faster than our window of the GPU (`guess`). It also needs SDL 3.4 and new `unsafe` code. The usual renderer of SDL has its own device, and it cannot use our images.
 
 ## Decisions
 

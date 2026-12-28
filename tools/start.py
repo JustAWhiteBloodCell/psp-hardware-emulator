@@ -222,10 +222,10 @@ def examine_regions(console):
                          "Give this folder a different name, and use the same command again", "no-regions")
 
 
-def start(console, disc):
+def start(console, disc, options=()):
     if disc:
         examine_regions(console)
-    emulator = TOP / "target/fast/psp", "--console", console
+    emulator = TOP / "target/fast/psp", "--console", console, *options
     if not (console / "nand.changes").exists():
         print(FIRST_START + ("\nThen the game starts." if disc else ""), flush=True)
         run(*emulator)
@@ -250,8 +250,13 @@ def examine_version(version, ark):
 
 def same_words(args):
     """Give the files and the console of this start again, for a command that a person can paste."""
-    words = [args.updater, args.disc, *(("--console", args.console) if args.console else ())]
+    words = [args.updater, args.disc, *(("--console", args.console) if args.console else ()),
+             *window_options(args)]
     return shlex.join(str(word) for word in words if word)
+
+
+def window_options(args):
+    return ("--sdl-window",) if args.sdl_window else ()
 
 
 def find_ark(args, version):
@@ -292,7 +297,7 @@ def setup(args, out):
     if args.setup_only:
         out.ready(console)
     else:
-        start(console, disc)
+        start(console, disc, window_options(args))
 
 
 def read_arguments(argv):
@@ -301,6 +306,8 @@ def read_arguments(argv):
     parser.add_argument("disc", type=Path, nargs="?", help="the ISO file of a game")
     parser.add_argument("--ark", type=Path, metavar="FOLDER", help="the folder of an ARK-4 release, only for 6.61")
     parser.add_argument("--console", type=Path, metavar="FOLDER", help="a folder in firmware/consoles")
+    parser.add_argument("--sdl-window", action="store_true",
+                        help="draw the window without the GPU, if the picture is not smooth")
     parser.add_argument("--setup-only", action="store_true", help="do not start the emulator")
     parser.add_argument("--events", action="store_true",
                         help="write lines of JSON for the launcher app, see docs/setup-events.md")

@@ -71,18 +71,23 @@ fn end(mut child: Child) -> Output {
     child.wait_with_output().unwrap()
 }
 
-/// This driver of SDL has no GPU, so only a window that asks for one gives the warning.
+/// This driver of SDL has no GPU, so each window that asks for one gives a warning. The run then
+/// continues with the renderer of SDL.
 #[test]
-fn the_gpu_draws_the_window_only_with_the_option() {
+fn the_gpu_draws_the_window_without_an_option() {
     let place = with_files("window-type", &RED_PIXEL, |files| {
         make_place("window-type-place", files)
     });
-    for (pictures, options) in [("default", &[][..]), ("gpu", &["--gpu-window"])] {
+    for (pictures, options, warnings) in [
+        ("default", &[][..], 1),
+        ("gpu", &["--gpu-window"], 1),
+        ("sdl", &["--sdl-window"], 0),
+    ] {
         let output = end(start_with(&place, pictures, options));
         let text = String::from_utf8_lossy(&output.stderr);
         assert!(output.status.success(), "{text}");
-        let warns = text.contains("the renderer of SDL draws the window");
-        assert_eq!(warns, !options.is_empty(), "{text}");
+        let count = text.matches("the renderer of SDL draws the window").count();
+        assert_eq!(count, warnings, "{options:?}: {text}");
     }
 }
 

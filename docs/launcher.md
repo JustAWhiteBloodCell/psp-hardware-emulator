@@ -26,6 +26,14 @@ A console is a folder. See [Files of a console](playing.md#files-of-a-console). 
 - **Name.** GPUI has no field for text, so `new_name.rs` has a small one. It writes only at the end of the name, and it has no support for an input method, for example for Japanese.
 - **Deletion.** The app deletes a folder only if it knows each file in it. It never follows a link.
 
+**The app has no setting for the type of the window.** The [GPU draws it](design.md#window). If the picture is not smooth, start the same console without the app. Replace the name of the folder:
+
+```bash
+target/fast/psp --console firmware/consoles/psp-150 --sdl-window
+```
+
+For a disc, add `--disc` and the path of its ISO file. See [If the picture is not smooth](playing.md#if-the-picture-is-not-smooth).
+
 ## Discs
 
 The app reads the title, the number and the oldest firmware from `PARAM.SFO` in an ISO file. See [PARAM.SFO](formats/invented-disc.md#paramsfo). The value `PSP_SYSTEM_VER` has the oldest firmware. The page [UMD drive](hardware/umd.md) tells what the firmware does if it is older. A disc without this value has no warning.

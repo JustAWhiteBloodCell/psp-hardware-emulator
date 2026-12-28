@@ -6,7 +6,6 @@ use crate::{
     boot, disc_options,
     draw_pictures::DrawPictures,
     graphics,
-    host::Host,
     menu_state::MenuState,
     next_run,
     pixel_watch::PixelWatch,
@@ -19,7 +18,7 @@ use crate::{
     states::{self, States},
     stick_moves::StickMoves,
     video_library::HostDecoder,
-    window::Window,
+    window_options,
 };
 use psp_core::{
     graphics_engine::{GraphicsEngine, Stalls},
@@ -50,8 +49,7 @@ pub struct Request<'a> {
     stick_moves: StickMoves,
     disc: disc_options::Options<'a>,
     shows_reads: bool,
-    has_window: bool,
-    has_gpu_window: bool,
+    window: window_options::Options,
     accepts_each_certificate: bool,
     has_busy_video_unit: bool,
     graphics: graphics::Options,
@@ -75,8 +73,7 @@ impl<'a> Request<'a> {
             stick_moves: StickMoves::default(),
             disc: disc_options::Options::default(),
             shows_reads: false,
-            has_window: false,
-            has_gpu_window: false,
+            window: window_options::Options::default(),
             accepts_each_certificate: false,
             has_busy_video_unit: false,
             graphics: graphics::Options::default(),
@@ -87,11 +84,9 @@ impl<'a> Request<'a> {
         }
         request.next_run.examine()?;
         request.disc.examine()?;
-        if request.menu_state.is_some() && !request.has_window {
+        request.window.examine()?;
+        if request.menu_state.is_some() && !request.window.is_open {
             return Err("--menu-state needs --window".into());
-        }
-        if request.has_gpu_window && !request.has_window {
-            return Err("--gpu-window needs --window".into());
         }
         if request.shows_reads
             && request.disc.file.is_none()
@@ -179,8 +174,9 @@ impl<'a> Request<'a> {
             "--video-never-ready" => self.has_busy_video_unit = true,
             "--accept-certificates" => self.accepts_each_certificate = true,
             "--show-reads" => self.shows_reads = true,
-            "--window" => self.has_window = true,
-            "--gpu-window" => self.has_gpu_window = true,
+            "--window" => self.window.is_open = true,
+            "--gpu-window" => self.window.names_gpu = true,
+            "--sdl-window" => self.window.names_sdl = true,
             "--fast-stalls" => self.graphics.stalls = Stalls::Fast,
             "--draw-pictures" => {
                 let (Some(folder), Some(frame)) = (values.next(), values.next()) else {
@@ -232,7 +228,7 @@ impl<'a> Request<'a> {
             presses: &self.presses,
             stick_moves: &self.stick_moves,
             slots,
-            host: self.open_host()?,
+            host: self.window.open_host(&self.graphics.gpu)?,
             series: self.series_after(first / STEPS_PER_FRAME),
             power_notice: PowerNotice::default(),
             menu_state,
@@ -250,17 +246,6 @@ impl<'a> Request<'a> {
         }
         session.end(&machine)?;
         Ok(code)
-    }
-
-    fn open_host(&self) -> Result<Host> {
-        if !self.has_window {
-            return Host::without_window();
-        }
-        Ok(Host::with_window(if self.has_gpu_window {
-            Window::open_on(&self.graphics.gpu)?
-        } else {
-            Window::open()?
-        }))
     }
 
     /// The machine has all options that are not a file for the next run and not a medium.

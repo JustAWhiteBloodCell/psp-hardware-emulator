@@ -305,7 +305,7 @@ These are the conditions and limits:
 
 ## With a window of the GPU
 
-With `--gpu-window`, the GPU draws the [window](design.md#window) and not the renderer of SDL. We measured the two on 2026-12-27 with one trial program and the GPU in a virtual machine. Each value has two runs with 300 frames.
+The GPU draws the [window](design.md#window), and with `--sdl-window` the renderer of SDL draws it. We measured the two on 2026-12-27 with one trial program and the GPU in a virtual machine. Each value has two runs with 300 frames.
 
 | Median time for one frame, without the speed limit | Renderer of SDL | GPU |
 |---|---|---|
@@ -322,6 +322,8 @@ With `--gpu-window`, the GPU draws the [window](design.md#window) and not the re
 **We did not measure a real display.** There, the driver usually gives the image to the display without this copy, so the time can be shorter (`guess`). The measurement below can give the answer.
 
 ### Your display
+
+The GPU is the default [by a decision](design.md#window), because no person measured a real display. If the renderer of SDL is better on your display, start the emulator with [`--sdl-window`](playing.md#if-the-picture-is-not-smooth).
 
 This command compares the two types of window on your display. Do the [first setup](playing.md#6-do-the-first-setup) of the console before it, and replace the name of its folder:
 
