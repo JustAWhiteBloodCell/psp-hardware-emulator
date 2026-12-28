@@ -57,6 +57,12 @@ static uint32_t time_since(uint32_t time)
     return ge_time() - time;
 }
 
+/* The console does not go into the sleep mode before its next usual time for that. */
+static void keep_awake(void)
+{
+    scePowerTick(PSP_POWER_TICK_ALL);
+}
+
 int write_file(const void *data, uint32_t size)
 {
     const uint8_t *bytes = data;
@@ -64,8 +70,7 @@ int write_file(const void *data, uint32_t size)
         uint32_t part = size < BLOCK ? size : BLOCK;
         if (time_since(start_time) > FILE_TIME)
             return 0;
-        /* The console then does not go into the sleep mode. */
-        scePowerTick(PSP_POWER_TICK_ALL);
+        keep_awake();
         if (sceIoWrite(file, bytes, part) != (int)part)
             return 0;
         bytes += part;
@@ -138,6 +143,7 @@ int ge_run(const uint32_t *list, uint32_t count)
     (void)count;
     if (time_since(start_time) > RUN_TIME)
         return 0;
+    keep_awake();
     sceKernelDcacheWritebackAll();
     int number = sceGeListEnQueue(list, 0, -1, 0);
     if (number < 0)

@@ -93,12 +93,12 @@ class ModelTest(unittest.TestCase):
                 self.assertFalse(is_accepted(result.stdout))
 
     def test_no_draw_starts_after_the_time_limit(self):
-        result = self.run_model(RULE, -1, 100_000)
+        result = self.run_model(RULE, -1, 1_100_000)
         self.assert_outcome(result, TIME_IS_OVER)
         found = measurement.read(result.stdout)
-        self.assertEqual(depths.words(found, "RESULT")[1], 800_000)
-        self.assertEqual(len(depths.words(found, "PLACES")), 8 * depths.PARTS)
-        self.assertEqual(depths.words(found, "FORMAT"), [])
+        self.assertEqual(depths.words(found, "RESULT")[1], 19 * 1_100_000)
+        self.assertEqual(len(depths.words(found, "COPY")), 7 * depths.PARTS)
+        self.assertEqual(depths.words(found, "TEXTURE"), [])
         self.assertEqual(different(result.stdout)[0], set())
 
     def test_the_run_has_so_many_lists(self):
@@ -134,7 +134,7 @@ class ModelTest(unittest.TestCase):
         self.assertTrue(result.stdout.endswith(b"\ncomplete\n"))
 
     def test_the_reader_tells_each_outcome(self):
-        texts = {(-1, 1000): "all reads", (-1, 100_000): "TIME WAS OVER", (3, 1000): "GE STOPPED",
+        texts = {(-1, 1000): "all reads", (-1, 1_100_000): "TIME WAS OVER", (3, 1000): "GE STOPPED",
                  (-1, 1000, RESTORE_CALL, 2): "Restart the console"}
         for arguments, text in texts.items():
             result = self.run_model(RULE, *arguments)

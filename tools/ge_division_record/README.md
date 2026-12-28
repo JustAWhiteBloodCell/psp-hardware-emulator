@@ -20,7 +20,7 @@ What the program does not do:
 - It is a usual program in user mode, with no access to the kernel.
 - It does not read data that identifies you or your console. The file contains only our inputs and the pixels.
 
-**Time.** We expect some seconds, but we did not measure it. After 90 seconds, the program draws no more lists. It waits not more than 2 seconds for each list. If the GE does not answer, the program cancels the list and ends with "ERROR". The run `depths` starts no new draw after 0.8 seconds. After 110 seconds, the program starts no more writes, and the last text stays for 3 seconds. Thus a run ends in less than two minutes. One write to the computer has no time limit, so do not remove the cable during the run. If a write stops, see [If the run fails](#if-the-run-depths-fails).
+**Time.** We expect some seconds, but we did not measure it. After 90 seconds, the program draws no more lists. It waits not more than 2 seconds for each list. If the GE does not answer, the program cancels the list and ends with "ERROR". The run `depths` starts no new draw after 20 seconds, so the width is different for less than 25 seconds. We expect 1 to 3 seconds, but this is a `guess`: the CPU reads and writes the graphics memory more than one million times, and we do not know the time of one access. After 110 seconds, the program starts no more writes, and the last text stays for 3 seconds. Thus a run ends in less than two minutes. One write to the computer has no time limit, so do not remove the cable during the run. If a write stops, see [If the run fails](#if-the-run-depths-fails).
 
 ### Start through PSPLINK
 

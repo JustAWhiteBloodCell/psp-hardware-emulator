@@ -15,7 +15,7 @@
 #ifndef PALETTE_RANGES
 #define PALETTE_RANGES RANGES
 #endif
-#define MOST_TIME 800000 /* microseconds */
+#define MOST_TIME 20000000 /* microseconds to the last draw */
 #define USUAL_WIDTH 0x400
 #define WIDTHS 5
 #define FORMATS 2

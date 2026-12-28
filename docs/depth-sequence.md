@@ -90,7 +90,7 @@ This is one more run of the GE division recorder, `./ge_division_record.prx dept
 
 **Records.** The program does not record each pixel. For each 32 bytes, it records the first number, and one bit that tells if the other numbers follow it. That is 2,048 records of 32 bits for each read of 64 KiB. `PLACES` and `RANGES` have 40 reads, so the complete file has approximately 430 KB.
 
-**Time.** We expect less than one second for the draws and the reads, but this is a `guess`. The program examines the clock before each draw. After 0.8 seconds, it starts no new draw, restores T and ends the file. The transfer to the computer comes after this, and is not in this time.
+**Time.** We expect 1 to 3 seconds for the draws and the reads, but this is a `guess`. The CPU makes more than one million accesses to the graphics memory without its cache, and we do not know the time of one access. The program examines the clock before each draw. After 20 seconds, it starts no new draw, restores T and ends the file. It waits not more than 2 seconds for each draw. The transfer to the computer comes after this, and is not in this time.
 
 **Test before the run.** One model in `test_depths_ge.c` has the rule of our page, and three others have the usual sequence in one part. The reader accepts the first one and refuses the others. This shows that the measurement can find a difference. The run also got to its end [in our emulator](../tools/ge_division_record/README.md#results).
 
