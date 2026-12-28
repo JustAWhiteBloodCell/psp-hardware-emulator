@@ -42,12 +42,12 @@ Copy this block into a terminal, in the folder of this repository. It starts the
 
 ```bash
 mkdir -p firmware/ge-times && cp tools/ge_time_record/ge_time_record.prx firmware/ge-times/
-(cd firmware/ge-times && rm -f short.bin && exec ~/pspdev/bin/usbhostfs_pc) > firmware/ge-times/usb.log 2>&1 &
+(cd firmware/ge-times && rm -f short.bin && exec ~/pspdev/bin/usbhostfs_pc < /dev/null) > firmware/ge-times/usb.log 2>&1 &
 sleep 3
-~/pspdev/bin/pspsh -e "host0:/ge_time_record.prx short"
+timeout 20 ~/pspdev/bin/pspsh -e "host0:/ge_time_record.prx short"
 timeout 120 sh -c 'until python3 -I tools/ge_time_record/times.py firmware/ge-times/short.bin > firmware/ge-times/short.txt 2>&1; do sleep 2; done'
 cat firmware/ge-times/short.txt
-kill %1
+kill $!
 ```
 
 The console shows this text. The line with `flat` is the name of the present case, and it changes:
@@ -73,6 +73,7 @@ Each run stays in the memory of the console until you restart PSPLINK. `modlist`
 |---|---|
 | `ERROR: the file is not complete.` | A list needed more than 2 seconds, or the time was over. The file has all cases before that. Send us the name of the last case |
 | `ERROR: the program is not on the Memory Stick or on host0.` | Start `usbhostfs_pc` in the folder of the program |
+| No text on the console, and `No such file` on the computer | PSPLINK did not answer. Look at `firmware/ge-times/usb.log`. It must have the line `Connected to device` |
 | `NOT COMPLETE` on the computer, but `Complete.` on the console | Run the last command of the block again |
 | The console does not react | Hold the power switch up until the console goes off. The program changes nothing that stays |
 

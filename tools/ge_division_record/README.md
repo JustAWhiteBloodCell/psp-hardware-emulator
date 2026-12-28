@@ -43,12 +43,12 @@ This block needs the [build](#build) and PSPLINK on the console, with the USB ca
 
 ```bash
 mkdir -p firmware/ge-depths && cp tools/ge_division_record/ge_division_record.prx firmware/ge-depths/
-(cd firmware/ge-depths && rm -f depths.bin && exec ~/pspdev/bin/usbhostfs_pc) > firmware/ge-depths/usb.log 2>&1 &
+(cd firmware/ge-depths && rm -f depths.bin && exec ~/pspdev/bin/usbhostfs_pc < /dev/null) > firmware/ge-depths/usb.log 2>&1 &
 sleep 3
-~/pspdev/bin/pspsh -e "host0:/ge_division_record.prx depths"
+timeout 20 ~/pspdev/bin/pspsh -e "host0:/ge_division_record.prx depths"
 timeout 120 sh -c 'until python3 -I tools/ge_division_record/depths.py firmware/ge-depths/depths.bin > firmware/ge-depths/depths.txt 2>&1; do sleep 2; done'
 cat firmware/ge-depths/depths.txt
-kill %1
+kill $!
 ```
 
 - **What it changes:** one setting of the graphics memory, which it restores, and the picture in the graphics memory.
@@ -79,6 +79,7 @@ For the runs `short` and `full`, replace `depths` in the block with the name of 
 | `ERROR: the GE stopped.` | The file has the reads before that. Send it to us |
 | `ERROR: the file is not complete.` | The connection stopped. Start the block again |
 | `ERROR: start the program from host0.` | Start `usbhostfs_pc` in the folder of the program |
+| No text on the console, and `No such file` on the computer | PSPLINK did not answer. Look at `firmware/ge-depths/usb.log`. It must have the line `Connected to device` |
 | The first text is there, but no `Complete.` after two minutes | A write to the computer stopped. The setting is already back at that time. Hold the power switch up until the console goes off, and start it again. Then start the block again |
 | The console does not react | Do the same. The program changes nothing that stays |
 
