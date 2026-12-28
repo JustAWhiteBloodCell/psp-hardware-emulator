@@ -1,7 +1,7 @@
 //! The interface to the program that draws. See docs/hardware/graphics-engine.md#renderer.
 
 use super::state::State;
-use crate::{fault::Fault, memory::Memory};
+use crate::{fault::Fault, memory::Memory, scanout::Framebuffer};
 use std::ops::Range;
 
 /// All buffers have an address in this area.
@@ -17,6 +17,13 @@ pub trait Renderer {
     /// can change them, so the next draw must read them again. The memory possibly has only this
     /// area, so the renderer must not use other addresses.
     fn write_back(&mut self, area: &Range<u64>, memory: &mut Memory) -> Result<(), Fault>;
+
+    /// Shows the picture without a write-back, if one buffer has all its pixels. If the result is
+    /// `false`, nothing changed, and the picture must come from the memory. A renderer can always
+    /// say this.
+    fn show(&mut self, _: &Framebuffer) -> Result<bool, Fault> {
+        Ok(false)
+    }
 }
 
 pub struct Draw<'a> {

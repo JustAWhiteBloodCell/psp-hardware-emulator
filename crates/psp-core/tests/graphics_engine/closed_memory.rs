@@ -5,7 +5,7 @@ use super::{
     recorder::{Call, Recorder},
     *,
 };
-use psp_core::{bus::Bus, saved_state::StateFile};
+use psp_core::{bus::Bus, saved_state::StateFile, scanout::Framebuffer, screen::PixelFormat};
 use std::ops::Range;
 
 const DRAW: u32 = 0x0400_0001;
@@ -266,5 +266,59 @@ fn a_copy_opens_only_its_two_areas() {
             .map(|at: usize| areas[at].clone())
             .collect();
         assert_eq!(recorder.take_written(), expected, "{name}");
+    }
+}
+
+const PICTURE: Framebuffer = Framebuffer {
+    address: TARGET,
+    stride: 512,
+    format: PixelFormat::Rgba8888,
+};
+
+/// The renderer compares the buffers, so the engine gives it also a different format.
+#[test]
+fn the_engine_asks_the_renderer_only_for_a_complete_picture() {
+    let after = PhysAddr(TARGET.0 + 4);
+    let half = PixelFormat::Rgb565;
+    let at = |address| Framebuffer { address, ..PICTURE };
+    let cases = [
+        ("the buffer", PICTURE, true),
+        (
+            "a different format",
+            Framebuffer {
+                format: half,
+                ..PICTURE
+            },
+            true,
+        ),
+        ("one pixel after the buffer", at(after), false),
+        ("a different buffer", at(SECOND_TARGET), false),
+        ("the main RAM", at(PhysAddr(0x0800_0000)), false),
+    ];
+    for (name, picture, expected) in cases {
+        let (mut bench, recorder) = bench();
+        run_with_stalls(&mut bench, &[], &[DRAW]);
+        assert_eq!(bench.memory.show(&picture), Ok(expected), "{name}");
+        let shown = expected.then_some(picture);
+        assert_eq!(recorder.take_shown(), Vec::from_iter(shown), "{name}");
+        assert_eq!(bench.memory.openings(), 0, "{name}");
+    }
+}
+
+/// The renderer does not have the pixels of the CPU.
+#[test]
+fn an_access_of_the_cpu_ends_the_way_without_the_memory() {
+    let accesses: [fn(&mut Memory); 2] = [
+        |memory| memory.write(TARGET, [9]).unwrap(),
+        |memory| assert!(memory.read::<1>(TARGET).is_ok()),
+    ];
+    for access in accesses {
+        let (mut bench, _) = bench();
+        assert_eq!(bench.memory.show(&PICTURE), Ok(false), "before a draw");
+        run_with_stalls(&mut bench, &[], &[DRAW]);
+        access(&mut bench.memory);
+        assert_eq!(bench.memory.show(&PICTURE), Ok(false));
+        run_with_stalls(&mut bench, &[], &[DRAW]);
+        assert_eq!(bench.memory.show(&PICTURE), Ok(true));
     }
 }

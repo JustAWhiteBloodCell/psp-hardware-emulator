@@ -7,7 +7,7 @@ use super::{
     state::State,
     unsupported,
 };
-use crate::{closed_memory::NewerData, fault::Fault, memory::Memory};
+use crate::{closed_memory::NewerData, fault::Fault, memory::Memory, scanout::Framebuffer};
 use std::{cell::RefCell, ops::Range, rc::Rc};
 
 /// The memory has the other handle while it is closed.
@@ -94,5 +94,12 @@ impl OnGpu {
 impl NewerData for OnGpu {
     fn write_back(&mut self, area: &Range<u64>, memory: &mut Memory) -> Result<(), Fault> {
         self.write_back_all(area, memory)
+    }
+
+    fn show(&mut self, picture: &Framebuffer) -> Result<bool, Fault> {
+        match &mut self.renderer {
+            Some(renderer) if self.changes.contain(&picture.addresses()) => renderer.show(picture),
+            _ => Ok(false),
+        }
     }
 }

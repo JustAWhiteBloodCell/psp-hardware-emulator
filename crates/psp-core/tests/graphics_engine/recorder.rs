@@ -8,6 +8,7 @@ use psp_core::{
         state::State,
     },
     memory::Memory,
+    scanout::Framebuffer,
 };
 use std::{cell::RefCell, ops::Range, rc::Rc};
 
@@ -26,6 +27,7 @@ pub enum Call {
 pub struct Recorder {
     calls: Rc<RefCell<Vec<Call>>>,
     written: Rc<RefCell<Vec<Range<u64>>>>,
+    shown: Rc<RefCell<Vec<Framebuffer>>>,
     targets: Vec<PhysAddr>,
 }
 
@@ -40,6 +42,10 @@ impl Recorder {
     /// The areas of all write-backs after the last call.
     pub fn take_written(&self) -> Vec<Range<u64>> {
         self.written.take()
+    }
+
+    pub fn take_shown(&self) -> Vec<Framebuffer> {
+        self.shown.take()
     }
 }
 
@@ -63,5 +69,10 @@ impl Renderer for Recorder {
         let is_in_area = |target: &mut PhysAddr| area.contains(&target.0.into());
         let mut targets = self.targets.extract_if(.., is_in_area);
         targets.try_for_each(|target| memory.write(target, Self::PIXEL))
+    }
+
+    fn show(&mut self, picture: &Framebuffer) -> Result<bool, Fault> {
+        self.shown.borrow_mut().push(*picture);
+        Ok(true)
     }
 }

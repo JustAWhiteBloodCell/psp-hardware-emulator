@@ -4,7 +4,7 @@ use super::{
     state::{State, TextureLevel},
     texture_memory::in_second_range,
 };
-use crate::closed_memory::have_common_byte;
+use crate::closed_memory::{contains, have_common_byte};
 use std::ops::Range;
 
 const DEPTH_SIZE: u64 = 2;
@@ -43,6 +43,11 @@ impl Changes {
 
     pub fn areas(&self) -> &[Range<u64>] {
         &self.0
+    }
+
+    /// One area has all these addresses.
+    pub fn contain(&self, addresses: &Range<u64>) -> bool {
+        self.0.iter().any(|area| contains(area, addresses))
     }
 
     /// Removes one area that has a common byte with these addresses.

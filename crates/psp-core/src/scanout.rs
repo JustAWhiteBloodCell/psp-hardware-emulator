@@ -8,6 +8,7 @@ use crate::{
     saved_state::{SectionId, StateError, StateFile},
     screen::{HEIGHT, PixelFormat, WIDTH, to_rgb},
 };
+use std::ops::Range;
 
 const DEVICE: &str = "scanout";
 const ADDRESS: u32 = 0x00;
@@ -28,14 +29,23 @@ pub struct Framebuffer {
 }
 
 impl Framebuffer {
+    /// From the first byte of the picture to the last one.
+    pub fn addresses(&self) -> Range<u64> {
+        let start = u64::from(self.address.0);
+        start..start + self.size() as u64
+    }
+
+    fn size(&self) -> usize {
+        (self.stride * (HEIGHT - 1) + WIDTH) * self.format.size()
+    }
+
     /// Read the picture as RGB bytes.
     #[expect(
         clippy::expect_used,
         reason = "the slice has the size that to_rgb needs"
     )]
     pub fn rgb(&self, memory: &Memory) -> Result<Vec<u8>, Fault> {
-        let pixels = self.stride * (HEIGHT - 1) + WIDTH;
-        let bytes = memory.slice(self.address, pixels * self.format.size())?;
+        let bytes = memory.slice(self.address, self.size())?;
         Ok(to_rgb(bytes, self.stride, self.format).expect("the slice has all pixels"))
     }
 }

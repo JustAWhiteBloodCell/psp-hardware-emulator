@@ -5,6 +5,7 @@ use crate::{
     decoded_code::DecodedCode,
     fault::Fault,
     saved_state::{SectionId, StateError, StateFile},
+    scanout::Framebuffer,
 };
 use std::{cell::RefCell, ops::Range, rc::Rc};
 
@@ -135,6 +136,13 @@ impl Memory {
             *data = new;
         }
         Ok(())
+    }
+
+    /// Asks the part with the newer data to show a picture. An open memory gives `false`. See
+    /// docs/design.md#screen-image
+    pub fn show(&self, picture: &Framebuffer) -> Result<bool, Fault> {
+        let closed = self.closed.as_ref();
+        closed.map_or(Ok(false), |closed| closed.show(picture))
     }
 
     /// How many times an access needed the newer data of an area. This is not state of the console.

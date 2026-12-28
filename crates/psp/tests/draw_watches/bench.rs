@@ -11,6 +11,8 @@ use psp_core::{
         state::State,
     },
     memory::Memory,
+    scanout::Framebuffer,
+    screen::PixelFormat,
 };
 use std::{cell::Cell, ops::Range, rc::Rc};
 
@@ -57,6 +59,10 @@ impl Renderer for Painter {
             memory.write(PhysAddr(at), color.to_le_bytes())?;
         }
         Ok(())
+    }
+
+    fn show(&mut self, _: &Framebuffer) -> Result<bool, Fault> {
+        Ok(true)
     }
 }
 
@@ -114,6 +120,16 @@ impl Bench {
         self.store(LIST, &list);
         self.engine.write(0x108, LIST, &mut self.memory).unwrap();
         self.engine.write(0x100, 1, &mut self.memory).unwrap();
+    }
+
+    /// Tells if the renderer behind the watch shows the color buffer.
+    pub fn shows_picture(&self) -> bool {
+        let picture = Framebuffer {
+            address: PhysAddr(self.colors),
+            stride: STRIDE as usize,
+            format: PixelFormat::Rgba8888,
+        };
+        self.memory.show(&picture).unwrap()
     }
 
     /// The lines of the text after the run.

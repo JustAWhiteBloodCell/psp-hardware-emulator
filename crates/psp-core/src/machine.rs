@@ -308,6 +308,13 @@ impl Machine {
         warnings
     }
 
+    /// Asks the renderer to show the present picture without the memory. If the result is `false`,
+    /// use `picture`. See docs/design.md#screen-image
+    pub fn show_picture(&self) -> Result<bool, Fault> {
+        let framebuffer = self.scanout.borrow().framebuffer();
+        framebuffer.map_or(Ok(false), |picture| self.bus.memory.show(&picture))
+    }
+
     /// The picture as RGB bytes, or nothing if the scanout is off.
     pub fn picture(&self) -> Result<Option<Vec<u8>>, Fault> {
         let framebuffer = self.scanout.borrow().framebuffer();

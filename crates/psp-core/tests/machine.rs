@@ -17,6 +17,7 @@ use psp_core::{
     nand::{IMAGE_SIZE, NandImage},
     processor::Processor,
     saved_state::Section,
+    scanout::Framebuffer,
     screen::{HEIGHT, WIDTH},
     syscon::KeptState,
 };
@@ -454,6 +455,55 @@ fn the_renderer_of_the_program_draws() {
     run(&mut machine, 40);
     let pixel = machine.bus.read32(PhysAddr(0x0400_0000));
     assert_eq!(pixel, Ok(0x0000_00FF));
+}
+
+/// Draws nothing, and shows each picture.
+struct Screen;
+
+impl Renderer for Screen {
+    fn draw(&mut self, _: &Draw<'_>, _: &State, _: &mut Memory) -> Result<(), Fault> {
+        Ok(())
+    }
+
+    fn write_back(&mut self, _: &Range<u64>, _: &mut Memory) -> Result<(), Fault> {
+        Ok(())
+    }
+
+    fn show(&mut self, _: &Framebuffer) -> Result<bool, Fault> {
+        Ok(true)
+    }
+}
+
+#[test]
+fn the_renderer_shows_the_picture_of_the_scanout() {
+    // The buffer of the draw has 480 x 272 pixels of 32 bits, and a line has 512.
+    let list = [
+        0x1008_0000,
+        0x0100_2000,
+        0x1280_0100,
+        0x9D04_0200,
+        0xD200_0003,
+        0xD504_3DDF,
+        0x0400_0001,
+        0x0C00_0000,
+    ];
+    let list = (0x0800_1000..).step_by(4).zip(list);
+    let start = [(0x1D40_0108, 0x0800_1000), (0x1D40_0100, 1)];
+    let settings: Vec<_> = list.chain(start).collect();
+    let scanout = [
+        (0x1C80_0100, 0x0400_0000),
+        (0x1C80_0104, 3),
+        (0x1C80_0108, 480),
+        (0x1C80_010C, 512),
+    ];
+    for (config, expected) in [(0, false), (1, true)] {
+        let engine = GraphicsEngine::with_renderer(Box::new(Screen));
+        let writes = [&settings[..], &scanout, &[(0x1C80_0110, config)]].concat();
+        let mut machine = machine_with(engine, &writes);
+        assert_eq!(machine.show_picture(), Ok(false), "before the draw");
+        run(&mut machine, 90);
+        assert_eq!(machine.show_picture(), Ok(expected), "{config}");
+    }
 }
 
 #[test]

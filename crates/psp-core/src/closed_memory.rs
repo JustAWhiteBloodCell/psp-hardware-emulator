@@ -1,7 +1,7 @@
 //! The graphics memory while a different part has newer data. See
 //! docs/design.md#closed-graphics-memory
 
-use crate::{fault::Fault, memory::Memory};
+use crate::{fault::Fault, memory::Memory, scanout::Framebuffer};
 use std::{
     cell::{OnceCell, RefCell},
     ops::Range,
@@ -12,6 +12,11 @@ use std::{
 pub trait NewerData {
     /// Writes the data of one area. The memory has only this area.
     fn write_back(&mut self, area: &Range<u64>, memory: &mut Memory) -> Result<(), Fault>;
+
+    /// Shows a picture without the memory. If the result is `false`, nothing changed.
+    fn show(&mut self, _: &Framebuffer) -> Result<bool, Fault> {
+        Ok(false)
+    }
 }
 
 /// The bytes are not in the memory, so an access cannot find old ones by accident.
@@ -103,6 +108,11 @@ impl Closed {
         Ok(self.bytes)
     }
 
+    /// Asks the part to show a picture. This opens no area.
+    pub fn show(&self, picture: &Framebuffer) -> Result<bool, Fault> {
+        self.part.borrow_mut().show(picture)
+    }
+
     pub fn has_areas(&self) -> bool {
         !self.areas.is_empty()
     }
@@ -177,7 +187,7 @@ pub fn have_common_byte(one: &Range<u64>, other: &Range<u64>) -> bool {
     one.start.max(other.start) < one.end.min(other.end)
 }
 
-fn contains(outer: &Range<u64>, inner: &Range<u64>) -> bool {
+pub(crate) fn contains(outer: &Range<u64>, inner: &Range<u64>) -> bool {
     outer.start <= inner.start && inner.end <= outer.end
 }
 

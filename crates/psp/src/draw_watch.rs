@@ -7,6 +7,7 @@ use psp_core::{
         state::State,
     },
     memory::Memory,
+    scanout::Framebuffer,
 };
 use std::{
     cell::{Cell, RefCell},
@@ -127,5 +128,9 @@ impl Renderer for WatchingRenderer {
 
     fn write_back(&mut self, area: &Range<u64>, memory: &mut Memory) -> Result<(), Fault> {
         self.renderer.write_back(area, memory)
+    }
+
+    fn show(&mut self, picture: &Framebuffer) -> Result<bool, Fault> {
+        self.renderer.show(picture)
     }
 }

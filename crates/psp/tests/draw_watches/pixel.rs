@@ -106,3 +106,11 @@ fn an_error_names_the_value_that_is_not_correct() {
         assert!(error.contains(expected), "{error}");
     }
 }
+
+#[test]
+fn the_renderer_behind_a_watch_shows_the_picture() {
+    let mut bench = bench("15", "7", "2");
+    assert!(!bench.shows_picture());
+    bench.draw(1, &[LEFT]);
+    assert!(bench.shows_picture());
+}
