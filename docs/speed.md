@@ -337,6 +337,21 @@ We tried the command two times in Xephyr on 2026-12-27, with a console of 1.50 a
 | Renderer of SDL | 11.3 ms and 11.5 ms | 11.5 ms and 11.7 ms | 6 and 1 |
 | GPU | 13.3 ms and 13.9 ms | 14.7 ms and 15.2 ms | 492 and 593 |
 
+## The picture without the memory
+
+The renderer can give a picture to the [screen image](design.md#screen-image) and not to the memory. We measured this on 2026-12-27 with the GPU in a virtual machine, without a window and without the speed limit. Each value is the mean of 300 frames, and there are two runs. The window does not use this way yet.
+
+| Time for one frame | Menu of 1.50 | Title |
+|---|---|---|
+| The picture comes from the memory | 6.5 ms and 6.0 ms | 11.9 ms and 11.9 ms |
+| `show_picture` | 3.6 ms and 3.3 ms | 9.2 ms and 9.3 ms |
+| No picture | 3.3 ms and 3.3 ms | 9.3 ms and 9.4 ms |
+
+- **All 300 pictures of each run used the short way.** Its copy needs 0.03 ms, and the read of the picture needs 2.0 ms to 2.3 ms. The remaining gain is probably in the draws, which then need no new upload (`inferred` from the counts of the uploads in the tests).
+- **The slow path of the memory is not a problem in these scenes.** Without a read of the picture, the graphics memory [stays closed](design.md#closed-graphics-memory), so each access of the CPU to it is slow. The menu has 155 of these accesses in each frame, and the title has 5,415. All of them are writes. The number is the same if the picture comes from the memory, because one closed area is sufficient for the slow path.
+- **These writes need 0.005 ms and 0.16 ms in each frame.** One more run with a clock in the slow functions gave this. It does not include the longer way of the CPU to these functions, which we did not measure alone.
+- **We did not measure a mission.** A program that writes many pixels with the CPU can have much more of these accesses.
+
 ## Where the time goes
 
 This section and the next ones use commit `6d18eaf`, with the slower clock.
