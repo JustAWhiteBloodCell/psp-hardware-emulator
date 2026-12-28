@@ -2,7 +2,7 @@
 
 This page tells where the time of the emulator goes, and compares the ways to make machine code for the main CPU (a JIT). It is a base for the decisions of the owner. From its proposals, the emulator has [more waiting draws](#more-waiting-draws), [kept buffers](#kept-buffers), a [larger fast path](#possible-changes) and [short loops](#the-two-cpus-at-work) for the two CPUs.
 
-**Result.** In a heavy scene, the renderer has the largest cost. With the software driver, this cost is the wait for the drawing. With the GPU in our virtual machine, it was the [creation of new buffers](#one-frame-of-the-mission), and the renderer now [keeps them](#kept-buffers). A JIT alone does not help there. After the graphics are faster, the main CPU becomes the limit, and full speed then needs faster machine code. But a [JIT trial](#jit-trial) for the main CPU alone gave almost no gain. The GPU in our virtual machine is now faster than the software driver. With it and without a window, the title is [faster than full speed](#one-frame-now), but the mission is not. [With a window](#with-a-window), the title is also slower than full speed.
+**Result.** In a heavy scene, the renderer has the largest cost. With the software driver, this cost is the wait for the drawing. With the GPU in our virtual machine, it was the [creation of new buffers](#one-frame-of-the-mission), and the renderer now [keeps them](#kept-buffers). It also [keeps the images](#kept-targets) of several color buffers. A JIT alone does not help there. After the graphics are faster, the main CPU becomes the limit, and full speed then needs faster machine code. But a [JIT trial](#jit-trial) for the main CPU alone gave almost no gain. The GPU in our virtual machine is now faster than the software driver. With it and without a window, the title is [faster than full speed](#one-frame-now), but the mission is not. [With a window](#with-a-window), the title is also slower than full speed.
 
 ## Conditions
 
@@ -11,7 +11,7 @@ All times and counts on this page are `inferred` from the emulator, and no numbe
 - The two scenes are from a real game on 6.61: its title, and the start of a mission.
 - **Measured with a software driver** (llvmpipe with 8 threads), except in [The GPU in a virtual machine](#the-gpu-in-a-virtual-machine). The waits and the times of a real GPU are very different.
 - The program is a release build of commit `6d18eaf`, without a window and without pictures. A window reads each picture, so it needs more time.
-- At this commit, the main CPU always has 222 MHz. The later [clock of the CPU](design.md#ticks) gives it a maximum of 333 MHz in this game. Only the next seven sections, the [JIT trial](#jit-trial), [The two CPUs at work](#the-two-cpus-at-work) and [The fast path of the main CPU](#the-fast-path-of-the-main-cpu) use the later clock.
+- At this commit, the main CPU always has 222 MHz. The later [clock of the CPU](design.md#ticks) gives it a maximum of 333 MHz in this game. Only the sections before [Where the time goes](#where-the-time-goes), the [JIT trial](#jit-trial), [The two CPUs at work](#the-two-cpus-at-work) and [The fast path of the main CPU](#the-fast-path-of-the-main-cpu) use the later clock.
 - No other large program ran during the measurement of the times. The first 20 frames after the load of the state are not in the numbers.
 - There were two runs for each scene. The tables have the first one. All large parts of the second one differ by less than 4 %.
 - The instrument was a patch outside git. A thread read the active part of the emulator each millisecond.
@@ -67,7 +67,7 @@ All other pixels of these two pictures are equal. In the title, 158 pictures wer
 
 **The emulator has change A of the [possible changes](#possible-changes). Change B is only a trial, and the emulator does not have it.** With A, a maximum of 16,384 [draws can wait](design.md#waiting-draws), and their textures can have 64 MiB. Before, the maximum was 256 draws.
 
-We measured the two changes on `fab64d8`, which has none of them. The next four sections, [The two CPUs at work](#the-two-cpus-at-work) and the [JIT trial](#jit-trial) use commits with A, and also the measurements of D and E. The other times on this page are from commits without A.
+We measured the two changes on `fab64d8`, which has none of them. The later sections before [Where the time goes](#where-the-time-goes), [The two CPUs at work](#the-two-cpus-at-work) and the [JIT trial](#jit-trial) use commits with A, and also the measurements of D and E. The other times on this page are from commits without A.
 
 | Mission | Without the changes | A | A and B (trial) |
 |---|---|---|---|
@@ -159,6 +159,7 @@ Full speed needs 16.7 ms for each frame. We measured the complete frame on 2026-
 | Title | 14.1 ms and 13.9 ms | 25.2 ms and 25.5 ms |
 | Mission | 311 ms and 307 ms | 1,020 ms and 1,025 ms |
 
+- **These are not the newest times.** With [kept targets](#kept-targets), the frames are shorter.
 - **The title is faster than full speed with the GPU.** This is without a window, without sound output and without pictures. It is one scene with 300 frames, so other scenes can be slower.
 - **The mission needs approximately 18 times the time of full speed with the GPU**, and approximately 61 times with the software driver.
 
@@ -174,7 +175,7 @@ Full speed needs 16.7 ms for each frame. We measured the complete frame on 2026-
 - **Two of nine runs in the second column were slow** with the software driver, with 1,211 ms and 1,213 ms. The others needed a maximum of 1,120 ms. We do not know the cause.
 - **The time for new images of the textures also went away**, but the renderer still makes them. Possibly it was a cost of the new buffers (`guess`).
 
-**The parts of one frame before the short loops.** They are from commit `9617668` with the two changes, as a mean of two runs. The instrument makes a frame up to 6 % longer. The emulator needs less time now. The [next section](#images-that-nobody-reads) has the present parts for the GPU.
+**The parts of one frame before the short loops.** They are from commit `9617668` with the two changes, as a mean of two runs. The instrument makes a frame up to 6 % longer. The emulator needs less time now. The [next section](#images-that-nobody-reads) has later parts for the GPU.
 
 | Part | Mission, GPU | Mission, software driver | Title, GPU | Title, software driver |
 |---|---|---|---|---|
@@ -203,9 +204,9 @@ We examined the mission on the GPU again on 2026-12-27, at commit `862a83a`. A f
 | Wait for the depths | 0.9 ms and 1.0 ms | 0.3 ms and 0.3 ms |
 | Work of the renderer on the CPU | 74 ms and 72 ms | 2.7 ms and 2.8 ms |
 
-**The game reads the result of no wait.** In 39 frames, all 105 groups of draws had the same end:
+**The game read the result of no wait.** In 39 frames, all 105 groups of draws had the same end:
 
-- **Colors and depths.** The game continues with its second color buffer. The renderer has only one color buffer on the GPU, so it writes the old one to the memory. No CPU, DMA channel or copy of the GE read it. With a displayed picture, the picture is the only reader, one time for each frame.
+- **Colors and depths.** The game continues with its second color buffer. The renderer had only one color buffer on the GPU, so it wrote the old one to the memory. It now [keeps both](#kept-targets). No CPU, DMA channel or copy of the GE read it. With a displayed picture, the picture is the only reader, one time for each frame.
 - **Positions.** The renderer needs them itself, to [divide the draws into passes](design.md#positions-from-the-gpu).
 
 **The GPU got its work late.** The renderer submitted the draws only when it needed the pixels, and then it waited. Before that, the emulator worked for 26 ms to 127 ms, and the GPU had nothing to do.
@@ -213,6 +214,24 @@ We examined the mission on the GPU again on 2026-12-27, at commit `862a83a`. A f
 **The mission draws 2.67 images for each displayed frame.** These are 160 images in one second, and the title draws exactly one for each frame. The mission changes its two buffers without a wait for the display. The probable cause is that a list [takes no time](hardware/graphics-engine.md#emulation) in the emulator, so the game never waits for the GE (`guess`). On a console, the memory can also be slower.
 
 **This measurement on a console is missing:** the time from the start of a list to its end, for different numbers of vertices, pixels and textures. The number of images that the same scene draws in one second is also necessary. Without them, we do not give the lists a time.
+
+## Kept targets
+
+The renderer now [keeps several color buffers and depth buffers](design.md#kept-targets) on the GPU. We measured the gain on 2026-12-27 with commit `aa5ca77`, against `9fa6c78` and with the same frames. Each value is the time for one frame, from two alternate runs with the GPU in a virtual machine (Venus, Mesa 25.0.7):
+
+| Scene | One target of each kind | Kept targets | Change of the mean |
+|---|---|---|---|
+| Mission | 297 ms and 304 ms | 183 ms and 186 ms | -39 % |
+| Title | 13.6 ms and 13.4 ms | 9.4 ms and 9.6 ms | -30 % |
+| Menu of 1.50 | 6.8 ms and 6.8 ms | 3.6 ms and 3.6 ms | -48 % |
+| Menu of 6.61 | 7.8 ms and 7.7 ms | 4.7 ms and 4.7 ms | -40 % |
+
+- **The only wait that stays is the one for the positions.** It needs 31 ms in a frame of the mission, and 0.3 ms to 0.6 ms in the other scenes. We counted this with the instrument, before the change was on `9fa6c78`.
+- **No target moved between the memory and the GPU in these frames.** Before, the mission had 5.3 write-backs in each frame.
+- **These runs have no pictures.** A picture reads the color buffer, so it causes a wait.
+- **The mission still needs approximately 11 times the time of full speed.**
+- **The load was between 1.3 and 6.0 at the start of a run.** It was highest at the first run of each scene without kept targets, because it was still high from earlier programs.
+- We did not measure a GPU without a virtual machine.
 
 ## With a window
 
