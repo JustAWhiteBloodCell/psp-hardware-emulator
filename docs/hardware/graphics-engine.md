@@ -1065,7 +1065,8 @@ That programs do not do this is a `guess`. Firmware 1.50 gives the same pictures
 - **What does a texture do without texture coordinates?** Draw a rectangle with a texture and a vertex type without coordinates.
 - **Which weights do the bones use with morph vertices?** Draw a point with two bones and two morph vertices. Give the morph vertices different weights for the bones.
 - **Which color does a clipped line have without smooth shading?** Draw a line with two colors through the plane Z = -W, with the last vertex in front of the plane and behind it.
-- **Which location in the memory has a depth?** Clear the depth of one pixel, and read the graphics memory through all its address ranges. Do it again with the same address for the color and the depth.
+- **Does our console have the documented [sequence of the depths](graphics-memory.md#sequence-of-the-depths)?** The [proposed measurement](../depth-sequence.md#measurement) gives the answer.
+- **What does a draw write if the color and the depth have the same address?** Clear the depth of one pixel with the two addresses equal, and read the graphics memory through all its address ranges.
 - **Which value is on the left side of each pixel test?** Draw with the comparison "less" and a reference that is one more and one less than the value. Do this for the alpha test and the stencil test. For the depth test, do the same with the old depth.
 - **Is the mask of a pixel test for the two values?** Use a reference with bits that the mask does not have, and the comparison "equal".
 - **How does a stencil operation change each format?** Do numbers 0 to 7 on all alpha values of formats 4444, 5551 and 8888. Then read alpha. Examine if replace uses the mask, and if increment changes by one step of the format.
