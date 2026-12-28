@@ -9,7 +9,7 @@ import measurement
 from measurement import DamagedFile, exact_reciprocal
 
 HERE = Path(__file__).resolve().parent
-SOURCES = ["test_ge.c", "record.c", "list.c", "file.c"]
+SOURCES = ["test_ge.c", "record.c", "order.c", "list.c", "file.c"]
 
 
 def differences(section):

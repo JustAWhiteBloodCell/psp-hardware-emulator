@@ -29,7 +29,9 @@ void put_viewport(int axis, float scale, float center);
 void put_projection(uint32_t index, float number);
 void put_points(uint32_t count);
 void put_triangle(void);
-/* Ends the list and draws it. Clears the two buffers first. */
+/* Ends the list and draws it. */
+int list_draw(void);
+/* The same, but clears the two buffers first. */
 int list_run(void);
 
 #endif

@@ -129,12 +129,17 @@ void put_triangle(void)
     put(DRAW, 3 << 16 | 3);
 }
 
-int list_run(void)
+int list_draw(void)
 {
     if (length >= MOST_COMMANDS - 2)
         return 0;
     list[length++] = FINISH << 24;
     list[length++] = (uint32_t)END << 24;
-    ge_clear();
     return ge_run(list, length);
+}
+
+int list_run(void)
+{
+    ge_clear();
+    return list_draw();
 }

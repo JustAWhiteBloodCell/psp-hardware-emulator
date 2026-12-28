@@ -3,8 +3,8 @@
 #include "file.h"
 #include "ge.h"
 #include "list.h"
+#include "order.h"
 
-#define MOST_POINTS 0x8000
 #define PARTS 0x8000   /* the numbers with 16 bits from 1 to 2 */
 #define SHARE 16       /* the short run has one of these */
 #define STEPS 16       /* the pixels have 16 steps */
@@ -12,11 +12,8 @@
 #define TILES (SIDE / TILE)
 #define EDGE_COLUMN (SIDE / 2)
 #define EDGE_SCALE 4096.0f
-/* The distance from the start of a pixel. It is far from the start and from the center. */
-#define IN_PIXEL 0.25f
 #define DEPTH_WORDS 5
 
-static struct vertex vertices[MOST_POINTS] __attribute__((aligned(64)));
 static uint32_t results[DEPTH_WORDS * MOST_POINTS];
 static uint32_t seed;
 
@@ -41,28 +38,10 @@ static float any_w(void)
     return from_bits(exponent << 23 | (random_bits() & 0x7FFF) << 8);
 }
 
-/* The coordinate that gives this pixel in the usual viewport. */
-static float at_pixel(uint32_t pixel, float w)
-{
-    return ((float)pixel + IN_PIXEL - SIDE / 2) / (SIDE / 2) * w;
-}
-
-static struct vertex point(uint32_t number, float z)
-{
-    return (struct vertex){at_pixel(number % SIDE, z), at_pixel(number / SIDE, z), z};
-}
-
 /* The depth of each pixel is its number + 1. This finds the sequence of the memory. */
 static int record_order(void)
 {
-    for (uint32_t i = 0; i < MOST_POINTS; i++) {
-        vertices[i] = point(i, 1.0f);
-        vertices[i].z = (float)(i + 1) / 0x10000;
-    }
-    list_start(vertices, 1.0f, 0.0f);
-    put_projection(11, 0.0f);
-    put_projection(15, 1.0f);
-    put_viewport(2, 0x10000, 0.0f);
+    put_order();
     put_points(MOST_POINTS);
     if (!list_run())
         return 0;
