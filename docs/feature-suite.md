@@ -724,8 +724,9 @@ All results of this section are `inferred` from runs in the emulator only. We di
 | `shading` | 21 in A, 22 in B | `PASS` A and B | `PASS` A and B | |
 | `vertices` | 37 | `PASS` B | `PASS` B | |
 | `texels` | 35 | `PASS` B | `PASS` B | |
+| `buffers` | 38 | | `PASS` C | |
 
-A is the emulator of `6d18eaf`. B is the emulator of `e1ccc66`, where the main CPU has the speed of the PLL and the CPU ratio. An empty field tells that we did not run this way.
+A is the emulator of `6d18eaf`. B is the emulator of `e1ccc66`, where the main CPU has the speed of the PLL and the CPU ratio. C is the emulator of `f0f442e`. An empty field tells that we did not run this way.
 
 - **The refusal.** `exit` starts its own file on the stick a second time with `sceKernelLoadExec`. The firmware gives `80020149`, and PSPSDK names it `ILLEGAL_PERM_CALL`. 1.50 also refuses this start, with a different code. See [Exit](#exit).
 - **The clock of the CPU.** The change from A to B changed no result. The time of a delay of 200 ms changed from 200.007 ms to 200.004 ms. The time of the vertical blank changed from 795 to 801 microseconds.
