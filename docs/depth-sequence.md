@@ -72,9 +72,9 @@ Only the first line is a measurement. The others are expectations:
 
 ## Measurement
 
-This is a proposal for one more run of the GE division recorder, `./ge_division_record.prx depths`. That program is not on `main`. It is in `tools/ge_division_record/` on the branch `feat/ge-division-record`. Its section `ORDER` already draws points with known depths, but only with T of the console and 16 bits. We did not write the code of the new run.
+This is one more run of the GE division recorder, `./ge_division_record.prx depths`. The program is in [`tools/ge_division_record/`](../tools/ge_division_record/README.md#sequence-of-the-depths). Its section `ORDER` already draws points with known depths, but only with T of the console and 16 bits. The new run did not start on a console.
 
-**Effect on the console:** the run changes the graphics memory from `0x04100000` to `0x041FFFFF` and the width T. It restores T at the end, also after an error. It does not use the flash memory or the kernel. It writes one file to the computer. A run on a console needs the permission of its owner each time.
+**Effect on the console:** the run changes the picture, 192 KiB of the graphics memory from `0x04100000`, and the width T. It restores T at the end, also after an error. If this fails two times, the screen and the file tell it. It does not use the flash memory or the kernel. It writes one file to the computer. A run on a console needs the permission of its owner each time.
 
 **Buffers:** the color buffer is at `0x04100000`, and the depth buffer is at `0x04180000`. Each one has 512 x 64 pixels. The depths have 64 KiB, which is one complete block for the largest T.
 
@@ -92,6 +92,6 @@ This is a proposal for one more run of the GE division recorder, `./ge_division_
 
 **Time.** We expect less than one second for the draws and the reads, but this is a `guess`. The program examines the clock before each draw. After 0.8 seconds, it starts no new draw, restores T and ends the file. The transfer to the computer comes after this, and is not in this time.
 
-**Test before the run.** The model `test_ge.c` gets the rule of our page, and a second model without a special sequence. The reader must accept the first one and refuse the second one. This shows that the measurement can find a difference.
+**Test before the run.** One model in `test_depths_ge.c` has the rule of our page, and three others have the usual sequence in one part. The reader accepts the first one and refuses the others. This shows that the measurement can find a difference.
 
 After the run, change the label of each fact that agrees to `verified`, with the model and the firmware. If a value is different, record the two values.

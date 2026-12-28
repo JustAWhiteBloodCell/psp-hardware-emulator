@@ -5,8 +5,12 @@ OBJS = main.o record.o depths.o order.o list.o file.o output.o runs.o
 VPATH = ../vfpu_record
 INCDIR = ../vfpu_record
 CFLAGS = -O2 -G0 -Wall -Wextra -Werror -ffreestanding
+# See README.md#test-in-the-emulator.
+ifdef STICK_TEST
+CFLAGS += -DIS_STICK_TEST=1 -DPALETTE_RANGES=1
+endif
 LDFLAGS = -nostdlib
-BUILD_PRX = 1
+BUILD_PRX ?= 1
 PSP_FW_VERSION = 150
 
 PSPSDK := $(shell psp-config --pspsdk-path)

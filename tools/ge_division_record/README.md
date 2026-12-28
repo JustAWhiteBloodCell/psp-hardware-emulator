@@ -2,16 +2,16 @@
 
 This program runs on a PSP with PSPLINK. It draws points and small triangles with the graphics engine (GE), reads the pixels, and writes them to a file. We use the file to find how the GE divides by W. The present rules are on the [page of the GE](../../docs/hardware/graphics-engine.md#division-by-w).
 
-We did not run this program on a console. We only tested it with a [model](#tests).
+We did not run this program on a console. We only tested it with a [model](#tests), and the run `depths` also [in the emulator](#test-in-the-emulator).
 
 ## For the owner of the console
 
 What the program does:
 
 - It writes one file into its own folder on the computer: `short.bin`, `full.bin` or `depths.bin`. If the file is there from a previous run, the program replaces it.
-- It uses its own memory, the graphics memory from `0x04100000` to `0x041FFFFF`, and the GE. The screen shows a text.
+- It uses its own memory, the graphics memory from `0x04100000` to `0x041FFFFF`, and the GE. The screen shows a text. The old contents of these bytes and of the picture below the text do not come back.
 - It saves the settings of the GE at the start and restores them at the end. It then shows the earlier picture again.
-- Only the run `depths` changes the width of the address translation of the graphics memory. It restores the old width before it writes the file, also after an error.
+- Only the run `depths` changes the width of the address translation of the graphics memory. It restores the old width before it writes the file, also after an error, and tries this two times. A restart of the console also sets the width again. `inferred` from [`ge.prx` of 6.61](../../docs/hardware/graphics-memory.md#address-translation)
 - It prevents the sleep mode during the run.
 
 What the program does not do:
@@ -20,7 +20,7 @@ What the program does not do:
 - It is a usual program in user mode, with no access to the kernel.
 - It does not read data that identifies you or your console. The file contains only our inputs and the pixels.
 
-**Time.** We expect some seconds, but we did not measure it. After 90 seconds, the program draws no more lists. It waits not more than 2 seconds for each list. If the GE does not answer, the program cancels the list and ends with "ERROR". The run `depths` starts no new draw after 0.8 seconds. There is no time limit for a write to the computer, so do not remove the cable during the run.
+**Time.** We expect some seconds, but we did not measure it. After 90 seconds, the program draws no more lists. It waits not more than 2 seconds for each list. If the GE does not answer, the program cancels the list and ends with "ERROR". The run `depths` starts no new draw after 0.8 seconds. After 110 seconds, the program starts no more writes, and the last text stays for 3 seconds. Thus a run ends in less than two minutes. One write to the computer has no time limit, so do not remove the cable during the run. If a write stops, see [If the run fails](#if-the-run-depths-fails).
 
 ### Start through PSPLINK
 
@@ -30,12 +30,57 @@ Start `usbhostfs_pc` in a folder that has only `ge_division_record.prx`. Then us
 |---|---|---|
 | `./ge_division_record.prx short` | One of 16 measurements | 505,316 bytes |
 | `./ge_division_record.prx full` | All measurements | 6,111,716 bytes |
-| `./ge_division_record.prx depths` | The [sequence of the depths](#sequence-of-the-depths) | 434,924 bytes |
+| `./ge_division_record.prx depths` | The [sequence of the depths](#sequence-of-the-depths) | 434,960 bytes |
 | `modstun UID` | Removes the program from the memory after a run. `modlist` shows its UID | |
 
 The screen shows "Complete" for 3 seconds. Then the program ends, and PSPLINK continues to operate. Do the short run first, and [examine its file](#examine-the-file) before the full run.
 
 If the console does not react, hold the power switch up until it goes off. Do not put the files in git.
+
+### Start the run `depths`
+
+This block needs the [build](#build) and PSPLINK on the console, with the USB cable connected. Copy it into a terminal, in the folder of this repository. It starts the run, waits not more than two minutes for the file, and shows the result:
+
+```bash
+mkdir -p firmware/ge-depths && cp tools/ge_division_record/ge_division_record.prx firmware/ge-depths/
+(cd firmware/ge-depths && rm -f depths.bin && exec ~/pspdev/bin/usbhostfs_pc) > firmware/ge-depths/usb.log 2>&1 &
+sleep 3
+~/pspdev/bin/pspsh -e "host0:/ge_division_record.prx depths"
+timeout 120 sh -c 'until python3 -I tools/ge_division_record/depths.py firmware/ge-depths/depths.bin > firmware/ge-depths/depths.txt 2>&1; do sleep 2; done'
+cat firmware/ge-depths/depths.txt
+kill %1
+```
+
+- **What it changes:** one setting of the graphics memory, which it restores, and the picture in the graphics memory.
+- **What it does not change:** the flash memory, the firmware, the settings and the Memory Stick.
+- **How long it runs:** less than two minutes. We expect some seconds, but this is a `guess`.
+
+The console shows this text for a good run:
+
+```text
+GE division recorder 1
+
+Do not remove the cable.
+
+All reads are complete.
+Complete.
+```
+
+The last line on the computer is `complete`. Reads that are `DIFFERENT` are a result, and not an error of the run. Send us `depths.txt`.
+
+### If the run `depths` fails
+
+| Text or problem | What to do |
+|---|---|
+| `RESTART THE CONSOLE` | The setting of the graphics memory did not come back. Hold the power switch up until the console goes off, and start it again. The file tells this too |
+| `The time was over.` | The file is good, but it has fewer reads. Send it to us |
+| `ERROR: the GE stopped.` | The file has the reads before that. Send it to us |
+| `ERROR: the file is not complete.` | The connection stopped. Start the block again |
+| `ERROR: start the program from host0.` | Start `usbhostfs_pc` in the folder of the program |
+| The first text is there, but no `Complete.` after two minutes | A write to the computer stopped. The setting is already back at that time. Hold the power switch up until the console goes off, and start it again. Then start the block again |
+| The console does not react | Do the same. The program changes nothing that stays |
+
+Do not put the files in git.
 
 ## Build
 
@@ -92,12 +137,13 @@ This command compares the file with the rule:
 python3 -I tools/ge_division_record/depths.py depths.bin
 ```
 
-Each line shows one read, and `equal` or the number of different parts. The exit code is 0 only if the file is complete and all reads are equal.
+The first lines show the outcome of the program and its time. Then each line shows one read, and `equal` or the number of different parts. The exit code is 0 if the file is complete, also if a read is different.
 
 The color buffer is at `0x04100000`, and the depth buffer is at `0x04180000`. The two have 512 x 64 pixels. T is the width of the address translation.
 
 | Section | Measurement | Records |
 |---|---|---|
+| `RESULT` | The outcome: 0 for all reads, 1 for the time limit, 2 for a GE that stopped, 3 for a width that is not back. Then the time of the measurement in microseconds | 1 of 2 words |
 | `WIDTH` | The value of T before the run | 1 |
 | `PLACES` | The depth of each pixel is its number + 1, for T = 0, `0x200`, `0x400`, `0x800` and `0x1000`. Each T has colors of 16 bits and then of 32 bits. The CPU reads the first range | 10 reads of 2,048 |
 | `RANGES` | After each draw, the CPU reads the same depths through the second, third and fourth range | 30 reads of 2,048 |
@@ -106,9 +152,9 @@ The color buffer is at `0x04100000`, and the depth buffer is at `0x04180000`. Th
 | `TEXTURE` | T = `0x400`. A texture with the same numbers, from each range | 4 reads of 2,048 |
 | `PALETTE` | T = `0x400`. A palette with the same numbers, from each range | 4 reads of 32 |
 
-Each record is one word for 32 bytes: the first number, and bit 31. The bit is 1 if each subsequent number is larger by 1. The numbers have 16 bits for depths and 32 bits for all others. A record of `FORMAT` has one bit for each of 16 pixels, and bit 0 is the first one.
+Each other record is one word for 32 bytes: the first number, and bit 31. The bit is 1 if each subsequent number is larger by 1. The numbers have 16 bits for depths and 32 bits for all others. A record of `FORMAT` has one bit for each of 16 pixels, and bit 0 is the first one.
 
-If the GE stops or the time ends, the file has all reads that are complete, and no section `END`.
+If the GE stops or the time ends, the file has all reads that are complete, and `RESULT` has the reason. A file without the section `END` is not complete.
 
 **`PALETTE` has no evidence.** The program compares it with the rule of the ranges. If the result is different, that is a new fact and not an error of the run.
 
@@ -120,6 +166,19 @@ If the GE stops or the time ends, the file has all reads that are complete, and 
 - It does not show which diagonal the GE uses when it cuts a triangle.
 - It measures one console. Other models can be different.
 - The model of the GE in the tests has our rules. It can find an error in the program, but it cannot show that the rules are correct.
+
+## Test in the emulator
+
+This build is only for our emulator. It starts from the Memory Stick, does only the run `depths` and writes `depths.bin` beside itself:
+
+```bash
+PSPDEV=~/pspdev PATH=$PATH:~/pspdev/bin make -C tools/ge_division_record clean
+PSPDEV=~/pspdev PATH=$PATH:~/pspdev/bin make -C tools/ge_division_record BUILD_PRX=0 STICK_TEST=1
+```
+
+Put `ge_division_record.elf` on a stick in the [two folders for 1.50](../../docs/guest-programs.md#form-for-150). The build omits `PALETTE` for the second, third and fourth range, because the emulator stops there with a fault.
+
+The emulator keeps the depths in the sequence of the pixels, so `PLACES`, `RANGES` and `FORMAT` must be different from the rule. `COPY`, `TEXTURE` and the first read of `PALETTE` must be equal.
 
 ## File format
 

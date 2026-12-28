@@ -12,14 +12,21 @@ import measurement
 
 HERE = Path(__file__).resolve().parent
 SOURCES = ["test_depths_ge.c", "depths.c", "order.c", "list.c", "file.c"]
+ALL_READS, TIME_IS_OVER, GE_STOPPED, WIDTH_IS_WRONG = range(4)
+# The first call, five widths, the usual width and the first call of the restore.
+RESTORE_CALL = 1 + 5 + 1
 RULE, SIMPLE_DEPTHS, SIMPLE_RANGES, SIMPLE_PALETTE = range(4)
 ALL_LISTS = 5 * 2 + 2 + 8 + 4 + 4
-FILE_SIZE = 434_924
+FILE_SIZE = 434_960
 
 
 def is_accepted(data):
     with contextlib.redirect_stdout(io.StringIO()):
         return depths.report(measurement.read(data))
+
+
+def outcome(data):
+    return depths.words(measurement.read(data), "RESULT")[0]
 
 
 def different(data):
@@ -67,13 +74,18 @@ class ModelTest(unittest.TestCase):
                 self.assertEqual(different(result.stdout), (sections, set()))
                 self.assertFalse(is_accepted(result.stdout))
 
+    def assert_outcome(self, result, expected):
+        """The model stops with 2 if the outcome does not agree with the width of the console."""
+        self.assertEqual((result.returncode, result.stderr), (0, b""))
+        self.assertTrue(measurement.read(result.stdout).is_complete)
+        self.assertEqual(outcome(result.stdout), expected)
+
     def test_a_ge_that_stops_gives_the_complete_reads_and_the_old_width(self):
-        """The model stops with 2 if the console does not have its old width."""
         missing = {0: "PLACES", 5: "PLACES", 11: "FORMAT", 13: "COPY", ALL_LISTS - 1: "PALETTE"}
         for lists, section in missing.items():
             with self.subTest(lists):
                 result = self.run_model(RULE, lists)
-                self.assertEqual((result.returncode, result.stderr), (1, b""))
+                self.assert_outcome(result, GE_STOPPED)
                 changed, not_measured = different(result.stdout)
                 self.assertEqual(changed, set())
                 self.assertIn(section, not_measured)
@@ -81,14 +93,41 @@ class ModelTest(unittest.TestCase):
 
     def test_no_draw_starts_after_the_time_limit(self):
         result = self.run_model(RULE, -1, 100_000)
-        self.assertEqual((result.returncode, result.stderr), (1, b""))
-        sections = {s.name: len(s.records) for s in measurement.read(result.stdout).sections}
-        self.assertEqual(sections["PLACES"], 8 * depths.PARTS)
-        self.assertEqual(sections["FORMAT"], 0)
+        self.assert_outcome(result, TIME_IS_OVER)
+        found = measurement.read(result.stdout)
+        self.assertEqual(depths.words(found, "RESULT")[1], 800_000)
+        self.assertEqual(len(depths.words(found, "PLACES")), 8 * depths.PARTS)
+        self.assertEqual(depths.words(found, "FORMAT"), [])
+        self.assertEqual(different(result.stdout)[0], set())
 
     def test_the_run_has_so_many_lists(self):
-        self.assertEqual(self.run_model(RULE, ALL_LISTS).returncode, 0)
-        self.assertEqual(self.run_model(RULE, ALL_LISTS - 1).returncode, 1)
+        self.assert_outcome(self.run_model(RULE, ALL_LISTS), ALL_READS)
+        self.assert_outcome(self.run_model(RULE, ALL_LISTS - 1), GE_STOPPED)
+
+    def test_the_program_restores_the_width_again_if_it_fails(self):
+        cases = {1: ALL_READS, 2: WIDTH_IS_WRONG}
+        for refused, expected in cases.items():
+            with self.subTest(refused):
+                result = self.run_model(RULE, -1, 1000, RESTORE_CALL, refused)
+                self.assert_outcome(result, expected)
+                self.assertEqual(different(result.stdout), (set(), set()))
+
+    def test_a_ge_that_stops_can_also_refuse_the_old_width(self):
+        """The restart of the console is the more important message."""
+        result = self.run_model(RULE, 0, 1000, 2, 2)
+        self.assert_outcome(result, WIDTH_IS_WRONG)
+
+    def test_a_refused_width_ends_the_measurement(self):
+        for call in (0, 3):
+            with self.subTest(call):
+                self.assert_outcome(self.run_model(RULE, -1, 1000, call, 1), GE_STOPPED)
+
+    def test_the_reader_tells_each_outcome(self):
+        texts = {(-1, 1000): "all reads", (-1, 100_000): "TIME WAS OVER", (3, 1000): "GE STOPPED",
+                 (-1, 1000, RESTORE_CALL, 2): "Restart the console"}
+        for arguments, text in texts.items():
+            result = self.run_model(RULE, *arguments)
+            self.assertIn(text, depths.describe_result(measurement.read(result.stdout)))
 
 
 class RuleTest(unittest.TestCase):

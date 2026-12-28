@@ -11,7 +11,8 @@
 #define START 0x04000000
 #define SIZE 0x200000
 #define FIRST_CHANGED 0x100000 /* the run promises to keep the bytes before this */
-#define OLD_WIDTH 0x400
+/* It is not the last width of the measurement, so a restore that fails is visible. */
+#define OLD_WIDTH 0x800
 
 /* RULE is the console of our page. In each other model, one part has the usual sequence. */
 enum model { RULE, SIMPLE_DEPTHS, SIMPLE_RANGES, SIMPLE_PALETTE };
@@ -26,8 +27,11 @@ static uint32_t state[256];
 static float projection[16];
 static enum model model;
 static uint32_t width = OLD_WIDTH;
+static enum outcome outcome;
 static uint32_t now, list_time = 1000;
 static int lists_left = -1;
+/* The calls that change the width, and those that the model refuses. */
+static int width_calls, first_refused = -1, refused;
 
 static void stop(const char *reason)
 {
@@ -37,7 +41,7 @@ static void stop(const char *reason)
 
 int write_file(const void *data, uint32_t size)
 {
-    if (width != OLD_WIDTH)
+    if (width != OLD_WIDTH && outcome != WIDTH_IS_WRONG)
         stop("the console does not have its width at the start of the file");
     return fwrite(data, 1, size, stdout) == size;
 }
@@ -73,6 +77,9 @@ uint32_t ge_time(void)
 int ge_set_width(uint32_t new_width)
 {
     uint32_t old = width;
+    int call = width_calls++;
+    if (first_refused >= 0 && call >= first_refused && call < first_refused + refused)
+        return -1;
     width = new_width;
     return (int)old;
 }
@@ -284,7 +291,8 @@ int ge_run(const uint32_t *list, uint32_t count)
     return 1;
 }
 
-/* The arguments are the model, the number of lists before the GE stops, and the time of a list. */
+/* The arguments are the model, the number of lists before the GE stops, the time of a list, the
+ * first call for a width that the model refuses, and the number of these calls. */
 int main(int count, char **arguments)
 {
     model = count > 1 ? (enum model)atoi(arguments[1]) : RULE;
@@ -292,8 +300,12 @@ int main(int count, char **arguments)
         lists_left = atoi(arguments[2]);
     if (count > 3)
         list_time = (uint32_t)atoi(arguments[3]);
-    int is_complete = record_depths();
-    if (width != OLD_WIDTH)
-        stop("the console does not have its width at the end");
-    return !is_complete;
+    if (count > 5) {
+        first_refused = atoi(arguments[4]);
+        refused = atoi(arguments[5]);
+    }
+    outcome = measure_depths();
+    if ((width == OLD_WIDTH) == (outcome == WIDTH_IS_WRONG))
+        stop("the outcome does not tell the width of the console");
+    return !write_depths();
 }

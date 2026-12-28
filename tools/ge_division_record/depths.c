@@ -11,6 +11,10 @@
 #define PART 32      /* the bytes that always stay together */
 #define PARTS (AREA / PART)
 #define PALETTE_PARTS 32
+/* Our emulator stops at a palette in the other ranges, so the test there uses only the first one. */
+#ifndef PALETTE_RANGES
+#define PALETTE_RANGES RANGES
+#endif
 #define MOST_TIME 800000 /* microseconds */
 #define USUAL_WIDTH 0x400
 #define WIDTHS 5
@@ -77,12 +81,19 @@ static struct reads sections[SECTIONS] = {
     {"PALETTE", palettes[0], PALETTE_PARTS, 0},
 };
 
+static struct {
+    uint32_t outcome;
+    uint32_t time; /* microseconds, to the restored width */
+} result;
+
 static uint32_t start;
+static int is_time_over;
 
 /* A new draw starts only if there is time. */
 static int draw(void)
 {
-    return ge_time() - start < MOST_TIME && list_draw();
+    is_time_over = ge_time() - start >= MOST_TIME;
+    return !is_time_over && list_draw();
 }
 
 static uint32_t range(uint32_t number)
@@ -267,7 +278,7 @@ static int measure_palettes(void)
     static uint8_t indices[256] __attribute__((aligned(64)));
     for (uint32_t i = 0; i < sizeof indices; i++)
         indices[i] = (uint8_t)i;
-    for (uint32_t i = 0; i < RANGES; i++) {
+    for (uint32_t i = 0; i < PALETTE_RANGES; i++) {
         list_start(vertices, 0.0f, 0.0f);
         put(PALETTE_ADDRESS, range(i));
         put(PALETTE_ADDRESS + 1, range(i) >> 24 << 16);
@@ -294,9 +305,43 @@ static int measure(void)
         && measure_palettes();
 }
 
-/* A section has only complete reads. */
-static int write_sections(void)
+/* The second call returns the width that the first one set. */
+static int restore_width(uint32_t width)
 {
+    for (int i = 0; i < 2; i++)
+        if (ge_set_width(width) >= 0 && ge_set_width(width) == (int)width)
+            return 1;
+    return 0;
+}
+
+static enum outcome measure_and_restore(void)
+{
+    int width = ge_set_width(0);
+    if (width < 0)
+        return GE_STOPPED;
+    *next_read(WIDTH) = (uint32_t)width;
+    int is_complete = measure();
+    if (!restore_width((uint32_t)width))
+        return WIDTH_IS_WRONG;
+    if (is_complete)
+        return ALL_READS;
+    return is_time_over ? TIME_IS_OVER : GE_STOPPED;
+}
+
+enum outcome measure_depths(void)
+{
+    start = ge_time();
+    result.outcome = measure_and_restore();
+    result.time = ge_time() - start;
+    return (enum outcome)result.outcome;
+}
+
+/* A section has only complete reads. */
+int write_depths(void)
+{
+    if (!file_start() || !section_start("RESULT", 1, sizeof result / 4)
+        || !section_words(&result.outcome, sizeof result / 4) || !section_end())
+        return 0;
     for (int i = 0; i < SECTIONS; i++) {
         const struct reads *reads = &sections[i];
         uint32_t count = reads->size * reads->done;
@@ -304,18 +349,5 @@ static int write_sections(void)
             || !section_end())
             return 0;
     }
-    return 1;
-}
-
-int record_depths(void)
-{
-    start = ge_time();
-    int width = ge_set_width(0);
-    if (width < 0)
-        return 0;
-    *next_read(WIDTH) = (uint32_t)width;
-    int is_complete = measure();
-    /* The console gets its width back before the file goes to the computer. */
-    is_complete &= ge_set_width((uint32_t)width) >= 0;
-    return file_start() && write_sections() && is_complete && file_end();
+    return file_end();
 }

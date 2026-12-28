@@ -5,7 +5,7 @@ See README.md#sequence-of-the-depths. The rule is in docs/hardware/graphics-memo
 """
 import argparse
 import sys
-from collections import namedtuple
+from collections import Counter, namedtuple
 
 import measurement
 from measurement import DamagedFile
@@ -19,6 +19,13 @@ WIDTHS = [0, 0x200, 0x400, 0x800, 0x1000]
 USUAL_WIDTH = 0x400
 FORMATS = {16: 1, 32: 3}  # the range that shows the depths in the sequence of the pixels
 RANGES = range(4)
+# The numbers are in depths.h.
+OUTCOMES = [
+    "The program made all reads.",
+    "THE TIME WAS OVER. The reads are correct, but some are absent.",
+    "THE GE STOPPED. The file has only the reads before that.",
+    "THE OLD WIDTH IS NOT BACK. Restart the console.",
+]
 
 Read = namedtuple("Read", "section name records")
 
@@ -97,12 +104,11 @@ def predictions():
 
 def compare(found):
     """Give each read with the number of its different records. None is for a read that is missing."""
-    records = {section.name: [word for (word,) in section.records] for section in found.sections}
-    at = dict.fromkeys(records, 0)
+    at = Counter()
     for read in predictions():
-        start = at.get(read.section, 0)
-        at[read.section] = start + len(read.records)
-        measured = records.get(read.section, [])[start:start + len(read.records)]
+        start = at[read.section]
+        at[read.section] += len(read.records)
+        measured = words(found, read.section)[start:at[read.section]]
         is_there = len(measured) == len(read.records)
         different = sum(a != b for a, b in zip(measured, read.records))
         yield read, different if is_there else None
@@ -114,25 +120,45 @@ def describe(read, different):
     return f"DIFFERENT: {different} of {len(read.records)}" if different else "equal"
 
 
+def words(found, name):
+    """All words of one section, or nothing."""
+    return [word for section in found.sections if section.name == name
+            for record in section.records for word in record]
+
+
+def describe_result(found):
+    """The outcome of the program and its time. They are absent in a file that stops too early."""
+    result = words(found, "RESULT")
+    if len(result) != 2:
+        return "NO RESULT"
+    outcome, time = result
+    text = OUTCOMES[outcome] if outcome < len(OUTCOMES) else f"UNKNOWN OUTCOME {outcome}"
+    return f"{text}\ntime of the measurement: {time} microseconds"
+
+
 def report(found):
-    """Give True if the file is complete and all reads are equal to the prediction."""
-    widths = [word for section in found.sections if section.name == "WIDTH"
-              for (word,) in section.records]
-    print("width T at the start:", *(f"{width:#x}" for width in widths))
-    is_equal = True
-    for read, different in compare(found):
+    """Give True if the program made all reads, and all of them are equal to the prediction."""
+    print(describe_result(found))
+    print("width T at the start:", *(f"{width:#x}" for width in words(found, "WIDTH")))
+    results = list(compare(found))
+    for read, different in results:
         print(f"{read.section:8} {read.name:42} {describe(read, different)}")
-        is_equal &= different == 0
+    missing = sum(different is None for _, different in results)
+    changed = sum(bool(different) for _, different in results)
+    print(f"{len(results) - missing - changed} reads are equal, {changed} are different, "
+          f"{missing} are absent")
     print("complete" if found.is_complete else "NOT COMPLETE")
-    return is_equal and found.is_complete
+    return found.is_complete and missing == changed == 0
 
 
 def main():
+    """The exit code is 0 if the computer has the full file, also with a different sequence."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("file")
     with open(parser.parse_args().file, "rb") as file:
         found = measurement.read(file.read())
-    return 0 if report(found) else 1
+    report(found)
+    return 0 if found.is_complete else 1
 
 
 if __name__ == "__main__":

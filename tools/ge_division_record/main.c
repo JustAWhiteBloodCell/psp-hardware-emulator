@@ -19,9 +19,16 @@ PSP_MODULE_INFO("GE division recorder", PSP_MODULE_USER, 1, 0);
  * examines this. */
 #define DEPTHS_FOR_CPU (DEPTHS + 0x00200000)
 #define LIST_TIME 2000000 /* microseconds for one list */
-#define RUN_TIME 90000000 /* microseconds for the full program */
+#define RUN_TIME 90000000 /* microseconds to the last list */
+#define FILE_TIME 110000000 /* microseconds to the last write */
+#define BLOCK 0x4000
 #define POLL_TIME 100
 #define CANCEL_ALL 1
+
+/* The Makefile sets it for a build that starts from the Memory Stick and does only "depths". */
+#ifndef IS_STICK_TEST
+#define IS_STICK_TEST 0
+#endif
 
 static SceUID file;
 static uint32_t start_time;
@@ -36,11 +43,31 @@ unsigned int strlen(const char *text)
     return length;
 }
 
+uint32_t ge_time(void)
+{
+    return sceKernelGetSystemTimeLow();
+}
+
+static uint32_t time_since(uint32_t time)
+{
+    return ge_time() - time;
+}
+
 int write_file(const void *data, uint32_t size)
 {
-    /* The console then does not go into the sleep mode. */
-    scePowerTick(PSP_POWER_TICK_ALL);
-    return sceIoWrite(file, data, size) == (int)size;
+    const uint8_t *bytes = data;
+    while (size > 0) {
+        uint32_t part = size < BLOCK ? size : BLOCK;
+        if (time_since(start_time) > FILE_TIME)
+            return 0;
+        /* The console then does not go into the sleep mode. */
+        scePowerTick(PSP_POWER_TICK_ALL);
+        if (sceIoWrite(file, bytes, part) != (int)part)
+            return 0;
+        bytes += part;
+        size -= part;
+    }
+    return 1;
 }
 
 static void clear(uint32_t address)
@@ -88,19 +115,9 @@ int ge_set_width(uint32_t width)
     return sceGeEdramSetAddrTranslation((int)width);
 }
 
-uint32_t ge_time(void)
-{
-    return sceKernelGetSystemTimeLow();
-}
-
-static uint32_t time_since(uint32_t time)
-{
-    return ge_time() - time;
-}
-
 static int wait_for_list(int list)
 {
-    uint32_t start = sceKernelGetSystemTimeLow();
+    uint32_t start = ge_time();
     while (time_since(start) < LIST_TIME) {
         int state = sceGeListSync(list, 1);
         if (state == PSP_GE_LIST_DONE)
@@ -128,28 +145,49 @@ int ge_run(const uint32_t *list, uint32_t count)
     return 0;
 }
 
-static int record_short(void)
+static const char *record_divisions(enum size size)
 {
-    return record(SHORT);
+    sceGeSaveContext(&old_context);
+    int is_complete = record(size);
+    sceGeRestoreContext(&old_context);
+    return is_complete ? "Complete.\n" : "ERROR: the file is not complete.\n";
 }
 
-static int record_full(void)
+static const char *record_short(void)
 {
-    return record(FULL);
+    return record_divisions(SHORT);
 }
 
-static const char *make_file(const char *path, int (*measure)(void))
+static const char *record_full(void)
+{
+    return record_divisions(FULL);
+}
+
+/* The screen tells the outcome before the transfer, because a transfer can stop. */
+static const char *record_depths(void)
+{
+    static const char *const messages[OUTCOMES] = {
+        [ALL_READS] = "All reads are complete.\n",
+        [TIME_IS_OVER] = "The time was over. The file is good, but it has fewer reads.\n",
+        [GE_STOPPED] = "ERROR: the GE stopped. The file has only the reads before that.\n",
+        [WIDTH_IS_WRONG] = "ERROR: the graphics memory did not get its old setting back.\n"
+                           "RESTART THE CONSOLE: hold the power switch up until it goes off.\n",
+    };
+    sceGeSaveContext(&old_context);
+    enum outcome outcome = measure_depths();
+    sceGeRestoreContext(&old_context);
+    pspDebugScreenPuts(messages[outcome]);
+    return write_depths() ? "Complete.\n" : "ERROR: the file is not complete.\n";
+}
+
+static const char *make_file(const char *path, const char *(*measure)(void))
 {
     file = sceIoOpen(path, PSP_O_WRONLY | PSP_O_CREAT | PSP_O_TRUNC, 0777);
     if (file < 0)
         return "ERROR: the program cannot make the file.\n";
-    start_time = sceKernelGetSystemTimeLow();
-    sceGeSaveContext(&old_context);
-    int is_complete = measure();
-    sceGeRestoreContext(&old_context);
-    if (sceIoClose(file) < 0 || !is_complete)
-        return "ERROR: the file is not complete.\n";
-    return "Complete.\n";
+    start_time = ge_time();
+    const char *message = measure();
+    return sceIoClose(file) < 0 ? "ERROR: the file is not complete.\n" : message;
 }
 
 static int is_on_computer(const char *program)
@@ -165,20 +203,21 @@ static const char *run(SceSize size, const char *program)
 {
     char path[MOST_PATH];
     const char *name = "short.bin";
-    int (*measure)(void) = record_short;
+    const char *(*measure)(void) = record_short;
     if (has_argument(size, program, "full")) {
         name = "full.bin";
         measure = record_full;
-    } else if (has_argument(size, program, "depths")) {
+    } else if (IS_STICK_TEST || has_argument(size, program, "depths")) {
         name = "depths.bin";
         measure = record_depths;
     }
-    if (size == 0 || !is_on_computer(program) || !output_path(path, program, name))
+    if (size == 0 || !(IS_STICK_TEST || is_on_computer(program))
+        || !output_path(path, program, name))
         return "ERROR: start the program from host0.\n";
     return make_file(path, measure);
 }
 
-/* PSPLINK continues to operate, because only this thread ends. */
+/* PSPLINK continues to operate, because only this thread ends. The test ends its program. */
 static int record_and_end(SceSize size, void *arguments)
 {
     void *picture;
@@ -188,6 +227,8 @@ static int record_and_end(SceSize size, void *arguments)
     pspDebugScreenPuts("GE division recorder 1\n\nDo not remove the cable.\n\n");
     pspDebugScreenPuts(run(size, arguments));
     sceKernelDelayThread(3000000);
+    if (IS_STICK_TEST)
+        sceKernelExitGame();
     if (has_picture)
         sceDisplaySetFrameBuf(picture, width, format, 1);
     return 0;
@@ -200,3 +241,6 @@ int module_start(SceSize size, void *arguments)
         = sceKernelCreateThread("record", record_and_end, 32, 0x4000, PSP_THREAD_ATTR_USER, 0);
     return thread < 0 ? thread : sceKernelStartThread(thread, size, arguments);
 }
+
+/* The test in the emulator starts here. See README.md#test-in-the-emulator. */
+int _start(SceSize size, void *arguments) __attribute__((alias("module_start")));
