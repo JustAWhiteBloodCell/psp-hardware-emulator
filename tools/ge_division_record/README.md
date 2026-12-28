@@ -2,7 +2,7 @@
 
 This program runs on a PSP with PSPLINK. It draws points and small triangles with the graphics engine (GE), reads the pixels, and writes them to a file. We use the file to find how the GE divides by W. The present rules are on the [page of the GE](../../docs/hardware/graphics-engine.md#division-by-w).
 
-We did not run this program on a console. We only tested it with a [model](#tests), and the run `depths` also [in the emulator](#test-in-the-emulator).
+We did not run this program on a console. We only tested it with a [model](#tests), and we started the run `depths` one time [in the emulator](#test-in-the-emulator). It did not get to its end there.
 
 ## For the owner of the console
 
@@ -179,6 +179,8 @@ PSPDEV=~/pspdev PATH=$PATH:~/pspdev/bin make -C tools/ge_division_record BUILD_P
 Put `ge_division_record.elf` on a stick in the [two folders for 1.50](../../docs/guest-programs.md#form-for-150). The build omits `PALETTE` for the second, third and fourth range, because the emulator stops there with a fault.
 
 The emulator keeps the depths in the sequence of the pixels, so `PLACES`, `RANGES` and `FORMAT` must be different from the rule. `COPY`, `TEXTURE` and the first read of `PALETTE` must be equal.
+
+On 2026-12-28, we started it with an invented console with 1.50. The program started, but the emulator stopped at the first list, because the list had the unknown command `0x29`. The list now has only commands with a known function, and the models stop at all others. We did not start the program again after this correction.
 
 ## File format
 

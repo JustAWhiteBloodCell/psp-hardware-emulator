@@ -7,6 +7,7 @@
 #include "depths.h"
 #include "ge.h"
 #include "list.h"
+#include "test_commands.h"
 
 #define START 0x04000000
 #define SIZE 0x200000
@@ -263,6 +264,8 @@ static void load_palette(uint32_t blocks)
 
 static void run(uint32_t command, uint32_t argument)
 {
+    if (!is_known_command(command))
+        stop("the list has an unknown command");
     state[command] = argument;
     if (command == 0x3F)
         projection[state[0x3E]++ % 16] = from_bits(argument << 8);

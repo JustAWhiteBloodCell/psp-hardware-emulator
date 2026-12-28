@@ -13,7 +13,6 @@ enum {
     FINISH = 0x0F,
     BASE = 0x10,
     VERTEX_TYPE = 0x12,
-    ADDRESS_OFFSET = 0x13,
     REGION_END = 0x16,
     DEPTH_TEST = 0x23,
     WORLD = 0x3A,
@@ -27,7 +26,6 @@ enum {
     SCISSOR_END = 0xD5,
     LAST_DEPTH = 0xD7,
     DEPTH_COMPARISON = 0xDE,
-    LAST_SETTING = 0xE9,
 };
 
 static uint32_t list[MOST_COMMANDS] __attribute__((aligned(64)));
@@ -87,15 +85,24 @@ static void put_buffer(uint32_t command, uint32_t address)
     put(command + 1, address >> 24 << 16 | SIDE);
 }
 
+/* 0 is "off" for each switch. These commands only keep their number, or clear a cache. The first
+ * two are the vertex type and the offset of all addresses. */
+static void clear_settings(void)
+{
+    static const struct { uint8_t first, last; } settings[] = {
+        {0x12, 0x13}, {0x15, 0x28}, {0x2C, 0x33}, {0x36, 0x38}, {0x42, 0x4D}, {0x50, 0x51},
+        {0x53, 0x58}, {0x5B, 0xB5}, {0xB8, 0xC3}, {0xC5, 0xD0}, {0xD2, 0xE9},
+    };
+    for (uint32_t i = 0; i < sizeof settings / sizeof settings[0]; i++)
+        for (uint32_t command = settings[i].first; command <= settings[i].last; command++)
+            put(command, 0);
+}
+
 void list_start(const struct vertex *vertices, float slope, float constant)
 {
     uint32_t address = ge_address(vertices);
     length = 0;
-    /* 0 is "off" for each switch. The other numbers here do not draw and do not copy. */
-    for (uint32_t command = VERTEX_TYPE; command <= LAST_SETTING; command++)
-        put(command, 0);
-    /* Command 0x14 changed the offset of all addresses. */
-    put(ADDRESS_OFFSET, 0);
+    clear_settings();
     put(VERTEX_TYPE, FLOAT_POSITIONS);
     put(BASE, address >> 24 << 16);
     put(VERTEX_ADDRESS, address);

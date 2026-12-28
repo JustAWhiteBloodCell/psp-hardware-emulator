@@ -8,6 +8,7 @@
 #include "ge.h"
 #include "list.h"
 #include "record.h"
+#include "test_commands.h"
 
 struct corner {
     double x, y, z, w;
@@ -203,6 +204,8 @@ static void draw_primitive(uint32_t argument)
 
 static void run(const uint32_t *place, uint32_t command, uint32_t argument)
 {
+    if (!is_known_command(command))
+        stop("the list has an unknown command");
     state[command] = argument;
     if (command == 0x13)
         address_offset = argument << 8;
