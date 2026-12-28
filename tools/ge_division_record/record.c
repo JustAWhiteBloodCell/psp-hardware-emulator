@@ -231,7 +231,8 @@ static struct edge cut_edge(void)
     return edge;
 }
 
-/* The pair has a negative W, and the GE does not clip it, because Z is more than -W. */
+/* The pair has a negative W, and the GE does not clip it, because Z is more than -W. The single
+ * corner has Z < W. If all corners have Z > W, the GE draws nothing. */
 static struct edge negative_edge(void)
 {
     struct edge edge;
@@ -240,8 +241,8 @@ static struct edge negative_edge(void)
     edge.pair_x = shorten(-between(0.5f, 0.95f) * w);
     edge.single_w = w;
     edge.single_x = 0.25f * w;
-    edge.slope = 0.0f;
-    edge.constant = shorten(1.5f * w);
+    edge.slope = -0.5f;
+    edge.constant = w;
     edge.place = edge.pair_x / edge.pair_w;
     return edge;
 }
@@ -284,6 +285,10 @@ static int record_edges(const char *name, struct edge (*make_edge)(void), uint32
         list_start(vertices, 0.0f, 0.0f);
         put(0x1C, 1); /* the clamp of the depth, which also clips */
         put_viewport(0, EDGE_SCALE, 0.0f);
+        /* The corners of the first line are a little above the buffer. The GE draws nothing if a
+         * corner has a Y below 0 in the screen coordinates, so the buffer starts at a later line. */
+        put_viewport(1, SIDE / 2, SIDE / 2 + TILE);
+        put(SCREEN_OFFSET + 1, TILE * STEPS);
         put_viewport(2, 32767.0f, 32767.0f);
         for (uint32_t i = 0; i < EDGES; i++) {
             struct edge edge = make_edge();

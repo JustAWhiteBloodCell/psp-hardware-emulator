@@ -128,6 +128,9 @@ static double mix(double first, double second, double part)
     return cut(first + (second - first) * part, 16);
 }
 
+/* The first position after the screen coordinates. */
+#define SCREEN_END (4095 + 15.5 / 16)
+
 /* The part of a triangle that is not before the plane Z = -W. */
 static int cut_triangle(const struct corner corners[3], struct corner out[4])
 {
@@ -181,6 +184,32 @@ static void fill(const struct corner corners[3])
                 draw(column, line, 0);
 }
 
+static int is_outside_screen(struct corner corner)
+{
+    double x = on_screen(corner.x, corner.w, 0), y = on_screen(corner.y, corner.w, 1);
+    return x < 0 || y < 0 || x >= SCREEN_END || y >= SCREEN_END;
+}
+
+/* Steps 1 and 3 in docs/hardware/graphics-engine.md#clipping. */
+static int is_removed(const struct corner corners[3])
+{
+    int above[3] = {0}, below[3] = {0};
+    for (int i = 0; i < 3; i++) {
+        struct corner corner = corners[i];
+        const double places[3] = {corner.x, corner.y, corner.z};
+        if (corner.z + corner.w >= 0 && is_outside_screen(corner))
+            return 1;
+        for (int axis = 0; axis < 3; axis++) {
+            above[axis] += places[axis] > corner.w;
+            below[axis] += -places[axis] > corner.w;
+        }
+    }
+    for (int axis = 0; axis < 3; axis++)
+        if (above[axis] == 3 || below[axis] == 3)
+            return 1;
+    return 0;
+}
+
 static void draw_triangle(void)
 {
     struct corner corners[3], shape[4];
@@ -188,6 +217,8 @@ static void draw_triangle(void)
         corners[i] = read_corner();
     if (state[0x1C] != 1)
         stop("the model draws a triangle only with the clamp");
+    if (is_removed(corners))
+        return;
     int count = cut_triangle(corners, shape);
     for (int i = 2; i < count; i++)
         fill((struct corner[3]){shape[0], shape[i - 1], shape[i]});
