@@ -505,6 +505,28 @@ The total is 14.9 ms for each frame, or 12 % of the CPU part. No other scene bec
 - **The position of the code has a large effect.** With the loads and stores in their own function, the mission needed 8.05 s and not 7.21 s. Measure each change of `cpu/fast.rs` in the mission.
 - **A shorter path for operands without a prefix gave no visible gain.** We tried it for the scalar product, and the emulator does not have it.
 
+## Five changes without a gain
+
+On 2026-12-27 and 2026-12-28, we tried five small changes in other parts of the emulator. None of them gave a reliable gain of 1 ms for each frame, so the emulator has none of them.
+
+These are times of 60 frames of the mission without the work of the renderer, as the means of alternate runs. They contain the load of the state. Compare only the times in one row, because the computer was slower on the second day. A gain of 1 ms for each frame is 0.06 s.
+
+| Change | Without it | First form | Second form | Runs |
+|---|---|---|---|---|
+| The VME gets each address from the last one, without a division | 6.474 s | | 6.450 s | 9 |
+| The same change, in an earlier measurement | 6.484 s | 6.488 s | | 5 |
+| The clock of a CPU divides only after a change of the speed | 6.474 s | 6.401 s | | 9 |
+| The same change on `f0f442e` | 6.774 s | 6.823 s | | 9 |
+| The loop of the two CPUs examines interrupts, mode and timer only after a single step | 6.326 s | 6.540 s | 6.333 s | 7 |
+| Each CPU keeps its [page of code](design.md#the-page-of-a-run) between two runs, with a counter for lost pages | 7.001 s | 7.551 s | 7.017 s | 7 |
+| A draw finds the memory of all its vertices one time | 6.823 s | 7.010 s | 7.166 s | 9 |
+
+The first three rows are on commit `0469643`. The two rows for the CPUs are on the same commit with the new clock, and the last row is on `f0f442e` with the new clock.
+
+- **A profile does not tell the gain of a change.** It gives the time in a part, and not the time that its removal saves. From the profile we expected 6 ms to 8 ms for each frame from the five changes together. Before you write a complete change, measure a trial that removes the part.
+- **A change below approximately 0.2 s for 60 frames is not reliable here.** The position and the inlining of the code of the fast path possibly change the time by the same quantity. This cause is a `guess`. The last change is an example: it is only in the graphics engine, and it made the mission slower. A count of the instructions of the host, with a tool such as `perf`, can test this.
+- **Measure a small gain again on a different base.** The gain of the clock was not there on the second base.
+
 ## Possible changes
 
 This is a proposal. The gains are calculated limits, not measurements. The emulator has A, most of D, and E now, and B was only a trial. [More waiting draws](#more-waiting-draws) has the measured gains of the two.
