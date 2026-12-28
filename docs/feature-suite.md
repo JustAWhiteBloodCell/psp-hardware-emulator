@@ -2,7 +2,7 @@
 
 The feature suite tells a person which features operate on a firmware image. The person can be the developer of a custom firmware (CFW) who wants to know if games will load.
 
-**A part of this page is a design.** The [command](#command) and the programs `module`, `threads`, `clock`, `exit`, `sleep`, `vfpu`, `save-data`, `sound`, `memory`, `files-stick`, `files-disc`, `graphics`, `display`, `buttons`, `shading`, `vertices`, `texels` and `dialogs` exist now. The other programs do not. The label `guess` shows which parts need a trial first.
+**A part of this page is a design.** The [command](#command) and the programs `module`, `threads`, `clock`, `exit`, `sleep`, `vfpu`, `save-data`, `sound`, `memory`, `files-stick`, `files-disc`, `graphics`, `display`, `buttons`, `shading`, `vertices`, `texels`, `buffers` and `dialogs` exist now. The other programs do not. The label `guess` shows which parts need a trial first.
 
 The suite has small programs of our own. Each program examines one feature and writes its result. The same programs run in the emulator and on a console.
 
@@ -217,6 +217,7 @@ The sequence is the sequence of the work. The first group has what the first gam
 | `shading` | Light, fog, smooth colors and linear filters | `guest/suite/shading` | See [Shading](#shading) |
 | `vertices` | Morphing, bones and curved surfaces | `guest/suite/vertices` | See [Vertices](#vertices) |
 | `texels` | Texture levels, the filter for a smaller picture, compressed textures and dithering | `guest/suite/texels` | See [Texels](#texels) |
+| `buffers` | Drawn buffers that the GE or the CPU uses again: as a texture, a copy, a palette, vertices, or with a different format | `guest/suite/buffers` | See [Buffers](#buffers) |
 | `display` | Vertical blank, pixel formats, change of the buffer, and the frame time | `guest/suite/display` | See [Display](#display) |
 | `buttons` | Each button and the analog stick | `guest/suite/buttons` | See [Buttons](#buttons) |
 | `sound` | Output 0 with its channels and volumes, and output 1 with other sample rates | `guest/suite/sound` | See [Sound](#sound). `tones` plays, but examines nothing. Emulator: write the words of the output to a file |
@@ -659,6 +660,30 @@ The program has 35 checks. It uses the code of `graphics` for its lists, and all
 - The expected values are `documented` on the page of the graphics engine. The steps between two colors or two values of alpha have no fraction. Thus the open questions about the rounding have no effect.
 - On 1.50, all 35 checks passed from the disc and from the stick. With the deliberate error, the result was `FAIL`. `inferred` from the runs in the emulator, with the software driver
 - It does not examine levels with perspective, a level that changes in one shape, and many transparent layers with dithering.
+
+### Buffers
+
+A game draws into more than one buffer, and then uses the pixels again. An emulator that keeps the buffers on the GPU of the host must give each new pixel to the memory in time. This program examines that. It has 35 checks and uses the code of `graphics` for its lists.
+
+Each buffer has 64 x 64 pixels, and a line has space for 128. The program puts them one after the other in the graphics memory.
+
+| Area | Checks |
+|---|---|
+| Buffers in turn | Six frames in two color buffers with one depth buffer. All pixels and all depths agree with a simple model |
+| Drawn texture | A buffer as a texture for a second one. A new draw into the first one does not change the copy, and the next use shows the new pixels |
+| Writes of the CPU | A word, a byte, and the bytes between the drawn pixels and the stride, before a draw and between two draws. The next draw keeps them |
+| Reads of the CPU | One buffer while a different one has newer pixels |
+| Copy | Between two drawn buffers, from the main memory, and to the main memory |
+| Drawn sources | Vertices and a palette that the GE drew as pixels in an earlier list |
+| Many buffers | 12 color buffers and 12 depth buffers |
+| Second form | A part of a buffer as RGB565, and a buffer with half of the stride |
+
+- **Depths.** The bytes of a depth buffer for the CPU can have a [different sequence](hardware/graphics-memory.md#second-range), and we did not measure it. Thus the checks use the depth test: a draw with "equal" shows which pixels have a depth. The line `turns-depths-for-cpu` only measures how many depths the CPU finds at their place.
+- **The end of a list.** The program waits for it before the CPU reads or writes, and the CPU uses addresses without its cache. The vertices and the palette are always from an earlier list, because we do not know if the GE can use its new pixels as commands immediately.
+- **Expected values.** They come from the rules on the page of the [graphics engine](hardware/graphics-engine.md). All colors are flat, and all shapes are rectangles in through mode.
+- On 1.50, all 35 checks passed from the disc and from the stick, and the CPU found all 4096 depths at their place. With the deliberate error, the result was `FAIL`. `inferred` from the runs in the emulator, with the software driver.
+- From commit `0e23a0e`, the emulator keeps 8 color buffers and 8 depth buffers on the GPU. We compared a build with this change and a build without it, and the result files were equal. The build with the change was from its branch, before the rebase.
+- It does not examine depth buffers as a texture, 4444 and 5551, a swizzled drawn buffer, or a picture on the screen.
 
 ## Results on 6.61 with ARK-4
 

@@ -3,7 +3,7 @@
 #include <pspge.h>
 #include <pspkernel.h>
 
-enum { LIST_SIZE = 1024, MOST_VERTICES = 64, DEPTH_OFFSET = 0x8000 };
+enum { LIST_SIZE = 1024, MOST_VERTICES = 128, DEPTH_OFFSET = 0x8000 };
 
 /* The graphics memory without the cache of the CPU. */
 #define PIXELS ((volatile u32 *)0x44000000)
