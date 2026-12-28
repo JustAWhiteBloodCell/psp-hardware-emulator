@@ -686,6 +686,22 @@ Each buffer has 64 x 64 pixels, and a line has space for 128. The program puts t
 - From commit `0e23a0e`, the emulator keeps 8 color buffers and 8 depth buffers on the GPU. We compared a build with this change and a build without it, and the result files of the first form were equal. The build with the change was from its branch, before the rebase.
 - It does not examine depth buffers as a texture, or a picture on the screen.
 
+## Results on a real GPU
+
+Each GPU can round differently, so the suite uses only the software driver. On 2026-12-28 we ran the programs with pictures also on a real GPU, with 1.50, from the disc. It is the AMD Radeon 780M of the host of our virtual machine, through the driver Venus (Mesa 25.0.7). The emulator is from `f0f442e`.
+
+| Program | Checks | Real GPU | Software driver | Result files |
+|---|---|---|---|---|
+| `graphics` | 63 | `PASS` | `PASS` | Equal |
+| `shading` | 22 | `PASS` | `PASS` | Equal |
+| `vertices` | 37 | `PASS` | `PASS` | Equal |
+| `texels` | 35 | `PASS` | `PASS` | Equal |
+| `buffers` | 38 | `PASS` | `PASS` | Equal |
+| `display` | 25 | `PASS` | `PASS` | Equal |
+| `dialogs` | 44 | `PASS` | `PASS` | Equal |
+
+These results are `inferred` from the runs. The files are equal also in the `measure` lines. We did not try a different GPU, or a GPU without a virtual machine.
+
 ## Results on 6.61 with ARK-4
 
 All results of this section are `inferred` from runs in the emulator only. We did not run the programs on a console. The firmware is 6.61, with the version `ARK 4.20.69 r206` of ARK-4 and its [new cIPL](targets.md#firmware-661-with-ark-4).
