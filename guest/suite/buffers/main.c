@@ -5,7 +5,7 @@
 
 PSP_MODULE_INFO("SuiteBuffers", PSP_MODULE_USER, 1, 0);
 
-enum { CHECKS = 38 };
+enum { CHECKS = 48 };
 
 static void examine(void)
 {
@@ -16,6 +16,7 @@ static void examine(void)
 	examine_sources();
 	examine_many();
 	examine_formats();
+	examine_ranges();
 }
 
 START_PROGRAM("buffers", CHECKS, examine)

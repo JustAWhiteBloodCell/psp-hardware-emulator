@@ -9,5 +9,6 @@ void examine_copies(void);
 void examine_sources(void);
 void examine_many(void);
 void examine_formats(void);
+void examine_ranges(void);
 
 #endif

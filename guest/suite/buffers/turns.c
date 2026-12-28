@@ -5,6 +5,8 @@
 
 enum { FRAMES = 6, SHAPES = 3, WIDTH = 30, HEIGHT = 24, SHOWN_DEPTHS = 2 };
 
+/* The distance to the fourth address range, in depths. */
+#define FOURTH_RANGE (0x600000 / 2)
 #define FIRST_COLOR 0x102030u
 #define DEPTH_COLOR 0x550000u
 
@@ -99,17 +101,20 @@ static u32 count_colors(int buffer)
 
 static void count_depths(void)
 {
-	u32 count = 0, bytes = 0;
+	u32 count = 0, direct = 0, without_change = 0;
 
 	for (int i = 0; i < PIXELS; i++) {
 		int place = i / SIZE * STRIDE + i % SIZE;
 
 		count += (colors(SHOWN_DEPTHS)[place] & COLOR_BITS) == (DEPTH_COLOR | model.depths[i]);
-		bytes += depths(0)[place] == model.depths[i];
+		direct += depths(0)[place] == model.depths[i];
+		without_change += (depths(0) + FOURTH_RANGE)[place] == model.depths[i];
 	}
 	check("turns-depths", PIXELS, count);
-	/* The CPU possibly sees the bytes of a depth buffer in a different sequence. */
-	measure("turns-depths-for-cpu", bytes);
+	/* A console has a different sequence for the bytes of the depths, and the fourth range removes
+	 * it. We did not measure this. See docs/hardware/graphics-memory.md#sequence-of-the-depths */
+	measure("turns-depths-for-cpu", direct);
+	measure("turns-depths-fourth-range", without_change);
 }
 
 void examine_turns(void)

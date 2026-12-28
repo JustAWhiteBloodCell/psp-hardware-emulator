@@ -663,7 +663,7 @@ The program has 35 checks. It uses the code of `graphics` for its lists, and all
 
 ### Buffers
 
-A game draws into more than one buffer, and then uses the pixels again. An emulator that keeps the buffers on the GPU of the host must give each new pixel to the memory in time. This program examines that. It has 38 checks and uses the code of `graphics` for its lists.
+A game draws into more than one buffer, and then uses the pixels again. An emulator that keeps the buffers on the GPU of the host must give each new pixel to the memory in time. This program examines that. It has 48 checks and uses the code of `graphics` for its lists.
 
 Each buffer has 64 x 64 pixels, and a line has space for 128. The program puts them one after the other in the graphics memory.
 
@@ -677,12 +677,16 @@ Each buffer has 64 x 64 pixels, and a line has space for 128. The program puts t
 | Drawn sources | Vertices and a palette that the GE drew as pixels in an earlier list |
 | Many buffers | 12 color buffers and 12 depth buffers |
 | Second form | A part of a buffer as RGB565, RGBA5551 and RGBA4444, and a buffer with half of the stride |
+| Address ranges | Words, half words and bytes that the CPU writes through each of the four [ranges](hardware/graphics-memory.md#second-range) and reads through all of them. All other bytes stay. A picture of the GE, read through the second and the fourth range |
 
 - **Depths.** A console has a [different sequence](hardware/graphics-memory.md#sequence-of-the-depths) for the bytes of a depth buffer, and it depends on the firmware. Our emulator does not have it yet. Thus the checks use the depth test: a draw with "equal" shows which pixels have a depth. The line `turns-depths-for-cpu` only measures how many depths the CPU finds at their place. On a console, the number is probably less than 4096. `inferred` from that rule
 - **The end of a list.** The program waits for it before the CPU reads or writes, and the CPU uses addresses without its cache. The vertices and the palette are always from an earlier list, because we do not know if the GE can use its new pixels as commands immediately.
 - **Expected values.** They come from the rules on the page of the [graphics engine](hardware/graphics-engine.md). All colors are flat, and all shapes are rectangles in through mode.
+- **The width of the ranges.** The rule of the ranges depends on the [width](hardware/graphics-memory.md#address-translation) that the firmware selects. A user program can only change it, and this program does not. Thus it compares 64 KiB with the rule for each of the five widths. The check `ranges-one-width-fits` is correct only if exactly one width explains all words, and the line `ranges-width` tells which one.
+- **Depths through the ranges.** The line `turns-depths-fourth-range` measures how many depths the CPU finds at their place through the fourth range. By the rule, a console gives 4096. Our emulator gives less, because it does not have the sequence of the depths. Do not use this line as a fault of a firmware.
 - **Alpha.** The checks of RGBA5551 and RGBA4444 use a color where all bits of alpha are 1. Thus they do not need the rule for the bits that the format does not have.
-- On 1.50, all 38 checks passed from the disc and from the stick, and the CPU found all 4096 depths at their place. With the deliberate error, the first form with 35 checks gave `FAIL`. `inferred` from the runs in the emulator
+- On 1.50, all 48 checks passed from the disc and from the stick, and the CPU found all 4096 depths at their place. The width was 0, and the CPU found 3362 depths through the fourth range. With the deliberate error, the first check failed and the last line was `FAIL`. `inferred` from the runs in the emulator of `df65e5a`, with the software driver
+- We also tried the checks of the ranges with two errors. A program with an incorrect rule gave `FAIL`: no width was correct, and 9 of the 10 checks failed. The emulator of `f0f442e` has only the first range, and it stopped with a message at the first address of the fourth range.
 - From commit `0e23a0e`, the emulator keeps 8 color buffers and 8 depth buffers on the GPU. We compared a build with this change and a build without it, and the result files of the first form were equal. The build with the change was from its branch, before the rebase.
 - It does not examine depth buffers as a texture, or a picture on the screen.
 
@@ -700,7 +704,7 @@ Each GPU can round differently, so the suite uses only the software driver. On 2
 | `display` | 25 | `PASS` | `PASS` | Equal |
 | `dialogs` | 44 | `PASS` | `PASS` | Equal |
 
-These results are `inferred` from the runs. The files are equal also in the `measure` lines. We did not try a different GPU, or a GPU without a virtual machine.
+These results are `inferred` from the runs. The files are equal also in the `measure` lines. The run of `buffers` was before the 10 checks of the address ranges. We did not try a different GPU, or a GPU without a virtual machine.
 
 ## Results on 6.61 with ARK-4
 
@@ -724,12 +728,13 @@ All results of this section are `inferred` from runs in the emulator only. We di
 | `shading` | 21 in A, 22 in B | `PASS` A and B | `PASS` A and B | |
 | `vertices` | 37 | `PASS` B | `PASS` B | |
 | `texels` | 35 | `PASS` B | `PASS` B | |
-| `buffers` | 38 | | `PASS` C | |
+| `buffers` | 38 in C, 48 in D | | `PASS` C and D | |
 
-A is the emulator of `6d18eaf`. B is the emulator of `e1ccc66`, where the main CPU has the speed of the PLL and the CPU ratio. C is the emulator of `f0f442e`. An empty field tells that we did not run this way.
+A is the emulator of `6d18eaf`. B is the emulator of `e1ccc66`, where the main CPU has the speed of the PLL and the CPU ratio. C is the emulator of `f0f442e`. D is the emulator of `df65e5a`. An empty field tells that we did not run this way.
 
 - **The refusal.** `exit` starts its own file on the stick a second time with `sceKernelLoadExec`. The firmware gives `80020149`, and PSPSDK names it `ILLEGAL_PERM_CALL`. 1.50 also refuses this start, with a different code. See [Exit](#exit).
 - **The clock of the CPU.** The change from A to B changed no result. The time of a delay of 200 ms changed from 200.007 ms to 200.004 ms. The time of the vertical blank changed from 795 to 801 microseconds.
+- **The width of the ranges.** `buffers` found the width `0x400` on 6.61, and 0 on 1.50. Thus the two firmware versions examine two forms of the rule. The CPU found 31 depths through the fourth range.
 - **The sleep.** The frames for the press of the power switch come from 1.50, and they are also correct for 6.61. The program could open its file after 3 tries.
 - **Two differences from 1.50.** 6.61 accepts the automatic slot for the callback of `sleep`. A read from a file that was open before the sleep gives `80020328`, and not `80010013`.
 
