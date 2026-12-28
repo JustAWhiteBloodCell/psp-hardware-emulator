@@ -527,6 +527,50 @@ The first three rows are on commit `0469643`. The two rows for the CPUs are on t
 - **A change below approximately 0.2 s for 60 frames is not reliable here.** The position and the inlining of the code of the fast path possibly change the time by the same quantity. This cause is a `guess`. The last change is an example: it is only in the graphics engine, and it made the mission slower. A count of the instructions of the host, with a tool such as `perf`, can test this.
 - **Measure a small gain again on a different base.** The gain of the clock was not there on the second base.
 
+## The mission after the kept targets
+
+One frame of the mission needs 184 ms with the GPU, and full speed is 16.7 ms. We measured this on 2026-12-28 at commit `f0f442e`, with the instrument of a study program. The values are the means of three runs of 60 frames. They do not contain the load of the state or the first frame. The runs have no window and no pictures.
+
+| Part of a frame | Time |
+|---|---|
+| Main CPU alone | 50.6 ms |
+| Two CPUs in step, with the VME | 33.4 ms |
+| Renderer on the CPU of the host | 56.7 ms |
+| Wait for the positions, 2.7 times | 33.3 ms |
+| Display lists and vertices | 7.3 ms |
+| Usual steps, and the Media Engine alone | 2.5 ms |
+
+These are the parts of the renderer on the CPU of the host:
+
+| Part of the renderer | Time |
+|---|---|
+| Corners, groups, pieces and shared passes | 18.8 ms |
+| Record the draws, in 2,217 passes | 7.0 ms |
+| Models, for 8,953 draws | 5.5 ms |
+| Compute passes and their uploads | 5.4 ms |
+| Other work for the waiting draws, and their release | 3.9 ms |
+| Other work for each draw | 3.7 ms |
+| Copy and convert the positions | 3.4 ms |
+| Steps, and the search for the pipeline | 2.8 ms |
+| Compare the textures with the kept ones | 2.4 ms |
+| Start and end of the passes | 1.2 ms |
+| Each other part | Less than 0.8 ms |
+
+The decoding, the new images and the upload of the textures need approximately 550 ms in the first frame after a load. Then they need less than 0.3 ms for each frame.
+
+**Two removals show the limits of a gain.** An environment variable removes the part in the same program. Thus the position of the code does not change.
+
+| Removed part | Frame before | Frame after | Result |
+|---|---|---|---|
+| The wait for the positions. One run records them, and the next run uses them again | 184 ms | 156 ms | Exact: the saved states at the end are equal |
+| The search for groups. All triangles of a draw are one group | 192 ms | 179 ms | The pixels are incorrect |
+
+- **Positions from the CPU of the host can save a maximum of approximately 28 ms.** The calculation of the positions has its own cost, which is not in this value.
+- **A faster search for groups can save a maximum of approximately 13 ms.** The part then still needs 6.5 ms.
+- **The graphics alone cannot give full speed.** Without the renderer and its wait, a frame still needs approximately 94 ms.
+- **The present method needs the wait.** Without the positions, a frame has 36,900 passes and needs 593 ms.
+- We did not measure other scenes, a window, or a GPU without a virtual machine.
+
 ## Possible changes
 
 This is a proposal. The gains are calculated limits, not measurements. The emulator has A, most of D, and E now, and B was only a trial. [More waiting draws](#more-waiting-draws) has the measured gains of the two.
