@@ -455,6 +455,26 @@ At `6d18eaf`, the renderer collected a maximum of 256 [waiting draws](design.md#
 
 **Most of these draws are opaque.** For 80 % of the draws that need the positions, and for 84 % of their triangles, each vertex and each texel has an alpha of 255 (measured with a software driver). The usual case is a palette in format 5650. With this alpha, the [formula of the blending](hardware/graphics-engine.md#blending) gives exactly the new color. We calculated all 65,536 pairs of a new and an old color.
 
+### One copy for adjacent draws
+
+**The calculation was only a small part of the wait.** The renderer copied the positions of each draw with a separate command. A frame of the mission had 7,789 of these copies in 2.7 waits. The draws are almost all adjacent in the buffer, so the renderer now [joins them](design.md#positions-from-the-gpu), and 34 copies are sufficient.
+
+We measured this on 2026-12-28 with the programs before and after the change, in alternate rounds. Each value is the mean of all rounds:
+
+| Time for one frame | Before | After | Wait before | Wait after | Rounds |
+|---|---|---|---|---|---|
+| Mission, GPU in a virtual machine | 187 ms | 168 ms | 32.5 ms | 5.9 ms | 4 |
+| Title, GPU in a virtual machine | 10.4 ms | 10.0 ms | 0.67 ms | 0.64 ms | 4 |
+| Menu of 6.61, GPU in a virtual machine | 5.1 ms | 4.8 ms | 0.92 ms | 0.79 ms | 4 |
+| Menu of 1.50, GPU in a virtual machine | 3.9 ms | 3.9 ms | 0.82 ms | 0.74 ms | 3 |
+| Mission, software driver | 995 ms | 961 ms | 734 ms | 713 ms | 2 |
+
+- **Only the mission has a clear gain**, of 14 ms to 23 ms in each round. In the other scenes, the difference is not larger than the changes between the rounds.
+- **The wait has all waits for a download.** With the software driver, it also has the drawing before it.
+- **The pixels are equal.** We compared each picture of all five scenes: 45, 300, 260, 1,090 and 25 pictures.
+- **The full frame gains less than the wait**, 19 ms and not 27 ms. We do not know the cause.
+- We did not measure a GPU without a virtual machine.
+
 ## The two CPUs at work
 
 These numbers are from the mission on 2026-12-27: 60 frames at commit `407d309`, without the work of the renderer.
@@ -584,6 +604,7 @@ The decoding, the new images and the upload of the textures need approximately 5
 | The wait for the positions. One run records them, and the next run uses them again | 184 ms | 156 ms | Exact: the saved states at the end are equal |
 | The search for groups. All triangles of a draw are one group | 192 ms | 179 ms | The pixels are incorrect |
 
+- **The wait is now shorter.** After this measurement, [one copy for adjacent draws](#one-copy-for-adjacent-draws) removed most of it.
 - **Positions from the CPU of the host can save a maximum of approximately 28 ms.** The calculation of the positions has its own cost, which is not in this value.
 - **A faster search for groups can save a maximum of approximately 13 ms.** The part then still needs 6.5 ms.
 - **The graphics alone cannot give full speed.** Without the renderer and its wait, a frame still needs approximately 94 ms.

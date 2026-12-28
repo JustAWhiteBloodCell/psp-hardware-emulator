@@ -133,6 +133,11 @@ impl GpuRenderer {
         self.passes.waits()
     }
 
+    /// The copy commands for these positions. Each one has a cost, also for few triangles.
+    pub fn position_copies(&self) -> u64 {
+        self.passes.position_copies()
+    }
+
     /// All buffers that the renderer made. After the first frames, similar frames must not add one.
     pub fn new_buffers(&self) -> u64 {
         self.passes.new_buffers() + self.targets.kept.new_buffers() + self.texture_upload.made()

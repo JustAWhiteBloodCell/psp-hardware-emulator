@@ -19,6 +19,7 @@ mod model;
 mod model_shapes;
 mod pipelines;
 mod pixel_tests;
+mod position_copies;
 mod read_back;
 mod render_passes;
 mod screen_image;

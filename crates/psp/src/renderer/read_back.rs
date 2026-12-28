@@ -29,27 +29,40 @@ pub fn needs_positions(job: &Job) -> bool {
     job.draws_in_groups() && matches!(job.shapes, Shapes::Model(_))
 }
 
-/// Waits for the GPU. The result has the triangles of the jobs that need them, in the sequence of the
-/// jobs. `first` is the number of the first triangle of a model in the buffer.
-pub fn read(
-    device: &Device,
-    kept: &mut KeptDownload,
-    jobs: &[Job],
-    vertices: &Buffer,
-    first: usize,
-) -> Result<Vec<Corners>, Error> {
+/// The bytes with the triangles of the jobs that need them, in the sequence of the jobs. Each range has
+/// a start and a size. `first` is the number of the first triangle of a model in the buffer.
+pub fn ranges(jobs: &[Job], first: usize) -> Vec<(u32, u32)> {
     let mut start = first as u32 * TRIANGLE_SIZE;
     let mut ranges = Vec::new();
     for job in jobs {
         if let Shapes::Model(_) = job.shapes {
             let size = job.shapes.count() as u32 * TRIANGLE_SIZE;
             if needs_positions(job) {
-                ranges.push((start, size));
+                add(&mut ranges, (start, size));
             }
             start += size;
         }
     }
-    let bytes = gpu::read_buffer(device, kept, vertices, &ranges)?;
+    ranges
+}
+
+/// Each range needs a copy command, so adjacent jobs share one.
+/// See docs/design.md#positions-from-the-gpu
+fn add(ranges: &mut Vec<(u32, u32)>, (start, size): (u32, u32)) {
+    match ranges.last_mut() {
+        Some(last) if last.0 + last.1 == start => last.1 += size,
+        _ => ranges.push((start, size)),
+    }
+}
+
+/// Waits for the GPU. The result has the triangles of all ranges.
+pub fn read(
+    device: &Device,
+    kept: &mut KeptDownload,
+    vertices: &Buffer,
+    ranges: &[(u32, u32)],
+) -> Result<Vec<Corners>, Error> {
+    let bytes = gpu::read_buffer(device, kept, vertices, ranges)?;
     let vertices = bytes.as_chunks::<{ VERTEX_SIZE as usize }>().0;
     let positions = vertices.iter().map(position).collect::<Vec<_>>();
     Ok(positions.as_chunks().0.to_vec())

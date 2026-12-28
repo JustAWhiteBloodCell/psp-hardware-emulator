@@ -62,6 +62,7 @@ pub struct Passes {
     /// See `read_back::FEWEST_TO_READ`.
     pub fewest_to_read: usize,
     waits: u64,
+    position_copies: u64,
     compute_calls: u64,
 }
 
@@ -108,6 +109,7 @@ impl Passes {
             count: 0,
             fewest_to_read: FEWEST_TO_READ,
             waits: 0,
+            position_copies: 0,
             compute_calls: 0,
         })
     }
@@ -118,6 +120,10 @@ impl Passes {
 
     pub fn waits(&self) -> u64 {
         self.waits
+    }
+
+    pub fn position_copies(&self) -> u64 {
+        self.position_copies
     }
 
     pub fn compute_calls(&self) -> u64 {
@@ -152,8 +158,10 @@ impl Passes {
             });
         }
         let vertices = submit(device, |command| self.vertices(device, command, jobs))?;
-        let positions = read_back::read(device, &mut self.positions, jobs, &vertices, flat.len())?;
+        let ranges = read_back::ranges(jobs, flat.len());
+        let positions = read_back::read(device, &mut self.positions, &vertices, &ranges)?;
         self.waits += 1;
+        self.position_copies += ranges.len() as u64;
         let pieces = pieces(jobs, &flat, Some(&positions));
         submit(device, |command| {
             self.record_all(device, command, &pieces, &vertices, targets)

@@ -552,6 +552,7 @@ Blending, the logic operations, the stencil test and a write mask for single bit
 
 `read_back.rs` waits for the GPU, and reads the triangles of all waiting draws that have a transformation and need the old colors. Thus there is a maximum of one wait for each group of [waiting draws](#waiting-draws).
 
+- **Adjacent draws share one copy command.** Each command has a cost, also for few triangles, and this cost was the [largest part of the wait](speed.md#one-copy-for-adjacent-draws). A draw between them that does not need its positions starts a new copy. `GpuRenderer::position_copies` counts the commands.
 - If less than 8 shapes need a copy, the CPU does not wait. Then each shape is a group, and the renderer copies the full drawing area for it. The constant `FEWEST_TO_READ` has this limit.
 - With the software driver, the wait is faster for 4 shapes or more. We did not measure a real GPU, and a wait can be more expensive there.
 - The limit has no effect on the pixels. The tests compare the two methods for all shapes and all types of draws that need a copy.
