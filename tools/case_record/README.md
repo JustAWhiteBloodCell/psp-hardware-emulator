@@ -4,6 +4,8 @@ A case is a short program for the CPU, the FPU or the VFPU, with the registers a
 
 **We did not start the program on a console.** Do not start it before the owner of the console decides about the [cases with a risk](#cases-with-a-risk).
 
+[The evening of the measurement](../../docs/measurement-evening.md) has the block of commands for a start with PSPLINK.
+
 What the program does:
 
 - It writes one file into its own folder: `cases.bin`. If it is there from a previous run, the program replaces it.

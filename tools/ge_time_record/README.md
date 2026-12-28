@@ -6,6 +6,8 @@ This program measures how long the graphics engine (GE) of a PSP needs for its l
 
 ## For the owner of the console
 
+[The evening of the measurement](../../docs/measurement-evening.md) has one sequence for all measurements, with a block of commands for each one.
+
 What the program does:
 
 - It uses its own memory, the graphics memory and the GE.
@@ -44,7 +46,7 @@ Copy this block into a terminal, in the folder of this repository. It starts the
 mkdir -p firmware/ge-times && cp tools/ge_time_record/ge_time_record.prx firmware/ge-times/
 (cd firmware/ge-times && rm -f short.bin && exec ~/pspdev/bin/usbhostfs_pc < /dev/null) > firmware/ge-times/usb.log 2>&1 &
 sleep 3
-timeout 20 ~/pspdev/bin/pspsh -e "host0:/ge_time_record.prx short"
+timeout 20 ~/pspdev/bin/pspsh -e "host0:/ge_time_record.prx short" < /dev/null
 timeout 120 sh -c 'until python3 -I tools/ge_time_record/times.py firmware/ge-times/short.bin > firmware/ge-times/short.txt 2>&1; do sleep 2; done'
 cat firmware/ge-times/short.txt
 kill $!

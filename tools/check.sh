@@ -56,6 +56,7 @@ python3 tools/case_record/test_cases.py
 python3 tools/ge_time_record/test_times.py
 python3 -I tools/test_check_docs.py
 python3 -I tools/test_setup_page.py
+python3 -I tools/test_measurement_page.py
 python3 -I tools/check_docs.py
 python3 tools/ge_division_record/test_measurement.py
 python3 tools/ge_division_record/test_depths.py

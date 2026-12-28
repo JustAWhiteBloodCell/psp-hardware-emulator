@@ -6,6 +6,8 @@ We did not run this program on a console. We only tested it with a [model](#test
 
 ## For the owner of the console
 
+[The evening of the measurement](../../docs/measurement-evening.md) has one sequence for all measurements, with a block of commands for each one.
+
 What the program does:
 
 - It writes one file into its own folder on the computer: `short.bin`, `full.bin` or `depths.bin`. If the file is there from a previous run, the program replaces it.
@@ -24,7 +26,7 @@ What the program does not do:
 
 ### Start through PSPLINK
 
-Start `usbhostfs_pc` in a folder that has only `ge_division_record.prx`. Then use these commands in `pspsh`:
+The [block below](#start-the-run-depths) does this section for you. Without it, start `usbhostfs_pc` in a folder that has only `ge_division_record.prx`, in a terminal of its own. Then use these commands in `pspsh`, in a second terminal:
 
 | Command | Function | Size of the file |
 |---|---|---|
@@ -45,7 +47,7 @@ This block needs the [build](#build) and PSPLINK on the console, with the USB ca
 mkdir -p firmware/ge-depths && cp tools/ge_division_record/ge_division_record.prx firmware/ge-depths/
 (cd firmware/ge-depths && rm -f depths.bin && exec ~/pspdev/bin/usbhostfs_pc < /dev/null) > firmware/ge-depths/usb.log 2>&1 &
 sleep 3
-timeout 20 ~/pspdev/bin/pspsh -e "host0:/ge_division_record.prx depths"
+timeout 20 ~/pspdev/bin/pspsh -e "host0:/ge_division_record.prx depths" < /dev/null
 timeout 120 sh -c 'until python3 -I tools/ge_division_record/depths.py firmware/ge-depths/depths.bin > firmware/ge-depths/depths.txt 2>&1; do sleep 2; done'
 cat firmware/ge-depths/depths.txt
 kill $!
@@ -186,13 +188,13 @@ The emulator keeps the depths in the sequence of the pixels, so `PLACES`, `RANGE
 
 ### Results
 
-On 2026-12-28, each run got to its end on an invented console with firmware 1.50, and the console went back to its menu. The emulator had the main program of commit `80e84ac`.
+On 2026-12-28, each run got to its end on an invented console with firmware 1.50, and the console went back to its menu. The emulator had the main program of commit `80e84ac`, and that of `718842d` for `depths`.
 
 | Run | Commit of the recorder | Time | Result |
 |---|---|---|---|
-| `depths` | `87e2505` | 149,976 microseconds, or 33.3 million ticks at 222 MHz | All 108,576 records are equal to a model with the four ranges and the usual sequence of the depths |
-| `short` | `33da9f7` | Less than 1 second | The file is complete, and no shape is `NOT CLEAR` |
-| `full` | `33da9f7` | Approximately 3 seconds | The same |
+| `depths` | `bc59644` | 149,998 microseconds, or 33.3 million ticks at 222 MHz | All 108,576 records are equal to a model with the four ranges and the usual sequence of the depths |
+| `short` | `c949f4c` | Less than 1 second | The file is complete, and no shape is `NOT CLEAR` |
+| `full` | `c949f4c` | Approximately 3 seconds | The same |
 
 - **T:** the translation was off before `depths` (T = 0), and its register shows that it was off again after the run.
 - **`ORDER`:** `short` and `full` show `DIFFERENT SEQUENCE` in the emulator, and thus large differences for all depths. The reason is the usual sequence of our depths. We sorted the depths of `full` with the numbers of `ORDER`. With `--table`, all depths and locations then have the difference 0. Only `NEW CORNER` has others, because the reader calculates a new corner without the exact steps of the GE.

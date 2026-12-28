@@ -30,7 +30,7 @@ You need 40 MB of free space. The short run makes a file of 82,572 bytes. The fu
 
 ### Start through PSPLINK
 
-The files go to the folder of the program on the computer, because this folder is on `host0:`. Start `usbhostfs_pc` in the folder of `vfpu_record.prx`, and use these commands in `pspsh`:
+The files go to the folder of the program on the computer, because this folder is on `host0:`. Start `usbhostfs_pc` in the folder of `vfpu_record.prx`, in a terminal of its own. It reads the keyboard, so a terminal stops it in the background. Then start `pspsh` in a second terminal, and use these commands there:
 
 | Command | Function |
 |---|---|
