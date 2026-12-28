@@ -6,7 +6,9 @@ See README.md#sequence-of-the-depths. The rule is in docs/hardware/graphics-memo
 import argparse
 import sys
 from collections import Counter, namedtuple
+from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import measurement
 from measurement import DamagedFile
 

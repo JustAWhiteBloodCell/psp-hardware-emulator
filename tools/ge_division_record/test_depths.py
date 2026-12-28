@@ -3,6 +3,7 @@
 import contextlib
 import io
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -121,6 +122,16 @@ class ModelTest(unittest.TestCase):
         for call in (0, 3):
             with self.subTest(call):
                 self.assert_outcome(self.run_model(RULE, -1, 1000, call, 1), GE_STOPPED)
+
+    def test_the_command_of_the_owner_reads_the_file(self):
+        """The option -I removes the folder of the program from the search path."""
+        reader = Path(__file__).resolve().parent / "depths.py"
+        with tempfile.NamedTemporaryFile() as file:
+            file.write(self.rule.stdout)
+            file.flush()
+            result = subprocess.run([sys.executable, "-I", reader, file.name], capture_output=True)
+        self.assertEqual((result.returncode, result.stderr), (0, b""))
+        self.assertTrue(result.stdout.endswith(b"\ncomplete\n"))
 
     def test_the_reader_tells_each_outcome(self):
         texts = {(-1, 1000): "all reads", (-1, 100_000): "TIME WAS OVER", (3, 1000): "GE STOPPED",
