@@ -678,7 +678,7 @@ Each buffer has 64 x 64 pixels, and a line has space for 128. The program puts t
 | Many buffers | 12 color buffers and 12 depth buffers |
 | Second form | A part of a buffer as RGB565, RGBA5551 and RGBA4444, and a buffer with half of the stride |
 
-- **Depths.** The bytes of a depth buffer for the CPU can have a [different sequence](hardware/graphics-memory.md#second-range), and we did not measure it. Thus the checks use the depth test: a draw with "equal" shows which pixels have a depth. The line `turns-depths-for-cpu` only measures how many depths the CPU finds at their place.
+- **Depths.** A console has a [different sequence](hardware/graphics-memory.md#sequence-of-the-depths) for the bytes of a depth buffer, and it depends on the firmware. Our emulator does not have it yet. Thus the checks use the depth test: a draw with "equal" shows which pixels have a depth. The line `turns-depths-for-cpu` only measures how many depths the CPU finds at their place. On a console, the number is probably less than 4096. `inferred` from that rule
 - **The end of a list.** The program waits for it before the CPU reads or writes, and the CPU uses addresses without its cache. The vertices and the palette are always from an earlier list, because we do not know if the GE can use its new pixels as commands immediately.
 - **Expected values.** They come from the rules on the page of the [graphics engine](hardware/graphics-engine.md). All colors are flat, and all shapes are rectangles in through mode.
 - **Alpha.** The checks of RGBA5551 and RGBA4444 use a color where all bits of alpha are 1. Thus they do not need the rule for the bits that the format does not have.
