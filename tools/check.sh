@@ -58,5 +58,6 @@ python3 -I tools/test_check_docs.py
 python3 -I tools/test_setup_page.py
 python3 -I tools/check_docs.py
 python3 tools/ge_division_record/test_measurement.py
+python3 tools/ge_division_record/test_depths.py
 echo "firmware suite: not run (opt-in, see docs/testing.md)"
 echo "check: ok"

@@ -5,6 +5,7 @@
 #include <pspiofilemgr.h>
 #include <pspkernel.h>
 #include <psppower.h>
+#include "depths.h"
 #include "ge.h"
 #include "output.h"
 #include "record.h"
@@ -13,9 +14,6 @@
 PSP_MODULE_INFO("GE division recorder", PSP_MODULE_USER, 1, 0);
 
 #define UNCACHED 0x40000000
-/* The picture of the console is at the start of the graphics memory. */
-#define COLORS 0x04100000
-#define DEPTHS 0x04180000
 /* The GE keeps the pixels of a depth buffer in a different sequence. With a color buffer of 16
  * bits, the CPU sees them in the usual sequence here, if it reads 16 bits. The section ORDER
  * examines this. */
@@ -75,9 +73,29 @@ uint32_t ge_address(const volatile void *data)
     return (uint32_t)data & 0x0FFFFFFF;
 }
 
+uint32_t ge_read(uint32_t address)
+{
+    return *(volatile uint32_t *)(address | UNCACHED);
+}
+
+void ge_write(uint32_t address, uint32_t value)
+{
+    *(volatile uint32_t *)(address | UNCACHED) = value;
+}
+
+int ge_set_width(uint32_t width)
+{
+    return sceGeEdramSetAddrTranslation((int)width);
+}
+
+uint32_t ge_time(void)
+{
+    return sceKernelGetSystemTimeLow();
+}
+
 static uint32_t time_since(uint32_t time)
 {
-    return sceKernelGetSystemTimeLow() - time;
+    return ge_time() - time;
 }
 
 static int wait_for_list(int list)
@@ -110,14 +128,24 @@ int ge_run(const uint32_t *list, uint32_t count)
     return 0;
 }
 
-static const char *make_file(const char *path, enum size size)
+static int record_short(void)
+{
+    return record(SHORT);
+}
+
+static int record_full(void)
+{
+    return record(FULL);
+}
+
+static const char *make_file(const char *path, int (*measure)(void))
 {
     file = sceIoOpen(path, PSP_O_WRONLY | PSP_O_CREAT | PSP_O_TRUNC, 0777);
     if (file < 0)
         return "ERROR: the program cannot make the file.\n";
     start_time = sceKernelGetSystemTimeLow();
     sceGeSaveContext(&old_context);
-    int is_complete = record(size);
+    int is_complete = measure();
     sceGeRestoreContext(&old_context);
     if (sceIoClose(file) < 0 || !is_complete)
         return "ERROR: the file is not complete.\n";
@@ -136,11 +164,18 @@ static int is_on_computer(const char *program)
 static const char *run(SceSize size, const char *program)
 {
     char path[MOST_PATH];
-    int is_full = selected_runs(size, program) == ONLY_FULL;
-    if (size == 0 || !is_on_computer(program)
-        || !output_path(path, program, is_full ? "full.bin" : "short.bin"))
+    const char *name = "short.bin";
+    int (*measure)(void) = record_short;
+    if (has_argument(size, program, "full")) {
+        name = "full.bin";
+        measure = record_full;
+    } else if (has_argument(size, program, "depths")) {
+        name = "depths.bin";
+        measure = record_depths;
+    }
+    if (size == 0 || !is_on_computer(program) || !output_path(path, program, name))
         return "ERROR: start the program from host0.\n";
-    return make_file(path, is_full ? FULL : SHORT);
+    return make_file(path, measure);
 }
 
 /* PSPLINK continues to operate, because only this thread ends. */

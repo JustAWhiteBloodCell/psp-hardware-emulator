@@ -235,4 +235,5 @@ It needs Rust, the SDL3 development files and a Vulkan driver, but no file of th
 | `python3 -I tools/ge_time_record/times.py` | Shows the costs in a file from the [GE time recorder](../tools/ge_time_record/README.md) |
 | `python3 -I tools/wiki.py OUTPUT_FOLDER` | Makes the [pages of the wiki](documents.md#publication) |
 | `python3 -I tools/ge_division_record/measurement.py` | Examines a file from the [GE division recorder](../tools/ge_division_record/README.md) |
+| `python3 -I tools/ge_division_record/depths.py` | Examines the file of its run [`depths`](../tools/ge_division_record/README.md#sequence-of-the-depths) |
 | `git config core.hooksPath .githooks` | Starts the commit hooks. Do this one time for each clone |

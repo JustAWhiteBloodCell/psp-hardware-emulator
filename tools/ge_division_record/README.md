@@ -8,9 +8,10 @@ We did not run this program on a console. We only tested it with a [model](#test
 
 What the program does:
 
-- It writes one file into its own folder on the computer: `short.bin` or `full.bin`. If the file is there from a previous run, the program replaces it.
+- It writes one file into its own folder on the computer: `short.bin`, `full.bin` or `depths.bin`. If the file is there from a previous run, the program replaces it.
 - It uses its own memory, the graphics memory from `0x04100000` to `0x041FFFFF`, and the GE. The screen shows a text.
 - It saves the settings of the GE at the start and restores them at the end. It then shows the earlier picture again.
+- Only the run `depths` changes the width of the address translation of the graphics memory. It restores the old width before it writes the file, also after an error.
 - It prevents the sleep mode during the run.
 
 What the program does not do:
@@ -19,7 +20,7 @@ What the program does not do:
 - It is a usual program in user mode, with no access to the kernel.
 - It does not read data that identifies you or your console. The file contains only our inputs and the pixels.
 
-**Time.** We expect some seconds, but we did not measure it. After 90 seconds, the program draws no more lists. It waits not more than 2 seconds for each list. If the GE does not answer, the program cancels the list and ends with "ERROR". There is no time limit for a write to the computer, so do not remove the cable during the run.
+**Time.** We expect some seconds, but we did not measure it. After 90 seconds, the program draws no more lists. It waits not more than 2 seconds for each list. If the GE does not answer, the program cancels the list and ends with "ERROR". The run `depths` starts no new draw after 0.8 seconds. There is no time limit for a write to the computer, so do not remove the cable during the run.
 
 ### Start through PSPLINK
 
@@ -29,6 +30,7 @@ Start `usbhostfs_pc` in a folder that has only `ge_division_record.prx`. Then us
 |---|---|---|
 | `./ge_division_record.prx short` | One of 16 measurements | 505,316 bytes |
 | `./ge_division_record.prx full` | All measurements | 6,111,716 bytes |
+| `./ge_division_record.prx depths` | The [sequence of the depths](#sequence-of-the-depths) | 434,924 bytes |
 | `modstun UID` | Removes the program from the memory after a run. `modlist` shows its UID | |
 
 The screen shows "Complete" for 3 seconds. Then the program ends, and PSPLINK continues to operate. Do the short run first, and [examine its file](#examine-the-file) before the full run.
@@ -80,6 +82,36 @@ The numbers of the GE have 16 bits, so there are 32,768 of them from 1 to 2. The
 
 A pixel shows only a location of 16 steps. Thus the program draws each location 16 times, and the screen offset moves it by 1/16 pixel each time. The number of times that the shape is in the next pixel gives the step.
 
+## Sequence of the depths
+
+The run `depths` finds where the GE stores each depth, and what the four address ranges of the graphics memory show. The [page of the graphics memory](../../docs/hardware/graphics-memory.md) has the present rule and its sources.
+
+This command compares the file with the rule:
+
+```bash
+python3 -I tools/ge_division_record/depths.py depths.bin
+```
+
+Each line shows one read, and `equal` or the number of different parts. The exit code is 0 only if the file is complete and all reads are equal.
+
+The color buffer is at `0x04100000`, and the depth buffer is at `0x04180000`. The two have 512 x 64 pixels. T is the width of the address translation.
+
+| Section | Measurement | Records |
+|---|---|---|
+| `WIDTH` | The value of T before the run | 1 |
+| `PLACES` | The depth of each pixel is its number + 1, for T = 0, `0x200`, `0x400`, `0x800` and `0x1000`. Each T has colors of 16 bits and then of 32 bits. The CPU reads the first range | 10 reads of 2,048 |
+| `RANGES` | After each draw, the CPU reads the same depths through the second, third and fourth range | 30 reads of 2,048 |
+| `FORMAT` | T = `0x400`. The depths of a draw with 16 bits, and then the depth test "equal" with 32 bits | 2,048 |
+| `COPY` | T = `0x400`. The GE copies numbers from each range to the color buffer, and then from the color buffer to each range | 8 reads of 2,048 |
+| `TEXTURE` | T = `0x400`. A texture with the same numbers, from each range | 4 reads of 2,048 |
+| `PALETTE` | T = `0x400`. A palette with the same numbers, from each range | 4 reads of 32 |
+
+Each record is one word for 32 bytes: the first number, and bit 31. The bit is 1 if each subsequent number is larger by 1. The numbers have 16 bits for depths and 32 bits for all others. A record of `FORMAT` has one bit for each of 16 pixels, and bit 0 is the first one.
+
+If the GE stops or the time ends, the file has all reads that are complete, and no section `END`.
+
+**`PALETTE` has no evidence.** The program compares it with the rule of the ranges. If the result is different, that is a new fact and not an error of the run.
+
 ## What the program does not prove
 
 - It does not show 1 / W directly for a negative W, because the GE does not draw a point with a negative W. `NEGATIVE W` gives only X / W, in steps of 1/16 pixel.
@@ -102,6 +134,7 @@ All numbers have 32 bits, with the low byte first.
 | Record | Words |
 |---|---|
 | `ORDER` | The depth |
+| All sections of the run `depths` | See [Sequence of the depths](#sequence-of-the-depths) |
 | Depths, from `W 2^0` to `PRODUCT` | W, Z, scale, center, depth. The depth is 0 if there is no pixel |
 | Points, from `X` to `Y CENTER` | X or Y, W, scale, center, the expected location in 1/16 pixel, 16 groups of 16 pixels |
 | Triangles, `NEW CORNER` and `NEGATIVE W` | X and W of the pair, X and W of the single corner, slope and constant of Z, scale, the expected location, 16 groups of 32 pixels |
@@ -111,3 +144,5 @@ The first four words of a point or a depth, and the first seven words of a trian
 ## Tests
 
 `test_measurement.py` tests the reader. It also builds the program for the computer with `test_ge.c`, a small model of the GE, and compares the results with the prediction. `main.c`, which has all functions of the PSP, has no test.
+
+`test_depths.py` does the same for the run `depths`, with `test_depths_ge.c`. This model has the rule, or a usual sequence in one part. The reader must accept the rule and refuse each other model.
