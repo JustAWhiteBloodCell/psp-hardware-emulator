@@ -2,7 +2,7 @@
 
 use crate::{
     draw_watch::{DrawWatch, WatchingRenderer},
-    renderer::GpuRenderer,
+    renderer::{GpuRenderer, screen_image::ScreenImage},
 };
 use psp_core::graphics_engine::{GraphicsEngine, Stalls, renderer::Renderer};
 use sdl3::gpu::{Device, ShaderFormat};
@@ -21,11 +21,13 @@ pub struct Options {
 }
 
 /// All machines of one run use the same device, because a window can have only one. They share
-/// no buffer and no image. After an error, the next call tries again.
+/// no buffer, and only the image of the screen. After an error, the next call tries again.
 #[derive(Default)]
 pub struct Gpu {
     device: OnceCell<Device>,
     made: Cell<u64>,
+    /// The last picture that a renderer of the run showed without the memory.
+    pub screen: Rc<ScreenImage>,
 }
 
 impl Gpu {
@@ -65,5 +67,5 @@ pub fn engine_with_renderer(options: &Options) -> Result<GraphicsEngine, Box<dyn
 }
 
 fn renderer(gpu: &Gpu) -> Result<GpuRenderer, Box<dyn Error>> {
-    Ok(GpuRenderer::new(gpu.device()?)?)
+    Ok(GpuRenderer::new(gpu.device()?)?.with_screen(gpu.screen.clone()))
 }

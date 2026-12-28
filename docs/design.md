@@ -479,6 +479,25 @@ The time of the CPU includes the threads of the driver. It is longer in the miss
 
 **A possible later step: show the image of the GPU directly.** The picture is now a reader of the memory, so each picture needs a write-back. In a game, 64 % of the write-backs of the colors had only the screen as a reader, and the CPU also read the other 36 % (`inferred`, from a count in one scene). The window could show the image from the renderer without the memory. The gain is then possible only for the 64 %.
 
+### Screen image
+
+A picture for a window does not need the memory if the GPU has it. `Machine::show_picture` asks the renderer to show the present picture. The renderer then copies the color buffer into the screen image (`screen_image.rs`), which has 480 x 272 pixels. The answer `false` means that nothing changed, and the picture must come from `Machine::picture`. The window does not use this yet.
+
+`psp-core` does not know the screen image. It gives an address, a stride and a format to `Renderer::show`, and it gets an answer.
+
+| Part | When it says `false` |
+|---|---|
+| `Machine` | The scanout is off |
+| `Memory` | The graphics memory is not closed, so it has all pixels |
+| `pixels.rs` | No area of the renderer has the complete picture. This is also the answer after an access of the CPU |
+| `GpuRenderer` | No color buffer has the same address, stride and format, and all lines of the picture. A line of the picture has more pixels than the stride. A depth buffer has a common byte with the picture |
+
+- **No write-back.** The buffer stays on the GPU, so the next draw needs no upload. The renderer does not wait for the GPU.
+- **Waiting draws.** The GPU gets them only if they change this buffer. The sequence of the last uses does not change, because the waiting draws use the last targets.
+- **Same colors.** The [pixel shader](#pixel-shader) rounds each color to the format of the buffer. Thus the copy has the red, green and blue that the memory gives. Its alpha is not that of the picture and has no meaning.
+- **One image for a run.** `Gpu` in `graphics.rs` keeps it, so it stays after a load of a state. It is not state of the console.
+- **Other readers.** `--picture`, `--pictures`, a saved state and the captures of the window read the memory as before.
+
 ### Shared passes
 
 A copy of the [old colors](#old-colors) is not possible in a render pass. Thus `sharing.rs` finds the groups that can have one pass and one copy. A group starts a new pass in these conditions:

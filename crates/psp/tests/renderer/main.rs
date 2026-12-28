@@ -21,6 +21,7 @@ mod pipelines;
 mod pixel_tests;
 mod read_back;
 mod render_passes;
+mod screen_image;
 mod shapes;
 mod single_vertex;
 mod smooth_colors;

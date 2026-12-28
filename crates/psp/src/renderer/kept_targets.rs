@@ -51,6 +51,19 @@ impl KeptTargets {
         self.depths.last().map(DepthTarget::image)
     }
 
+    /// The color buffer with this part. It gives nothing if some depths are newer than a part of the
+    /// colors. The last uses do not change, because the waiting draws need them.
+    pub fn displayed(&self, buffer: ColorBuffer, part: Part) -> Option<&Image> {
+        let area = target::addresses(buffer, part);
+        let mut depths = self.depths.iter().map(DepthTarget::addresses);
+        if depths.any(|depths| have_common_byte(&depths, &area)) {
+            return None;
+        }
+        let mut colors = self.colors.iter();
+        let color = colors.find(|target| target.contains(buffer, part))?;
+        Some(color.image())
+    }
+
     /// The last draw had the same buffers, so `select` changes nothing.
     pub fn are_selected(&self, wanted: Wanted) -> bool {
         let is_last = |found: Option<usize>, count| found.is_some_and(|at| at + 1 == count);

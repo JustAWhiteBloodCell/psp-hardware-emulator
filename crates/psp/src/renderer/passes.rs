@@ -258,7 +258,7 @@ impl Passes {
 }
 
 /// Records the commands and gives them to the GPU. After an error, the GPU does none of them.
-fn submit<T>(
+pub fn submit<T>(
     device: &Device,
     record: impl FnOnce(&CommandBuffer) -> Result<T, Error>,
 ) -> Result<T, Error> {

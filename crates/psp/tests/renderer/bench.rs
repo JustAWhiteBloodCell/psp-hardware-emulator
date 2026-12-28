@@ -1,6 +1,6 @@
 //! Runs display lists with the renderer and reads the pixels from the memory.
 
-use psp::renderer::{Geometry, GpuRenderer, Pipelines};
+use psp::renderer::{Geometry, GpuRenderer, Pipelines, screen_image::ScreenImage};
 use psp_core::{
     address::PhysAddr,
     device::Device as EngineDevice,
@@ -12,6 +12,7 @@ use psp_core::{
     },
     memory::Memory,
     saved_state::StateFile,
+    scanout::Framebuffer,
 };
 use sdl3::gpu::Device;
 use std::{
@@ -78,10 +79,15 @@ impl Renderer for Shared {
     fn write_back(&mut self, area: &Range<u64>, memory: &mut Memory) -> Result<(), Fault> {
         self.0.borrow_mut().write_back(area, memory)
     }
+
+    fn show(&mut self, picture: &Framebuffer) -> Result<bool, Fault> {
+        self.0.borrow_mut().show(picture)
+    }
 }
 
 pub struct Bench {
     pub renderer: Rc<RefCell<GpuRenderer>>,
+    pub screen: Rc<ScreenImage>,
     engine: GraphicsEngine,
     pub memory: Memory,
     /// Writes all pixels to the memory after each list. This is slow, but no buffer can stay too
@@ -98,10 +104,13 @@ impl Bench {
 
     pub fn with_programs(device: &Device, geometry: Geometry, pipelines: Pipelines) -> Self {
         let renderer = GpuRenderer::with_programs(device.clone(), geometry, pipelines).unwrap();
+        let screen = Rc::new(ScreenImage::default());
+        let renderer = renderer.with_screen(screen.clone());
         let renderer = Rc::new(RefCell::new(renderer));
         let mut bench = Self {
             engine: GraphicsEngine::with_renderer(Box::new(Shared(renderer.clone()))),
             renderer,
+            screen,
             memory: Memory::new([0; 0x1000]),
             writes_all: false,
         };

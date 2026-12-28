@@ -15,6 +15,7 @@ mod read_back;
 mod reciprocals;
 mod rules;
 mod sampling;
+pub mod screen_image;
 mod shapes;
 mod sharing;
 mod steps;
@@ -39,14 +40,17 @@ use psp_core::{
     fault::Fault,
     graphics_engine::{
         renderer::{Draw, Renderer, Shape},
-        state::{Area, State},
+        state::{Area, ColorBuffer, State},
     },
     memory::Memory,
+    scanout::Framebuffer,
+    screen::{HEIGHT, WIDTH},
 };
 use rules::Rules;
 use sampling::Sampling;
+use screen_image::ScreenImage;
 use sdl3::gpu::{Device, GraphicsPipeline};
-use std::ops::Range;
+use std::{ops::Range, ptr, rc::Rc};
 use steps::Step;
 use target::Part;
 use targets::Targets;
@@ -62,6 +66,7 @@ pub struct GpuRenderer {
     textures: DecodedTextures<sampling::Decoded>,
     texture_upload: KeptUpload,
     waiting: Waiting,
+    screen: Rc<ScreenImage>,
     /// The last field, so the device is still there when the other fields release their parts.
     device: Device,
 }
@@ -87,8 +92,15 @@ impl GpuRenderer {
             textures: DecodedTextures::new(MOST_DECODED),
             texture_upload: KeptUpload::default(),
             waiting: Waiting::new(),
+            screen: Rc::default(),
             device,
         })
+    }
+
+    /// The renderer shows its pictures in this image.
+    #[must_use]
+    pub fn with_screen(self, screen: Rc<ScreenImage>) -> Self {
+        Self { screen, ..self }
     }
 
     /// All pixels that the renderer copied for draws that need the present pixels.
@@ -247,6 +259,37 @@ impl GpuRenderer {
         }
         self.targets.kept.write(area, memory)
     }
+
+    /// Does not wait for the GPU. The window uses the same device, so its commands come later.
+    fn show_picture(&mut self, picture: &Framebuffer) -> Result<bool, Error> {
+        let buffer = ColorBuffer {
+            address: picture.address,
+            stride: picture.stride as u32,
+            format: picture.format,
+        };
+        let part = Part {
+            lines: HEIGHT as u32,
+            last_line: WIDTH as u32,
+        };
+        let kept = &self.targets.kept;
+        let Some(image) = kept
+            .displayed(buffer, part)
+            .filter(|_| picture.stride >= WIDTH)
+        else {
+            return Ok(false);
+        };
+        // The waiting draws change only the last target.
+        if kept.color().is_some_and(|last| ptr::eq(last, image)) {
+            self.draw_waiting()?;
+        }
+        let image = self.targets.kept.displayed(buffer, part);
+        passes::submit(&self.device, |command| {
+            image.map_or(Ok(()), |image| {
+                self.screen.copy(&self.device, command, image)
+            })
+        })?;
+        Ok(true)
+    }
 }
 
 impl Renderer for GpuRenderer {
@@ -256,5 +299,9 @@ impl Renderer for GpuRenderer {
 
     fn write_back(&mut self, area: &Range<u64>, memory: &mut Memory) -> Result<(), Fault> {
         self.write_targets(area, memory).map_err(report)
+    }
+
+    fn show(&mut self, picture: &Framebuffer) -> Result<bool, Fault> {
+        self.show_picture(picture).map_err(report)
     }
 }
