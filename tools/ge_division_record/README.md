@@ -171,16 +171,15 @@ If the GE stops or the time ends, the file has all reads that are complete, and 
 
 ## Test in the emulator
 
-This build is only for our emulator. It starts from the Memory Stick, does only the run in `STICK_TEST`, which is `short`, `full` or `depths`. The file is beside the program:
+This build is only for our emulator. It starts from the Memory Stick, and does only the run in `STICK_TEST`, which is `short`, `full` or `depths`. The file is beside the program:
 
 ```bash
-PSPDEV=~/pspdev PATH=$PATH:~/pspdev/bin make -C tools/ge_division_record clean
-PSPDEV=~/pspdev PATH=$PATH:~/pspdev/bin make -C tools/ge_division_record BUILD_PRX=0 STICK_TEST=depths
+PSPDEV=~/pspdev PATH=$PATH:~/pspdev/bin make -C tools/ge_division_record STICK_TEST=depths
 ```
 
-Put `ge_division_record.elf` on a stick in the [two folders for 1.50](../../docs/guest-programs.md#form-for-150). The build omits `PALETTE` for the second, third and fourth range, because the emulator stops there with a fault.
+Put `ge_division_record-depths-test.elf` on a stick in the [two folders for 1.50](../../docs/guest-programs.md#form-for-150). The build omits `PALETTE` for the second, third and fourth range, because the emulator stops there with a fault.
 
-Run `clean` again before you build the program for a console. If not, that program also has the parts of this build.
+All files of this build have `-test` in their names. Thus the program for the console, `ge_division_record.prx`, never has a part of it, in each sequence of the two builds.
 
 The emulator keeps the depths in the sequence of the pixels, so `PLACES`, `RANGES` and `FORMAT` must be different from the rule. `COPY`, `TEXTURE` and the first read of `PALETTE` must be equal.
 
