@@ -554,6 +554,15 @@ Source [4] agrees with the components. It does not give the equations.
 
 The pixel formats are RGB565, RGBA5551, RGBA4444 and RGBA8888, from 0 to 3. `documented` [4] and [5] The [scanout](display.md#pixel-formats) uses different numbers for these formats.
 
+Red is always in the lowest bits. A pixel of 16 or 32 bits has these parts, with the first bit and the last bit of each one. `documented` [60]
+
+| Format | Red | Green | Blue | Alpha |
+|---|---|---|---|---|
+| RGB565 | 0 to 4 | 5 to 10 | 11 to 15 | None |
+| RGBA5551 | 0 to 4 | 5 to 9 | 10 to 14 | 15 |
+| RGBA4444 | 0 to 3 | 4 to 7 | 8 to 11 | 12 to 15 |
+| RGBA8888 | 0 to 7 | 8 to 15 | 16 to 23 | 24 to 31 |
+
 The color buffer and the depth buffer are always in the graphics memory. The GE uses bits 4 to 20 of their address and bits 2 to 10 of their stride. `documented` [5] For a copy, it uses bits 3 to 10 of the stride. `documented` [5]
 
 The drawing area can be wider than the stride. A pixel after the stride is then in the next line of the buffer. `documented` [5] and [52]
@@ -1152,3 +1161,4 @@ That programs do not do this is a `guess`. Firmware 1.50 gives the same pictures
 57. PPSSPP documentation, [texture cache](https://www.ppsspp.org/docs/psp-hardware/gpu/texture-cache/). The author measured this on a console
 58. pspsdk, [`sceGuTexImage.c`](https://github.com/pspdev/pspsdk/blob/c3da4314d783ac26323e5cdaf8163ac369c2089d/src/gu/sceGuTexImage.c#L36) and [`sceGuTexMode.c`](https://github.com/pspdev/pspsdk/blob/c3da4314d783ac26323e5cdaf8163ac369c2089d/src/gu/sceGuTexMode.c#L29)
 59. PPSSPP, the [report about Final Fantasy Type-0](https://github.com/hrydgard/ppsspp/issues/20104)
+60. PPSSPP documentation, [image formats](https://www.ppsspp.org/docs/psp-hardware/gpu/image-formats)
