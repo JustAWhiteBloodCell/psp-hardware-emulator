@@ -16,6 +16,7 @@ use crate::{
 use gpu_screen::GpuScreen;
 use psp_core::{
     buttons::{Buttons, Stick},
+    machine::Machine,
     screen::WIDTH,
 };
 use sdl_screen::{Pixels, SdlScreen};
@@ -48,6 +49,7 @@ pub struct Window {
     /// The end of the last frame, as a time since the start.
     last_end: Duration,
     last_frame: FrameTime,
+    direct_pictures: u64,
     is_closed: bool,
 }
 
@@ -90,6 +92,7 @@ impl Window {
             pace: Pace::default(),
             last_end: Duration::ZERO,
             last_frame: FrameTime::default(),
+            direct_pictures: 0,
             is_closed: false,
         })
     }
@@ -119,6 +122,24 @@ impl Window {
         Ok(())
     }
 
+    /// Shows the present picture of the machine. If the GPU draws the window and has the picture,
+    /// this does not use the memory of the machine. See docs/design.md#window
+    pub fn show_machine(&mut self, machine: &Machine) -> Result<ControlFlow<()>, Box<dyn Error>> {
+        match &mut self.screen {
+            Screen::Gpu(screen) if machine.show_picture()? => {
+                self.direct_pictures += 1;
+                let result = screen.show_screen(&self.controls.menu);
+                self.end_frame(result)
+            }
+            Screen::Gpu(_) | Screen::Sdl(_) => self.show(machine.picture()?.as_deref()),
+        }
+    }
+
+    /// The pictures that came to the window without the memory of the machine.
+    pub fn direct_pictures(&self) -> u64 {
+        self.direct_pictures
+    }
+
     /// Shows the picture of one frame, and waits for the end of the frame.
     pub fn show(&mut self, rgb: Option<&[u8]>) -> Result<ControlFlow<()>, Box<dyn Error>> {
         let menu = &self.controls.menu;
@@ -126,6 +147,13 @@ impl Window {
             Screen::Gpu(screen) => screen.show(rgb, menu),
             Screen::Sdl(screen) => screen.show(rgb, menu),
         };
+        self.end_frame(result)
+    }
+
+    fn end_frame(
+        &mut self,
+        result: Result<(), Box<dyn Error>>,
+    ) -> Result<ControlFlow<()>, Box<dyn Error>> {
         // After an error, `hold` must not try again and give the same error.
         self.is_closed |= result.is_err();
         result?;

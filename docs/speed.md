@@ -339,7 +339,7 @@ We tried the command two times in Xephyr on 2026-12-27, with a console of 1.50 a
 
 ## The picture without the memory
 
-The renderer can give a picture to the [screen image](design.md#screen-image) and not to the memory. We measured this on 2026-12-27 with the GPU in a virtual machine, without a window and without the speed limit. Each value is the mean of 300 frames, and there are two runs. The window does not use this way yet.
+The renderer can give a picture to the [screen image](design.md#screen-image) and not to the memory. We measured this on 2026-12-27 with the GPU in a virtual machine, without a window and without the speed limit. Each value is the mean of 300 frames, and there are two runs. A [window of the GPU](design.md#window) uses this way.
 
 | Time for one frame | Menu of 1.50 | Title |
 |---|---|---|
@@ -350,6 +350,17 @@ The renderer can give a picture to the [screen image](design.md#screen-image) an
 - **All 300 pictures of each run used the short way.** Its copy needs 0.03 ms, and the read of the picture needs 2.0 ms to 2.3 ms. The remaining gain is probably in the draws, which then need no new upload (`inferred` from the counts of the uploads in the tests).
 - **The slow path of the memory is not a problem in these scenes.** Without a read of the picture, the graphics memory [stays closed](design.md#closed-graphics-memory), so each access of the CPU to it is slow. The menu has 155 of these accesses in each frame, and the title has 5,415. All of them are writes. The number is the same if the picture comes from the memory, because one closed area is sufficient for the slow path.
 - **These writes need 0.005 ms and 0.16 ms in each frame.** One more run with a clock in the slow functions gave this. It does not include the longer way of the CPU to these functions, which we did not measure alone.
+- **The window of the GPU needs less time for a usual frame.** We compared the program before and after the change with [`--measure-windows`](#your-display) in Xephyr on 2026-12-28. The two versions had two runs each, with the menu of 1.50 and 1,200 frames for each window.
+
+| Window | Median | Mean | Late frames of 1,200 |
+|---|---|---|---|
+| GPU, picture from the memory | 10.3 ms and 11.6 ms | 13.3 ms and 14.0 ms | 386 and 441 |
+| GPU, with the screen image | 7.0 ms and 6.7 ms | 11.3 ms and 11.1 ms | 444 and 428 |
+| Renderer of SDL, before | 10.3 ms and 10.5 ms | 10.4 ms and 10.7 ms | 2 and 10 |
+| Renderer of SDL, after | 10.6 ms and 10.2 ms | 10.8 ms and 10.3 ms | 3 and 0 |
+
+- **The late frames in Xephyr stay.** The mean is thus still longer than with the renderer of SDL. The cause is possibly the [copy of each picture to Xephyr](#with-a-window-of-the-gpu) (`guess`), and the screen image does not change this copy. A real display must show if these frames are late there too.
+- **The pixels are equal.** A trial program drew the contents of the window into an image and compared this with the memory, for 210 frames of the menu and 210 frames of the title. It used the GPU in the virtual machine. 209 and 208 of the pictures came from the screen image, and no byte was different.
 - **We did not measure a mission.** A program that writes many pixels with the CPU can have much more of these accesses.
 
 ## Where the time goes

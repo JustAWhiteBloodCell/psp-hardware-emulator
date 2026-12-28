@@ -66,7 +66,7 @@ impl Host {
                 let volume = Volume::new(machine.sound_levels());
                 speaker.play(&machine.take_sound(), volume);
                 window.show_status(status);
-                let flow = window.show(machine.picture()?.as_deref())?;
+                let flow = window.show_machine(machine)?;
                 Ok(Wishes {
                     flow,
                     buttons: window.take_buttons(),

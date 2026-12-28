@@ -4,6 +4,7 @@ use crate::{
     layout::{Layout, Place},
     menu::Menu,
     menu_bar,
+    renderer::screen_image::ScreenImage,
 };
 use gpu::{Image, KeptUpload, Kind};
 use psp_core::screen::{HEIGHT, WIDTH};
@@ -13,16 +14,26 @@ use sdl3::{
     render::SurfaceCanvas,
     surface::Surface,
 };
-use std::error::Error;
+use std::{error::Error, rc::Rc};
 
 pub struct Contents {
     device: Device,
     bar: Bar,
     picture: Image,
-    /// Without a picture, the screen is black.
-    has_picture: bool,
+    screen: Rc<ScreenImage>,
+    source: Source,
     rgba: Vec<u8>,
     upload: KeptUpload,
+}
+
+/// Where the picture of this frame is.
+enum Source {
+    /// The screen is black.
+    Off,
+    /// The pixels came from the memory of the console.
+    Memory,
+    /// The renderer of the console made the image.
+    Screen,
 }
 
 /// The bar changes only if the user or the console changes the menu.
@@ -45,23 +56,43 @@ impl Contents {
                 image: Image::new(device, Kind::Color, width, bar)?,
             },
             picture: Image::new(device, Kind::Color, width, picture)?,
-            has_picture: false,
+            screen: Rc::default(),
+            source: Source::Off,
             rgba: Vec::new(),
             upload: KeptUpload::default(),
         })
     }
 
+    /// The renderer of the console shows its pictures in this image.
+    #[must_use]
+    pub fn with_screen(self, screen: Rc<ScreenImage>) -> Self {
+        Self { screen, ..self }
+    }
+
     /// Gives the GPU the pixels of a new frame.
     pub fn update(&mut self, rgb: Option<&[u8]>, menu: &Menu) -> Result<(), Box<dyn Error>> {
+        self.update_bar(menu)?;
+        self.source = Source::Off;
+        if let Some(rgb) = rgb {
+            add_alpha(rgb, &mut self.rgba);
+            self.picture.upload_with(&mut self.upload, &self.rgba)?;
+            self.source = Source::Memory;
+        }
+        Ok(())
+    }
+
+    /// The same for a picture that the renderer of the console put into the screen image.
+    pub fn update_from_screen(&mut self, menu: &Menu) -> Result<(), Box<dyn Error>> {
+        self.update_bar(menu)?;
+        self.source = Source::Screen;
+        Ok(())
+    }
+
+    fn update_bar(&mut self, menu: &Menu) -> Result<(), Box<dyn Error>> {
         let bar = &mut self.bar;
         if bar.draw(menu)? {
             add_alpha(&bar.rgb, &mut self.rgba);
             bar.image.upload_with(&mut self.upload, &self.rgba)?;
-        }
-        self.has_picture = rgb.is_some();
-        if let Some(rgb) = rgb {
-            add_alpha(rgb, &mut self.rgba);
-            self.picture.upload_with(&mut self.upload, &self.rgba)?;
         }
         Ok(())
     }
@@ -77,8 +108,13 @@ impl Contents {
         self.device.end_render_pass(pass);
         let (bar, picture) = Layout::new((texture.width(), texture.height())).places();
         copy(command, &self.bar.image, texture, bar);
-        if self.has_picture {
-            copy(command, &self.picture, texture, picture);
+        match self.source {
+            Source::Off => {}
+            Source::Memory => copy(command, &self.picture, texture, picture),
+            Source::Screen => {
+                self.screen
+                    .look(|image| copy(command, image, texture, picture));
+            }
         }
         Ok(())
     }

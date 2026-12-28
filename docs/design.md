@@ -477,11 +477,11 @@ These are the times of complete runs with the software driver and no window (`in
 
 The time of the CPU includes the threads of the driver. It is longer in the mission, but the work is the same: the number of draws, write-backs and page faults does not change. The emulator and the driver now operate at the same time, and this is probably the reason (`inferred`). On one core of the host, the two programs need almost the same time of the CPU: 23.5 s and 23.8 s, without more threads for the driver.
 
-**A possible later step: show the image of the GPU directly.** The picture is now a reader of the memory, so each picture needs a write-back. In a game, 64 % of the write-backs of the colors had only the screen as a reader, and the CPU also read the other 36 % (`inferred`, from a count in one scene). The window could show the image from the renderer without the memory. The gain is then possible only for the 64 %.
+**The window as a reader.** The renderer of SDL gets each picture from the memory, so each picture needs a write-back. In a game, 64 % of the write-backs of the colors had only the screen as a reader, and the CPU also read the other 36 % (`inferred`, from a count in one scene). A window of the GPU does not need the 64 %, because it uses the [screen image](#screen-image).
 
 ### Screen image
 
-A picture for a window does not need the memory if the GPU has it. `Machine::show_picture` asks the renderer to show the present picture. The renderer then copies the color buffer into the screen image (`screen_image.rs`), which has 480 x 272 pixels. The answer `false` means that nothing changed, and the picture must come from `Machine::picture`. The window does not use this yet.
+A picture for a window does not need the memory if the GPU has it. `Machine::show_picture` asks the renderer to show the present picture. The renderer then copies the color buffer into the screen image (`screen_image.rs`), which has 480 x 272 pixels. The answer `false` means that nothing changed, and the picture must come from `Machine::picture`. Only a [window of the GPU](#window) uses this.
 
 `psp-core` does not know the screen image. It gives an address, a stride and a format to `Renderer::show`, and it gets an answer.
 
@@ -594,7 +594,7 @@ The shader blends with integers and then does the logic operation. The blending 
 
 ## Window
 
-The renderer of SDL draws the window. With the option `--gpu-window`, the GPU draws it, with the same device as the [renderer](#renderer). The picture comes from the memory in the two types. The renderer of SDL stays the default until someone [measures a real display](speed.md#your-display).
+The renderer of SDL draws the window. With the option `--gpu-window`, the GPU draws it, with the same device as the [renderer](#renderer). The renderer of SDL stays the default until someone [measures a real display](speed.md#your-display).
 
 | Part | Work |
 |---|---|
@@ -604,6 +604,8 @@ The renderer of SDL draws the window. With the option `--gpu-window`, the GPU dr
 | `layout.rs` | The place of the bar and the picture, also for the mouse |
 | `ClaimedWindow` in `crates/gpu` | The images of the window |
 
+- **Picture.** `Window::show_machine` selects the way for each frame. A window of the GPU first asks for the [screen image](#screen-image), and then this picture does not use the memory of the console. If the answer is `false`, the picture comes from the memory. The renderer of SDL always uses the memory.
+- **End of the run.** The window that stays open after the run shows the last picture from the memory.
 - **Bar.** SDL draws the [menu bar](menu-bar.md) into a surface in the memory. The GPU gets it only if its pixels changed.
 - **Same pixels.** The two types give equal pixels in a window with its usual size, and in one with scale 1. `tests/contents.rs` compares them. With a scale that is not a whole number, a line can be different.
 - **No wait for the display.** [`pace.rs`](#interfaces) gives the speed, so the window of the GPU uses the mode "mailbox", or "immediate" if the first one is absent. If the host has only the mode that waits, the program uses the renderer of SDL. A display that is slower than 59.94 Hz then does not make the run slow or put gaps into the sound.
@@ -621,6 +623,8 @@ The renderer of SDL draws the window. With the option `--gpu-window`, the GPU dr
 **Errors.** If the GPU cannot show a picture during the run, for example because the host lost the device, the run ends with one message and the window closes. The program does not try again and does not change to the renderer of SDL. It writes the files for the next run as usual.
 
 **Renderer of SDL.** It also starts with `--gpu-window` if there is no device, if the device cannot use the window, or if the only mode waits for the display. The program then shows one warning. The renderer keeps one texture for all pictures (`picture_texture.rs`), and makes a new one only if SDL lost it.
+
+**The renderer of SDL without the memory (not made).** SDL 3.4 has [`SDL_CreateGPURenderer`](https://wiki.libsdl.org/SDL3/SDL_CreateGPURenderer), which makes a renderer with an existing GPU device. Its textures can use an [existing GPU texture](https://wiki.libsdl.org/SDL3/SDL_CreateTextureWithProperties), such as the screen image (`documented`). But this renderer also uses the GPU for the window, so it is possibly not faster than `--gpu-window` (`guess`). It also needs SDL 3.4 and new `unsafe` code. The usual renderer of SDL has its own device, and it cannot use our images.
 
 ## Decisions
 

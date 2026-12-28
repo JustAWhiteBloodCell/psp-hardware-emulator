@@ -6,15 +6,25 @@ mod software_gpu;
 #[path = "program/temporary.rs"]
 mod temporary;
 
+use gpu::{Image, Kind};
 use psp::{
     boot,
+    contents::Contents,
     graphics::{Options, engine_with_renderer},
+    menu::Menu,
+    menu_bar,
     menu_state::MenuState,
     slot::{Removals, Slot, Slots},
+    window::Window,
 };
 use psp_core::{
-    access::Access, address::PhysAddr, machine::Machine, nand::IMAGE_SIZE, screen::WIDTH,
+    access::Access,
+    address::PhysAddr,
+    machine::Machine,
+    nand::IMAGE_SIZE,
+    screen::{HEIGHT, WIDTH},
 };
+use sdl3::gpu::Device;
 use std::fs;
 use temporary::Temporary;
 
@@ -175,5 +185,94 @@ fn the_old_machine_continues_with_the_same_device_after_a_load_that_fails() {
         draw(&mut machine, 200, GREEN);
         assert_eq!([110, 210].map(|x| pixel(&machine, x)), [red, green]);
         assert_eq!(run.options.gpu.made(), 1);
+    });
+}
+
+/// Gives the contents the picture as the window does, and tells if this used no memory.
+fn update(contents: &mut Contents, machine: &Machine) -> bool {
+    let is_direct = machine.show_picture().unwrap();
+    let menu = Menu::default();
+    if is_direct {
+        contents.update_from_screen(&menu).unwrap();
+    } else {
+        let rgb = machine.picture().unwrap();
+        contents.update(rgb.as_deref(), &menu).unwrap();
+    }
+    is_direct
+}
+
+/// The pixels below the bar, in a window with scale 1.
+fn shown(device: &Device, contents: &Contents) -> Vec<u8> {
+    let (width, height) = (WIDTH as u32, (HEIGHT + menu_bar::HEIGHT) as u32);
+    let image = Image::new(device, Kind::Color, width, height).unwrap();
+    let command = device.acquire_command_buffer().unwrap();
+    contents.draw(&command, image.texture()).unwrap();
+    command.submit().unwrap();
+    let rgba = image.download().unwrap();
+    let pixels = rgba.as_chunks::<4>().0[menu_bar::HEIGHT * WIDTH..].iter();
+    pixels.flat_map(|&[r, g, b, _]| [r, g, b]).collect()
+}
+
+#[test]
+fn the_window_has_the_pixels_of_the_machine() {
+    software_gpu::run("the_window_has_the_pixels_of_the_machine", |_| {
+        let run = Run::new();
+        let mut machine = run.new_machine();
+        let device = run.options.gpu.device().unwrap();
+        let screen = run.options.gpu.screen.clone();
+        let mut contents = Contents::new(&device).unwrap().with_screen(screen);
+        store(&mut machine, 0x1C80_0100, &SHOW);
+
+        draw(&mut machine, 0, RED);
+        assert!(update(&mut contents, &machine), "a draw");
+        let direct = shown(&device, &contents);
+        assert!(direct == picture(&machine), "a draw");
+        assert!(direct.as_chunks().0.contains(&[0xFF, 0, 0]));
+
+        // The CPU writes a pixel, so only the memory has the picture.
+        draw(&mut machine, 100, RED);
+        store(&mut machine, 0x0400_0000, &[GREEN]);
+        assert!(!update(&mut contents, &machine), "a write of the CPU");
+        let pixels = shown(&device, &contents);
+        assert!(pixels == picture(&machine), "a write of the CPU");
+        assert_eq!(pixels[..3], [0, 0xFF, 0]);
+
+        draw(&mut machine, 200, GREEN);
+        store(&mut machine, 0x1C80_0110, &[0]);
+        assert!(!update(&mut contents, &machine), "the scanout is off");
+        assert!(shown(&device, &contents) == vec![0; WIDTH * HEIGHT * 3]);
+    });
+}
+
+/// The direct pictures of the window after a draw, after a write of the CPU, and after "Load" and
+/// a draw. "Load" does not change the window.
+fn count_direct_pictures(run: &mut Run, mut window: Window) -> [u64; 3] {
+    let mut machine = run.new_machine();
+    store(&mut machine, 0x1C80_0100, &SHOW);
+    run.state.save(&mut machine, 1, &run.slots).unwrap();
+    let mut show = |machine: &Machine| {
+        assert!(window.show_machine(machine).unwrap().is_continue());
+        window.direct_pictures()
+    };
+    draw(&mut machine, 0, RED);
+    let first = show(&machine);
+    store(&mut machine, 0x0400_0000, &[GREEN]);
+    let second = show(&machine);
+    run.load(&mut machine).unwrap();
+    draw(&mut machine, 100, RED);
+    [first, second, show(&machine)]
+}
+
+#[test]
+fn only_the_window_of_the_gpu_shows_pictures_without_the_memory() {
+    let name = "only_the_window_of_the_gpu_shows_pictures_without_the_memory";
+    software_gpu::run(name, |_| {
+        let mut run = Run::new();
+        // SDL permits only one open window of this type at a time.
+        let on_gpu = Window::open_on(&run.options.gpu).unwrap();
+        assert!(on_gpu.uses_gpu());
+        assert_eq!(count_direct_pictures(&mut run, on_gpu), [1, 1, 2]);
+        let of_sdl = Window::open().unwrap();
+        assert_eq!(count_direct_pictures(&mut run, of_sdl), [0; 3]);
     });
 }
