@@ -25,9 +25,13 @@ PSP_MODULE_INFO("GE division recorder", PSP_MODULE_USER, 1, 0);
 #define POLL_TIME 100
 #define CANCEL_ALL 1
 
-/* The Makefile sets it for a build that starts from the Memory Stick and does only "depths". */
-#ifndef IS_STICK_TEST
+/* The Makefile sets the name of a run for a build that starts from the Memory Stick. The menu gives
+ * no second argument, so the name takes its place. */
+#ifdef STICK_TEST
+#define IS_STICK_TEST 1
+#else
 #define IS_STICK_TEST 0
+#define STICK_TEST ""
 #endif
 
 static SceUID file;
@@ -199,15 +203,21 @@ static int is_on_computer(const char *program)
     return 1;
 }
 
+static int is_selected(SceSize size, const char *program, const char *name)
+{
+    static const char test[] = "\0" STICK_TEST;
+    return IS_STICK_TEST ? has_argument(sizeof test, test, name) : has_argument(size, program, name);
+}
+
 static const char *run(SceSize size, const char *program)
 {
     char path[MOST_PATH];
     const char *name = "short.bin";
     const char *(*measure)(void) = record_short;
-    if (has_argument(size, program, "full")) {
+    if (is_selected(size, program, "full")) {
         name = "full.bin";
         measure = record_full;
-    } else if (IS_STICK_TEST || has_argument(size, program, "depths")) {
+    } else if (is_selected(size, program, "depths")) {
         name = "depths.bin";
         measure = record_depths;
     }

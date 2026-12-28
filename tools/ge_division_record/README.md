@@ -169,11 +169,11 @@ If the GE stops or the time ends, the file has all reads that are complete, and 
 
 ## Test in the emulator
 
-This build is only for our emulator. It starts from the Memory Stick, does only the run `depths` and writes `depths.bin` beside itself:
+This build is only for our emulator. It starts from the Memory Stick, does only the run in `STICK_TEST`, which is `short`, `full` or `depths`. The file is beside the program:
 
 ```bash
 PSPDEV=~/pspdev PATH=$PATH:~/pspdev/bin make -C tools/ge_division_record clean
-PSPDEV=~/pspdev PATH=$PATH:~/pspdev/bin make -C tools/ge_division_record BUILD_PRX=0 STICK_TEST=1
+PSPDEV=~/pspdev PATH=$PATH:~/pspdev/bin make -C tools/ge_division_record BUILD_PRX=0 STICK_TEST=depths
 ```
 
 Put `ge_division_record.elf` on a stick in the [two folders for 1.50](../../docs/guest-programs.md#form-for-150). The build omits `PALETTE` for the second, third and fourth range, because the emulator stops there with a fault.

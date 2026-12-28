@@ -7,7 +7,7 @@ INCDIR = ../vfpu_record
 CFLAGS = -O2 -G0 -Wall -Wextra -Werror -ffreestanding
 # See README.md#test-in-the-emulator.
 ifdef STICK_TEST
-CFLAGS += -DIS_STICK_TEST=1 -DPALETTE_RANGES=1
+CFLAGS += -DSTICK_TEST='"$(STICK_TEST)"' -DPALETTE_RANGES=1
 endif
 LDFLAGS = -nostdlib
 BUILD_PRX ?= 1
