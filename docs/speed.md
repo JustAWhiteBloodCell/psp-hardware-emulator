@@ -233,6 +233,25 @@ The renderer now [keeps several color buffers and depth buffers](design.md#kept-
 - **The load was between 1.3 and 6.0 at the start of a run.** It was highest at the first run of each scene without kept targets, because it was still high from earlier programs.
 - We did not measure a GPU without a virtual machine.
 
+## Early submission
+
+The renderer gives the waiting draws to the GPU when a different part needs the pixels, or when the buffers change. In a trial, it also did this at the end of a display list, so the GPU could start earlier. **This trial is not in the emulator**, because it gives no gain with [kept targets](#kept-targets).
+
+We measured it on 2026-12-27 and 2026-12-28, on top of commit `aa5ca77`. Each value is the time for one frame without pictures, from two alternate runs with the GPU in a virtual machine:
+
+| Scene | Without the trial | With the trial |
+|---|---|---|
+| Mission | 186.0 ms and 184.3 ms | 185.5 ms and 184.5 ms |
+| Title | 9.44 ms and 9.46 ms | 9.63 ms and 9.52 ms |
+| Menu of 1.50 | 3.62 ms and 3.59 ms | 3.62 ms and 3.64 ms |
+| Menu of 6.61 | 4.65 ms and 4.67 ms | 4.74 ms and 4.80 ms |
+
+- **The trial made the wait for the colors shorter, but kept targets removed this wait.** Before them, the trial alone made a frame of the mission 33 % shorter (one run). The wait for the positions did not change: 32.3 ms without the trial and 32.0 ms with it.
+- **It helps if a part reads each picture from the memory.** We measured complete runs that save each picture in a file. The title was 11 % faster and the mission 7 % faster. A window that reads the pictures can have a similar gain, but we did not measure it.
+- **This gain needs a read of the picture.** If the window shows the image of the GPU directly, there is no read, so we expect no gain. We did not measure this.
+- **Many short lists can become slower.** The trial collected 8 draws or more before a submission. In an invented image, 64 lists of 8 draws needed 23.0 ms and not 20.9 ms (one run). This was the worst case.
+- **The pixels were equal** in all pictures of the four scenes with the software driver, and of the mission and the title with the GPU.
+
 ## With a window
 
 All other times on this page are from runs without a window. A window also reads each picture from the GPU and shows it. We measured this cost on 2026-12-27 at commit `862a83a`, with timers in a trial program. Each value without the speed limit has two runs. A run of the menu has 900 frames with the GPU and 300 with the software driver, and a run of the title has 300.
