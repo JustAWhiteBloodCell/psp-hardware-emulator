@@ -2,7 +2,7 @@
 
 This program runs on a PSP with PSPLINK. It draws points and small triangles with the graphics engine (GE), reads the pixels, and writes them to a file. We use the file to find how the GE divides by W. The present rules are on the [page of the GE](../../docs/hardware/graphics-engine.md#division-by-w).
 
-We did not run this program on a console. We only tested it with a [model](#tests), and we started the run `depths` one time [in the emulator](#test-in-the-emulator). It did not get to its end there.
+We did not run this program on a console. We only tested it with a [model](#tests), and all three runs got to their end [in the emulator](#test-in-the-emulator).
 
 ## For the owner of the console
 
@@ -67,6 +67,8 @@ Complete.
 ```
 
 The last line on the computer is `complete`. Reads that are `DIFFERENT` are a result, and not an error of the run. Send us `depths.txt`.
+
+For the runs `short` and `full`, replace `depths` in the block with the name of the run, and `depths.py` with `measurement.py`. These two runs do not change the width of the address translation.
 
 ### If the run `depths` fails
 
@@ -178,9 +180,35 @@ PSPDEV=~/pspdev PATH=$PATH:~/pspdev/bin make -C tools/ge_division_record BUILD_P
 
 Put `ge_division_record.elf` on a stick in the [two folders for 1.50](../../docs/guest-programs.md#form-for-150). The build omits `PALETTE` for the second, third and fourth range, because the emulator stops there with a fault.
 
+Run `clean` again before you build the program for a console. If not, that program also has the parts of this build.
+
 The emulator keeps the depths in the sequence of the pixels, so `PLACES`, `RANGES` and `FORMAT` must be different from the rule. `COPY`, `TEXTURE` and the first read of `PALETTE` must be equal.
 
-On 2026-12-28, we started it with an invented console with 1.50. The program started, but the emulator stopped at the first list, because the list had the unknown command `0x29`. The list now has only commands with a known function, and the models stop at all others. We did not start the program again after this correction.
+### Results
+
+On 2026-12-28, each run got to its end on an invented console with firmware 1.50, and the console went back to its menu. The emulator had the main program of commit `80e84ac`.
+
+| Run | Commit of the recorder | Time | Result |
+|---|---|---|---|
+| `depths` | `87e2505` | 149,976 microseconds, or 33.3 million ticks at 222 MHz | All 108,576 records are equal to a model with the four ranges and the usual sequence of the depths |
+| `short` | `33da9f7` | Less than 1 second | The file is complete, and no shape is `NOT CLEAR` |
+| `full` | `33da9f7` | Approximately 3 seconds | The same |
+
+- **T:** the translation was off before `depths` (T = 0), and its register shows that it was off again after the run.
+- **`ORDER`:** `short` and `full` show `DIFFERENT SEQUENCE` in the emulator, and thus large differences for all depths. The reason is the usual sequence of our depths. We sorted the depths of `full` with the numbers of `ORDER`. With `--table`, all depths and locations then have the difference 0. Only `NEW CORNER` has others, because the reader calculates a new corner without the exact steps of the GE.
+
+The first runs found these errors, which are now corrected:
+
+- The lists had unknown commands, for example `0x29`.
+- The GE removed all triangles of `NEGATIVE W`, and one of 32 triangles of `NEW CORNER`.
+- The reader of `depths` did not start with `-I`.
+
+**What this does not show:**
+
+- The time on a console. The GE of the emulator needs no time, so these times are only the CPU and the Memory Stick.
+- That a console has the sequences and the division of our pages. The emulator has our rules.
+- PSPLINK, the transfer through USB, the block of commands and a different firmware. We did not try them.
+- The change from an old T that is not 0, and the messages for an error. Only the model examines them.
 
 ## File format
 
@@ -204,6 +232,6 @@ The first four words of a point or a depth, and the first seven words of a trian
 
 ## Tests
 
-`test_measurement.py` tests the reader. It also builds the program for the computer with `test_ge.c`, a small model of the GE, and compares the results with the prediction. `main.c`, which has all functions of the PSP, has no test.
+`test_measurement.py` tests the reader. It also builds the program for the computer with `test_ge.c`, a small model of the GE, and compares the results with the prediction. `main.c`, which has all functions of the PSP, has only the [runs in the emulator](#results).
 
 `test_depths.py` does the same for the run `depths`, with `test_depths_ge.c`. This model has the rule, or a usual sequence in one part. The reader must accept the rule and refuse each other model.

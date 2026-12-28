@@ -92,6 +92,6 @@ This is one more run of the GE division recorder, `./ge_division_record.prx dept
 
 **Time.** We expect less than one second for the draws and the reads, but this is a `guess`. The program examines the clock before each draw. After 0.8 seconds, it starts no new draw, restores T and ends the file. The transfer to the computer comes after this, and is not in this time.
 
-**Test before the run.** One model in `test_depths_ge.c` has the rule of our page, and three others have the usual sequence in one part. The reader accepts the first one and refuses the others. This shows that the measurement can find a difference.
+**Test before the run.** One model in `test_depths_ge.c` has the rule of our page, and three others have the usual sequence in one part. The reader accepts the first one and refuses the others. This shows that the measurement can find a difference. The run also got to its end [in our emulator](../tools/ge_division_record/README.md#results).
 
 After the run, change the label of each fact that agrees to `verified`, with the model and the firmware. If a value is different, record the two values.

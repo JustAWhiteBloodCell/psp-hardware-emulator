@@ -208,4 +208,7 @@ On 2026-12-27, we started each part from a Memory Stick with firmware 1.50 in ou
 
 - All five parts got to "Complete", and `times.py` read their files. Only `stall address` had a cost, because the CPU does this work. These times are not a result for a console.
 - We stopped the part `clock` with HOME. The file kept the 37 cases before the stop, and the program ended.
+- On 2026-12-28, we started `short` again, with the recorder of commit `2e4caea` and the main program of commit `80e84ac`. It got to its end, and the console went back to its menu.
+- The test model found no unknown command in the lists of the five parts.
+- This does not show the time of a console, because the GE of the emulator needs no time.
 - We did not try PSPLINK, the block of commands for the owner, or a different firmware.
