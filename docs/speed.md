@@ -111,16 +111,29 @@ We measured this at commit `d73f429`:
 
 The two versions with wrong results only show which part costs the time.
 
-**The GPU is also faster.** These times are complete runs with the start of the program, on the GPU in a virtual machine. The rounds were alternate, with a load between 1.1 and 2.5. Each value is a mean:
+**On the GPU, only the start is shorter.** These times are complete runs with the start of the program, on the GPU in a virtual machine. The rounds were alternate, with a load between 1.1 and 2.5. Each value is a mean:
 
-| Scene | Measurement | Before | Now |
+| Scene | Measurement | Before | Now | Difference |
+|---|---|---|---|---|
+| Title of a game, 300 frames | First, 4 rounds | 7.14 s | 6.19 s | 0.95 s |
+| Title of a game, 300 frames | Second, 2 rounds | 6.63 s | 6.22 s | 0.41 s |
+| Mission of a game, 30 frames | First, 4 rounds | 9.42 s | 8.54 s | 0.88 s |
+| Mission of a game, 30 frames | Second, 2 rounds | 8.93 s | 8.60 s | 0.33 s |
+
+In each measurement, the two scenes save almost the same time, although one has 300 frames and the other has 30. A gain for each frame gives different times. Thus the gain is probably in the start of the program. `inferred` from these numbers and the next table
+
+A second measurement does not contain the start and the first frames after the load of a state. It also has alternate rounds on this GPU. Each value is the median for one frame:
+
+| Scene | Rounds | Before | Now |
 |---|---|---|---|
-| Title of a game, 300 frames | First, 4 rounds | 7.14 s | 6.19 s |
-| Title of a game, 300 frames | Second, 2 rounds | 6.63 s | 6.22 s |
-| Mission of a game, 30 frames | First, 4 rounds | 9.42 s | 8.54 s |
-| Mission of a game, 30 frames | Second, 2 rounds | 8.93 s | 8.60 s |
+| Menu of 6.61 | 16 | 4.80 ms | 5.14 ms |
+| Mission of a game | 8 | 154.75 ms | 157.43 ms |
 
-The gain is between 4 % and 13 %, and we do not know why it changes. In each measurement, the slowest run of now was faster than the fastest run before. Between the two measurements, we gave a known value to one vertex that the shader does not use.
+**The mission has no clear difference.** The median of the differences in each round is 0.1 ms, and the new shader is the faster one there. But single rounds differ by up to 20 ms.
+
+**The menu of 6.61 is slower with this change.** It was slower in 14 of 16 rounds, and the median of the differences is 0.32 ms. We do not know the cause yet. A frame of the menu still needs less than the 16.7 ms of full speed.
+
+Between the first two measurements, we gave a known value to one vertex that the shader does not use. We do not know why the second gain is smaller.
 
 **The results are equal.** A trial program gave 1,048,576 random shapes of all five types to the two shaders, also with infinity, NaN, 0 and very large numbers. All bits were equal, with the software driver and on the GPU. A version without the test for visible shapes gave differences. This program is not in git, because it needs the old shader. The pictures of the two scenes were also equal.
 
