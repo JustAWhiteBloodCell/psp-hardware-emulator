@@ -845,7 +845,19 @@ These are complete runs of the two programs, in alternate rounds with a load of 
 
 **The menu of 6.61 is slightly slower, and we do not know the cause.** In the second measurement, the difference of the medians is 0.16 ms (3 %). The median of the differences in each round is 0.08 ms (2 %). A copy of the old program, as the control, had a median of 4.79 ms.
 
-The rule itself does not cause it. With the two ways in one run, the time to record a command in this menu became 5 µs shorter, and 1 µs shorter in the control. A different position of the code in the program is possible, but we did not examine this.
+The work of the rule is too small to cause it. We counted 267 frames of this menu, on commit `e70fb0c`:
+
+| For each frame of the menu | Number |
+|---|---|
+| Passes | 16.5 |
+| Pieces | 29.2 |
+| Pipelines that the pass does not get again | 11.7 |
+| Pairs of images that the pass does not get again | 1.0 |
+
+- **The change saves almost nothing here.** In the mission, one of these settings costs approximately 0.8 µs. Thus 13 of them are approximately 0.01 ms, and this is a calculation.
+- **The comparisons are also too small.** There are 58 for each frame. Each one would need more than 2 µs, but it compares only one or two pointers.
+- With the two ways in one run, the time to record a command became 5 µs shorter, and 1 µs shorter in the control. The two ways made the comparisons, so this alone does not show their cost.
+- A different position of the code in the program is the most probable cause (`guess`). A program with the new code that always gives all settings can show it.
 
 **The gain stays with the [new shader for the positions](#the-first-start).** We measured four programs in alternate rounds: commit `9e7518e`, with this change, with the shader of `c3d33da`, and with the two. The mission had 8 rounds with a load of 0.9 to 2.8, and the menu had 16 rounds with a load of 1.1 to 5.7.
 
