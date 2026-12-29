@@ -27,6 +27,7 @@ impl Accumulator {
         self.0 = match element.operation {
             Operation::Nothing => 0,
             Operation::Pass => back,
+            Operation::Sum => i64::from(front) + back,
             Operation::Product => product,
             Operation::NegatedProduct => -product,
             Operation::SumOfProducts => self.0.wrapping_add(product),

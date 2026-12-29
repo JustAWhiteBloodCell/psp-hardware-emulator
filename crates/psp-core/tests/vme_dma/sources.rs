@@ -2,7 +2,7 @@
 
 use super::{
     Chip,
-    run::{BACK, OUTPUT, elements, field},
+    run::{BACK, FRONT, OUTPUT, TABLES, elements, field},
 };
 
 /// The distance between the generators of two buffers.
@@ -32,6 +32,31 @@ fn a_front_input_can_come_from_a_back_buffer() {
     }
     chip.run_configuration().unwrap();
     assert_eq!(chip.words(0x40), [-20, -30, -40, 0]);
+}
+
+#[test]
+fn a_sum_of_two_inputs_has_the_limit() {
+    let largest = 0x7F_FFFF;
+    for (bits, front, back, expected) in [
+        (0xC00, 5, 3, 8),
+        (0xC00, -5, 3, -2),
+        (0xC00, 1, largest, largest),
+        (0xC00, -2, -largest, -largest - 1),
+    ] {
+        let mut chip = Chip::new();
+        chip.put(0, &[back]);
+        chip.put(TABLES, &[front]);
+        chip.configure(&elements(0x0002_0000 | bits));
+        for (offset, value) in [
+            (FRONT, 0x8000_0000),
+            (BACK, 0x8000_0000),
+            (OUTPUT, 0x8006_0040),
+        ] {
+            chip.set(offset, value);
+        }
+        chip.run_configuration().unwrap();
+        assert_eq!(chip.words(0x40), [expected], "{front} {back}");
+    }
 }
 
 #[test]

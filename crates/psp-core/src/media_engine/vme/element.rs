@@ -10,6 +10,7 @@ pub(super) enum Operation {
     Pass,
     /// The largest magnitude of the back input.
     LargestMagnitude,
+    Sum,
     Product,
     NegatedProduct,
     SumOfProducts,
@@ -19,13 +20,13 @@ impl Operation {
     fn has_front(self) -> bool {
         match self {
             Self::Nothing | Self::Pass | Self::LargestMagnitude => false,
-            Self::Product | Self::NegatedProduct | Self::SumOfProducts => true,
+            Self::Sum | Self::Product | Self::NegatedProduct | Self::SumOfProducts => true,
         }
     }
 
     pub(super) fn accumulates(self) -> bool {
         match self {
-            Self::Nothing | Self::Pass | Self::Product | Self::NegatedProduct => false,
+            Self::Nothing | Self::Pass | Self::Sum | Self::Product | Self::NegatedProduct => false,
             Self::LargestMagnitude | Self::SumOfProducts => true,
         }
     }
@@ -75,6 +76,7 @@ impl Element {
         let operation = match word.bits(12, 10) {
             0x000 => Operation::Nothing,
             0x008 => Operation::Pass,
+            0x020 => Operation::Sum,
             0x10C => Operation::LargestMagnitude,
             0x200 => Operation::Product,
             0x208 => Operation::NegatedProduct,
