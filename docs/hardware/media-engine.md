@@ -95,17 +95,19 @@ The program of 1.50 writes only `0x9B`, at its start. The program of 6.61 also w
 
 #### Copies with lines
 
-The commands `0x50`, `0x58` and `0x5A` have lines in the RAM and rows in the VME. The other registers have the same function as for command `0x40`.
+The commands `0x50`, `0x58`, `0x5A` and `0x5B` have lines in the RAM and rows in the VME. The other registers have the same function as for command `0x40`.
 
 - `0x50` copies to the VME. The program writes the data cache back to the RAM before it. `inferred` from the `cache` operation `0x1B` before each call that we read
 - `0x58` copies from the VME. The program makes the data cache invalid after it. `inferred` from the `cache` operation `0x19` after each call that we read
 - `0x5A` copies from the VME, and each unit in the RAM has 16 bits. `inferred`: the function multiplies the step between the lines by 2, and by 4 for `0x58`
 - The address for `0x5A` can be a multiple of 2 that is not a multiple of 4. The second channel of the sound starts 2 bytes after the first one. `inferred` from the two addresses of a frame in the trial
-- Bit 3 of these commands is 1 for a copy from the VME. `inferred` The commands `0x48`, `0x4C`, `0x52` and `0x5B` also agree, but the trial did not use them
+- Bit 3 of these commands is 1 for a copy from the VME. `inferred` The commands `0x48`, `0x4C` and `0x52` also agree, but the trial did not use them
 - Word N of the copy has the address `start + (N % words) * step + (N / words) * step between rows`. N continues in the next line of the RAM. `inferred`: with 4 words, a step of `0x800` and a step of 1 between rows, the data uses the same part of four buffers. No other sequence of these values stays in the buffers
 - With the two steps 0, the copy repeats one word. The program makes the RAM 0 in this manner, with the address `0x9C00`, which has a table that starts with 0. `inferred`
 - The step between lines is from start to start. `inferred`: the output of the sound has lines of one sample with a step of 4 bytes, for two channels of 16 bits
 - `0x5A` gives the low 16 bits of a word, with no saturation. `guess` Copy `0x7F8001` with `0x5A` on a console
+- `0x5B` copies from the VME, and each unit in the RAM has 8 bits. `inferred` from two facts in the program of 1.50: its function does not multiply the step between the lines, and after a copy of 896 units, the program makes 896 bytes of the data cache invalid
+- `0x5B` gives the low 8 bits of a word. `guess` In the calls that we read, the program only fills the RAM with 0, so they do not show this. The emulator gives a warning if a word is not 0. Copy `0x123456` with `0x5B` on a console, and read the byte
 
 ### Video registers
 
@@ -256,7 +258,7 @@ The module is `crates/psp-core/src/media_engine/`.
 - `0x1C200000` is also private, and it is 0 at the start. This is a `guess`. The value 0 gives the ratio 1, which is also a `guess`. A console probably has a different start value, because the program writes it back after each wait. Another value with the numerator 0 or with a ratio above 1 gives a warning, and the CPU keeps its old speed. It has two fields, bits 0 to 8 and 16 to 24, because the program compares these fields. The exception handler of 2.50 writes the value `0xBC200020`, which has `0x20` in the two fields. `inferred` from `meimg.img` of 2.50 at `0x8830214C` For this value, the register keeps only the two fields. This is a `guess`. Each other value with more bits is a fault.
 - The reset of the VME is complete immediately. This is a `guess`.
 - `0x1CC00030`, `0x1CC00040` and `0x1CC00070` accept only the value of the start code. A read of them is a fault.
-- The [DMA of the VME](#dma-of-the-vme) does the fills, the copies `0x40`, `0x50`, `0x58` and `0x5A`, and the commands in the subsequent points. All other commands are a fault, and also each word outside the buffers and lines that overlap.
+- The [DMA of the VME](#dma-of-the-vme) does the fills, the copies `0x40`, `0x50`, `0x58`, `0x5A` and `0x5B`, and the commands in the subsequent points. All other commands are a fault, and also each word outside the buffers and lines that overlap.
 - Command `0x05` loads the [configuration](vme.md#configurations). Command `0x18` [runs](vme.md#run) it. A field that we do not know is a fault.
 - The commands `0x03` and `0x08` use the [two configurations](vme.md#two-configurations).
 - Command `0x1D` loads its configuration, but it does no run. It changes all words of the buffers to unknown. It gives a warning, and the program `psp` shows it at the end of the run. A read, a copy or a run that uses an unknown word is a fault. Thus the start of the program continues, because it then clears all buffers, but no false data can go into a sound frame.

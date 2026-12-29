@@ -10,6 +10,8 @@ pub(super) enum Direction {
     WordsOut,
     /// The RAM gets the low 16 bits of each word.
     HalvesOut,
+    /// The RAM gets the low 8 bits of each word.
+    BytesOut,
 }
 
 /// The order of the words in the VME. It continues from one line of the RAM to the next one.
@@ -57,6 +59,7 @@ impl Copy {
         match self.direction {
             Direction::WordsIn | Direction::WordsOut => 4,
             Direction::HalvesOut => 2,
+            Direction::BytesOut => 1,
         }
     }
 
@@ -97,11 +100,14 @@ impl MediaEngine {
                 .ok_or(absent(word));
         }
         let value = self.vme.memory.borrow().word(word).ok_or(absent(word))??;
+        if direction == Direction::BytesOut && value != 0 {
+            self.vme.dma.borrow_mut().warn_of_low_bits();
+        }
         let memory = self.memory(local, shared)?;
-        if direction == Direction::HalvesOut {
-            memory.write(local, (value as u16).to_le_bytes())
-        } else {
-            memory.write(local, value.to_le_bytes())
+        match direction {
+            Direction::BytesOut => memory.write(local, [value as u8]),
+            Direction::HalvesOut => memory.write(local, (value as u16).to_le_bytes()),
+            Direction::WordsIn | Direction::WordsOut => memory.write(local, value.to_le_bytes()),
         }
     }
 }

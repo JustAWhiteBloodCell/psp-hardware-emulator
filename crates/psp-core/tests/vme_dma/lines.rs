@@ -1,6 +1,7 @@
 //! The copies with lines and steps. See docs/hardware/media-engine.md#copies-with-lines
 
-use super::{COMMAND, Chip, LOCAL_ADDRESS, UNITS, VME_ADDRESS, unsupported};
+use super::{COMMAND, Chip, DEVICE, LOCAL_ADDRESS, UNITS, VME_ADDRESS, unsupported};
+use psp_core::warning::Warning;
 
 const LINE_STEP: u32 = 0x20;
 const ROW: u32 = 0x24;
@@ -8,6 +9,7 @@ const STEPS: u32 = 0x28;
 const TO_VME: u32 = 0x50;
 const FROM_VME: u32 = 0x58;
 const HALVES_FROM_VME: u32 = 0x5A;
+const BYTES_FROM_VME: u32 = 0x5B;
 /// One word from each buffer of a group, and then the next word.
 const FOUR_BUFFERS: [(u32, u32); 2] = [(ROW, 3), (STEPS, 0x0001_0800)];
 const RAM: u32 = 0x0800_1000;
@@ -109,13 +111,45 @@ fn only_halves_can_start_between_two_words() {
     ])
     .unwrap();
     assert_eq!(chip.read(RAM), 0x1234_0000);
-    for command in [TO_VME, FROM_VME, 0x40, 0x05, 0x1D] {
+    for command in [TO_VME, FROM_VME, BYTES_FROM_VME, 0x40, 0x05, 0x1D] {
         let fault = unsupported("the command with a local address of halves", command);
         assert_eq!(chip.write(COMMAND, command), fault);
     }
     let odd = 0x4000_0001 | RAM;
     let fault = unsupported("the local address", odd);
     assert_eq!(chip.write(LOCAL_ADDRESS, odd), fault);
+}
+
+/// The MP3 decoder makes the RAM 0 in this manner.
+#[test]
+fn a_copy_of_bytes_changes_one_byte_for_each_unit() {
+    let mut chip = Chip::new();
+    for offset in [0, 4, 8] {
+        chip.store(RAM + offset, 0x5555_5555).unwrap();
+    }
+    chip.copy(BYTES_FROM_VME, 0x0001_0002, 5, 0x548);
+    let words = [0, 4, 8].map(|offset| chip.read(RAM + offset));
+    assert_eq!(words, [0x5500_0000, 0x0000_0055, 0x5555_5555]);
+    assert_eq!(chip.engine.warnings(), []);
+}
+
+/// We do not know which bits of a word the RAM gets.
+#[test]
+fn a_copy_of_bytes_that_are_not_0_gives_a_warning() {
+    let mut chip = Chip::new();
+    for (buffer, value) in [0x0012_3456, 0, 0xFFFF_FF00].into_iter().enumerate() {
+        chip.store(0x0400_1520 + 0x2000 * buffer as u32, value)
+            .unwrap();
+    }
+    chip.copy(BYTES_FROM_VME, 3, 0, 0x548);
+    assert_eq!(chip.read(RAM), 0x0000_0056);
+    let expected = Warning {
+        device: DEVICE,
+        what: "copied only the low 8 bits of a word that is not 0, for command".into(),
+        value: BYTES_FROM_VME,
+        count: 2,
+    };
+    assert_eq!(chip.engine.warnings(), [expected]);
 }
 
 #[test]
@@ -125,11 +159,10 @@ fn a_form_that_the_program_does_not_use_is_a_fault() {
         (LINE_STEP, "the step between two lines", 0x1_0000),
         (ROW, "the number of words in a row", 0x1_0000),
         (COMMAND, "the command", 0x52),
-        (COMMAND, "the command", 0x5B),
     ] {
         assert_eq!(chip.write(offset, value), unsupported(what, value));
     }
-    for command in [TO_VME, FROM_VME, HALVES_FROM_VME] {
+    for command in [TO_VME, FROM_VME, HALVES_FROM_VME, BYTES_FROM_VME] {
         let what = "the command without its parameters";
         assert_eq!(chip.write(COMMAND, command), unsupported(what, command));
     }

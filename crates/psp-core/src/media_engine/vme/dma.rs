@@ -51,6 +51,7 @@ const COPY_TO_VME: u32 = 0x40;
 const COPY_ROWS_TO_VME: u32 = 0x50;
 const COPY_ROWS_FROM_VME: u32 = 0x58;
 const COPY_HALVES_FROM_VME: u32 = 0x5A;
+const COPY_BYTES_FROM_VME: u32 = 0x5B;
 
 /// It accepts only the values that the program uses. The Media Engine does the transfer after
 /// the instruction, because a device cannot see the main RAM.
@@ -107,6 +108,12 @@ impl VmeDma {
         self.is_complete = true;
     }
 
+    /// The low bits are a guess. See docs/hardware/media-engine.md#copies-with-lines
+    pub(super) fn warn_of_low_bits(&mut self) {
+        let what = "copied only the low 8 bits of a word that is not 0, for command";
+        self.warnings.add(what, COPY_BYTES_FROM_VME);
+    }
+
     fn start(&mut self, command: u32) -> Result<(), Fault> {
         require(self.command.is_none(), "a command before the end", command)?;
         self.transfer(command)?;
@@ -127,6 +134,7 @@ impl VmeDma {
             COPY_ROWS_TO_VME => self.copy_rows(Direction::WordsIn),
             COPY_ROWS_FROM_VME => self.copy_rows(Direction::WordsOut),
             COPY_HALVES_FROM_VME => self.copy_rows(Direction::HalvesOut),
+            COPY_BYTES_FROM_VME => self.copy_rows(Direction::BytesOut),
             _ => return Err(unsupported("the command", command)),
         };
         let what = "the command without its parameters";

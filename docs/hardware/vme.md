@@ -40,6 +40,7 @@ A write to offset `0x08` of the DMA starts one of these operations. One sound fr
 | `0x50` | `0x10` to `0x18`, and `0x20` to `0x28` | Copy to the VME, [with lines and rows](media-engine.md#copies-with-lines) | `inferred` |
 | `0x58` | The same | Copy from the VME, with lines and rows | `inferred` |
 | `0x5A` | The same | The same as `0x58`, but each unit in the RAM has 16 bits | `inferred` |
+| `0x5B` | The same | The same as `0x58`, but each unit in the RAM has 8 bits. The MP3 decoder uses it | `inferred` |
 | `0x03` | None | [Copy the other configuration](#two-configurations) to the selected one | `inferred` |
 | `0x08` | None | [Select the other configuration](#two-configurations) | `inferred` |
 
