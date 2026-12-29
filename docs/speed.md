@@ -1149,6 +1149,97 @@ One program used the new way for each second group of waiting draws, and a secon
 
   The differences of the title were -0.24 ms to 1.75 ms. Thus six rounds do not prove that it is slower.
 
+## The renderer after the small read
+
+**No part of the renderer has a known correct change that gives more than 5 ms.** Four parts have a larger limit, but a real change gets only a part of a limit. We measured this on 2026-12-29 on commit `43180c1`, in the same scene and with the same conditions as the [table before](#the-parts-of-a-mission-frame). That commit has the two changes before this section.
+
+A frame needs 161 ms, and the renderer needs 54 ms of it. The two values were 176 ms and 63 ms before. The two measurements were at different times, so their difference is not an exact gain.
+
+| Part of the renderer | Time | Six runs |
+|---|---|---|
+| Make a draw: its state, shapes and model | 11.8 ms | 10.5 to 13.5 |
+| Compute work: its data, uploads and commands | 7.8 ms | 7.1 to 8.5 |
+| Record the passes | 7.5 ms | 7.0 to 9.5 |
+| Textures: read, compare and decode | 5.2 ms | 4.7 to 5.8 |
+| Groups and pieces | 4.9 ms | 4.5 to 5.9 |
+| Release of the draws | 3.9 ms | 3.3 to 4.9 |
+| Steps, and the search for the pipeline | 3.6 ms | 3.3 to 4.2 |
+| **Wait for the positions** | 3.1 ms | 3.0 to 3.3 |
+| Shared passes | 2.8 ms | 2.5 to 3.2 |
+| Add to the waiting draws | 1.6 ms | 1.4 to 2.1 |
+| Selection of the targets | 1.0 ms | 0.9 to 1.2 |
+| Convert the positions | 0.7 ms | 0.6 to 0.8 |
+| Give the commands to the GPU | 0.4 ms | 0.4 |
+
+The values are medians of 39 frames for each run, with a load of 1.1 to 6.7. The clocks make a frame longer: the median was 171 ms with them and 161 ms without them. The runs of one program differ by up to 35 ms, so this difference is not exact.
+
+| In one frame | Number |
+|---|---|
+| Draws | 8,792 |
+| Vertices and shapes in these draws | 59,200 and 39,600 |
+| Waits for the GPU, all for the positions | 2.7 |
+| Positions that the CPU reads | 1.7 MiB |
+| Copy commands for them | 34 |
+| Compute passes | 8 |
+| Data for the compute shaders | 9 MiB |
+| Render passes | 2,229 |
+| Render passes with a copy of the old colors | 2,226 |
+| Draw commands, one for each piece | 6,077 |
+
+### Inside the largest parts
+
+A second program had more clocks in the three largest parts:
+
+| Part | Inside it | Time |
+|---|---|---|
+| Make a draw | Matrices, light and settings | 4.7 ms |
+| | Copy of the vertices, and the corners of the shapes | 1.9 ms |
+| | Rest: checks of the state, flat shapes and the clocks | 7.4 ms |
+| Compute work | Bytes of the matrices and settings | 2.6 ms |
+| | Bytes of the points | 1.4 ms |
+| | Lists of groups and shapes | 1.0 ms |
+| | Uploads | 0.8 ms |
+| | Rest: commands, places and release of the lists | 1.7 ms |
+| Record the passes | Pieces: settings and draw commands | 5.5 ms |
+| | Begin and end of a pass | 1.6 ms |
+| | Copy of the old colors | 1.0 ms |
+
+Many of these clocks run for each draw. Thus the first part is 2 ms longer here than in the first table.
+
+### Limits of the parts
+
+The method is the same as in the [trials before](#limits-of-the-gains): each second group of waiting draws is without the part, and a second run has the opposite sequence. The removed results come from a recording of the scene. Each value is the median of eight rounds, with a load of 0.7 to 3.6:
+
+| Removed part | Largest possible gain | Eight rounds | Pixels |
+|---|---|---|---|
+| Nothing (the control) | -0.2 ms | -1.2 to 1.2 | Equal |
+| All passes, also their work on the GPU | 13.7 ms | -2.3 to 15.3 | Incorrect |
+| Groups, pieces and shared passes | 6.9 ms | 5.4 to 8.5 | Equal |
+| The models of the draws | 6.9 ms | 5.7 to 7.5 | Equal |
+| Compute work and the wait for the positions | 6.9 ms | 4.9 to 8.7 | Incorrect |
+| Only the wait, and the conversion of the positions | 2.1 ms | -0.1 to 4.2 | Equal |
+
+- **We did not compare the pictures.** "Equal" is a conclusion, because the trial uses the results of the normal program. For the models, a separate run compared the bytes of all 389,766 recorded models that the trial can use with the new ones, and they were equal.
+- **The models had their own rounds**, with a control of 0.0 ms (-2.1 to 8.6) and a load of 1.1 to 5.0. One round of this control was very different, and the seven others gave 0.9 ms or less.
+- **Two rounds without the passes were very different** (-2.3 ms and -1.0 ms). The six others gave 12.8 ms to 15.3 ms. We do not know the cause.
+- **The limits overlap, so do not add them.**
+
+These are the conclusions for each part:
+
+- **Passes.** The limit is only for a renderer that draws nothing. A real change must make fewer passes or cheaper pieces. The [repeated numbers for the shaders](#repeated-settings) are the only known example, and their gain was 2.3 ms.
+- **Groups, pieces and shared passes.** The renderer needs their result, so a correct change can only make the search faster. The 6.9 ms are for a search that needs no time.
+- **Models.** Most of this is the [work for the same state](#repeated-work-for-each-draw), which had a limit of 5.5 ms. The copy of the vertices and the corners is the other part, and its clock shows 1.9 ms.
+- **Compute work.** The shaders are necessary. The CPU needs 5.0 ms for the bytes and the lists, and this is the calculated limit of a program that makes them without a cost.
+- **The wait is no longer a large part.** Its limit was 4.4 ms before the CPU read only X and Y.
+
+### The part of the driver
+
+These statements are `inferred` from the places of the clocks. We did not measure the time in the driver itself, and we did not measure a GPU without a virtual machine.
+
+- **The virtual machine probably makes three parts slower:** the record of the passes (7.5 ms), the wait for the positions (3.1 ms, with 2.9 ms in the fence) and the uploads (0.8 ms). They are mostly calls of SDL and the driver.
+- **The passes also cost time outside their clock.** Their removal gives 13.7 ms, but the clock shows 7.5 ms. Possibly the GPU and the other threads of the driver make the emulator slower (`guess`).
+- **The other parts are our own code:** the models, the groups, the textures, the release and the bytes for the shaders. A different GPU probably does not change them much.
+
 ## Possible changes
 
 This is a proposal. The gains are calculated limits, not measurements. The emulator has A, most of D, and E now, and B was only a trial. [More waiting draws](#more-waiting-draws) has the measured gains of the two.
