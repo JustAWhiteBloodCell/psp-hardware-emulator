@@ -105,3 +105,11 @@ fn the_fault_tells_the_inputs() {
                 for the front input 0x1 and the back input 0x7";
     assert_eq!(fault.to_string(), text);
 }
+
+/// With a larger front input, the front input alone is also possible.
+#[test]
+fn the_smaller_input_is_the_front_one() {
+    check(0x148, &[(3, 22, 3), (22, 22, 22), (0, 0, 0), (-5, -3, -5)]);
+    let reason = "the function";
+    check_faults(0x148, reason, &[(30, 22), (-1, 22), (3, -1)]);
+}
