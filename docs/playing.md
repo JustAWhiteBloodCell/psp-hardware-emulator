@@ -175,7 +175,7 @@ See [Menu bar](menu-bar.md#save-and-load).
 - **Videos.** A video plays, also before the first level of a game. We tried the videos of one game only, and nobody compared them with a console. A video that the emulator does not support stops it with a message.
 - **The first level.** It starts, but it is slow and needs much memory. With a software renderer, 2000 frames took 510 seconds, and approximately 1400 of them were in the level. A console needs 33 seconds for them.
 - **Network.** There is no WLAN and no USB. Do not start a game with more than one player.
-- **Speed.** The emulator can be slower than a console, and the sound then has gaps. With a software renderer and a busy computer, the first 2450 frames of a game took 116 seconds, and a console needs 41. We did not test a real GPU.
+- **Speed.** The emulator can be slower than a console, and the sound then has gaps. With a software renderer and a busy computer, the first 2450 frames of a game took 116 seconds, and a console needs 41. We measured a real GPU only [in a virtual machine](speed.md#the-gpu-in-a-virtual-machine).
 - **Newer firmware.** This page is for 2.50. A game that needs a newer version does not start. For such a game, [start 6.61 with ARK-4](setup.md#start-661-with-ark-4). See also [Firmware versions](targets.md).
 - **Programs that Sony did not sign.** Firmware 2.50 refuses them.
 

@@ -358,9 +358,9 @@ On 2026-12-26 we followed the steps on Debian 13 with firmware 1.50, in an empty
 | 1 and 2, the installation and the download of the source | **Not tried.** The programs were on the computer before, and the clone came from a local folder |
 | 3 to 7 | Correct. The NAND image was then in a different folder. We made it again with the names of this page, and all bytes were the same |
 | Quickstart with 2.50 and a disc | Correct, with the source from `9fbaf9e`. See [the run](#quickstart-with-250) |
-| Quickstart with 1.50 | An empty clone made the console. The build and the start of the emulator were only stand-ins there |
+| Quickstart with 1.50 and a disc | Correct on 2026-12-28, with the source from `568321e` and an [invented disc](formats/invented-disc.md). There was no display. The first start did not find the keys, because we blocked the network. We then copied our key file and used the last command again |
 | Installation by the quickstart | **Not tried.** The programs were on the computer before |
-| Images with region codes, a disc and a stick for 1.50 | We made the images with the commands of this page. We did not start them yet |
+| Images with region codes, a disc and a stick for 1.50 | We made the images with the commands of this page. On 2026-12-28 we started them for 15 seconds or more with no display, and did not look at the menu |
 | 8 and 9 | Correct with the command of the [pictures](#how-we-made-the-pictures), which has the same presses, but no window. The menu came at frame 1740. We did not try the start with `--console` in a window on a new computer |
 
 ### Quickstart with 2.50
