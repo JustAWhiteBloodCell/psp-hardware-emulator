@@ -2,6 +2,7 @@
 
 mod configuration;
 mod filter;
+mod guesses;
 mod lines;
 mod rotation;
 mod run;

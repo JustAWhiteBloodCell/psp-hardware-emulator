@@ -47,6 +47,10 @@ impl MediaEngine {
                 let mut configurations = self.vme.configurations.borrow_mut();
                 let program = configurations.program()?;
                 program.run(&mut self.vme.memory.borrow_mut())?;
+                self.vme
+                    .dma
+                    .borrow_mut()
+                    .warn_of_guesses(&program.guesses());
                 configurations.select_other();
             }
             Transfer::SelectConfiguration => self.vme.configurations.borrow_mut().select_other(),

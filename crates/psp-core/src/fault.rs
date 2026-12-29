@@ -25,6 +25,15 @@ pub enum Fault {
         what: &'static str,
         value: u32,
     },
+    /// Inputs for which we do not know the result of an operation.
+    Inputs {
+        device: &'static str,
+        operation: u32,
+        /// What we do not know.
+        reason: &'static str,
+        front: u32,
+        back: u32,
+    },
     /// The GPU of the host did not do its work.
     Renderer,
     /// The device has no registers with the width of this access.
@@ -53,6 +62,17 @@ impl fmt::Display for Fault {
             } => write!(
                 f,
                 "{device} does not support {what} of the value {value:#x} at offset {offset:#x}"
+            ),
+            Self::Inputs {
+                device,
+                operation,
+                reason,
+                front,
+                back,
+            } => write!(
+                f,
+                "{device} does not know {reason} of the operation {operation:#x} \
+                 for the front input {front:#x} and the back input {back:#x}"
             ),
             Self::Renderer => write!(f, "the renderer stopped after an error of the GPU"),
             Self::Width(at) => write!(

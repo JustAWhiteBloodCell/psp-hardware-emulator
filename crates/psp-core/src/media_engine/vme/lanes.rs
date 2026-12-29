@@ -95,7 +95,7 @@ impl Lanes {
             };
             let front = lane.front.as_ref().map_or(Ok(0), read)?;
             let back = read(&lane.back)?;
-            results[*index] = lane.turn(turn, front, back);
+            results[*index] = lane.turn(turn, front, back)?;
         }
         Ok(results)
     }
@@ -164,7 +164,7 @@ impl Lane {
         self.back.port()?.generator.sum
     }
 
-    fn turn(&mut self, turn: u32, front: i32, back: i32) -> i32 {
+    fn turn(&mut self, turn: u32, front: i32, back: i32) -> Result<i32, Fault> {
         if self.sum().is_none_or(|sum| turn.is_multiple_of(sum)) {
             self.accumulator.clear();
         }

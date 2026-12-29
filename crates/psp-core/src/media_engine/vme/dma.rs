@@ -116,6 +116,14 @@ impl VmeDma {
         self.warnings.add(what, COPY_BYTES_FROM_VME);
     }
 
+    /// See docs/hardware/vme.md#what-the-uses-tell-about-the-operations
+    pub(super) fn warn_of_guesses(&mut self, operations: &[u32]) {
+        for &operation in operations {
+            let what = "the result is a guess for the VME operation";
+            self.warnings.add(what, operation);
+        }
+    }
+
     fn start(&mut self, command: u32) -> Result<(), Fault> {
         require(self.command.is_none(), "a command before the end", command)?;
         self.transfer(command)?;

@@ -3,9 +3,12 @@
 
 use super::{
     element::{Element, Operation},
+    fields::DEVICE,
+    guess::Guess,
     memory::extend,
     sums::Terms,
 };
+use crate::fault::Fault;
 
 /// The bits of a word.
 const WORD: u32 = 24;
@@ -20,11 +23,16 @@ impl Accumulator {
     }
 
     /// The result of one turn.
-    pub(super) fn turn(&mut self, element: &Element, front: i32, back: i32) -> i32 {
+    pub(super) fn turn(&mut self, element: &Element, front: i32, back: i32) -> Result<i32, Fault> {
+        if let Operation::Guess(guess) = element.operation {
+            return guess
+                .result(front, back)
+                .ok_or(unknown_result(guess, front, back));
+        }
         let back = i64::from(back);
         let product = i64::from(front) * back;
         self.0 = match element.operation {
-            Operation::Nothing => 0,
+            Operation::Nothing | Operation::Guess(_) => 0,
             Operation::Pass => back,
             Operation::ShiftByConstant => back >> element.constant,
             Operation::Sum => i64::from(front) + back,
@@ -33,7 +41,17 @@ impl Accumulator {
             Operation::SumOfProducts => self.0.wrapping_add(product),
             Operation::LargestMagnitude => self.0.max(back.abs()),
         };
-        finish(element, self.0)
+        Ok(finish(element, self.0))
+    }
+}
+
+fn unknown_result(guess: Guess, front: i32, back: i32) -> Fault {
+    Fault::Inputs {
+        device: DEVICE,
+        operation: guess.code(),
+        reason: guess.reason(),
+        front: front.cast_unsigned(),
+        back: back.cast_unsigned(),
     }
 }
 

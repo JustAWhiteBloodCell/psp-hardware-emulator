@@ -1,0 +1,107 @@
+//! The operations that are a guess. The run gives a result only if all possible functions agree.
+//! See docs/hardware/vme.md#what-the-uses-tell-about-the-operations
+
+use super::{
+    Chip,
+    run::{BACK, FRONT, OUTPUT, TABLES, elements, field},
+};
+use psp_core::{fault::Fault, warning::Warning};
+
+const LARGEST: i32 = 0x7F_FFFF;
+const LOWEST: i32 = -LARGEST - 1;
+
+/// One turn of this operation in element 0.
+fn run(code: u32, front: i32, back: i32) -> (Chip, Result<(), Fault>) {
+    let mut chip = Chip::new();
+    chip.put(0, &[back]);
+    chip.put(TABLES, &[front]);
+    chip.configure(&elements(0x8000));
+    chip.separate_buffers();
+    for (offset, value) in [
+        (0, 0x0200_0000 | code << 12),
+        (FRONT, 0x8000_0000),
+        (BACK, 0x8000_0000),
+        (OUTPUT, 0x8006_0040),
+    ] {
+        chip.set(offset, value);
+    }
+    let result = chip.run_configuration();
+    (chip, result)
+}
+
+/// Each case has a front input, a back input and the result.
+fn check(code: u32, cases: &[(i32, i32, i32)]) {
+    for &(front, back, expected) in cases {
+        let (mut chip, result) = run(code, front, back);
+        assert_eq!(result, Ok(()), "{code:#x} {front} {back}");
+        assert_eq!(chip.words(0x40), [expected], "{code:#x} {front} {back}");
+    }
+}
+
+fn check_faults(code: u32, reason: &'static str, cases: &[(i32, i32)]) {
+    for &(front, back) in cases {
+        let fault = Fault::Inputs {
+            device: "VME configuration",
+            operation: code,
+            reason,
+            front: front.cast_unsigned(),
+            back: back.cast_unsigned(),
+        };
+        let (_, result) = run(code, front, back);
+        assert_eq!(result, Err(fault), "{code:#x} {front} {back}");
+    }
+}
+
+#[test]
+fn a_magnitude_has_no_sign() {
+    check(
+        0x1C4,
+        &[
+            (9, 5, 5),
+            (9, -5, 5),
+            (9, 0, 0),
+            (9, 1 - LARGEST, LARGEST - 1),
+        ],
+    );
+    check_faults(0x1C4, "the largest result", &[(0, LOWEST)]);
+}
+
+#[test]
+fn a_guess_gives_one_warning() {
+    let (mut chip, _) = run(0x1C4, 0, 5);
+    let warning = |count| Warning {
+        device: "VME DMA",
+        what: "the result is a guess for the VME operation".into(),
+        value: 0x1C4,
+        count,
+    };
+    assert_eq!(chip.engine.warnings(), [warning(1)]);
+    chip.select_other();
+    chip.run_configuration().unwrap();
+    assert_eq!(chip.engine.warnings(), [warning(2)]);
+}
+
+/// The program uses these operations only without a constant, a shift and a limit.
+#[test]
+fn a_guess_has_no_other_field() {
+    for (offset, value) in [(0, 0x021C_4C00), (0x20, 1), (0x24, 1)] {
+        let mut chip = Chip::new();
+        chip.configure(&elements(0x1C4 << 12));
+        chip.set(offset, value);
+        assert_eq!(chip.run_configuration(), field("a bit", offset, value));
+    }
+}
+
+#[test]
+fn the_fault_tells_the_inputs() {
+    let fault = Fault::Inputs {
+        device: "VME configuration",
+        operation: 0x0A8,
+        reason: "the rounding",
+        front: 1,
+        back: 7,
+    };
+    let text = "VME configuration does not know the rounding of the operation 0xa8 \
+                for the front input 0x1 and the back input 0x7";
+    assert_eq!(fault.to_string(), text);
+}

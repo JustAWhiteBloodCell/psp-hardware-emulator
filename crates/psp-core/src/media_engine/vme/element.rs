@@ -1,6 +1,6 @@
 //! What one element does with its inputs. See docs/hardware/vme.md#fields
 
-use super::fields::Word;
+use super::{fields::Word, guess::Guess};
 use crate::fault::Fault;
 
 const WORD_BITS: u32 = 24;
@@ -20,6 +20,7 @@ pub(super) enum Operation {
     Product,
     NegatedProduct,
     SumOfProducts,
+    Guess(Guess),
 }
 
 impl Operation {
@@ -27,6 +28,7 @@ impl Operation {
         match self {
             Self::Nothing | Self::Pass | Self::ShiftByConstant | Self::LargestMagnitude => false,
             Self::Sum | Self::Product | Self::NegatedProduct | Self::SumOfProducts => true,
+            Self::Guess(guess) => guess.has_front(),
         }
     }
 
@@ -37,7 +39,8 @@ impl Operation {
             | Self::ShiftByConstant
             | Self::Sum
             | Self::Product
-            | Self::NegatedProduct => false,
+            | Self::NegatedProduct
+            | Self::Guess(_) => false,
             Self::LargestMagnitude | Self::SumOfProducts => true,
         }
     }
@@ -123,7 +126,11 @@ impl Element {
             0x200 => Operation::Product,
             0x208 => Operation::NegatedProduct,
             0x240 => Operation::SumOfProducts,
-            _ => return Err(word.fault("the operation")),
+            code => {
+                let guess = Guess::from_code(code).ok_or(word.fault("the operation"))?;
+                word.require(ARITHMETIC, 0)?;
+                Operation::Guess(guess)
+            }
         };
         if operation == Operation::ShiftByConstant {
             second.check(second.value < WORD_BITS, "the constant of a shift")?;

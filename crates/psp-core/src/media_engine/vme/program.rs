@@ -2,7 +2,7 @@
 
 use super::{
     addresses::Generator,
-    element::Element,
+    element::{Element, Operation},
     fields::{ALL_ELEMENTS, ELEMENTS, Words},
     memory::VmeMemory,
     run::run,
@@ -49,6 +49,25 @@ impl Program {
             backs: generators(words, BACK_MAP, 1)?,
             outputs: generators(words, OUTPUT_MAP, 2)?,
         })))
+    }
+
+    /// The codes of the operations that are a guess.
+    pub(super) fn guesses(&self) -> Vec<u32> {
+        let elements: &[Element] = match self {
+            Self::Loops(loops) => &loops.elements,
+            Self::Transform(_) => &[],
+        };
+        let codes = elements.iter().filter_map(|element| {
+            if let Operation::Guess(guess) = element.operation {
+                Some(guess.code())
+            } else {
+                None
+            }
+        });
+        let mut codes: Vec<_> = codes.collect();
+        codes.sort_unstable();
+        codes.dedup();
+        codes
     }
 
     pub(super) fn run(&self, memory: &mut VmeMemory) -> Result<(), Fault> {
