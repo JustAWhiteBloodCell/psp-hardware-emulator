@@ -715,6 +715,8 @@ The first three rows are on commit `0469643`. The two rows for the CPUs are on t
 
 ## The mission after the kept targets
 
+[A later section](#the-parts-of-a-mission-frame) has the times after more changes.
+
 One frame of the mission needs 184 ms with the GPU, and full speed is 16.7 ms. We measured this on 2026-12-28 at commit `f0f442e`, with the instrument of a study program. The values are the means of three runs of 60 frames. They do not contain the load of the state or the first frame. The runs have no window and no pictures.
 
 | Part of a frame | Time |
@@ -958,6 +960,57 @@ Five programs did the same work. The build moved the code in three of them, beca
 - **The limits are for the median of the differences.** The medians of two programs can differ more: in one measurement of 16 rounds, they differed by 4 % for two programs with the same work.
 - **In the mission, most of the 3 % is not the position.** A single round can differ by more than 20 ms there, so 8 rounds are not sufficient for a smaller limit. To find a smaller effect, change between the two ways [in one run](#repeated-settings).
 - **Compare only programs from the same rounds.** The same program needed 4.80 ms for the menu, and 5.77 ms some hours later with a similar load. We do not know the cause.
+
+## The parts of a mission frame
+
+A frame of the mission needs 176 ms, and full speed is 16.7 ms. The two CPUs need more than half of it, and the renderer needs a third. We measured this on 2026-12-29 at commit `4352c01`, with the profile `fast` and with the GPU in a virtual machine. The runs had no window and no pictures, and a load of 1.1 to 2.1.
+
+The table has the medians of six runs of 39 frames, without the first 5 frames after the load of the state. Each part has its own clock, and only one clock runs at a time. Only the rows of the two CPUs come from samples. The clocks make a frame approximately 3 ms longer, so the sum is 179.6 ms.
+
+| Part of a frame | Time | Part of the frame |
+|---|---|---|
+| Main CPU | 85.5 ms | 48 % |
+| Media Engine (14.8 ms) and VME (4.7 ms) | 19.5 ms | 11 % |
+| Display lists and vertices in the core | 9.6 ms | 5 % |
+| Renderer, with its wait | 62.6 ms | 35 % |
+| Rest: devices, events and the loop of the machine | 2.6 ms | 1 % |
+
+A frame has 8,800 draws in 2.7 groups of waiting draws. They become 6,080 pieces and 2,230 passes. These are the parts of the renderer:
+
+| Part of the renderer | Time |
+|---|---|
+| State of a draw, its shapes and its model | 11.7 ms |
+| Groups and pieces | 8.8 ms |
+| Record the passes | 8.0 ms |
+| Compute work: its data, uploads and commands | 7.4 ms |
+| Textures: read, compare and decode | 5.3 ms |
+| **Wait for the positions**, 2.7 times | 5.2 ms |
+| Release of the draws | 4.1 ms |
+| Shared passes | 4.0 ms |
+| Steps, and the search for the pipeline | 3.7 ms |
+| Add to the waiting draws | 1.7 ms |
+| Convert the positions | 1.3 ms |
+| Selection of the targets | 1.0 ms |
+| Give the commands to the GPU | 0.4 ms |
+
+**The positions are the only reason for a wait.** The fence needs 3.5 ms of the 5.2 ms, and the copy of 16 MiB for each frame is in the rest. No target went back to the memory: not for the main CPU, the Media Engine, a texture, the DMA or the display. With a window, the display can be different, and we did not measure it.
+
+### Limits of the gains
+
+These trials remove a part with each second group of waiting draws, so one run has the two ways. A second run has the opposite sequence. The groups, passes and positions come from a recording of the same scene. Each value is the median of six rounds:
+
+| Removed part | Largest possible gain | Pixels |
+|---|---|---|
+| Nothing (the control) | 0.2 ms | Equal |
+| Groups, pieces and shared passes | 11.6 ms | Equal |
+| Only the shared passes | 3.9 ms | Equal |
+| All passes, also their work on the GPU | 10.0 ms | Incorrect |
+| Compute work and the wait for the positions | 10.3 ms | Incorrect |
+| Only the wait, and the conversion of the positions | 4.4 ms | Equal |
+
+- **We did not compare the pictures of the trials.** "Equal" is a conclusion, because the trial uses the results of the normal program.
+- **One round without the passes was very different** (-6.4 ms). The five others gave 9.8 ms to 11.8 ms.
+- **Most triangles in the search have no pixels.** In a part of the recording with 545,000 triangles, 76 % are only one point, and 5 % have three corners in a line. The clip shader always writes two triangles for each shape, also if it needs none. Such a triangle overlaps no other, but the search compares it.
 
 ## Possible changes
 
