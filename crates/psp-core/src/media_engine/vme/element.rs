@@ -3,11 +3,17 @@
 use super::fields::Word;
 use crate::fault::Fault;
 
+const WORD_BITS: u32 = 24;
+/// The shift, the rounding and the limit in the word of an element.
+const ARITHMETIC: u32 = 0xFFF;
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Operation {
     Nothing,
     /// The back input with no change.
     Pass,
+    /// The back input, shifted to the right by the second constant.
+    ShiftByConstant,
     /// The largest magnitude of the back input.
     LargestMagnitude,
     Sum,
@@ -19,14 +25,19 @@ pub(super) enum Operation {
 impl Operation {
     fn has_front(self) -> bool {
         match self {
-            Self::Nothing | Self::Pass | Self::LargestMagnitude => false,
+            Self::Nothing | Self::Pass | Self::ShiftByConstant | Self::LargestMagnitude => false,
             Self::Sum | Self::Product | Self::NegatedProduct | Self::SumOfProducts => true,
         }
     }
 
     pub(super) fn accumulates(self) -> bool {
         match self {
-            Self::Nothing | Self::Pass | Self::Sum | Self::Product | Self::NegatedProduct => false,
+            Self::Nothing
+            | Self::Pass
+            | Self::ShiftByConstant
+            | Self::Sum
+            | Self::Product
+            | Self::NegatedProduct => false,
             Self::LargestMagnitude | Self::SumOfProducts => true,
         }
     }
@@ -73,6 +84,8 @@ pub(super) struct Element {
     pub(super) limit: Option<u32>,
     pub(super) rounds: bool,
     pub(super) shift: u32,
+    /// Only `ShiftByConstant` uses it. For all other operations it is 0.
+    pub(super) constant: u32,
 }
 
 impl Element {
@@ -83,6 +96,7 @@ impl Element {
         limit: None,
         rounds: false,
         shift: 0,
+        constant: 0,
     };
 
     pub(super) fn has_arithmetic_of(&self, other: &Self) -> bool {
@@ -90,8 +104,10 @@ impl Element {
         arithmetic(self) == arithmetic(other)
     }
 
-    pub(super) fn new(word: Word) -> Result<Self, Fault> {
+    pub(super) fn new(word: Word, [first, second]: [Word; 2]) -> Result<Self, Fault> {
+        first.require(u32::MAX, 0)?;
         if word.value == 0 {
+            second.require(u32::MAX, 0)?;
             return Ok(Self::NOTHING);
         }
         word.require(0x0040_0000, 0)?;
@@ -102,12 +118,19 @@ impl Element {
             0x000 => Operation::Nothing,
             0x008 => Operation::Pass,
             0x020 => Operation::Sum,
+            0x0AC => Operation::ShiftByConstant,
             0x10C => Operation::LargestMagnitude,
             0x200 => Operation::Product,
             0x208 => Operation::NegatedProduct,
             0x240 => Operation::SumOfProducts,
             _ => return Err(word.fault("the operation")),
         };
+        if operation == Operation::ShiftByConstant {
+            second.check(second.value < WORD_BITS, "the constant of a shift")?;
+            word.require(ARITHMETIC, 0)?;
+        } else {
+            second.require(u32::MAX, 0)?;
+        }
         let front = if operation.has_front() {
             Some(Source::front(word)?)
         } else {
@@ -124,6 +147,7 @@ impl Element {
             limit: (limit != 0).then_some(limit),
             rounds: word.bit(6),
             shift: word.bits(0, 6),
+            constant: second.value,
         })
     }
 }

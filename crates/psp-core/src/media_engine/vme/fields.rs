@@ -8,6 +8,8 @@ pub(super) const DEVICE: &str = "VME configuration";
 pub(super) const ELEMENTS: usize = 4;
 /// Elements 4 to 7 have no output, but other elements can use their results.
 pub(super) const ALL_ELEMENTS: usize = 8;
+/// Each element has two constants.
+const CONSTANTS: u32 = 0x20;
 const GENERATORS: u32 = 0x84;
 
 /// A word that knows its place, so that a fault can tell it.
@@ -69,8 +71,10 @@ impl Words<'_> {
 
     pub(super) fn elements(&self) -> Result<[Element; ALL_ELEMENTS], Fault> {
         let mut elements = [Element::NOTHING; ALL_ELEMENTS];
-        for (offset, element) in (0..).step_by(4).zip(&mut elements) {
-            *element = Element::new(self.get(offset))?;
+        for (index, element) in (0..).zip(&mut elements) {
+            let first = CONSTANTS + 8 * index;
+            let constants = [first, first + 4].map(|offset| self.get(offset));
+            *element = Element::new(self.get(4 * index), constants)?;
         }
         Ok(elements)
     }

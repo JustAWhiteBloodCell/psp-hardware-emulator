@@ -164,3 +164,52 @@ fn a_chain_makes_the_earliest_read_later() {
     let what = "an early read after a write of the word";
     assert_eq!(chip.run_configuration(), unsupported(what, 5));
 }
+
+/// The second constant of the element is the shift, and the sign fills the high bits.
+#[test]
+fn an_element_can_shift_by_its_constant() {
+    for (constant, values, expected) in [
+        (1, [-5, 5, -1, 0], [-3, 2, -1, 0]),
+        (23, [-1, 0x7F_FFFF, -0x80_0000, 1], [-1, 0, -1, 0]),
+        (0, [-5, 5, -1, 0], [-5, 5, -1, 0]),
+    ] {
+        let mut chip = Chip::new();
+        chip.put(0, &values);
+        chip.configure(&elements(0x000A_C000));
+        for (offset, value) in [
+            (0x24, constant),
+            (BACK, 0x8400_0000),
+            (BACK + 4, 0x0001_0003),
+            (OUTPUT, 0x8406_0040),
+            (OUTPUT + 4, 0x0001_0003),
+        ] {
+            chip.set(offset, value);
+        }
+        chip.run_configuration().unwrap();
+        assert_eq!(chip.words(0x40), expected, "{constant}");
+    }
+}
+
+#[test]
+fn an_unknown_constant_is_a_fault() {
+    for (operation, offset, value, what) in [
+        (0x000A_C000, 0x20, 1, "a bit"),
+        (0x000A_C000, 0x24, 24, "the constant of a shift"),
+        (0x000A_C000, 0x5C, 1, "a bit"),
+        (0x0000_8000, 0x24, 1, "a bit"),
+    ] {
+        let mut chip = Chip::new();
+        chip.configure(&elements(operation));
+        chip.set(offset, value);
+        assert_eq!(chip.run_configuration(), field(what, offset, value));
+    }
+}
+
+/// The program uses this operation only without the other shift and without a limit.
+#[test]
+fn a_shift_by_a_constant_has_no_other_field() {
+    let mut chip = Chip::new();
+    chip.configure(&elements(0x0000_8000));
+    chip.set(0, 0x020A_CC00);
+    assert_eq!(chip.run_configuration(), field("a bit", 0, 0x020A_CC00));
+}

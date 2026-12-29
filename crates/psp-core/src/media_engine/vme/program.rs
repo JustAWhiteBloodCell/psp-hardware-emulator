@@ -34,7 +34,7 @@ pub(super) struct Loops {
 
 impl Program {
     pub(super) fn new(words: &Words<'_>) -> Result<Self, Fault> {
-        for offset in (0x20..SUMS[0]).step_by(4).chain([0x6C, 0x7C]) {
+        for offset in [0x6C, 0x7C] {
             words.get(offset).require(u32::MAX, 0)?;
         }
         words.get(DELAYS).require(u32::MAX, DELAYS_VALUE)?;
