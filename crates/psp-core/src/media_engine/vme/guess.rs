@@ -11,11 +11,16 @@ pub(super) enum Guess {
     Magnitude,
     /// The smaller input.
     Smaller,
+    /// The back input, shifted by the front input.
+    ShiftRight,
+    ShiftLeft,
 }
 
 impl Guess {
     pub(super) fn from_code(code: u32) -> Option<Self> {
         match code {
+            0x0A0 => Some(Self::ShiftLeft),
+            0x0A8 => Some(Self::ShiftRight),
             0x148 => Some(Self::Smaller),
             0x1C4 => Some(Self::Magnitude),
             _ => None,
@@ -24,6 +29,8 @@ impl Guess {
 
     pub(super) fn code(self) -> u32 {
         match self {
+            Self::ShiftLeft => 0x0A0,
+            Self::ShiftRight => 0x0A8,
             Self::Smaller => 0x148,
             Self::Magnitude => 0x1C4,
         }
@@ -32,7 +39,7 @@ impl Guess {
     pub(super) fn has_front(self) -> bool {
         match self {
             Self::Magnitude => false,
-            Self::Smaller => true,
+            Self::Smaller | Self::ShiftRight | Self::ShiftLeft => true,
         }
     }
 
@@ -41,6 +48,8 @@ impl Guess {
         let [front_word, back_word] = [front, back].map(word);
         match self {
             Self::Smaller => same(&[word(front.min(back)), front_word.min(back_word), front_word]),
+            Self::ShiftRight => shift_right(front, back),
+            Self::ShiftLeft => shift_left(front, back),
             Self::Magnitude => (back != LOWEST).then_some(back.abs()),
         }
     }
@@ -50,6 +59,8 @@ impl Guess {
         match self {
             Self::Magnitude => "the largest result",
             Self::Smaller => "the function",
+            Self::ShiftRight => "the rounding or the sign",
+            Self::ShiftLeft => "the rule for large results",
         }
     }
 }
@@ -63,4 +74,35 @@ fn same(words: &[u32]) -> Option<i32> {
     let (first, others) = words.split_first()?;
     let are_equal = others.iter().all(|other| other == first);
     are_equal.then_some(extend(*first).cast_signed())
+}
+
+/// With and without the sign, with and without rounding, and a rotation of 64 bits.
+fn shift_right(count: i32, number: i32) -> Option<i32> {
+    let count = u32::try_from(count)
+        .ok()
+        .filter(|count| *count < u64::BITS)?;
+    let half = if count == 0 { 0 } else { 1 << (count - 1) };
+    let with_sign = i64::from(number);
+    let without_sign = i64::from(word(number));
+    let low_word = |value: i64| value as u32 & 0xFF_FFFF;
+    same(&[
+        low_word(with_sign >> count),
+        low_word(with_sign.wrapping_add(half) >> count),
+        low_word(without_sign >> count),
+        low_word(without_sign.wrapping_add(half) >> count),
+        low_word(with_sign.rotate_right(count)),
+    ])
+}
+
+/// Only a result with 24 bits is certain.
+fn shift_left(count: i32, number: i32) -> Option<i32> {
+    let count = u32::try_from(count)
+        .ok()
+        .filter(|count| *count < u64::BITS)?;
+    if number == 0 {
+        return Some(0);
+    }
+    let factor = 1_i32.checked_shl(count).filter(|factor| *factor > 0)?;
+    let result = number.checked_mul(factor)?;
+    (LOWEST..=-(LOWEST + 1)).contains(&result).then_some(result)
 }

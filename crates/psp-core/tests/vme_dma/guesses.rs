@@ -113,3 +113,36 @@ fn the_smaller_input_is_the_front_one() {
     let reason = "the function";
     check_faults(0x148, reason, &[(30, 22), (-1, 22), (3, -1)]);
 }
+
+/// The highest bit that the shift removes is 0, so a rounding changes nothing.
+#[test]
+fn a_shift_to_the_right_uses_the_front_input() {
+    check(
+        0x0A8,
+        &[(0, 7, 7), (1, 6, 3), (2, 5, 1), (22, 5, 0), (3, 0, 0)],
+    );
+    let reason = "the rounding or the sign";
+    check_faults(
+        0x0A8,
+        reason,
+        &[(1, 7), (1, -8), (22, 1 << 21), (-1, 8), (64, 8)],
+    );
+    // A rotation puts the lowest bit into the result.
+    check_faults(0x0A8, reason, &[(48, 1)]);
+}
+
+#[test]
+fn a_shift_to_the_left_uses_the_front_input() {
+    check(
+        0x0A0,
+        &[
+            (0, 7, 7),
+            (1, -7, -14),
+            (22, 1, 1 << 22),
+            (23, -1, LOWEST),
+            (22, 0, 0),
+        ],
+    );
+    let reason = "the rule for large results";
+    check_faults(0x0A0, reason, &[(2, 1 << 22), (23, 1), (-1, 8), (63, 1)]);
+}
