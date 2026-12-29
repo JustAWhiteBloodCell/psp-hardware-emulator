@@ -118,6 +118,24 @@ Two commands write a matrix. The first one selects a value, and the second one w
 
 A value is the highest 24 bits of a 32-bit floating-point number. `documented` [4]
 
+#### Values after the end of a matrix
+
+A list can write more values than a matrix has. The GE has each matrix two times: one for the draws, and one that the registers show. They become different only in this case. The author of source [61] measured these rules on a console, and source [62] agrees for the values from index 0. `documented`
+
+| | For a draw | In the registers |
+|---|---|---|
+| Bits of the index that the first command sets | 7 for the bones, and 4 for the others | The same |
+| Too many values | They have no effect | They go to the next matrix in the table. The texture matrix is separate, so these values have no effect |
+| After the highest index: 127 for the bones, and 15 for the others | The next values also have no effect. The author tested 512 values | The index becomes 0, and the next value goes to the start of the same matrix |
+| End of the effect | The first command sets the index again | |
+
+- For the bones, index 96 is the first value of the world matrix, and index 127 is value 7 of the projection matrix.
+- For the world matrix and the view matrix, the indexes 12 to 15 are the values 0 to 3 of the next matrix.
+- The register of the first command shows the next index, with only its 7 or 4 bits. After a value at index 95, it shows 96.
+- The register of the second command always has the argument 0.
+
+The driver reads a matrix from the registers. If it saves them and writes them back, the draws use the values of the registers. This is `documented` [61].
+
 ## Commands
 
 The names are ours. The source for each table is in the line before it.
@@ -1023,7 +1041,7 @@ These commands stop the machine: `0x07`, and `0xF7` if one of the commands `0xF0
 - A signal or finish command sets its cause immediately. This is a `guess`.
 - A list that is longer than the main memory is a fault, because it has a loop.
 - A third nested call, a return without a call and an unknown command are faults. On a console, they possibly set bit 3 of the causes.
-- A matrix value after the last one is a fault.
+- A saved state from before the two values of each matrix has only the values for the draws. The registers then show these values.
 - A list address or stall address that is not a multiple of 4 is a fault.
 - The reset ends immediately. It stops the list, and it clears the causes and the enabled causes. All other registers keep their values.
 - Register `0x1D400004` gives 0. This is a `guess`.
@@ -1171,3 +1189,5 @@ That programs do not do this is a `guess`. Firmware 1.50 gives the same pictures
 58. pspsdk, [`sceGuTexImage.c`](https://github.com/pspdev/pspsdk/blob/c3da4314d783ac26323e5cdaf8163ac369c2089d/src/gu/sceGuTexImage.c#L36) and [`sceGuTexMode.c`](https://github.com/pspdev/pspsdk/blob/c3da4314d783ac26323e5cdaf8163ac369c2089d/src/gu/sceGuTexMode.c#L29)
 59. PPSSPP, the [report about Final Fantasy Type-0](https://github.com/hrydgard/ppsspp/issues/20104)
 60. PPSSPP documentation, [image formats](https://www.ppsspp.org/docs/psp-hardware/gpu/image-formats)
+61. pspautotests, the [report about the matrix registers](https://github.com/hrydgard/pspautotests/issues/190). The author measured this on a console, with comments of 2022-08-28, 2022-09-06 and 2022-09-27
+62. pspautotests, the program and the results [`get`](https://github.com/hrydgard/pspautotests/blob/59f23c0475926067c3605a05d9e58ec7d13904f8/tests/gpu/ge/get.cpp)

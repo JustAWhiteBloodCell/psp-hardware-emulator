@@ -27,6 +27,21 @@ pub fn load<T: Device>(mut device: T, bytes: &[u8]) -> Result<T, StateError> {
     Ok(device)
 }
 
+/// The file of a program that did not have the last section of a device yet.
+pub fn without_last_section(bytes: &[u8]) -> Vec<u8> {
+    let number = |at: usize| u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap()) as usize;
+    let mut last = HEADER;
+    let mut next = HEADER;
+    while next < bytes.len() - HASH {
+        last = next;
+        let name_end = last + 4 + number(last);
+        next = name_end + 8 + number(name_end + 4);
+    }
+    let mut old = bytes[..last].to_vec();
+    old.extend(sha1(&old));
+    old
+}
+
 pub fn write(device: &mut impl Device, writes: &[(u32, u32)]) {
     let mut memory = Memory::local_ram();
     for &(offset, value) in writes {

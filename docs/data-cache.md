@@ -54,7 +54,7 @@ Each scene ran with and without the cache, with the software driver. We compared
 - We do not know the cause of the difference in the mission.
 - We found no fault of our boot ROM, our programs or the sequence of our DMA in these scenes.
 
-**The browser** writes a matrix with the cache over a list for the graphics engine. The list starts about 900 instructions later. In list 94, an interrupt in this time moved the line to the memory, and the engine read the matrix as commands. The cache alone thus does not prevent this.
+**The browser** writes a matrix with the cache over a list for the graphics engine. The list starts about 900 instructions later. In list 94, an interrupt in this time moved the line to the memory, and the engine read the matrix as commands. The cache alone thus does not prevent this. The emulator stopped there, because it did not know the [values after the end of a matrix](hardware/graphics-engine.md#values-after-the-end-of-a-matrix). It now knows them, and the browser runs without a cache.
 
 ## Cost
 

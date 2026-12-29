@@ -77,6 +77,34 @@ fn each_matrix_has_its_values() {
     assert_eq!(state.texture_matrix(), [2.0; 12]);
 }
 
+/// See docs/hardware/graphics-engine.md#values-after-the-end-of-a-matrix
+#[test]
+fn a_draw_does_not_use_too_many_values_of_a_matrix() {
+    let fill = |select: u32, count: usize| {
+        let mut commands = vec![(select, 0)];
+        commands.extend(vec![(select + 1, ONE); count]);
+        commands.extend(vec![(select + 1, TWO); 200]);
+        commands
+    };
+    let matrices = [(0x40, 12), (0x3E, 16), (0x3C, 12), (0x3A, 12), (0x2A, 96)];
+    let engine = state(&matrices.map(|(select, count)| fill(select, count)).concat());
+    let state = engine.state();
+    for bone in 0..8 {
+        assert_eq!(state.bone_matrix(bone), [1.0; 12]);
+    }
+    assert_eq!(state.world_matrix(), [1.0; 12]);
+    assert_eq!(state.view_matrix(), [1.0; 12]);
+    assert_eq!(state.projection_matrix(), [1.0; 16]);
+    assert_eq!(state.texture_matrix(), [1.0; 12]);
+}
+
+#[test]
+fn a_new_index_ends_the_loss_of_values() {
+    let mut commands = vec![(0x3C, 12), (0x3D, ONE), (0x3C, 0xF0)];
+    commands.extend(vec![(0x3D, TWO); 12]);
+    assert_eq!(state(&commands).state().view_matrix(), [2.0; 12]);
+}
+
 #[test]
 fn the_geometry_has_weights_sides_and_patches() {
     let commands = [

@@ -34,6 +34,12 @@ const SECTION: SectionId = SectionId {
     version: 3,
 };
 
+/// An old state does not have it.
+const MATRIX_REGISTERS: SectionId = SectionId {
+    name: "graphics engine matrix registers",
+    version: 1,
+};
+
 const DEVICE: &str = "graphics engine";
 
 const RESET: u32 = 0x000;
@@ -256,6 +262,13 @@ impl Device for GraphicsEngine {
             section.value(enabled)?;
             section.value(geometry_clock)?;
             section.value(memory_mode)
+        })?;
+        if file.is_without(MATRIX_REGISTERS) {
+            state.show_matrices();
+            return Ok(());
+        }
+        file.section(MATRIX_REGISTERS, |section| {
+            state.state_of_matrix_registers(section)
         })
     }
 }

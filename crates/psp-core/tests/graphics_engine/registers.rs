@@ -3,7 +3,10 @@ use super::*;
 const RESET: u32 = 0x000;
 const COMMANDS: u32 = 0x800;
 const BONES: u32 = 0xC00;
+const WORLD: u32 = 0xD80;
+const VIEW: u32 = 0xDB0;
 const PROJECTION: u32 = 0xDE0;
+const TEXTURE: u32 = 0xE20;
 const GE_INTERRUPT: u64 = 1 << 25;
 
 const SIGNAL_CAUSE: u32 = 1;
@@ -95,14 +98,65 @@ fn a_matrix_command_moves_to_the_next_value() {
     assert_eq!(bench.read(COMMANDS + 0x3E * 4), 0x3E00_0004);
 }
 
+/// The numbers of the commands that select a value, and the highest index of each matrix.
+const MATRICES: [(u32, u32); 5] = [
+    (0x2A, 0x7F),
+    (0x3A, 0xF),
+    (0x3C, 0xF),
+    (0x3E, 0xF),
+    (0x40, 0xF),
+];
+
 #[test]
-fn a_matrix_value_after_the_last_one_is_a_fault() {
-    for (number, last) in [(0x2A, 95), (0x3A, 11), (0x3C, 11), (0x3E, 15), (0x40, 11)] {
+fn a_matrix_index_keeps_only_its_low_bits() {
+    for (select, last) in MATRICES {
         let mut bench = Bench::new();
-        let (select, value) = (number << 24 | last, (number + 1) << 24);
-        bench.run(&[select, value, END]).unwrap();
-        assert!(bench.run(&[select, value, value, END]).is_err());
+        bench.run(&[select << 24 | 0xFF_FFFF, END]).unwrap();
+        let register = COMMANDS + select * 4;
+        assert_eq!(bench.read(register), select << 24 | last);
+        bench.run(&[(select + 1) << 24 | 5, END]).unwrap();
+        assert_eq!(bench.read(register), select << 24, "after the last index");
+        assert_eq!(bench.read(register + 4), (select + 1) << 24, "the value");
     }
+}
+
+/// Writes the values 1, 2, 3 and so on, from this index.
+fn write_values(select: u32, first: u32, count: u32) -> Bench {
+    let mut bench = Bench::new();
+    let mut list = vec![select << 24 | first];
+    list.extend((1..=count).map(|value| (select + 1) << 24 | value));
+    list.push(END);
+    bench.run(&list).unwrap();
+    bench
+}
+
+/// See docs/hardware/graphics-engine.md#values-after-the-end-of-a-matrix
+#[test]
+fn the_registers_show_too_many_values_in_the_next_matrix() {
+    let cases = [
+        (0x2A, 95, BONES + 95 * 4, WORLD),
+        (0x2A, 107, WORLD + 11 * 4, VIEW),
+        (0x2A, 127, PROJECTION + 7 * 4, BONES),
+        (0x3A, 11, WORLD + 11 * 4, VIEW),
+        (0x3A, 15, VIEW + 3 * 4, WORLD),
+        (0x3C, 11, VIEW + 11 * 4, PROJECTION),
+        (0x3C, 15, PROJECTION + 3 * 4, VIEW),
+        (0x3E, 15, PROJECTION + 15 * 4, PROJECTION),
+    ];
+    for (select, index, first, second) in cases {
+        let mut bench = write_values(select, index, 2);
+        let shown = (bench.read(first), bench.read(second));
+        assert_eq!(shown, (1, 2), "{select:#x} from {index}");
+    }
+}
+
+#[test]
+fn too_many_values_of_the_texture_matrix_are_not_visible() {
+    let mut bench = write_values(0x40, 11, 6);
+    assert_eq!(bench.read(TEXTURE + 11 * 4), 1);
+    assert_eq!(bench.read(TEXTURE), 6);
+    let all = (BONES..TEXTURE + 12 * 4).step_by(4);
+    assert_eq!(all.filter(|&at| bench.read(at) != 0).count(), 2);
 }
 
 #[test]

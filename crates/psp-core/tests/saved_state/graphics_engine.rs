@@ -1,6 +1,6 @@
 //! The lists in these tests are invented.
 
-use crate::device::{check, load, save};
+use crate::device::{check, load, save, without_last_section};
 use psp_core::{
     access::Access,
     address::PhysAddr,
@@ -132,6 +132,52 @@ fn the_flag_for_a_jump_is_in_the_state() {
     }
     assert_eq!(engine.read(RUN), Ok(3));
     check(SIZE, GraphicsEngine::default, engine);
+}
+
+/// The registers show the value 5 in the projection matrix, but a draw does not use it.
+fn after_too_many_matrix_values() -> GraphicsEngine {
+    let mut bench = Bench {
+        engine: GraphicsEngine::default(),
+        memory: Memory::local_ram(),
+    };
+    bench.store(START, &[0x3C00_000B, 0x3D00_0004, 0x3D00_0005, END]);
+    bench.write(LIST, START);
+    bench.write(RUN, 1);
+    bench.engine
+}
+
+const VIEW_INDEX: u32 = 0x800 + 0x3C * 4;
+const PROJECTION: u32 = 0xDE0;
+
+#[test]
+fn both_values_of_a_matrix_are_in_the_state() {
+    let mut engine = after_too_many_matrix_values();
+    let mut loaded = load(GraphicsEngine::default(), &save(&mut engine)).unwrap();
+    assert_eq!(loaded.read(PROJECTION), Ok(5));
+    assert_eq!(loaded.read(VIEW_INDEX), Ok(0x3C00_000D));
+    assert_eq!(loaded.state().projection_matrix(), [0.0; 16]);
+    let memory = &mut Memory::local_ram();
+    memory
+        .write(PhysAddr(START), 0x3D00_0006u32.to_le_bytes())
+        .unwrap();
+    memory
+        .write(PhysAddr(START + 4), END.to_le_bytes())
+        .unwrap();
+    write(&mut loaded, LIST, START, memory);
+    write(&mut loaded, RUN, 1, memory);
+    assert_eq!(loaded.read(PROJECTION + 4), Ok(6));
+    assert_eq!(loaded.state().projection_matrix(), [0.0; 16]);
+    check(SIZE, GraphicsEngine::default, engine);
+}
+
+/// An old state has only the values that a draw uses.
+#[test]
+fn an_old_state_shows_the_values_of_a_draw() {
+    let bytes = save(&mut after_too_many_matrix_values());
+    let old = without_last_section(&bytes);
+    let mut loaded = load(GraphicsEngine::default(), &old).unwrap();
+    assert_eq!(loaded.read(PROJECTION - 4), Ok(4));
+    assert_eq!(loaded.read(PROJECTION), Ok(0));
 }
 
 /// Writes one pixel, which a GPU keeps until the engine asks for it.

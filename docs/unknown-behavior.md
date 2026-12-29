@@ -24,7 +24,7 @@ All programs in this table are parts of 6.61, except in the last row. "Count" is
 
 | Behavior | Program | Count | What the emulator does |
 |---|---|---|---|
-| [Data cache](#data-cache) | `sceHVUI_Module` of the internet browser | 1 | It stops |
+| [Data cache](#data-cache) | `sceHVUI_Module` of the internet browser | 1 | It reads a matrix as commands, and no picture changed |
 | [Sequence of the depths](#sequence-of-the-depths) | `ge.prx` | 1 | It keeps each depth at a simple place |
 | [Ratio of the bus clock](#speed-of-the-bus) | The program of the Media Engine | 1 | The bus keeps 111 MHz |
 | [PLL with 333 MHz](#speed-of-the-bus) | The start code | 1 | Only the CPUs become faster |
@@ -32,20 +32,17 @@ All programs in this table are parts of 6.61, except in the last row. "Count" is
 
 ### Data cache
 
-**What we saw.** The browser of 6.61 stops the emulator with the message "graphics engine does not support the matrix index 0xc". `sceHVUI_Module` does these steps in our run:
+**What we saw.** The browser of 6.61 writes a matrix over a list of the graphics engine. `sceHVUI_Module` does these steps in our run:
 
 1. It writes a list for the graphics engine at `0x49090800`, which goes around the [cache](hardware/cpu.md#address-segments).
 2. It writes a matrix of 64 bytes at `0x09090800`, with the cache. The two addresses are the same place in the memory.
 3. It starts the list. Between step 1 and step 3, no `cache` instruction writes these 64 bytes back.
 
-**What we think.** The matrix has the size of one [line of the cache](hardware/boot-rom.md#caches). The emulator has [no cache](hardware/cpu.md#cache), so the matrix always replaces the first 16 commands. We made a trial with a cache, on a branch that is not merged. In that trial, the engine read the correct list 93 times. This is `inferred` from that trial.
+**What we think.** The matrix has the size of one [line of the cache](hardware/boot-rom.md#caches). The emulator has [no cache](hardware/cpu.md#cache), so the matrix always replaces the first 16 commands. In a [trial with a cache](data-cache.md), the engine read the correct list 93 times. In list 94, an interrupt between step 2 and step 3 moved the matrix to the memory too early. A console can have the same problem. This is `inferred` from the trial.
 
-The cache does not remove the stop fully. The time between step 2 and step 3 is about 900 instructions. In list 94, an interrupt in this time pushed the line out of the cache. The engine then read the matrix, and the same stop occurred. A console can have the same problem. Thus the graphics engine of a console probably accepts the matrix index 12 and higher. This is a `guess`.
+**What occurs now.** The engine reads the matrix as commands. Some of them write a [value after the end of a matrix](hardware/graphics-engine.md#values-after-the-end-of-a-matrix), which stopped the emulator before. Now the browser runs, and its pictures were equal with and without a cache. We compared 19 pictures, without a network.
 
-**Measurements.**
-
-1. Write one value to a line through the address without the cache, and then a different one with the cache. Read the line without the cache. Then write it back, and read it again. We expect the first value, and then the second one.
-2. Start a list that sets the matrix index to 12, writes one value, and then ends. See if the list ends without an error, and read the matrices back.
+**Measurement.** Write one value to a line through the address without the cache, and then a different one with the cache. Read the line without the cache. Then write it back, and read it again. We expect the first value, and then the second one.
 
 ### Sequence of the depths
 

@@ -5,6 +5,7 @@
 mod copy;
 mod geometry;
 mod light;
+mod matrices;
 mod pixel;
 mod single_vertex;
 mod texture;
@@ -16,48 +17,23 @@ pub use pixel::{Blend, Clear, ColorBuffer, Comparison, DepthBuffer, Fog, Test};
 pub(in crate::graphics_engine) use texture::palette_load_size;
 pub use texture::{Palette, Texture, TextureLevel, TextureMapping};
 
-use super::{
-    command::{self, Command},
-    unsupported,
-};
+use super::command::{self, Command};
 use crate::{
     address::PhysAddr,
-    fault::Fault,
     saved_state::{Section, StateError, Value},
     screen::PixelFormat,
 };
+use matrices::Matrices;
 
 const COMMANDS: u32 = 0x800;
 const MATRICES: u32 = 0xC00;
-const MATRIX_VALUES: usize = 148;
 const PALETTE_SIZE: usize = 1024;
-
-/// The location of a matrix in the matrix registers.
-struct Matrix {
-    select: u8,
-    first: usize,
-    count: u32,
-}
-
-const BONE: Matrix = matrix(command::BONE_MATRIX, 0, 96);
-const WORLD: Matrix = matrix(command::WORLD_MATRIX, 96, 12);
-const VIEW: Matrix = matrix(command::VIEW_MATRIX, 108, 12);
-const PROJECTION: Matrix = matrix(command::PROJECTION_MATRIX, 120, 16);
-const TEXTURE: Matrix = matrix(command::TEXTURE_MATRIX, 136, 12);
-
-const fn matrix(select: u8, first: usize, count: u32) -> Matrix {
-    Matrix {
-        select,
-        first,
-        count,
-    }
-}
 
 /// The last command of each number, and the matrices.
 #[derive(Clone)]
 pub struct State {
     commands: [u32; 256],
-    matrices: [u32; MATRIX_VALUES],
+    matrices: Matrices,
     palette: [u8; PALETTE_SIZE],
 }
 
@@ -65,7 +41,7 @@ impl Default for State {
     fn default() -> Self {
         Self {
             commands: std::array::from_fn(|number| (number as u32) << 24),
-            matrices: [0; MATRIX_VALUES],
+            matrices: Matrices::default(),
             palette: [0; PALETTE_SIZE],
         }
     }
@@ -81,41 +57,29 @@ impl State {
     }
 
     /// Returns false if this is not a command for a matrix.
-    pub(super) fn set_matrix(&mut self, command: Command) -> Result<bool, Fault> {
-        for matrix in [BONE, WORLD, VIEW, PROJECTION, TEXTURE] {
-            if command.number() == matrix.select {
-                return Ok(true);
-            }
-            if command.number() == matrix.select + 1 {
-                self.set_matrix_value(&matrix, command)?;
-                return Ok(true);
-            }
-        }
-        Ok(false)
-    }
-
-    /// The command that selects a value then selects the next one.
-    fn set_matrix_value(&mut self, matrix: &Matrix, command: Command) -> Result<(), Fault> {
-        let index = self.argument(matrix.select);
-        if index >= matrix.count {
-            return Err(unsupported("the matrix index", index));
-        }
-        self.matrices[matrix.first + index as usize] = command.argument();
-        self.commands[usize::from(matrix.select)] += 1;
-        Ok(())
+    pub(super) fn set_matrix(&mut self, command: Command) -> bool {
+        self.matrices.set(command, &mut self.commands)
     }
 
     /// The registers that show the commands and the matrices.
     pub(super) fn register(&self, offset: u32) -> Option<u32> {
         if let Some(offset) = offset.checked_sub(MATRICES) {
-            return self.matrices.get(offset as usize / 4).copied();
+            return self.matrices.register(offset as usize / 4);
         }
         let offset = offset.checked_sub(COMMANDS)?;
         Some(self.commands[offset as usize / 4])
     }
 
-    fn matrix<const N: usize>(&self, first: usize) -> [f32; N] {
-        std::array::from_fn(|index| float(self.matrices[first + index]))
+    pub(super) fn state_of_matrix_registers(
+        &mut self,
+        section: &mut Section<'_>,
+    ) -> Result<(), StateError> {
+        self.matrices.state_of_registers(section)
+    }
+
+    /// For a state from before these registers were separate.
+    pub(super) fn show_matrices(&mut self) {
+        self.matrices.show_values(&mut self.commands);
     }
 
     fn argument(&self, number: u8) -> u32 {
@@ -179,7 +143,7 @@ impl Value for State {
         let has_number = |(number, command): (usize, &u32)| *command >> 24 == number as u32;
         let is_correct = commands.iter().enumerate().all(has_number);
         section.check(is_correct, "the number of a command")?;
-        section.value(matrices)?;
+        matrices.state_of_values(section)?;
         section.value(palette)
     }
 }

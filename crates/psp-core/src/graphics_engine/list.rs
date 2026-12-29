@@ -136,7 +136,7 @@ impl List {
                     drawing.set_new_state();
                 }
             }
-            _ if state.set_matrix(command)? => drawing.set_new_state(),
+            _ if state.set_matrix(command) => drawing.set_new_state(),
             _ => self.work(command, state, drawing, memory)?,
         }
         self.address = next;

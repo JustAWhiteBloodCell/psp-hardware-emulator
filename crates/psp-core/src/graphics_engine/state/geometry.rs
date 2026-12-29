@@ -1,6 +1,9 @@
 //! Vertices, matrices and the parts of the screen.
 
-use super::{BONE, PROJECTION, State, TEXTURE, VIEW, WORLD};
+use super::{
+    State,
+    matrices::{BONE, PROJECTION, TEXTURE, VIEW, WORLD},
+};
 use crate::graphics_engine::command;
 
 /// The numbers are in docs/hardware/graphics-engine.md#vertex-type.
@@ -62,23 +65,23 @@ impl State {
 
     /// The index is 0 to 7.
     pub fn bone_matrix(&self, index: usize) -> [f32; 12] {
-        self.matrix(BONE.first + index * 12)
+        self.matrices.floats(BONE.first + index * 12)
     }
 
     pub fn world_matrix(&self) -> [f32; 12] {
-        self.matrix(WORLD.first)
+        self.matrices.floats(WORLD.first)
     }
 
     pub fn view_matrix(&self) -> [f32; 12] {
-        self.matrix(VIEW.first)
+        self.matrices.floats(VIEW.first)
     }
 
     pub fn projection_matrix(&self) -> [f32; 16] {
-        self.matrix(PROJECTION.first)
+        self.matrices.floats(PROJECTION.first)
     }
 
     pub fn texture_matrix(&self) -> [f32; 12] {
-        self.matrix(TEXTURE.first)
+        self.matrices.floats(TEXTURE.first)
     }
 
     pub fn viewport(&self) -> Viewport {
