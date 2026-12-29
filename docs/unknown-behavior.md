@@ -18,17 +18,17 @@ The emulator gives a warning for an access that it does not know, and it stops i
 All consoles were invented, and the renderer used the software driver of Vulkan. The list does not have:
 
 - **Behavior without a message.** The page about the [depths](depth-sequence.md#what-differs) has examples.
-- **Scenes that did not run.** These are longer runs, video and compressed sound from a Memory Stick (except a [silent MP3](formats/silent-mp3.md) with 1.50), a real network, and the versions 1.00, 2.71, 3.52 and 5.50. The page about the targets has the [media files with 1.50](targets.md#media-files-with-150).
+- **Scenes that did not run.** These are longer runs, video and compressed sound from a Memory Stick (except a [silent MP3](formats/silent-mp3.md) with 1.50 and 2.50), a real network, and the versions 1.00, 2.71, 3.52 and 5.50. The page about the targets has the media files with [1.50](targets.md#media-files-with-150) and [2.50](targets.md#media-files-with-250).
 
 ## It stops the firmware
 
 | Behavior | Program | What the emulator does |
 |---|---|---|
-| [Operations of the MP3 decoder](#operations-of-the-mp3-decoder) | The program of the Media Engine, on 1.50 | It stops when an MP3 starts |
+| [Operations of the MP3 decoder](#operations-of-the-mp3-decoder) | The program of the Media Engine, on 1.50 and 2.50 | It stops when an MP3 starts |
 
 ### Operations of the MP3 decoder
 
-**What we saw.** On 2026-12-29, 1.50 played an MP3 of our own. The Media Engine stopped at operation `0x1C4` of the VME, before the first sound of the track. The decoder also has eight other operations that we do not know. The [VME page](hardware/vme.md#mp3-decoder) lists all of them.
+**What we saw.** On 2026-12-29, 1.50 and 2.50 played an MP3 of our own. The Media Engine stopped at operation `0x1C4` of the VME, before the first sound of the track. The decoder also has eight other operations that we do not know. The [VME page](hardware/vme.md#mp3-decoder) lists all of them.
 
 **What occurs now.** The emulator stops with a message that gives the word of the element. It does not invent a result, because an incorrect function gives incorrect sound without a message.
 

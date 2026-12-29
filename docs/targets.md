@@ -162,7 +162,39 @@ On 2026-12-27, `tools/start.py --setup-only` made a new console for each version
 - The pictures and the WAV files came from our own script. The pictures had 480 x 272 pixels.
 - In the level, many layers of smoke make the picture dark. This is an [open question](hardware/graphics-engine.md#open-questions).
 - The play in the level is a chain of runs. Each one loaded the state of an earlier one. In some places, two runs used the same state, so the enemy hit the player in only one of them.
-- We did not try JPEG, MP3 and videos on the stick with 2.50, saved data from a real console, or a sleep in a game without a stick.
+- We did not try videos on the stick with 2.50, saved data from a real console, or a sleep in a game without a stick.
+
+### Media files with 2.50
+
+On 2026-12-29, 2.50 opened the same files as [1.50](#media-files-with-150), with the build `4e55b12` and the software driver. The stick also had a JPEG with 640 x 480 pixels in `DCIM/100MSDCF`, and WAV files with invented sounds. The files gave no new warning.
+
+| Test | Result |
+|---|---|
+| Folder of a camera | The menu shows it as "Digital Camera Images" with "1 Image". The photo opens with the correct proportions |
+| JPEG with 480 x 272 pixels, usual and progressive, with 1440 x 816 and with 300 x 600 | All show on the screen as on 1.50. R goes to the next photo |
+| JPEG without its second half | The top half shows, and the other part is gray |
+| Text file with the name `TEXT.JPG` | The menu shows "Corrupted Data", and "This image cannot be displayed. The data is corrupted." after a press of X |
+| Text file and WAV file with the end `.MP3` | The menu shows "Corrupted Data", and "This track cannot be played. The data is corrupted." after a press of X |
+| List of the tracks | A WAV file has the symbol "PCM", and a [silent MP3](formats/silent-mp3.md) has the symbol "MP3" |
+| Playback of two WAV files | The time runs. The second track starts after the first one without a gap, and the menu shows the list after the end |
+| Pause, continue and next | START stops the sound and the time, and the next START continues. R goes to the next track |
+| Sleep during a WAV file | After the wake-up, the menu shows the music column and the stick. The track does not continue |
+| Silent MP3 | The Media Engine stops at [operation `0x1C4`](hardware/vme.md#mp3-decoder) of the VME, 23 frames after the press of X |
+
+**The photo is equal to its file.** We compared the screen with the usual JPEG of 480 x 272 pixels, which a program of the host decoded. All pixels have the same colors. The small differences of [1.50](#media-files-with-150) do not occur here.
+
+**The sound agrees with its file.** The two WAV files had 8 and 6 seconds, with a sweep on one channel and noise on the other one. Thus a lost or repeated part would show.
+
+- All 352,800 words of the first track are equal to the words of the file, in the correct sequence. The rate was 44,100 Hz.
+- At a pause, a press of R, the end of the last track and the first sounds after the wake-up, the sound becomes silent in a line over 512 words. The firmware makes this, because the emulator has no such function. `inferred`
+- **An open question.** The last track ends approximately 0.27 seconds before the end of its file. A pause also skips approximately 0.27 seconds. The player probably drops the sound data that it has in its queue. This is a `guess`. To measure it, play the same file on a console with 2.50 and record the output for headphones.
+- After the wake-up, 0.06 seconds of the old track sound. It is a `guess` that a console does the same.
+
+**The MP3 decoder has the same configurations as on 1.50.** The [VME page](hardware/vme.md#mp3-decoder) has the comparison. Until the stop, the Media Engine used 15 commands of the VME DMA: `0x21` nine times, `0x58` and `0x5B` two times each, and `0x04` and `0x18` one time each. The first run already needs `0x1C4`. Thus we could not try the time, pause, next, the end, the silence or a sleep with an MP3.
+
+An MP3 after a WAV file stops the emulator approximately 0.3 seconds before the end of the WAV file, because the player then prepares the next track.
+
+**Not tried:** zoom, rotation and the slide show on 2.50, a WAV file with a different form, a photo of a real camera, or a GPU. We did not listen to the sound.
 
 ## Boot ROM
 

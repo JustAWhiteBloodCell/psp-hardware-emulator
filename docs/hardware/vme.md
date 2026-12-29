@@ -243,6 +243,8 @@ The MP3 decoder of 1.50 loads nine configurations with [command `0x04`](#load-of
 
 The codes and the addresses are `inferred` from the program of 1.50 [1] and from a [run with a silent MP3](../targets.md#media-files-with-150).
 
+**2.50 has the same nine configurations.** Its decoder also loads nine configurations with command `0x04`, from `0x00163C1C` to `0x0016493C` in the local RAM. Each one is 740 bytes lower than in 1.50, and all bytes are equal. Thus 2.50 needs the same nine unknown operations, and no other ones for these configurations. The first stop is at `0x00164108`. `inferred` from the program of 2.50 in a saved state, and from a [run](../targets.md#media-files-with-250). We did not compare the code that uses the configurations.
+
 ## Differences between models
 
 The authors of [2] and [3] measured on a PSP Slim. `documented` [2] Our first target is the PSP-1001.
