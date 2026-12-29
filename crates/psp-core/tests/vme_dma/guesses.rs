@@ -146,3 +146,34 @@ fn a_shift_to_the_left_uses_the_front_input() {
     let reason = "the rule for large results";
     check_faults(0x0A0, reason, &[(2, 1 << 22), (23, 1), (-1, 8), (63, 1)]);
 }
+
+/// One input is 0 or has all bits 1 in the program.
+#[test]
+fn a_mask_selects_an_input() {
+    check(
+        0x0C0,
+        &[(-1, 5, 5), (0, 5, 0), (-1, -5, -5), (-1, 1, 1), (5, 5, 5)],
+    );
+    check_faults(0x0C0, "the function", &[(3, 5), (-2, 1)]);
+}
+
+#[test]
+fn a_front_input_moves_with_a_back_input_of_0() {
+    check(0x0D0, &[(5, 0, 5), (-5, 0, -5), (0, 0, 0)]);
+    check_faults(0x0D0, "the function", &[(3, 5), (0, 5), (5, 5)]);
+}
+
+#[test]
+fn a_mask_inverts_an_input() {
+    check(
+        0x0E0,
+        &[(0, 5, 5), (-1, 5, -6), (5, -1, -6), (-1, -1, 0), (7, 3, 4)],
+    );
+    check_faults(0x0E0, "the function", &[(3, 5), (1, 2)]);
+}
+
+#[test]
+fn a_mask_can_be_inverted() {
+    check(0x0FC, &[(9, 0, -1), (9, -1, 0)]);
+    check_faults(0x0FC, "the function", &[(0, 5), (0, 1)]);
+}

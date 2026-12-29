@@ -5,6 +5,7 @@ use super::memory::extend;
 
 /// The limit of a word with 24 bits.
 const LOWEST: i32 = -0x80_0000;
+const ALL_BITS: u32 = 0xFF_FFFF;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Guess {
@@ -14,6 +15,10 @@ pub(super) enum Guess {
     /// The back input, shifted by the front input.
     ShiftRight,
     ShiftLeft,
+    And,
+    Or,
+    Xor,
+    Not,
 }
 
 impl Guess {
@@ -21,6 +26,10 @@ impl Guess {
         match code {
             0x0A0 => Some(Self::ShiftLeft),
             0x0A8 => Some(Self::ShiftRight),
+            0x0C0 => Some(Self::And),
+            0x0D0 => Some(Self::Or),
+            0x0E0 => Some(Self::Xor),
+            0x0FC => Some(Self::Not),
             0x148 => Some(Self::Smaller),
             0x1C4 => Some(Self::Magnitude),
             _ => None,
@@ -31,6 +40,10 @@ impl Guess {
         match self {
             Self::ShiftLeft => 0x0A0,
             Self::ShiftRight => 0x0A8,
+            Self::And => 0x0C0,
+            Self::Or => 0x0D0,
+            Self::Xor => 0x0E0,
+            Self::Not => 0x0FC,
             Self::Smaller => 0x148,
             Self::Magnitude => 0x1C4,
         }
@@ -38,8 +51,13 @@ impl Guess {
 
     pub(super) fn has_front(self) -> bool {
         match self {
-            Self::Magnitude => false,
-            Self::Smaller | Self::ShiftRight | Self::ShiftLeft => true,
+            Self::Magnitude | Self::Not => false,
+            Self::Smaller
+            | Self::ShiftRight
+            | Self::ShiftLeft
+            | Self::And
+            | Self::Or
+            | Self::Xor => true,
         }
     }
 
@@ -50,6 +68,17 @@ impl Guess {
             Self::Smaller => same(&[word(front.min(back)), front_word.min(back_word), front_word]),
             Self::ShiftRight => shift_right(front, back),
             Self::ShiftLeft => shift_left(front, back),
+            Self::And => same(&[front_word & back_word, front_word.min(back_word)]),
+            Self::Or => same(&[
+                front_word | back_word,
+                word(front + back),
+                front_word ^ back_word,
+                front_word,
+                word(front - back),
+                front_word.max(back_word),
+            ]),
+            Self::Xor => same(&[front_word ^ back_word, front_word.abs_diff(back_word)]),
+            Self::Not => same(&[word(!back), if back == 0 { ALL_BITS } else { 0 }]),
             Self::Magnitude => (back != LOWEST).then_some(back.abs()),
         }
     }
@@ -58,7 +87,7 @@ impl Guess {
     pub(super) fn reason(self) -> &'static str {
         match self {
             Self::Magnitude => "the largest result",
-            Self::Smaller => "the function",
+            Self::Smaller | Self::And | Self::Or | Self::Xor | Self::Not => "the function",
             Self::ShiftRight => "the rounding or the sign",
             Self::ShiftLeft => "the rule for large results",
         }
@@ -66,7 +95,7 @@ impl Guess {
 }
 
 fn word(number: i32) -> u32 {
-    number.cast_unsigned() & 0xFF_FFFF
+    number.cast_unsigned() & ALL_BITS
 }
 
 /// The number, if all words are equal.
@@ -84,7 +113,7 @@ fn shift_right(count: i32, number: i32) -> Option<i32> {
     let half = if count == 0 { 0 } else { 1 << (count - 1) };
     let with_sign = i64::from(number);
     let without_sign = i64::from(word(number));
-    let low_word = |value: i64| value as u32 & 0xFF_FFFF;
+    let low_word = |value: i64| value as u32 & ALL_BITS;
     same(&[
         low_word(with_sign >> count),
         low_word(with_sign.wrapping_add(half) >> count),
