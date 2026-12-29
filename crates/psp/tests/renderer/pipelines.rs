@@ -90,7 +90,7 @@ fn a_renderer_can_end_before_its_draws_are_complete() {
                 own.run(&[&identity()[..], changes].concat()).unwrap();
                 own.store(VERTICES, &words(&vertices(seed), 0, false));
                 // The buffer has space for one draw, so each draw starts the one before it.
-                let largest = CORNERS as usize / 3 * 2 * 3 * 76;
+                let largest = CORNERS as usize / 3 * 2 * 3 * (76 + 8);
                 own.renderer.borrow_mut().set_largest_buffer(largest);
                 let one = [0x1008_0000, 0x0120_0000, TRIANGLES | CORNERS];
                 for _ in 0..20 {

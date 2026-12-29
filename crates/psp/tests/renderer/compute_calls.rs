@@ -239,8 +239,8 @@ fn lists_without_a_reader_share_their_calls() {
     );
 }
 
-/// A result triangle has 3 x 76 bytes, and each shape has two of them.
-const SHAPE: usize = 2 * 3 * 76;
+/// A result triangle has 3 x 76 bytes, and 3 x 8 bytes for the CPU. Each shape has two of them.
+const SHAPE: usize = 2 * 3 * (76 + 8);
 
 /// A buffer of the GPU has a limit, so a list can need more calls.
 #[test]

@@ -17,7 +17,7 @@ layout(std430, set = 0, binding = 1) readonly buffer Vertices {
     ClipVertex vertices[];
 };
 // The vertex shader reads the position, the colors, the texture coordinates, the fog and the ends of each
-// corner.
+// corner. After all corners, there is a copy of X and Y for the CPU.
 layout(std430, set = 1, binding = 0) writeonly buffer Results {
     float results[];
 };
@@ -38,6 +38,8 @@ struct Clipping {
     bool is_through;
     // The place of the first shape of all draws in the triangles of the results.
     uint first_result;
+    // The place in the results of X and Y of all corners. The CPU reads only these.
+    uint first_position;
 };
 layout(std430, set = 0, binding = 2) readonly buffer Draws {
     Clipping draws[];
@@ -397,5 +399,8 @@ void main() {
     uint first_corner = (draw.first_result + gl_GlobalInvocationID.x * 2) * 3;
     for (uint i = 0; i < 6; i++) {
         write_corner(first_corner + i, triangles[i]);
+        uint position = draw.first_position + (first_corner + i) * 2;
+        results[position] = triangles[i].screen.x;
+        results[position + 1] = triangles[i].screen.y;
     }
 }

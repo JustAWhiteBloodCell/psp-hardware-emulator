@@ -24,6 +24,8 @@ use Kind::{Blended, Flat, Incomplete, Opaque};
 
 const CORNERS: u32 = 9;
 const RECTANGLE: u32 = 0x3_0000;
+/// The clip shader writes two triangles for each one. The CPU needs X and Y of their corners.
+const BYTES: u64 = CORNERS as u64 * 2 * 8;
 const CASES: [(&[Kind], u64); 7] = [
     (&[Blended; 10], 1),
     (&[Blended, Blended, Opaque, Blended, Blended], 2),
@@ -84,6 +86,9 @@ fn adjacent_draws_share_one_copy() {
                 assert_same(&name, &read, &slow, 0);
                 let counts = [&read, &slow].map(|bench| bench.renderer.borrow().position_copies());
                 assert_eq!(counts, [copies, 0], "{name}");
+                let blended = kinds.iter().filter(|kind| matches!(kind, Blended)).count() as u64;
+                let bytes = [&read, &slow].map(|bench| bench.renderer.borrow().position_bytes());
+                assert_eq!(bytes, [blended * BYTES, 0], "{name}");
             }
         }
     });

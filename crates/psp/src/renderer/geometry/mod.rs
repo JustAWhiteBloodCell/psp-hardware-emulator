@@ -13,7 +13,7 @@ mod surface;
 pub use buffers::Buffers;
 pub use model::Model;
 
-use super::Error;
+use super::{Error, shapes::VERTEX_SIZE};
 use bones::write_weights;
 use buffers::Storage;
 use model::write_point;
@@ -21,6 +21,7 @@ use sdl3::gpu::{
     Buffer, CommandBuffer, ComputePass, ComputePipeline, Device, ShaderFormat,
     StorageBufferReadWriteBinding,
 };
+use std::ops::Range;
 
 /// A cut triangle can have 4 corners.
 pub const RESULTS: u32 = 2;
@@ -68,8 +69,9 @@ impl Geometry {
         })
     }
 
-    /// Writes `RESULTS` triangles for each triangle of the models, after the first `flat`
-    /// triangles of the results. Returns the number of calls of the shaders.
+    /// Writes `RESULTS` triangles for each triangle of the models. `triangles` has their numbers in
+    /// the results, and the positions for the CPU start after the last one. Returns the number of
+    /// calls of the shaders.
     pub fn record(
         &self,
         device: &Device,
@@ -77,7 +79,7 @@ impl Geometry {
         buffers: &mut Buffers,
         models: &[&Model],
         results: &Buffer,
-        flat: u32,
+        triangles: &Range<u32>,
     ) -> Result<u64, Error> {
         if models.is_empty() {
             return Ok(0);
@@ -112,9 +114,12 @@ impl Geometry {
         let shapes = models().map(|(model, place)| (place.vertex, &model.corners[..]));
         let (shapes, count) = lists::shapes(shapes);
         let shapes = buffers.shapes.bytes(device, &shapes)?;
+        let first_position = triangles.end * 3 * VERTEX_SIZE / 4;
         let mut draws = Vec::new();
         for (model, _) in models() {
-            model.clipping.write(flat, &mut draws);
+            model
+                .clipping
+                .write([triangles.start, first_position], &mut draws);
         }
         let draws = buffers.clippings.bytes(device, &draws)?;
         let inputs = [shapes, vertices, draws];

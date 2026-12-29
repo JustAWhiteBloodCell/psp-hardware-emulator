@@ -4,7 +4,7 @@ use super::{
     geometry::Model,
     passes::{Job, Shapes},
     sampling::{Decoded, Sampling},
-    shapes::VERTEX_SIZE,
+    shapes::{POSITION_SIZE, VERTEX_SIZE},
     switches::unsupported,
 };
 use psp_core::fault::Fault;
@@ -99,7 +99,7 @@ impl Images {
 }
 
 fn sizes(shapes: &Shapes) -> Sizes {
-    let results = shapes.count() * 3 * VERTEX_SIZE as usize;
+    let results = shapes.count() * 3 * (VERTEX_SIZE + POSITION_SIZE) as usize;
     let [points, vertices] = match shapes {
         Shapes::Flat(_) => [0, 0],
         Shapes::Model(model) => Model::buffer_sizes(model),

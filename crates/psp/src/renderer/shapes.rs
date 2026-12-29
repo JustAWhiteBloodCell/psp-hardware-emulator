@@ -71,6 +71,10 @@ impl From<Vertex> for Corner {
 /// In bytes. The shader `clip.comp` writes vertices with the same size, and `shape.vert` reads them.
 pub const VERTEX_SIZE: u32 = 19 * 4;
 
+/// In bytes. After all vertices, `clip.comp` writes X and Y of each one again for the CPU.
+/// See docs/design.md#positions-from-the-gpu
+pub const POSITION_SIZE: u32 = 2 * 4;
+
 /// The number of triangles for each shape of the primitive.
 pub fn size(primitive: Primitive) -> usize {
     match primitive {

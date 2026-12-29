@@ -1100,6 +1100,30 @@ The [table before this change](#limits-of-the-gains) shows that these are 76 % o
 - **The result is equal.** In 45 frames of the mission, the old and the new way gave the same 272,879 pieces and 100,554 passes. The pictures of the title (301), the mission (61) and the menu of 6.61 (268) had no different pixel, with the software driver and with the GPU.
 - **The rule is exact.** It uses only triangles with three equal corners in the output of the clip shader. A line or an almost empty triangle stays in the search.
 
+## Only X and Y of each corner
+
+A frame of the mission is 4.6 ms faster if the CPU reads only the [positions](design.md#positions-from-the-gpu), and not the complete vertices. We measured this on 2026-12-29 on commit `a0edb96` with the change, with the profile `fast` and with the GPU in a virtual machine. The runs had no window, and a load of 1.4 to 6.5.
+
+One program used the new way for each second group of waiting draws, and a second run had the opposite sequence. The control used the old way for all of them.
+
+| Part | Gain in eight rounds | Median | Control |
+|---|---|---|---|
+| Complete frame | 2.3, 4.8, 5.0, 5.1, 4.5, 3.3, 6.1, 4.4 ms | **4.6 ms** | 0.0 ms (-2.2 to 2.9) |
+| Read of the positions, 6.8 ms before | 3.0 to 3.7 ms | 3.3 ms | 0.0 ms (-0.2 to 0.5) |
+| Pieces, 5.4 ms before | 0.6 to 0.8 ms | 0.7 ms | 0.0 ms (-0.1 to 0.1) |
+
+- **The gain contains the cost of the second write.** The shader writes X and Y of all corners two times, also for draws that do not need them.
+- **The positions are equal.** In 45 frames of the mission, the two ways gave the same bits for 3,274,652 triangles.
+- **The pictures are equal.** The title (301), the mission (61) and the menu of 6.61 (268) had no different pixel, with the software driver and with the GPU.
+- **The other scenes have no gain.** We compared the programs before and after the change, with a copy of the old program as the control. The load was 1.0 to 5.4.
+
+  | Scene | Rounds | Before | Median of the differences | Control |
+  |---|---|---|---|---|
+  | Menu of 6.61 | 12 | 5.49 ms | 0.00 ms | -0.01 ms |
+  | Title | 6 | 12.06 ms | 0.16 ms slower (1.3 %) | 0.01 ms |
+
+  The differences of the title were -0.24 ms to 1.75 ms. Thus six rounds do not prove that it is slower.
+
 ## Possible changes
 
 This is a proposal. The gains are calculated limits, not measurements. The emulator has A, most of D, and E now, and B was only a trial. [More waiting draws](#more-waiting-draws) has the measured gains of the two.

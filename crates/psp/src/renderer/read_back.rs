@@ -4,16 +4,17 @@ use super::{
     Error,
     groups::Corners,
     passes::{Job, Shapes},
-    shapes::VERTEX_SIZE,
+    shapes::{POSITION_SIZE, VERTEX_SIZE},
 };
 use gpu::KeptDownload;
 use sdl3::gpu::{Buffer, Device};
+use std::ops::Range;
 
 /// The CPU waits only if this number of shapes or more needs a copy of the old colors. Without the
 /// positions, each of them has its own render pass.
 pub const FEWEST_TO_READ: usize = 8;
 
-const TRIANGLE_SIZE: u32 = 3 * VERTEX_SIZE;
+const TRIANGLE_SIZE: u32 = 3 * POSITION_SIZE;
 
 /// The number of shapes that need a copy and have positions that the CPU does not know.
 pub fn unknown_shapes(jobs: &[Job]) -> usize {
@@ -29,10 +30,11 @@ pub fn needs_positions(job: &Job) -> bool {
     job.draws_in_groups() && matches!(job.shapes, Shapes::Model(_))
 }
 
-/// The bytes with the triangles of the jobs that need them, in the sequence of the jobs. Each range has
-/// a start and a size. `first` is the number of the first triangle of a model in the buffer.
-pub fn ranges(jobs: &[Job], first: usize) -> Vec<(u32, u32)> {
-    let mut start = first as u32 * TRIANGLE_SIZE;
+/// The bytes with the positions of the jobs that need them, in the sequence of the jobs. Each range has
+/// a start and a size. `triangles` has the numbers of the triangles of all models in the buffer. The
+/// positions start after the last vertex.
+pub fn ranges(jobs: &[Job], triangles: &Range<u32>) -> Vec<(u32, u32)> {
+    let mut start = triangles.end * 3 * VERTEX_SIZE + triangles.start * TRIANGLE_SIZE;
     let mut ranges = Vec::new();
     for job in jobs {
         if let Shapes::Model(_) = job.shapes {
@@ -63,13 +65,13 @@ pub fn read(
     ranges: &[(u32, u32)],
 ) -> Result<Vec<Corners>, Error> {
     let bytes = gpu::read_buffer(device, kept, vertices, ranges)?;
-    let vertices = bytes.as_chunks::<{ VERTEX_SIZE as usize }>().0;
-    let positions = vertices.iter().map(position).collect::<Vec<_>>();
+    let positions = bytes.as_chunks().0.iter().map(|&bytes| position(bytes));
+    let positions = positions.collect::<Vec<_>>();
     Ok(positions.as_chunks().0.to_vec())
 }
 
-/// A vertex starts with X and Y.
-fn position(vertex: &[u8; VERTEX_SIZE as usize]) -> [f64; 2] {
-    let numbers = vertex.as_chunks().0;
+/// X and Y.
+fn position(bytes: [u8; POSITION_SIZE as usize]) -> [f64; 2] {
+    let numbers = bytes.as_chunks().0;
     [numbers[0], numbers[1]].map(|number| f32::from_ne_bytes(number).into())
 }

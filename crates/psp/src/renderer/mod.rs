@@ -139,6 +139,11 @@ impl GpuRenderer {
         self.passes.position_copies()
     }
 
+    /// The bytes that these copies have.
+    pub fn position_bytes(&self) -> u64 {
+        self.passes.position_bytes()
+    }
+
     /// The pipelines and pairs of images that the passes got. Each one has a cost.
     pub fn pass_settings(&self) -> u64 {
         self.passes.settings()

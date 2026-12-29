@@ -204,7 +204,8 @@ impl Transformation {
 
 impl Clipping {
     /// The structure in the shader has the same sequence. It ends at a multiple of 16 bytes.
-    pub fn write(&self, first_result: u32, bytes: &mut Vec<u8>) {
+    /// `places` has the first triangle and the first position in the results.
+    pub fn write(&self, places: [u32; 2], bytes: &mut Vec<u8>) {
         let [scale_x, scale_y, scale_z] = self.viewport_scale.map(f32::to_bits);
         let [center_x, center_y, center_z] = self.viewport_center.map(f32::to_bits);
         let [offset_x, offset_y] = self.screen_offset.map(f32::to_bits);
@@ -223,8 +224,8 @@ impl Clipping {
                 offset_y,
                 self.kind as u32,
                 self.is_through,
-                first_result,
-                0,
+                places[0],
+                places[1],
                 0,
                 0,
             ],
@@ -396,7 +397,7 @@ mod tests {
             is_through: 12,
         };
         let mut bytes = Vec::new();
-        clipping.write(13, &mut bytes);
+        clipping.write([13, 14], &mut bytes);
         let expected = [
             0x3F80_0000,
             0x4000_0000,
@@ -411,7 +412,7 @@ mod tests {
             3,
             12,
             13,
-            0,
+            14,
             0,
             0,
         ];
