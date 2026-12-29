@@ -57,7 +57,7 @@ This rule is for the transformation and the light, which only the shaders calcul
 - Shared pipelines can hide an error when a renderer makes a pipeline again, or when it releases one. The tests in `renderer/pipelines.rs` examine this with renderers that have their own pipelines.
 - Each comparison has a tolerance. The page gives the reason for it.
 - Include unusual values: W of 0 or less, vertices behind the camera, very large coordinates and a scale of 0. Examine all types of light.
-- Put vertices exactly at each limit. A random position is almost never there, so a comparison with random shapes does not find `>=` in place of `>`. The tests in `renderer/limits.rs` examine these limits.
+- Put vertices exactly at each limit. A random position is almost never there, so a comparison with random shapes does not find `>=` in place of `>`. The tests in `renderer/limits.rs` examine the limits of a shape. `renderer/light.rs` has a test for the limit of a spot light, and `renderer/texture_levels.rs` has one for a pixel on the upper side of a triangle.
 
 ## Tier 2: guest programs
 

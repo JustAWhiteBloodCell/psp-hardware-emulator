@@ -1,7 +1,7 @@
 //! Light on vertices, compared with the reference in `geometry`.
 
 use crate::{
-    bench::{FORMAT_8888, SMOOTH, TRIANGLES},
+    bench::{FORMAT_8888, POINTS, SMOOTH, TRIANGLES},
     geometry::{Vertex, transform},
     model::{
         GRADIENT_TEXTURE, Random, TYPE_WITH_NORMAL, VIEW, WORLD, assert_same, deep_bench, draw,
@@ -149,4 +149,34 @@ fn clear_mode_has_no_second_color() {
             assert_eq!(bench.pixel(3, 3) & white, color, "{clear:#x}");
         }
     });
+}
+
+/// A light directly in front of the vertex, so the cosine of its angle is 1.
+#[test]
+fn a_vertex_at_the_limit_of_a_spot_has_light() {
+    software_gpu::run(
+        "light::a_vertex_at_the_limit_of_a_spot_has_light",
+        |device| {
+            let red = 0xFF;
+            // The next larger number with 16 bits.
+            let next = 1.0 + 1.0 / 32768.0;
+            for (limit, expected) in [(1.0, red), (next, 0)] {
+                let commands = [
+                    &identity()[..],
+                    &[FORMAT_8888, TYPE_WITH_NORMAL, LIGHTING],
+                    // A spot light with a diffuse part, at (0, 0, 1) and with the direction Z.
+                    &[0x1800_0001, 0x5F00_0200, float(0x65, 1.0), float(0x71, 1.0)],
+                    &[float(0x7B, 1.0), float(0x8B, limit)],
+                    &[0x5400_0000, 0x5600_0000 | red, 0x9000_0000 | red],
+                ];
+                let vertex = Vertex {
+                    normal: [0.0, 0.0, 1.0],
+                    ..Vertex::default()
+                };
+                let mut bench = deep_bench(device);
+                draw(&mut bench, &commands.concat(), &[vertex], POINTS | 1);
+                assert_eq!(bench.pixel(8, 8) & 0xFF_FFFF, expected, "limit {limit}");
+            }
+        },
+    );
 }

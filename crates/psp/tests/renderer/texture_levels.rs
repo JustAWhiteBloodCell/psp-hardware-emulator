@@ -238,6 +238,33 @@ fn a_perspective_changes_the_level() {
     );
 }
 
+/// Compares each pixel of a triangle with the level of the reference, and counts the pixels.
+fn assert_levels(bench: &Bench, corners: [Vertex; 3], name: &str) -> u32 {
+    let vertices = corners.map(|vertex| transform(&vertex, bench.state()));
+    let flat = triangle(&vertices, bench.state());
+    let [corners] = flat.as_chunks().0 else {
+        return 0;
+    };
+    let corners: [_; 3] = corners.each_ref().map(corner);
+    let mut count = 0;
+    for (x, y) in (0..SIDE * SIDE).map(|at| (at % SIDE, at / SIDE)) {
+        let found = bench.pixel(x, y);
+        if found == OLD {
+            continue;
+        }
+        let level = 16 + logarithm(0.6) - logarithm(level_q(&corners, center(x, y)));
+        assert_eq!(found, drawn(red(level, true)), "{name}: ({x}, {y})");
+        count += 1;
+    }
+    count
+}
+
+fn levels_from_q() -> Vec<u32> {
+    let filter = FILTER | USES_LEVELS | MIXES_LEVELS;
+    let commands = [LEVEL_MODE | SLOPE, float(0xD0, 0.6), filter];
+    [&perspective()[..], &levels(3), &commands].concat()
+}
+
 /// The levels are different by 4 in the red for each 1/16, so a wrong Q is visible.
 #[test]
 fn four_pixels_of_a_triangle_have_the_same_level() {
@@ -245,9 +272,7 @@ fn four_pixels_of_a_triangle_have_the_same_level() {
         "texture_levels::four_pixels_of_a_triangle_have_the_same_level",
         |device| {
             let mut bench = bench_with_levels(device);
-            let filter = FILTER | USES_LEVELS | MIXES_LEVELS;
-            let commands = [LEVEL_MODE | SLOPE, float(0xD0, 0.6), filter];
-            let commands = [&perspective()[..], &levels(3), &commands].concat();
+            let commands = levels_from_q();
             let mut count = 0;
             for seed in 1..=300 {
                 let mut random = Random(seed);
@@ -257,23 +282,29 @@ fn four_pixels_of_a_triangle_have_the_same_level() {
                     vertex([random.float(1.5) * w, random.float(1.5) * w, w], [0.0; 2])
                 });
                 draw(&mut bench, &commands, &corners, TRIANGLES | 3);
-                let vertices = corners.map(|vertex| transform(&vertex, bench.state()));
-                let flat = triangle(&vertices, bench.state());
-                let [corners] = flat.as_chunks().0 else {
-                    continue;
-                };
-                let corners: [_; 3] = corners.each_ref().map(corner);
-                for (x, y) in (0..SIDE * SIDE).map(|at| (at % SIDE, at / SIDE)) {
-                    let found = bench.pixel(x, y);
-                    if found == OLD {
-                        continue;
-                    }
-                    let level = 16 + logarithm(0.6) - logarithm(level_q(&corners, center(x, y)));
-                    assert_eq!(found, drawn(red(level, true)), "seed {seed}: ({x}, {y})");
-                    count += 1;
-                }
+                count += assert_levels(&bench, corners, &format!("seed {seed}"));
             }
             assert!(count > 3000, "{count} pixels");
+        },
+    );
+}
+
+/// The centers of one line of pixels are exactly on the upper side, so they are in the triangle.
+#[test]
+fn a_pixel_on_the_upper_side_can_give_the_level() {
+    software_gpu::run(
+        "texture_levels::a_pixel_on_the_upper_side_can_give_the_level",
+        |device| {
+            let mut bench = bench_with_levels(device);
+            // The center of line 4 on the screen. W is a power of 2, so the division is exact.
+            let top = (4.5 - 8.0) / 8.0;
+            let corners = [[-1.0, top, 1.0], [1.0, top, 4.0], [0.0, 1.0, 2.0]]
+                .map(|[x, y, w]| vertex([x * w, y * w, w], [0.0; 2]));
+            draw(&mut bench, &levels_from_q(), &corners, TRIANGLES | 3);
+            for x in 0..SIDE {
+                assert_ne!(bench.pixel(x, 4), OLD, "({x}, 4)");
+            }
+            assert_levels(&bench, corners, "upper side");
         },
     );
 }
