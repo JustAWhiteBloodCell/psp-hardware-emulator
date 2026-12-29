@@ -4,7 +4,7 @@
 
 Firmware from 2.60 needs the exact bytes of the [boot ROM](boot-rom.md). [Boot sequence](boot.md#why-the-boot-rom-is-important) tells why. This page compares the methods to get them from your own PSP-1001 with custom firmware (CFW) for 6.60.
 
-**We did not do any of these methods.** All facts come from public pages. This page is not a set of instructions, because some important facts are unknown.
+**We did not do any of these methods.** All facts come from public pages. This page is not a set of instructions. [Work with a real console](../console-session.md) has the planned steps.
 
 - A program that runs in the CFW cannot read the boot ROM.
 - A different IPL can read it, before the CPU reset that removes it.
@@ -45,6 +45,13 @@ These facts are important:
 - Some batteries do not accept the change. This is also a `guess` from search results.
 - The IPL is in the boot sectors of the Memory Stick, before the file system. A stick can have insufficient space there, and a new format is then necessary. `documented` [5] **A new format erases all files.** Use an empty stick.
 - One old guide does not support small sticks such as 32 MB, and needs less than 4 GB. `documented` [4]
+
+#### Loader on the Memory Stick
+
+- **Place.** A loader of PSP_IPL_SDK is in the absolute sectors `0x10` to `0x19` of the stick. `documented` [8] Its size gives the last sector, and a different loader can be larger.
+- **`ML_BIOS_DUMPER` needs the loader `MS_MULTI_LOADER`.** The loader reads a file from the folder `ipl` of the stick. The file has 16 bytes before the program: load address, size, entry point and a checksum. `documented` [9]
+- **Memory.** Only `0x04000000` to `0x041DFFFF` is free for the program, because the main memory does not operate yet. `documented` [9]
+- **A newer loader.** TimeMachine has `tm_msipl_legacy.bin` for the oldest models. Its description tells that the other file, `tm_msipl.bin`, has no access to the boot ROM. `documented` [3] That the legacy file has this access is `inferred` from this.
 
 ### B. PC as the battery
 
@@ -93,8 +100,7 @@ Keep the file in `firmware/`, which Git ignores. Do not commit it, and do not pu
 ## Open questions
 
 - **Does our PSP-1001 accept an IPL of 2007 from the Memory Stick?** Only a test with method A or B can answer this. The boot ROM of the PSP-1000 accepts the classic type, so the answer is probably yes.
-- **Which sectors of the Memory Stick have the IPL?** We found no page with the numbers. The code of a dump of the boot ROM can answer this.
-- **Does `ML_BIOS_DUMPER` need a different loader on the stick?** The project has folders for loaders and a second folder, `MS_BIOS_DUMPER`, without a description. Read their source code before a test.
+- **Does `tm_msipl_legacy.bin` show the boot ROM to its program?** Read its source, and then use it on the console.
 - **Does an IPL from the Memory Stick change the NAND?** We found no page that tells it. Compare a NAND dump from before the test with one from after it.
 
 ## Sources
@@ -108,3 +114,5 @@ Some sites did not permit us to read their pages. These are the PSP Developer wi
 5. wololo.net, [new cIPL and Despertar del Cementerio 10](https://wololo.net/2024/04/20/release-new-cipl-and-despertar-del-cementerio-v10-for-every-psp/), 2024
 6. [pysweeper](https://github.com/khubik2/pysweeper)
 7. ARK-4, [Recovery](https://github.com/PSP-Archive/ARK-4/wiki/Recovery)
+8. PSP_IPL_SDK, [`MS_NORMAL/readme.txt`](https://github.com/mathieulh/PSP_IPL_SDK/blob/cf7fe15ca121d872bf99e24cbc0d17b93f384440/MS_NORMAL/readme.txt)
+9. PSP_IPL_SDK, [`MS_MULTI_LOADER/readme.txt`](https://github.com/mathieulh/PSP_IPL_SDK/blob/cf7fe15ca121d872bf99e24cbc0d17b93f384440/MS_MULTI_LOADER/readme.txt)
