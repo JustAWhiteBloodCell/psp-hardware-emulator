@@ -98,7 +98,7 @@ The offsets start at `0x040F8000`. We read the 40 configurations of the program 
 | Offset | Function | Label |
 |---|---|---|
 | `0x00` to `0x0C` | One word for each element | `inferred` |
-| `0x10` to `0x5C`, `0x6C` | Unknown. The configurations that we do now have 0 here | |
+| `0x10` to `0x5C`, `0x6C` | Not emulated. The configurations that we do now have 0 here. See [More fields](#more-fields) | |
 | `0x60` to `0x68` | [Sums of the elements](#sums-of-the-elements) | `inferred` |
 | `0x70`, `0x74`, `0x78` | The generator for each front input, back input and output. There are 4 bits for each buffer: 0 selects the generator of buffer 0, and `3210` selects the one of the same buffer | `inferred` |
 | `0x7C`, `0x80` | Unknown. All 40 configurations have 0 and `0x06880688` | |
@@ -227,23 +227,66 @@ We did not compare configurations 5 and 6, which do the scale and the addition o
 
 ## MP3 decoder
 
-The MP3 decoder of 1.50 loads nine configurations with [command `0x04`](#load-of-a-part), from `0x00163F00` in the local RAM. Four of them use only the operations and the sums of this page. The other five have operations that we do not know, so the emulator stops at the first one.
+The MP3 decoder of 1.50 loads 42 configurations with [command `0x04`](#load-of-a-part). The first nine are together, from `0x00163F00` in the local RAM. The decoder needs ten operations that we do not emulate, so the emulator stops at the first one. The label is `inferred` from the program of 1.50 [1] and from a [run with a silent MP3](../targets.md#media-files-with-150).
 
-| Configuration | Unknown operations |
-|---|---|
-| `0x001643EC` | `0x1C4` |
-| `0x00164734` | `0x0A0`, `0x0A8`, `0x148`, `0x1C4` |
-| `0x001648D8` | `0x0C0`, `0x0FC` |
-| `0x00164A7C` | `0x0AC`, `0x0C0`, `0x0E0` |
-| `0x00164C20` | `0x0D0` |
+**The first stop** is at `0x001643EC`. Element 0 has the word `0x039C4000`, and the other elements do no operation.
 
-- **The first stop** is at `0x001643EC`. Element 0 has the word `0x039C4000`, and the other elements do no operation. It reads 576 values and writes 576 values, and a granule of an MP3 has 576 frequency lines [6]. An inverse quantization is thus possible, but this is only a `guess`.
-- **The source does not give the answer.** [2] does not list `0x1C4`. It lists `0x1C0` as an absolute sum, and it does not know the function of the bits 12 to 15 of the word.
-- **More unknown fields.** `0x001648D8` and `0x00164A7C` also have unknown values in the words `0x60` to `0x68`, and values that are not 0 in the words `0x10`, `0x34` or `0x44`.
+**2.50 has the same 42 configurations.** Each one is 740 bytes lower in the local RAM, and all bytes are equal. The first stop is at `0x00164108`. `inferred` from the program of 2.50 in a saved state, and from a [run](../targets.md#media-files-with-250). We did not compare the code that uses the configurations.
 
-The codes and the addresses are `inferred` from the program of 1.50 [1] and from a [run with a silent MP3](../targets.md#media-files-with-150).
+### Steps of the nine configurations
 
-**2.50 has the same nine configurations.** Its decoder also loads nine configurations with command `0x04`, from `0x00163C1C` to `0x0016493C` in the local RAM. Each one is 740 bytes lower than in 1.50, and all bytes are equal. Thus 2.50 needs the same nine unknown operations, and no other ones for these configurations. The first stop is at `0x00164108`. `inferred` from the program of 2.50 in a saved state, and from a [run](../targets.md#media-files-with-250). We did not compare the code that uses the configurations.
+A granule has 576 values for each channel: 18 values for each of 32 subbands. `documented` [6] The table has the sequence of the program. The label is `inferred` from the addresses, the counts and the tables that the program reads.
+
+| Configuration | Operations | Step |
+|---|---|---|
+| `0x001643EC` | `0x1C4` | Inverse quantization: it makes an index from each value of the bitstream |
+| `0x00164590` | `0x200` | The product of two factors, with a shift of 15 and rounding |
+| `0x00164C20` | `0x0D0` | It moves the exponents from a front buffer to a back buffer |
+| `0x00164734` | `0x1C4`, `0x148`, `0x0A8`, `0x0A0` | It shifts each product by its exponent, one time to the right and one time to the left |
+| `0x001648D8` | `0x0AC`, `0x0FC`, `0x008`, `0x0C0` | It selects one of the two results with the sign of the exponent |
+| `0x00164A7C` | `0x0AC`, `0x0E0`, `0x0C0` | It gives the sign of the value to the result |
+| `0x00163F00` | `0x200` | After the inverse transform: the odd samples of the odd subbands, multiplied by -1 |
+| `0x001640A4` | `0x008` | It puts the 32 subbands of each time together, for the filter bank |
+| `0x00164248` | `0x008` | The same for the samples with the other sign |
+
+Between the first two runs, the CPU uses the index to read two tables. One has the fraction of `n^(4/3)`, and the other one has its exponent. The CPU also writes one of seven factors for the gain, from `2^(-3/4)` to `2^(3/4)`. Before the shift, it writes the constant 22, and before the last run it writes the constant 1.
+
+### More fields
+
+These fields are `inferred` from the nine configurations. The emulator does not accept them.
+
+- **Source of an input.** Bits 30 and 31 of the word of an element select the source of its front input: 0 is a front buffer, 1 is a back buffer, and 2 is the result of a different element. If bit 25 is 0, the back input is also the result of an element.
+- **More elements.** The words `0x10` to `0x1C` have the format of an element. They are probably the elements 4 to 7.
+- **Constants.** The words `0x20` to `0x5C` are probably two constants for each of the 8 elements. [3] tells the same for the first four elements. The operation `0x0AC` of element 2 has its 23 at `0x34`, and the one of element 4 has it at `0x44`.
+- **Delay.** The data field of a generator is the number of cycles from the start of the run. Each element in a chain needs 3 cycles, and an output needs 3 more. Thus a chain of three elements has inputs at 0, 3 and 6, and its output at 12.
+- **Loops.** In `0x00164248`, the word of the outer loop has the mark of the middle loop. The two steps of 32 then add to 64. This gives the necessary addresses and the correct 144 turns.
+- **Sums.** `0x00600810` and `0x00008000` give A + B for buffer 1. The word at `0x68` is 0 or `0x00602000`.
+
+Three configurations with known operations, `0x00163F00`, `0x00164248` and `0x00164590`, need the first or the fifth of these fields. The stereo step and the alias reduction also use other values of the [words for the sums](#sums-of-the-elements).
+
+### What the uses tell about the operations
+
+We calculated the inverse quantization outside the emulator, with whole numbers of 24 bits, the rules of this page and the tables of the program. We used 882 values and all 256 gains. The result agrees with `x^(4/3) * 2^((gain - 210) / 4) * 2^20`, with a maximum error of 1 or 0.02 %. We did not compare the results that are too large for 24 bits. Then we changed one function at a time:
+
+| Code | Function that agrees | Other functions that also agree | Functions that do not agree | Label |
+|---|---|---|---|---|
+| `0x0AC` | The back input, shifted to the right by a constant. The sign fills the high bits, and the result goes to the smaller value | None that we know | A shift without the sign, with rounding, or to 0 | `inferred` |
+| `0x020` | The sum of the two inputs. See the text after the table | None that we know | The difference | `inferred` |
+| `0x1C4` | The magnitude of the back input | The magnitude of the sum or the difference with a constant, because the constants are 0 | The value with its sign, and a sum of magnitudes | `guess` |
+| `0x148` | The smaller input | Signed or not signed. The front input alone changes only results that are too large | The larger input, AND, and the difference | `guess` |
+| `0x0A8` | The back input, shifted to the right by the front input | With rounding, with or without the sign, and a rotation of 64 bits | A shift to the left | `guess` |
+| `0x0A0` | The back input, shifted to the left by the front input | Each rule for a result that is too large | A shift to the right | `guess` |
+| `0x0C0` | AND | The smaller input without a sign | OR, and the smaller input with a sign | `guess` |
+| `0x0D0` | OR | The sum, XOR, the front input, the front minus the back, and the larger input without a sign | AND, the back minus the front, and the larger or smaller input with a sign | `guess` |
+| `0x0E0` | XOR | The magnitude of the difference without a sign | The sum, OR, and the differences with a sign | `guess` |
+| `0x0FC` | NOT | All bits 1 if the input is 0, and if not, 0 | The negative value, and 1 if the input is 0 | `guess` |
+
+- **The uses are narrow.** `0x0D0` always has 0 as its back input. One input of `0x0C0` and `0x0E0` is always 0 or has all bits 1, and `0x0FC` gets only these two values. Thus the other functions of these four rows give equal results in this decoder.
+- **Open for this decoder.** We do not know the rounding of `0x0A8`, and the result of `0x0A0` if it is too large. A loud or damaged file can show the second one.
+- **`0x1C4` and the tables.** The two tables have 8,208 entries for the magnitudes, and nothing for negative indexes. The largest value of the format is 8,206.
+- **`0x020` is not in the nine configurations.** Four others use it to add the overlap of the inverse transform: `0x001652B0`, `0x00165454`, `0x00165AE4` and `0x00165C88`. We calculated the transform and its window with the cosine table of the program. With the sum, a signal comes back with an error of 10^-6. With the difference, the error is 3.9.
+
+**What [2] tells.** It gives the same function for `0x0A0`, `0x0AC`, `0x0D0`, `0x0E0` and `0x0FC`. For `0x0A8`, it gives a rotation of 64 bits, and for `0x0C0` the smaller input. It thinks that `0x020` is the same as `0x010`, which is a sum. It does not list `0x148` and `0x1C4`. The authors measured on a different model, so a console must give the answer.
 
 ## Differences between models
 
@@ -260,7 +303,7 @@ The emulator does the [operations](#operations) of the table. Each other operati
 For each test, use a PSP-1001 and invented data. Load an invented configuration from the Media Engine, run it, and read the buffers.
 
 - **What does each operation code do?** Run each code with known inputs. Do the same test on a Slim, if there is one.
-- **What do the operations of the [MP3 decoder](#mp3-decoder) do?** Use one element, 16 turns and one code at a time: `0x0A0`, `0x0A8`, `0x0AC`, `0x0C0`, `0x0D0`, `0x0E0`, `0x0FC`, `0x148` and `0x1C4`. Use inputs that are not 0, because many functions give 0 for 0: 1, 2, 3, 8, 27, 1000, 2^22 and the same numbers with a minus. Then change only the front input, only the back input, and the shift.
+- **What do the operations of the [MP3 decoder](#mp3-decoder) do?** Use one element, one turn, no shift and no limit. The [subsequent table](#smallest-tests-for-the-mp3-decoder) has the inputs.
 - **What are the delays of the VME?** Let a run read a word that it wrote some turns before. Do this for each distance from 1 to 16.
 - **When does the accumulator start again?** Run a sum of products with three loops, and with each value of the bits 24 to 26 of word 4 of the back generator.
 - **What is the function of bits 19 to 21 of word 5 of a generator?** Use an offset with each of the bits, and with none of them.
@@ -275,6 +318,29 @@ For each test, use a PSP-1001 and invented data. Load an invented configuration 
 - **What does the unit for variable lengths do at the end of its data?** Give it less data than it needs. Read all registers and the output.
 - **What does this unit do after an error?** Use a code that is not in the table. Read the registers, and then start it again with correct data.
 - **Does the VME have two configurations?** Load two different ones with `0x08` between the loads. Read a word at `0x040F8000` after each of the commands `0x03`, `0x08`, `0x18` and `0x1D`.
+
+### Smallest tests for the MP3 decoder
+
+Each row selects one of the functions that [agree with the uses](#what-the-uses-tell-about-the-operations). If the result is a different number, the function is not in our list.
+
+| Code | Back input | Front input | Results |
+|---|---|---|---|
+| `0x1C4` | -3, with the constants 0 and 0, then 10 and 0, then 0 and 10 | None | Always 3: magnitude. 7 or 13: magnitude with a constant |
+| `0x1C4` | -2^23 | None | The limit of the magnitude |
+| `0x148` | 22 | 3 | 3: the smaller input, or only the front input |
+| `0x148` | 22 | 30 | 22: the smaller input. 30: only the front input |
+| `0x148` | 22 | -1 | -1: signed. 22: not signed |
+| `0x0A8` | 7 | 1 | 3: no rounding. 4: rounding |
+| `0x0A8` | -8 | 1 | -4: with the sign. `0x7FFFFC`: without it |
+| `0x0A8` | 1 | 48 | `0x010000`: rotation of 64 bits. 0: shift |
+| `0x0A0` | 2^22 | 2 | 0: the high bits are lost. 2^23 - 1: limit |
+| `0x0C0` | 5 | 3 | 1: AND. 3: the smaller input |
+| `0x0D0` | 5 | 3 | 7: OR. 8: sum. 6: XOR. 3: front input. -2: difference. 5: the larger input |
+| `0x0E0` | 5 | 3 | 6: XOR. 2: difference |
+| `0x0FC` | 5 | None | -6: NOT. 0: a comparison with 0 |
+| `0x0AC` | -5, with the constant 1 as the second one | None | -3: our function. -2: rounding, or to 0 |
+| `0x020` | 5 | 3 | 8: sum |
+| `0x020`, with a limit of 24 bits | 2^23 - 1 | 1 | 2^23 - 1: limit. -2^23: the high bits are lost |
 
 ## Sources
 

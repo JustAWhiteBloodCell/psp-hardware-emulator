@@ -28,11 +28,11 @@ All consoles were invented, and the renderer used the software driver of Vulkan.
 
 ### Operations of the MP3 decoder
 
-**What we saw.** On 2026-12-29, 1.50 and 2.50 played an MP3 of our own. The Media Engine stopped at operation `0x1C4` of the VME, before the first sound of the track. The decoder also has eight other operations that we do not know. The [VME page](hardware/vme.md#mp3-decoder) lists all of them.
+**What we saw.** On 2026-12-29, 1.50 and 2.50 played an MP3 of our own. The Media Engine stopped at operation `0x1C4` of the VME, before the first sound of the track. The decoder also has nine other operations that the emulator does not have. The [VME page](hardware/vme.md#what-the-uses-tell-about-the-operations) tells what the program shows about them. For eight of the ten, more than one function is possible.
 
 **What occurs now.** The emulator stops with a message that gives the word of the element. It does not invent a result, because an incorrect function gives incorrect sound without a message.
 
-**Measurement.** Run each code on a console with known inputs that are not 0. The [open questions](hardware/vme.md#open-questions) have the details.
+**Measurement.** Run each code on a console with known inputs that are not 0. The [smallest tests](hardware/vme.md#smallest-tests-for-the-mp3-decoder) have the inputs and the possible results.
 
 ## It can change a picture, the sound or the time
 
