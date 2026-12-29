@@ -39,7 +39,7 @@ The main CPU has its scratchpad at `0x00010000`. For the Media Engine, this addr
 | `0x1C100048` | Semaphore. The Media Engine uses bit 1. See [sysreg.md](sysreg.md#two-cpus) | Yes |
 | `0x1C100050` | Clocks. The program writes `0x07` and `0x27` | Probably not. See [Private registers](#private-registers) |
 | `0x1C200000` | [Clock ratio](#clock). 2.50 also writes it at the start of an exception | Probably not |
-| `0x1C200004` | Ratio of the bus clock. The program only reads it before it waits | Yes |
+| `0x1C200004` | Ratio of the bus clock. The program reads it before it waits. 6.61 also [writes it](#clock) | Yes |
 | `0x1C300000` to `0x1C300008` | [Interrupt controller](interrupts.md) | Probably not |
 | `0x1CC00010` | VME reset. The start code writes 1 and waits until the register does not read 1. `documented` [2]: it reads `0xFFFFFFFF` during the reset, and then 0 | No. `documented` [2] |
 | `0x1CC00030`, `0x1CC00040`, `0x1CC00070` | Unknown. The start code writes 8, 2 and 1 | No. `documented` [2] |
@@ -204,6 +204,8 @@ The clock comes from the same PLL as the one of the main CPU. `inferred` from `m
 - If the numerator of the bus is 1, it writes a ratio of 1 / (2 × denominator) for itself. With the same PLL, this is exactly the frequency of the bus.
 - If not, it writes 1/2, which is the frequency of a bus with the ratio 1.
 - After the wait, it writes its old value.
+
+The program of 6.61 also has a function that writes the ratio of the bus at `0x1C200004`. `inferred` from `meimg.img` of 6.61 at `0x88301BC4`. In our runs, it wrote the ratio 1/2 after the start of the menu. See [Speed of the bus](../unknown-behavior.md#speed-of-the-bus).
 
 This is a conclusion from a calculation, and not a measurement. See the open questions.
 

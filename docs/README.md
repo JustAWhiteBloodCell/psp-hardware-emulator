@@ -82,6 +82,7 @@ This project depends on the work of many people. Thank you to all of them. These
 - [Desktop app](launcher.md): the design of the app that manages consoles, sticks and discs
 - [Speed](speed.md): where the time goes, and the ways to make the CPU faster
 - [Sequence of the depths](depth-sequence.md): a proposal for a change, and its measurement on a console
+- [Unknown behavior](unknown-behavior.md): what real programs need and we do not know, in the sequence of its importance
 
 ## How we work
 

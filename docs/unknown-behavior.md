@@ -1,0 +1,83 @@
+# Behavior that real programs need and we do not know
+
+This page is for a person who wants to correct the emulator or to measure a console. It lists the behavior that the emulator does not have, or that we do not know, if a real program uses it. The most important entries are first.
+
+## How we made the list
+
+The emulator gives a warning for an access that it does not know, and it stops if it cannot continue. On 2026-12-28, we recorded each warning and each stop of these runs, with the program and the count:
+
+| Firmware | What we did |
+|---|---|
+| 1.50 | The first start, the setup, and all columns of the menu |
+| 1.50 | The dialogs for messages, the keyboard, saves and loads |
+| 6.61 with ARK-4 | The start, all columns of the menu, and the start of a program from a disc |
+| 6.61 with ARK-4 | 200 to 480 frames of three scenes of that program, one with a save |
+
+All consoles were invented, and the renderer used the software driver of Vulkan. The list does not have:
+
+- **Behavior without a message.** The page about the [depths](depth-sequence.md#what-differs) has examples.
+- **Scenes that did not run.** These are longer runs, media from a Memory Stick, a real network, and the versions 1.00, 2.71, 3.52 and 5.50.
+
+## It can change a picture, the sound or the time
+
+All programs in this table are parts of 6.61, except in the last row. "Count" is the number for one start.
+
+| Behavior | Program | Count | What the emulator does |
+|---|---|---|---|
+| [Data cache](#data-cache) | `sceHVUI_Module` of the internet browser | 1 | It stops |
+| [Sequence of the depths](#sequence-of-the-depths) | `ge.prx` | 1 | It keeps each depth at a simple place |
+| [Ratio of the bus clock](#speed-of-the-bus) | The program of the Media Engine | 1 | The bus keeps 111 MHz |
+| [PLL with 333 MHz](#speed-of-the-bus) | The start code | 1 | Only the CPUs become faster |
+| [Values of the macroblocks](#values-of-the-macroblocks) | The program of the Media Engine, on 1.50 and 6.61 | 77 | It gives 0 |
+
+### Data cache
+
+**What we saw.** The browser of 6.61 stops the emulator with the message "graphics engine does not support the matrix index 0xc". `sceHVUI_Module` does these steps in our run:
+
+1. It writes a list for the graphics engine at `0x49090800`, which goes around the [cache](hardware/cpu.md#address-segments).
+2. It writes a matrix of 64 bytes at `0x09090800`, with the cache. The two addresses are the same place in the memory.
+3. It starts the list. Between step 1 and step 3, no `cache` instruction writes these 64 bytes back.
+
+**What we think.** The matrix has the size of one [line of the cache](hardware/boot-rom.md#caches). On a console, it probably stays in the cache, and the graphics engine reads the list. The emulator has [no cache](hardware/cpu.md#cache), so the matrix replaces the first 16 commands. This is `inferred` from the trace of our run.
+
+**Measurement.** Write one value to a line through the address without the cache, and then a different one with the cache. Read the line without the cache. Then write it back, and read it again. We expect the first value, and then the second one.
+
+### Sequence of the depths
+
+`ge.prx` switches the address translation on. The graphics engine then [stores the depths in a special sequence](hardware/graphics-memory.md#sequence-of-the-depths), which is `documented`. The emulator does not do this. We saw no access to depths through a different range. The [proposed measurement](depth-sequence.md#measurement) tells if our console agrees.
+
+### Speed of the bus
+
+6.61 sets the PLL to 333 MHz, and the program of the Media Engine writes the ratio 1/2 to the [register of the bus](hardware/clock-ratio.md#registers). With the `inferred` formula of that page, the bus has 83 MHz. The emulator keeps 111 MHz. No device of the emulator uses this speed, so there is no known effect now.
+
+**Measurement.** Copy 1 MiB with the DMA, and measure the time with the microsecond clock. Do it with the PLL index 3 and 5, and with the ratios 1/1 and 1/2.
+
+### Values of the macroblocks
+
+A decoder of the host makes the pictures of a video. It does not give the [values of the macroblocks](hardware/video-decoder.md#values-that-are-not-real), so the video unit gives 0. This is `inferred` to be correct for the program of 6.61. A different program can need the values. To measure them, we need our own program for the Media Engine.
+
+## It has no known effect
+
+The programs continue correctly with these answers. The label is for our answer, and not for the use. Each page has the test in its open questions, if there is one.
+
+| Behavior | Firmware | What the emulator does | Label |
+|---|---|---|---|
+| [Command `0x1D`](hardware/vme.md#command-0x1d) of the VME DMA | 1.50, 6.61 | The run does no work, and the buffers become unknown | `inferred` |
+| [Single vertex](hardware/graphics-engine.md#single-vertex) with only zeros | 1.50, 6.61 | It draws nothing | `guess` |
+| Start of [output 1](hardware/i2c.md#start-in-661) of the audio codec | 6.61 | It ignores the output | `inferred` |
+| [UMD commands](hardware/umd.md#commands) 1 to 5, 9 and 11 | 1.50, 6.61 | No work | `guess` |
+| [UMD command](hardware/umd.md#emulation) 8 | 1.50, 6.61 | It gives the regions of the disc, and 0 for the other bytes | `guess` |
+| [Packets](hardware/umd.md#emulation) `0x12`, `0x5A`, `0xAD` and `0xF0` of the UMD drive | 1.50, 6.61 | It invents the unknown parts of the answer | `guess` |
+| [Packet](hardware/umd.md#emulation) `0xFC` | 6.61 | It gives 256 bytes of 0 | `guess` |
+| [Packets](hardware/umd.md#emulation) `0x55` and `0xF7` | 1.50, 6.61 | No work | `guess` |
+| [Key of the console](hardware/kirk.md#key-of-the-console) for KIRK commands 5 and 8 | 1.50, 6.61 | It uses an invented key | `guess` |
+| [Fuse ID](hardware/sysreg.md#fuse-id) | 6.61 | It gives an invented number | `guess` |
+| Bits 2 and 3 beside the [memory size](hardware/sysreg.md#memory-size-and-version) | 6.61 | It keeps the value | `guess` |
+| [Chip at `0x11800000`](hardware/sysreg.md#the-chip-at-0x11800000) | 6.61 | It gives 0 | `guess` |
+| [Memory protection](hardware/memory-protection.md#registers-from-0x1c000040) from `0x1C000040` | 6.61, ARK-4 | It ignores the unknown bits | `guess` |
+
+An invented key or fuse ID is correct for an invented console, because the same number writes and reads the data. It is not correct for the data of a real console.
+
+## Sources
+
+All facts without a link to a different page come from our runs of 2026-12-28.
