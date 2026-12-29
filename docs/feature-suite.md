@@ -714,7 +714,7 @@ No result was different from the section of its program. This is `inferred` from
 
 ## Results on a real GPU
 
-Each GPU can round differently, so the suite uses only the software driver. On 2026-12-28 we ran the programs with pictures also on a real GPU, with 1.50, from the disc. It is the AMD Radeon 780M of the host of our virtual machine, through the driver Venus (Mesa 25.0.7). The emulator is from `f0f442e`.
+Each GPU can round differently, so the suite uses only the software driver. On 2026-12-29 we ran the programs with pictures also on a real GPU, with 1.50, from the disc. It is the AMD Radeon 780M of the host of our virtual machine, through the driver Venus (Mesa 25.0.7). The emulator is from `42f966f`.
 
 | Program | Checks | Real GPU | Software driver | Result files |
 |---|---|---|---|---|
@@ -722,11 +722,11 @@ Each GPU can round differently, so the suite uses only the software driver. On 2
 | `shading` | 22 | `PASS` | `PASS` | Equal |
 | `vertices` | 37 | `PASS` | `PASS` | Equal |
 | `texels` | 35 | `PASS` | `PASS` | Equal |
-| `buffers` | 38 | `PASS` | `PASS` | Equal |
+| `buffers` | 48 | `PASS` | `PASS` | Equal |
 | `display` | 25 | `PASS` | `PASS` | Equal |
 | `dialogs` | 44 | `PASS` | `PASS` | Equal |
 
-These results are `inferred` from the runs. The files are equal also in the `measure` lines. The run of `buffers` was before the 10 checks of the address ranges. We did not try a different GPU, or a GPU without a virtual machine.
+These results are `inferred` from the runs. The files are equal also in the `measure` lines. They are also equal to the files of `df65e5a`, with the software driver. Thus the later changes of the renderer changed no result. We did not try a different GPU, or a GPU without a virtual machine.
 
 ## Results on 6.61 with ARK-4
 
@@ -750,9 +750,9 @@ All results of this section are `inferred` from runs in the emulator only. We di
 | `shading` | 21 in A, 22 in B | `PASS` A and B | `PASS` A and B | |
 | `vertices` | 37 | `PASS` B | `PASS` B | |
 | `texels` | 35 | `PASS` B | `PASS` B | |
-| `buffers` | 38 in C, 48 in D | | `PASS` C and D | |
+| `buffers` | 38 in C, 48 in D and E | | `PASS` C, D and E | |
 
-A is the emulator of `6d18eaf`. B is the emulator of `e1ccc66`, where the main CPU has the speed of the PLL and the CPU ratio. C is the emulator of `f0f442e`. D is the emulator of `df65e5a`. An empty field tells that we did not run this way.
+A is the emulator of `6d18eaf`. B is the emulator of `e1ccc66`, where the main CPU has the speed of the PLL and the CPU ratio. C is the emulator of `f0f442e`. D is the emulator of `df65e5a`. E is the emulator of `42f966f`. An empty field tells that we did not run this way.
 
 - **The refusal.** `exit` starts its own file on the stick a second time with `sceKernelLoadExec`. The firmware gives `80020149`, and PSPSDK names it `ILLEGAL_PERM_CALL`. 1.50 also refuses this start, with a different code. See [Exit](#exit).
 - **The clock of the CPU.** The change from A to B changed no result. The time of a delay of 200 ms changed from 200.007 ms to 200.004 ms. The time of the vertical blank changed from 795 to 801 microseconds.
