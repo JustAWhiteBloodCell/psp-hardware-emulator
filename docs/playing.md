@@ -130,6 +130,14 @@ Use a controller if you can, because the keyboard has no keys for the analog sti
 
 A short press of the power switch starts the sleep of the console, also in a game. The next press ends it, and the game continues. If you click `End` during the sleep, the next start is a new start of the console. The game then has only the data that it saved.
 
+## A black window at the first start
+
+If your computer uses a software driver in place of a GPU, the first start stops for approximately 20 seconds while the window is black. **Wait until the logo comes.** During this time, the window does not react, and `End` operates only after it.
+
+- **Reason.** The driver must first compile the graphics programs of the emulator. It keeps the results, so the next start is usually fast.
+- **It can occur again** after an update of the driver or of the emulator.
+- **With a GPU,** we did not see this stop. We tried only the [GPU in a virtual machine](speed.md#the-first-start).
+
 ## If the picture is not smooth
 
 The GPU draws the window. We did not measure this on a real display, so the picture can be less smooth on your computer. Then use the renderer of SDL:

@@ -44,6 +44,8 @@ If your updater is on a web server, you can give its address, which starts with 
 python3 -I tools/start.py /path/to/EBOOT.PBP "/path/to/game.iso"
 ```
 
+**Without a GPU, the first start can stop for approximately 20 seconds** while the window is black. Wait, because this is not a fault. [How to play](playing.md#a-black-window-at-the-first-start) tells the reason.
+
 Do these steps at the first start:
 
 1. If a blue page tells that the settings are corrupted, press the key C. This is correct for a console with 1.50 to 1.52, and for an older console that has no folders of `flash1`. With 6.61, [do not press it](playing.md#errors).
@@ -225,7 +227,7 @@ target/fast/psp --console firmware/consoles/psp-150
 
 Use the same command for each later start.
 
-The logo comes first. Then you see a blue page. It tells in nine languages that the setting information is corrupted. This is correct, because a new image has no settings.
+The window is black at first. Without a GPU, this can take [approximately 20 seconds more](playing.md#a-black-window-at-the-first-start) at the first start. Then the logo comes, and after it a blue page. It tells in nine languages that the setting information is corrupted. This is correct, because a new image has no settings.
 
 ![A blue page with the text "Setting information is corrupted" in nine languages](pictures/150-settings-corrupted.png)
 

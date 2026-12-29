@@ -63,6 +63,31 @@ We measured on 2026-12-26 at commit `fab64d8`, with a load between 1.1 and 4.8. 
 
 All other pixels of these two pictures are equal. In the title, 158 pictures were equal. We do not know the cause, and we have no picture from a console. It is thus a `guess` which value is correct. A picture of the same frame from a console can give the answer.
 
+## The first start
+
+On 2026-12-28 we measured the start of 1.50 at commit `d73f429`, with an invented console and the offscreen driver of SDL. The software driver was llvmpipe of Mesa 25.0.7 with LLVM 19. Each value has two rounds, and the load was between 0.7 and 2.5.
+
+Frame 118 is the first frame that uses the compute shaders:
+
+| Work of frame 118 | Software driver | GPU in a virtual machine |
+|---|---|---|
+| Empty shader cache | 21.4 s and 21.7 s | 0.33 s and 0.31 s |
+| Full shader cache | 0.24 s and 0.24 s | 0.39 s and 0.34 s |
+
+- **The cause is the compiler of the driver.** During the long wait, one thread of the driver used the CPU, and 99.8 % of its samples were in LLVM. The main thread waited.
+- **Almost all of the time is for one shader.** We used each compute shader one time before the first frame, without a cache:
+
+  | Shader | First use |
+  |---|---|
+  | `bones.comp` | 0.19 s and 0.20 s |
+  | `surface.comp` | 0.86 s and 0.91 s |
+  | `transform.comp` | 0.96 s and 0.99 s |
+  | `clip.comp` | 17.3 s and 18.2 s |
+
+- **`End` waits too.** The main thread reads the events only at the end of a frame. With SIGTERM 10 s after the start, the program ended 18.5 s and 19.8 s later.
+- **Limit of the numbers for the GPU.** The host of the virtual machine can have its own cache with our shaders from earlier runs, and we cannot empty it. Thus the first start on a new GPU can be slower. We did not measure a GPU without a virtual machine.
+- **A first use before the first frame does not help.** Frame 118 then needed 2.6 s and 2.7 s, but the program waited 19.3 s and 20.4 s before the first frame.
+
 ## More waiting draws
 
 **The emulator has change A of the [possible changes](#possible-changes). Change B is only a trial, and the emulator does not have it.** With A, a maximum of 16,384 [draws can wait](design.md#waiting-draws), and their textures can have 64 MiB. Before, the maximum was 256 draws.
