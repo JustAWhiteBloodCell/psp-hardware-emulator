@@ -15,6 +15,8 @@ use psp_core::address::VirtAddr;
 
 /// The next runs start and end at each distance from an event.
 const LENGTHS: [u64; 5] = [1, 2, 37, 3, 400];
+/// `jal` and its slot
+const CALL_SHARED: [u32; 2] = [0x0C00_0000 | SHARED >> 2 & 0x03FF_FFFF, 0];
 /// Free registers of the work.
 const COUNT: u32 = 18;
 const ADD_COUNT: u32 = add(SUM, COUNT);
@@ -87,6 +89,36 @@ fn the_count_register_is_exact_after_the_loop() {
     }
 }
 
+/// The VME writes only the number of the first instruction, because its words have 24 bits.
+#[test]
+fn the_vme_changes_the_code_of_the_two_cpus() {
+    const VME: u32 = 0x040F_F000;
+    const WORDS: u32 = 0x0400_0000;
+    let code = SHARED & 0x1FFF_FFFF;
+    // `jr $31` is the second instruction.
+    let start = [
+        (WORDS, 1),
+        (WORDS + 4, 0x100),
+        (code, add_number(SUM, 0x1000)),
+        (code + 4, 0x03E0_0008),
+        (VME + 0x10, 0x4000_0000 | code),
+        (VME + 0x14, 0),
+        (VME + 0x20, 0),
+        (VME + 0x24, 0),
+        (VME + 0x28, 0),
+    ];
+    // The address in the VME, and the command that copies halves to the RAM
+    let copy = |word: u32| [(VME + 0x18, word), (VME + 0x08, 0x5A)];
+    let handler = [copy(0), copy(1)].concat();
+    let copies = Task {
+        timer: 211,
+        start: &start,
+        ..busy(TIMER, &CALL_SHARED, &handler)
+    };
+    let interrupts = compare_speeds(busy(0, &CALL_SHARED, &[]), copies);
+    assert!(interrupts[1] > 5, "{interrupts:?}");
+}
+
 /// The channel copies one word, which is the first instruction of a function.
 #[test]
 fn a_dma_changes_the_code_of_the_other_cpu() {
@@ -108,14 +140,12 @@ fn a_dma_changes_the_code_of_the_other_cpu() {
         // `jr $31`
         ((SHARED & 0x1FFF_FFFF) + 4, 0x03E0_0008),
     ];
-    // `jal`
-    let calls = [0x0C00_0000 | SHARED >> 2 & 0x03FF_FFFF, 0];
     let copies = Task {
         timer: 211,
         start: &start,
-        ..busy(TIMER, &calls, &handler)
+        ..busy(TIMER, &CALL_SHARED, &handler)
     };
-    let interrupts = compare_speeds(copies, busy(0, &calls, &[]));
+    let interrupts = compare_speeds(copies, busy(0, &CALL_SHARED, &[]));
     assert!(interrupts[0] > 5, "{interrupts:?}");
     let copies = Task {
         start: &[],
@@ -123,7 +153,7 @@ fn a_dma_changes_the_code_of_the_other_cpu() {
     };
     let main = Task {
         start: &start,
-        ..busy(0, &calls, &[])
+        ..busy(0, &CALL_SHARED, &[])
     };
     let interrupts = compare_speeds(main, copies);
     assert!(interrupts[1] > 5, "{interrupts:?}");
