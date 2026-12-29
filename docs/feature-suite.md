@@ -690,6 +690,15 @@ Each buffer has 64 x 64 pixels, and a line has space for 128. The program puts t
 - From commit `0e23a0e`, the emulator keeps 8 color buffers and 8 depth buffers on the GPU. We compared a build with this change and a build without it, and the result files of the first form were equal. The build with the change was from its branch, before the rebase.
 - It does not examine depth buffers as a texture, or a picture on the screen.
 
+## Results on 1.50
+
+On 2026-12-28 we ran all 19 programs again on 1.50, from the disc and from the stick, with the emulator of `df65e5a` and the software driver. 36 of the 38 runs gave `PASS`. The two others gave the known results of `module` and `exit` from the stick:
+
+- `module` gave `REFUSED`, with the error `80020148`. See [Modules](#modules).
+- `exit` gave `NO RESULT`, because the firmware refused its second start. See [Exit](#exit).
+
+No result was different from the section of its program. This is `inferred` from the runs in the emulator.
+
 ## Results on a real GPU
 
 Each GPU can round differently, so the suite uses only the software driver. On 2026-12-28 we ran the programs with pictures also on a real GPU, with 1.50, from the disc. It is the AMD Radeon 780M of the host of our virtual machine, through the driver Venus (Mesa 25.0.7). The emulator is from `f0f442e`.
