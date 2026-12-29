@@ -126,6 +126,29 @@ The gain is between 4 % and 13 %, and we do not know why it changes. In each mea
 
 **We did not measure** a GPU without a virtual machine, a different game or a different version of Mesa.
 
+### Other slow frames of the start
+
+We measured these frames on 2026-12-28 with a copy of commit `d73f429` that writes the times. There were two rounds with each driver, and the load was between 1.4 and 1.8.
+
+**Frames 1 to 29 need approximately 100 ms each,** with the two drivers. The console asks the NAND controller again and again if it is ready, and the emulator does each read.
+
+| Part of frames 1 to 29 | Time |
+|---|---|
+| Complete work | 2.91 s to 2.99 s |
+| The emulated machine | 2.79 s to 2.89 s |
+| KIRK, a part of the machine | 0.01 s to 0.02 s |
+
+- **The number of reads.** The console makes 5,425,140 accesses to device registers in these frames. Most of them read `0x1D101024` in frames 1 and 2, and `0x1D101038` after that. See [the registers of the NAND](hardware/nand.md#registers).
+- **The time follows this number.** Frame 5 has 7,426 accesses and needs 21 ms. Frame 28 has 329,199 and needs 143 ms.
+- **The cost of one read** is approximately 0.26 µs. We calculated it from a profile, in which half of the samples are in the reads.
+- **The time of a page read controls the number of reads,** and this time is a [`guess`](hardware/nand.md#timing). With a different time on a console, these frames change.
+
+**Frames 345 and 401 are slow only on the GPU in the virtual machine.** They need 0.26 s to 0.40 s there, but 38 ms and 65 ms with the software driver. The cause is not a new pipeline, because the program makes its three graphics pipelines before frame 118.
+
+- **Frame 401.** The creation of two transfer buffers needs 0.17 s to 0.19 s, and the creation of 21 images 0.03 s.
+- **Frame 345.** In one round, the creation of two images needed 0.21 s. In the other round it needed 0.4 ms, but the program stopped for 0.2 s at a place without a call to the GPU.
+- **The reason is a `guess`:** the virtual machine stops while its host gives new graphics memory. A run on a GPU without a virtual machine can give the answer.
+
 ## More waiting draws
 
 **The emulator has change A of the [possible changes](#possible-changes). Change B is only a trial, and the emulator does not have it.** With A, a maximum of 16,384 [draws can wait](design.md#waiting-draws), and their textures can have 64 MiB. Before, the maximum was 256 draws.

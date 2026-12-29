@@ -242,6 +242,8 @@ From these numbers, a transfer of 528 bytes has these times. They are a `guess`,
 - A read: 10 µs + 528 × 50 ns = approximately 37 µs. This is approximately 14 MB/s.
 - A write: 528 × 45 ns + 200 µs = approximately 224 µs.
 
+The `guess` for the read also controls the speed of the emulator at the start of 1.50. The firmware reads a register until the page is ready, so a longer time gives more reads. The first 29 frames have more than 5 million of these accesses. See [the measurement](../speed.md#other-slow-frames-of-the-start).
+
 We do not know if `0x1D101200` changes these times. [Measurement of the NAND time](nand-time.md) gives a proposal for a test on a console.
 
 ### Time in the drivers
