@@ -81,6 +81,7 @@ This project depends on the work of many people. Thank you to all of them. These
 - [Design](design.md): the parts of the emulator and their interfaces
 - [Desktop app](launcher.md): the design of the app that manages consoles, sticks and discs
 - [Speed](speed.md): where the time goes, and the ways to make the CPU faster
+- [Data cache](data-cache.md): the result of a trial, for a later decision
 - [Sequence of the depths](depth-sequence.md): a proposal for a change, and its measurement on a console
 - [Unknown behavior](unknown-behavior.md): what real programs need and we do not know, in the sequence of its importance
 
