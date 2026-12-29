@@ -233,6 +233,8 @@ The MP3 decoder of 1.50 loads 42 configurations with [command `0x04`](#load-of-a
 
 **2.50 has the same 42 configurations.** Each one is 740 bytes lower in the local RAM, and all bytes are equal. The first stop is at `0x00164108`. `inferred` from the program of 2.50 in a saved state, and from a [run](../targets.md#media-files-with-250). We did not compare the code that uses the configurations.
 
+**6.61 has 41 equal configurations.** Each one is `0xC780` bytes higher than on 1.50. The one at `0x001737B8` (`0x00167038` on 1.50) differs in 21 words from offset `0x60`, but its operations are the same. We do not know the cause. The first stop is at the same operation, with the same word. `inferred` from the program of 6.61 in a saved state, and from a [run](../targets.md#media-files-with-661). A configuration that is only in 6.61 can be absent here, because we did not read the code that uses them.
+
 ### Steps of the nine configurations
 
 A granule has 576 values for each channel: 18 values for each of 32 subbands. `documented` [6] The table has the sequence of the program. The label is `inferred` from the addresses, the counts and the tables that the program reads.

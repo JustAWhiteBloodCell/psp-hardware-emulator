@@ -106,6 +106,18 @@ This output can play a sound with a different sample rate. The driver of 2.50 pl
 - **Start.** The driver uses the same function as for output 0. It writes the 24 zeros to `0x1E000070`, and the DMA has the device number 6.
 - **Volume.** The driver writes the volume of the program divided by 32. For programs, `0x8000` is the volume that does not change the sound, thus `0x400` in the register. At its start, the driver writes `0x8000` to the register and keeps `0x400` as the last value. It does not write an equal value again. Thus `0x8000` must have the effect of `0x400`. The largest volume of a program gives `0x7FFF`, which makes the sound 32 times larger.
 
+### Lost buffer after a change of the rate
+
+When the music player of 6.61 changes the rate of output 1, `audio.prx` and the player do these steps. `inferred` from the driver in the RAM, and from a record of its calls and registers:
+
+1. The reservation at `0x8816F9E0` stops output 1 and sets the new rate. It then resets the queue and writes the last value of Run again. Thus output 1 starts with no words.
+2. Output 1 has no word, so its interrupt becomes active. The interrupt function clears the two DMA blocks of output 1.
+3. The player gives its first buffer of 1,024 samples. The driver starts output 1 again with 24 zeros and this buffer.
+
+If step 3 comes before step 2, the driver believes that output 1 is on, and only adds the buffer to the DMA blocks. Then the interrupt removes it, and the sound starts with sample 1,024.
+
+The emulator gives the interrupt after the time of one word: 91 µs at 11,025 Hz, and 23 µs at 44,100 Hz. This time is a `guess`. It was too long in [two of seven files](../targets.md#media-files-with-661). In a trial with an immediate interrupt, these two files and one with 44,100 Hz lost no sample at their start.
+
 ## Emulation
 
 The module is `crates/psp-core/src/audio.rs`. The two outputs use their samples at the correct time, and the program `psp` can [play them](#sound-for-the-host).
@@ -139,6 +151,7 @@ The module is `crates/psp-core/src/audio.rs`. The two outputs use their samples 
 ## Open questions
 
 - **How many words can a queue hold?** Write to it on a console while the channel is off, until its bit is 0.
+- **When does the interrupt come if output 1 starts with an empty queue?** Start it at 11,025 Hz and at 44,100 Hz, and measure the time to the interrupt. It decides if a track [loses its first buffer](#lost-buffer-after-a-change-of-the-rate).
 - **How long is a change of the volume or of the rate?** Read the bit in a loop and count the CPU cycles.
 - **How does a console convert the rate of output 1, and which delay does it have?** Play one pulse and then a sine wave at 8,000 Hz, and record the headphones.
 - **What are the values at the start?** Read all registers on a console before the driver uses them.

@@ -18,17 +18,17 @@ The emulator gives a warning for an access that it does not know, and it stops i
 All consoles were invented, and the renderer used the software driver of Vulkan. The list does not have:
 
 - **Behavior without a message.** The page about the [depths](depth-sequence.md#what-differs) has examples.
-- **Scenes that did not run.** These are longer runs, video and compressed sound from a Memory Stick (except a [silent MP3](formats/silent-mp3.md) with 1.50 and 2.50), a real network, and the versions 1.00, 2.71, 3.52 and 5.50. The page about the targets has the media files with [1.50](targets.md#media-files-with-150) and [2.50](targets.md#media-files-with-250).
+- **Scenes that did not run.** These are longer runs, video and compressed sound from a Memory Stick (except a [silent MP3](formats/silent-mp3.md) with 1.50, 2.50 and 6.61), a real network, and the versions 1.00, 2.71, 3.52 and 5.50. The page about the targets has the media files with [1.50](targets.md#media-files-with-150), [2.50](targets.md#media-files-with-250) and [6.61](targets.md#media-files-with-661).
 
 ## It stops the firmware
 
 | Behavior | Program | What the emulator does |
 |---|---|---|
-| [Operations of the MP3 decoder](#operations-of-the-mp3-decoder) | The program of the Media Engine, on 1.50 and 2.50 | It stops when an MP3 starts |
+| [Operations of the MP3 decoder](#operations-of-the-mp3-decoder) | The program of the Media Engine, on 1.50, 2.50 and 6.61 | It stops when an MP3 starts |
 
 ### Operations of the MP3 decoder
 
-**What we saw.** On 2026-12-29, 1.50 and 2.50 played an MP3 of our own. The Media Engine stopped at operation `0x1C4` of the VME, before the first sound of the track. The decoder also has nine other operations that the emulator does not have. The [VME page](hardware/vme.md#what-the-uses-tell-about-the-operations) tells what the program shows about them. For eight of the ten, more than one function is possible.
+**What we saw.** On 2026-12-29, 1.50, 2.50 and 6.61 played an MP3 of our own. The Media Engine stopped at operation `0x1C4` of the VME, before the first sound of the track. The decoder also has nine other operations that the emulator does not have. The [VME page](hardware/vme.md#what-the-uses-tell-about-the-operations) tells what the program shows about them. For eight of the ten, more than one function is possible.
 
 **What occurs now.** The emulator stops with a message that gives the word of the element. It does not invent a result, because an incorrect function gives incorrect sound without a message.
 
@@ -45,6 +45,7 @@ All programs in this table are parts of 6.61, except in the last row. "Count" is
 | [Ratio of the bus clock](#speed-of-the-bus) | The program of the Media Engine | 1 | The bus keeps 111 MHz |
 | [PLL with 333 MHz](#speed-of-the-bus) | The start code | 1 | Only the CPUs become faster |
 | [Texture without memory](#texture-without-memory) | The keyboard, menus and settings of the internet browser | 129 to 2004 | The texels are 0, and no picture changed |
+| [Start of output 1 with no words](#start-of-output-1-with-no-words) | The music player, with a WAV file of 11,025 or 32,000 Hz | 1 for each change of the rate | It waits for one word, and the track can lose 1,024 samples |
 | [Values of the macroblocks](#values-of-the-macroblocks) | The program of the Media Engine, on 1.50 and 6.61 | 77 | It gives 0 |
 
 ### Data cache
@@ -74,6 +75,14 @@ All programs in this table are parts of 6.61, except in the last row. "Count" is
 ### Texture without memory
 
 In the browser of 6.61, the keyboard for an address, the menus and the settings draw surfaces with a texture at address 0. Before, this stopped the emulator at "Address Entry" in the menu "File". Now the [texels are 0](hardware/graphics-engine.md#texture-without-memory), with a warning. That a console continues is `inferred`, and the value 0 is a `guess`. It has no known effect: with texels of `0xFF`, 79 pictures were equal. The page of the graphics engine has the measurement in its open questions.
+
+### Start of output 1 with no words
+
+**What we saw.** Two of seven WAV files lost their first 1,024 samples on 6.61. The audio driver starts output 1 with an empty queue when the rate changes. The emulator gives the interrupt "no more data" after the time of one word. The [music player](hardware/audio.md#lost-buffer-after-a-change-of-the-rate) can give its first buffer before this interrupt, and the driver then removes the buffer.
+
+**What occurs now.** We changed nothing, because we do not know the time on a console. In a trial with an immediate interrupt, the same files lost nothing at their start.
+
+**Measurement.** Start output 1 with an empty queue at 11,025 Hz and at 44,100 Hz, and read the interrupt state in a loop. Measure the time to the interrupt with the microsecond clock.
 
 ### Values of the macroblocks
 

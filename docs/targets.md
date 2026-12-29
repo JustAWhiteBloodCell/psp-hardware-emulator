@@ -196,6 +196,32 @@ An MP3 after a WAV file stops the emulator approximately 0.3 seconds before the 
 
 **Not tried:** zoom, rotation and the slide show on 2.50, a WAV file with a different form, a photo of a real camera, or a GPU. We did not listen to the sound.
 
+### Media files with 6.61
+
+On 2026-12-29, 6.61 with ARK-4 played our own sound files from a Memory Stick, with the build `9787de6` and the software driver. A change that is not in the repository wrote the words of the sound output to a file. Each WAV file had 8 seconds, with a different sweep on each channel. We did not listen to the sound.
+
+| Test | Result |
+|---|---|
+| Forms of a WAV file | The menu plays all seven: 44,100, 48,000, 32,000 and 22,050 Hz with two channels, 44,100 and 11,025 Hz with one channel, and 8 bits with 44,100 Hz |
+| Length and time | The player shows the correct length, and the time runs |
+| End of a track | The next track starts. After the last one, the menu shows the list |
+| Pause and continue | Cross stops the sound and the time, and the next press continues |
+| R and L | R goes to the next track. L goes to the start of the same track after some seconds of playback |
+| [Silent MP3](formats/silent-mp3.md) | The Media Engine stops at [operation `0x1C4`](hardware/vme.md#mp3-decoder) of the VME, 21 frames after the press of X |
+
+**The sound agrees with its file.** We compared each word that the firmware gave to [audio output 1](hardware/audio.md#output-1) with the sample of the file. Left and right are correct, and one channel goes to the two sides. The parts that differ are at these places:
+
+- **Start.** Five of the seven files start with their first sample. The files with 11,025 and 32,000 Hz lost their first 1,024 samples, 93 and 32 ms. The [page about the sound](hardware/audio.md#lost-buffer-after-a-change-of-the-rate) has the cause. It is possible that a console does not do this.
+- **End before a track with the same rate.** All 352,800 samples are there, and the next track follows without a gap.
+- **End before a track with a different rate.** The sound becomes silent in a line over a maximum of 512 samples. The changed or absent part has a maximum of 1,023 samples.
+- **Pause and last track.** The sound also becomes silent over 512 samples. A pause skips 0.29 seconds of the file, and the last track ends 0.29 seconds too early. 2.50 has the [same open question](#media-files-with-250).
+
+The emulator has no function that makes the sound silent in a line, so the firmware does this. `inferred` For a rate that is not the rate of output 0, the [conversion for the host](hardware/audio.md#sound-for-the-host) is a `guess`. We compared the words before this conversion.
+
+**The MP3 decoder needs no other operation than on 1.50.** The [VME page](hardware/vme.md#mp3-decoder) has the comparison. The Media Engine stops before the first sound of the track. Thus we could not try the time, the end, pause, next, the silence or a sleep with an MP3.
+
+**Not tried:** a sleep during a WAV file, other compressed sound, a real MP3, or a GPU.
+
 ## Boot ROM
 
 Firmware from 2.60 needs the exact bytes of the real boot ROM. Thus a dump is necessary for 2.71 and 6.61, and probably also for 3.52 and 5.50. See [hardware/boot.md](hardware/boot.md#why-the-boot-rom-is-important).
