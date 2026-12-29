@@ -5,6 +5,9 @@ use crate::{
     address::PhysAddr, fault::Fault, graphics_engine::command, memory::Memory, screen::PixelFormat,
 };
 
+/// The bit of the filter for a smaller picture that lets the GE use the smaller levels.
+const USES_LEVELS: u32 = 4;
+
 /// One size of the texture. All numbers are in pixels.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TextureLevel {
@@ -36,6 +39,17 @@ pub struct Texture {
     pub uses_alpha: bool,
     pub doubles_color: bool,
     pub environment_color: u32,
+}
+
+impl Texture {
+    /// The GE uses only the first level if the filter does not use the others.
+    pub fn last_used_level(&self) -> u32 {
+        if self.minify & USES_LEVELS == 0 {
+            0
+        } else {
+            self.last_level
+        }
+    }
 }
 
 /// How the GE makes the texture coordinates.

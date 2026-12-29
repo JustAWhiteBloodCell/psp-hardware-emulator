@@ -8,7 +8,7 @@ use super::{
     renderer::{Draw, Primitive, Renderer, Shape, Surface, SurfaceKind},
     single_vertex::{SingleDraw, SingleShape},
     state::{State, palette_load_size},
-    unsupported,
+    texture_memory, unsupported,
     vertices::Addresses,
 };
 use crate::{
@@ -140,7 +140,22 @@ impl Drawing {
             shape,
             vertices: &vertices,
         };
-        self.pixels.draw(work.command, &draw, state, memory)
+        self.send(work.command, &draw, state, memory)
+    }
+
+    /// Gives the shape to the renderer.
+    fn send(
+        &mut self,
+        command: Command,
+        draw: &Draw<'_>,
+        state: &State,
+        memory: &mut Memory,
+    ) -> Result<(), Fault> {
+        for at in texture_memory::levels_without_memory(state, memory) {
+            self.warnings
+                .add("used texels of 0 without memory at", at.0);
+        }
+        self.pixels.draw(command, draw, state, memory)
     }
 
     /// The next command cannot continue the shape.
@@ -180,7 +195,7 @@ impl Drawing {
             shape: Shape::Screen(primitive),
             vertices: &vertices,
         };
-        self.pixels.draw(command, &draw, &state, memory)
+        self.send(command, &draw, &state, memory)
     }
 
     /// The palette can be in a buffer that the renderer changed.

@@ -959,6 +959,13 @@ The operations are keep, zero, replace, invert, increment and decrement, from 0 
 - Color number = ((index >> shift) AND mask) OR start. After the end of the palette, the number starts at 0 again.
 - A swizzled texture has blocks of 16 bytes and 8 lines. The blocks of the first 8 lines come first, from left to right.
 
+### Texture without memory
+
+- If a texture starts at an address without memory, the GE continues. This is `inferred` from the browser of firmware 6.61. Its keyboard, menus and settings draw surfaces with a texture at address 0, and these screens operate on a console.
+- The texels are 0. This is a `guess`. With a palette, they then show the color for the index 0. The value was not visible in the browser: 79 pictures were equal with texels of `0x00` and of `0xFF`.
+
+The emulator gives a warning with the address. A texture that starts in the memory and ends after it is a fault, because we saw no program that uses one.
+
 ### Compressed textures
 
 `documented` [5]. The formats have blocks of 4 x 4 texels. The switch for swizzled textures has no effect on them.
@@ -1089,6 +1096,7 @@ That programs do not do this is a `guess`. Firmware 1.50 gives the same pictures
 - **Does a single vertex with only zeros draw a point?** Fill the color buffer with a known color. Set the commands `0xF0` to `0xF9` to 0, with and without through mode and with different offsets, and look for a changed pixel. Then set `0xF6` to a color and do it again.
 - **What do the other switches of a single vertex do?** Draw a line and a triangle with each of the bits 11 to 17 of `0xF7`. Do it with corners outside the screen and with a depth outside the range.
 - **Which texture does a single vertex have in through mode, or with a Q that is not 1?** Draw a fan with different values of Q for its corners, and read the texels.
+- **Which texels does a texture without memory have?** Fill the color buffer with a known color. Draw a rectangle with a texture of 32 bits at address 0, and copy the texels without a change. Clear the texture cache before each draw. Read the pixels, and see if the list ends and if an error cause is set. Do it again at `0x04800000` and at the end of the main RAM, and after a draw with a different texture. Then use a texture that starts 256 bytes before the end of the main RAM.
 - **What occurs between two single vertices?** Change the state, or draw a usual shape, before the last vertex of a line. Then read the pixels.
 - **How does a copy move a line onto itself?** Copy a line with known pixels one pixel to the right, and read it.
 - **Which normal does a vertex without a normal have?** Source [5] uses the last normal of an earlier vertex, and we use 0, 0, 0. Draw a vertex with a normal and then one without it, with a light.

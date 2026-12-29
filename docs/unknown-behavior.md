@@ -4,7 +4,7 @@ This page is for a person who wants to correct the emulator or to measure a cons
 
 ## How we made the list
 
-The emulator gives a warning for an access that it does not know, and it stops if it cannot continue. On 2026-12-28, we recorded each warning and each stop of these runs, with the program and the count:
+The emulator gives a warning for an access that it does not know, and it stops if it cannot continue. On 2026-12-28 and 2026-12-29, we recorded each warning and each stop of these runs, with the program and the count:
 
 | Firmware | What we did |
 |---|---|
@@ -12,11 +12,13 @@ The emulator gives a warning for an access that it does not know, and it stops i
 | 1.50 | The dialogs for messages, the keyboard, saves and loads |
 | 6.61 with ARK-4 | The start, all columns of the menu, and the start of a program from a disc |
 | 6.61 with ARK-4 | 200 to 480 frames of three scenes of that program, one with a save |
+| 6.61 with ARK-4 | The menus and settings of the browser, with two pages of our own on the Memory Stick |
+| 6.61 with ARK-4 | Pictures in 7 formats and a WAV sound from a Memory Stick, the USB screen, and the network programs until they need a connection |
 
 All consoles were invented, and the renderer used the software driver of Vulkan. The list does not have:
 
 - **Behavior without a message.** The page about the [depths](depth-sequence.md#what-differs) has examples.
-- **Scenes that did not run.** These are longer runs, media from a Memory Stick (except [photos and an MP3 with 1.50](targets.md#media-files-with-150)), a real network, and the versions 1.00, 2.71, 3.52 and 5.50.
+- **Scenes that did not run.** These are longer runs, video and compressed sound from a Memory Stick (except a [silent MP3](formats/silent-mp3.md) with 1.50), a real network, and the versions 1.00, 2.71, 3.52 and 5.50. The page about the targets has the [media files with 1.50](targets.md#media-files-with-150).
 
 ## It stops the firmware
 
@@ -42,6 +44,7 @@ All programs in this table are parts of 6.61, except in the last row. "Count" is
 | [Sequence of the depths](#sequence-of-the-depths) | `ge.prx` | 1 | It keeps each depth at a simple place |
 | [Ratio of the bus clock](#speed-of-the-bus) | The program of the Media Engine | 1 | The bus keeps 111 MHz |
 | [PLL with 333 MHz](#speed-of-the-bus) | The start code | 1 | Only the CPUs become faster |
+| [Texture without memory](#texture-without-memory) | The keyboard, menus and settings of the internet browser | 129 to 2004 | The texels are 0, and no picture changed |
 | [Values of the macroblocks](#values-of-the-macroblocks) | The program of the Media Engine, on 1.50 and 6.61 | 77 | It gives 0 |
 
 ### Data cache
@@ -67,6 +70,10 @@ All programs in this table are parts of 6.61, except in the last row. "Count" is
 6.61 sets the PLL to 333 MHz, and the program of the Media Engine writes the ratio 1/2 to the [register of the bus](hardware/clock-ratio.md#registers). With the `inferred` formula of that page, the bus has 83 MHz. The emulator keeps 111 MHz. No device of the emulator uses this speed, so there is no known effect now.
 
 **Measurement.** Copy 1 MiB with the DMA, and measure the time with the microsecond clock. Do it with the PLL index 3 and 5, and with the ratios 1/1 and 1/2.
+
+### Texture without memory
+
+In the browser of 6.61, the keyboard for an address, the menus and the settings draw surfaces with a texture at address 0. Before, this stopped the emulator at "Address Entry" in the menu "File". Now the [texels are 0](hardware/graphics-engine.md#texture-without-memory), with a warning. That a console continues is `inferred`, and the value 0 is a `guess`. It has no known effect: with texels of `0xFF`, 79 pictures were equal. The page of the graphics engine has the measurement in its open questions.
 
 ### Values of the macroblocks
 
@@ -97,4 +104,4 @@ An invented key or fuse ID is correct for an invented console, because the same 
 
 ## Sources
 
-All facts without a link to a different page come from our runs of 2026-12-28.
+All facts without a link to a different page come from our runs of 2026-12-28 and 2026-12-29.

@@ -345,3 +345,28 @@ fn each_effect_has_its_alpha() {
         }
     });
 }
+
+/// The index 0 selects the first color of the palette. See
+/// docs/hardware/graphics-engine.md#texture-without-memory
+#[test]
+fn a_texture_without_memory_has_texels_of_0() {
+    software_gpu::run(
+        "textured_shapes::a_texture_without_memory_has_texels_of_0",
+        |device| {
+            let cases = [("colors", 3, 0), ("indices", 5, 0x0012_3456)];
+            for (name, format, expected) in cases {
+                let mut bench = Bench::new(device);
+                bench.store(PALETTE, &[0xFF12_3456, WHITE]);
+                let palette = [0xB000_9000, 0xB108_0000, 0xC500_FF03, 0xC400_0001];
+                let address = [0xA000_0000, 0xA800_0010];
+                let texture = texture(format, 16, 4, 4);
+                let commands = [&texture[..], &address, &[REPLACE], &palette].concat();
+                let corners = [corner(0, 0, 2, 3), corner(4, 4, 6, 7)];
+                bench
+                    .draw_textured(&commands, RECTANGLES, &corners)
+                    .unwrap();
+                assert_square(&bench, name, |_, _| expected);
+            }
+        },
+    );
+}
