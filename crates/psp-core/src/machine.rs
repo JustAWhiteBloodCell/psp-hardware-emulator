@@ -7,6 +7,7 @@ mod power;
 mod run;
 mod saved_state;
 mod speed;
+mod two_cpus;
 
 use parts::Kept;
 pub use saved_state::Loaded;

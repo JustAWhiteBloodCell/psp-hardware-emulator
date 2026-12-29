@@ -5,7 +5,7 @@ use crate::{
     bus::Bus,
     cpu::Stop,
     cpu_clock::UsualClock,
-    quiet_ticks::{run_one_tick, run_ticks},
+    quiet_ticks::{finish_instructions, run_ticks},
     system_registers::MediaEngineState,
 };
 
@@ -45,10 +45,15 @@ impl MediaEngine {
         true
     }
 
-    /// Does the next tick in a short loop. See `is_in_tick`.
-    pub(crate) fn run_short_tick(&mut self, shared: &mut Bus) -> Result<(), Stop> {
+    /// Starts the next tick in a short loop.
+    pub(crate) fn start_short_tick(&mut self) {
+        self.speed.clock.start_tick();
+    }
+
+    /// Does the instructions that this tick still has. See `is_in_tick`.
+    pub(crate) fn finish_short_tick(&mut self, shared: &mut Bus) -> Result<(), Stop> {
         let view = &mut View::new(&mut self.private, shared);
-        run_one_tick(&mut self.cpu, view, &mut self.speed.clock)
+        finish_instructions(&mut self.cpu, view, &mut self.speed.clock)
     }
 
     /// Tells if `finish_tick` must do the remaining work of this tick.

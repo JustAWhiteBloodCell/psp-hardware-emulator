@@ -132,12 +132,12 @@ While the main CPU works, the other parts usually only count. `Machine::run` in 
 
 ## Two CPUs in step
 
-While the two CPUs work, each tick has instructions of both. `run_two_cpus` in `machine/run.rs` does these ticks in a short loop. It examines the state of the Media Engine and the interrupt lines only before the loop.
+While the two CPUs work, each tick has instructions of both. `run_two_cpus` in `machine/two_cpus.rs` does these ticks in a short loop. It examines the state of the Media Engine and the interrupt lines only before the loop.
 
 - **The sequence.** It is the same as in `Machine::step`: the main CPU, then the Media Engine, then the time of the bus. No CPU runs ahead of the other one, so a store shows in the next instruction of the other CPU.
 - **The limit.** The loop ends one tick before the next event of the bus, and at the limit of the caller. Each CPU looks at its own timer.
 - **An access to a device.** It is always in the last tick of the loop. The usual code ends this tick, also the second instruction of the main CPU and the work of the private devices.
-- **One tick of a CPU.** `run_one_tick` in `quiet_ticks.rs` does it for each CPU. It uses the [decoded code](#decoded-code), and `Cpu::step` for all other instructions.
+- **One tick of a CPU.** `finish_instructions` in `quiet_ticks.rs` does it for each CPU. It uses the [decoded code](#decoded-code), and `Cpu::step` for all other instructions.
 - **Why the result is the same.** Without an access and without an event, no interrupt line and no clock can change.
 - **Speed.** The CPU part of the mission needs 14 % less time. [The two CPUs at work](speed.md#the-two-cpus-at-work) has the measurements.
 - **Test.** `crates/psp-core/tests/idle/two_cpus.rs` compares it with single steps at five pairs of speeds, and it also compares the saved states.

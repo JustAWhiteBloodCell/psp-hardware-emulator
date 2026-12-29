@@ -28,10 +28,7 @@ impl Cpu {
     /// Runs instructions that use only registers and memory, and gives their number. It stops
     /// before each other instruction and before the timer signal, and `step` does these.
     pub(crate) fn run_fast(&mut self, memory: &mut impl FastMemory, limit: u32) -> u32 {
-        if self.halted || self.cop0.has_interrupt() {
-            return 0;
-        }
-        let limit = limit.min(self.cop0.instructions_before_timer());
+        let limit = limit.min(self.fast_limit());
         let is_kernel = self.cop0.is_kernel();
         let mut done = 0;
         let mut page = CodePage::NONE;
@@ -39,15 +36,31 @@ impl Cpu {
             let Some(next) = self.run_next(memory, is_kernel, &mut page) else {
                 break;
             };
-            if next == Control::Next && self.slot == Control::Next {
-                self.pc.0 = self.pc.0.wrapping_add(4);
-            } else {
-                self.continue_with(next);
-            }
+            self.go_on(next);
             done += 1;
         }
         self.cop0.skip(done);
         done
+    }
+
+    /// The instructions before `step` must look at the interrupts or at the timer signal.
+    #[inline]
+    fn fast_limit(&self) -> u32 {
+        if self.halted || self.cop0.has_interrupt() {
+            0
+        } else {
+            self.cop0.instructions_before_timer()
+        }
+    }
+
+    /// The same as `continue_with`. The usual case is faster.
+    #[inline]
+    fn go_on(&mut self, next: Control) {
+        if next == Control::Next && self.slot == Control::Next {
+            self.pc.0 = self.pc.0.wrapping_add(4);
+        } else {
+            self.continue_with(next);
+        }
     }
 
     /// Gives nothing and changes nothing if `step` must do the instruction.

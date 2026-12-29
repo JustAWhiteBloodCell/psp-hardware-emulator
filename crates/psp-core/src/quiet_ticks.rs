@@ -70,14 +70,13 @@ pub(crate) fn run_ticks(
     (done, Ok(()))
 }
 
-/// Does the instructions of one CPU in the next tick. It ends early after an access to a device
-/// and after a stop. The clock then possibly still has instructions for this tick.
-pub(crate) fn run_one_tick(
+/// Does the instructions that the present tick of one CPU still has. It ends early after an access
+/// to a device and after a stop. The clock then possibly still has instructions for this tick.
+pub(crate) fn finish_instructions(
     cpu: &mut Cpu,
     bus: &mut impl QuietBus,
     clock: &mut CpuClock,
 ) -> Result<(), Stop> {
-    clock.start_tick();
     while clock.is_in_tick() && !bus.has_change() {
         let mut done = bus.run_fast(cpu, clock.in_tick());
         if done == 0 {
