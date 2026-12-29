@@ -106,8 +106,8 @@ The commands `0x50`, `0x58`, `0x5A` and `0x5B` have lines in the RAM and rows in
 - With the two steps 0, the copy repeats one word. The program makes the RAM 0 in this manner, with the address `0x9C00`, which has a table that starts with 0. `inferred`
 - The step between lines is from start to start. `inferred`: the output of the sound has lines of one sample with a step of 4 bytes, for two channels of 16 bits
 - `0x5A` gives the low 16 bits of a word, with no saturation. `guess` Copy `0x7F8001` with `0x5A` on a console
-- `0x5B` copies from the VME, and each unit in the RAM has 8 bits. `inferred` from two facts in the program of 1.50: its function does not multiply the step between the lines, and after a copy of 896 units, the program makes 896 bytes of the data cache invalid
-- `0x5B` gives the low 8 bits of a word. `guess` In the calls that we read, the program only fills the RAM with 0, so they do not show this. The emulator gives a warning if a word is not 0. Copy `0x123456` with `0x5B` on a console, and read the byte
+- `0x5B` copies from the VME, and each unit in the RAM has 8 bits. `inferred` from two facts in the program of 1.50: its function does not multiply the step between the lines, and after a copy of 896 units, the program makes 896 bytes of the data cache invalid. The program of 6.61 gives a third fact. The menu entry "Internet Radio" copies 2,058 units to `0x001B6680`, and a different buffer of the same start is at `0x001B6F80`. Units of 16 bits would go into this buffer, and units of 8 bits do not
+- `0x5B` gives the low 8 bits of a word. `guess` In the calls that we read in 1.50, and in the 4 calls of "Internet Radio" of 6.61, the program only fills the RAM with 0, so they do not show this. The emulator gives a warning if a word is not 0. Copy `0x123456` with `0x5B` on a console, and read the byte
 
 ### Video registers
 
