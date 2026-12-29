@@ -107,10 +107,10 @@ The program uses the LED of the Memory Stick and the LED of the WLAN.
 
 | LEDs | Meaning | What to do |
 |---|---|---|
-| Only the stick LED is on | The program works. This needs less than some seconds | Wait |
+| Only the stick LED is on | The program works. This needs some seconds at most | Wait |
 | The two LEDs stay on | The dump is complete | Remove the battery |
 | 1 flash, then a pause | The two reads of the ROM are different. The file has no dump | Start again. Tell the owner if it occurs again |
-| 2 flashes | No stick answers | Clean the contacts, and start again |
+| 2 flashes | No stick answers. Possibly the loader left the stick in parallel mode, and only a stop of its power changes this. This cause is a `guess` | Clean the contacts, and start again. If it occurs again, tell the owner. The program must then switch the stick off and on |
 | 3 flashes | `dump.bin` is absent, or it has other data. The program wrote nothing | Do the steps 5 and 2 again |
 | 4 flashes | The stick refused a read or a write | Look at the write protection of the stick |
 | 5 flashes | The stick gives different data after a write | Do not use this stick again |
