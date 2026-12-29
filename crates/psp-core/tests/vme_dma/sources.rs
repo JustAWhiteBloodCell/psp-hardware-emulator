@@ -254,3 +254,29 @@ fn an_output_without_a_sum_is_a_fault() {
     let what = "the data of a generator";
     assert_eq!(chip.run_configuration(), field(what, OUTPUT, 0x8006_0040));
 }
+
+/// Buffer 0 gets C - D and buffer 1 gets A + B, as the rotation of two values needs it.
+#[test]
+fn the_sums_can_rotate_two_values() {
+    let mut chip = Chip::new();
+    for (address, value) in [(0, 1), (0x800, 10), (0x1000, 100), (0x1800, 1000)] {
+        chip.put(address, &[value]);
+    }
+    chip.configure(&elements(0x8000));
+    chip.separate_buffers();
+    for (offset, value) in [
+        (0x60, 0x0060_0890),
+        (0x64, 0x0060_0800),
+        (0x68, 0x0060_3000),
+        (BACK, 0x8000_0000),
+        (BACK + NEXT_BUFFER, 0x8000_0000),
+        (BACK + 2 * NEXT_BUFFER, 0x8000_0000),
+        (BACK + 3 * NEXT_BUFFER, 0x8000_0000),
+        (OUTPUT, 0x8007_0040),
+        (OUTPUT + NEXT_BUFFER, 0x8006_0040),
+    ] {
+        chip.set(offset, value);
+    }
+    chip.run_configuration().unwrap();
+    assert_eq!([chip.words(0x40), chip.words(0x840)], [[-900], [11]]);
+}
