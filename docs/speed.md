@@ -65,9 +65,18 @@ All other pixels of these two pictures are equal. In the title, 158 pictures wer
 
 ## The first start
 
-On 2026-12-28 we measured the start of 1.50 at commit `d73f429`, with an invented console and the offscreen driver of SDL. The software driver was llvmpipe of Mesa 25.0.7 with LLVM 19. Each value has two rounds, and the load was between 0.7 and 2.5.
+On 2026-12-28 we measured the start of 1.50 with an invented console and the offscreen driver of SDL. The software driver was llvmpipe of Mesa 25.0.7 with LLVM 19. Each value has two rounds, and the load was between 0.7 and 2.5.
 
-Frame 118 is the first frame that uses the compute shaders:
+Frame 118 is the first frame that uses the compute shaders. Without a shader cache, the software driver now needs approximately 8 seconds for it, and it needed more than 20 before:
+
+| Work of frame 118, software driver, empty cache | Round 1 | Round 2 |
+|---|---|---|
+| Before, commit `d73f429` | 21.4 s | 21.7 s |
+| Now, with [the writes in one place](#the-writes-in-one-place) | 8.5 s | 8.1 s |
+
+### Before the change
+
+We measured this at commit `d73f429`:
 
 | Work of frame 118 | Software driver | GPU in a virtual machine |
 |---|---|---|
@@ -87,6 +96,35 @@ Frame 118 is the first frame that uses the compute shaders:
 - **`End` waits too.** The main thread reads the events only at the end of a frame. With SIGTERM 10 s after the start, the program ended 18.5 s and 19.8 s later.
 - **Limit of the numbers for the GPU.** The host of the virtual machine can have its own cache with our shaders from earlier runs, and we cannot empty it. Thus the first start on a new GPU can be slower. We did not measure a GPU without a virtual machine.
 - **A first use before the first frame does not help.** Frame 118 then needed 2.6 s and 2.7 s, but the program waited 19.3 s and 20.4 s before the first frame.
+
+### The writes in one place
+
+`clip.comp` wrote complete triangles in many places, and the driver compiled each place again. The shader now puts the six corners into an array, and `main` writes them in one loop. It also calculates each corner in one place. We used each version one time without a cache, in two rounds:
+
+| Version of `clip.comp` | First use, software driver |
+|---|---|
+| Before | 17.7 s and 17.5 s |
+| Only one value for each write, with wrong results | 5.4 s and 5.4 s |
+| Without the table for 1 / W, with wrong results | 10.4 s and 10.3 s |
+| Only the writes in one place | 9.3 s and 9.3 s |
+| Now | 3.8 s and 3.8 s |
+
+The two versions with wrong results only show which part costs the time.
+
+**The GPU is also faster.** These times are complete runs with the start of the program, on the GPU in a virtual machine. The rounds were alternate, with a load between 1.1 and 2.5. Each value is a mean:
+
+| Scene | Measurement | Before | Now |
+|---|---|---|---|
+| Title of a game, 300 frames | First, 4 rounds | 7.14 s | 6.19 s |
+| Title of a game, 300 frames | Second, 2 rounds | 6.63 s | 6.22 s |
+| Mission of a game, 30 frames | First, 4 rounds | 9.42 s | 8.54 s |
+| Mission of a game, 30 frames | Second, 2 rounds | 8.93 s | 8.60 s |
+
+The gain is between 4 % and 13 %, and we do not know why it changes. In each measurement, the slowest run of now was faster than the fastest run before. Between the two measurements, we gave a known value to one vertex that the shader does not use.
+
+**The results are equal.** A trial program gave 1,048,576 random shapes of all five types to the two shaders, also with infinity, NaN, 0 and very large numbers. All bits were equal, with the software driver and on the GPU. A version without the test for visible shapes gave differences. This program is not in git, because it needs the old shader. The pictures of the two scenes were also equal.
+
+**We did not measure** a GPU without a virtual machine, a different game or a different version of Mesa.
 
 ## More waiting draws
 
