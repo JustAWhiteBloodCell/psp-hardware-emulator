@@ -9,7 +9,7 @@ This page is the work order for an agent on a computer that has a PSP-1001, a Me
 Read [AGENTS.md](../AGENTS.md) first. All its rules apply, and Simplified Technical English is also for the chat. These rules come in addition:
 
 1. **Never write the NAND, the IDStorage or the settings of the console.** Do not start a repair program, an updater or an installer for a custom firmware.
-2. **Ask before each write to a Memory Stick or a battery.** Name the device, its size and what the write removes. Compare the device with `lsblk` immediately before the write. Never write to a disk of the computer.
+2. **Ask before each write to a Memory Stick, and never write to a battery.** Name the device, its size and what the write removes. Compare the device with `lsblk` immediately before the write. Never write to a disk of the computer.
 3. **One change at a time.** The owner starts each program on the console.
 4. **Nothing of the console goes into git, a message or a web request.** This includes the dump, the NAND image, the battery data, the MAC address, the fuse ID and all keys. Do not show their values or their hashes. Keep them in `firmware/console/`, which Git ignores.
 5. **No file of Sony from the internet.** This includes a boot ROM, an IPL and keys. Build public tools from their source, and tell the owner their name and license before you install them.
@@ -23,8 +23,8 @@ Read [AGENTS.md](../AGENTS.md) first. All its rules apply, and Simplified Techni
 | PSP-1001 with custom firmware and PSPLINK | The console that we examine |
 | Charger | The console must not lose its power during a write |
 | Usual battery | For the usual start |
-| Second battery | It becomes the service battery. People also call it Pandora battery or JigKick battery |
-| Memory Stick Pro Duo, 256 MB to 4 GB, with nothing important on it | It becomes the magic Memory Stick |
+| Service battery | The owner has it. People also call it Pandora battery or JigKick battery |
+| Memory Stick with Time Machine | The magic Memory Stick. The owner has it |
 | Reader for the Memory Stick, or the USB mode of the console | To write the stick |
 
 **The magic Memory Stick operates only with a service battery** or with a PC that acts as one. The battery puts the console into service mode, and then the boot ROM starts the program on the stick. Ask the owner which of these parts they have. Do not use a swollen battery.
@@ -41,43 +41,32 @@ Read [AGENTS.md](../AGENTS.md) first. All its rules apply, and Simplified Techni
 
 - Copy all files from the Memory Stick to `firmware/console/stick/`.
 - Ask the owner if they have a NAND image of this console. If not, make one with a public program that only reads, for example Universal-Flash-Dumper. Make it two times, and compare the files with `cmp`.
-- Save the data of the second battery before you change it.
 
 Do not continue without the NAND image.
 
-### 3. Make the service battery
+### 3. Use the service battery of the owner
 
-A program on the console changes the serial number of the battery to `0xFFFFFFFF`. The public [Open Source Pandora Battery Tool](https://github.com/PSP-Archive/Open-Source-Pandora-Battery-Tool) does this, and it can save and restore the data. Read its source before you use it.
+The owner has a service battery. **Do not write to a battery**, and do not start a program that changes one. Ask only these two questions:
 
-- Change only the second battery. A console with this battery does not start in the usual way.
-- Some batteries refuse the change. This is a `guess` from search results. If the data did not change, try a different battery.
-- If the owner has a service battery, leave out this step.
+- Is there a usual battery or a charger for the usual start?
+- Does the stick already have files for the service mode? Do not change them.
 
 ### 4. Prepare the program on the stick
 
-Two parts are necessary: a loader in the first sectors of the stick, and the program that makes the dump.
+Do the steps 1 and 2 of [Dump program for the boot ROM](rom-dump.md#the-steps). They save the stick, and add our own program to the loader that is already there.
 
-| Part | First selection | Second selection |
-|---|---|---|
-| Loader | `tm_msipl_legacy.bin` of [TimeMachine](https://github.com/draanPSP/timemachine), built from its source. The usual `tm_msipl.bin` cannot see the boot ROM | Blocks of our own, from [`tools/ipl_blocks.py`](build-ipl.md#2-encrypt-the-program). This needs a yes of the owner, because that page permits these blocks only for the emulator |
-| Program | A small one of our own | `ML_BIOS_DUMPER` of [PSP_IPL_SDK](https://github.com/mathieulh/PSP_IPL_SDK), built from its source |
-
-- The loader starts at sector `0x10` of the stick, before the first partition. The [dump page](hardware/boot-rom-dump.md#loader-on-the-memory-stick) has the source. The first partition must start after the end of the loader.
-- The program must read `0xBFC00000` before a CPU reset, because the [reset removes the boot ROM](hardware/boot.md#why-the-boot-rom-is-important).
-- The main memory does not operate at this time. The program must be in the graphics memory, for example at `0x040E0000`.
-- It copies the 4,096 bytes two times, compares the copies, and writes one file or some prepared sectors to the stick. It writes nothing else. The LEDs show if it is complete.
-- Read the source for each write to the NAND, the syscon and the battery. There must be none, except the LEDs, the power of the stick and the restart.
-- Run our own program in the emulator first, from a NAND image with an [invented key](build-ipl.md#select-a-key). The dump must be equal to `bootrom/build/bootrom.bin`. This does not examine the loader, because our boot ROM does not start from a stick.
+- **Loader.** The stick of the owner has Time Machine, and it stays as it is. If it does not start our program, read [A stick with no loader](rom-dump.md#a-stick-with-no-loader). That selection needs a yes of the owner.
+- **Program.** It is in `guest/rom-dump/`. It writes only to [its own file](rom-dump.md#form-of-the-dump), and not to the NAND or the battery.
 
 ### 5. Make the dump
 
 1. Switch the console off. Remove the charger and the usual battery.
 2. Put the prepared stick into the console.
-3. Put the service battery into the console. The console starts without the power switch.
-4. Wait for the signal of the LEDs, or 30 seconds. Then remove the battery.
+3. Hold only R, and put the service battery into the console. The console starts without the power switch. **Do not hold L, and do not select an item of a menu.** L starts Despertar del Cementerio, and some of its items erase the flash memory.
+4. Wait for the signal of the [LEDs](rom-dump.md#leds), or 30 seconds. Then remove the battery.
 5. Put the usual battery back, and make sure that the console starts as before.
 
-Copy the file to `firmware/console/bootrom-1.bin`. Do the steps again for `bootrom-2.bin`, and compare them with `cmp`. Then make a second NAND image. Compare it with the first one. Its firmware writes to `flash1` at a usual start, so explain each difference.
+[Read the dump](rom-dump.md#4-read-the-dump) to `firmware/console/bootrom-1.bin`. Do the steps again for `bootrom-2.bin`, and compare them with `cmp`. Then make a second NAND image. Compare it with the first one. Its firmware writes to `flash1` at a usual start, so explain each difference.
 
 ### 6. Examine the dump
 

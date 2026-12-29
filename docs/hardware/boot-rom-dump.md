@@ -51,7 +51,7 @@ These facts are important:
 - **Place.** A loader of PSP_IPL_SDK is in the absolute sectors `0x10` to `0x19` of the stick. `documented` [8] Its size gives the last sector, and a different loader can be larger.
 - **`ML_BIOS_DUMPER` needs the loader `MS_MULTI_LOADER`.** The loader reads a file from the folder `ipl` of the stick. The file has 16 bytes before the program: load address, size, entry point and a checksum. `documented` [9]
 - **Memory.** Only `0x04000000` to `0x041DFFFF` is free for the program, because the main memory does not operate yet. `documented` [9]
-- **A newer loader.** TimeMachine has `tm_msipl_legacy.bin` for the oldest models. Its description tells that the other file, `tm_msipl.bin`, has no access to the boot ROM. `documented` [3] That the legacy file has this access is `inferred` from this.
+- **A newer loader.** TimeMachine has `tm_msipl_legacy.bin` for the oldest models. Its description tells that the other file, `tm_msipl.bin`, has no access to the boot ROM. `documented` [3] Its source agrees: the legacy file does not reset the CPU. [A stick with no loader](../rom-dump.md#a-stick-with-no-loader) compares the two loaders.
 
 ### B. PC as the battery
 
@@ -100,7 +100,7 @@ Keep the file in `firmware/`, which Git ignores. Do not commit it, and do not pu
 ## Open questions
 
 - **Does our PSP-1001 accept an IPL of 2007 from the Memory Stick?** Only a test with method A or B can answer this. The boot ROM of the PSP-1000 accepts the classic type, so the answer is probably yes.
-- **Does `tm_msipl_legacy.bin` show the boot ROM to its program?** Read its source, and then use it on the console.
+- **Does a loader show the boot ROM to its program?** The source of [the two loaders](../rom-dump.md#a-stick-with-no-loader) tells yes. Use one on the console to examine this.
 - **Does an IPL from the Memory Stick change the NAND?** We found no page that tells it. Compare a NAND dump from before the test with one from after it.
 
 ## Sources

@@ -225,6 +225,8 @@ It needs Rust, the SDL3 development files and a Vulkan driver, but no file of th
 | `tools/shaders.sh check` | Finds a compiled shader that does not agree with its source. It does not need `glslc` |
 | `guest/test.sh` | Builds [our own programs for the PSP](guest-programs.md) and examines their form |
 | `guest/ipl/test.sh target/debug/psp` | Starts [our own IPL](own-ipl.md) in the emulator, with an invented key |
+| `guest/rom-dump/test.sh target/debug/psp` | Starts the [dump program for the boot ROM](rom-dump.md) in the emulator, with an invented key |
+| `python3 -I tools/rom_dump_stick.py` | [Adds this program](rom-dump.md#the-steps) to a Memory Stick, and reads the dump |
 | `python3 -I tools/firmware_suite.py` | Runs the [firmware suite](#tier-3-firmware-suite) |
 | `python3 -I tools/feature_suite.py --console FOLDER` | Runs the [feature suite](feature-suite.md) with the firmware of a console folder. `--results FOLDER` shows the results from a Memory Stick, and `--stick IMAGE CHANGES` reads them from an image |
 | `python3 -I tools/doc_pictures.py --console FOLDER` | Makes the [pictures of our own programs](documents.md#pictures) again. The console needs 1.50 and completed settings. `--only NAME` makes one picture, and `test-picture` and `menu-bar` need no console |

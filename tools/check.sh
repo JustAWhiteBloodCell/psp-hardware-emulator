@@ -16,6 +16,7 @@ if git ls-files --error-unmatch Cargo.toml >/dev/null 2>&1; then
     RUSTDOCFLAGS="-D warnings" cargo doc --locked --workspace --no-deps --document-private-items --quiet
     cargo test --locked --workspace
     guest/ipl/test.sh target/debug/psp
+    guest/rom-dump/test.sh target/debug/psp
 else
     echo "rust: skipped, no committed workspace yet"
 fi
@@ -37,6 +38,7 @@ python3 tools/test_feature_suite.py
 python3 tools/test_fat_image.py
 python3 tools/test_stick_image.py
 python3 tools/test_stick_changes.py
+python3 tools/test_rom_dump_stick.py
 python3 tools/test_id_storage.py
 python3 tools/test_region_leaves.py
 python3 tools/test_certificate_leaf.py
