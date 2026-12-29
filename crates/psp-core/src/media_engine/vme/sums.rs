@@ -29,7 +29,11 @@ const NONE: Terms = [0; ELEMENTS];
 const NO_DATA: u32 = u32::MAX;
 const TRANSFORM: [u32; 3] = [0x2060_0155, 0x2060_0100, 0x3060_0450];
 
-const KNOWN: [Sums; 8] = [
+/// Only buffer 1 has an output.
+const ONLY_1: [u32; ELEMENTS] = [NO_DATA, 6, NO_DATA, NO_DATA];
+const SUM_IN_1: [Terms; ELEMENTS] = [NONE, A_AND_B, NONE, NONE];
+
+const KNOWN: [Sums; 10] = [
     Sums::new([0, 0, 0], [6; 4], [A, B, C, D]),
     Sums::new(
         [0x0060_0844, 0x0060_0100, 0],
@@ -52,6 +56,8 @@ const KNOWN: [Sums; 8] = [
         [NO_DATA, NO_DATA, 7, 6],
         [NONE, NONE, A_AND_B, C_AND_D],
     ),
+    Sums::new([0x0060_0810, 0x8000, 0x0060_2000], ONLY_1, SUM_IN_1),
+    Sums::new([0x0060_0810, 0x8000, 0], ONLY_1, SUM_IN_1),
     // One result goes to two buffers.
     Sums::new([0x80BB, 0x8000, 0x2000], [7, 7, 4, 4], [A, C, A, C]),
     Sums::new(TRANSFORM, [NO_DATA; 4], [NONE; 4]),

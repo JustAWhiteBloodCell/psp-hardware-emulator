@@ -213,3 +213,44 @@ fn a_shift_by_a_constant_has_no_other_field() {
     chip.set(0, 0x020A_CC00);
     assert_eq!(chip.run_configuration(), field("a bit", 0, 0x020A_CC00));
 }
+
+/// Only buffer 1 gets the sum of the elements 0 and 1.
+#[test]
+fn one_buffer_can_have_the_sum_of_two_elements() {
+    for last in [0x0060_2000, 0] {
+        let mut chip = Chip::new();
+        chip.put(0, &[3]);
+        chip.put(0x800, &[40]);
+        chip.configure(&elements(0x8000));
+        chip.separate_buffers();
+        for (offset, value) in [
+            (0x60, 0x0060_0810),
+            (0x64, 0x0000_8000),
+            (0x68, last),
+            (BACK, 0x8000_0000),
+            (BACK + NEXT_BUFFER, 0x8000_0000),
+            (OUTPUT + NEXT_BUFFER, 0x8006_0040),
+        ] {
+            chip.set(offset, value);
+        }
+        chip.run_configuration().unwrap();
+        assert_eq!([chip.words(0x40), chip.words(0x840)], [[0], [43]]);
+    }
+}
+
+#[test]
+fn an_output_without_a_sum_is_a_fault() {
+    let mut chip = Chip::new();
+    chip.configure(&elements(0x8000));
+    chip.separate_buffers();
+    for (offset, value) in [
+        (0x60, 0x0060_0810),
+        (0x64, 0x0000_8000),
+        (BACK, 0x8000_0000),
+        (OUTPUT, 0x8006_0040),
+    ] {
+        chip.set(offset, value);
+    }
+    let what = "the data of a generator";
+    assert_eq!(chip.run_configuration(), field(what, OUTPUT, 0x8006_0040));
+}
