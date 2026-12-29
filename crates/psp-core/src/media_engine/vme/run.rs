@@ -1,9 +1,9 @@
 //! The run of a configuration with loops. See docs/hardware/vme.md#run
 
 use super::{
-    arithmetic::{Accumulator, join},
-    element::{Element, Operation, Source},
+    arithmetic::join,
     fields::ELEMENTS,
+    lanes::Lanes,
     memory::VmeMemory,
     port::{Port, Written, unsupported},
     program::Loops,
@@ -13,22 +13,14 @@ use crate::fault::Fault;
 
 /// Runs all elements at the same time, one turn after the other.
 pub(super) fn run(loops: &Loops, memory: &mut VmeMemory) -> Result<(), Fault> {
-    let outputs = Output::all(loops);
-    let mut lanes = Vec::with_capacity(ELEMENTS);
-    for index in 0..ELEMENTS {
-        if outputs.iter().any(|output| output.terms[index] != 0) {
-            lanes.push((index, Lane::new(loops, index)?));
-        }
-    }
-    let mut written = Written::default();
+    let mut lanes = Lanes::default();
+    let outputs = Output::all(loops, &mut lanes)?;
+    let mut written = Written::new(lanes.latest_start());
     for turn in 0..turns(&lanes, &outputs)? {
-        let mut results = [0; ELEMENTS];
-        for (index, lane) in &mut lanes {
-            results[*index] = lane.turn(turn, memory, &written)?;
-        }
+        let results = lanes.turn(turn, memory, &written)?;
         for output in &outputs {
             let address = output.port.address(turn)?;
-            memory.set_number(address, join(output.terms, results))?;
+            memory.set_number(address, join(output.terms, &results))?;
             written.add(address, turn);
         }
     }
@@ -36,13 +28,14 @@ pub(super) fn run(loops: &Loops, memory: &mut VmeMemory) -> Result<(), Fault> {
 }
 
 /// The number of turns, which must be the same for all inputs and outputs.
-fn turns(lanes: &[(usize, Lane)], outputs: &[Output]) -> Result<u32, Fault> {
+fn turns(lanes: &Lanes, outputs: &[Output]) -> Result<u32, Fault> {
     let first = outputs
         .first()
         .ok_or(unsupported("a run with outputs", 0))?;
     let turns = first.port.generator.turns();
-    let inputs = lanes.iter().flat_map(|(_, lane)| lane.ports());
-    let mut ports = inputs.chain(outputs.iter().map(|output| &output.port));
+    let mut ports = lanes
+        .ports()
+        .chain(outputs.iter().map(|output| &output.port));
     if ports.all(|port| port.generator.turns() == turns) {
         Ok(turns)
     } else {
@@ -56,64 +49,26 @@ struct Output {
 }
 
 impl Output {
-    fn all(loops: &Loops) -> Vec<Self> {
-        let outputs = loops.outputs.iter().enumerate();
-        let outputs = outputs.filter_map(|(buffer, generator)| {
-            Some(Self {
-                port: Port::output(buffer, (*generator)?),
-                terms: loops.sums.terms[buffer],
-            })
-        });
-        outputs.collect()
-    }
-}
-
-/// One element with its inputs.
-struct Lane {
-    element: Element,
-    front: Option<Port>,
-    back: Port,
-    accumulator: Accumulator,
-}
-
-impl Lane {
-    fn new(loops: &Loops, index: usize) -> Result<Self, Fault> {
-        let element = loops.elements[index];
-        let absent = |kind| unsupported(kind, index as u32);
-        if element.operation == Operation::Nothing {
-            return Err(absent("an output of an element without an operation"));
+    /// Also adds the elements that the outputs need.
+    fn all(loops: &Loops, lanes: &mut Lanes) -> Result<Vec<Self>, Fault> {
+        let mut outputs = Vec::with_capacity(ELEMENTS);
+        for (buffer, generator) in loops.outputs.iter().enumerate() {
+            let Some(generator) = *generator else {
+                continue;
+            };
+            let terms = loops.sums.terms[buffer];
+            let mut start = 0;
+            for (index, _) in terms.iter().enumerate().filter(|(_, term)| **term != 0) {
+                start = lanes.add(loops, index)?;
+                generator.check_data(start.saturating_add(loops.sums.data[buffer]))?;
+            }
+            // This is also the check of an output without an element.
+            generator.check_data(start.saturating_add(loops.sums.data[buffer]))?;
+            outputs.push(Self {
+                port: Port::output(buffer, generator),
+                terms,
+            });
         }
-        let port = |source, what| Port::input(loops, source).ok_or(absent(what));
-        let back = port(Source::Back(element.back), "no back input for the element")?;
-        let front = element.front;
-        let front = front.map(|source| port(source, "no front input for the element"));
-        if element.operation.accumulates() && back.generator.sum.is_none() {
-            return Err(absent("an accumulator without a start in the element"));
-        }
-        Ok(Self {
-            element,
-            front: front.transpose()?,
-            back,
-            accumulator: Accumulator::default(),
-        })
-    }
-
-    fn ports(&self) -> impl Iterator<Item = &Port> {
-        self.front.iter().chain([&self.back])
-    }
-
-    fn turn(&mut self, turn: u32, memory: &VmeMemory, written: &Written) -> Result<i32, Fault> {
-        let read = |port: &Port| {
-            let address = port.address(turn)?;
-            written.check(address, turn)?;
-            memory.number(address)
-        };
-        let front = self.front.as_ref().map_or(Ok(0), read)?;
-        let back = read(&self.back)?;
-        let sum = self.back.generator.sum;
-        if sum.is_none_or(|sum| turn.is_multiple_of(sum)) {
-            self.accumulator.clear();
-        }
-        Ok(self.accumulator.turn(&self.element, front, back))
+        Ok(outputs)
     }
 }

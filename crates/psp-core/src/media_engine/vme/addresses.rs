@@ -29,6 +29,7 @@ struct Level {
 
 #[derive(Clone, Copy)]
 pub(super) struct Generator {
+    mode: Word,
     start: u32,
     levels: [Level; LEVELS],
     /// The number of turns in one sum. After them, the accumulator starts again.
@@ -39,7 +40,7 @@ pub(super) struct Generator {
 
 impl Generator {
     /// Returns nothing for a generator that has no work.
-    pub(super) fn new(words: [Word; WORDS], data: u32) -> Result<Option<Self>, Fault> {
+    pub(super) fn new(words: [Word; WORDS]) -> Result<Option<Self>, Fault> {
         let [mode, inner, middle, outer, format, place] = words;
         // Bit 31 is the permission. The other words of a generator without it have no function.
         if !mode.bit(31) && (mode.value == 0x0400_0000 || words.map(|word| word.value) == NO_WORK) {
@@ -47,7 +48,6 @@ impl Generator {
         }
         // Bits 24 to 26 permit the steps.
         mode.require(0xF8F0_F800, 0x8000_0000)?;
-        mode.check(mode.bits(16, 4) == data, "the data of a generator")?;
         format.require(0x88FF_F800, 0x0002_0000)?;
         let has_reversed_bits = place.value == REVERSED && !format.bit(28);
         let is_known = has_reversed_bits || place.value & 0xFFC7_FFFF == 0x0003_0000;
@@ -79,11 +79,18 @@ impl Generator {
             _ => return Err(format.fault("the end of a sum")),
         };
         Ok(Some(Self {
+            mode,
             start: mode.bits(0, 11) + offset,
             levels,
             sum,
             has_reversed_bits,
         }))
+    }
+
+    /// The generator must start in this cycle. See docs/hardware/vme.md#chains
+    pub(super) fn check_data(&self, cycle: u32) -> Result<(), Fault> {
+        let is_known = self.mode.bits(16, 4) == cycle;
+        self.mode.check(is_known, "the data of a generator")
     }
 
     /// The address in the buffer for this turn of the run.

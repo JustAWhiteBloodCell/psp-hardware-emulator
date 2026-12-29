@@ -32,11 +32,13 @@ impl Operation {
     }
 }
 
-/// Where an input comes from. The number is the buffer.
+/// Where an input comes from. The number is the buffer or the element.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Source {
     Front(usize),
     Back(usize),
+    /// The result of the same turn.
+    Element(usize),
 }
 
 impl Source {
@@ -45,7 +47,18 @@ impl Source {
         match word.bits(30, 2) {
             0 => Ok(Self::Front(buffer)),
             1 => Ok(Self::Back(buffer)),
+            2 => Ok(Self::Element(2 * buffer + word.bits(27, 1) as usize)),
             _ => Err(word.fault("the source of the front input")),
+        }
+    }
+
+    /// The program never uses the result of an odd element here.
+    fn back(word: Word) -> Result<Self, Fault> {
+        let buffer = word.bits(23, 2) as usize;
+        match word.bits(25, 2) {
+            1 => Ok(Self::Back(buffer)),
+            2 => Ok(Self::Element(2 * buffer)),
+            _ => Err(word.fault("a bit")),
         }
     }
 }
@@ -55,8 +68,7 @@ pub(super) struct Element {
     pub(super) operation: Operation,
     /// Nothing if the operation has only a back input.
     pub(super) front: Option<Source>,
-    /// The buffer.
-    pub(super) back: usize,
+    pub(super) back: Source,
     /// The number of bits, with the sign.
     pub(super) limit: Option<u32>,
     pub(super) rounds: bool,
@@ -64,13 +76,26 @@ pub(super) struct Element {
 }
 
 impl Element {
+    pub(super) const NOTHING: Self = Self {
+        operation: Operation::Nothing,
+        front: None,
+        back: Source::Back(0),
+        limit: None,
+        rounds: false,
+        shift: 0,
+    };
+
     pub(super) fn has_arithmetic_of(&self, other: &Self) -> bool {
         let arithmetic = |element: &Self| (element.limit, element.rounds, element.shift);
         arithmetic(self) == arithmetic(other)
     }
 
     pub(super) fn new(word: Word) -> Result<Self, Fault> {
-        word.require(0x0E40_0000, 0x0200_0000)?;
+        if word.value == 0 {
+            return Ok(Self::NOTHING);
+        }
+        word.require(0x0040_0000, 0)?;
+        let back = Source::back(word)?;
         let limit = word.bits(7, 5);
         word.check(matches!(limit, 0 | 16 | 24), "the limit of a result")?;
         let operation = match word.bits(12, 10) {
@@ -89,10 +114,13 @@ impl Element {
             word.require(0xC000_0000, 0)?;
             None
         };
+        if !matches!(front, Some(Source::Element(_))) {
+            word.require(0x0800_0000, 0)?;
+        }
         Ok(Self {
             operation,
             front,
-            back: word.bits(23, 2) as usize,
+            back,
             limit: (limit != 0).then_some(limit),
             rounds: word.bit(6),
             shift: word.bits(0, 6),

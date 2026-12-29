@@ -3,7 +3,6 @@
 
 use super::{
     element::{Element, Operation},
-    fields::ELEMENTS,
     memory::extend,
     sums::Terms,
 };
@@ -43,10 +42,10 @@ pub(super) fn multiply(element: &Element, front: i32, back: i32) -> i32 {
 }
 
 /// Joins results that already have their shift and their limit.
-pub(super) fn join(terms: Terms, results: [i32; ELEMENTS]) -> i32 {
+pub(super) fn join(terms: Terms, results: &[i32]) -> i32 {
     let sum = terms.iter().zip(results);
     limit(
-        sum.map(|(&term, result)| i64::from(term * result)).sum(),
+        sum.map(|(&term, result)| i64::from(term * *result)).sum(),
         WORD,
     )
 }

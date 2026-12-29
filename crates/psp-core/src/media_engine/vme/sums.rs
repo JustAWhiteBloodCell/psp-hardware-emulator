@@ -11,7 +11,7 @@ pub(super) type Terms = [i32; ELEMENTS];
 #[derive(Clone, Copy)]
 pub(super) struct Sums {
     words: [u32; 3],
-    /// The value in the generator of each output that gets these sums.
+    /// The cycles from the inputs of the elements to each output.
     pub(super) data: [u32; ELEMENTS],
     /// The elements for the output that goes to each buffer.
     pub(super) terms: [Terms; ELEMENTS],

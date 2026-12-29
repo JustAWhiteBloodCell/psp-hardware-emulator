@@ -2,7 +2,7 @@
 
 use super::{
     Chip,
-    run::{BACK, FRONT, OUTPUT, TABLES, elements, field},
+    run::{BACK, FRONT, OUTPUT, TABLES, elements, field, unsupported},
 };
 
 /// The distance between the generators of two buffers.
@@ -67,4 +67,100 @@ fn an_unknown_source_is_a_fault() {
     chip.set(0, word);
     let what = "the source of the front input";
     assert_eq!(chip.run_configuration(), field(what, 0, word));
+}
+
+/// Element 4 copies buffer 2, and element 0 uses its result. The inputs and the outputs after a
+/// result are 3 cycles later.
+fn chain(chip: &mut Chip, element: u32) {
+    const THIRD: u32 = 2 * NEXT_BUFFER;
+    chip.configure(&elements(0x8000));
+    chip.separate_buffers();
+    for (offset, value) in [
+        (0, element),
+        (0x10, 0x0300_8000),
+        (BACK, 0x8403_0000),
+        (BACK + 4, 0x0001_0002),
+        (BACK + THIRD, 0x8400_0000),
+        (BACK + THIRD + 4, 0x0001_0002),
+        (OUTPUT, 0x8409_0040),
+        (OUTPUT + 4, 0x0001_0002),
+    ] {
+        chip.set(offset, value);
+    }
+}
+
+/// The front input is the result of element 4.
+const SUM_WITH_RESULT: u32 = 0xA202_0C00;
+
+#[test]
+fn an_element_can_use_the_result_of_another_one() {
+    // The back input of the second element is the result of element 4.
+    for (element, expected) in [
+        (SUM_WITH_RESULT, [11, 22, 33, 0]),
+        (0x0500_8000, [10, 20, 30, 0]),
+    ] {
+        let mut chip = Chip::new();
+        chip.put(0, &[1, 2, 3]);
+        chip.put(0x1000, &[10, 20, 30]);
+        chain(&mut chip, element);
+        chip.run_configuration().unwrap();
+        assert_eq!(chip.words(0x40), expected, "{element:#x}");
+    }
+}
+
+/// Bit 27 selects the element with the odd number.
+#[test]
+fn a_front_input_can_use_an_odd_element() {
+    let mut chip = Chip::new();
+    chip.put(0, &[1, 2, 3]);
+    chip.put(0x1000, &[10, 20, 30]);
+    chain(&mut chip, SUM_WITH_RESULT | 1 << 27);
+    chip.set(0x10, 0);
+    chip.set(0x14, 0x0300_8000);
+    chip.run_configuration().unwrap();
+    assert_eq!(chip.words(0x40), [11, 22, 33, 0]);
+}
+
+#[test]
+fn an_input_in_a_different_cycle_is_a_fault() {
+    for (offset, value) in [(BACK, 0x8400_0000), (OUTPUT, 0x8406_0040)] {
+        let mut chip = Chip::new();
+        chain(&mut chip, SUM_WITH_RESULT);
+        chip.set(offset, value);
+        let what = "the data of a generator";
+        assert_eq!(chip.run_configuration(), field(what, offset, value));
+    }
+}
+
+#[test]
+fn a_chain_without_a_start_is_a_fault() {
+    for (element, what, value) in [
+        (
+            0x0400_8000,
+            "a chain that needs the result of its own element",
+            0,
+        ),
+        (
+            0xB202_0C00,
+            "an output of an element without an operation",
+            6,
+        ),
+    ] {
+        let mut chip = Chip::new();
+        chain(&mut chip, element);
+        assert_eq!(chip.run_configuration(), unsupported(what, value));
+    }
+}
+
+/// The output of a chain is later, so a read of the same word must also be later.
+#[test]
+fn a_chain_makes_the_earliest_read_later() {
+    let mut chip = Chip::new();
+    chain(&mut chip, SUM_WITH_RESULT);
+    for generator in [BACK, BACK + 2 * NEXT_BUFFER, OUTPUT] {
+        chip.set(generator + 4, 0x0001_0007);
+    }
+    chip.set(OUTPUT, 0x8409_0005);
+    let what = "an early read after a write of the word";
+    assert_eq!(chip.run_configuration(), unsupported(what, 5));
 }

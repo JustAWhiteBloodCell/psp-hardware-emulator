@@ -25,6 +25,7 @@ impl Port {
         let (group, buffer, generators) = match source {
             Source::Front(buffer) => (GROUP, buffer, &loops.fronts),
             Source::Back(buffer) => (0, buffer, &loops.backs),
+            Source::Element(_) => return None,
         };
         Some(Self::new(group, buffer, generators[buffer]?))
     }
@@ -50,25 +51,30 @@ impl Port {
 /// We do not know the delays of the VME, so an earlier read is a fault.
 const DELAY: u32 = 5;
 
-/// The last turn, plus 1, that wrote each word of the first group.
-pub(super) struct Written(Vec<u32>);
-
-impl Default for Written {
-    fn default() -> Self {
-        Self(vec![0; ELEMENTS * BUFFER as usize])
-    }
+pub(super) struct Written {
+    /// The last turn, plus 1, that wrote each word of the first group.
+    turns: Vec<u32>,
+    delay: u32,
 }
 
 impl Written {
+    /// The output of a chain is as much later as the inputs of its last element.
+    pub(super) fn new(latest_start: u32) -> Self {
+        Self {
+            turns: vec![0; ELEMENTS * BUFFER as usize],
+            delay: DELAY + latest_start,
+        }
+    }
+
     pub(super) fn add(&mut self, address: u32, turn: u32) {
-        if let Some(last) = self.0.get_mut(address as usize) {
+        if let Some(last) = self.turns.get_mut(address as usize) {
             *last = turn + 1;
         }
     }
 
     pub(super) fn check(&self, address: u32, turn: u32) -> Result<(), Fault> {
-        match self.0.get(address as usize) {
-            Some(&last @ 1..) if turn + 1 < last + DELAY => {
+        match self.turns.get(address as usize) {
+            Some(&last @ 1..) if turn + 1 < last + self.delay => {
                 let what = "an early read after a write of the word";
                 Err(unsupported(what, address))
             }

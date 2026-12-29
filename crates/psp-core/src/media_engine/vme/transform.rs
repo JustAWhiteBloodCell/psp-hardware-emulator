@@ -39,12 +39,16 @@ impl Transform {
             let map = words.get(map);
             map.check(map.value == MAP, "a map of a transform")?;
         }
+        for offset in [0x10, 0x14, 0x18, 0x1C] {
+            words.get(offset).require(u32::MAX, 0)?;
+        }
         let elements = words.elements()?;
         let [first, ..] = elements;
-        for (index, element) in elements.iter().enumerate() {
+        for (index, element) in elements[..ELEMENTS].iter().enumerate() {
             let word = words.get(4 * index as u32);
             let is_known = element.operation == Operation::Product
-                && (element.front, element.back) == (Some(Source::Front(index)), index % 2 * 2 + 1)
+                && (element.front, element.back)
+                    == (Some(Source::Front(index)), Source::Back(index % 2 * 2 + 1))
                 && element.has_arithmetic_of(&first);
             word.check(is_known, "an element of a transform")?;
         }

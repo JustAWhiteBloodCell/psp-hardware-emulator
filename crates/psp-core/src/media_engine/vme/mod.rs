@@ -10,6 +10,7 @@ mod decode;
 mod dma;
 mod element;
 mod fields;
+mod lanes;
 mod memory;
 mod port;
 mod program;

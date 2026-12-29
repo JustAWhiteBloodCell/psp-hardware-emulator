@@ -4,8 +4,10 @@ use super::element::Element;
 use crate::fault::Fault;
 
 pub(super) const DEVICE: &str = "VME configuration";
-/// The VME has four elements. Element N has buffer N for its output.
+/// The elements with an output. Element N has buffer N for it.
 pub(super) const ELEMENTS: usize = 4;
+/// Elements 4 to 7 have no output, but other elements can use their results.
+pub(super) const ALL_ELEMENTS: usize = 8;
 const GENERATORS: u32 = 0x84;
 
 /// A word that knows its place, so that a fault can tell it.
@@ -65,8 +67,11 @@ impl Words<'_> {
         std::array::from_fn(|index| self.get(first + 4 * index as u32))
     }
 
-    pub(super) fn elements(&self) -> Result<[Element; ELEMENTS], Fault> {
-        let [a, b, c, d] = [0, 4, 8, 12].map(|offset| Element::new(self.get(offset)));
-        Ok([a?, b?, c?, d?])
+    pub(super) fn elements(&self) -> Result<[Element; ALL_ELEMENTS], Fault> {
+        let mut elements = [Element::NOTHING; ALL_ELEMENTS];
+        for (offset, element) in (0..).step_by(4).zip(&mut elements) {
+            *element = Element::new(self.get(offset))?;
+        }
+        Ok(elements)
     }
 }
