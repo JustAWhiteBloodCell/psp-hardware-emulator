@@ -360,7 +360,10 @@ void add_shape(ClipVertex shape[3], bool is_second) {
     ClipVertex last = draw.kind == TRIANGLE ? shape[2] : draw.kind == POINT ? shape[0] : shape[1];
     Corner corners[4];
     bool is_on_screen[4];
-    for (int i = 0; i < 4; i++) {
+    // The other corners have no use. Their calculation makes the menu of 6.61 slower.
+    // See docs/speed.md#the-writes-in-one-place
+    int count = draw.kind == TRIANGLE ? size : draw.kind == POINT ? 1 : 2;
+    for (int i = 0; i < count; i++) {
         is_on_screen[i] = to_corner(clipped[i], last, corners[i]);
     }
     if (draw.kind == TRIANGLE) {
