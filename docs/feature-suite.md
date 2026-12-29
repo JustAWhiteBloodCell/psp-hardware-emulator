@@ -714,7 +714,7 @@ No result was different from the section of its program. This is `inferred` from
 
 ## Results on a real GPU
 
-Each GPU can round differently, so the suite uses only the software driver. On 2026-12-29 we ran the programs with pictures also on a real GPU, with 1.50, from the disc. It is the AMD Radeon 780M of the host of our virtual machine, through the driver Venus (Mesa 25.0.7). The emulator is from `42f966f`.
+Each GPU can round differently, so the suite uses only the software driver. On 2026-12-29 we ran the programs with pictures also on a real GPU, with 1.50, from the disc. It is the AMD Radeon 780M of the host of our virtual machine, through the driver Venus (Mesa 25.0.7). The emulator is from `ca0e015`.
 
 | Program | Checks | Real GPU | Software driver | Result files |
 |---|---|---|---|---|
@@ -752,7 +752,7 @@ All results of this section are `inferred` from runs in the emulator only. We di
 | `texels` | 35 | `PASS` B | `PASS` B | |
 | `buffers` | 38 in C, 48 in D and E | | `PASS` C, D and E | |
 
-A is the emulator of `6d18eaf`. B is the emulator of `e1ccc66`, where the main CPU has the speed of the PLL and the CPU ratio. C is the emulator of `f0f442e`. D is the emulator of `df65e5a`. E is the emulator of `42f966f`. An empty field tells that we did not run this way.
+A is the emulator of `6d18eaf`. B is the emulator of `e1ccc66`, where the main CPU has the speed of the PLL and the CPU ratio. C is the emulator of `f0f442e`. D is the emulator of `df65e5a`. E is the emulator of `ca0e015`. An empty field tells that we did not run this way.
 
 - **The refusal.** `exit` starts its own file on the stick a second time with `sceKernelLoadExec`. The firmware gives `80020149`, and PSPSDK names it `ILLEGAL_PERM_CALL`. 1.50 also refuses this start, with a different code. See [Exit](#exit).
 - **The clock of the CPU.** The change from A to B changed no result. The time of a delay of 200 ms changed from 200.007 ms to 200.004 ms. The time of the vertical blank changed from 795 to 801 microseconds.

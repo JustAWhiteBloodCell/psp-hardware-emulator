@@ -854,7 +854,7 @@ The final code has this gain with the same method:
 
 ### The gain with the profile fast
 
-We measured this on 2026-12-29 on commit `4352c01`, with the same method and a load of 1.1 to 3.5:
+We measured this on 2026-12-29 on commit `ca0e015`, with the same method and a load of 1.1 to 3.5:
 
 | Program | Eight rounds | Median |
 |---|---|---|
@@ -963,7 +963,7 @@ Five programs did the same work. The build moved the code in three of them, beca
 
 ## The parts of a mission frame
 
-A frame of the mission needs 176 ms, and full speed is 16.7 ms. The two CPUs need more than half of it, and the renderer needs a third. We measured this on 2026-12-29 at commit `4352c01`, with the profile `fast` and with the GPU in a virtual machine. The runs had no window and no pictures, and a load of 1.1 to 2.1.
+A frame of the mission needs 176 ms, and full speed is 16.7 ms. The two CPUs need more than half of it, and the renderer needs a third. We measured this on 2026-12-29 at commit `ca0e015`, with the profile `fast` and with the GPU in a virtual machine. The runs had no window and no pictures, and a load of 1.1 to 2.1.
 
 The table has the medians of six runs of 39 frames, without the first 5 frames after the load of the state. Each part has its own clock, and only one clock runs at a time. Only the rows of the two CPUs come from samples. The clocks make a frame approximately 3 ms longer, so the sum is 179.6 ms.
 
