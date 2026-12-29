@@ -760,7 +760,7 @@ The decoding, the new images and the upload of the textures need approximately 5
 
 ## A faster search for groups
 
-A frame of the mission needs 179 ms with the faster search, and not 189 ms. The pictures are equal. We measured this on 2026-12-28 on commit `1fe7f14`, with the change on top of it.
+A frame of the mission needs 179 ms with the faster search, and not 189 ms. The pictures are equal. We measured this on 2026-12-28 on commit `1fe7f14`, with the change on top of it. The builds in this section have the profile `release`.
 
 Most draws are small. A frame of the mission has 7,734 searches for [groups](design.md#old-colors), and 88 % of them have 16 triangles or fewer. The search before this change made a new table of 1,024 tiles for each draw. Now there are two rules:
 
@@ -816,6 +816,8 @@ The GPU is in a virtual machine, so these values do not tell the speed without o
 
 A frame of the mission is approximately 5 ms faster, because a pass does not get the same pipeline or the same images again. The pictures are equal. We measured this on 2026-12-28 on commit `e70fb0c`, with the change on top of it. [The design](design.md#repeated-settings) has the rule.
 
+The builds in this section have the profile `release`, if the text does not name a different one. A user gets the profile `fast`, and [the gain is the same there](#the-gain-with-the-profile-fast).
+
 Each piece of a draw has six settings. We counted those that are equal to the setting before them in the same pass. The run had 270,544 pieces in 99,752 passes:
 
 | Setting | Equal to the one before |
@@ -848,6 +850,19 @@ The final code has this gain with the same method:
 | The control | -0.1, -0.3, -0.3, 0.8, -0.6, -0.2 ms | -0.2 ms |
 | **The final code** | 5.2, 6.1, 5.6, 3.6, 5.2, 4.1 ms | **5.2 ms** |
 
+### The gain with the profile fast
+
+We measured this on 2026-12-29 on commit `4352c01`, with the same method and a load of 1.1 to 3.5:
+
+| Program | Eight rounds | Median |
+|---|---|---|
+| The control | 0.1, 1.6, 0.0, 0.3, 0.4, 0.1, 0.2, 0.7 ms | 0.2 ms |
+| **The final code** | 5.4, 5.6, 5.5, 5.2, 5.1, 3.7, 4.8, 4.4 ms | **5.2 ms** |
+
+We did not measure the menu of 6.61 with this profile.
+
+### Complete runs
+
 These are complete runs of the two programs, in alternate rounds with a load of 0.7 to 3.5:
 
 | Scene | Rounds | Median before | Median after |
@@ -874,7 +889,7 @@ The work of the rule is too small to cause it. We counted 267 frames of this men
 - With the two ways in one run, the time to record a command became 5 µs shorter, and 1 µs shorter in the control. The two ways made the comparisons, so this alone does not show their cost.
 - The cause is not known. The difference is smaller than the largest effect of [the position of the code](#the-position-of-the-code), so it does not prove that this change makes the menu slower.
 
-**The gain stays with the [new shader for the positions](#the-first-start).** We measured four programs in alternate rounds: commit `9e7518e`, with this change, with the shader of `c3d33da`, and with the two. The mission had 8 rounds with a load of 0.9 to 2.8, and the menu had 16 rounds with a load of 1.1 to 5.7.
+**The gain stays with the [new shader for the positions](#the-first-start).** We measured four programs with the profile `release` in alternate rounds: commit `9e7518e`, with this change, with the shader of `c3d33da`, and with the two. The mission had 8 rounds with a load of 0.9 to 2.8, and the menu had 16 rounds with a load of 1.1 to 5.7.
 
 | Median for one frame | Mission | Menu of firmware 6.61 |
 |---|---|---|
