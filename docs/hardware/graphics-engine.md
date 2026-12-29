@@ -516,6 +516,13 @@ A point follows steps 1 and 3, and it must always be on the screen. The depth ra
 - The GE does not calculate an exact power. The result is 2 ^ (power * logarithm), with two lines in place of the curves. The bits of a number in floating point, without those of 1, are such a logarithm. The GE multiplies them with the power, drops the last 4 bits of the product, and adds the bits of 1. `documented` [21] For example, 0.8 ^ 2 is 0.6.
 - E is the direction to the viewer: the third row of the view matrix without its last number, with the length 1. It is the same for all vertices. If the length is 0, E is (0, 0, 1). `documented` [10]
 
+**A vector without a direction.** This is a `guess`. The emulator uses (0, 0, 1) in these two cases:
+
+- A point light or a spot light is exactly at the vertex. L is then (0, 0, 1), and the distance is 0.
+- L + E has the length 0, because the light is exactly opposite to the viewer. H is then (0, 0, 1).
+
+Source [5] also uses (0, 0, 1), but a comment in it asks if this is correct for L. The console test [`light`](https://github.com/hrydgard/pspautotests/blob/59f23c0475926067c3605a05d9e58ec7d13904f8/tests/gpu/commands/light.cpp) does not examine these cases. Two facts possibly speak against this value: L of a directional light stays 0, `documented` [19], and a vector of texture mode 2 stays 0, `documented` [11]. See [Open questions](#open-questions).
+
 The GE calculates the lengths and the angles with 16 bits and with a table for 1 / square root. We use more bits, so a color can be different by a small step.
 
 Source [4] agrees with the components. It does not give the equations.
@@ -1070,6 +1077,8 @@ That programs do not do this is a `guess`. Firmware 1.50 gives the same pictures
 - **Which numbers does the GE use for 1 / area?** Draw smooth lines with each length, and smooth triangles with many different areas. Compare them with the steps of [Smooth colors](#smooth-colors), and make a table of the differences.
 - **Which state does a shape in two parts have?** Draw two vertices of a triangle, and change one part of the state: a matrix, the offset, the color of the material, the blending or the culling. Then draw the last vertex with primitive 7, and read the pixels. Do it also with a curved surface, a copy, a palette, or the end of a list between the two parts.
 - **Does the vertex address move after a surface with less than 4 control points?** Draw one with 3 x 4 points, and read the address.
+- **Which direction does a light have if it is exactly at the vertex?** Draw a point at (0, 0, 0) with a white point light at the same position, a constant attenuation of 1 and only diffuse light. Use the normal (0, 0, 1). With L = (0, 0, 1), the point is white. With L = 0, it is black. Do it again with a spot light with the direction (0, 0, 1).
+- **What is the half vector if the light is opposite to the viewer?** Turn the view, so that E is (1, 0, 0). Use a directional light at (-1, 0, 0) with only specular light, a power of 1 and the normal (-0.6, 0, 0.8). With H = (0, 0, 1), the point has light. With H = 0, it is black.
 - **Which color does a vertex without a color have?** Draw a point in through mode with different colors of the material.
 - **What does a texture do without texture coordinates?** Draw a rectangle with a texture and a vertex type without coordinates.
 - **Which weights do the bones use with morph vertices?** Draw a point with two bones and two morph vertices. Give the morph vertices different weights for the bones.
