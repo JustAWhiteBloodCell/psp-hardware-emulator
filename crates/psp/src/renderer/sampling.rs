@@ -17,7 +17,6 @@ use std::rc::Rc;
 /// Bits of the filter for a smaller picture.
 const LINEAR: u32 = 1;
 const MIXES_LEVELS: u32 = 2;
-const USES_LEVELS: u32 = 4;
 const MOST_LEVELS: usize = 8;
 
 pub struct Sampling {
@@ -92,21 +91,12 @@ impl Sampling {
     }
 }
 
-/// The GE uses only the first level if the filter does not use the others.
-fn last_level(texture: &Texture) -> u32 {
-    if texture.minify & USES_LEVELS == 0 {
-        0
-    } else {
-        texture.last_level
-    }
-}
-
 fn read_levels<'a>(
     texture: &Texture,
     state: &'a State,
     memory: &'a Memory,
 ) -> Result<Vec<Contents<'a>>, Fault> {
-    let levels = 0..=last_level(texture);
+    let levels = 0..=texture.last_used_level();
     let contents = levels.map(|number| {
         let source = Source {
             format: texture.format,
@@ -192,7 +182,7 @@ fn settings(texture: &Texture) -> Settings {
         level_bias: texture.level_bias.into(),
         is_textured: 1,
         mixes_levels: i32::from(texture.minify & MIXES_LEVELS != 0),
-        last_level: last_level(texture) as i32,
+        last_level: texture.last_used_level() as i32,
         level_slope: texture.level_slope,
         ..Settings::default()
     }
