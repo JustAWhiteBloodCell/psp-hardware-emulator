@@ -892,6 +892,38 @@ We compared the pictures of the two programs. No pixel is different in the four 
 
 The GPU is in a virtual machine, so these values do not tell the speed without one. We did not measure a window.
 
+## Repeated work for each draw
+
+We tested on 2026-12-29 if the renderer can omit work that it did for the draw before. The program was a copy of commit `d73f429` with the new `clip.comp`, clocks and switches. The emulator has neither of these two changes.
+
+These are the counts for one frame of the mission, as means of 59 frames:
+
+| Item | Number |
+|---|---|
+| Commands in the lists | 96,150 |
+| Commands that set a value | 60,057 |
+| Commands that set the value that is already there | 50,308 |
+| Draws | 8,836 |
+| Draws with the same state as the draw before | 7,131 |
+| Texture data that the renderer compares with a kept copy | 78 MB |
+| Vertex data | 1.41 MB |
+| Vertex data as at the last read of the address | 1.37 MB |
+
+Each trial had a clock around the part, and a switch in the same program. Each value is the median for one frame of the mission, on the GPU in a virtual machine:
+
+| Removed part | Runs | Before | After | Difference |
+|---|---|---|---|---|
+| The comparison of the textures | 10 each | 5.4 ms | 1.0 ms | 4.4 ms |
+| The matrices, the light, the bones and the steps of a draw with the same state | 8 each | 13.4 ms | 8.0 ms | 5.5 ms |
+
+A frame needed approximately 190 ms in these runs.
+
+- **The comparison of the textures stays.** The 4.4 ms is the largest possible gain. A correct change must find each write to a texture by the CPU, the DMA, the Media Engine and the graphics engine. This search also needs time.
+- **The work for the same state is approximately 3 % of a frame.** The trial counted the changes of the state and used the values again for 7,386 draws. It ignored addresses, so this number is larger than in the first table. The pictures and the saved states of the title and the mission were equal, with the software driver and on the GPU. A change needs a list of the commands that have no effect on these values. An error in this list gives incorrect pixels.
+- **We did not measure** if the read of 78 MB makes other work slower through the cache of the CPU. We also did not measure the cost of the counter in the trial, or a different game.
+
+**Use a clock around the part for the mission.** Complete frames of the same program needed between 151 ms and 185 ms in one measurement. A fixed layout of the memory did not make the differences smaller. The comparison of the textures is the same work in each run, but its time followed the time of the frame, with a correlation of 0.94. Thus the speed of the complete computer probably changes. `inferred` from these runs
+
 ## The position of the code
 
 **Do not believe a difference below 0.5 ms (10 %) in the menu of 6.61, or below 5 ms (3 %) in the mission, when you compare two programs.** Such a difference can come from the position of the code and the data alone. We measured this on 2026-12-29 on commit `07780fa`, with a GPU in a virtual machine and without a window.
