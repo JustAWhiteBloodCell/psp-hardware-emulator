@@ -764,6 +764,15 @@ These are the times for one frame of the mission with different limits. The runs
 
 The limits 16 and 32 are equal in this measurement. We use 16, because the work of a direct comparison increases with the square of the number of triangles.
 
+**On a newer commit, the gain is larger.** The table compares `7cc7ac6` with `e70fb0c`, which has the change. The two already copy the positions of adjacent draws together. The load was 1.2 to 3.1, and the sequence of the programs changed in each round.
+
+| Program | Six rounds | Median |
+|---|---|---|
+| Before the change | 169.1, 160.9, 166.4, 202.8, 171.5, 170.5 ms | 169.8 ms |
+| With the change | 153.5, 151.6, 150.3, 185.8, 153.9, 161.1 ms | 153.7 ms |
+
+The new program was faster in each round, by 9 ms to 18 ms. We do not know why this gain is larger than the 10 ms before. We also do not know why the fourth round was slow for the two programs.
+
 The other scenes do not change. These are the medians of four rounds, with a load of 0.9 to 2.1:
 
 | Scene | Before | After |
