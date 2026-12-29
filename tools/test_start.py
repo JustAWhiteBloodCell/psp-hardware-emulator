@@ -34,7 +34,7 @@ class StartTest(unittest.TestCase):
         self.disc = self.top / "game.iso"
         self.disc.write_bytes(b"invented")
         self.commands = []
-        self.has_ipl_file = True
+        self.ipl_files = ["psp_ipl.bin"]
         self.inputs = {}
         self.version = "2.50"
         self.patch("TOP", self.top)
@@ -62,10 +62,10 @@ class StartTest(unittest.TestCase):
             (Path(words[-1]) / "flash0/kd").mkdir(parents=True)
             if self.version != "1.50":
                 (Path(words[-1]) / "flash1/registry").mkdir(parents=True)
-            if self.has_ipl_file:
+            for name in self.ipl_files:
                 ipl = Path(words[-1]) / "ipl"
-                ipl.mkdir()
-                (ipl / "psp_ipl.bin").touch()
+                ipl.mkdir(exist_ok=True)
+                (ipl / name).touch()
         for name in ("tools/nand_image.py", "tools/stick_image.py"):
             if name in words:
                 folder = next(Path(word) for word in words[3:] if Path(word).is_dir())
@@ -164,9 +164,25 @@ class StartTest(unittest.TestCase):
         self.assertEqual(len(self.used("target/fast/psp")), 1)
 
     def test_an_updater_without_the_ipl_file_uses_the_other_tool(self):
-        self.has_ipl_file, self.version = False, "1.50"
+        self.ipl_files, self.version = [], "1.50"
         self.assertEqual(self.start(self.updater), 0)
         self.assertEqual(len(self.used("tools/updater_ipl.py")), 1)
+
+    def test_the_ipl_can_have_each_name_that_its_updater_gives(self):
+        for number, name in enumerate(("psp_ipl.bin", "psp_nandipl.bin", "nandipl_01g.bin")):
+            self.ipl_files = [name]
+            self.commands.clear()
+            self.assertEqual(self.start(self.updater, "--console", self.top / f"firmware/consoles/{number}"), 0)
+            nand = self.used("tools/nand_image.py")[0]
+            self.assertTrue(nand[nand.index("tools/nand_image.py") + 1].endswith(f"files/ipl/{name}"))
+            self.assertEqual(self.used("tools/updater_ipl.py"), [])
+
+    def test_two_ipl_files_are_an_error(self):
+        self.ipl_files = ["a.bin", "b.bin"]
+        event = self.start_app(self.updater)[1][-1]
+        self.assertEqual(event["code"], "unknown-ipl")
+        self.assertIn("a.bin, b.bin", event["text"])
+        self.assertEqual(self.used("tools/nand_image.py"), [])
 
     def test_adds_only_the_absent_names_to_an_old_key_file(self):
         keys = self.top / "firmware/keys.txt"
@@ -193,7 +209,7 @@ class StartTest(unittest.TestCase):
         self.assertEqual(keys.read_text(), "kirk1 = 99\n")
 
     def start_ark(self, *words):
-        self.version, self.has_ipl_file = "6.61", False
+        self.version = "6.61"
         self.ark = make_release(self.top / "ARK4")
         return self.start(self.updater, "--ark", self.ark, *words)
 

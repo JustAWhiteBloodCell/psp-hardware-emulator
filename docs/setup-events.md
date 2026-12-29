@@ -46,6 +46,7 @@ The tool uses the network for the keys, for an updater with a web address, and f
 | `not-an-updater` | The file is not a correct updater |
 | `cannot-start` | The emulator cannot start this version, or `--ark` came with a version that is not 6.61 |
 | `needs-ark` | 6.61 needs `--ark` with the folder of an ARK-4 release |
+| `unknown-ipl` | The updater has more than one IPL for this model |
 | `ark-files` | The folder of `--ark` has not all necessary files. Only this error has one more value, the list `absent` with their names |
 | `wrong-folder` | The folder of `--console` is not in `firmware/consoles` |
 | `console-exists` | The folder has the image of a different firmware. A stopped setup without an image does not cause this error |

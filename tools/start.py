@@ -118,6 +118,19 @@ def add_modules(ark, files):
         shutil.copyfile(module, files / "flash0/kd" / module.name)
 
 
+def find_ipl(files, updater, folder):
+    """The name in the updater depends on the firmware. The oldest updaters have the IPL in a module."""
+    found = sorted((files / "ipl").glob("*"))
+    if len(found) > 1:
+        names = ", ".join(file.name for file in found)
+        raise SetupError(f"the updater has more than one IPL: {names}", "unknown-ipl")
+    if found:
+        return found[0]
+    ipl = folder / "ipl.bin"
+    run(sys.executable, "-I", "tools/updater_ipl.py", updater, ipl)
+    return ipl
+
+
 def make_nand(updater, image, ark, out):
     unpacked = TOP / "firmware/unpacked"
     unpacked.mkdir(exist_ok=True)
@@ -128,16 +141,15 @@ def make_nand(updater, image, ark, out):
         out.progress(1, NAND_PARTS)
         run(*python, "tools/psar.py", "extract", parts / "DATA.PSAR", files)
         out.progress(2, NAND_PARTS)
-        ipl, options = files / "ipl/psp_ipl.bin", ["--invented-regions"]
+        options = ["--invented-regions"]
         if (files / "flash1").is_dir():
             # Without these empty folders, the firmware tells that its settings are corrupted.
             options += ["--flash1", files / "flash1"]
         if ark:
             ipl = ark.ipl
             add_modules(ark, files)
-        elif not ipl.exists():
-            ipl = Path(folder) / "ipl.bin"
-            run(*python, "tools/updater_ipl.py", updater, ipl)
+        else:
+            ipl = find_ipl(files, updater, Path(folder))
         out.progress(3, NAND_PARTS)
         with new_file(image) as part:
             run(*python, "tools/nand_image.py", ipl, files / "flash0", part, *options)
