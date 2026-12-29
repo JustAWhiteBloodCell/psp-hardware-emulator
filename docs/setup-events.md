@@ -41,7 +41,8 @@ The tool uses the network for the keys, for an updater with a web address, and f
 
 | Code | Cause |
 |---|---|
-| `no-file` | The updater or the disc does not exist |
+| `no-file` | The updater, the disc or the file of `--boot-rom` does not exist |
+| `wrong-boot-rom` | The file of `--boot-rom` does not have 4,096 bytes |
 | `not-an-updater` | The file is not a correct updater |
 | `cannot-start` | The emulator cannot start this version, or `--ark` came with a version that is not 6.61 |
 | `needs-ark` | 6.61 needs `--ark` with the folder of an ARK-4 release |

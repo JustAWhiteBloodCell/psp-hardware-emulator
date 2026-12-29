@@ -1,10 +1,13 @@
 //! One folder with all files of a console. See docs/playing.md#files-of-a-console
 
+use psp_core::memory::BOOT_ROM_SIZE;
 use std::{
     error::Error,
     fs::{File, TryLockError},
     path::Path,
 };
+
+const BOOT_ROM: &str = "--boot-rom";
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
@@ -16,12 +19,16 @@ pub struct ConsoleFolder {
 
 impl ConsoleFolder {
     /// No other program can open the folder until this value ends.
-    /// `place` is the folder of this repo, which has the boot ROM and the keys.
-    pub fn open(place: &Path, folder: &str) -> Result<Self> {
+    /// `place` is the folder of this repo, which has the boot ROM and the keys. `boot_rom` is the
+    /// file of the user in place of our boot ROM.
+    pub fn open(place: &Path, folder: &str, boot_rom: Option<&str>) -> Result<Self> {
         let folder = Path::new(folder);
         existing(folder)?;
         let files = [
-            existing(&place.join("bootrom/build/bootrom.bin"))?,
+            match boot_rom {
+                Some(file) => complete_boot_rom(Path::new(file))?,
+                None => existing(&place.join("bootrom/build/bootrom.bin"))?,
+            },
             existing(&folder.join("nand.bin"))?,
             existing(&place.join("firmware/keys.txt"))?,
         ];
@@ -55,6 +62,31 @@ impl ConsoleFolder {
     /// The options of `--boot` for a player.
     pub fn options(&self) -> &[String] {
         &self.options
+    }
+}
+
+/// Gives the file of `--boot-rom`, and the other options.
+pub fn take_boot_rom<'a>(options: &[&'a str]) -> Result<(Option<&'a str>, Vec<&'a str>)> {
+    let mut others = options.to_vec();
+    let Some(at) = options.iter().position(|option| *option == BOOT_ROM) else {
+        return Ok((None, others));
+    };
+    others.remove(at);
+    if at == others.len() || others[at] == BOOT_ROM || others[at + 1..].contains(&BOOT_ROM) {
+        return Err(format!("use {BOOT_ROM} one time, with one file").into());
+    }
+    let file = others.remove(at);
+    Ok((Some(file), others))
+}
+
+/// A dump has the size of the memory, so a different size shows that it is not complete.
+fn complete_boot_rom(file: &Path) -> Result<String> {
+    let name = existing(file)?;
+    let size = file.metadata()?.len();
+    if size == BOOT_ROM_SIZE as u64 {
+        Ok(name)
+    } else {
+        Err(format!("{name} has {size} bytes, and a boot ROM has {BOOT_ROM_SIZE}").into())
     }
 }
 

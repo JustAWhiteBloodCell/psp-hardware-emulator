@@ -54,6 +54,7 @@ Do these steps at the first start:
 4. When you see the menu, the console is ready. If you gave a game, click `End` above the picture. The window then opens again with your game.
 
 - **The version of the firmware** must be as new as the game needs. [Firmware targets](targets.md) tells what operates in each version. Each version gets its own console in `firmware/consoles`.
+- **A real boot ROM.** Without an option, the console uses our own boot ROM. If you have a [dump of your console](rom-dump.md), you can [use it](playing.md#use-your-own-boot-rom-dump) with `--boot-rom`. You do not need it for these steps.
 - **A different game** is a different path in the same command. See [Insert a disc or a Memory Stick](#insert-a-disc-or-a-memory-stick) for your own files on the stick.
 
 The steps below do the same work with one command for each part, and they explain it. [How to play](playing.md) has the steps for 2.50, the keys and the errors.
@@ -180,6 +181,8 @@ The boot ROM is the first program of a console, and an updater does not contain 
 ```bash
 make -C bootrom build/bootrom.bin
 ```
+
+You can use a [dump of a real one](playing.md#use-your-own-boot-rom-dump) in its place.
 
 This command builds the emulator:
 

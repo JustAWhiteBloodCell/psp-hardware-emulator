@@ -1,5 +1,5 @@
 use psp::{
-    console_folder::ConsoleFolder,
+    console_folder::{ConsoleFolder, take_boot_rom},
     ppm,
     run::{Frames, Request},
     test_picture,
@@ -14,9 +14,10 @@ const USAGE: &str = "usage: psp [OPTION]
   --capture FILE  open the window, write its picture to a PPM file and close it
   --capture-window FILE
                   the same, with the menu bar
-  --console FOLDER [OPTION OF --boot]...
+  --console FOLDER [--boot-rom FILE] [OPTION OF --boot]...
                   start the console that has its files in FOLDER, in a window.
-                  See docs/playing.md.
+                  --boot-rom uses your dump of a real boot ROM in place of our
+                  own one. See docs/playing.md.
   --measure-windows FOLDER
                   start this console without a change to its files, show it with
                   the two types of window, and compare their times.
@@ -122,9 +123,10 @@ fn with_console(
     options: &[&str],
     run: fn(&Request<'_>) -> Result<ExitCode, Box<dyn Error>>,
 ) -> Result<ExitCode, Box<dyn Error>> {
-    let console = ConsoleFolder::open(Path::new(""), folder)?;
+    let (boot_rom, options) = take_boot_rom(options)?;
+    let console = ConsoleFolder::open(Path::new(""), folder, boot_rom)?;
     let all_options: Vec<_> = console.options().iter().map(String::as_str).collect();
-    let all_options = [&all_options, options].concat();
+    let all_options = [all_options, options].concat();
     let files = console.files().each_ref().map(String::as_str);
     run(&Request::new(files, &u64::MAX.to_string(), &all_options)?)
 }

@@ -110,6 +110,34 @@ class StartTest(unittest.TestCase):
         self.assertEqual([words[3:] for words in self.commands[-2:]],
                          [["--sdl-window"], ["--sdl-window", "--disc", str(self.disc)]])
 
+    def make_dump(self, size=4096):
+        """The bytes are invented."""
+        dump = self.top / "my dump.bin"
+        dump.write_bytes(bytes(size))
+        return dump
+
+    def test_the_boot_rom_applies_to_each_start_of_the_emulator(self):
+        dump = self.make_dump()
+        self.assertEqual(self.start(self.updater, self.disc, "--boot-rom", dump), 0)
+        self.assertEqual([words[3:] for words in self.commands[-2:]],
+                         [["--boot-rom", str(dump)], ["--boot-rom", str(dump), "--disc", str(self.disc)]])
+
+    def test_a_relative_path_of_the_boot_rom_gets_its_full_path(self):
+        dump = self.make_dump()
+        with contextlib.chdir(self.top):
+            self.assertEqual(self.start(self.updater, "--boot-rom", dump.name), 0)
+        self.assertEqual(self.commands[-1][3:], ["--boot-rom", str(dump.resolve())])
+
+    def test_tells_that_a_boot_rom_is_wrong_before_all_work(self):
+        event = self.start_app(self.updater, "--boot-rom", self.top / "absent.bin")[1][-1]
+        self.assertEqual((event["code"], event["step"]), ("no-file", None))
+        for size in (0, 4095, 4097):
+            event = self.start_app(self.updater, "--boot-rom", self.make_dump(size))[1][-1]
+            self.assertEqual((event["code"], event["step"]), ("wrong-boot-rom", None))
+            self.assertIn(f"my dump.bin has {size} bytes, and a boot ROM has 4096", event["text"])
+        self.assertEqual(self.commands, [])
+        self.assertFalse((self.top / "firmware/consoles").exists())
+
     def test_a_console_gets_the_folders_of_flash1_that_its_updater_has(self):
         for version, has_folders in (("2.50", True), ("1.50", False)):
             self.version = version
@@ -223,6 +251,12 @@ class StartTest(unittest.TestCase):
         self.version = "6.61"
         self.assertEqual(self.start(self.updater, "--sdl-window"), 1)
         self.assertIn(f"start.py {self.updater} --sdl-window --ark /path/to/ARK4\n", self.text.getvalue())
+
+    def test_the_command_for_ark_keeps_the_boot_rom(self):
+        self.version = "6.61"
+        dump = self.make_dump()
+        self.assertEqual(self.start(self.updater, "--boot-rom", dump), 1)
+        self.assertIn(f"start.py {self.updater} --boot-rom '{dump}' --ark /path/to/ARK4\n", self.text.getvalue())
 
     def test_a_different_version_refuses_ark(self):
         event = self.start_app(self.updater, "--ark", make_release(self.top / "ARK4"))[1][-1]

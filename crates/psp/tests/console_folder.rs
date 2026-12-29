@@ -3,7 +3,7 @@
 #[path = "program/temporary.rs"]
 mod temporary;
 
-use psp::console_folder::ConsoleFolder;
+use psp::console_folder::{ConsoleFolder, take_boot_rom};
 use std::fs;
 use temporary::Temporary;
 
@@ -22,8 +22,12 @@ fn make(name: &str, names: &[&str]) -> Temporary {
 }
 
 fn open(place: &Temporary) -> Result<ConsoleFolder, String> {
+    open_with(place, None)
+}
+
+fn open_with(place: &Temporary, boot_rom: Option<&str>) -> Result<ConsoleFolder, String> {
     let folder = format!("{}/console", place.text());
-    ConsoleFolder::open(place.path(), &folder).map_err(|error| error.to_string())
+    ConsoleFolder::open(place.path(), &folder, boot_rom).map_err(|error| error.to_string())
 }
 
 fn refuse(place: &Temporary) -> String {
@@ -104,4 +108,52 @@ fn an_absent_folder_is_an_error_that_names_only_the_folder() {
     fs::remove_dir(place.path().join("console")).unwrap();
     let error = refuse(&place);
     assert!(error.contains("console does not exist"), "{error}");
+}
+
+#[test]
+fn a_different_boot_rom_replaces_only_this_file() {
+    let place = make("console-boot-rom", &["nand.bin"]);
+    fs::remove_file(place.path().join("bootrom/build/bootrom.bin")).unwrap();
+    let dump = format!("{}/dump.bin", place.text());
+    fs::write(&dump, [0; 4096]).unwrap();
+    let folder = open_with(&place, Some(&dump)).unwrap();
+    let start = place.text();
+    let nand = format!("{start}/console/nand.bin");
+    let keys = format!("{start}/firmware/keys.txt");
+    assert_eq!(*folder.files(), [dump, nand, keys]);
+}
+
+/// A dump that is not complete stops the first program of the firmware without a clear reason.
+#[test]
+fn a_different_boot_rom_must_exist_and_have_the_size_of_the_memory() {
+    let place = make("console-boot-rom-size", &["nand.bin"]);
+    let dump = format!("{}/dump.bin", place.text());
+    let error = open_with(&place, Some(&dump)).err().unwrap();
+    assert!(error.contains("dump.bin does not exist"), "{error}");
+    for size in [0, 4095, 4097] {
+        fs::write(&dump, vec![0; size]).unwrap();
+        let error = open_with(&place, Some(&dump)).err().unwrap();
+        let expected = format!("dump.bin has {size} bytes, and a boot ROM has 4096");
+        assert!(error.contains(&expected), "{error}");
+    }
+}
+
+#[test]
+fn the_boot_rom_can_be_at_each_place_in_the_options() {
+    for (options, others) in [
+        (vec!["--boot-rom", "a", "--disc", "b"], vec!["--disc", "b"]),
+        (vec!["--disc", "b", "--boot-rom", "a"], vec!["--disc", "b"]),
+    ] {
+        assert_eq!(take_boot_rom(&options).unwrap(), (Some("a"), others));
+    }
+    let others = ["--disc", "b"];
+    assert_eq!(take_boot_rom(&others).unwrap(), (None, others.to_vec()));
+}
+
+#[test]
+fn the_boot_rom_needs_one_file() {
+    for options in [&["--boot-rom"][..], &["--boot-rom", "a", "--boot-rom", "b"]] {
+        let error = take_boot_rom(options).unwrap_err().to_string();
+        assert_eq!(error, "use --boot-rom one time, with one file");
+    }
 }

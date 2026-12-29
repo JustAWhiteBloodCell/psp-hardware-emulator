@@ -123,6 +123,24 @@ fn a_second_start_with_the_same_console_fails_only_while_the_first_program_runs(
     assert!(after.status.success(), "{text}");
 }
 
+/// The boot ROM of the project is absent, so only the file of the option can give the picture.
+#[test]
+fn a_console_starts_with_a_different_boot_rom() {
+    let place = with_files("boot-rom", &RED_PIXEL, |files| {
+        make_place("boot-rom-place", files)
+    });
+    let usual = place.path().join("bootrom/build/bootrom.bin");
+    let mut bytes = fs::read(&usual).unwrap();
+    fs::remove_file(&usual).unwrap();
+    bytes.resize(4096, 0);
+    fs::write(place.path().join("dump.bin"), bytes).unwrap();
+    let output = end(start_with(&place, "pictures", &["--boot-rom", "dump.bin"]));
+    let text = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{text}");
+    let picture = fs::read(place.path().join("pictures/frame-00000001.ppm")).unwrap();
+    assert!(picture.windows(3).any(|pixel| pixel == [255, 0, 0]));
+}
+
 #[test]
 fn an_absent_console_is_an_error() {
     let place = Temporary::new("no-console");

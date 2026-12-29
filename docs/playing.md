@@ -110,7 +110,7 @@ The folder of a console has these files. Git does not copy it, so a new computer
 - The program never changes `nand.bin` and `stick.img`.
 - Only one program can use a folder at the same time. A second start gives an error and changes nothing. The system removes this lock when the first program ends, also after a crash, so you never have to delete the file `lock`. A run with `--boot` does not look at the lock.
 - A different folder is a different console, for example with a different firmware.
-- The keys and the boot ROM are the same for all consoles. The program reads them from `firmware/keys.txt` and `bootrom/build/bootrom.bin`.
+- The keys and the boot ROM are the same for all consoles. The program reads them from `firmware/keys.txt` and `bootrom/build/bootrom.bin`. For one start, you can use [your own dump](#use-your-own-boot-rom-dump) of the boot ROM.
 - `--console` opens the window and also moves the clock by the time that passed after the last run. You can add each option of [`--boot`](../README.md#start-a-firmware).
 - If you have files from the older commands with `--boot`, copy them into a folder with these names. The program does not do this.
 
@@ -137,6 +137,30 @@ If your computer uses a software driver in place of a GPU, the first start stops
 - **Reason.** The driver must first compile the graphics programs of the emulator. It keeps the results, so the next start is usually fast.
 - **It can occur again** after an update of the driver or of the emulator.
 - **With a GPU,** we did not see this stop. We tried only the [GPU in a virtual machine](speed.md#the-first-start).
+
+## Use your own boot ROM dump
+
+The boot ROM is the first program of a console. The emulator has [our own version](hardware/boot-rom.md), and **you do not need a dump for the firmware versions of this page.** If you have a console, you can use its real boot ROM:
+
+1. Make the dump with the steps of [Dump the boot ROM](rom-dump.md). Use only a dump of your own console, and do not give it to other people.
+2. Keep the file in the folder `firmware`, for example as `firmware/my-bootrom.bin`. Git ignores this folder.
+3. Use your usual command, and add `--boot-rom` with the file:
+
+   ```bash
+   python3 -I tools/start.py /path/to/EBOOT.PBP --boot-rom firmware/my-bootrom.bin
+   ```
+
+   If you start the emulator without `tools/start.py`, use this command:
+
+   ```bash
+   target/fast/psp --console firmware/consoles/psp-250 --boot-rom firmware/my-bootrom.bin
+   ```
+
+- The option applies only to this start, so add it each time. Without it, the emulator uses our own version.
+- The file must have exactly 4,096 bytes. If it does not, the command tells the size of your file and stops. It does not examine the contents.
+- `tools/start.py` still accepts only the same firmware versions, and 6.61 still needs `--ark`.
+- A saved state continues also with a different boot ROM, but the emulator shows a warning.
+- The [desktop app](launcher.md#consoles) does not have this option.
 
 ## If the picture is not smooth
 

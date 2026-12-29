@@ -36,6 +36,7 @@ CRATES = "https://crates.io"
 VERSION_FILE = "firmware-version"
 CUSTOM_FILE = "custom-firmware"
 NAND_PARTS = 4
+BOOT_ROM_SIZE = 4096
 FIRST_START = """
 This is the first start of this console. In the window:
   1. If a blue page tells that the settings are corrupted, press the key C.
@@ -251,12 +252,21 @@ def examine_version(version, ark):
 def same_words(args):
     """Give the files and the console of this start again, for a command that a person can paste."""
     words = [args.updater, args.disc, *(("--console", args.console) if args.console else ()),
-             *window_options(args)]
+             *emulator_options(args)]
     return shlex.join(str(word) for word in words if word)
 
 
-def window_options(args):
-    return ("--sdl-window",) if args.sdl_window else ()
+def emulator_options(args):
+    """The emulator has the same names for these options."""
+    return *(("--boot-rom", args.boot_rom) if args.boot_rom else ()), *(("--sdl-window",) if args.sdl_window else ())
+
+
+def complete_boot_rom(file):
+    """The emulator starts in a different folder, so it needs the full path."""
+    size = existing(file.resolve()).stat().st_size
+    if size != BOOT_ROM_SIZE:
+        raise SetupError(f"{file} has {size} bytes, and a boot ROM has {BOOT_ROM_SIZE}", "wrong-boot-rom")
+    return file.resolve()
 
 
 def find_ark(args, version):
@@ -284,6 +294,8 @@ def check(args, out):
 
 
 def setup(args, out):
+    if args.boot_rom:
+        args.boot_rom = complete_boot_rom(args.boot_rom)
     if is_address(args.updater):
         find_tools(out.can_install)
     disc = args.disc and existing(args.disc.resolve())
@@ -297,7 +309,7 @@ def setup(args, out):
     if args.setup_only:
         out.ready(console)
     else:
-        start(console, disc, window_options(args))
+        start(console, disc, emulator_options(args))
 
 
 def read_arguments(argv):
@@ -306,6 +318,8 @@ def read_arguments(argv):
     parser.add_argument("disc", type=Path, nargs="?", help="the ISO file of a game")
     parser.add_argument("--ark", type=Path, metavar="FOLDER", help="the folder of an ARK-4 release, only for 6.61")
     parser.add_argument("--console", type=Path, metavar="FOLDER", help="a folder in firmware/consoles")
+    parser.add_argument("--boot-rom", type=Path, metavar="FILE",
+                        help="your dump of a real boot ROM, in place of our own one. See docs/playing.md")
     parser.add_argument("--sdl-window", action="store_true",
                         help="draw the window without the GPU, if the picture is not smooth")
     parser.add_argument("--setup-only", action="store_true", help="do not start the emulator")
