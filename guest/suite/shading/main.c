@@ -5,11 +5,15 @@
 
 PSP_MODULE_INFO("SuiteShading", PSP_MODULE_USER, 1, 0);
 
-enum { CHECKS = 22 };
+enum { CHECKS = 39 };
 
 static void examine(void)
 {
 	examine_light();
+	examine_lights();
+	examine_powers();
+	examine_second_color();
+	examine_lines();
 	examine_fog();
 	examine_smooth_colors();
 	examine_filter();

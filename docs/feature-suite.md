@@ -214,7 +214,7 @@ The sequence is the sequence of the work. The first group has what the first gam
 | `files-stick` | Create, read, write, seek, rename, delete and folders, also asynchronous | `guest/suite/files-stick` | See [Files on the stick](#files-on-the-stick) |
 | `files-disc` | Read by path and by sector number, seek, folders, also asynchronous | `guest/suite/files-disc` | See [Files on the disc](#files-on-the-disc) |
 | `graphics` | Areas of the [page](hardware/graphics-engine.md): lists, shapes, transformation, textures, blending, pixel tests and copies | `guest/suite/graphics` | It reads the pixels from the graphics memory. See [Graphics](#graphics) |
-| `shading` | Light, fog, smooth colors and linear filters | `guest/suite/shading` | See [Shading](#shading) |
+| `shading` | Light, powers, the second color, lines with light, fog, smooth colors and linear filters | `guest/suite/shading` | See [Shading](#shading) |
 | `vertices` | Morphing, bones, curved surfaces and the limits of a shape | `guest/suite/vertices` | See [Vertices](#vertices) |
 | `texels` | Texture levels, the filter for a smaller picture, compressed textures and dithering | `guest/suite/texels` | See [Texels](#texels) |
 | `buffers` | Drawn buffers that the GE or the CPU uses again: as a texture, a copy, a palette, vertices, or with a different format | `guest/suite/buffers` | See [Buffers](#buffers) |
@@ -586,7 +586,7 @@ The program has 63 checks:
 
 On 1.50, all 63 checks passed from the disc and from the stick. With the deliberate error, the result was `FAIL`. `inferred` from three runs in the emulator, with the software driver for the GPU of the host. The expected values are `documented` on the page of the graphics engine, and no console verified them with this program.
 
-It only measures the number of pixels of a line and of a triangle with centers on its side. [Shading](#shading) has light, fog, smooth colors and linear filters. [Vertices](#vertices) has curved surfaces, bones and morphing. [Texels](#texels) has levels, compressed textures and dithering.
+It only measures the number of pixels of a line and of a triangle with centers on its side. [Shading](#shading) has light, lines with light, fog, smooth colors and linear filters. [Vertices](#vertices) has curved surfaces, bones and morphing. [Texels](#texels) has levels, compressed textures and dithering.
 
 ### Display
 
@@ -612,19 +612,42 @@ If a button never comes, the program waits for the full minute. The run ends bef
 
 ### Shading
 
-The program has 22 checks. It uses the code of `graphics` for its lists.
+The program has 39 checks. It uses the code of `graphics` for its lists.
 
 | Area | Checks |
 |---|---|
 | Light | Emission, ambient, diffuse and specular light, the angle, a light behind the surface, the color of the vertex as the diffuse and as the ambient material, the distance and the spot |
+| More than one light | Four different lights together, only the second and the fourth, and two lights with a sum of more than 255 |
+| Powers | Specular light with the powers 1, 2, 2.2 and 0, a spot with 2 and 2.2, and powered diffuse light with 2 |
+| Second color | Off, added after the texture, two times with a texture that doubles the color, and a sum of more than 255 |
+| Lines with light | All pixels of a flat line, and of a smooth line along X and along Y |
 | Fog | Four levels, and one of them comes from the depth |
 | Smooth colors | All pixels in a triangle, but not the ones with a center on its side |
 | Filters | The nearest and the linear filter for a larger picture |
 
 - The expected values are `documented` on the page of the graphics engine. The program calculates them with integers, as the page tells.
 - All lengths, areas and scales are powers of 2 or simple ratios. Thus the open questions of the page about the precision have no effect.
-- On 1.50, all 22 checks passed from the disc and from the stick. `inferred` from the runs in the emulator, with the software driver
-- It does not examine a power of the specular light or of a spot, more than one light, the second color, lines, levels and a smaller picture.
+- **Powers.** The cosine is 0.8 in each of these checks. By the rule of the page for a [power](hardware/graphics-engine.md#light), 0.8 ^ 2 is 0.6. An exact power gives 0.64, which is a different color. The GE keeps 5 bits of a power, so 2.2 must act as 2.125.
+- **Lines.** A line has a length of 32 pixels, so the change of its color is exact. The step for 1 / length that is only `inferred` has no effect.
+- On 1.50, all 39 checks passed from the disc and from the stick, with the software driver. They also passed from the disc on the [real GPU](#results-on-a-real-gpu), and the result file was equal. `inferred` from the runs in the emulator of `8e6d02c`
+- We put twelve errors into the emulator, one at a time. Each of the 17 new checks failed with one or more of them, and no other check failed:
+
+| Error in the emulator | Checks that failed |
+|---|---|
+| Only the first light that is on | `lights-four`, `lights-second-and-fourth`, `lights-limit` |
+| The sum of the lights has no limit | `lights-limit` |
+| An exact power | `power-specular`, `power-specular-bits`, `power-spot`, `power-spot-bits`, `power-diffuse` |
+| A power keeps all its bits | `power-specular-bits`, `power-spot-bits` |
+| A power of 0 gives the base | `power-specular-zero` |
+| The vector between the light and the viewer does not get the length 1 | `power-specular-one`, `power-specular`, `power-specular-bits` |
+| The second color is always in the first one | `second-color`, `second-color-double`, `second-color-limit` |
+| The second color is always separate | `second-color-off` |
+| The second color is never doubled | `second-color-double` |
+| The sum with the second color has no limit | `second-color-limit` |
+| A flat line has the color of its first vertex | `line-light-flat` |
+| The colors of a line start at its last vertex | `line-light-smooth`, `line-light-smooth-along-y` |
+
+- It does not examine a light exactly at the vertex, because the rule is only a `guess`. It also does not examine a power of 512 or more, a second color that changes in a shape, a second color with fog, and smooth lines. [Texels](#texels) has the levels and the smaller picture.
 
 ### Vertices
 
@@ -714,19 +737,19 @@ No result was different from the section of its program. This is `inferred` from
 
 ## Results on a real GPU
 
-Each GPU can round differently, so the suite uses only the software driver. On 2026-12-29 we ran the programs with pictures also on a real GPU, with 1.50, from the disc. It is the AMD Radeon 780M of the host of our virtual machine, through the driver Venus (Mesa 25.0.7). The emulator is from `ca0e015`.
+Each GPU can round differently, so the suite uses only the software driver. On 2026-12-29 we ran the programs with pictures also on a real GPU, with 1.50, from the disc. It is the AMD Radeon 780M of the host of our virtual machine, through the driver Venus (Mesa 25.0.7). The emulator is from `ca0e015`, and from `8e6d02c` for `shading` and `vertices`.
 
 | Program | Checks | Real GPU | Software driver | Result files |
 |---|---|---|---|---|
 | `graphics` | 63 | `PASS` | `PASS` | Equal |
-| `shading` | 22 | `PASS` | `PASS` | Equal |
-| `vertices` | 37 | `PASS` | `PASS` | Equal |
+| `shading` | 39 | `PASS` | `PASS` | Equal |
+| `vertices` | 54 | `PASS` | `PASS` | Equal |
 | `texels` | 35 | `PASS` | `PASS` | Equal |
 | `buffers` | 48 | `PASS` | `PASS` | Equal |
 | `display` | 25 | `PASS` | `PASS` | Equal |
 | `dialogs` | 44 | `PASS` | `PASS` | Equal |
 
-These results are `inferred` from the runs. The files are equal also in the `measure` lines. They are also equal to the files of `df65e5a`, with the software driver. Thus the later changes of the renderer changed no result. We did not try a different GPU, or a GPU without a virtual machine.
+These results are `inferred` from the runs. The files are equal also in the `measure` lines. Without the checks that are new in `shading` and `vertices`, they are also equal to the files of `df65e5a`, with the software driver. Thus the later changes of the renderer changed no result. We did not try a different GPU, or a GPU without a virtual machine.
 
 ## Results on 6.61 with ARK-4
 
@@ -747,12 +770,12 @@ All results of this section are `inferred` from runs in the emulator only. We di
 | `graphics` | 63 | `PASS` A | `PASS` A | `PASS` B |
 | `display` | 25 | `PASS` A | `PASS` A and B | |
 | `buttons` | 23 | `PASS` A | `PASS` A | |
-| `shading` | 21 in A, 22 in B | `PASS` A and B | `PASS` A and B | |
-| `vertices` | 37 | `PASS` B | `PASS` B | |
+| `shading` | 21 in A, 22 in B, 39 in F | `PASS` A and B | `PASS` A, B and F | |
+| `vertices` | 37 in B, 54 in F | `PASS` B | `PASS` B and F | |
 | `texels` | 35 | `PASS` B | `PASS` B | |
 | `buffers` | 38 in C, 48 in D and E | | `PASS` C, D and E | |
 
-A is the emulator of `6d18eaf`. B is the emulator of `e1ccc66`, where the main CPU has the speed of the PLL and the CPU ratio. C is the emulator of `f0f442e`. D is the emulator of `df65e5a`. E is the emulator of `ca0e015`. An empty field tells that we did not run this way.
+A is the emulator of `6d18eaf`. B is the emulator of `e1ccc66`, where the main CPU has the speed of the PLL and the CPU ratio. C is the emulator of `f0f442e`. D is the emulator of `df65e5a`. E is the emulator of `ca0e015`. F is the emulator of `bd3d87c`. An empty field tells that we did not run this way.
 
 - **The refusal.** `exit` starts its own file on the stick a second time with `sceKernelLoadExec`. The firmware gives `80020149`, and PSPSDK names it `ILLEGAL_PERM_CALL`. 1.50 also refuses this start, with a different code. See [Exit](#exit).
 - **The clock of the CPU.** The change from A to B changed no result. The time of a delay of 200 ms changed from 200.007 ms to 200.004 ms. The time of the vertical blank changed from 795 to 801 microseconds.
