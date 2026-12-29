@@ -226,7 +226,8 @@ fn an_unknown_field_is_a_fault() {
         (BACK + 4, 0x0002_0003, "the step of a loop"),
         (BACK + 4, 0x0000_0003, "the step of a loop"),
         (BACK + 8, 0x0001_0003, "a bit"),
-        (BACK + 12, 0x0001_8003, "a bit"),
+        (BACK + 12, 0x0001_4003, "a bit"),
+        (BACK + 12, 0x0001_8003, "the turns of a second step"),
         (BACK + 16, 0x0802_0000, "a bit"),
         (BACK + 20, 0x8003_0000, "the order of the addresses"),
         (BACK + 20, 0x0033_0000, "the level of an offset"),
@@ -284,4 +285,39 @@ fn a_run_that_is_not_complete_is_a_fault() {
         chip.change(&words);
         assert_eq!(chip.run_configuration(), unsupported(what, value));
     }
+}
+
+/// The third word has the mark of the middle loop. The steps 0x20 and 0x10 then add to 0x30.
+#[test]
+fn a_loop_can_have_two_steps() {
+    let mut chip = Chip::new();
+    chip.put(0, &[1, 2, 3, 4, 5, 6]);
+    chip.configure(&elements(0x8000));
+    for (offset, value) in [
+        (BACK, 0x8400_0000),
+        (BACK + 4, 0x0001_0005),
+        (OUTPUT, 0x8706_0100),
+        (OUTPUT + 4, 0x0001_0001),
+        (OUTPUT + 8, 0x0020_8040),
+        (OUTPUT + 12, 0x0010_8020),
+    ] {
+        chip.set(offset, value);
+    }
+    chip.run_configuration().unwrap();
+    let pairs = [0x100, 0x130, 0x160].map(|address| chip.words(address));
+    assert_eq!(pairs, [[1, 2, 0], [3, 4, 0], [5, 6, 0]]);
+}
+
+#[test]
+fn two_steps_of_a_loop_need_the_same_turns() {
+    let mut chip = Chip::new();
+    chip.configure(&elements(0x8000));
+    chip.change(&COPY);
+    chip.set(BACK + 8, 0x0020_8040);
+    chip.set(BACK + 12, 0x0010_8010);
+    let what = "the turns of a second step";
+    assert_eq!(
+        chip.run_configuration(),
+        field(what, BACK + 12, 0x0010_8010)
+    );
 }
