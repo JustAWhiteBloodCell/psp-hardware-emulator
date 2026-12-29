@@ -46,10 +46,14 @@ impl OpenShape {
         self.primitive.ok_or_else(|| unsupported(what, command.0))
     }
 
-    /// Returns the vertices to draw.
+    /// Returns the vertices to draw. Most draws start a shape, so they need no copy.
     pub fn add(&mut self, primitive: Primitive, vertices: Vec<Vertex>) -> Vec<Vertex> {
         let mut all = std::mem::take(&mut self.vertices);
-        all.extend(vertices);
+        if all.is_empty() {
+            all = vertices;
+        } else {
+            all.extend(vertices);
+        }
         self.vertices = rest(primitive, &all);
         self.has_new_state = false;
         all

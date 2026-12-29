@@ -173,3 +173,12 @@ fn a_different_state_after_a_complete_shape_is_correct() {
     let (result, _) = run(&[0x5000_0001, draw(1, 1), 0x5000_0001, draw(NEXT_PART, 1)]);
     result.unwrap();
 }
+
+/// The second draw has the new state, and only its vertices are in the incomplete shape.
+#[test]
+fn a_shape_continues_after_a_draw_with_the_new_state() {
+    let next = draw(NEXT_PART, 1);
+    let (result, draws) = run(&[draw(1, 2), 0x5000_0001, next, next]);
+    result.unwrap();
+    assert_eq!(draws[2], (Primitive::Lines, vec![2, 3]));
+}

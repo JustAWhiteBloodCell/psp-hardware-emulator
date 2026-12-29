@@ -1142,7 +1142,8 @@ The method is that of the [main CPU](#removal-trials): one program with a switch
 | The search for a private device before each access of the Media Engine to the main RAM | 0.4 ms | 0.4 ms | 0.2 ms | Equal |
 | The change between the CPUs in each tick: 64 ticks for each CPU | 5.2 ms | 6.0 ms | 4.8 ms | **Different** |
 
-- **The copy for an open shape is a real change, not only a limit.** `OpenShape::add` copies all vertices of each draw, also if no earlier shape continues. The gain of 1 ms is also in the limit for the vertices. It is near the noise in the complete frame, but the clock of the lists shows 0.9 ms to 1.0 ms in all three programs.
+- **The emulator does not make the copy for an open shape now.** `OpenShape::add` copied all vertices of each draw, also if no earlier shape continues. A new trial compared the real change with the old function. The lists need 1.1 ms, 1.0 ms and 0.9 ms less in the three programs, and 0.9 ms to 1.2 ms in the six rounds. They needed approximately 7.4 ms before. The noise hides the gain in the complete frame. The pictures of the menu of 6.61 (268), the title (201) and the mission (46) are equal, and also the saved states.
+- **Counters for the addresses of the VME, without divisions, gave no gain.** The frame was 0.7 ms to 1.0 ms slower in the three programs, with equal saved states, so the emulator does not have them.
 - **The emulator must not use the 64 ticks**, because the result is different. The limit was 14.5 ms before the CPUs stayed open, so most of this cost is gone.
 - **The Media Engine has no other trial.** We know no exact removal of its instructions without a [JIT](#what-a-jit-can-give).
 - **The other work of the lists has no trial.** The samples give it less than 3 ms: the commands and the other work of the draws.
