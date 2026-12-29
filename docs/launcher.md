@@ -118,10 +118,10 @@ We did not try the dialog of GNOME, the dialog with Wayland, or a different keyb
 
 ### Trial with the real setup
 
-`app/tests/real_setup.rs` uses the wizard with the real `tools/start.py`, and it needs an empty clone, an updater and the network. The normal checks do not start it:
+`app/tests/real_setup.rs` uses the wizard with the real `tools/start.py`, and it needs an empty clone, an updater and the network. The normal checks do not start it. Replace the two values with full paths, because the test runs in a different folder:
 
-```sh
-CLONE=FOLDER UPDATER=EBOOT.PBP cargo test -p launcher --test real_setup -- --ignored
+```bash
+CLONE=FOLDER UPDATER=EBOOT.PBP cargo test --manifest-path launcher/Cargo.toml -p launcher --test real_setup -- --ignored
 ```
 
 For 6.61, add `ARK=FOLDER` with the folder of an ARK-4 release. The test then gives an empty folder first, and examines that this makes no console.
@@ -159,10 +159,10 @@ The setups of 6.61 and 1.50 were fast, because the Rust packages were already on
 
 ### Trial with real sticks
 
-`app/tests/real_stick.rs` adds a program to a stick that the firmware wrote, and to a new stick. `PROGRAM` is the folder of a [program](guest-programs.md) without `%`. `PROJECT` is an empty clone with two consoles that have completed settings: `old` with a used stick, and `new` without a stick.
+`app/tests/real_stick.rs` adds a program to a stick that the firmware wrote, and to a new stick. `PROGRAM` is the folder of a [program](guest-programs.md) without `%`. `PROJECT` is an empty clone with two consoles that have completed settings: `old` with a used stick, and `new` without a stick. Give full paths:
 
-```sh
-PROJECT=FOLDER PROGRAM=FOLDER cargo test -p launcher --test real_stick -- --ignored
+```bash
+PROJECT=FOLDER PROGRAM=FOLDER cargo test --manifest-path launcher/Cargo.toml -p launcher --test real_stick -- --ignored
 ```
 
 On 2026-12-26, the used stick had a file that a program saved through firmware 1.50. The Python tools found all old files without a change, and the new files were equal to the originals.

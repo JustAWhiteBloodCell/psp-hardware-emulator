@@ -10,9 +10,9 @@ This picture shows the program without a pressed button, so all 12 cells are gra
 
 ![Two color ramps with a line of 12 gray cells between them](pictures/colors.png)
 
-This command makes the picture again:
+This command makes the picture again. Replace `FOLDER` with the folder of a console with 1.50 and completed settings, for example `firmware/consoles/psp-150`:
 
-```sh
+```bash
 python3 -I tools/doc_pictures.py --console FOLDER --only colors
 ```
 
@@ -53,6 +53,7 @@ make -C guest/colors stick
 ```
 
 ```bash
+mkdir -p firmware/sticks &&
 python3 -I tools/stick_image.py guest/colors/build/stick firmware/sticks/colors.img
 ```
 
