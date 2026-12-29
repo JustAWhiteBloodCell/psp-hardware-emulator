@@ -872,7 +872,7 @@ The work of the rule is too small to cause it. We counted 267 frames of this men
 - **The change saves almost nothing here.** In the mission, one of these settings costs approximately 0.8 µs. Thus 13 of them are approximately 0.01 ms, and this is a calculation.
 - **The comparisons are also too small.** There are 58 for each frame. Each one would need more than 2 µs, but it compares only one or two pointers.
 - With the two ways in one run, the time to record a command became 5 µs shorter, and 1 µs shorter in the control. The two ways made the comparisons, so this alone does not show their cost.
-- A different position of the code in the program is the most probable cause (`guess`). A program with the new code that always gives all settings can show it.
+- The cause is not known. The difference is smaller than the largest effect of [the position of the code](#the-position-of-the-code), so it does not prove that this change makes the menu slower.
 
 **The gain stays with the [new shader for the positions](#the-first-start).** We measured four programs in alternate rounds: commit `9e7518e`, with this change, with the shader of `c3d33da`, and with the two. The mission had 8 rounds with a load of 0.9 to 2.8, and the menu had 16 rounds with a load of 1.1 to 5.7.
 
@@ -891,6 +891,26 @@ These are the effects of this change when the shader is there:
 We compared the pictures of the two programs. No pixel is different in the four scenes with the software driver, or in the mission and the title with the GPU. This shows only that the change has no effect. It does not show that the pictures are correct.
 
 The GPU is in a virtual machine, so these values do not tell the speed without one. We did not measure a window.
+
+## The position of the code
+
+**Do not believe a difference below 0.5 ms (10 %) in the menu of 6.61, or below 5 ms (3 %) in the mission, when you compare two programs.** Such a difference can come from the position of the code and the data alone. We measured this on 2026-12-29 on commit `07780fa`, with a GPU in a virtual machine and without a window.
+
+Five programs did the same work. The build moved the code in three of them, because we added data or a function that nothing calls. The table gives the median of the differences from the first program in each round. The load was 0.7 to 2.6.
+
+| Program | Code moved by | Menu of 6.61, 16 rounds | Mission, 8 rounds |
+|---|---|---|---|
+| A copy of the first program (the control) | 0 | -0.3 % | -0.8 % |
+| 113,920 bytes of data | 113,952 bytes | -0.8 % | +2.2 % |
+| 1,000 bytes of data | 1,040 bytes | +1.1 % | +2.7 % |
+| A function that nothing calls | 80 to 1,696 bytes | +0.2 % | +0.8 % |
+
+- **The CPU time of the emulator tells the same.** Its largest differences are 1.7 % in the menu and 2.9 % in the mission.
+- **A different build showed a larger effect in the menu.** There, 113,920 bytes of unused data made a frame 0.38 ms (7 %) longer, in 9 of 9 rounds. With the same number of bytes, the table shows no such effect. That build used the profile `fast`, and the table uses `release`. We do not know if this is the cause. The limit of 0.5 ms comes from the larger value.
+- **These limits are minimums.** Few positions do not show the worst one.
+- **The limits are for the median of the differences.** The medians of two programs can differ more: in one measurement of 16 rounds, they differed by 4 % for two programs with the same work.
+- **In the mission, most of the 3 % is not the position.** A single round can differ by more than 20 ms there, so 8 rounds are not sufficient for a smaller limit. To find a smaller effect, change between the two ways [in one run](#repeated-settings).
+- **Compare only programs from the same rounds.** The same program needed 4.80 ms for the menu, and 5.77 ms some hours later with a similar load. We do not know the cause.
 
 ## Possible changes
 
