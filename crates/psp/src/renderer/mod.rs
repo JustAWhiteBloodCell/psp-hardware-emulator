@@ -8,6 +8,7 @@ mod geometry;
 mod groups;
 mod kept_targets;
 mod lines;
+mod pass_settings;
 mod passes;
 mod pieces;
 mod pipeline;
@@ -136,6 +137,11 @@ impl GpuRenderer {
     /// The copy commands for these positions. Each one has a cost, also for few triangles.
     pub fn position_copies(&self) -> u64 {
         self.passes.position_copies()
+    }
+
+    /// The pipelines and pairs of images that the passes got. Each one has a cost.
+    pub fn pass_settings(&self) -> u64 {
+        self.passes.settings()
     }
 
     /// All buffers that the renderer made. After the first frames, similar frames must not add one.

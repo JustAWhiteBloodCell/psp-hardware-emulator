@@ -512,6 +512,14 @@ These rules are also for groups of one draw. A depth test, a stencil test or a w
 - On a page of a game with 224 draws in each frame, 118 passes replace 318. The time of the CPU includes the software driver. It was 131 ms for each frame, and it is now 92 ms. The search needs 0.03 ms of it.
 - The copy is the smallest rectangle around all groups of the pass that read the old colors. It can also contain pixels that no shader reads. This has a low cost, because the passes are more expensive than the [copied pixels](#positions-from-the-gpu).
 
+### Repeated settings
+
+Adjacent draws in a pass frequently have the same pipeline and the same images. `pass_settings.rs` remembers the last ones, and the pass gets only those that are different. [The measurement](speed.md#repeated-settings) gives the gain.
+
+- These settings end with the pass, so each pass starts without them.
+- The other settings go to the GPU for each draw. Examples are the scissor and the numbers for the shaders.
+- `GpuRenderer::pass_settings` counts the settings that the passes get, so a test can find one that is not necessary.
+
 ### Times of a frame
 
 These are the mean times for one frame of the console at the start of a mission of a game (`inferred`). A frame has 857 draws and 29,000 vertices. The conditions of the run:

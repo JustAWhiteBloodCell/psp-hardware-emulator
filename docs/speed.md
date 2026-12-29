@@ -797,6 +797,74 @@ We compared the pictures of the two programs. No pixel is different in the four 
 
 The GPU is in a virtual machine, so these values do not tell the speed without one. We did not measure a window.
 
+## Repeated settings
+
+A frame of the mission is approximately 5 ms faster, because a pass does not get the same pipeline or the same images again. The pictures are equal. We measured this on 2026-12-28 on commit `e70fb0c`, with the change on top of it. [The design](design.md#repeated-settings) has the rule.
+
+Each piece of a draw has six settings. We counted those that are equal to the setting before them in the same pass. The run had 270,544 pieces in 99,752 passes:
+
+| Setting | Equal to the one before |
+|---|---|
+| Rules for the pixels | 97 % |
+| Viewport | 63 % |
+| Numbers for the texture | 60 % |
+| Images | 57 % |
+| Pipeline | 57 % |
+| Scissor | 17 % |
+
+**Complete runs were not sufficient to find the gain.** Without all repeated settings, six rounds gave a median gain of 5.9 ms. Six later rounds of the same trial gave 1.7 ms, with values from -9.8 ms to 15.7 ms.
+
+Thus a study program changed between the two ways with each command for the GPU, in one run. A second run had the opposite sequence, so each command had the two ways. The control always used the same way, and its result must be zero. These are the gains for each frame, with a load of 0.9 to 3.6:
+
+| Settings that the pass gets only if they are new | Six rounds | Median |
+|---|---|---|
+| None (the control) | -0.5, 0.5, -0.7, -1.4, 1.0, -0.2 ms | -0.4 ms |
+| Numbers for the shaders | 2.1, 2.1, 3.1, 1.5, 2.4, 3.5 ms | 2.3 ms |
+| Pipeline, images and scissor | 3.9, 4.0, 5.6, 5.2, 3.6, 5.4 ms | 4.6 ms |
+| All of these | 3.9, 5.5, 7.2, 5.8, 4.9, 5.8 ms | 5.6 ms |
+
+- **We changed only the pipeline and the images.** The scissor is different for most pieces.
+- **The numbers for the shaders still go to the GPU for each draw.** Their gain is smaller. A copy between two draws uses the same place, so the rule is also more difficult.
+
+The final code has this gain with the same method:
+
+| Program | Six rounds | Median |
+|---|---|---|
+| The control | -0.1, -0.3, -0.3, 0.8, -0.6, -0.2 ms | -0.2 ms |
+| **The final code** | 5.2, 6.1, 5.6, 3.6, 5.2, 4.1 ms | **5.2 ms** |
+
+These are complete runs of the two programs, in alternate rounds with a load of 0.7 to 3.5:
+
+| Scene | Rounds | Median before | Median after |
+|---|---|---|---|
+| Mission | 6 | 154.8 ms | 152.1 ms |
+| Title of the game | 4 | 10.37 ms | 10.10 ms |
+| Menu of firmware 1.50 | 4 | 3.75 ms | 3.74 ms |
+| Menu of firmware 6.61, first time | 4 | 5.07 ms | 5.27 ms |
+| Menu of firmware 6.61, second time | 14 | 4.77 ms | 4.93 ms |
+
+**The menu of 6.61 is slightly slower, and we do not know the cause.** In the second measurement, the difference of the medians is 0.16 ms (3 %). The median of the differences in each round is 0.08 ms (2 %). A copy of the old program, as the control, had a median of 4.79 ms.
+
+The rule itself does not cause it. With the two ways in one run, the time to record a command in this menu became 5 µs shorter, and 1 µs shorter in the control. A different position of the code in the program is possible, but we did not examine this.
+
+**The gain stays with the [new shader for the positions](#the-first-start).** We measured four programs in alternate rounds: commit `9e7518e`, with this change, with the shader of `c3d33da`, and with the two. The mission had 8 rounds with a load of 0.9 to 2.8, and the menu had 16 rounds with a load of 1.1 to 5.7.
+
+| Median for one frame | Mission | Menu of firmware 6.61 |
+|---|---|---|
+| `9e7518e` | 154.75 ms | 4.80 ms |
+| With this change | 151.72 ms | 4.87 ms |
+| With the shader | 157.43 ms | 5.14 ms |
+| With the two | 150.43 ms | 5.32 ms |
+
+These are the effects of this change when the shader is there:
+
+- **The mission is 4.8 ms faster.** This is the median of the differences in each round. It was faster in 7 of 8 rounds.
+- **The menu is slower, and we do not know the cause.** The median of the differences is 0.14 ms, and the difference of the medians is 0.18 ms. It was slower in 12 of 16 rounds.
+
+We compared the pictures of the two programs. No pixel is different in the four scenes with the software driver, or in the mission and the title with the GPU. This shows only that the change has no effect. It does not show that the pictures are correct.
+
+The GPU is in a virtual machine, so these values do not tell the speed without one. We did not measure a window.
+
 ## Possible changes
 
 This is a proposal. The gains are calculated limits, not measurements. The emulator has A, most of D, and E now, and B was only a trial. [More waiting draws](#more-waiting-draws) has the measured gains of the two.

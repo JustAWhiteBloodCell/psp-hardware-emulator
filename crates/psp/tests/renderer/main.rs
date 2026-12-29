@@ -19,6 +19,7 @@ mod lines;
 mod memory_ranges;
 mod model;
 mod model_shapes;
+mod pass_settings;
 mod pipelines;
 mod pixel_tests;
 mod position_copies;

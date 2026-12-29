@@ -4,6 +4,7 @@
 use super::{
     Error,
     geometry::{Buffers, Geometry, Model, RESULTS},
+    pass_settings::PassSettings,
     pieces::{Piece, flat_corners, pieces},
     read_back::{self, FEWEST_TO_READ},
     reciprocals::{self, Table},
@@ -63,6 +64,7 @@ pub struct Passes {
     pub fewest_to_read: usize,
     waits: u64,
     position_copies: u64,
+    settings: u64,
     compute_calls: u64,
 }
 
@@ -110,6 +112,7 @@ impl Passes {
             fewest_to_read: FEWEST_TO_READ,
             waits: 0,
             position_copies: 0,
+            settings: 0,
             compute_calls: 0,
         })
     }
@@ -124,6 +127,10 @@ impl Passes {
 
     pub fn position_copies(&self) -> u64 {
         self.position_copies
+    }
+
+    pub fn settings(&self) -> u64 {
+        self.settings
     }
 
     pub fn compute_calls(&self) -> u64 {
@@ -224,22 +231,25 @@ impl Passes {
             targets.copy_colors(device, command, area)?;
         }
         self.count += 1;
+        let mut settings = PassSettings::default();
         targets.render(device, command, share.pieces[0].job.has_depth, |pass| {
             pass.bind_vertex_storage_buffers(0, std::slice::from_ref(vertices));
             for piece in share.pieces {
                 let old_colors = targets.old_colors().filter(|_| piece.copy.is_some());
-                self.draw_piece(device, command, pass, piece, old_colors);
+                self.draw_piece(device, command, (pass, &mut settings), piece, old_colors);
             }
-        })
+        })?;
+        self.settings += settings.changes();
+        Ok(())
     }
 
-    fn draw_piece(
-        &self,
+    fn draw_piece<'a>(
+        &'a self,
         device: &Device,
         command: &CommandBuffer,
-        pass: &RenderPass,
-        piece: &Piece<'_>,
-        old_colors: Option<&Image>,
+        (pass, settings): (&RenderPass, &mut PassSettings<'a>),
+        piece: &Piece<'a>,
+        old_colors: Option<&'a Image>,
     ) {
         let job = piece.job;
         let distance = piece.band.distance();
@@ -247,18 +257,24 @@ impl Passes {
         device.set_viewport(pass, Viewport::new(-x, y, VIEWPORT, VIEWPORT, 0.0, 1.0));
         let to_screen = [distance[0].cast_signed(), -distance[1].cast_signed()];
         let texture = job.sampling.texture.as_ref();
-        let images = [texture.map(|texture| &texture.image), old_colors].map(|image| {
-            TextureSamplerBinding::new()
-                .with_texture(image.unwrap_or(&self.blank).texture())
-                .with_sampler(&self.sampler)
-        });
+        let images = [texture.map(|texture| &texture.image), old_colors]
+            .map(|image| image.unwrap_or(&self.blank));
+        if settings.changes_images(images) {
+            let bindings = images.map(|image| {
+                TextureSamplerBinding::new()
+                    .with_texture(image.texture())
+                    .with_sampler(&self.sampler)
+            });
+            pass.bind_fragment_samplers(0, &bindings);
+        }
         pass.set_scissor(scissor(piece.area));
         // A copy uses the same place for its settings, so this must be after it.
         command.push_fragment_uniform_data(0, &job.sampling.settings);
         command.push_fragment_uniform_data(2, &to_screen);
         for (pipeline, rules) in &job.steps {
-            pass.bind_graphics_pipeline(pipeline);
-            pass.bind_fragment_samplers(0, &images);
+            if settings.changes_pipeline(pipeline) {
+                pass.bind_graphics_pipeline(pipeline);
+            }
             command.push_fragment_uniform_data(1, rules);
             pass.draw_primitives(piece.triangles.len() * 3, 1, piece.triangles.start * 3, 0);
         }
