@@ -2,6 +2,7 @@
 //! See docs/design.md#idle-steps
 
 mod busy_media_engine;
+mod open_cpus;
 mod outside;
 mod program;
 mod run;

@@ -58,6 +58,11 @@ impl FastMemory for View<'_> {
     }
 
     #[inline]
+    fn next_slot(&self) -> usize {
+        self.shared.memory.next_slot()
+    }
+
+    #[inline]
     fn entry(&self, number: usize) -> Decoded {
         self.shared.memory.entry(number)
     }

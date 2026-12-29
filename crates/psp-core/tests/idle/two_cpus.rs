@@ -9,29 +9,29 @@ use super::{
 };
 use psp_core::address::VirtAddr;
 
-const FAST: (u32, u32) = (PLL, 0x85);
-const CALL: (u32, u32) = (SEND_INTERRUPT, 1);
+pub const FAST: (u32, u32) = (PLL, 0x85);
+pub const CALL: (u32, u32) = (SEND_INTERRUPT, 1);
 const HALF: (u32, u32) = (CPU_RATIO, 0x0001_0002);
 const CLOCK: u32 = 0xBC60_0000;
 /// A function that one CPU changes while the other one runs it.
-const SHARED: u32 = 0x8890_0000;
+pub const SHARED: u32 = 0x8890_0000;
 const SYSCALL: u32 = 0x0C;
 /// `mfc0 $18, count`.
-const READ_COUNT: u32 = 0x4012_4800;
+pub const READ_COUNT: u32 = 0x4012_4800;
 /// `clz $13, $16`, which is not on the fast path.
 const COUNT_ZEROS: u32 = 0x0200_6816;
 /// These registers are free in the work.
-const A: u32 = 10;
-const B: u32 = 11;
+pub const A: u32 = 10;
+pub const B: u32 = 11;
 const C: u32 = 12;
-const SUM: u32 = 17;
+pub const SUM: u32 = 17;
 
 /// Short runs end at each place of the loops. The other ones have an event in their middle.
 const LENGTHS: [u64; 11] = [1, 2, 3, 1, 5, 7, 11, 13, 64, 353, 997];
 
 /// The writes of the main CPU and of the Media Engine. The CPUs then do from 0 to 2 instructions
 /// in a tick, and not always the same number.
-const SPEEDS: [[&[(u32, u32)]; 2]; 5] = [
+pub const SPEEDS: [[&[(u32, u32)]; 2]; 5] = [
     [&[], &[]],
     [&[FAST], &[]],
     [&[FAST], &[HALF]],
@@ -42,7 +42,7 @@ const SPEEDS: [[&[(u32, u32)]; 2]; 5] = [
     ],
 ];
 
-fn ram_machine(main: Task<'_>, media_engine: Task<'_>) -> Machine {
+pub fn ram_machine(main: Task<'_>, media_engine: Task<'_>) -> Machine {
     let mut machine = machine(Task::default(), Task::default());
     let program = program(RAM, main, media_engine);
     let place = PhysAddr(RAM & 0x1FFF_FFFF);
@@ -54,7 +54,7 @@ fn ram_machine(main: Task<'_>, media_engine: Task<'_>) -> Machine {
 }
 
 /// Compares the runs at each speed. Gives the smallest numbers of interrupts of the two CPUs.
-fn compare_speeds(main: Task<'_>, media_engine: Task<'_>) -> [usize; 2] {
+pub fn compare_speeds(main: Task<'_>, media_engine: Task<'_>) -> [usize; 2] {
     let mut least = [usize::MAX; 2];
     for speeds in SPEEDS {
         let start = [&[CLOCK_ON], speeds[0], main.start].concat();
@@ -75,7 +75,7 @@ fn compare_speeds(main: Task<'_>, media_engine: Task<'_>) -> [usize; 2] {
     least
 }
 
-fn busy<'a>(status: u32, work: &'a [u32], handler: &'a [(u32, u32)]) -> Task<'a> {
+pub fn busy<'a>(status: u32, work: &'a [u32], handler: &'a [(u32, u32)]) -> Task<'a> {
     Task {
         status: SWITCH | status,
         is_busy: true,
@@ -85,24 +85,24 @@ fn busy<'a>(status: u32, work: &'a [u32], handler: &'a [(u32, u32)]) -> Task<'a>
     }
 }
 
-fn load_word(target: u32, base: u32) -> u32 {
+pub fn load_word(target: u32, base: u32) -> u32 {
     0x8C00_0000 | base << 21 | target << 16
 }
 
-fn store_word(source: u32, base: u32) -> u32 {
+pub fn store_word(source: u32, base: u32) -> u32 {
     0xAC00_0000 | base << 21 | source << 16
 }
 
-fn add(target: u32, source: u32) -> u32 {
+pub const fn add(target: u32, source: u32) -> u32 {
     source << 21 | target << 16 | target << 11 | 0x21
 }
 
-fn add_number(target: u32, value: u32) -> u32 {
+pub fn add_number(target: u32, value: u32) -> u32 {
     0x2400_0000 | target << 21 | target << 16 | value
 }
 
 /// The sum shows the value of each read.
-fn sum_of(address: u32) -> Vec<u32> {
+pub fn sum_of(address: u32) -> Vec<u32> {
     let mut code = load(A, address).to_vec();
     code.extend([load_word(B, A), add(SUM, B)]);
     code

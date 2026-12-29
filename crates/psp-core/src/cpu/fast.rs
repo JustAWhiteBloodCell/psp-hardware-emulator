@@ -18,6 +18,8 @@ pub(crate) trait FastMemory {
     fn decoded(&mut self, at: PhysAddr) -> Option<Decoded>;
     /// The number of the first entry in the page of this address.
     fn first_entry(&self, at: PhysAddr) -> Option<usize>;
+    /// The place of the next new page of code. It changes each time a page can lose its place.
+    fn next_slot(&self) -> usize;
     /// The entry with this number. It is empty if there is no entry.
     fn entry(&self, number: usize) -> Decoded;
     fn load<const N: usize>(&mut self, at: PhysAddr) -> Option<[u8; N]>;
@@ -45,7 +47,7 @@ impl Cpu {
 
     /// The instructions before `step` must look at the interrupts or at the timer signal.
     #[inline]
-    fn fast_limit(&self) -> u32 {
+    pub(super) fn fast_limit(&self) -> u32 {
         if self.halted || self.cop0.has_interrupt() {
             0
         } else {
@@ -55,7 +57,7 @@ impl Cpu {
 
     /// The same as `continue_with`. The usual case is faster.
     #[inline]
-    fn go_on(&mut self, next: Control) {
+    pub(super) fn go_on(&mut self, next: Control) {
         if next == Control::Next && self.slot == Control::Next {
             self.pc.0 = self.pc.0.wrapping_add(4);
         } else {
@@ -64,7 +66,12 @@ impl Cpu {
     }
 
     /// Gives nothing and changes nothing if `step` must do the instruction.
-    fn run_next(
+    #[expect(
+        clippy::inline_always,
+        reason = "a call for each instruction makes the emulator slower"
+    )]
+    #[inline(always)]
+    pub(super) fn run_next(
         &mut self,
         memory: &mut impl FastMemory,
         is_kernel: bool,
@@ -78,6 +85,11 @@ impl Cpu {
         self.run_decoded(instruction, memory, is_kernel)
     }
 
+    #[expect(
+        clippy::inline_always,
+        reason = "a call for each instruction makes the emulator slower"
+    )]
+    #[inline(always)]
     fn run_decoded(
         &mut self,
         instruction: Decoded,

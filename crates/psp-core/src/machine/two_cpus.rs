@@ -19,21 +19,31 @@ impl Machine {
         let last = *tick + limit;
         let mut is_quiet = true;
         while is_quiet && *tick < last {
-            is_quiet = self.run_short_tick()?;
-            *tick += 1;
+            let (main, clock) = (&mut self.cpu, &mut self.cpu_clock);
+            let limit = (last - *tick) as u32;
+            let done = self
+                .media_engine
+                .run_open(main, clock, &mut self.bus, limit);
+            *tick += u64::from(done);
+            if done < limit {
+                is_quiet = self.finish_short_tick()?;
+                *tick += 1;
+            }
         }
         Ok(())
     }
 
-    /// Gives `false` if the next tick must not be in the same loop.
-    fn run_short_tick(&mut self) -> Result<bool, Stop> {
-        self.cpu_clock.start_tick();
-        finish_instructions(&mut self.cpu, &mut self.bus, &mut self.cpu_clock)?;
-        if self.bus.has_change() {
-            self.finish_tick()?;
-            return Ok(false);
+    /// Does the tick in which one CPU needs `step`. Gives `false` if the next tick must not be in
+    /// the same loop.
+    fn finish_short_tick(&mut self) -> Result<bool, Stop> {
+        if self.cpu_clock.is_in_tick() {
+            finish_instructions(&mut self.cpu, &mut self.bus, &mut self.cpu_clock)?;
+            if self.bus.has_change() {
+                self.finish_tick()?;
+                return Ok(false);
+            }
+            self.media_engine.start_short_tick();
         }
-        self.media_engine.start_short_tick();
         self.media_engine.finish_short_tick(&mut self.bus)?;
         if self.media_engine.is_in_tick(&self.bus) {
             self.finish_media_engine_tick()?;

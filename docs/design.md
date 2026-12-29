@@ -137,10 +137,14 @@ While the two CPUs work, each tick has instructions of both. `run_two_cpus` in `
 - **The sequence.** It is the same as in `Machine::step`: the main CPU, then the Media Engine, then the time of the bus. No CPU runs ahead of the other one, so a store shows in the next instruction of the other CPU.
 - **The limit.** The loop ends one tick before the next event of the bus, and at the limit of the caller. Each CPU looks at its own timer.
 - **An access to a device.** It is always in the last tick of the loop. The usual code ends this tick, also the second instruction of the main CPU and the work of the private devices.
-- **One tick of a CPU.** `finish_instructions` in `quiet_ticks.rs` does it for each CPU. It uses the [decoded code](#decoded-code), and `Cpu::step` for all other instructions.
+- **The usual ticks.** `MediaEngine::run_open` does the ticks in which the two CPUs need only the fast part of the [decoded code](#decoded-code). `OpenCpu` in `cpu/open.rs` keeps the limit, the mode and the page of each CPU during all these ticks. Thus the loop does not find them again in each tick.
+- **Why these values stay correct.** Only `Cpu::step`, a device and an event can change an interrupt, the mode, a clock or a halt. None of them occurs while a CPU is open. The limit is the number of instructions before the timer signal.
+- **The end of the usual ticks.** If one CPU needs `Cpu::step`, the loop closes the two CPUs. It then gives the instructions to the count registers and the ticks to the bus. `finish_short_tick` does the rest of this tick, and the CPUs open again after it. `finish_instructions` in `quiet_ticks.rs` does the instructions that the tick still has.
+- **The page of the other CPU.** A new page of code of one CPU can take the place of the page that the other CPU keeps. `DecodedCode::next_slot` then has a different value, so the open CPU finds its page again. This number starts again at 0 after 512 new pages. That is safe, because a CPU compares it before each instruction. The other CPU does only some instructions between two comparisons, and each one can add only one page.
 - **Why the result is the same.** Without an access and without an event, no interrupt line and no clock can change.
 - **Speed.** The CPU part of the mission needs 14 % less time. [The two CPUs at work](speed.md#the-two-cpus-at-work) has the measurements.
-- **Test.** `crates/psp-core/tests/idle/two_cpus.rs` compares it with single steps at five pairs of speeds, and it also compares the saved states.
+- **Inline functions.** `OpenCpu::run_tick` and the functions of the fast part that it calls have `#[inline(always)]`. Without it, the compiler makes a call for each instruction, and the loop has [no gain](speed.md#the-two-cpus-stay-open).
+- **Test.** `crates/psp-core/tests/idle/two_cpus.rs` compares it with single steps at five pairs of speeds, and it also compares the saved states. `open_cpus.rs` in the same folder puts events, timers, interrupts and saves at each place of the loop.
 
 ## Decoded code
 
@@ -177,7 +181,7 @@ Most instructions come from the same page as the one before. Thus `CodePage` in 
 - **A different page.** `CodePage::find` examines the segment, the permission and the alignment, as before. It compares the complete address, so the same page through a different segment is also a different page.
 - **Changed code.** A store only empties the entry of its word. The fast part finds an empty entry, and `find` decodes the word again.
 - **A page that loses its place.** Only a fetch gives the entries to a different page, and each fetch from a different page goes through `find`. Thus the kept page is always the page of the last fetch. `Memory::slice_mut` also takes the place of a page, and it does not empty the entries. This is safe because a load or a store of the fast part never calls it. Keep this rule.
-- **Its life.** It exists only during one run of the fast part. The next run, the other CPU, a DMA channel or a load of a state never finds an old one. It is not in a saved state.
+- **Its life.** It exists only during one run of the fast part, or while a CPU is [open](#two-cpus-in-step). An open CPU examines if the other CPU took the place of its page. The next run, a DMA channel or a load of a state never finds an old one. It is not in a saved state.
 
 ## Saved states
 

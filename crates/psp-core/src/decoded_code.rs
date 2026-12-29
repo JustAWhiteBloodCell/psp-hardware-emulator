@@ -45,6 +45,12 @@ impl DecodedCode {
         self.entry(offset & !((1 << PAGE_BITS) - 1))
     }
 
+    /// It has the same value again after `SLOTS` new pages.
+    #[inline]
+    pub fn next_slot(&self) -> usize {
+        self.next
+    }
+
     #[inline]
     pub fn at(&self, entry: usize) -> Decoded {
         self.entries.get(entry).copied().unwrap_or_default()

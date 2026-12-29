@@ -3,8 +3,8 @@
 use super::{MediaEngine, View};
 use crate::{
     bus::Bus,
-    cpu::Stop,
-    cpu_clock::UsualClock,
+    cpu::{Cpu, OpenCpu, Stop},
+    cpu_clock::{CpuClock, UsualClock},
     quiet_ticks::{finish_instructions, run_ticks},
     system_registers::MediaEngineState,
 };
@@ -43,6 +43,30 @@ impl MediaEngine {
         self.cpu.set_interrupt(signal);
         self.is_in_reset = false;
         true
+    }
+
+    /// Does ticks in which the two CPUs only need the fast part, and gives their number. If it is
+    /// not `limit`, one CPU needs `step`. This CPU is in the next tick, and the ones after it are not.
+    pub(crate) fn run_open(
+        &mut self,
+        main: &mut Cpu,
+        clock: &mut CpuClock,
+        shared: &mut Bus,
+        limit: u32,
+    ) -> u32 {
+        let mut main = OpenCpu::new(main, clock);
+        let mut own = OpenCpu::new(&mut self.cpu, &mut self.speed.clock);
+        let mut done = 0;
+        while done < limit
+            && main.run_tick(&mut shared.memory)
+            && own.run_tick(&mut View::new(&mut self.private, shared))
+        {
+            done += 1;
+        }
+        main.close();
+        own.close();
+        shared.advance(done);
+        done
     }
 
     /// Starts the next tick in a short loop.

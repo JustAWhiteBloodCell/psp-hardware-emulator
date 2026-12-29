@@ -691,6 +691,30 @@ The total is 14.9 ms for each frame, or 12 % of the CPU part. No other scene bec
 - **The position of the code has a large effect.** With the loads and stores in their own function, the mission needed 8.05 s and not 7.21 s. Measure each change of `cpu/fast.rs` in the mission.
 - **A shorter path for operands without a prefix gave no visible gain.** We tried it for the scalar product, and the emulator does not have it.
 
+## The two CPUs stay open
+
+On 2026-12-29, we measured the loop that keeps the [two CPUs open](design.md#two-cpus-in-step) during many ticks. Before this change, each tick examined the interrupts, the mode, the timer and the page of code of each CPU again. The base is `e904374`.
+
+These are times for each frame of the mission, on the GPU of a virtual machine with the profile `fast`. A clock in the program measured approximately 39 frames, after the first 5 frames. "Without the lists" is the frame without the work for the graphics lists. Each number is the mean of two alternate runs. The position of the code can change the times, so we built each program with three positions:
+
+| Position of the code | Frame before | Frame after | Without the lists, before | Without the lists, after |
+|---|---|---|---|---|
+| Usual | 184.8 ms | 176.8 ms | 110.7 ms | 101.4 ms |
+| Blocks at 32 bytes | 186.3 ms | 176.5 ms | 111.1 ms | 100.1 ms |
+| Blocks at 64 bytes | 183.2 ms | 173.9 ms | 108.0 ms | 99.1 ms |
+
+- **The gain is 8 ms to 10 ms for each frame**, or approximately 5 %. The new program was faster in each of the six pairs, by 6.5 ms to 13.2 ms.
+- **The inline functions are necessary.** Without `#[inline(always)]`, the compiler made a call for each instruction. The part without the lists was then 1 ms to 9 ms slower than before in each of the six pairs.
+- **The other scenes stay the same.** These are the means of 4 alternate runs, for each frame:
+
+  | Scene | Before | After |
+  |---|---|---|
+  | Title, 180 frames | 11.66 ms | 11.67 ms |
+  | Menu of 6.61, 247 frames | 5.89 ms | 5.68 ms |
+  | Menu of 1.50, 400 frames | 4.53 ms | 4.51 ms |
+
+- **The pictures and the saved states are equal**: 46 pictures of the mission, 201 of the title, 268 of the menu of 6.61 and 1,064 of the menu of 1.50. We compared one saved state at the end of each scene.
+
 ## Five changes without a gain
 
 On 2026-12-27 and 2026-12-28, we tried five small changes in other parts of the emulator. None of them gave a reliable gain of 1 ms for each frame, so the emulator has none of them.
@@ -709,6 +733,7 @@ These are times of 60 frames of the mission without the work of the renderer, as
 
 The first three rows are on commit `0469643`. The two rows for the CPUs are on the same commit with the new clock, and the last row is on `f0f442e` with the new clock.
 
+- **The two rows for the CPUs have a later form with a gain.** See [The two CPUs stay open](#the-two-cpus-stay-open).
 - **A profile does not tell the gain of a change.** It gives the time in a part, and not the time that its removal saves. From the profile we expected 6 ms to 8 ms for each frame from the five changes together. Before you write a complete change, measure a trial that removes the part.
 - **A change below approximately 0.2 s for 60 frames is not reliable here.** The position and the inlining of the code of the fast path possibly change the time by the same quantity. This cause is a `guess`. The last change is an example: it is only in the graphics engine, and it made the mission slower. A count of the instructions of the host, with a tool such as `perf`, can test this.
 - **Measure a small gain again on a different base.** The gain of the clock was not there on the second base.
