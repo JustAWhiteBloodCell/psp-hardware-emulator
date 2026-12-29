@@ -215,7 +215,7 @@ The sequence is the sequence of the work. The first group has what the first gam
 | `files-disc` | Read by path and by sector number, seek, folders, also asynchronous | `guest/suite/files-disc` | See [Files on the disc](#files-on-the-disc) |
 | `graphics` | Areas of the [page](hardware/graphics-engine.md): lists, shapes, transformation, textures, blending, pixel tests and copies | `guest/suite/graphics` | It reads the pixels from the graphics memory. See [Graphics](#graphics) |
 | `shading` | Light, fog, smooth colors and linear filters | `guest/suite/shading` | See [Shading](#shading) |
-| `vertices` | Morphing, bones and curved surfaces | `guest/suite/vertices` | See [Vertices](#vertices) |
+| `vertices` | Morphing, bones, curved surfaces and the limits of a shape | `guest/suite/vertices` | See [Vertices](#vertices) |
 | `texels` | Texture levels, the filter for a smaller picture, compressed textures and dithering | `guest/suite/texels` | See [Texels](#texels) |
 | `buffers` | Drawn buffers that the GE or the CPU uses again: as a texture, a copy, a palette, vertices, or with a different format | `guest/suite/buffers` | See [Buffers](#buffers) |
 | `display` | Vertical blank, pixel formats, change of the buffer, and the frame time | `guest/suite/display` | See [Display](#display) |
@@ -628,7 +628,7 @@ The program has 22 checks. It uses the code of `graphics` for its lists.
 
 ### Vertices
 
-The program has 37 checks. It uses the code of `graphics` for its lists. Most checks compare all 4096 pixels of the buffer, so a pixel outside the figure is also a failure.
+The program has 54 checks. It uses the code of `graphics` for its lists. Most checks compare all 4096 pixels of the buffer, so a pixel outside the figure is also a failure.
 
 | Area | Checks |
 |---|---|
@@ -637,11 +637,24 @@ The program has 37 checks. It uses the code of `graphics` for its lists. Most ch
 | Bezier surfaces | The area, two patches, 0 divisions, 2 lines of points, the colors of the two triangles, a curve, points and lines |
 | Splines | No open edge, all edges open, and only the first edge of U open |
 | Surfaces with matrices | The area, the normal with its two signs, and the texture coordinates that the GE makes |
+| Limits of a shape | X, Y and Z exactly at W and at -W, and one step outside. Triangles exactly on Z = -W, and one step outside. A position and a sum with 17 bits at the limit |
 
 - The expected values are `documented` on the page of the graphics engine. All weights are powers of 2, and all sides are far from the centers of the pixels. Thus the open questions of the page have no effect.
 - Two sources disagree about the bone weights of morph vertices. The program shows the pixels for each of the two rules as a `measure`. A console can give the answer. See [Morphing](hardware/graphics-engine.md#morphing).
-- On 1.50, all 37 checks passed from the disc and from the stick. With the deliberate error, the result was `FAIL`. `inferred` from the runs in the emulator, with the software driver
-- It does not examine a surface with morph vertices, bones or indices, the lines of a surface with more than one division, and the culling of a surface.
+- **Limits.** The rules are on the page of the graphics engine, in [Clipping](hardware/graphics-engine.md#clipping) and [Precision of the matrices](hardware/graphics-engine.md#precision-of-the-matrices). W is 1, and one step is 1/32768, the smallest step above 1 with 16 bits. The checks for X, Y and Z draw a rectangle without the clamp of the depth and with it, and add the correct pixels of the two pictures. Thus the correct number is `0x2000`. The page does not name points in these rules, so the program does not use them.
+- On 1.50, all 54 checks passed from the disc and from the stick, with the software driver. They also passed from the disc on the [real GPU](#results-on-a-real-gpu), and the result file was equal. `inferred` from the runs in the emulator of `bd3d87c`
+- With the deliberate error of the first check, the form with 37 checks gave `FAIL`. For the limits, we put six errors into the shaders of the emulator, one at a time. Each of the 17 checks failed with one or more of them, and no other check failed:
+
+| Error in the shader | Checks that failed |
+|---|---|
+| A vertex at W is outside | `limit-x-high`, `limit-y-high`, `limit-z-high`, `limit-position-17-bits`, `limit-sum-17-bits` |
+| A vertex at -W is outside | `limit-x-low`, `limit-y-low`, `limit-z-low`, `limit-near-triangles` |
+| All limits are too large by 1/16384 | The six checks for X, Y and Z with `-outside`, `limit-near-triangles-outside`, `limit-sum-outside` |
+| A triangle on Z = -W is clipped | `limit-near-triangles` |
+| A sum keeps 17 bits | `limit-sum-17-bits` |
+| A position is rounded to the nearest number | `limit-position-17-bits` |
+
+- It does not examine a surface with morph vertices, bones or indices, the lines of a surface with more than one division, the culling of a surface, and points or lines at the limits.
 
 ### Texels
 

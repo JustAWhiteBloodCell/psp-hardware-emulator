@@ -5,5 +5,6 @@
 void examine_morphing(void);
 void examine_bones(void);
 void examine_surfaces(void);
+void examine_limits(void);
 
 #endif
