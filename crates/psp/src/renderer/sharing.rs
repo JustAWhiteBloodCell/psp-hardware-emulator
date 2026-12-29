@@ -1,7 +1,7 @@
 //! Finds the pieces that can share a render pass. See docs/design.md#shared-passes
 
 use super::{
-    groups::{Corners, overlap},
+    groups::{Corners, is_one_point, overlap},
     pieces::Piece,
     tiles::Tiles,
 };
@@ -23,7 +23,8 @@ struct Pass {
     copy: Option<Area>,
 }
 
-/// All triangles of the pieces until now, with the areas that limit them.
+/// The triangles of the pieces until now, with the areas that limit them. Those at one point have no
+/// pixels, so they are not here.
 struct Changes {
     triangles: Vec<(Corners, Area)>,
     tiles: Tiles,
@@ -79,7 +80,8 @@ impl Changes {
     fn touch(&self, piece: &Piece<'_>, start: usize) -> bool {
         let range = (start, self.triangles.len());
         with_triangles(piece, |triangles| {
-            triangles.iter().any(|triangle| {
+            let mut triangles = triangles.iter().filter(|triangle| !is_one_point(triangle));
+            triangles.any(|triangle| {
                 self.tiles.any(triangle, range, |other| {
                     let (other, area) = &self.triangles[other];
                     have_common_pixels(*area, piece.area) && overlap(triangle, other)
@@ -89,12 +91,14 @@ impl Changes {
     }
 
     fn add(&mut self, piece: &Piece<'_>) {
-        with_triangles(piece, |triangles| {
-            for triangle in triangles {
-                self.tiles.add(self.triangles.len(), triangle);
-                self.triangles.push((*triangle, piece.area));
-            }
-        });
+        with_triangles(piece, |triangles| self.add_triangles(triangles, piece.area));
+    }
+
+    fn add_triangles(&mut self, triangles: &[Corners], area: Area) {
+        for triangle in triangles.iter().filter(|triangle| !is_one_point(triangle)) {
+            self.tiles.add(self.triangles.len(), triangle);
+            self.triangles.push((*triangle, area));
+        }
     }
 }
 
@@ -129,5 +133,25 @@ fn both(first: Area, second: Area) -> Area {
             first.start.1.min(second.start.1),
         ),
         end: (first.end.0.max(second.end.0), first.end.1.max(second.end.1)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_triangle_at_one_point_is_not_a_change() {
+        let mut changes = Changes {
+            triangles: Vec::new(),
+            tiles: Tiles::new(),
+        };
+        let area = Area {
+            start: (0, 0),
+            end: (479, 271),
+        };
+        let with_pixels = [[0.0, 0.0], [8.0, 0.0], [0.0, 8.0]];
+        changes.add_triangles(&[[[5.0; 2]; 3], with_pixels, [[0.0; 2]; 3]], area);
+        assert_eq!(changes.triangles, [(with_pixels, area)]);
     }
 }

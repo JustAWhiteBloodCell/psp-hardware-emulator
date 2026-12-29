@@ -55,6 +55,9 @@ fn divide(
     let mut groups = Vec::new();
     let mut start = 0;
     for (index, shape) in shapes.iter().enumerate() {
+        if is_one_point(shape) {
+            continue;
+        }
         if overlaps(start..index, shape) {
             groups.push(start..index);
             start = index;
@@ -87,6 +90,13 @@ pub fn covered_area(triangles: &[Corners], area: Area) -> Option<Area> {
     })
 }
 
+/// The clip shader writes such a triangle if a shape needs only one or none. It has no pixels, because
+/// each point, line or rectangle with pixels has different corners.
+pub fn is_one_point(&[first, second, third]: &Corners) -> bool {
+    let is_at_first = |corner: Point| (0..2).all(|axis| corner[axis] - first[axis] == 0.0);
+    is_at_first(second) && is_at_first(third)
+}
+
 /// The box around the triangle has an area. If the triangle in it has none, the copy is only larger.
 fn has_area(triangle: &Corners) -> bool {
     (0..2).all(|axis| {
@@ -102,7 +112,9 @@ pub fn corners(triangle: &Triangle) -> Corners {
 /// Two triangles are apart if all corners of one are behind an edge of the other. Triangles with
 /// only an edge in common are also apart, because the GPU draws a pixel on it one time.
 pub fn overlap(first: &Corners, second: &Corners) -> bool {
-    !(is_apart_by_box(first, second)
+    !(is_one_point(first)
+        || is_one_point(second)
+        || is_apart_by_box(first, second)
         || has_edge_between(first, second)
         || has_edge_between(second, first))
 }
@@ -237,6 +249,52 @@ mod tests {
             lengths[usize::from(count > FEW)] += expected.len();
         }
         assert!(lengths.iter().all(|&groups| groups > 2_000), "{lengths:?}");
+    }
+
+    /// The clip shader writes many of them, because it always writes two triangles for a shape.
+    fn point(random: &mut Random) -> Corners {
+        [[(); 2].map(|()| random.below(1400) - 200.0); 3]
+    }
+
+    /// The comparison of the sides gives the same result as the rule for these triangles.
+    #[test]
+    fn a_triangle_at_one_point_overlaps_no_other() {
+        let mut random = Random(1);
+        let mut place = || random.below(40) - 4.0;
+        for _ in 0..10_000 {
+            let other = [(); 3].map(|()| [place(), place()]);
+            let point = [[place(), place()]; 3];
+            assert!(has_edge_between(&point, &other), "{point:?} {other:?}");
+            assert!(!overlap(&point, &other) && !overlap(&other, &point));
+        }
+        let endless = [[0.0, 0.0], [f64::INFINITY, 0.0], [0.0, f64::INFINITY]];
+        assert!(!overlap(&[[1.0; 2]; 3], &endless) && !overlap(&endless, &[[1.0; 2]; 3]));
+    }
+
+    #[test]
+    fn triangles_at_one_point_do_not_change_the_groups() {
+        let mut search = GroupSearch::new();
+        for seed in 1..=200 {
+            let mut random = Random(seed);
+            let count = random.below(300) as usize;
+            let mut shape = || {
+                if random.below(4) < 3.0 {
+                    point(&mut random)
+                } else {
+                    random.triangle()
+                }
+            };
+            let shapes: Vec<Corners> = (0..count).map(|_| shape()).collect();
+            assert_eq!(search.groups(&shapes), slow_groups(&shapes), "seed {seed}");
+        }
+    }
+
+    /// If they are in the table, the search compares each of them with all others at its place.
+    #[test]
+    fn a_triangle_at_one_point_is_not_in_the_table() {
+        let mut search = GroupSearch::new();
+        let groups = search.groups(&[[[5.0; 2]; 3]; 100]);
+        assert_eq!((groups.len(), search.end), (1, 0));
     }
 
     /// The squares of a net have edges in common, so all of them are one group.

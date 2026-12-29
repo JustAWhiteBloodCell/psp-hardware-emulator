@@ -1010,7 +1010,22 @@ These trials remove a part with each second group of waiting draws, so one run h
 
 - **We did not compare the pictures of the trials.** "Equal" is a conclusion, because the trial uses the results of the normal program.
 - **One round without the passes was very different** (-6.4 ms). The five others gave 9.8 ms to 11.8 ms.
-- **Most triangles in the search have no pixels.** In a part of the recording with 545,000 triangles, 76 % are only one point, and 5 % have three corners in a line. The clip shader always writes two triangles for each shape, also if it needs none. Such a triangle overlaps no other, but the search compares it.
+- **Most triangles in the search have no pixels.** In a part of the recording with 545,000 triangles, 76 % are only one point, and 5 % have three corners in a line. The clip shader always writes two triangles for each shape, also if it needs none. Such a triangle overlaps no other, but the search compared it. A [later change](#triangles-without-pixels) leaves out those at one point.
+
+## Triangles without pixels
+
+A frame of the mission is 7.4 ms faster if the searches for groups and [shared passes](design.md#shared-passes) leave out the triangles at one point. We measured this on 2026-12-29 on commit `da4078b` with the change, with the profile `fast` and with the GPU in a virtual machine. The runs had no window, and a load of 1.0 to 3.8.
+
+The [table before this change](#limits-of-the-gains) shows that these are 76 % of the triangles. One program used the rule for each second group of waiting draws, and a second run had the opposite sequence. The control used the old way for all of them.
+
+| Part | Gain in eight rounds | Median | Control |
+|---|---|---|---|
+| Complete frame | 6.5, 7.1, 8.4, 7.4, 7.0, 8.7, 7.4, 8.9 ms | **7.4 ms** | 0.0 ms (-1.1 to 1.4) |
+| Groups and pieces, 11.8 ms before | 6.5 to 7.2 ms | 6.6 ms | 0.0 ms |
+| Shared passes, 4.2 ms before | 0.9 to 1.1 ms | 1.1 ms | 0.0 ms |
+
+- **The result is equal.** In 45 frames of the mission, the old and the new way gave the same 272,879 pieces and 100,554 passes. The pictures of the title (301), the mission (61) and the menu of 6.61 (268) had no different pixel, with the software driver and with the GPU.
+- **The rule is exact.** It uses only triangles with three equal corners in the output of the clip shader. A line or an almost empty triangle stays in the search.
 
 ## Possible changes
 
