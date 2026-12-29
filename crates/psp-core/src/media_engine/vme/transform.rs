@@ -3,7 +3,7 @@
 use super::{
     addresses,
     arithmetic::{add, multiply},
-    element::{Element, Operation},
+    element::{Element, Operation, Source},
     fields::{ELEMENTS, Words},
     memory::{BUFFER, GROUP, VmeMemory},
 };
@@ -44,7 +44,7 @@ impl Transform {
         for (index, element) in elements.iter().enumerate() {
             let word = words.get(4 * index as u32);
             let is_known = element.operation == Operation::Product
-                && (element.front, element.back) == (index, index % 2 * 2 + 1)
+                && (element.front, element.back) == (Some(Source::Front(index)), index % 2 * 2 + 1)
                 && element.has_arithmetic_of(&first);
             word.check(is_known, "an element of a transform")?;
         }

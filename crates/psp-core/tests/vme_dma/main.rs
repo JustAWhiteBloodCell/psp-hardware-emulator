@@ -5,6 +5,7 @@ mod filter;
 mod lines;
 mod rotation;
 mod run;
+mod sources;
 mod waves;
 
 use psp_core::{

@@ -3,7 +3,7 @@
 use super::{
     addresses::Generator,
     arithmetic::{Accumulator, join},
-    element::{Element, Operation},
+    element::{Element, Operation, Source},
     fields::{DEVICE, ELEMENTS},
     memory::{BUFFER, GROUP, VmeMemory},
     program::Loops,
@@ -83,20 +83,17 @@ impl Lane {
         if element.operation == Operation::Nothing {
             return Err(absent("an output of an element without an operation"));
         }
-        let back = loops.backs[element.back].ok_or(absent("no back input for the element"))?;
-        let front = if element.operation.has_front() {
-            let front = loops.fronts[element.front];
-            Some(front.ok_or(absent("no front input for the element"))?)
-        } else {
-            None
-        };
-        if element.operation.accumulates() && back.sum.is_none() {
+        let port = |source, what| Port::of(loops, source).ok_or(absent(what));
+        let back = port(Source::Back(element.back), "no back input for the element")?;
+        let front = element.front;
+        let front = front.map(|source| port(source, "no front input for the element"));
+        if element.operation.accumulates() && back.generator.sum.is_none() {
             return Err(absent("an accumulator without a start in the element"));
         }
         Ok(Self {
             element,
-            front: front.map(|generator| Port::new(GROUP, element.front, generator)),
-            back: Port::new(0, element.back, back),
+            front: front.transpose()?,
+            back,
             accumulator: Accumulator::default(),
         })
     }
@@ -128,6 +125,15 @@ struct Port {
 }
 
 impl Port {
+    /// Returns nothing if the generator of the buffer has no work.
+    fn of(loops: &Loops, source: Source) -> Option<Self> {
+        let (group, buffer, generators) = match source {
+            Source::Front(buffer) => (GROUP, buffer, &loops.fronts),
+            Source::Back(buffer) => (0, buffer, &loops.backs),
+        };
+        Some(Self::new(group, buffer, generators[buffer]?))
+    }
+
     fn new(group: u32, buffer: usize, generator: Generator) -> Self {
         Self {
             base: group + BUFFER * buffer as u32,

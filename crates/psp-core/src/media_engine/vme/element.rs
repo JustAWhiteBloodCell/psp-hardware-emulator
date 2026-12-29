@@ -16,7 +16,7 @@ pub(super) enum Operation {
 }
 
 impl Operation {
-    pub(super) fn has_front(self) -> bool {
+    fn has_front(self) -> bool {
         match self {
             Self::Nothing | Self::Pass | Self::LargestMagnitude => false,
             Self::Product | Self::NegatedProduct | Self::SumOfProducts => true,
@@ -31,11 +31,30 @@ impl Operation {
     }
 }
 
+/// Where an input comes from. The number is the buffer.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Source {
+    Front(usize),
+    Back(usize),
+}
+
+impl Source {
+    fn front(word: Word) -> Result<Self, Fault> {
+        let buffer = word.bits(28, 2) as usize;
+        match word.bits(30, 2) {
+            0 => Ok(Self::Front(buffer)),
+            1 => Ok(Self::Back(buffer)),
+            _ => Err(word.fault("the source of the front input")),
+        }
+    }
+}
+
 #[derive(Clone, Copy)]
 pub(super) struct Element {
     pub(super) operation: Operation,
-    /// The buffer of each input.
-    pub(super) front: usize,
+    /// Nothing if the operation has only a back input.
+    pub(super) front: Option<Source>,
+    /// The buffer.
     pub(super) back: usize,
     /// The number of bits, with the sign.
     pub(super) limit: Option<u32>,
@@ -50,7 +69,7 @@ impl Element {
     }
 
     pub(super) fn new(word: Word) -> Result<Self, Fault> {
-        word.require(0xCE40_0000, 0x0200_0000)?;
+        word.require(0x0E40_0000, 0x0200_0000)?;
         let limit = word.bits(7, 5);
         word.check(matches!(limit, 0 | 16 | 24), "the limit of a result")?;
         let operation = match word.bits(12, 10) {
@@ -62,9 +81,15 @@ impl Element {
             0x240 => Operation::SumOfProducts,
             _ => return Err(word.fault("the operation")),
         };
+        let front = if operation.has_front() {
+            Some(Source::front(word)?)
+        } else {
+            word.require(0xC000_0000, 0)?;
+            None
+        };
         Ok(Self {
             operation,
-            front: word.bits(28, 2) as usize,
+            front,
             back: word.bits(23, 2) as usize,
             limit: (limit != 0).then_some(limit),
             rounds: word.bit(6),

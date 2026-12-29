@@ -36,6 +36,13 @@ impl Chip {
         self.change(words);
     }
 
+    /// Each input and output uses the generator of its own buffer. Without this, all use the first.
+    pub(super) fn separate_buffers(&mut self) {
+        for map in [0x70, 0x74, 0x78] {
+            self.set(map, 0x3210);
+        }
+    }
+
     fn change(&mut self, words: &[(u32, u32)]) {
         for &(offset, value) in words {
             self.set(offset, value);
