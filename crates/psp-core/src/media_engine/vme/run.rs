@@ -1,11 +1,11 @@
 //! The run of a configuration with loops. See docs/hardware/vme.md#run
 
 use super::{
-    addresses::Generator,
     arithmetic::{Accumulator, join},
     element::{Element, Operation, Source},
-    fields::{DEVICE, ELEMENTS},
-    memory::{BUFFER, GROUP, VmeMemory},
+    fields::ELEMENTS,
+    memory::VmeMemory,
+    port::{Port, Written, unsupported},
     program::Loops,
     sums::Terms,
 };
@@ -60,7 +60,7 @@ impl Output {
         let outputs = loops.outputs.iter().enumerate();
         let outputs = outputs.filter_map(|(buffer, generator)| {
             Some(Self {
-                port: Port::new(0, buffer, (*generator)?),
+                port: Port::output(buffer, (*generator)?),
                 terms: loops.sums.terms[buffer],
             })
         });
@@ -83,7 +83,7 @@ impl Lane {
         if element.operation == Operation::Nothing {
             return Err(absent("an output of an element without an operation"));
         }
-        let port = |source, what| Port::of(loops, source).ok_or(absent(what));
+        let port = |source, what| Port::input(loops, source).ok_or(absent(what));
         let back = port(Source::Back(element.back), "no back input for the element")?;
         let front = element.front;
         let front = front.map(|source| port(source, "no front input for the element"));
@@ -115,77 +115,5 @@ impl Lane {
             self.accumulator.clear();
         }
         Ok(self.accumulator.turn(&self.element, front, back))
-    }
-}
-
-/// A generator, and the address of the first word of its buffer.
-struct Port {
-    base: u32,
-    generator: Generator,
-}
-
-impl Port {
-    /// Returns nothing if the generator of the buffer has no work.
-    fn of(loops: &Loops, source: Source) -> Option<Self> {
-        let (group, buffer, generators) = match source {
-            Source::Front(buffer) => (GROUP, buffer, &loops.fronts),
-            Source::Back(buffer) => (0, buffer, &loops.backs),
-        };
-        Some(Self::new(group, buffer, generators[buffer]?))
-    }
-
-    fn new(group: u32, buffer: usize, generator: Generator) -> Self {
-        Self {
-            base: group + BUFFER * buffer as u32,
-            generator,
-        }
-    }
-
-    fn address(&self, turn: u32) -> Result<u32, Fault> {
-        let address = self.generator.address(turn);
-        if address < BUFFER {
-            Ok(self.base + address)
-        } else {
-            Err(unsupported("an address after the buffer", address))
-        }
-    }
-}
-
-/// The smallest number of turns between a write and a read of the same word that the program uses.
-/// We do not know the delays of the VME, so an earlier read is a fault.
-const DELAY: u32 = 5;
-
-/// The last turn, plus 1, that wrote each word of the first group.
-struct Written(Vec<u32>);
-
-impl Default for Written {
-    fn default() -> Self {
-        Self(vec![0; ELEMENTS * BUFFER as usize])
-    }
-}
-
-impl Written {
-    fn add(&mut self, address: u32, turn: u32) {
-        if let Some(last) = self.0.get_mut(address as usize) {
-            *last = turn + 1;
-        }
-    }
-
-    fn check(&self, address: u32, turn: u32) -> Result<(), Fault> {
-        match self.0.get(address as usize) {
-            Some(&last @ 1..) if turn + 1 < last + DELAY => {
-                let what = "an early read after a write of the word";
-                Err(unsupported(what, address))
-            }
-            Some(_) | None => Ok(()),
-        }
-    }
-}
-
-fn unsupported(what: &'static str, value: u32) -> Fault {
-    Fault::Unsupported {
-        device: DEVICE,
-        what,
-        value,
     }
 }

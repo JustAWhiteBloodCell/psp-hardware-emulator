@@ -11,6 +11,7 @@ mod dma;
 mod element;
 mod fields;
 mod memory;
+mod port;
 mod program;
 mod run;
 mod sums;
