@@ -1,12 +1,14 @@
 //! The memory of the configuration. See docs/hardware/vme.md#configurations
 
 use super::{
-    COMMAND, Chip, LOCAL_ADDRESS,
+    COMMAND, Chip, LOCAL_ADDRESS, UNITS, VME_ADDRESS,
     run::{BACK, OUTPUT, elements, field},
+    unsupported,
 };
 use psp_core::{fault::Fault, saved_state::StateFile};
 
 const LOAD: u32 = 0x05;
+const LOAD_PART: u32 = 0x04;
 const CONFIGURATION: u32 = 0x040F_8000;
 const LAST: u32 = 0x1A0;
 const RAM: u32 = 0x0800_1000;
@@ -56,6 +58,60 @@ fn a_saved_state_has_the_configuration() {
     assert_eq!(chip.read(CONFIGURATION + LAST), 0);
     chip.select_other();
     assert_eq!(chip.read(CONFIGURATION + LAST), 0x100 + LAST);
+}
+
+impl Chip {
+    /// Loads words that are not in the configuration of `with_loaded_configuration`.
+    fn load_part(&mut self, first: u32, count: u32) -> Result<(), Fault> {
+        for word in 0..count {
+            self.store(RAM + 4 * word, 0x9000 + word)?;
+        }
+        self.run(&[
+            (LOCAL_ADDRESS, 0x4000_0000 | RAM),
+            (UNITS, count - 1),
+            (VME_ADDRESS, first),
+            (COMMAND, LOAD_PART),
+        ])
+    }
+}
+
+/// The program loads all words, or the 30 words from word 75.
+#[test]
+fn a_load_of_a_part_keeps_the_other_words() {
+    for (first, count) in [(0, 105), (75, 30), (3, 1), (10, 7), (104, 1)] {
+        let mut chip = Chip::with_loaded_configuration();
+        chip.load_part(first, count).unwrap();
+        for word in 0..105 {
+            let is_new = (first..first + count).contains(&word);
+            let expected = if is_new {
+                0x9000 + word - first
+            } else {
+                0x100 + 4 * word
+            };
+            let loaded = chip.read(CONFIGURATION + 4 * word);
+            assert_eq!(loaded, expected, "word {word} of {count} from {first}");
+        }
+        assert!(chip.is_line_active());
+        assert_eq!(chip.engine.warnings(), []);
+        chip.select_other();
+        assert_eq!(chip.read(CONFIGURATION + 4 * first), 0, "the other one");
+    }
+}
+
+#[test]
+fn a_part_after_the_last_word_is_a_fault() {
+    for (first, units, end) in [
+        (0, 105, 106),
+        (75, 30, 106),
+        (105, 0, 106),
+        (0xFFFF, u32::MAX, u32::MAX),
+    ] {
+        let mut chip = Chip::with_loaded_configuration();
+        chip.run(&[(UNITS, units), (VME_ADDRESS, first)]).unwrap();
+        let fault = unsupported("a part of the configuration with the end", end);
+        assert_eq!(chip.write(COMMAND, LOAD_PART), fault);
+        assert_eq!(chip.read(CONFIGURATION + LAST), 0x100 + LAST);
+    }
 }
 
 const COPY: u32 = 0x03;

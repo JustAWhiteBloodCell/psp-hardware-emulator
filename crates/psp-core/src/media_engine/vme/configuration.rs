@@ -12,13 +12,37 @@ use crate::{
 
 const DEVICE: &str = "VME configuration";
 const WORDS: usize = 105;
-pub(super) const SIZE: u32 = 4 * WORDS as u32;
+pub(super) const COUNT: u32 = WORDS as u32;
+pub(super) const SIZE: u32 = 4 * COUNT;
 
 /// The VME has two configurations, so the program can prepare the next run during a run. The
 /// load, the CPU and the run all use the selected one.
 pub(super) struct Configurations {
     words: [[u32; WORDS]; 2],
     is_second_selected: bool,
+}
+
+/// The words of the configuration that a load changes.
+#[derive(Clone, Copy)]
+pub(super) struct Part {
+    pub(super) from: PhysAddr,
+    pub(super) first: u32,
+    pub(super) count: u32,
+}
+
+impl Part {
+    pub(super) fn complete(from: PhysAddr) -> Self {
+        Self {
+            from,
+            first: 0,
+            count: COUNT,
+        }
+    }
+
+    /// The number of the word after the part.
+    pub(super) fn end(&self) -> u32 {
+        self.first.saturating_add(self.count)
+    }
 }
 
 impl Default for Configurations {
@@ -33,15 +57,16 @@ impl Default for Configurations {
 impl MediaEngine {
     pub(super) fn load_configuration(
         &mut self,
-        from: PhysAddr,
+        part: Part,
         shared: &mut Memory,
     ) -> Result<(), Fault> {
-        let mut words = [0; WORDS];
-        for (word, at) in words.iter_mut().zip((from.0..).step_by(4)) {
+        let configurations = self.vme.configurations.clone();
+        let mut configurations = configurations.borrow_mut();
+        let words = &mut configurations.selected()[part.first as usize..part.end() as usize];
+        for (word, at) in words.iter_mut().zip((part.from.0..).step_by(4)) {
             let at = PhysAddr(at);
             *word = u32::from_le_bytes(self.memory(at, shared)?.read(at)?);
         }
-        *self.vme.configurations.borrow_mut().selected() = words;
         Ok(())
     }
 }

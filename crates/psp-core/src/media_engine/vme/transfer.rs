@@ -1,6 +1,7 @@
 //! The work of the DMA of the VME. See docs/hardware/media-engine.md#dma-of-the-vme
 
 use super::{
+    configuration::Part,
     copy::{Copy, absent},
     dma::require,
     memory::{BUFFER, GROUP, VmeMemory},
@@ -9,7 +10,7 @@ use crate::{address::PhysAddr, fault::Fault, media_engine::MediaEngine, memory::
 
 #[derive(Clone, Copy)]
 pub(super) enum Transfer {
-    Load(PhysAddr),
+    Load(Part),
     /// The run after this load does nothing yet.
     LoadAndRun(PhysAddr),
     Run,
@@ -36,9 +37,9 @@ impl MediaEngine {
             return Ok(());
         };
         match transfer {
-            Transfer::Load(from) => self.load_configuration(from, shared)?,
+            Transfer::Load(part) => self.load_configuration(part, shared)?,
             Transfer::LoadAndRun(from) => {
-                self.load_configuration(from, shared)?;
+                self.load_configuration(Part::complete(from), shared)?;
                 self.vme.memory.borrow_mut().forget();
                 self.vme.configurations.borrow_mut().select_other();
             }

@@ -1,6 +1,7 @@
 //! The registers of the DMA of the VME. See docs/hardware/media-engine.md#dma-of-the-vme
 
 use super::{
+    configuration::{self, Part},
     copy::{Copy, Direction, Rows},
     transfer::Transfer,
 };
@@ -40,6 +41,7 @@ const WITHOUT_CACHE: u32 = 0x4000_0000;
 const PHYSICAL_BITS: u32 = 0x1FFF_FFFF;
 const LINE: u64 = 1 << 5;
 
+const LOAD_PART: u32 = 0x04;
 const LOAD: u32 = 0x05;
 const RUN: u32 = 0x18;
 const COPY_CONFIGURATION: u32 = 0x03;
@@ -124,7 +126,8 @@ impl VmeDma {
     fn transfer(&self, command: u32) -> Result<Transfer, Fault> {
         let transfer = match command {
             RUN => Some(Transfer::Run),
-            LOAD => self.local().map(Transfer::Load),
+            LOAD_PART => self.part().map(Transfer::Load),
+            LOAD => self.local().map(Part::complete).map(Transfer::Load),
             LOAD_AND_RUN => self.local().map(Transfer::LoadAndRun),
             COPY_CONFIGURATION => Some(Transfer::CopyConfiguration),
             SELECT_CONFIGURATION => Some(Transfer::SelectConfiguration),
@@ -154,15 +157,22 @@ impl VmeDma {
                 require(self.buffers == 0, "a copy with the buffers", self.buffers)?;
                 copy.check()
             }
-            Transfer::Load(_)
-            | Transfer::LoadAndRun(_)
+            Transfer::Load(part) => {
+                let is_known = part.end() <= configuration::COUNT;
+                let what = "a part of the configuration with the end";
+                require(is_known, what, part.end())?;
+                self.check_no_buffers()
+            }
+            Transfer::LoadAndRun(_)
             | Transfer::Run
             | Transfer::SelectConfiguration
-            | Transfer::CopyConfiguration => {
-                let what = "a configuration with the buffers";
-                require(self.buffers == 0, what, self.buffers)
-            }
+            | Transfer::CopyConfiguration => self.check_no_buffers(),
         }
+    }
+
+    fn check_no_buffers(&self) -> Result<(), Fault> {
+        let what = "a configuration with the buffers";
+        require(self.buffers == 0, what, self.buffers)
     }
 
     /// Only a copy of halves can start between two words.
@@ -180,6 +190,14 @@ impl VmeDma {
     fn local(&self) -> Option<PhysAddr> {
         let address = self.local_address?;
         Some(PhysAddr(address & PHYSICAL_BITS))
+    }
+
+    fn part(&self) -> Option<Part> {
+        Some(Part {
+            from: self.local()?,
+            first: self.vme_address?,
+            count: self.units?.saturating_add(1),
+        })
     }
 
     fn fill(&self, value: u32) -> Option<Transfer> {

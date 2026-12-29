@@ -338,7 +338,7 @@ fn a_transfer_that_we_do_not_know_is_a_fault() {
 
 #[test]
 fn a_command_without_its_parameters_is_a_fault() {
-    for command in [0x1D, FILL, CLEAR, COPY_TO_VME] {
+    for command in [0x04, 0x1D, FILL, CLEAR, COPY_TO_VME] {
         let mut chip = Chip::new();
         let fault = unsupported("the command without its parameters", command);
         assert_eq!(chip.write(COMMAND, command), fault);

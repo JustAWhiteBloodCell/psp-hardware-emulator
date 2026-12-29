@@ -30,6 +30,7 @@ A write to offset `0x08` of the DMA starts one of these operations. One sound fr
 
 | Value | Registers before it | Function | Label |
 |---|---|---|---|
+| `0x04` | `0x10`, `0x14`, `0x18` | Load a [part of a configuration](#load-of-a-part) from the local RAM. The MP3 decoder uses it | `inferred` |
 | `0x05` | `0x10` | Load a configuration from the local RAM | `inferred` |
 | `0x18` | None | Run the configuration | `inferred` |
 | `0x1D` | `0x10` | Load and run. It has the bits of `0x05` and `0x18` | `inferred` |
@@ -64,6 +65,15 @@ We compared the 11 codes with the tables of [2]:
 | 4 | Nothing. One of them is code 0 |
 
 We did not compare the two codes that only the other three configurations use.
+
+### Load of a part
+
+Command `0x04` loads some words of the selected configuration. Offset `0x10` of the DMA has the address in the RAM, `0x14` has the number of words minus 1, and `0x18` has the number of the first word. The label is `inferred` from the program of 1.50:
+
+- Almost all calls that we read load 105 words from word 0, which is a complete configuration.
+- Two calls load 30 words from word 75. The sum is also 105, so these parts end with the last word.
+
+It is a `guess` that the other words keep their values. If the end of the part is after word 104, the emulator stops, because no program that we know does this. To measure the two facts, load a complete configuration on a console, and then a part. Read all words at `0x040F8000`.
 
 ### Two configurations
 
