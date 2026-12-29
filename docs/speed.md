@@ -99,7 +99,7 @@ We measured this at commit `d73f429`:
 
 ### The writes in one place
 
-`clip.comp` wrote complete triangles in many places, and the driver compiled each place again. The shader now puts the six corners into an array, and `main` writes them in one loop. It also calculates each corner in one place. We used each version one time without a cache, in two rounds:
+`clip.comp` wrote complete triangles in many places, and the driver compiled each place again. The shader now puts the six corners into an array, and `main` writes them in one loop. It also calculates the corners in one place. We used each version one time without a cache, in two rounds:
 
 | Version of `clip.comp` | First use, software driver |
 |---|---|
@@ -107,7 +107,7 @@ We measured this at commit `d73f429`:
 | Only one value for each write, with wrong results | 5.4 s and 5.4 s |
 | Without the table for 1 / W, with wrong results | 10.4 s and 10.3 s |
 | Only the writes in one place | 9.3 s and 9.3 s |
-| Now | 3.8 s and 3.8 s |
+| The two changes, commit `c3d33da` | 3.8 s and 3.8 s |
 
 The two versions with wrong results only show which part costs the time.
 
@@ -124,18 +124,33 @@ In each measurement, the two scenes save almost the same time, although one has 
 
 A second measurement does not contain the start and the first frames after the load of a state. It also has alternate rounds on this GPU. Each value is the median for one frame:
 
-| Scene | Rounds | Before | Now |
+| Scene | Rounds | Before | Commit `c3d33da` |
 |---|---|---|---|
 | Menu of 6.61 | 16 | 4.80 ms | 5.14 ms |
 | Mission of a game | 8 | 154.75 ms | 157.43 ms |
 
 **The mission has no clear difference.** The median of the differences in each round is 0.1 ms, and the new shader is the faster one there. But single rounds differ by up to 20 ms.
 
-**The menu of 6.61 is slower with this change.** It was slower in 14 of 16 rounds, and the median of the differences is 0.32 ms. We do not know the cause yet. A frame of the menu still needs less than the 16.7 ms of full speed.
+**The menu of 6.61 was slower with this commit.** It was slower in 14 of 16 rounds, and the median of the differences is 0.32 ms.
+
+**The cause was corners that no shape uses.** The commit calculated four corners for each shape. But a rectangle or a line needs only two, and a point needs one. The shader now calculates only the necessary corners.
+
+We measured this on 2026-12-29. One program read each shader from a file, so only the shader was different. The menu had 16 alternate rounds on the same GPU, without the start. The first use is with the software driver, in two rounds:
+
+| Version of `clip.comp` | Median of the differences to the shader before `c3d33da` | Slower in | First use |
+|---|---|---|---|
+| Commit `c3d33da` | +0.49 ms | 16 rounds | 4.0 s and 4.2 s |
+| Now, only the necessary corners | -0.10 ms | 5 rounds | 3.8 s and 4.4 s |
+| An early end for shapes that are not visible | +0.45 ms | 16 rounds | 3.8 s and 4.3 s |
+| An array of four corners, not six | +0.43 ms | 15 rounds | 3.9 s and 4.2 s |
+
+The -0.10 ms is not a proven gain. The title and the mission of a game have no clear difference in 6 rounds.
+
+**The position of data in the program also changes the times.** In 9 rounds, 113,920 bytes of unused data made a frame of this menu approximately 0.4 ms longer. Thus a difference below approximately 0.5 ms between two programs does not prove a change.
 
 Between the first two measurements, we gave a known value to one vertex that the shader does not use. We do not know why the second gain is smaller.
 
-**The results are equal.** A trial program gave 1,048,576 random shapes of all five types to the two shaders, also with infinity, NaN, 0 and very large numbers. All bits were equal, with the software driver and on the GPU. A version without the test for visible shapes gave differences. This program is not in git, because it needs the old shader. The pictures of the two scenes were also equal.
+**The results are equal.** A trial program gave 1,048,576 random shapes of all five types to the two shaders, also with infinity, NaN, 0 and very large numbers. All bits were equal, with the software driver and on the GPU. A version without the test for visible shapes gave differences. This program is not in git, because it needs the old shader. The pictures of the two scenes were also equal. The present shader has the same result in this trial, and the 134 pictures of the menu of 6.61 are also equal with the two drivers.
 
 **We did not measure** a GPU without a virtual machine, a different game or a different version of Mesa.
 
