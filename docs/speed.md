@@ -1110,6 +1110,47 @@ One program has a switch that changes with each frame. A second run has the oppo
 
 **Not tested:** other scenes, a window and a GPU without a virtual machine. We did not compare pictures. The comparison of the saved states was after 20 frames, with the switch on in each second frame.
 
+## The lists, the Media Engine and the VME
+
+These are the parts of a [frame of the mission](#the-parts-of-a-mission-frame) that had no removal trial before. **Two trials with an equal result have a limit of more than 3 ms: the vertices with 4.1 ms to 4.6 ms, and the runs of the VME with 3.3 ms to 3.5 ms.** These are limits for a complete removal, so a real change gives less. We measured this on 2026-12-29 at commit `8e6d02c`, with the profile `fast`, without a window and with the GPU in a virtual machine.
+
+### The work of these parts
+
+The times come from samples, as the means of four runs of 39 frames. The [loop that keeps the two CPUs open](#the-two-cpus-stay-open) already made the Media Engine faster: it needed 14.8 ms before.
+
+| Part | Time | Work for each frame |
+|---|---|---|
+| Media Engine | 10.7 ms | 347,000 instructions on the fast path, and 15,000 single steps |
+| Lists and vertices | 8.0 ms | 96,400 commands and 8,800 draws with 59,400 vertices |
+| VME | 4.5 ms | 193 runs, 48 copies with 12,500 words, and 142 loads of a configuration |
+
+- **Lists:** the read of the vertices needs 4.2 ms, the commands 1.9 ms, and the vertices of an open shape 1.0 ms. The other work of the draws needs 1.0 ms.
+- **VME:** the runs need 4.0 ms. The calculation of the addresses is 1.5 ms of this.
+- **Media Engine:** 97 % of its instructions on the fast path are in the ticks of the two CPUs.
+
+### Removal trials of these parts
+
+The method is that of the [main CPU](#removal-trials): one program with a switch for each second frame, and a second run with the opposite sequence. The times are without the renderer. Each value is the mean of two rounds of 39 frames, and each column has a different position of the code.
+
+| Removed part | Usual | Blocks at 32 bytes | Blocks at 64 bytes | Saved state |
+|---|---|---|---|---|
+| Nothing (the control) | 0.2 ms | -0.8 ms | 0.0 ms | Equal |
+| Nothing, but second copies of the three functions | -0.3 ms | 0.2 ms | 0.0 ms | Equal |
+| All work for the vertices: they come from a recording | 4.2 ms | 4.1 ms | 4.6 ms | Equal |
+| The copy of all vertices for an open shape, if there is none | 0.9 ms | 1.1 ms | 0.9 ms | Equal |
+| The runs of the VME: their results come from a recording | 3.5 ms | 3.4 ms | 3.3 ms | Equal |
+| The search for a private device before each access of the Media Engine to the main RAM | 0.4 ms | 0.4 ms | 0.2 ms | Equal |
+| The change between the CPUs in each tick: 64 ticks for each CPU | 5.2 ms | 6.0 ms | 4.8 ms | **Different** |
+
+- **The copy for an open shape is a real change, not only a limit.** `OpenShape::add` copies all vertices of each draw, also if no earlier shape continues. The gain of 1 ms is also in the limit for the vertices. It is near the noise in the complete frame, but the clock of the lists shows 0.9 ms to 1.0 ms in all three programs.
+- **The emulator must not use the 64 ticks**, because the result is different. The limit was 14.5 ms before the CPUs stayed open, so most of this cost is gone.
+- **The Media Engine has no other trial.** We know no exact removal of its instructions without a [JIT](#what-a-jit-can-give).
+- **The other work of the lists has no trial.** The samples give it less than 3 ms: the commands and the other work of the draws.
+- **One round of a control does not count.** Its frames 5 and 6 needed 1,179 ms and 326 ms, and all other frames were usual. We do not know the cause. Two new rounds replaced it, so this value has three rounds. The second row has four rounds in the same column.
+- **The first trial of the vertices was wrong.** It gave only 0.3 ms to 1.6 ms, because the recording was not in the cache of the host. The program of the table copies each draw into a small buffer first, in all modes, and this time does not count. It had its own control: -0.2 ms, 0.2 ms and 0.1 ms. The complete frame, with this copy and the renderer, gained 3.1 ms to 3.5 ms.
+
+**Not tested:** other scenes, a window, and a GPU without a virtual machine. We did not compare pictures. The comparison of the saved states was after 20 frames.
+
 ## Triangles without pixels
 
 A frame of the mission is 7.4 ms faster if the searches for groups and [shared passes](design.md#shared-passes) leave out the triangles at one point. We measured this on 2026-12-29 on commit `da4078b` with the change, with the profile `fast` and with the GPU in a virtual machine. The runs had no window, and a load of 1.0 to 3.8.
