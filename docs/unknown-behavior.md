@@ -38,9 +38,14 @@ All programs in this table are parts of 6.61, except in the last row. "Count" is
 2. It writes a matrix of 64 bytes at `0x09090800`, with the cache. The two addresses are the same place in the memory.
 3. It starts the list. Between step 1 and step 3, no `cache` instruction writes these 64 bytes back.
 
-**What we think.** The matrix has the size of one [line of the cache](hardware/boot-rom.md#caches). On a console, it probably stays in the cache, and the graphics engine reads the list. The emulator has [no cache](hardware/cpu.md#cache), so the matrix replaces the first 16 commands. This is `inferred` from the trace of our run.
+**What we think.** The matrix has the size of one [line of the cache](hardware/boot-rom.md#caches). The emulator has [no cache](hardware/cpu.md#cache), so the matrix always replaces the first 16 commands. We made a trial with a cache, on a branch that is not merged. In that trial, the engine read the correct list 93 times. This is `inferred` from that trial.
 
-**Measurement.** Write one value to a line through the address without the cache, and then a different one with the cache. Read the line without the cache. Then write it back, and read it again. We expect the first value, and then the second one.
+The cache does not remove the stop fully. The time between step 2 and step 3 is about 900 instructions. In list 94, an interrupt in this time pushed the line out of the cache. The engine then read the matrix, and the same stop occurred. A console can have the same problem. Thus the graphics engine of a console probably accepts the matrix index 12 and higher. This is a `guess`.
+
+**Measurements.**
+
+1. Write one value to a line through the address without the cache, and then a different one with the cache. Read the line without the cache. Then write it back, and read it again. We expect the first value, and then the second one.
+2. Start a list that sets the matrix index to 12, writes one value, and then ends. See if the list ends without an error, and read the matrices back.
 
 ### Sequence of the depths
 
