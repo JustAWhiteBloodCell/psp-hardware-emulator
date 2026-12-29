@@ -1012,6 +1012,79 @@ These trials remove a part with each second group of waiting draws, so one run h
 - **One round without the passes was very different** (-6.4 ms). The five others gave 9.8 ms to 11.8 ms.
 - **Most triangles in the search have no pixels.** In a part of the recording with 545,000 triangles, 76 % are only one point, and 5 % have three corners in a line. The clip shader always writes two triangles for each shape, also if it needs none. Such a triangle overlaps no other, but the search compared it. A [later change](#triangles-without-pixels) leaves out those at one point.
 
+## The parts of the main CPU
+
+The main CPU is the largest part of a [frame of the mission](#the-parts-of-a-mission-frame). **Only one of its costs became much smaller in a removal trial: the change between the two CPUs in each tick.** Its limit is 14.5 ms for each frame. We measured this on 2026-12-29 at commit `ca0e015`, with the profile `fast`, without a window and with the GPU in a virtual machine.
+
+### The steps of a frame
+
+A frame has 5.41 million steps of the main CPU. The fast path does 99.3 % of them, and 38,300 are single steps. These are the means of 20 frames, after the first 5 frames:
+
+| Group on the fast path | Instructions | Part |
+|---|---|---|
+| Arithmetic, multiplier and operations with bits | 2,303,600 | 43 % |
+| Memory: CPU 1,149,700, FPU 548,600, VFPU 216,900 | 1,915,300 | 36 % |
+| Branches and jumps | 545,300 | 10 % |
+| FPU | 442,700 | 8 % |
+| VFPU | 125,500 | 2 % |
+| Skipped slots | 43,100 | 1 % |
+
+The instructions of the system are always single steps.
+
+| Why a run of the fast path ends or does not start | Times |
+|---|---|
+| The Media Engine also works, so the limit is one tick | 458,700 |
+| The instruction needs a single step | 31,500 |
+| A masked interrupt waits, so the run does not start | 4,400 |
+| Load or store at the address of a device | 1,400 |
+| Next event, or the end of a part of the frame | 900 |
+
+If only the main CPU works, a run has a mean of 367 instructions. This is without the runs that do nothing, because their first instruction needs a single step. If the two CPUs work, a run has 1 or 2 instructions. These ticks have 688,000 instructions, which are 13 % of all.
+
+### The time of each group
+
+A second thread stopped the emulator approximately each 0.5 ms and kept its exact place in the code. The table has the means of four runs of 39 frames, with 47,432 samples together. The samples make a frame approximately 2 % longer. The total also has the devices and the rest, so it is larger than the 85.5 ms in the other section.
+
+| Part of the main CPU | Time | Four runs |
+|---|---|---|
+| Operands, selection of the operation and write of the result | 18.6 ms | 17.8 to 19.9 |
+| VFPU | 13.7 ms | 13.0 to 14.7 |
+| Memory: CPU 6.6 ms, FPU 2.4 ms, VFPU 3.1 ms | 12.1 ms | 11.8 to 12.5 |
+| Search for the decoded instruction | 11.4 ms | 10.7 to 12.3 |
+| Loop of the fast path, with its start and its end | 11.2 ms | 10.8 to 11.9 |
+| FPU | 10.3 ms | 10.0 to 10.6 |
+| Loop of the two CPUs: clock, time and checks | 5.0 ms | 4.7 to 5.4 |
+| Arithmetic: only the calculation | 2.0 ms | 1.9 to 2.1 |
+| Single steps | 1.8 ms | 1.4 to 2.2 |
+| Accesses to devices | 1.5 ms | 1.4 to 1.6 |
+| Branches: only the decision | 0.7 ms | 0.7 |
+| Rest: events, clock and loop of the machine | 1.4 ms | 1.2 to 1.6 |
+| **Main CPU** | **89.7 ms** | 86.3 to 92.9 |
+
+- **An instruction needs 14 ns if only the main CPU works, and 35 ns if the two CPUs work.** The ticks of the two CPUs need 23.8 ms of the 89.7 ms.
+- **The search** needs 7.2 ms in the same page, and 4.2 ms at the start of a run or for a different page.
+- **Decode has almost no cost.** A frame finds only 22 empty entries.
+- **One place needs 7.5 ms.** It is directly after the read of the first register. Possibly the host waits there for the result of the instruction before it (`guess`).
+
+### Removal trials
+
+One program has a switch that changes with each frame. A second run has the opposite sequence, so the comparison uses the same frames. The times are without the lists and the renderer. Three builds had a different position of the code. Two of them used an option of LLVM that aligns the blocks of the code. Each value is the median of two rounds.
+
+| Removed part | Gain in the three builds | Saved state |
+|---|---|---|
+| Nothing (the control) | 0.4, 0.1 and 0.1 ms | Equal |
+| Nothing, but a second copy of the loop (the control for the position) | 2.9, 1.2 and 2.7 ms | Not compared |
+| Search at the start of a run and for a different page: 64 kept pages | 6.0, 1.2 and 2.6 ms | Equal |
+| Search in the same page, and the check of the limit: blocks of 8 instructions | 0.3, -1.7 and 0.6 ms | Equal |
+| The change between the CPUs in each tick: 64 ticks for each CPU | 14.5, 14.8 and 14.4 ms | **Different** |
+
+- **The search looks expensive in the samples, but its removal gives almost no time.** Compare the trials with the copy of the loop. The kept pages then give 0 to 3 ms, and the blocks give nothing.
+- **The 64 ticks are only a limit.** They change the sequence of the two CPUs and thus the result, so the emulator must not do this. The numbers of ticks in each loop stayed almost equal.
+- **The limit agrees with the samples.** 688,000 instructions with 14 ns and not 35 ns are 14 ms less.
+- **There is no trial for the selection of the operation.** We know no removal without a [JIT](#what-a-jit-can-give).
+
+**Not tested:** other scenes, a window and a GPU without a virtual machine. We did not compare pictures. The comparison of the saved states was after 20 frames, with the switch on in each second frame.
+
 ## Triangles without pixels
 
 A frame of the mission is 7.4 ms faster if the searches for groups and [shared passes](design.md#shared-passes) leave out the triangles at one point. We measured this on 2026-12-29 on commit `da4078b` with the change, with the profile `fast` and with the GPU in a virtual machine. The runs had no window, and a load of 1.0 to 3.8.
