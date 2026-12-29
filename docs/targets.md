@@ -80,7 +80,7 @@ With an [invented certificate](formats/nand-image.md#invented-certificate) and t
 
 ### Media files with 1.50
 
-On 2026-12-29, 1.50 opened our own photos from a Memory Stick, with the build `8e6d02c` and the software driver. No run stopped, and no run gave a warning that the menu did not give before the first photo. A script made all files with invented shapes and tones. `tools/stick_image.py` made the stick, with FAT16 and 128 MB.
+On 2026-12-29, 1.50 opened our own photos from a Memory Stick, with the build `8e6d02c` and the software driver. No run with these files stopped, and no run gave a warning that the menu did not give before the first photo. A script made all files with invented shapes and tones. `tools/stick_image.py` made the stick, with FAT16 and 128 MB.
 
 | Test | Result |
 |---|---|
@@ -101,7 +101,17 @@ On 2026-12-29, 1.50 opened our own photos from a Memory Stick, with the build `8
 - 2.5 % of the pixels differ by more than 8. The largest difference is 36. These pixels are at thin lines and at the sides of the shapes.
 - There, a pixel contains up to 11 % of the pixel on its left and up to 6 % of the pixel above it. The menu draws the photo as a [Bezier surface](hardware/graphics-engine.md#curved-surfaces) with the linear filter. The graphics engine drops the bits of a position [below 1/16 pixel](hardware/graphics-engine.md#vertex-type). This is probably the cause (`inferred`), so we changed nothing. We have no picture of a console for a comparison.
 
-**We did not play an MP3**, because this computer has no encoder for it. We also did not try the other photo functions, videos, the folder `DCIM`, a photo of a real camera, or a GPU.
+**An MP3 stops the emulator.** On the same date, 1.50 got a stick with two [silent MP3 files](formats/silent-mp3.md) of 8 and 15 seconds, with the build `eb29254`. We played the first one:
+
+| Test | Result |
+|---|---|
+| List of `PSP/MUSIC` | The menu shows the two names and the symbol "MP3" |
+| Press of X on the first file | The player opens and shows `00:00 / 00:08`, which is the correct length |
+| Playback | The Media Engine stops 29 frames after the press, before the first sound of the track |
+
+The cause is operation `0x1C4` of the VME, which we [do not know](unknown-behavior.md#operations-of-the-mp3-decoder). There was no new warning. Thus we could not try the time of the track, pause, next, the end of the track, or a sleep during the playback. A silent file also cannot prove that [tones are correct](formats/silent-mp3.md#what-this-file-does-not-prove).
+
+**Not tried:** the other photo functions, videos, the folder `DCIM`, a photo of a real camera, or a GPU.
 
 ### Tests with 1.51, 1.52, 2.00 and 2.01
 

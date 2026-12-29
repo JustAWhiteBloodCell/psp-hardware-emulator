@@ -89,6 +89,7 @@ These documents belong to their publishers. We used only facts.
 | [R4000 user's manual](https://groups.csail.mit.edu/cag/raw/documents/R4400_Uman_book_Ed2.pdf), [MIPS IV instruction set](https://www.cs.cmu.edu/afs/cs/academic/class/15740-f97/public/doc/mips-isa.pdf), and [MIPS32 instruction set](https://www.cs.cornell.edu/courses/cs3410/2008fa/MIPS_Vol2.pdf) | MIPS | [CPU](hardware/cpu.md), [FPU](hardware/fpu.md) |
 | [H.264](https://www.itu.int/rec/T-REC-H.264) | ITU | [Video decoder](hardware/video-decoder.md) |
 | [ECMA-119](https://ecma-international.org/publications-and-standards/standards/ecma-119/), the format of a disc | Ecma International | [Invented disc](formats/invented-disc.md) |
+| [MPEG-Layer3, Bitstream Syntax and Decoding](https://mp3guessenc.sourceforge.io/MPEG%20Layer3%20Bitstream%20Syntax%20and%20Decoding.pdf), the format of an MP3 | M. Sieler and R. Sperschneider | [Silent MP3](formats/silent-mp3.md), [VME](hardware/vme.md) |
 | [RFC 3339](https://www.rfc-editor.org/rfc/rfc3339), the format of a time | The Internet Society | [Feature suite](feature-suite.md) |
 | FIPS 180, 186 and 197: SHA-1, ECDSA and AES | NIST | None. The code in `crates/psp-core/src/crypto/` names them |
 | [Vulkan specification](https://docs.vulkan.org/spec/latest/chapters/limits.html) | Khronos | [Design](design.md) |

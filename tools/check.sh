@@ -41,6 +41,7 @@ python3 tools/test_id_storage.py
 python3 tools/test_region_leaves.py
 python3 tools/test_certificate_leaf.py
 python3 tools/test_invented_disc.py
+python3 tools/test_silent_mp3.py
 python3 tools/test_console_layer.py
 python3 tools/test_invented_stick.py
 python3 tools/test_nand_image.py
