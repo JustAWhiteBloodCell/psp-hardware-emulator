@@ -225,6 +225,24 @@ The table of windows has four forms for the first and the second half of a frame
 
 We did not compare configurations 5 and 6, which do the scale and the addition of the overlap. We also did not compare the groups A, C and D.
 
+## MP3 decoder
+
+The MP3 decoder of 1.50 loads nine configurations with [command `0x04`](#load-of-a-part), from `0x00163F00` in the local RAM. Four of them use only the operations and the sums of this page. The other five have operations that we do not know, so the emulator stops at the first one.
+
+| Configuration | Unknown operations |
+|---|---|
+| `0x001643EC` | `0x1C4` |
+| `0x00164734` | `0x0A0`, `0x0A8`, `0x148`, `0x1C4` |
+| `0x001648D8` | `0x0C0`, `0x0FC` |
+| `0x00164A7C` | `0x0AC`, `0x0C0`, `0x0E0` |
+| `0x00164C20` | `0x0D0` |
+
+- **The first stop** is at `0x001643EC`. Element 0 has the word `0x039C4000`, and the other elements do no operation. It reads 576 values and writes 576 values, and a granule of an MP3 has 576 frequency lines [6]. An inverse quantization is thus possible, but this is only a `guess`.
+- **The source does not give the answer.** [2] does not list `0x1C4`. It lists `0x1C0` as an absolute sum, and it does not know the function of the bits 12 to 15 of the word.
+- **More unknown fields.** `0x001648D8` and `0x00164A7C` also have unknown values in the words `0x60` to `0x68`, and values that are not 0 in the words `0x10`, `0x34` or `0x44`.
+
+The codes and the addresses are `inferred` from the program of 1.50 [1] and from a [run with a silent MP3](../targets.md#media-files-with-150).
+
 ## Differences between models
 
 The authors of [2] and [3] measured on a PSP Slim. `documented` [2] Our first target is the PSP-1001.
@@ -240,6 +258,7 @@ The emulator does the [operations](#operations) of the table. Each other operati
 For each test, use a PSP-1001 and invented data. Load an invented configuration from the Media Engine, run it, and read the buffers.
 
 - **What does each operation code do?** Run each code with known inputs. Do the same test on a Slim, if there is one.
+- **What do the operations of the [MP3 decoder](#mp3-decoder) do?** Use one element, 16 turns and one code at a time: `0x0A0`, `0x0A8`, `0x0AC`, `0x0C0`, `0x0D0`, `0x0E0`, `0x0FC`, `0x148` and `0x1C4`. Use inputs that are not 0, because many functions give 0 for 0: 1, 2, 3, 8, 27, 1000, 2^22 and the same numbers with a minus. Then change only the front input, only the back input, and the shift.
 - **What are the delays of the VME?** Let a run read a word that it wrote some turns before. Do this for each distance from 1 to 16.
 - **When does the accumulator start again?** Run a sum of products with three loops, and with each value of the bits 24 to 26 of word 4 of the back generator.
 - **What is the function of bits 19 to 21 of word 5 of a generator?** Use an offset with each of the bits, and with none of them.
@@ -264,3 +283,4 @@ The licenses are those of the projects. We used only facts, and no code.
 3. The same project, [`vme-bitstream-v0.2.md`](https://github.com/mcidclan/psp-media-engine-cracking-the-unknown/blob/f921778663f0c72d929006bacba9f7d0390de49f/the-psp-virtual-mobile-engine/bitstream/vme-bitstream-v0.2.md#L5-L19) and [`vme-bitstream-v0.3.md`](https://github.com/mcidclan/psp-media-engine-cracking-the-unknown/blob/f921778663f0c72d929006bacba9f7d0390de49f/the-psp-virtual-mobile-engine/bitstream/vme-bitstream-v0.3.md#L15-L220)
 4. MultimediaWiki, [ATRAC3plus](https://wiki.multimedia.cx/index.php/ATRAC3plus)
 5. vme2-next-level, [`running.md`](https://github.com/Th6uD1nk/vme2-next-level/blob/26802c1daf943b57caf23328e183d41157e0f05f/doc/vmee/running.md#L166). The license is MIT. We read only its documents
+6. M. Sieler and R. Sperschneider, [MPEG-Layer3, Bitstream Syntax and Decoding](https://mp3guessenc.sourceforge.io/MPEG%20Layer3%20Bitstream%20Syntax%20and%20Decoding.pdf), issue 1.2, 1997

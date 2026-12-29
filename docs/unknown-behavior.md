@@ -16,7 +16,21 @@ The emulator gives a warning for an access that it does not know, and it stops i
 All consoles were invented, and the renderer used the software driver of Vulkan. The list does not have:
 
 - **Behavior without a message.** The page about the [depths](depth-sequence.md#what-differs) has examples.
-- **Scenes that did not run.** These are longer runs, media from a Memory Stick (except [photos with 1.50](targets.md#media-files-with-150)), a real network, and the versions 1.00, 2.71, 3.52 and 5.50.
+- **Scenes that did not run.** These are longer runs, media from a Memory Stick (except [photos and an MP3 with 1.50](targets.md#media-files-with-150)), a real network, and the versions 1.00, 2.71, 3.52 and 5.50.
+
+## It stops the firmware
+
+| Behavior | Program | What the emulator does |
+|---|---|---|
+| [Operations of the MP3 decoder](#operations-of-the-mp3-decoder) | The program of the Media Engine, on 1.50 | It stops when an MP3 starts |
+
+### Operations of the MP3 decoder
+
+**What we saw.** On 2026-12-29, 1.50 played an MP3 of our own. The Media Engine stopped at operation `0x1C4` of the VME, before the first sound of the track. The decoder also has eight other operations that we do not know. The [VME page](hardware/vme.md#mp3-decoder) lists all of them.
+
+**What occurs now.** The emulator stops with a message that gives the word of the element. It does not invent a result, because an incorrect function gives incorrect sound without a message.
+
+**Measurement.** Run each code on a console with known inputs that are not 0. The [open questions](hardware/vme.md#open-questions) have the details.
 
 ## It can change a picture, the sound or the time
 
@@ -64,6 +78,7 @@ The programs continue correctly with these answers. The label is for our answer,
 
 | Behavior | Firmware | What the emulator does | Label |
 |---|---|---|---|
+| [Command `0x5B`](hardware/media-engine.md#copies-with-lines) of the VME DMA with a word that is not 0. No program did this until now | None | It copies the low 8 bits, and gives a warning | `guess` |
 | [Command `0x1D`](hardware/vme.md#command-0x1d) of the VME DMA | 1.50, 6.61 | The run does no work, and the buffers become unknown | `inferred` |
 | [Single vertex](hardware/graphics-engine.md#single-vertex) with only zeros | 1.50, 6.61 | It draws nothing | `guess` |
 | Start of [output 1](hardware/i2c.md#start-in-661) of the audio codec | 6.61 | It ignores the output | `inferred` |
