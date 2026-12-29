@@ -16,7 +16,7 @@ The emulator gives a warning for an access that it does not know, and it stops i
 All consoles were invented, and the renderer used the software driver of Vulkan. The list does not have:
 
 - **Behavior without a message.** The page about the [depths](depth-sequence.md#what-differs) has examples.
-- **Scenes that did not run.** These are longer runs, media from a Memory Stick, a real network, and the versions 1.00, 2.71, 3.52 and 5.50.
+- **Scenes that did not run.** These are longer runs, media from a Memory Stick (except [photos with 1.50](targets.md#media-files-with-150)), a real network, and the versions 1.00, 2.71, 3.52 and 5.50.
 
 ## It can change a picture, the sound or the time
 

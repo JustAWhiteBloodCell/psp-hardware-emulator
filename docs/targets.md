@@ -78,6 +78,31 @@ The updater of 6.61 ran on 1.50 from an emulated Memory Stick, with the option `
 
 With an [invented certificate](formats/nand-image.md#invented-certificate) and the option `--accept-certificates`, the updater continued to a different check. It then showed "The system configuration of this PSP system does not appear to be correct" and the code `DRNFFFFFFD8`. The emulator gave no warning about absent hardware, so the check is probably about the data of the console. This is a `guess`. We did not examine it. Thus this way gives no files of 6.61 now.
 
+### Media files with 1.50
+
+On 2026-12-29, 1.50 opened our own photos from a Memory Stick, with the build `8e6d02c` and the software driver. No run stopped, and no run gave a warning that the menu did not give before the first photo. A script made all files with invented shapes and tones. `tools/stick_image.py` made the stick, with FAT16 and 128 MB.
+
+| Test | Result |
+|---|---|
+| List of `PSP/PHOTO` | The menu shows the name, the date and a small picture of each JPEG |
+| JPEG with 480 x 272 pixels, usual and progressive | The two files show on the full screen |
+| JPEG with 1440 x 816 and with 300 x 600 pixels | The first one fills the screen. The second one has its full height, with a gray area on the two sides |
+| Zoom and move | "Zoom In" shows 200 %. A second press did not change the picture. "Up" moves the picture |
+| Rotation | Two presses of "Rotate Left" turn the picture by 90 degrees each time |
+| Slide show | It shows the four photos with a change after each 300 frames, and goes back to the list |
+| JPEG without its second half | The top half shows, and the other part is gray |
+| Text file with the name `TEXT.JPG` | The list has a symbol for damaged data. We did not open it |
+| WAV file in `PSP/MUSIC` | The menu shows "There are no tracks." |
+| Text file and WAV file with the end `.MP3` | The menu shows "Corrupted Data", and "This track cannot be played. The data is corrupted." after a press of X |
+
+**The photo agrees with its file.** We compared the screen with the usual JPEG of 480 x 272 pixels, which a program of the host decoded:
+
+- The mean difference is 0.7 of 255 for each color.
+- 2.5 % of the pixels differ by more than 8. The largest difference is 36. These pixels are at thin lines and at the sides of the shapes.
+- There, a pixel contains up to 11 % of the pixel on its left and up to 6 % of the pixel above it. The menu draws the photo as a [Bezier surface](hardware/graphics-engine.md#curved-surfaces) with the linear filter. The graphics engine drops the bits of a position [below 1/16 pixel](hardware/graphics-engine.md#vertex-type). This is probably the cause (`inferred`), so we changed nothing. We have no picture of a console for a comparison.
+
+**We did not play an MP3**, because this computer has no encoder for it. We also did not try the other photo functions, videos, the folder `DCIM`, a photo of a real camera, or a GPU.
+
 ### Tests with 1.51, 1.52, 2.00 and 2.01
 
 On 2026-12-27, `tools/start.py --setup-only` made a new console for each version, from our updater and in an empty clone at commit `0962421`. A script then pressed the buttons that [the setup page](setup.md#quickstart) tells. All results are correct for these versions:
@@ -127,7 +152,7 @@ On 2026-12-27, `tools/start.py --setup-only` made a new console for each version
 - The pictures and the WAV files came from our own script. The pictures had 480 x 272 pixels.
 - In the level, many layers of smoke make the picture dark. This is an [open question](hardware/graphics-engine.md#open-questions).
 - The play in the level is a chain of runs. Each one loaded the state of an earlier one. In some places, two runs used the same state, so the enemy hit the player in only one of them.
-- We did not try JPEG, MP3 and videos on the stick, saved data from a real console, or a sleep in a game without a stick.
+- We did not try JPEG, MP3 and videos on the stick with 2.50, saved data from a real console, or a sleep in a game without a stick.
 
 ## Boot ROM
 
