@@ -349,10 +349,10 @@ fn syscon_gives_the_last_battery_parameter() {
     assert_eq!(machine.exchange(&[0x26, 2]), expected);
 }
 
-/// A game sends 0x08, and the menu sends 0x20.
+/// A game sends 0x08, and the menu sends 0x20. The menu of 3.52 sends 0x28.
 #[test]
 fn syscon_accepts_the_sleep_conditions_of_a_game_and_of_the_menu() {
-    for condition in [0x08, 0x20] {
+    for condition in [0x08, 0x20, 0x28] {
         let mut machine = Machine::new();
         assert_eq!(machine.exchange(&[0x36, 3, condition]), answer(&[]));
     }
@@ -360,7 +360,7 @@ fn syscon_accepts_the_sleep_conditions_of_a_game_and_of_the_menu() {
 
 #[test]
 fn a_sleep_with_an_unknown_condition_is_a_fault() {
-    for condition in [0x00, 0x10, 0x28, 0x30] {
+    for condition in [0x00, 0x10, 0x18, 0x30] {
         let fault = Machine::new().request_fault(&with_checksum(&[0x36, 3, condition]));
         let value = 0x3600 | u32::from(condition);
         assert_eq!(fault, unsupported("the switch command and value", value));

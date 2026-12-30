@@ -69,9 +69,10 @@ const NO_BUTTONS: u32 = 0x020F_7FFF;
 const HAS_MEMORY_STICK: u32 = 1 << 21;
 const RESUME: u16 = 1 << 7;
 const AFTER_RESET: u16 = 1 << 2;
-/// A game uses the first one, and the menu the second one. We do not know the difference.
+/// A game uses the first one, and the menu the second one. The menu of 3.52 uses the bits of the two.
+/// We do not know the difference.
 /// See docs/hardware/syscon.md#sleep
-const SLEEP_CONDITIONS: [u8; 2] = [0x08, 0x20];
+const SLEEP_CONDITIONS: [u8; 3] = [0x08, 0x20, 0x28];
 const NO_POWER_STATUS: u32 = 0;
 const NO_TEMPERATURE: u16 = 0;
 const NO_START_REQUEST: u8 = 0xFF;

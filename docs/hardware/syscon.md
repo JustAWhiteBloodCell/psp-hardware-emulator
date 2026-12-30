@@ -165,8 +165,9 @@ Command `0x36` switches the power of the main chip off, but not that of the main
 |---|---|---|
 | `0x08` | A game. `power.prx` starts with this value | `inferred` from `power.prx` 2.50 at `0x1F28`, and from our run of a game on 2.50 |
 | `0x20` | The menu. `vshbridge.prx` is the only module that we found in 1.50 and 2.50 that imports the function for a new value | `inferred` from the imports, from `power.prx` 2.50 at `0x2494`, and from our runs of the two menus |
+| `0x28` | The menu of 3.52. It has the bits of the two other values | `inferred` from our run of this menu |
 
-In the emulator, the two values have the same effect: the power switch and the alarm end the sleep. This is a `guess` for each value. A different value stops the machine.
+In the emulator, the three values have the same effect: the power switch and the alarm end the sleep. This is a `guess` for each value. A different value stops the machine.
 
 After the command, the driver waits in an endless loop. `inferred` from `syscon.prx` 1.50 at `0x31E8`
 
@@ -322,7 +323,7 @@ The modules are in `crates/psp-core/src/syscon/`.
 - Bit 4 of the status byte shows the power switch. The other bits are always 0. This is a `guess`.
 - The start reason is 0 at a cold start, `0x80` after a sleep and `0x04` after a [reset](#reset-of-the-main-chip). This is a `guess` for the other bits, which can tell what ended the sleep.
 - A reset with `0x01` or `0x41` does what the [table](#reset-of-the-main-chip) tells. The two values have the same effect, because the watchdog has no effect. Each reset gives a warning, because the table has guesses. A reset during a write of the NAND is a fault.
-- The sleep accepts only the condition `0x20`. Only a new press of the power switch ends it, and also a power-off: a switch that the user still holds does not. This is a `guess`. The main CPU does not see this press until the user releases the switch. This is also a `guess`: if 1.50 sees it, it starts the next sleep at the release, and a console does not do this after a usual short press. The alarm does not end the sleep, and gives the warning that it does not ring. For the other parts, see [design.md](../design.md#sleep).
+- The sleep accepts only the conditions `0x08`, `0x20` and `0x28`. The [table](#sleep) tells who uses them. Only a new press of the power switch ends it, and also a power-off: a switch that the user still holds does not. This is a `guess`. The main CPU does not see this press until the user releases the switch. This is also a `guess`: if 1.50 sees it, it starts the next sleep at the release, and a console does not do this after a usual short press. The alarm does not end the sleep, and gives the warning that it does not ring. For the other parts, see [design.md](../design.md#sleep).
 - The power status is 0: no optional part has power. This is a `guess`.
 - The program gives the buttons to the machine. The switches of bits 13 and 14 are off, and there is no remote and no disc. Bit 21 is 1 while the machine has a Memory Stick.
 - The stick stays in the center until the program moves it. The polling command `0x33` has no effect on it, which is a `guess`.
@@ -366,7 +367,7 @@ The test `service_mode.rs` starts an invented IPL from an invented stick with ou
 - **Does the firmware use our machine as a development unit?** The sources disagree. [6] gives the type 0 to the retail board TA-079 v1, but [3] uses this type for a development unit. Find the code of the firmware that reads the type, and read the version on a console.
 - **What does syscon answer to `0x61` and `0x67` without a battery?** Remove the battery of a console, use the power adapter, and record the result code and the data.
 - **What does syscon answer to `0x74` without a battery?** Remove the battery of a console, and use the power adapter. Send the command with 7 and with 9, and record the result code and the data. Do this again with a battery.
-- **What is the difference between the sleep conditions `0x08` and `0x20`?** Let a console sleep with each value, and try each event that can wake it: the power switch, the alarm, the remote control and a power adapter.
+- **What is the difference between the sleep conditions `0x08`, `0x20` and `0x28`?** Let a console sleep with each value, and try each event that can wake it: the power switch, the alarm, the remote control and a power adapter.
 - **What is the start reason after a sleep?** Let a console sleep. Wake it with the switch and with the alarm, and read command `0x0E`.
 - **Does the main CPU see the press that ends the sleep?** Wake a console, hold the switch for two seconds, and release it. If the console sleeps again or switches off, the main CPU sees the press.
 - **Does a switch that the user holds end the sleep?** Hold the power switch for one second, and look if the console sleeps.
