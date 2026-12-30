@@ -5,6 +5,7 @@
 #include "hw.h"
 #include "kirk.h"
 #include "registers.h"
+#include "stick.h"
 
 #define FIRST_TABLE_PAGE 128
 #define LAST_PAGE 65535
@@ -69,8 +70,7 @@ uint32_t ipl_copy_data(uint32_t load_address, uint32_t data_size) {
     return checksum;
 }
 
-static uint32_t load_block(uint32_t first_page, uint32_t *checksum, uint32_t *entry_point) {
-    if (!read_block(first_page)) return ERROR_IPL_PAGE;
+static uint32_t open_block(uint32_t *checksum, uint32_t *entry_point) {
     if (!kirk_decrypt_block()) return ERROR_KIRK;
     struct ipl_header header = read_header();
     uint32_t error = ipl_check_header(&header, *checksum);
@@ -80,15 +80,37 @@ static uint32_t load_block(uint32_t first_page, uint32_t *checksum, uint32_t *en
     return BOOT_OK;
 }
 
-uint32_t ipl_run(void) {
-    uint32_t entry_point = 0;
-    uint32_t table[NAND_PAGE_WORDS];
+// Returns BOOT_OK or an error code. Only the NAND has a table.
+typedef uint32_t block_reader(const uint32_t *table, uint32_t block);
+
+static uint32_t read_from_nand(const uint32_t *table, uint32_t block) {
+    if (block == MAXIMUM_IPL_BLOCKS) return ERROR_NO_ENTRY_POINT;
+    return read_block(ipl_first_page(table, block)) ? BOOT_OK : ERROR_IPL_PAGE;
+}
+
+static uint32_t read_from_stick(const uint32_t *no_table, uint32_t block) {
+    (void)no_table;
+    stick_read_block(block);
+    return BOOT_OK;
+}
+
+static uint32_t run(block_reader *read, const uint32_t *table) {
     uint32_t checksum = 0;
-    if (!ipl_find_table(table)) return ERROR_NO_BLOCK_TABLE;
-    for (uint32_t block = 0; block < MAXIMUM_IPL_BLOCKS; block++) {
-        uint32_t error = load_block(ipl_first_page(table, block), &checksum, &entry_point);
+    for (uint32_t block = 0;; block++) {
+        uint32_t entry_point = 0;
+        uint32_t error = read(table, block);
+        if (!error) error = open_block(&checksum, &entry_point);
         if (error) return error;
         if (entry_point) hw_call_ipl(entry_point);
     }
-    return ERROR_NO_ENTRY_POINT;
+}
+
+uint32_t ipl_run_from_nand(void) {
+    uint32_t table[NAND_PAGE_WORDS];
+    if (!ipl_find_table(table)) return ERROR_NO_BLOCK_TABLE;
+    return run(read_from_nand, table);
+}
+
+uint32_t ipl_run_from_stick(void) {
+    return run(read_from_stick, 0);
 }

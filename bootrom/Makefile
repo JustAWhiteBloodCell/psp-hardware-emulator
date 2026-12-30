@@ -1,10 +1,11 @@
 PSP_PREFIX ?= $(HOME)/pspdev/bin/psp-
 BUILD := build
 WARNINGS := -std=c11 -Wall -Wextra -Werror
-PORTABLE := $(addprefix src/,init.c nand.c kirk.c ipl.c boot.c)
+PORTABLE := $(addprefix src/,init.c nand.c stick.c kirk.c ipl.c boot.c)
 TARGET_C := $(PORTABLE) src/hw.c src/second_stage.c
 TARGET_ASM := src/first_stage.S src/call_ipl.S
 OBJECTS := $(patsubst src/%,$(BUILD)/%.o,$(TARGET_ASM) $(TARGET_C))
+PORTABLE_OBJECTS := $(patsubst src/%,$(BUILD)/%.o,$(PORTABLE))
 TESTS := $(wildcard tests/*.c)
 HEADERS := $(wildcard src/*.h src/*.inc tests/*.h)
 HOST_FLAGS := $(WARNINGS) -g -fsanitize=address,undefined -fno-sanitize-recover=all
@@ -27,6 +28,10 @@ test-image: $(BUILD)/bootrom.bin
 $(BUILD)/host_tests: $(PORTABLE) $(TESTS) $(HEADERS) Makefile | $(BUILD)
 	$(CC) $(HOST_FLAGS) -o $@ $(PORTABLE) $(TESTS)
 
+# The ROM has only 4 KiB. Together, these files need less space.
+# The tests use the functions of hw.c as breakpoints, so that file stays separate.
+$(PORTABLE_OBJECTS): TARGET_FLAGS += -flto
+
 $(BUILD)/%.c.o: src/%.c $(HEADERS) Makefile | $(BUILD)
 	$(PSP_PREFIX)gcc $(TARGET_FLAGS) -c -o $@ $<
 
@@ -34,7 +39,7 @@ $(BUILD)/%.S.o: src/%.S $(HEADERS) Makefile | $(BUILD)
 	$(PSP_PREFIX)gcc -c -o $@ $<
 
 $(BUILD)/bootrom.elf: $(OBJECTS) rom.ld
-	$(PSP_PREFIX)gcc -nostdlib -Wl,--build-id=none -T rom.ld -o $@ $(OBJECTS)
+	$(PSP_PREFIX)gcc $(TARGET_FLAGS) -flto -nostdlib -Wl,--build-id=none -T rom.ld -o $@ $(OBJECTS)
 
 $(BUILD)/bootrom.bin: $(BUILD)/bootrom.elf
 	$(PSP_PREFIX)objcopy -O binary $< $@

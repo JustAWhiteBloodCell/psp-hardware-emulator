@@ -38,11 +38,12 @@ Bit 31 of the version word must be 0. The 2.60 IPL reads this bit to select how 
 | Address | Name | Use in the boot ROM |
 |---|---|---|
 | `0x1C100000` | NMI enable | Zero after a power-on reset |
-| `0x1C10004C` | Device reset | 1 keeps a device in reset. Bit 3 is graphics and bit 10 is KIRK |
-| `0x1C100050` | Bus clock enable | Bits 1 to 3 are graphics, bit 7 is KIRK, bit 13 is NAND and bit 14 is the peripheral bus |
+| `0x1C10004C` | Device reset | 1 keeps a device in reset. Bit 3 is graphics, bit 8 is the Memory Stick and bit 10 is KIRK |
+| `0x1C100050` | Bus clock enable | Bits 1 to 3 are graphics, bit 7 is KIRK, bit 10 is the Memory Stick, bit 13 is NAND and bit 14 is the peripheral bus |
+| `0x1C100054` | Device clock enable 1 | Bit 8 is the Memory Stick |
 | `0x1C100058` | Device clock enable | Bit 23 is GPIO |
 | `0x1C100068` | Clock frequency | Only the upper 16 bits are used here |
-| `0x1C100078` | I/O enable | Bit 1 is NAND and bit 11 is the audio clock output |
+| `0x1C100078` | I/O enable | Bit 1 is NAND, bit 4 is the Memory Stick and bit 11 is the audio clock output |
 | `0x1C10007C` | GPIO pin enable | One bit for each pin |
 | `0x1D101004` | NAND status | Bit 0 is 1 when the NAND is ready |
 | `0x1D101008` | NAND command | `0xFF` is reset |
@@ -52,6 +53,10 @@ Bit 31 of the version word must be 0. The 2.60 IPL reads this bit to select how 
 | `0x1D101028` | NAND DMA status | Zero means no error |
 | `0x1FF00000` | NAND page buffer | 512 bytes. Read it as words |
 | `0x1FF00900` | NAND spare buffer | The ID is the second word, at `0x1FF00904` |
+| `0x1D200030` | Stick packet | 16 bits. See [memory-stick.md](memory-stick.md#registers) for this and the next three registers |
+| `0x1D200034` | Stick FIFO | 32 bits |
+| `0x1D200038` | Stick status | 16 bits |
+| `0x1D20003C` | Stick control | 16 bits. Bit 15 is the reset |
 | `0x1D500010` | Graphics memory reset | Write 1. Bit 0 becomes 0 at the end |
 | `0x1D500040` | Graphics memory enable | Write 1 |
 | `0x1DE0000C` | KIRK start | 1 starts phase 1. 2 starts phase 2 |
@@ -97,7 +102,7 @@ Do these steps in sequence. "Set" and "clear" change only the bits in the table.
 
 1. Read `0x1C100068`. If the upper 16 bits are zero, set bit 4 of `0x1C10007C`. If not, set bit 11 of `0x1C100078`.
 2. Wait for approximately 1000 loop cycles.
-3. Read GPIO pin 4. If it is 0, use the NAND. If it is 1, use the Memory Stick.
+3. Read GPIO pin 4. If it is 0, use the NAND. If it is 1, use the [Memory Stick](#9-memory-stick).
 
 ### 4. NAND page read
 
@@ -158,6 +163,20 @@ If there is an error, stop.
 
 The IPL sets its own stack. We know of no register values that it expects. `guess`: start the 1.00 and 1.50 IPLs to answer this.
 
+### 9. Memory Stick
+
+The facts of this part are `inferred` from the boot ROM of a [PSP-1001](boot-rom-psp-1001.md#ipl-from-the-memory-stick).
+
+IPL block N is in the 8 sectors from sector `16 + 8 * N`. There is no table and no ID. The [check of the block](#7-kirk), the copy and the jump are the same as for the NAND.
+
+1. Start the controller with the [eight register operations](boot-rom-psp-1001.md#ipl-from-the-memory-stick) of the real ROM. Then write `0x8000` to the control register, and wait until bit 15 is 0. The stick stays in serial mode.
+2. Select the registers `0x00` to `0x07` for reads and `0x10` to `0x15` for writes. Read the 8 registers and ignore them.
+3. Send GET_INT until the stick gives CED.
+4. For each sector, send EX_SET_CMD with READ_DATA, the count 1 and the sector. Wait for bit 13 of the status, and send GET_INT until BREQ. Read 512 bytes with READ_LONG_DATA. Then send GET_INT until CED.
+5. If a sector has an error, read the same sector again. There is no limit.
+
+[memory-stick.md](memory-stick.md#packets) tells how to send a packet, and [memory-stick-media.md](memory-stick-media.md#packets) has the codes.
+
 ### Caches
 
 The COP0 `Config` register gives the cache sizes. Bits 9 to 11 are for the instruction cache, and bits 6 to 8 are for the data cache. Each line has 64 bytes.
@@ -181,7 +200,6 @@ Later boot ROM versions have more initialization steps. The third version also e
 ## What we do not recreate
 
 - **The exact bytes.** Firmware from 2.60 needs them. See [boot.md](boot.md#why-the-boot-rom-is-important).
-- **The Memory Stick source.** If GPIO pin 4 is 1, stop.
 - **The NMI entry.** The real ROM saves one CPU register in COP0 control register 4. Then it jumps to a handler that the firmware installed, or to the exception base if there is no handler. If the NMI enable register is not zero, stop.
 - **The copyright text of Sony.**
 
@@ -191,6 +209,7 @@ These changes do not have an effect on a correct NAND:
 
 - **A `sync` instruction before KIRK starts.** It makes sure that all writes are complete. The first two ROM versions do not have it. The third version does.
 - **An error code.** Before each stop, write a code to physical address `0x00013FFC`. The table gives the codes. A debugger or a test can then read the cause. Write it through an uncached address. The stack is cached, so it must not use the same 64-byte cache line. Start the stack at `0x00013FC0` or lower.
+- **An error code for the Memory Stick.** The real ROM tries again with no limit, and it shows nothing. Our ROM also has no limit, so it can start a stick that the user inserts later. After the first error, it writes a code. After a good read, it writes 0.
 - **A last page.** The real ROM looks for the block table with no limit. Stop after page 65535.
 - **A block limit.** The table has space for 1024 IPL blocks. The real ROM does not examine this limit. Stop if block 1023 has no entry point.
 - **A size limit.** The real ROM does not examine the data size. Stop if it is more than `0xFF0`, because the data is then larger than the buffer. Do this only if the load address is not zero.
@@ -198,7 +217,7 @@ These changes do not have an effect on a correct NAND:
 | Code | Cause |
 |---|---|
 | `0xB0070001` | NMI entry |
-| `0xB0070002` | Memory Stick source |
+| `0xB0070002` | The Memory Stick does not answer or gives an error. The ROM continues to try |
 | `0xB0070003` | No block table |
 | `0xB0070004` | An IPL page has an error or an incorrect ID |
 | `0xB0070005` | KIRK error |

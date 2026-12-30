@@ -22,6 +22,10 @@ struct fake_page {
 extern enum fake_kirk fake_kirk_mode;
 
 void fake_reset(void);
+// Prints the reason and stops the tests.
+void fake_die(const char *what, uint32_t address);
+// Stops the tests if the code waits with no end.
+void fake_count_read(uint32_t address);
 void fake_set(uint32_t address, uint32_t value);
 uint32_t fake_get(uint32_t address);
 struct fake_page *fake_add_page(uint32_t number);

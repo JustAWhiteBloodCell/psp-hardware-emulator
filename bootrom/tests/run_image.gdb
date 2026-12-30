@@ -29,7 +29,7 @@ define run_first_stage
     continue
 end
 
-target sim --memory-region 0x1FC00000,0x1000 --memory-region 0x00010000,0x4000 --memory-region 0x04000000,0x200000 --memory-region 0x1FD00000,0x1000 --memory-region 0x1FF00000,0x1000 --memory-region 0x1C100000,0x1000 --memory-region 0x1D101000,0x1000 --memory-region 0x1D500000,0x1000 --memory-region 0x1DE00000,0x1000 --memory-region 0x1E240000,0x1000
+target sim --memory-region 0x1FC00000,0x1000 --memory-region 0x00010000,0x4000 --memory-region 0x04000000,0x200000 --memory-region 0x1FD00000,0x1000 --memory-region 0x1FF00000,0x1000 --memory-region 0x1C100000,0x1000 --memory-region 0x1D101000,0x1000 --memory-region 0x1D200000,0x1000 --memory-region 0x1D500000,0x1000 --memory-region 0x1DE00000,0x1000 --memory-region 0x1E240000,0x1000
 load
 
 # Test 1: the NMI stop
@@ -39,12 +39,14 @@ run
 set $correct = ({unsigned}0xA0013FFC == 0xB0070001)
 check "an NMI entry stops with code 1"
 
-# Test 2: the Memory Stick stop. It starts at the exception entry point.
+# Test 2: a Memory Stick that never answers. It starts at the exception entry point.
 set {unsigned}0xBC100000 = 0
 set {unsigned}0xA0013FFC = 0
 set {unsigned}0xBD101004 = 1
 set {unsigned}0xBFF00904 = 0x6DC64A38
 set {unsigned}0xBE240004 = 0x10
+# The status has the bits for a complete packet and for no answer.
+set {unsigned}0xBD200038 = 0x1100
 break *0xBFC00010
 commands
     silent
@@ -73,14 +75,21 @@ commands
     set {unsigned}0xBDE0001C = 1
     skip_write
 end
+break *hw_write16 if $a0 == 0x1D20003C
+commands
+    silent
+    set {unsigned short}0xBD20003C = 0x4000
+    skip_write
+end
 tbreak *hw_write if $a0 == 0x00013FFC
 continue
 set $correct = ($sp <= 0x80013FC0 && $sp > 0x80013000)
 check "the second stage uses the correct stack"
 set $correct = ($a1 == 0xB0070002)
-check "the Memory Stick gives code 2"
+check "a Memory Stick that does not answer gives code 2"
 
-# Test 3: a full start
+# Test 3: a full start. The registers are RAM, so they keep the bits of test 2.
+set {unsigned}0xBC100050 = 0
 set {unsigned}0xBE240004 = 0
 run_first_stage 0xBFC00000
 tbreak *hw_call_ipl

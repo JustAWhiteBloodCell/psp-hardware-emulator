@@ -4,7 +4,7 @@
 
 This page tells what the real boot ROM of one PSP-1001 does. We read a [dump](boot-rom-dump.md) that the owner made from their own console. The page has no code and no bytes of the dump. [Boot ROM](boot-rom.md) describes the version that we write ourselves.
 
-**Our version does the same work for a start from the NAND.** The largest differences are the start from the Memory Stick and the NMI entry, which our version does not have, and the values that stay in the registers and in the scratchpad.
+**Our version does the same work for a start from the NAND.** The largest differences are the NMI entry, which our version does not have, and the values that stay in the registers and in the scratchpad.
 
 All facts here are `inferred` from the boot ROM of this PSP-1001, if they have no other label. We measured no behavior on the console.
 
@@ -156,7 +156,7 @@ The ROM shows nothing and writes no error code. It does not try a block again af
 |---|---|---|---|
 | Bytes of the ROM | The bytes of the dump | Our own code | **Yes.** Firmware from 2.60 [uses them](boot.md#why-the-boot-rom-is-important) |
 | Version word | A different value, bit 31 is 0 | `0x20040420`, bit 31 is 0 | Yes, for a read of the full word. The IPLs that we examined use bit 31 |
-| Memory Stick source | Complete | It stops with an error code | **Yes,** in the service mode |
+| Memory Stick source | It tries again after an error, and shows nothing | The same, but it writes an error code | Only after an error |
 | NMI entry | It goes to a handler | It stops with an error code | Not now, because the emulator has no NMI |
 | Control register 4 | `$v0` at the reset | Not written | Only for a program that reads it |
 | Clocks of the graphics and KIRK | They stop and start around the end of the reset | They start one time | No. The registers have the same values at the end |

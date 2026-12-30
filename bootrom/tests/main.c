@@ -16,6 +16,7 @@ void check_equal(const char *what, uint32_t got, uint32_t want) {
 int main(void) {
     test_init();
     test_nand();
+    test_stick();
     test_kirk();
     test_ipl_parts();
     test_ipl_load();

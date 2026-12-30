@@ -1,6 +1,7 @@
 // See docs/hardware/boot-rom.md#2-hardware-initialization
 #include "init.h"
 
+#include "bits.h"
 #include "hw.h"
 #include "registers.h"
 
@@ -18,14 +19,6 @@
 
 #define GPIO_SETUP_LOOPS 100
 #define BOOT_SOURCE_LOOPS 1000
-
-static void set_bits(uint32_t address, uint32_t bits) {
-    hw_write(address, hw_read(address) | bits);
-}
-
-static void clear_bits(uint32_t address, uint32_t bits) {
-    hw_write(address, hw_read(address) & ~bits);
-}
 
 static void start_graphics_memory(void) {
     hw_write(GRAPHICS_MEMORY_RESET, 1);
