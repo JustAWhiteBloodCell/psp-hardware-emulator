@@ -5,7 +5,7 @@
     reason = "each module does one group of the operations, and `block.rs` refuses unknown ones"
 )]
 
-use crate::{bits::Bits, floating};
+use crate::{bits::Bits, floating, vector};
 use psp_core::cpu::{Decoded, Instruction, Operation};
 
 /// The largest number of instructions before the branch.
@@ -73,9 +73,10 @@ impl Block {
 
 fn is_known(instruction: Decoded) -> bool {
     match instruction.operation {
-        Operation::NotDecoded | Operation::Other | Operation::Vfpu => false,
+        Operation::NotDecoded | Operation::Other => false,
         Operation::Bits => Bits::new(instruction.value).is_some(),
         Operation::Fpu => floating::Kind::new(instruction.value).is_some(),
+        Operation::Vfpu => vector::is_known(instruction.value),
         _ => true,
     }
 }

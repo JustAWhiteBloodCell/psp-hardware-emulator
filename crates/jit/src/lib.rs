@@ -8,10 +8,12 @@ mod context;
 mod emitter;
 mod floating;
 mod host;
+mod lanes;
 mod links;
 mod memory_access;
 mod multiplier;
 mod runner;
+mod vector;
 
 pub use host::Unavailable;
 pub use runner::{Counts, Runner};

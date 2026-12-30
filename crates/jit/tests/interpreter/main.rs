@@ -6,6 +6,7 @@
     reason = "the shared files have functions that these tests do not use"
 )]
 
+mod alignment;
 #[path = "../../../psp-core/tests/sleep/board.rs"]
 mod board;
 #[path = "../../../psp-core/tests/decoded_code/code_pages.rs"]
@@ -28,9 +29,11 @@ mod parts_and_bits;
 #[path = "../../../psp-core/tests/decoded_code/places.rs"]
 mod places;
 mod power;
+mod prefixes;
 mod random;
 mod slots;
 #[path = "../../../psp-core/tests/decoded_code/vector_unit.rs"]
 mod vector_unit;
+mod vectors;
 #[path = "../../../psp-core/tests/decoded_code/writes.rs"]
 mod writes;

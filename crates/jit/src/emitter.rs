@@ -567,6 +567,7 @@ impl<'a, 'b> Emitter<'a, 'b> {
             Operation::Multiplier => self.multiplier(instruction),
             Operation::Bits => self.bit_operation(instruction),
             Operation::Fpu => self.floating(instruction),
+            Operation::Vfpu => self.vector(instruction),
             _ => {
                 if !self.memory_access(instruction) {
                     self.calculation(instruction);
