@@ -4,6 +4,7 @@ use super::{Answer, Frame, Message, RendererNumber, user::User};
 use crate::{
     bounded_queue::{Closed, Sender},
     host::{Connection, Wishes},
+    long_wait,
     menu::Status,
     pace::Pace,
     renderer::remote::RemoteRenderer,
@@ -69,13 +70,14 @@ impl Link {
             link: self.clone(),
             number,
         };
+        let progress = self.messages.progress().clone();
         let send = move |message, bytes| {
             // The closure must own the complete value, because its end is a message.
             let end = &end;
             let message = Message::Render(end.number, message);
             end.link.messages.send(message, bytes)
         };
-        Ok(RemoteRenderer::new(Box::new(send), has_error))
+        Ok(RemoteRenderer::new(Box::new(send), has_error, progress))
     }
 
     pub fn open_host(self: &Rc<Self>, options: window_options::Options) -> Result<RemoteHost> {
@@ -97,6 +99,7 @@ impl Link {
         let bytes = picture.bytes();
         let (sender, answer) = mpsc::channel();
         self.send(Message::Hold(picture, sender), bytes)?;
+        // This wait is for the user, so it has no warning.
         answer.recv().map_err(|_| NO_MAIN_THREAD)?;
         Ok(self.user.examine()?)
     }
@@ -104,7 +107,7 @@ impl Link {
     fn ask<T>(&self, message: impl FnOnce(Answer<T>) -> Message) -> Result<T> {
         let (sender, answer) = mpsc::channel();
         self.send(message(sender), 0)?;
-        Ok(answer.recv().map_err(|_| NO_MAIN_THREAD)??)
+        Ok(long_wait::receive(&answer, self.messages.progress()).map_err(|_| NO_MAIN_THREAD)??)
     }
 
     fn send(&self, message: Message, bytes: usize) -> Result<()> {
@@ -168,7 +171,8 @@ impl RemoteWindow {
             status,
             picture: Picture::new(machine, self.uses_gpu)?,
         };
-        link.user.wait_for(self.sent_frames);
+        link.user
+            .wait_for(self.sent_frames, link.messages.progress());
         let bytes = frame.bytes();
         link.send(Message::Frame(Box::new(frame)), bytes)?;
         self.sent_frames += 1;

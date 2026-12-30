@@ -1,7 +1,12 @@
 //! What the user did since the last frame. The main thread writes it, and the emulator reads it at the
 //! end of its frame. See docs/design.md#threads-of-the-program
 
-use crate::{host::Wishes, input, menu::Item};
+use crate::{
+    host::Wishes,
+    input,
+    long_wait::{self, Progress},
+    menu::Item,
+};
 use psp_core::buttons::{Buttons, Stick};
 use std::{
     mem,
@@ -73,10 +78,15 @@ impl User {
     }
 
     /// Waits until the main thread did all these frames, or until the run must end.
-    pub fn wait_for(&self, frames: u64) {
+    pub fn wait_for(&self, frames: u64, progress: &Progress) {
         let is_late =
             |state: &mut State| state.shown < frames && !state.wants_end && state.error.is_none();
-        drop(self.changed.wait_while(self.lock(), is_late));
+        drop(long_wait::wait_while(
+            &self.changed,
+            self.lock(),
+            is_late,
+            progress,
+        ));
     }
 
     /// The input for the next frame. A button that is down stays down.

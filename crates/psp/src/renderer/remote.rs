@@ -9,7 +9,10 @@ use super::{
     order::{Order, Orders},
     target_list::Number,
 };
-use crate::bounded_queue::Closed;
+use crate::{
+    bounded_queue::Closed,
+    long_wait::{self, Progress},
+};
 use psp_core::{
     fault::Fault,
     graphics_engine::{
@@ -57,6 +60,8 @@ pub struct RemoteRenderer {
 pub struct RemoteBack {
     back: Back,
     has_error: Arc<AtomicBool>,
+    /// The emulator possibly waits for this thread.
+    progress: Arc<Progress>,
 }
 
 struct RemoteOrders {
@@ -64,11 +69,12 @@ struct RemoteOrders {
     waiting: Vec<Order>,
     bytes: usize,
     has_error: Arc<AtomicBool>,
+    progress: Arc<Progress>,
 }
 
 impl RemoteRenderer {
-    /// The two parts must have the same `has_error`.
-    pub fn new(send: Send, has_error: Arc<AtomicBool>) -> Self {
+    /// The two parts must have the same `has_error` and the same `progress`.
+    pub fn new(send: Send, has_error: Arc<AtomicBool>, progress: Arc<Progress>) -> Self {
         Self {
             front: Front::new(),
             orders: RemoteOrders {
@@ -76,6 +82,7 @@ impl RemoteRenderer {
                 waiting: Vec::new(),
                 bytes: 0,
                 has_error,
+                progress,
             },
         }
     }
@@ -131,13 +138,17 @@ impl Orders for RemoteOrders {
         self.send_waiting()?;
         let (answer, bytes) = mpsc::channel();
         (self.send)(Message::TakeTarget(number, answer), 0).map_err(|Closed| Error::NoAnswer)?;
-        bytes.recv().map_err(|_| Error::NoAnswer)
+        long_wait::receive(&bytes, &self.progress).map_err(|_| Error::NoAnswer)
     }
 }
 
 impl RemoteBack {
-    pub fn new(back: Back, has_error: Arc<AtomicBool>) -> Self {
-        Self { back, has_error }
+    pub fn new(back: Back, has_error: Arc<AtomicBool>, progress: Arc<Progress>) -> Self {
+        Self {
+            back,
+            has_error,
+            progress,
+        }
     }
 
     /// After the first error, the pixels can be wrong, so the back does no more work.
@@ -156,6 +167,7 @@ impl RemoteBack {
             Message::Orders(orders) => {
                 for order in orders {
                     self.back.send(order)?;
+                    self.progress.add();
                 }
             }
             Message::TakeTarget(number, answer) => {

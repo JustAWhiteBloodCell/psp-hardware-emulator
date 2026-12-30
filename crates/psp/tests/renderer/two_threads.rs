@@ -70,7 +70,7 @@ fn serve(
 ) {
     let (geometry, pipelines) = shared_programs(device);
     let back = Back::new(device.clone(), geometry, pipelines).unwrap();
-    let mut back = RemoteBack::new(back, has_error);
+    let mut back = RemoteBack::new(back, has_error, messages.progress().clone());
     let mut delays = Delays {
         random: Random(seed),
         most,
@@ -86,9 +86,10 @@ fn run_in_two_threads(device: &Device, seed: u32, [emulator, back]: [u32; 2]) ->
     let (sender, receiver) = bounded(LIMITS);
     let has_error = Arc::new(AtomicBool::new(false));
     let front_error = has_error.clone();
+    let progress = receiver.progress().clone();
     let thread = thread::spawn(move || {
         let send = move |message, bytes| sender.send(message, bytes);
-        let renderer = RemoteRenderer::new(Box::new(send), front_error);
+        let renderer = RemoteRenderer::new(Box::new(send), front_error, progress);
         let delays = Delays {
             random: Random(seed + 1),
             most: emulator,
@@ -130,7 +131,11 @@ fn remote_bench(has_error: &Arc<AtomicBool>) -> (Bench<RemoteRenderer>, Receiver
         bytes: 1 << 30,
     });
     let send = move |message, bytes| sender.send(message, bytes);
-    let renderer = RemoteRenderer::new(Box::new(send), has_error.clone());
+    let renderer = RemoteRenderer::new(
+        Box::new(send),
+        has_error.clone(),
+        receiver.progress().clone(),
+    );
     let bench = Bench::with_renderer(renderer, Rc::new(ScreenImage::default()));
     (bench, receiver)
 }

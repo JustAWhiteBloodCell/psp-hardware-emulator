@@ -384,6 +384,18 @@ The console runs in its own thread. The main thread is a service for it, because
 - **An error of the window** ends the run after the present frame. If it comes after the last frame, the program gives it at its end.
 - **One thread.** The option `--one-thread` does all work in the main thread. The result must be the same. Use it to find out if an error comes from the threads. `--measure-windows` always uses one thread.
 
+### A GPU that does not answer
+
+SDL changes SIGINT and SIGTERM into an event, and only the main thread can read it. If this thread waits for the GPU, no part of the program sees the signal. This was the same before the console had its own thread.
+
+- **Warning.** If the emulator waits and the main thread completes nothing in 20 seconds, the emulator shows one warning for this wait. Then it continues to wait. `long_wait.rs` does this.
+- **Completed work.** Each received message and each completed order of the renderer is progress, so a slow GPU with much work gives no warning. In a start of 1.50 with the software driver and without its cache for shaders, one wait needed 7.3 seconds. With three other starts at the same time, it needed up to 9.6 seconds.
+- **The time.** The longest order in these waits needed between 5.3 and 7.0 seconds. Almost all of it was one wait for the first compute programs, and the program sees no progress in such a wait. The cause is the compilation of the shaders: with an empty cache this wait needed 5.6 seconds, and with a filled cache less than 0.2 seconds. Thus the time is almost three times longer. If one order needs more than 20 seconds, the warning can still be false.
+- **No automatic end.** A debugger or a slow start of a GPU driver can give the same delay, and the program must not end in the middle of a game.
+- **`Ctrl+\`** sends SIGQUIT, which SDL does not catch. It ends the program immediately and without a save.
+- **Usual end.** The changes of the NAND and of the Memory Stick and the state of syscon do not need the GPU. The program writes them first, before the last picture, which can need it. There is no state for the menu at the end, because only the item "Save" writes it.
+- **Limit of the usual end.** The emulator must complete its last frame before it writes these files. If the main thread does not answer in this frame, the program does not write them.
+
 ### Queue of the renderer
 
 `bounded_queue.rs` is the queue between the two threads. It has a limit for the number of items and one for their bytes, so the memory does not grow if the GPU is slow. The sender then waits for space.

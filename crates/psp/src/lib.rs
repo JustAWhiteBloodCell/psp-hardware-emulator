@@ -15,6 +15,7 @@ pub mod input;
 pub mod iso_file;
 pub mod layout;
 pub mod live_file;
+pub mod long_wait;
 pub mod menu;
 pub mod menu_bar;
 pub mod menu_state;

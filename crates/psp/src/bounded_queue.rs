@@ -1,6 +1,7 @@
 //! A queue between two threads that has a limit for its items and for their bytes.
 //! See docs/design.md#queue-of-the-renderer
 
+use crate::long_wait::{self, Progress};
 use std::{
     collections::VecDeque,
     sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError},
@@ -38,6 +39,7 @@ struct Queue<T> {
     has_space: Condvar,
     /// The receiver waits for this.
     has_item: Condvar,
+    progress: Arc<Progress>,
 }
 
 struct Contents<T> {
@@ -56,19 +58,25 @@ pub fn bounded<T>(limits: Limits) -> (Sender<T>, Receiver<T>) {
         limits,
         has_space: Condvar::new(),
         has_item: Condvar::new(),
+        progress: Arc::default(),
     });
     (Sender(queue.clone()), Receiver(queue))
 }
 
 impl<T> Sender<T> {
+    /// The work that the receiver completed.
+    pub fn progress(&self) -> &Arc<Progress> {
+        &self.0.progress
+    }
+
     /// Waits while the queue has no space.
     pub fn send(&self, item: T, bytes: usize) -> Result<(), Closed> {
         let queue = &self.0;
         let is_full = |contents: &mut Contents<T>| {
             !contents.is_closed && !contents.has_space(bytes, queue.limits)
         };
-        let contents = queue.has_space.wait_while(queue.lock(), is_full);
-        let mut contents = contents.unwrap_or_else(PoisonError::into_inner);
+        let mut contents =
+            long_wait::wait_while(&queue.has_space, queue.lock(), is_full, &queue.progress);
         if contents.is_closed {
             return Err(Closed);
         }
@@ -81,6 +89,11 @@ impl<T> Sender<T> {
 }
 
 impl<T> Receiver<T> {
+    /// Each received item is progress. If the work for one item is long, count its parts too.
+    pub fn progress(&self) -> &Arc<Progress> {
+        &self.0.progress
+    }
+
     /// Waits for an item, but not longer than this time.
     pub fn receive(&self, time: Duration) -> Received<T> {
         let queue = &self.0;
@@ -90,6 +103,7 @@ impl<T> Receiver<T> {
             if let Some((item, bytes)) = contents.items.pop_front() {
                 contents.bytes -= bytes;
                 drop(contents);
+                queue.progress.add();
                 queue.has_space.notify_one();
                 return Received::Item(item);
             }

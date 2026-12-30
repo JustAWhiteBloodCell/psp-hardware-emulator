@@ -2,6 +2,7 @@
 
 use psp::{
     input,
+    long_wait::Progress,
     menu::Item,
     service::user::{Input, User},
 };
@@ -94,7 +95,7 @@ fn the_end_and_an_error_stop_the_wait_for_a_frame() {
         let user = Arc::new(User::default());
         let other = user.clone();
         let thread = thread::spawn(move || {
-            other.wait_for(1);
+            other.wait_for(1, &Progress::default());
             other.take_wishes()
         });
         thread::sleep(Duration::from_millis(20));

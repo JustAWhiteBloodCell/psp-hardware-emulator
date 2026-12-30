@@ -93,7 +93,10 @@ impl MainThread {
         has_error: Arc<AtomicBool>,
     ) -> Result<(), Box<dyn Error>> {
         let back = Back::with_screen(self.gpu.device()?, self.gpu.screen.clone())?;
-        self.backs.insert(number, RemoteBack::new(back, has_error));
+        self.backs.insert(
+            number,
+            RemoteBack::new(back, has_error, self.messages.progress().clone()),
+        );
         Ok(())
     }
 
