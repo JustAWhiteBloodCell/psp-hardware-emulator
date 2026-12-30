@@ -118,7 +118,7 @@ The steps 3, 5 and 9 are `inferred` from the boot ROM of a [PSP-1001](boot-rom-p
 4. If the DMA status is not zero, the read has an error.
 5. Read the page from the page buffer. Read the ID from the spare buffer. The real ROM reads three spare words, but it uses only the ID.
 
-A page is an IPL page if the word at `0x1FF00904` is `0x6DC64A38`. A comment in source [1] says that the ID is the third spare word, but its code compares the second word. This page follows the code.
+A page is an IPL page if the word at `0x1FF00904` is `0x6DC64A38`. A comment in source [1] says that the ID is the third spare word, but its code compares the second word. The boot ROM of a [PSP-1001](boot-rom-psp-1001.md#read-of-a-page) also compares the second word. `inferred` from this ROM
 
 ### 5. Block table
 
@@ -146,7 +146,7 @@ Start with `n = 0` and a checksum of 0. Then do these steps for each block:
 | `0xC` | Checksum of the previous block |
 
 4. If the word at `0xC` is not equal to the checksum, stop.
-5. If the load address is not zero, copy the data from offset `0x10` of the buffer to the load address. Copy full words until the number of copied bytes is equal to or more than the size. Always copy a minimum of one word. The new checksum is the 32-bit sum of these words. Ignore overflow. A comment in source [1] says XOR, but its code adds. This page follows the code.
+5. If the load address is not zero, copy the data from offset `0x10` of the buffer to the load address. Copy full words until the number of copied bytes is equal to or more than the size. Always copy a minimum of one word. The new checksum is the 32-bit sum of these words. Ignore overflow. A comment in source [1] says XOR, but its code adds. The boot ROM of a [PSP-1001](boot-rom-psp-1001.md#check-of-a-block) also adds. `inferred` from this ROM
 6. If the load address is zero, do not copy. The checksum does not change.
 7. If the entry point is zero, continue with the next block. If not, go to [Jump to the IPL](#8-jump-to-the-ipl).
 
@@ -210,7 +210,7 @@ The boot ROM shows no error message. It stays in an endless loop.
 
 ## Differences between models
 
-Later boot ROM versions have more initialization steps. The third version also examines a signature and uses more keys. The PSP-1001 does not need these, but we do not know which version is in our console.
+Later boot ROM versions have more initialization steps. The third version also examines a signature and uses more keys. The PSP-1001 does not need these. The ROM of our console is [not the third version](boot-rom-psp-1001.md#results-for-other-pages): it has no `sync` before KIRK and no check of a signature. `inferred` from this ROM
 
 ## What we do not recreate
 
@@ -243,7 +243,7 @@ There is no limit for the data size, as in the real ROM. If the size is more tha
 
 ## Open questions
 
-- Which boot ROM version is in our PSP-1001? A dump answers this.
+- Is the ROM of our PSP-1001 the second known version? It is not the oldest one, because its version word is different. No source gives the word of the second version.
 - What does the upper half of `0x1C100068` mean? A test on a console can show its value.
 - Do the IPLs of 1.00 and 1.50 read the boot ROM or its version word? Decrypt them to answer this.
 

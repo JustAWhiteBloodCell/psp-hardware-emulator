@@ -146,7 +146,7 @@ The MIPS manual does not permit this, but the CPU has a fixed behavior. All rule
 | 22 | CPUId | 0 on the main CPU and 1 on the Media Engine | `documented` [5] |
 | 24 | | Bit 0 tells if there is a second-level cache that is on. We use 0 for the PSP-1000. A write of 0 switches the cache off. All other writes stop the machine | `inferred` from `start.S` of sysmem in [5], and from the restart code of 6.61 at `0x880015E8` in the RAM |
 | 25 | EBase | The address of the exception handler | `inferred` from `excep.S` in [5] |
-| 28, 29 | TagLo, TagHi | The tags of the two ways of a cache line | `inferred` from `start.S` of sysmem in [5] |
+| 28, 29 | TagLo, TagHi | The tags of the two ways of a cache line | `inferred` from `start.S` of sysmem in [5]. The [boot ROM of a PSP-1001](boot-rom-psp-1001.md) supports the two ways of the data cache, because it writes back each line position two times |
 | 30 | ErrorEPC | The return address of an error | `documented` [3] |
 
 `sysmem.prx` 1.50 reads PRId when it saves the registers of the CPU before a sleep. It does not write it back or compare it after the wake-up, so our value has no effect there. `inferred` from `sysmem.prx` at `0x8674` and `0x8868`

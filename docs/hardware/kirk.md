@@ -60,6 +60,8 @@ KIRK uses the memory directly, so the driver writes the data cache back first. `
 4. Read the result.
 5. Write the status to the command end register.
 
+The boot ROM of a PSP-1001 does step 5 before step 4. Thus the result stays after the write. `inferred` from the [boot ROM of a PSP-1001](boot-rom-psp-1001.md#check-of-a-block)
+
 This sequence is `inferred` from [3] and [5]. A write to the start register clears the status. `documented` [1]
 
 ### Phase 2

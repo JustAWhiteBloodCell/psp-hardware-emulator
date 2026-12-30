@@ -304,7 +304,7 @@ Usual interrupts use a different block at `0x1C300000`. The NAND is interrupt 20
 
 ### Values after a power-on reset
 
-No source gives these values. The boot ROM clears the reset bits of graphics and KIRK, and enables the clocks that it needs. `inferred` from [10] Thus these devices are possibly in reset, with no clock, after power-on. This is a `guess`. Dump all registers in the first code that runs on a console to answer this.
+No source gives these values. The boot ROM clears the reset bits of graphics and KIRK, and enables the clocks that it needs. `inferred` from [10] Thus these devices are possibly in reset, with no clock, after power-on. This is a `guess`. The boot ROM of a PSP-1001 supports it, because it ends these two resets. For a start from the Memory Stick, it also ends the reset of that controller. `inferred` from the [boot ROM of a PSP-1001](boot-rom-psp-1001.md#hardware) Dump all registers in the first code that runs on a console to answer this.
 
 `0x1C100000` must be zero after a power-on reset. If not, the boot ROM does not start the IPL. `inferred` from [10]
 

@@ -32,12 +32,12 @@ All addresses are physical. The names are ours. The registers have 16 bits, if t
 | Bits | Function | Evidence |
 |---|---|---|
 | 0 to 3 | The last INT of the stick, in parallel mode. Bit 0 is CMDNAK, bit 1 is BREQ, bit 2 is ERR and bit 3 is CED | `inferred` from the conversion to the INT byte in `mscm.prx` |
-| 5 | The driver waits for 1 before it starts a packet | Function unknown |
+| 5 | The driver waits for 1 before it starts a packet. The boot ROM does not wait for it | Function unknown. The boot ROM is `inferred` from the [boot ROM of a PSP-1001](boot-rom-psp-1001.md#ipl-from-the-memory-stick) |
 | 8 | The stick did not answer in time. The error is `0x80220089` | `inferred`, and Jpcsp [1] |
 | 9 | The CRC of a packet is incorrect. The error is `0x80220088`, and the driver tries five more times | `inferred`, and Jpcsp [1] |
 | 12 | The packet is complete, and the controller is ready | `inferred`, and Jpcsp [1] |
 | 13 | The stick has an INT | `inferred` from the wait after a command |
-| 14 | The FIFO is ready for 8 bytes | `inferred`, and Jpcsp [1] |
+| 14 | The FIFO is ready. The driver examines it one time for 8 bytes. The boot ROM examines it before each word, so it stays 1 for the second word | `inferred`, and Jpcsp [1]. The second word is `inferred` from the [boot ROM of a PSP-1001](boot-rom-psp-1001.md#ipl-from-the-memory-stick) |
 
 ### Interface control
 
@@ -176,6 +176,8 @@ The system registers have the state of the stick. See [sysreg.md](sysreg.md#memo
 
 Each wait has a time limit. If the bit stays 1, the driver returns the error `0x80220087`.
 
+The boot ROM only sets bit 15 of the control register and waits. Thus bits 0 to 2 and 13 are not necessary for serial mode. `inferred` from the [boot ROM of a PSP-1001](boot-rom-psp-1001.md#ipl-from-the-memory-stick)
+
 ### Restart
 
 The VSH can start the system again. For example, it does this after it repairs the settings. `mscm` then stops the controller. The function starts at `0x0ADC`, and it does not examine if there is a stick:
@@ -194,7 +196,7 @@ The module is `crates/psp-core/src/memory_stick.rs`. Its parts are in `crates/ps
 - The other bits of `0x1D200004` and bits 0 to 2 and 4 of `0x1D20003C` only keep their values.
 - At the start of the machine, each register has its value after a reset, and bits 5 and 12 of the status are 1. This is a `guess`.
 - Bit 5 of the status is always 1, because we do not know its function.
-- The stick answers only while it has power. At the start of the machine it has none, which is a `guess`. When syscon stops the power, the stick loses its registers and its command. Then it has serial mode again. The 1.50 driver needs this after a restart, because it starts with serial mode.
+- The stick answers only while it has power. At the start of the machine it has none, which is a `guess`. For the service mode, this is probably incorrect: the boot ROM uses the stick, but it does not ask syscon for power. `inferred` from the [boot ROM of a PSP-1001](boot-rom-psp-1001.md#ipl-from-the-memory-stick) When syscon stops the power, the stick loses its registers and its command. Then it has serial mode again. The 1.50 driver needs this after a restart, because it starts with serial mode.
 - A packet needs no time. Without a stick, a packet ends with bit 8 of the status. A packet to the stick first waits for all its data. This is a `guess`.
 - If bit 14 of `0x1D20003C` does not agree with the mode of the stick, a packet is a fault. A console possibly gives an error bit.
 - While a packet has data, bit 14 of the status is 1 and bit 12 is 0. A packet from the stick is complete after the CPU reads all its data. That bit 12 waits for the CPU is a `guess`.

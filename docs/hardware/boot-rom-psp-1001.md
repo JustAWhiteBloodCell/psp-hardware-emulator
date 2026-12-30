@@ -172,13 +172,13 @@ The other steps of [Boot ROM](boot-rom.md#behavior) for the NAND, the table, KIR
 
 ## Results for other pages
 
-We did not change these pages yet.
+The pages now have these results. The second column is their text before the change.
 
-| Page | Text now | Result |
+| Page | Text before | Result |
 |---|---|---|
 | [boot-rom.md](boot-rom.md#4-nand-page-read) | The second spare word is the ID, and the checksum is a sum | Confirmed |
 | [boot-rom.md](boot-rom.md#open-questions) | Which version is in our console? | It is not the oldest known one. It has no `sync` before KIRK and no check of a signature, so it is not the third version that the page describes |
-| [boot-rom.md](boot-rom.md#2-hardware-initialization) | Steps 1 to 12 | Confirmed. Before, three steps were absent: the clocks stop, they start again, and the reads of `0x1C100040` |
+| [boot-rom.md](boot-rom.md#2-hardware-initialization) | Steps 1 to 9 | Three steps were absent: the clocks stop, they start again, and the reads of `0x1C100040`. The page now has 12 steps |
 | [memory-stick.md](memory-stick.md#emulation) | At the start of the machine the stick has no power, `guess` | Probably incorrect in the service mode. The ROM uses the stick, but it does not ask syscon for power. Thus something else starts the power, probably syscon |
 | [memory-stick.md](memory-stick.md#status) | The driver waits for bit 5 before a packet | The ROM does not wait for it |
 | [memory-stick.md](memory-stick.md#packets) | Bit 14 is for 8 bytes | The ROM reads sectors with one examination for each word. Bit 14 must thus stay 1 for the second word |
