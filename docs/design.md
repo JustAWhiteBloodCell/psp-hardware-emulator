@@ -356,6 +356,13 @@ The renderer has two parts, so that they can operate in different threads.
 
 `GpuRenderer` has the two parts in one thread. It does each order immediately.
 
+### Queue of the renderer
+
+`bounded_queue.rs` is the queue between the two threads. It has a limit for the number of items and one for their bytes, so the memory does not grow if the GPU is slow. The sender then waits for space.
+
+- An item that is larger than the limit for the bytes waits until the queue is empty. Thus each item can go through the queue.
+- A thread that waits uses no CPU time. The receiver gives a maximum time, so that it can also do other work.
+
 ### Shared pipelines
 
 The software driver needs approximately 87 ms to make one pipeline, and a draw with its wait needs approximately 5 ms. Thus renderers of the same device can share their pipelines, as they share the compute programs. The emulator has one renderer, so this is only of use to the tests.

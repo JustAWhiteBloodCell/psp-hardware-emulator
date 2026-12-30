@@ -1,6 +1,7 @@
 //! The program around the emulator. See docs/design.md.
 
 pub mod boot;
+pub mod bounded_queue;
 pub mod console_folder;
 pub mod contents;
 pub mod controls;
