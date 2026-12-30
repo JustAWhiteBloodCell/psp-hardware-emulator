@@ -289,7 +289,7 @@ class StartTest(unittest.TestCase):
         self.assertEqual(self.start(self.updater, self.disc), 1)
         for option in ("--ark /path/to/ARK4", "--boot-rom /path/to/dump.bin"):
             self.assertIn(f"start.py {self.updater} {self.disc} {option}\n", self.text.getvalue())
-        self.assertIn("docs/rom-dump.md", self.text.getvalue())
+        self.assertIn("docs/dump-your-boot-rom.md", self.text.getvalue())
 
     def test_the_official_6_61_does_not_start_without_the_dump(self):
         """Without it, the window stays black, and a person does not see why."""

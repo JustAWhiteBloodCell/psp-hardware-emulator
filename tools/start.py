@@ -53,11 +53,11 @@ NEEDS_BOOT_ROM = ("2.71", ark_files.VERSION)
 TWO_WAYS = """firmware 6.61 needs one of these:
 1. The files of ARK-4, which is a custom firmware. Give the folder of your release:
   python3 -I tools/start.py {0} --ark /path/to/ARK4
-2. A dump of the boot ROM of your own console, for the firmware with no changes. docs/rom-dump.md
-tells how to make it:
+2. A dump of the boot ROM of your own console, for the firmware with no changes.
+docs/dump-your-boot-rom.md tells how to make it:
   python3 -I tools/start.py {0} --boot-rom /path/to/dump.bin"""
-ONE_WAY = """firmware {} needs a dump of the boot ROM of your own console. docs/rom-dump.md tells how to
-make it:
+ONE_WAY = """firmware {} needs a dump of the boot ROM of your own console.
+docs/dump-your-boot-rom.md tells how to make it:
   python3 -I tools/start.py {} --boot-rom /path/to/dump.bin"""
 FORGOT_BOOT_ROM = """{} has the official firmware {}, which needs your dump of the boot ROM at each start:
   python3 -I tools/start.py {} --boot-rom /path/to/dump.bin"""

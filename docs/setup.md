@@ -310,7 +310,7 @@ Answer the questions of the firmware as in [Start 6.61 with ARK-4](#start-661-wi
 2.71 also starts with the boot ROM of your own console. ARK-4 is not for this version. You need three things:
 
 - The updater of 2.71, with the name `EBOOT.PBP`.
-- A [dump of your boot ROM](rom-dump.md).
+- A [dump of your boot ROM](dump-your-boot-rom.md).
 - The key `module-16d59e03-62` in `firmware/keys.txt`. **Our commands do not give this key,** and this page does not tell where to get it. Without it, the setup tells its name and stops before the build. See [Keys](../firmware/README.md#names-for-each-version).
 
 Use this command for the setup and for each later start:
