@@ -1,5 +1,10 @@
 # psp-hardware-emulator
 
+> [!WARNING]
+> **This project is for firmware development, and not for games.** It copies the hardware accurately, and this makes it slow. In a heavy scene of a game, it is approximately 8 times slower than a console.
+>
+> **If you want to play games, use [PPSSPP](https://www.ppsspp.org/).**
+
 This project emulates the hardware of the Sony PSP. Its goal is to start existing firmware with no changes. The first target is a PSP-1001 with firmware 1.50.
 
 The emulator copies the hardware and not the functions of the firmware. It does not change the firmware and has no special code for one version.
