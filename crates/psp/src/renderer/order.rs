@@ -9,6 +9,7 @@ use super::{
     sampling::Settings,
     target_list::{Number, Place},
     texture::Contents,
+    waiting,
 };
 use psp_core::graphics_engine::state::Area;
 use std::sync::Arc;
@@ -24,6 +25,18 @@ pub enum Order {
     Draw(Box<Work>),
     /// Copies the color buffer to the screen image.
     Show(Number),
+}
+
+impl Order {
+    /// Approximately, for the limit of the queue.
+    pub fn bytes(&self) -> usize {
+        match self {
+            Self::AddTexture(_, contents) => contents.iter().map(Contents::size).sum(),
+            Self::AddTarget(_, _, bytes) => bytes.len(),
+            Self::Draw(work) => size_of::<Work>() + waiting::largest_size(&work.shapes),
+            Self::ForgetTexture(_) | Self::SelectTargets(..) | Self::Show(_) => 0,
+        }
+    }
 }
 
 /// The name of a decoded texture. No later texture gets the same number.

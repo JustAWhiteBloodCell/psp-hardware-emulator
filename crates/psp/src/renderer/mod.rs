@@ -1,6 +1,6 @@
 //! Draws the graphics of the PSP with the GPU of the host. See docs/design.md#renderer.
 
-mod back;
+pub mod back;
 mod bands;
 pub mod decoded_textures;
 pub mod depth_target;
@@ -17,6 +17,7 @@ mod pieces;
 mod pipeline;
 mod read_back;
 mod reciprocals;
+pub mod remote;
 mod rules;
 mod sampling;
 pub mod screen_image;

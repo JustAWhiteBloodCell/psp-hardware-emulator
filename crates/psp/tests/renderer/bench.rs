@@ -69,9 +69,9 @@ pub fn shared_programs(device: &Device) -> (Geometry, Pipelines) {
 }
 
 /// The tests read the counter, and the engine draws.
-struct Shared(Rc<RefCell<GpuRenderer>>);
+struct Shared<R>(Rc<RefCell<R>>);
 
-impl Renderer for Shared {
+impl<R: Renderer> Renderer for Shared<R> {
     fn draw(&mut self, draw: &Draw<'_>, state: &State, memory: &mut Memory) -> Result<(), Fault> {
         self.0.borrow_mut().draw(draw, state, memory)
     }
@@ -85,8 +85,8 @@ impl Renderer for Shared {
     }
 }
 
-pub struct Bench {
-    pub renderer: Rc<RefCell<GpuRenderer>>,
+pub struct Bench<R = GpuRenderer> {
+    pub renderer: Rc<RefCell<R>>,
     pub screen: Rc<ScreenImage>,
     engine: GraphicsEngine,
     pub memory: Memory,
@@ -105,7 +105,12 @@ impl Bench {
     pub fn with_programs(device: &Device, geometry: Geometry, pipelines: Pipelines) -> Self {
         let renderer = GpuRenderer::with_programs(device.clone(), geometry, pipelines).unwrap();
         let screen = Rc::new(ScreenImage::default());
-        let renderer = renderer.with_screen(screen.clone());
+        Self::with_renderer(renderer.with_screen(screen.clone()), screen)
+    }
+}
+
+impl<R: Renderer + 'static> Bench<R> {
+    pub fn with_renderer(renderer: R, screen: Rc<ScreenImage>) -> Self {
         let renderer = Rc::new(RefCell::new(renderer));
         let mut bench = Self {
             engine: GraphicsEngine::with_renderer(Box::new(Shared(renderer.clone()))),
@@ -208,7 +213,11 @@ impl Bench {
 
     /// Writes all pixels to the memory, also those that nothing reads.
     pub fn write_all(&mut self) {
-        self.engine.write_back(&mut self.memory).unwrap();
+        self.try_to_write_all().unwrap();
+    }
+
+    pub fn try_to_write_all(&mut self) -> Result<(), Fault> {
+        self.engine.write_back(&mut self.memory)
     }
 
     /// The bytes of a saved state with the engine and the memory.

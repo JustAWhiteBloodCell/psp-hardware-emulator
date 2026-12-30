@@ -356,6 +356,15 @@ The renderer has two parts, so that they can operate in different threads.
 
 `GpuRenderer` has the two parts in one thread. It does each order immediately.
 
+### Renderer in two threads
+
+`RemoteRenderer` has the front, and `RemoteBack` has the back. `remote.rs` puts the orders into messages for the other thread. The emulator program does not use them yet.
+
+- **The guest cannot see the threads.** The memory of the PSP changes only in the thread of the emulator, and only after an answer. The tests compare the bytes of the memory with those of `GpuRenderer`, with different delays in the two threads.
+- **A message has 32 orders or a little more than 4 MB**, because each message can wake the other thread. We selected the numbers ourselves. A read of pixels and a new picture send the waiting orders immediately.
+- **An error of the GPU** goes to the terminal. The back then does no more work, and the front stops the machine at its next message or answer. This can be some draws later than with one thread. The step of the stop depends on the time of the host, so it can be different in each run. The files that the program then keeps can also be different.
+- **The end of one thread** closes the queue, so the other thread gets an error and does not wait without an end.
+
 ### Queue of the renderer
 
 `bounded_queue.rs` is the queue between the two threads. It has a limit for the number of items and one for their bytes, so the memory does not grow if the GPU is slow. The sender then waits for space.

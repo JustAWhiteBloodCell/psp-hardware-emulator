@@ -6,7 +6,7 @@ use crate::{
     model::{DEPTHS, Random, VERTICES, deep_bench, identity, words},
     software_gpu,
 };
-use psp_core::{address::PhysAddr, graphics_engine::renderer::Renderer as _};
+use psp_core::{address::PhysAddr, graphics_engine::renderer::Renderer};
 use sdl3::gpu::Device;
 
 const ALPHA_BLENDING: [u32; 2] = [0x2100_0001, 0xDF00_0032];
@@ -119,16 +119,16 @@ const CHANGES: [(&str, Change); 25] = [
     ("a reset", Bench::reset),
 ];
 
-fn read(bench: &mut Bench, at: u32) {
+fn read<R: Renderer + 'static>(bench: &mut Bench<R>, at: u32) {
     bench.memory.read::<4>(PhysAddr(at)).unwrap();
 }
 
-fn write(bench: &mut Bench, at: u32) {
+fn write<R: Renderer + 'static>(bench: &mut Bench<R>, at: u32) {
     bench.store(at, &[0x1234_5678]);
 }
 
 /// Copies 16 x 4 pixels of 32 bits.
-fn copy(bench: &mut Bench, source: u32, destination: u32) {
+fn copy<R: Renderer + 'static>(bench: &mut Bench<R>, source: u32, destination: u32) {
     let high = |command: u32, at: u32| command << 24 | (at >> 24) << 16 | 0x10;
     let commands = [
         0xB200_0000 | source & 0xFF_FFFF,
@@ -144,7 +144,7 @@ fn copy(bench: &mut Bench, source: u32, destination: u32) {
 }
 
 /// Draws into the second buffer, and then the target is the first one again.
-fn draw_texture(bench: &mut Bench, from: u32) {
+fn draw_texture<R: Renderer + 'static>(bench: &mut Bench<R>, from: u32) {
     bench.store_textured(&[(0, 0, (0, 0, 7)), (16, 16, (16, 16, 7))]);
     let commands = [
         0x1E00_0001,
@@ -167,7 +167,7 @@ fn draw_texture(bench: &mut Bench, from: u32) {
 }
 
 /// Triangles that need the old colors and the old depths.
-fn draw_with(bench: &mut Bench, settings: &[u32]) {
+fn draw_with<R: Renderer + 'static>(bench: &mut Bench<R>, settings: &[u32]) {
     let commands = [&identity()[..], &ALPHA_BLENDING, settings, &DRAW_MODEL].concat();
     bench.run_without_a_reader(&commands).unwrap();
 }
@@ -176,15 +176,20 @@ fn draw_with(bench: &mut Bench, settings: &[u32]) {
 fn benches(device: &Device, seed: u32) -> [Bench; 2] {
     [false, true].map(|writes_all| {
         let mut bench = deep_bench(device);
-        let mut random = Random(seed);
-        let vertices: Vec<_> = (0..90).map(|_| random.vertex(1.0)).collect();
-        bench.store(VERTICES, &words(&vertices, 0, false));
-        let old: Vec<u32> = (0..0x3000).map(|_| random.next()).collect();
-        bench.store(TARGET, &old);
-        bench.store(MAIN_RAM, &old[..64]);
+        store_random_data(&mut bench, seed);
         bench.writes_all = writes_all;
         bench
     })
+}
+
+/// The vertices of a model and the old pixels.
+pub fn store_random_data<R: Renderer + 'static>(bench: &mut Bench<R>, seed: u32) {
+    let mut random = Random(seed);
+    let vertices: Vec<_> = (0..90).map(|_| random.vertex(1.0)).collect();
+    bench.store(VERTICES, &words(&vertices, 0, false));
+    let old: Vec<u32> = (0..0x3000).map(|_| random.next()).collect();
+    bench.store(TARGET, &old);
+    bench.store(MAIN_RAM, &old[..64]);
 }
 
 fn assert_same_state(name: &str, [kept, reference]: [Bench; 2]) {
@@ -472,7 +477,7 @@ fn each_byte_of_a_target_belongs_to_it() {
 }
 
 /// Buffers at near addresses, so many of them have common bytes.
-fn random_step(random: &mut Random) -> impl Fn(&mut Bench) + use<> {
+pub fn random_step<R: Renderer + 'static>(random: &mut Random) -> impl Fn(&mut Bench<R>) + use<R> {
     let near = TARGET + random.below(24) * 0x100;
     let (kind, value) = (random.below(8), random.next());
     let depths = TARGET + random.below(24) * 0x100;

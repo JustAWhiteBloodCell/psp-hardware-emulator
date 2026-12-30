@@ -7,6 +7,8 @@ pub enum Error {
     Gpu(gpu::Error),
     /// The two parts of the renderer do not agree.
     NoImage,
+    /// The thread of the GPU had an error, or it ended.
+    NoAnswer,
 }
 
 impl fmt::Display for Error {
@@ -15,6 +17,7 @@ impl fmt::Display for Error {
             Self::Memory(fault) => fault.fmt(f),
             Self::Gpu(error) => error.fmt(f),
             Self::NoImage => write!(f, "the renderer does not have this image"),
+            Self::NoAnswer => write!(f, "the thread of the GPU could not do an earlier draw"),
         }
     }
 }
@@ -43,7 +46,7 @@ impl From<gpu::Error> for Error {
 pub fn report(error: &Error) -> Fault {
     match error {
         Error::Memory(fault) => *fault,
-        Error::Gpu(_) | Error::NoImage => {
+        Error::Gpu(_) | Error::NoImage | Error::NoAnswer => {
             eprintln!("{error}");
             Fault::Renderer
         }

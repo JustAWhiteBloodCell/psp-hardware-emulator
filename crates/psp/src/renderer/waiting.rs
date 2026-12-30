@@ -103,6 +103,11 @@ impl Images {
     }
 }
 
+/// The bytes of the largest buffer for these shapes.
+pub fn largest_size(shapes: &Shapes) -> usize {
+    sizes(shapes).into_iter().max().unwrap_or(0)
+}
+
 fn sizes(shapes: &Shapes) -> Sizes {
     let results = shapes.count() * 3 * (VERTEX_SIZE + POSITION_SIZE) as usize;
     let [points, vertices] = match shapes {

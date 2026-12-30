@@ -7,7 +7,10 @@ use crate::{
     bench::{Bench, SIDE, SMOOTH, TARGET, TRIANGLES, scissor_end},
     geometry::{ClipVertex, Flat, Vertex, add_fog, add_second_color, divide_by_q, triangle},
 };
-use psp_core::{address::PhysAddr, graphics_engine::state::State};
+use psp_core::{
+    address::PhysAddr,
+    graphics_engine::{renderer::Renderer, state::State},
+};
 use sdl3::gpu::Device;
 
 pub const WORLD: u32 = 0x3A;
@@ -103,7 +106,7 @@ pub fn deep_bench(device: &Device) -> Bench {
     with_depths(Bench::new(device))
 }
 
-pub fn with_depths(mut bench: Bench) -> Bench {
+pub fn with_depths<R: Renderer + 'static>(mut bench: Bench<R>) -> Bench<R> {
     let commands = [
         0x9E00_0000 | DEPTHS & 0xFF_FFFF,
         0x9F04_0000 | SIDE,
