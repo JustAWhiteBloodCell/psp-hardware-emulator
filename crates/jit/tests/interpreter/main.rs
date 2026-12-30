@@ -19,6 +19,7 @@ mod encode;
 mod frequent;
 mod links;
 mod modes;
+mod numbers;
 #[path = "../../../psp-core/tests/decoded_code/operations.rs"]
 mod operations;
 mod pair;

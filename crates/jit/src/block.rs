@@ -5,7 +5,7 @@
     reason = "each module does one group of the operations, and `block.rs` refuses unknown ones"
 )]
 
-use crate::bits::Bits;
+use crate::{bits::Bits, floating};
 use psp_core::cpu::{Decoded, Instruction, Operation};
 
 /// The largest number of instructions before the branch.
@@ -73,16 +73,23 @@ impl Block {
 
 fn is_known(instruction: Decoded) -> bool {
     match instruction.operation {
-        Operation::NotDecoded | Operation::Other | Operation::Fpu | Operation::Vfpu => false,
+        Operation::NotDecoded | Operation::Other | Operation::Vfpu => false,
         Operation::Bits => Bits::new(instruction.value).is_some(),
+        Operation::Fpu => floating::Kind::new(instruction.value).is_some(),
         _ => true,
     }
 }
 
 pub fn is_branch(instruction: Decoded) -> bool {
-    use Operation::{Beq, Bgez, Bgtz, Blez, Bltz, Bne, J, Jal, Jalr, Jr};
-    matches!(
-        instruction.operation,
-        Beq | Bne | Blez | Bgtz | Bltz | Bgez | J | Jal | Jr | Jalr
-    )
+    use Operation::{Beq, Bgez, Bgtz, Blez, Bltz, Bne, Fpu, J, Jal, Jalr, Jr};
+    let is_fpu_branch = instruction.operation == Fpu
+        && matches!(
+            floating::Kind::new(instruction.value),
+            Some(floating::Kind::Branch { .. })
+        );
+    is_fpu_branch
+        || matches!(
+            instruction.operation,
+            Beq | Bne | Blez | Bgtz | Bltz | Bgez | J | Jal | Jr | Jalr
+        )
 }

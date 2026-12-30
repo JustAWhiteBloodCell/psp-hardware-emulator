@@ -504,6 +504,12 @@ impl<'a, 'b> Emitter<'a, 'b> {
                 let mask = self.number(!3);
                 Next::Register(self.builder.ins().band(rs, mask))
             }
+            Operation::Fpu => {
+                let (is_taken, is_likely) = self.fpu_condition(instruction.value);
+                let distance = i32::from(instruction.value as i16) << 2;
+                let target = pc.wrapping_add(4).wrapping_add(distance as u32);
+                self.conditional(is_taken, is_likely, target)
+            }
             operation => {
                 let rt = self.register(instruction.rt.into());
                 let is_taken = self.condition(operation, rs, rt);
@@ -560,6 +566,7 @@ impl<'a, 'b> Emitter<'a, 'b> {
         match instruction.operation {
             Operation::Multiplier => self.multiplier(instruction),
             Operation::Bits => self.bit_operation(instruction),
+            Operation::Fpu => self.floating(instruction),
             _ => {
                 if !self.memory_access(instruction) {
                     self.calculation(instruction);

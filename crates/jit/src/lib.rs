@@ -6,6 +6,7 @@ mod calculation;
 mod compiler;
 mod context;
 mod emitter;
+mod floating;
 mod host;
 mod links;
 mod memory_access;
