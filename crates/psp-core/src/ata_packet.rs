@@ -110,12 +110,15 @@ impl Sense {
     }
 }
 
+/// The bits of byte 1 that a driver can set in a READ packet. See docs/hardware/umd.md#disc
+pub const READ_OPTIONS: u8 = 0xF8;
+
 /// The first sector and the number of sectors of a READ packet.
 ///
-/// The driver can also set byte 9, and we do not know its work.
+/// The driver can also set byte 9 and the bits of `READ_OPTIONS`, and we do not know their work.
 pub fn read_range(packet: &Packet) -> Option<(u32, u16)> {
     match *packet {
-        [READ, 0, a, b, c, d, 0, high, low, _, 0, 0] => {
+        [READ, options, a, b, c, d, 0, high, low, _, 0, 0] if options & !READ_OPTIONS == 0 => {
             let count = u16::from_be_bytes([high, low]);
             (count != 0).then_some((u32::from_be_bytes([a, b, c, d]), count))
         }

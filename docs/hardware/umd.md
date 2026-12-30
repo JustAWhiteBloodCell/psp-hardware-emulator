@@ -205,9 +205,11 @@ The driver needs the leaf `0x102` of the ID storage. With no ID storage, it send
 | `0x55` | MODE SELECT, 2.50 | Byte 1: `0x10`. Byte 8: length 22 | The drive accepts 22 bytes |
 | `0xFC` | Unknown | Bytes 7 and 8: length 256 | 256 bytes. See the text below |
 | `0xFD` | Unknown | Bytes 7 and 8: length 256 | The driver sends 256 bytes. See the text below |
-| `0x28` | READ(10) | Bytes 2 to 5: first sector. Bytes 7 and 8: number of sectors. Byte 9: unknown, `0x80` or `0xE0` in the test | Data for command 10 |
+| `0x28` | READ(10) | Byte 1: 0, or for 2.71 a value of 5 bits in the bits 3 to 7. Bytes 2 to 5: first sector. Bytes 7 and 8: number of sectors. Byte 9: unknown, `0x80` or `0xE0` in the test | Data for command 10 |
 
 The names without "Unknown" are from Linux [2] [5]. The numbers in a packet have the high byte first. For `0xF1` and `0x28`, bit 0 of the features register is 1, which selects DMA.
+
+For a game, 2.71 sends READ(10) with 0 and also with `0xF8` in byte 1. `sceUmd9660_driver` (`0x88113294` in the RAM) moves a byte of its request 3 bits to the left, and the UMD driver (`0x880F6E98`) copies it into the packet. `inferred` In SCSI, these bits have functions for the cache and for an old unit number, but we have no source for the UMD drive. The emulator ignores them and gives a warning. That they do not change the data is a `guess`. Bits 0 to 2 are a fault, because this driver cannot set them.
 
 The driver of 2.50 sends packet `0xFC` one time after the settings, but not if the bytes 36 to 40 of INQUIRY are the text `1.020`. It keeps the 256 bytes. After a sleep of the console with a disc, it sends them back with packet `0xFD`. Thus the drive possibly loses this data when it has no power, which is a `guess`. It sends the packet again after an error, until there is no disc. `inferred` from `umdman` of 2.50 at `0x880F5BE0`, `0x880F94E0` and `0x880FDC38` in the RAM
 

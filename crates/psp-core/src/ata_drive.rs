@@ -380,6 +380,11 @@ impl AtaDrive {
     fn read_sectors(&mut self, packet: &Packet) -> Result<(), Fault> {
         let (first, count) =
             ata_packet::read_range(packet).ok_or(unsupported("the packet", READ.into()))?;
+        let options = packet[1];
+        if options != 0 {
+            let what = "ignored the bits in byte 1 of a read:";
+            self.warnings.add(what, options.into());
+        }
         let Some(disc) = self.disc.as_mut().filter(|_| self.disc_has_power) else {
             self.fail(Sense::NO_DISC);
             return Ok(());

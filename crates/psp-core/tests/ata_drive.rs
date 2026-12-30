@@ -571,6 +571,22 @@ fn the_controller_gets_the_sectors_of_a_read() {
     }
 }
 
+/// The driver of 2.71 sets these bits. See docs/hardware/umd.md#disc
+#[test]
+fn the_upper_bits_of_byte_1_do_not_change_a_read() {
+    let mut drive = Drive::with_disc(20);
+    drive.send_with_dma(read(4, 2)).unwrap();
+    let sectors = drive.0.send_sectors();
+    assert!(sectors.is_some() && drive.0.warnings().is_empty());
+    let mut packet = read(4, 2);
+    packet[1] = 0xF8;
+    drive.send_with_dma(packet).unwrap();
+    assert_eq!(drive.0.send_sectors(), sectors);
+    let warnings = drive.0.warnings();
+    assert_eq!(warnings[0].what, "ignored the bits in byte 1 of a read:");
+    assert_eq!(warnings[0].value, 0xF8);
+}
+
 #[test]
 fn a_sector_that_the_drive_cannot_read_is_an_error_of_the_packet() {
     let mut drive = Drive::with_disc(20);
