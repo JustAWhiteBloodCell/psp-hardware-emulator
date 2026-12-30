@@ -101,7 +101,7 @@ static uint32_t run(block_reader *read, const uint32_t *table) {
         uint32_t error = read(table, block);
         if (!error) error = open_block(&checksum, &entry_point);
         if (error) return error;
-        if (entry_point) hw_call_ipl(entry_point);
+        if (entry_point) checksum = hw_call_ipl(entry_point, checksum);
     }
 }
 

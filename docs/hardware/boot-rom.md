@@ -78,7 +78,7 @@ Bit 31 of the version word must be 0. The 2.60 IPL reads this bit to select how 
 2. Set COP0 control register 9 to zero.
 3. Invalidate the instruction cache and the data cache. See [Caches](#caches).
 4. Copy the second stage to the scratchpad through an uncached address.
-5. Set the stack near the top of the scratchpad. See [Changes that we make](#changes-that-we-make). Jump to the second stage through a cached address.
+5. Set the stack of the ROM to `0x80013000`. See [Changes that we make](#changes-that-we-make). Jump to the second stage through a cached address.
 
 The copy is necessary because the ROM cannot hold variables.
 
@@ -159,9 +159,18 @@ If there is an error, stop.
 
 1. Write the data cache back to memory and invalidate it.
 2. Invalidate the instruction cache.
-3. Jump to the entry point. Use the address from the block without a change. The real ROM uses a call, and continues with the next block if the IPL returns. Our ROM must do the same.
+3. Set these registers. The values are `inferred` from the boot ROM of a [PSP-1001](boot-rom-psp-1001.md#state-at-the-start-of-the-ipl).
 
-The IPL sets its own stack. We know of no register values that it expects. `guess`: start the 1.00 and 1.50 IPLs to answer this.
+| Register | Value |
+|---|---|
+| `$sp` | `0x80013FF0` |
+| `$t9` | The entry point, without a change |
+| `$ra` | An address in the second stage |
+| `$s7` | The present checksum |
+
+4. Jump to the entry point with a call. If the IPL returns, continue with the next block. The value that `$s7` then has is the checksum. The IPL can change all other registers.
+
+We know of no IPL that reads these values.
 
 ### 9. Memory Stick
 
@@ -208,7 +217,8 @@ Later boot ROM versions have more initialization steps. The third version also e
 These changes do not have an effect on a correct NAND:
 
 - **A `sync` instruction before KIRK starts.** It makes sure that all writes are complete. The first two ROM versions do not have it. The third version does.
-- **An error code.** Before each stop, write a code to physical address `0x00013FFC`. The table gives the codes. A debugger or a test can then read the cause. Write it through an uncached address. The stack is cached, so it must not use the same 64-byte cache line. Start the stack at `0x00013FC0` or lower.
+- **An error code.** Before each stop, write a code to physical address `0x00013FFC`. The table gives the codes. A debugger or a test can then read the cause. Write it through an uncached address. A cached stack must not use the same 64-byte cache line.
+- **A separate stack.** The real ROM and the IPL use the same stack, which starts at `0x80013FF0`. The stack of our ROM starts at `0x80013000`. Thus the IPL cannot change the variables of the ROM with its stack, and the error code stays correct.
 - **An error code for the Memory Stick.** The real ROM tries again with no limit, and it shows nothing. Our ROM also has no limit, so it can start a stick that the user inserts later. After the first error, it writes a code. After a good read, it writes 0.
 - **A last page.** The real ROM looks for the block table with no limit. Stop after page 65535.
 - **A block limit.** The table has space for 1024 IPL blocks. The real ROM does not examine this limit. Stop if block 1023 has no entry point.

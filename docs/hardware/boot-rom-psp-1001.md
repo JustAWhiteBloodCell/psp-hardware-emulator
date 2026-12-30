@@ -162,8 +162,8 @@ The ROM shows nothing and writes no error code. It does not try a block again af
 | Clocks of the graphics and KIRK | They stop and start around the end of the reset | They start one time | No. The registers have the same values at the end |
 | Sequence of the cache operations | Data cache first | Instruction cache first | No |
 | Delays | 2048 reads and 96 cycles, and then 960 cycles | 100 and 1000 cycles | Only in the time |
-| `$sp` at the start of the IPL | `0x80013FF0` | Lower than `0x80013FC0` | Yes, for an IPL that uses this stack |
-| `$t9`, `$ra` and `$s7` | See the table above | Other values | Yes, but we know no IPL that reads them |
+| Stack of the ROM | `0x80013FF0`, the same as for the IPL | `0x80013000`. The IPL gets `0x80013FF0` | Yes, for a program that reads the old contents |
+| `$ra` | An address in the second stage | The same, but a different address | Yes, but we know no IPL that reads it |
 | Scratchpad | The variables and the table are at fixed positions | Other positions | Yes, for a program that reads the old contents |
 | `sync` before KIRK | None | One | No |
 | No table | An endless search | It stops after page 65535 | No, the start fails in the two cases |

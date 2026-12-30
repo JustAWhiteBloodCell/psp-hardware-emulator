@@ -6,8 +6,8 @@ MEMORY {
     scratchpad (rwx) : ORIGIN = 0x80010000, LENGTH = 16K
 }
 
-/* The last cache line of the scratchpad holds the error code. */
-stack_start = ORIGIN(scratchpad) + LENGTH(scratchpad) - 64;
+/* The last 4 KiB are for the stack of the IPL and the error code. */
+stack_start = ORIGIN(scratchpad) + LENGTH(scratchpad) - 4K;
 
 SECTIONS {
     .first_stage ORIGIN(rom) : {

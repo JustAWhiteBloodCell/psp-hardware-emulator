@@ -36,6 +36,15 @@ static void test_ipl_returns(void) {
     check_equal("load: continues after the IPL returns", fake_ipl_calls(), 2);
     check_equal("load: entry point of the next block", fake_last_entry_point(), 0x04000100);
     check_equal("load: data of the next block", fake_loaded(0x04000100), 0x20);
+    check_equal("load: the IPL gets the checksum of its last block", fake_last_checksum(), 0x20);
+
+    prepare();
+    fake_add_table();
+    fake_change_checksum(1);
+    fake_add_block(256, (struct fake_block){0x04000000, 4, 0x04000000, 0, 0x10});
+    fake_add_block(264, (struct fake_block){0x04000100, 4, 0x04000100, 0x11, 0x20});
+    ipl_run_from_nand();
+    check_equal("load: uses the checksum that the IPL returns", fake_ipl_calls(), 2);
 }
 
 static void test_bad_pages(void) {

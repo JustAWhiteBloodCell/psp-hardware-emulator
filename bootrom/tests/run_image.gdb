@@ -83,7 +83,7 @@ commands
 end
 tbreak *hw_write if $a0 == 0x00013FFC
 continue
-set $correct = ($sp <= 0x80013FC0 && $sp > 0x80013000)
+set $correct = ($sp <= 0x80013000 && $sp > 0x80012000)
 check "the second stage uses the correct stack"
 set $correct = ($a1 == 0xB0070002)
 check "a Memory Stick that does not answer gives code 2"
@@ -106,8 +106,22 @@ set $correct = ({unsigned}0xA0013FFC == 0)
 check "there is no error code"
 set $correct = ({unsigned}0xBC100050 == 0x608E)
 check "the clocks are on"
+set $correct = ($sp == 0x80013FF0)
+check "the IPL gets the stack of the real ROM"
+set $correct = ($t9 == 0x04000000)
+check "$t9 is the entry point"
+set $correct = ($ra > 0x80010000 && $ra < 0x80011000)
+check "$ra is in the second stage"
+set $correct = ($s7 == 0x22222222)
+check "$s7 is the checksum"
 
 # Test 4: the IPL returns. The next block has zeros, so its checksum is incorrect.
+# An IPL must keep only $s7.
+set $s0 = 0xDEAD
+set $s1 = 0xDEAD
+set $s2 = 0xDEAD
+set $s3 = 0xDEAD
+set $sp = 0x80013F00
 tbreak *hw_write if $a0 == 0x00013FFC
 set $pc = $ra
 continue

@@ -40,6 +40,9 @@ unsigned fake_delay_before(int write_index);
 unsigned fake_delay_total(void);
 unsigned fake_ipl_calls(void);
 uint32_t fake_last_entry_point(void);
+uint32_t fake_last_checksum(void);
+// The IPL returns with this value more in $s7.
+void fake_change_checksum(uint32_t difference);
 void fake_enable_graphics_memory(void);
 
 #endif

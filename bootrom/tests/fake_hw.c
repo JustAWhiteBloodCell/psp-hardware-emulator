@@ -25,7 +25,7 @@ static unsigned page_count;
 static struct write writes[MAX_WRITES];
 static unsigned write_count, store_count, page_reads, reads, delay_total;
 static unsigned ipl_calls;
-static uint32_t last_page, last_entry_point;
+static uint32_t last_page, last_entry_point, last_checksum, checksum_difference;
 static uint32_t block_buffer[1024], page_buffer[128], spare_buffer[3];
 static uint32_t memory[MEMORY_WORDS];
 static int nand_busy, dma_busy, graphics_busy, kirk_busy;
@@ -70,7 +70,7 @@ void fake_reset(void) {
     nand_busy = dma_busy = graphics_busy = kirk_busy = 0;
     graphics_ready = kirk_synced = false;
     fake_kirk_mode = KIRK_GOOD;
-    last_page = last_entry_point = 0;
+    last_page = last_entry_point = last_checksum = checksum_difference = 0;
     ipl_calls = 0;
     memset(block_buffer, 0, sizeof block_buffer);
     memset(memory, 0, sizeof memory);
@@ -186,13 +186,17 @@ void hw_delay(uint32_t loops) { delay_total += loops; }
 void hw_sync(void) { kirk_synced = true; }
 
 // The simulated IPL always returns, so each test ends with an error code.
-void hw_call_ipl(uint32_t entry_point) {
+uint32_t hw_call_ipl(uint32_t entry_point, uint32_t checksum) {
     last_entry_point = entry_point;
+    last_checksum = checksum;
     ipl_calls++;
+    return checksum + checksum_difference;
 }
 
 unsigned fake_ipl_calls(void) { return ipl_calls; }
 uint32_t fake_last_entry_point(void) { return last_entry_point; }
+uint32_t fake_last_checksum(void) { return last_checksum; }
+void fake_change_checksum(uint32_t difference) { checksum_difference = difference; }
 unsigned fake_delay_total(void) { return delay_total; }
 
 uint32_t fake_loaded(uint32_t address) { return memory[(address - FAKE_GRAPHICS_MEMORY) / 4]; }
