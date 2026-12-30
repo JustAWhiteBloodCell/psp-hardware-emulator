@@ -33,7 +33,7 @@ This repo contains no firmware, no games and no keys. You supply your own files.
 | 6.61 | The start and the menu. The user must supply [files of ARK-4](docs/setup.md#start-661-with-ark-4), or a [dump of the boot ROM](docs/setup.md#start-the-official-661) of the own console. One command makes each of these consoles. With the dump, a picture file, a silent MP3, a changed theme, the sleep and the titles of two real games also operate |
 | 2.71 | The start, the menu, a picture file, a silent MP3, a changed theme, the sleep and the title of a real game, with a [dump of the boot ROM](docs/setup.md#start-the-official-271) of the own console. The setup also needs a key that our commands do not give |
 | 3.52 | The start, the menu, a picture file, a silent MP3, a changed theme, the sleep and the titles of two real games, with a [dump of the boot ROM](docs/setup.md#start-the-official-352) of the own console |
-| 5.50 | The start and the menu, with a [dump of the boot ROM](docs/setup.md#start-the-official-550) of the own console |
+| 5.50 | The start, the menu, a picture file, a silent MP3, a changed theme, the sleep and the title of a real game, with a [dump of the boot ROM](docs/setup.md#start-the-official-550) of the own console |
 | 2.71 and later, without these files | No start. The IPLs of these versions need the bytes of a real [boot ROM](docs/targets.md#boot-rom). You can [dump the one of your own PSP](docs/dump-your-boot-rom.md) with a [magic Memory Stick](docs/magic-memory-stick.md) |
 
 [Firmware targets](docs/targets.md) has all results and their limits.
