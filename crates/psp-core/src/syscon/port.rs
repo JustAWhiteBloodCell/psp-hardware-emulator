@@ -2,6 +2,7 @@
 
 use super::{KeptState, Power, Syscon, chip::Connections};
 use crate::{
+    ata_drive::AtaDrive,
     buttons::{Buttons, Stick},
     device::Device,
     fault::Fault,
@@ -80,6 +81,11 @@ impl Port {
     /// Syscon controls the power of the stick, and it sees if there is one.
     pub fn connect_memory_stick(&mut self, controller: Rc<RefCell<MemoryStick>>) {
         self.connections.memory_stick = controller;
+    }
+
+    /// Syscon controls the power and the reset of the drive.
+    pub(crate) fn connect_umd_drive(&mut self, drive: Rc<RefCell<AtaDrive>>) {
+        self.connections.umd_drive = drive;
     }
 
     /// Syscon keeps its data in a sleep. It also stops the power of the drive.

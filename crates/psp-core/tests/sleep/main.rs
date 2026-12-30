@@ -6,6 +6,7 @@ mod parts;
 mod reset;
 mod sections;
 mod time;
+mod umd_power;
 
 use board::{Board, START};
 use psp_core::syscon::Power;

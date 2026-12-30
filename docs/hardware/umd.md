@@ -352,6 +352,7 @@ The modules are `umd.rs`, `ata.rs` and `ata_drive.rs` in `crates/psp-core/src/`.
 - `0x24` and `0x2C` read as 0. This is a `guess`.
 - Each register is 0 at the start. This is a `guess`.
 - The drive has its signature and is never busy. Before the first packet, all its status bits are 0. This is a `guess`, because a usual drive also shows that it is ready.
+- The drive has the state after power-on also when syscon [switches it off or holds it in its reset](syscon.md#power-and-reset-of-the-umd-drive). The registers then give the same values as with power. This is a `guess`, and there is no warning for it. 6.61 reads the signature in this state.
 - A software reset ends a packet, and the drive then has the state after power-on. It is complete immediately. This is a `guess`, because a usual drive is busy for some time.
 - The drive sends no interrupt, also after the driver writes 0 to `0x0E`.
 - The drive accepts all packets of the table in [Disc](#disc). The two values of byte 1 in packet `0xF1` have the same result. This is a `guess`: 2.50 always sends 0 (`umdman` at `0x88102070` in the RAM), and then uses command 8 as 1.50 does.

@@ -92,13 +92,15 @@ impl Kept {
         syscon
             .borrow_mut()
             .connect_memory_stick(memory_stick.clone());
+        let umd_drive = shared(AtaDrive::default());
+        syscon.borrow_mut().connect_umd_drive(umd_drive.clone());
         Self {
             boot_rom,
             nand: Nand::new(nand),
             kirk: shared(Kirk::new(keys, RANDOM_SEED)),
             graphics_engine: shared(graphics_engine),
             syscon,
-            umd_drive: shared(AtaDrive::default()),
+            umd_drive,
             memory_stick,
             has_busy_video_unit: false,
             video_decoder: None,

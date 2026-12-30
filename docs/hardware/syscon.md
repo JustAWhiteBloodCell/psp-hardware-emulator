@@ -241,7 +241,7 @@ Each of these commands has one data byte.
 
 | Command | Data |
 |---|---|
-| `0x32` | Bit 0 resets the main chip. See [Reset of the main chip](#reset-of-the-main-chip). Bit 1 resets a different device, and bit 7 then selects the mode. `documented` [3] [4] The kernel uses bit 1 before it starts the UMD module, so the device is probably the UMD controller. This is a `guess` |
+| `0x32` | Bit 0 resets the main chip. See [Reset of the main chip](#reset-of-the-main-chip). Bit 1 resets a different device, and bit 7 then selects the mode. `documented` [3] [4] This device is the [UMD drive](#power-and-reset-of-the-umd-drive), `inferred` from `umdman.prx` |
 | `0x33`, `0x34`, `0x4B` and `0x4C` | 0 is off and 1 is on. `documented` [3], but for `0x4C` it is `inferred` from `mscm.prx` 1.50. For `0x33`, bit 2 has a function that we do not know. `documented` [4] |
 | `0x47` | Bit 7 selects the WLAN LED, bit 6 the Memory Stick LED, and bit 5 the power LED. Bit 4 switches the LED on. For a different type of syscon, bit 4 selects the Bluetooth LED, and bit 0 is the switch. `documented` [3] |
 
@@ -274,8 +274,25 @@ This table tells what each part does in the reset:
 | The pages of the NAND | They stay | `inferred`: they also stay without power |
 | The power of the Memory Stick | It stays | `inferred` from [10]: for `0x41`, the driver switches it on before the reset |
 | The registers of the Memory Stick | They stay, because the stick keeps its power | `guess` |
-| The power and the registers of the UMD drive | They stay, because the command has a different bit for a different device | `guess` |
+| The power and the registers of the UMD drive | They stay in a reset with bit 0 only, because the command has a different bit for the drive. 6.61 first sends `0x32` with `0x82` and `0x4B` with 0, and these [remove the state of the drive](#power-and-reset-of-the-umd-drive). Thus the drive is new after the reset of 6.61 | `guess` for bit 0. The commands of 6.61 are `inferred` from our trace |
 | The [power of the disc](umd.md#disc-power) | It goes off, because a GPIO pin of the main chip controls it | `inferred` from the reset of the GPIO registers |
+
+### Power and reset of the UMD drive
+
+Two commands control Lepton, the chip of the drive:
+
+| Command | Data | Function |
+|---|---|---|
+| `0x32` | `0x82` | It holds the drive in its reset. In [4], two output pins become low |
+| `0x32` | `0x02` | It ends the reset. In [4], the pins become high. A second condition can keep one of them |
+| `0x4B` | 0 or 1 | It switches the power off or on |
+
+The steps of the pins are `documented` [4] for the PSP-E1000. That low is the active level of the reset is `inferred` from the sequence of the driver. `umdman.prx` 1.50 (`0x8ffc` to `0x9160`) and 6.61 (`0x7cc0` to `0x7e48`, and `0x8a4c`) use these sequences:
+
+1. **Off:** `0x32` with `0x82`, and then `0x4B` with 0.
+2. **On:** `0x4B` with 1, and then `0x32` with `0x02`.
+
+A trace of 6.61 in the emulator shows when they come. Before a [reset of the main chip](#reset-of-the-main-chip), the kernel switches the drive off. After the start, it switches the drive on, off again, and then `ata.prx` (`0x1e14`) reads the signature of the drive. It gives an error if the signature is absent.
 
 ### Power of the parts
 
@@ -314,7 +331,7 @@ The modules are in `crates/psp-core/src/syscon/`.
 - With no kept state, the scratchpad contains only zeros at the start. This is a `guess`.
 - The temperature is 0, and there is no battery. Commands `0x61` and `0x67` give 3 and 2 bytes that are 0, and command `0x0F` gives `0xFF`. This is a `guess`.
 - Command `0x74` gives the result code `0x83` and no data, because there is no battery. This is a `guess`, and each use gives a warning.
-- The switch of the UMD controller changes GPIO pin 24. See [umd.md](umd.md#emulation). The switch `0x4C` controls the power of the [Memory Stick](memory-stick.md#emulation). Command `0x4D` is a fault. The other switches have no effect, because we do not emulate their devices yet.
+- The switch of the UMD controller changes GPIO pin 24. See [umd.md](umd.md#emulation). The drive loses its state when its power goes off, and when `0x32` with `0x82` holds it in its reset. `0x02` changes nothing, because the drive is then already new. The switch `0x4C` controls the power of the [Memory Stick](memory-stick.md#emulation). Command `0x4D` is a fault. The other switches have no effect, because we do not emulate their devices yet.
 - The battery parameter has no effect, because there is no battery. Syscon keeps it for command `0x26`. Before the first `0x25`, it is 0, which is a `guess`. The two forms with the parameter number are faults.
 - The watchdog has no effect. The device examines the data byte and does not start a timer. Thus a CPU that does not operate gets no reset.
 - The voltage command has no effect, and the device does not examine its value.
@@ -356,6 +373,7 @@ The test `service_mode.rs` starts an invented IPL from an invented stick with ou
 - **Which memories keep their data in a reset?** Write a pattern into the main RAM, the shared RAM, the graphics memory and the scratchpad of the CPU. Send `0x32` with `0x01`, and read the memories before the IPL writes to them. This needs a program in the place of the IPL.
 - **What is the start reason after a reset?** Send `0x32` with `0x01`, and read command `0x0E` after the start. Do it again with `0x41`, and after a sleep.
 - **Do the Memory Stick and the UMD drive keep their registers in a reset?** Select the parallel mode of the stick, and send `0x32` with `0x41`. Then read a register of the stick in parallel mode, before a program changes the power. For the drive, send packet `0x1B`, do the reset and read GPIO pin 24.
+- **What do the registers of the UMD drive give without power?** Send `0x32` with `0x82` and `0x4B` with 0. Then read `0x1D700002` to `0x1D700007`.
 - **How long does an answer take?** Measure the time between pin 3 and pin 4.
 - **When does pin 4 become low?** Read the pin after each step of an exchange.
 

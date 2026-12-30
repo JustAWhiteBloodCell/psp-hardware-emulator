@@ -2,6 +2,7 @@
 
 use super::{Power, clock::Clock};
 use crate::{
+    ata_drive::AtaDrive,
     buttons::{Button, Buttons, Stick},
     fault::Fault,
     memory_stick::MemoryStick,
@@ -46,6 +47,8 @@ const GET_FULL_CAPACITY: u8 = 0x67;
 /// Bit 0 without and with bit 6. See docs/hardware/syscon.md#reset-of-the-main-chip
 const RESET_MAIN_CHIP: [u8; 2] = [0x01, 0x41];
 const RESET_UMD: u8 = 1 << 1;
+/// The drive stays in its reset until the next command with `RESET_UMD` only.
+const HOLD_UMD: u8 = RESET_MODE | RESET_UMD;
 const RESET_MODE: u8 = 1 << 7;
 const LED_BITS: u8 = 0xF0;
 const WATCHDOG_OFF: u8 = 0;
@@ -84,6 +87,7 @@ pub(crate) struct Connections {
     pub stick: Stick,
     pub umd_has_power: bool,
     pub(super) memory_stick: Rc<RefCell<MemoryStick>>,
+    pub(super) umd_drive: Rc<RefCell<AtaDrive>>,
     pub(super) clock: Clock,
     power: Power,
     /// The user still holds the switch that started the console. The main CPU does not see it.
@@ -137,6 +141,7 @@ impl Connections {
             buttons: self.buttons,
             stick: self.stick,
             memory_stick: self.memory_stick.clone(),
+            umd_drive: self.umd_drive.clone(),
             power: self.power,
             ..Self::default()
         };
@@ -163,7 +168,12 @@ impl Connections {
     /// Changes a part that we emulate. `execute` already refused the unknown commands.
     fn switch(&mut self, command: u8, data: &[u8]) {
         match (command, data) {
-            (SET_UMD_POWER, &[value]) => self.umd_has_power = value != 0,
+            (SET_UMD_POWER, &[0]) => {
+                self.umd_has_power = false;
+                self.umd_drive.borrow_mut().reset();
+            }
+            (SET_UMD_POWER, _) => self.umd_has_power = true,
+            (RESET_DEVICE, &[HOLD_UMD]) => self.umd_drive.borrow_mut().reset(),
             (SET_MEMORY_STICK_POWER, &[0]) => self.memory_stick.borrow_mut().switch_off(),
             (SET_MEMORY_STICK_POWER, _) => self.memory_stick.borrow_mut().switch_on(),
             (RESET_DEVICE, &[mode]) if RESET_MAIN_CHIP.contains(&mode) => {
@@ -425,8 +435,9 @@ impl Value for Connections {
             buttons,
             stick,
             umd_has_power,
-            // The slot on the bus saves it.
+            // The slots on the bus save them.
             memory_stick: _,
+            umd_drive: _,
             clock,
             power,
             hides_switch,

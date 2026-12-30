@@ -139,6 +139,24 @@ impl AtaDrive {
         self.disc.is_some()
     }
 
+    /// The disc stays, and also its power, because syscon does not control it.
+    pub(crate) fn reset(&mut self) {
+        let Self {
+            phase,
+            sense,
+            uses_dma,
+            disc: _,
+            refuses_discs: _,
+            disc_has_power: _,
+            is_asleep,
+            warnings: _,
+        } = self;
+        *phase = Phase::AfterReset;
+        *sense = Sense::NO_ERROR;
+        *uses_dma = false;
+        *is_asleep = false;
+    }
+
     /// The disc stays in the drive.
     pub(crate) fn lose_power(&mut self) {
         *self = Self {
