@@ -11,7 +11,12 @@ use psp_core::{
     memory_stick::{SECTOR_SIZE, Sector, Stick, Storage, StorageError},
     nand::{IMAGE_SIZE, NandImage},
 };
-use std::fs;
+use std::{
+    fs::{self, File},
+    os::unix::fs::FileExt,
+    path::Path,
+    process::Command,
+};
 
 const BOOT_ROM: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -49,6 +54,13 @@ const FIRST_SECTOR: usize = 16;
 const BLOCK_SIZE: usize = 0x1000;
 const KIRK_HEADER: usize = 0x90;
 
+/// The script makes a magic stick with an invented loader. It has the key of `tools/ipl_blocks.py`.
+const STICK_SCRIPT: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../tools/invented_magic_stick.py"
+);
+const SCRIPT_KEYS: &str = "kirk1 = 01010101010101010101010101010101";
+
 struct Sectors(Vec<u8>);
 
 impl Storage for Sectors {
@@ -58,6 +70,20 @@ impl Storage for Sectors {
 
     fn read_sector(&mut self, number: u32, sector: &mut Sector) -> Result<(), StorageError> {
         sector.copy_from_slice(&self.0[number as usize * SECTOR_SIZE..][..SECTOR_SIZE]);
+        Ok(())
+    }
+}
+
+struct ImageFile(File);
+
+impl Storage for ImageFile {
+    fn sector_count(&self) -> u32 {
+        (self.0.metadata().unwrap().len() / SECTOR_SIZE as u64) as u32
+    }
+
+    fn read_sector(&mut self, number: u32, sector: &mut Sector) -> Result<(), StorageError> {
+        let at = u64::from(number) * SECTOR_SIZE as u64;
+        self.0.read_exact_at(sector, at).unwrap();
         Ok(())
     }
 }
@@ -108,13 +134,41 @@ fn ipl_blocks() -> Vec<u8> {
 }
 
 fn machine(rom: &[u8; 0x1000]) -> Machine {
-    let nand = NandImage::new(vec![0xFF; IMAGE_SIZE]).unwrap();
-    let keys = Keys::parse(KEYS).unwrap();
-    let mut machine = Machine::new(*rom, nand, keys, GraphicsEngine::default());
     let mut sectors = vec![0; FIRST_SECTOR * SECTOR_SIZE];
     sectors.extend(ipl_blocks());
-    machine.insert_memory_stick(Stick::new(Box::new(Sectors(sectors))));
+    machine_with(rom, KEYS, Box::new(Sectors(sectors)))
+}
+
+fn machine_with(rom: &[u8; 0x1000], keys: &str, stick: Box<dyn Storage>) -> Machine {
+    let nand = NandImage::new(vec![0xFF; IMAGE_SIZE]).unwrap();
+    let keys = Keys::parse(keys).unwrap();
+    let mut machine = Machine::new(*rom, nand, keys, GraphicsEngine::default());
+    machine.insert_memory_stick(Stick::new(stick));
     machine
+}
+
+fn mark_after_the_start(mut machine: Machine) -> u32 {
+    machine.use_service_mode();
+    for _ in 0..MOST_STEPS {
+        machine.step().unwrap();
+    }
+    machine.bus.read32(MARK_PLACE).unwrap()
+}
+
+/// The first partition of the stick starts at `first`.
+fn magic_stick(first: u32) -> ImageFile {
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("magic-stick-{first}"));
+    if folder.exists() {
+        fs::remove_dir_all(&folder).unwrap();
+    }
+    let status = Command::new("python3")
+        .args(["-I", STICK_SCRIPT])
+        .arg(&folder)
+        .arg(first.to_string())
+        .status()
+        .unwrap();
+    assert!(status.success());
+    ImageFile(File::open(folder.join("stick.img")).unwrap())
 }
 
 /// The value of pin 4, and if the stick answers to a packet.
@@ -144,10 +198,16 @@ fn the_service_mode_selects_the_stick_and_gives_it_power() {
 #[ignore = "needs bootrom/build/bootrom.bin. tools/check.sh runs it"]
 fn our_boot_rom_starts_an_ipl_from_the_stick() {
     let rom = fs::read(BOOT_ROM).unwrap().try_into().unwrap();
-    let mut machine = machine(&rom);
-    machine.use_service_mode();
-    for _ in 0..MOST_STEPS {
-        machine.step().unwrap();
+    assert_eq!(mark_after_the_start(machine(&rom)), MARK);
+}
+
+/// See docs/magic-memory-stick.md#test-in-the-emulator
+#[test]
+#[ignore = "needs bootrom/build/bootrom.bin. tools/check.sh runs it"]
+fn our_boot_rom_starts_the_loader_of_magic_stick_py() {
+    let rom = fs::read(BOOT_ROM).unwrap().try_into().unwrap();
+    for first in [63, 2048] {
+        let machine = machine_with(&rom, SCRIPT_KEYS, Box::new(magic_stick(first)));
+        assert_eq!(mark_after_the_start(machine), MARK, "partition at {first}");
     }
-    assert_eq!(machine.bus.read32(MARK_PLACE), Ok(MARK));
 }
