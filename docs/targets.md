@@ -61,6 +61,7 @@ The official 3.52 also gets to its menu, from power-on. We used build `7d70f38` 
 - The pages of `flash0` need the [seed of 3.52](hardware/nand.md#scramble-of-the-page-data). With the seed of 6.61, the picture stays black. An older image of 3.52 thus needs a new one.
 - The first start shows the questions of the firmware. We pressed the same buttons as for 6.61, and then the menu came. The run had 1918 frames.
 - The second start, with the changes of the NAND and the state of syscon, goes to the menu with no button. The run had 1486 frames.
+- [One command](setup.md#start-the-official-352) makes this console and starts it.
 - We did not start a game, and we did not listen to the sound.
 
 ### Firmware 6.61 without a custom firmware
@@ -276,7 +277,7 @@ The emulator has no function that makes the sound silent in a line, so the firmw
 
 ## Boot ROM
 
-Firmware from 2.60 needs the exact bytes of the real boot ROM. Thus a dump is necessary for 2.71 and 6.61, and probably also for 3.52 and 5.50. See [hardware/boot.md](hardware/boot.md#why-the-boot-rom-is-important).
+Firmware from 2.60 needs the exact bytes of the real boot ROM. Thus a dump is necessary for 2.71, 3.52 and 6.61, and probably also for 5.50. See [hardware/boot.md](hardware/boot.md#why-the-boot-rom-is-important).
 
 The owner made a [dump of a PSP-1001](hardware/boot-rom-psp-1001.md) on 2026-12-29. The owner plans no dump for the other models. A user must [make their own dump](dump-your-boot-rom.md).
 

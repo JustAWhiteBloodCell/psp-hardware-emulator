@@ -2,6 +2,7 @@
 """Tests for start.py. They start no other program, and all files are invented."""
 import contextlib
 import io
+import itertools
 import json
 import os
 import signal
@@ -42,7 +43,8 @@ class StartTest(unittest.TestCase):
         self.patch("run", self.run_command, setup_programs)
         self.patch("absent_tools", lambda: [], setup_programs)
         names = frozenset({"kirk1", "module-console-1"})
-        self.patch("NAMES", {"1.50": names, "2.50": names, "2.71": names, "6.61": names | {"psar-names-661"}})
+        self.patch("NAMES", {"1.50": names, "2.50": names, "2.71": names, "3.52": names,
+                             "6.61": names | {"psar-names-661"}})
         self.patch("version_of", lambda _: self.version)
 
     def patch(self, name, value, module=tool):
@@ -327,29 +329,36 @@ class StartTest(unittest.TestCase):
         self.assertEqual(self.start_official("--console", console), 0)
         self.assertFalse((console / "custom-firmware").exists())
 
-    def test_2_71_has_only_one_way(self):
-        self.version = "2.71"
+    def test_2_71_and_3_52_have_only_one_way(self):
+        for version, folder in (("2.71", "psp-271"), ("3.52", "psp-352")):
+            with self.subTest(version):
+                self.version = version
+                self.examine_one_way(folder)
+
+    def examine_one_way(self, folder):
         event = self.start_app(self.updater)[1][-1]
         self.assertEqual((event["code"], event["step"]), ("needs-boot-rom", None))
         self.assertIn(f"start.py {self.updater} --boot-rom /path/to/dump.bin", event["text"])
         self.assertNotIn("ARK", event["text"])
         self.assertEqual(self.start(self.updater, "--boot-rom", self.make_dump()), 0)
-        self.assertTrue((self.top / "firmware/consoles/psp-271/nand.bin").exists())
+        self.assertTrue((self.top / "firmware/consoles" / folder / "nand.bin").exists())
         self.commands.clear()
         event = self.start_app(self.updater)[1][-1]
         self.assertEqual(event["code"], "needs-boot-rom")
-        self.assertIn("psp-271 has the official firmware 2.71", event["text"])
+        self.assertIn(f"{folder} has the official firmware {self.version}", event["text"])
         self.assertEqual(self.commands, [])
 
-    def test_check_does_not_ask_for_ark_with_2_71(self):
+    def test_check_asks_for_ark_only_with_6_61(self):
         """The launcher app asks for the folder of ARK-4 if needs_ark is true."""
-        self.version = "2.71"
-        for words, can_start in (((), False), (("--boot-rom", self.make_dump()), True)):
-            lines = io.StringIO()
-            self.patch("take_output", lambda lines=lines: lines)
-            self.assertEqual(self.start("--check", self.updater, *words), 0)
-            event = json.loads(lines.getvalue())
-            self.assertEqual((event["can_start"], event["needs_ark"]), (can_start, False))
+        dump = ("--boot-rom", self.make_dump())
+        for version, words in itertools.product(("2.71", "3.52"), ((), dump)):
+            with self.subTest(version=version, words=words):
+                self.version = version
+                lines = io.StringIO()
+                self.patch("take_output", lambda lines=lines: lines)
+                self.assertEqual(self.start("--check", self.updater, *words), 0)
+                event = json.loads(lines.getvalue())
+                self.assertEqual((event["can_start"], event["needs_ark"]), (words == dump, False))
 
     def test_a_key_that_no_command_gives_is_an_error_before_the_long_work(self):
         self.patch("NAMES", {"2.50": {"kirk1", "module-1", "module-2"}})
@@ -439,9 +448,9 @@ class StartTest(unittest.TestCase):
         self.assertIn("cannot start firmware 1.00", self.text.getvalue())
 
     def test_refuses_a_version_that_does_not_start(self):
-        self.version = "3.52"
+        self.version = "5.50"
         self.assertEqual(self.start(self.updater), 1)
-        self.assertIn("3.52", self.text.getvalue())
+        self.assertIn("5.50", self.text.getvalue())
         self.assertEqual(self.commands, [])
 
     def test_an_old_rust_is_not_sufficient(self):
@@ -547,13 +556,13 @@ class StartTest(unittest.TestCase):
     def test_the_app_gets_a_code_for_a_wrong_file(self):
         event = self.start_app(self.top / "absent.pbp")[1][-1]
         self.assertEqual((event["code"], event["step"], event["commands"]), ("no-file", None, []))
-        self.version = "3.52"
+        self.version = "5.50"
         self.assertEqual(self.start_app(self.updater)[1][-1]["code"], "cannot-start")
         self.patch("version_of", VERSION_OF)
         self.assertEqual(self.start_app(self.updater)[1][-1]["code"], "not-an-updater")
 
     def test_check_tells_the_version_and_changes_nothing(self):
-        for version, can_start in (("2.50", True), ("3.52", False)):
+        for version, can_start in (("2.50", True), ("5.50", False)):
             self.version, lines = version, io.StringIO()
             self.patch("take_output", lambda lines=lines: lines)
             self.assertEqual(self.start("--check", self.updater), 0)

@@ -14,7 +14,7 @@ The boot ROM is the first program in the console. It has 4,096 bytes, and Sony m
 | 6.61, and custom firmware is satisfactory | No. This is the easy way: [6.61 with ARK-4](setup.md#start-661-with-ark-4) |
 | The official 6.61 | **Yes** |
 | The official 2.71 | **Yes**. You also need [one more key](setup.md#start-the-official-271) |
-| The official 3.52 | **Yes**, but `tools/start.py` cannot make this console yet. See [Firmware targets](targets.md) |
+| The official 3.52 | **Yes**. See [Start the official 3.52](setup.md#start-the-official-352) |
 
 A game does not need the official 6.61. If you only want to play, use the easy way.
 

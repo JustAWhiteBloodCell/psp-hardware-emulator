@@ -39,6 +39,7 @@ USES = (
     Use("firmware 1.50 to 1.52", UPDATER | FILES_1_50, True),
     Use("firmware 2.00 to 2.50", UPDATER | FILES_2_00 | CONSOLE, True),
     Use("firmware 2.71", UPDATER | FILES_2_71 | CONSOLE | ALL_SLOTS, True),
+    Use("firmware 3.52", UPDATER | CONSOLE | ALL_SLOTS, True),
     Use("firmware 6.61",
         UPDATER | FILES_6_61 | CONSOLE | ALL_SLOTS, True),
     Use("programs with an ECDSA signature", frozenset({"kirk1-ecdsa"})),

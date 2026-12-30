@@ -10,7 +10,7 @@ The facts with the label `documented` come from PPSSPP, [PSARUnpack.cpp](https:/
 |---|---|---|---|
 | 1 | 1.00 | Full paths | Yes |
 | 2 | 1.50 | Full paths | Yes |
-| 3 | 2.71, 3.52, 5.50 and 6.61 | See [Version 3](#version-3). Full paths from 2.00 to 2.71, and [numbers](#name-lists) in 6.61 | Yes. We did not try 3.52 and 5.50 |
+| 3 | 2.71, 3.52, 5.50 and 6.61 | See [Version 3](#version-3). Full paths from 2.00 to 3.52, and [numbers](#name-lists) in 6.61 | Yes. We did not try 5.50 |
 
 ## Layout
 
@@ -68,14 +68,14 @@ It has `0x110` bytes.
 
 An entry of a folder has no content block. `inferred` from version 3
 
-The content is a zlib stream in all files of 1.00, 1.50, 2.00, 2.01, 2.50 and 2.71. `inferred`
+The content is a zlib stream in all files of 1.00, 1.50, 2.00, 2.01, 2.50, 2.71 and 3.52. `inferred`
 
 ## Version 3
 
-Our tool reads this version from 2.00 to 2.71, and 6.61. The facts with no other label are `documented`.
+Our tool reads this version from 2.00 to 2.71, 3.52 and 6.61. The facts with no other label are `documented`.
 
 - The blocks have the same encryption as version 2.
-- The archives of 2.00, 2.01, 2.50 and 2.71 have full paths. The IPL is one of the files, with the name `ipl:/psp_ipl.bin`. `inferred` from these archives
+- The archives of 2.00, 2.01, 2.50, 2.71 and 3.52 have full paths. The IPL is one of the files. Its name is `ipl:/psp_ipl.bin`, but `ipl:/psp_nandipl.bin` in 3.52. `inferred` from these archives
 - In later versions, most names are numbers. See [Name lists](#name-lists).
 - Other types of compression can occur.
 

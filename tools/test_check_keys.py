@@ -60,6 +60,13 @@ class CheckKeysTest(unittest.TestCase):
         _, text = self.run_tool(setup - {"module-16d59e03-62"})
         self.assertRegex(text, r"(?m)^not complete +firmware 2\.71$")
 
+    def test_3_52_needs_no_table_for_its_modules(self):
+        setup = tool.UPDATER | tool.CONSOLE | tool.ALL_SLOTS
+        _, text = self.run_tool(setup)
+        self.assertRegex(text, r"(?m)^complete +firmware 3\.52$")
+        _, text = self.run_tool(setup - tool.CONSOLE)
+        self.assertRegex(text, r"(?m)^not complete +firmware 3\.52$")
+
     def test_each_absent_name_tells_what_it_prevents(self):
         _, text = self.run_tool(FOR_1_50 - {"kirk7-55"})
         self.assertRegex(text, r"(?m)^not complete +firmware 1\.50 to 1\.52$")
