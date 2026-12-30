@@ -45,7 +45,7 @@ The table does not show the hash of the NAND image, because the image can have d
 | `NO RESULT` | The program started, but its last line is absent. This is a failure |
 | `NOT STARTED` | No start line exists, and we do not know the reason. This is a failure |
 | `REFUSED` | The firmware read the program and did not accept it. See [Refusal](#refusal) |
-| `NOT RUN` | The suite did not start the program. The table gives the reason |
+| `NOT RUN` | The suite did not start the program, or the firmware does not have the library that the program examines. The table gives the reason |
 
 The exit code is `0` if each line is `PASS`. It is `1` for a failure. It is `2` if no program failed, but a program did not run or the firmware refused it. A refusal is not a pass.
 
@@ -88,6 +88,7 @@ FAIL
 - `measure` shows a value that has no evidence yet. It has no effect on the result. See [Expected results](#expected-results).
 - `iso` is a start from an ISO on the stick. The program sees the same disc in the two ways, so it looks for `ms0:/ISO/NAME.ISO`. The ISO must thus have the name of the program.
 - `refused` has the name of a function and the error with which the firmware refuses our program. The last line is then `REFUSED`, if no check failed before.
+- `absent` has the name of a function that the firmware does not have, and the error of its call. The last line is then `NOT RUN`, if no check failed before.
 - The program opens, writes and closes the file for each line. Thus the lines before a stop stay on the stick.
 - The program replaces an old file at its start. An old result can thus not look like a new one.
 

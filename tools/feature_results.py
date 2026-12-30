@@ -23,8 +23,10 @@ class Outcome:
 FAILURES = {Kind.FAIL, Kind.NO_RESULT, Kind.NOT_STARTED}
 START = re.compile(r"start (\S+) (\S+) ([0-9a-f]{8})")
 CHECKS = re.compile(r"checks ([1-9][0-9]*)")
-LINE = re.compile(r"(ok|fail|measure|refused) (\S.*)")
-ENDS = ("PASS", "FAIL", "REFUSED")
+LINE = re.compile(r"(ok|fail|measure|refused|absent) (\S.*)")
+# These lines end a program without more checks. Each has its own last line.
+EARLY_ENDS = {"refused": Kind.REFUSED, "absent": Kind.NOT_RUN}
+ENDS = ("PASS", "FAIL", *(kind.value for kind in EARLY_ENDS.values()))
 
 
 def read(text, feature, way):
@@ -51,11 +53,11 @@ def judge(lines, last):
     failures = [check[2] for check in checks if check[1] == "fail"]
     if failures:
         return Kind.FAIL, failures[0]
-    refusals = [check[2] for check in checks if check[1] == "refused"]
-    if len(refusals) != (last == "REFUSED"):
-        return Kind.NO_RESULT, "the refusal is not complete"
-    if refusals:
-        return Kind.REFUSED, refusals[0]
+    early = [(EARLY_ENDS[check[1]], check[2]) for check in checks if check[1] in EARLY_ENDS]
+    if [kind.value for kind, _ in early] != ([last] if last not in ("PASS", "FAIL") else []):
+        return Kind.NO_RESULT, "the early end is not complete"
+    if early:
+        return early[0]
     done = sum(check[1] == "ok" for check in checks)
     if done != int(number[1]):
         return Kind.NO_RESULT, f"the file has {done} of {number[1]} checks"

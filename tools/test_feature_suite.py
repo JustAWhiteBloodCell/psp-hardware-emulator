@@ -44,6 +44,15 @@ class ReadTest(unittest.TestCase):
             self.assertEqual(read(wrong).kind, Kind.NO_RESULT, wrong)
         self.assertEqual(read(text.replace("measure a 1", "fail a")).kind, Kind.FAIL)
 
+    def test_a_firmware_without_the_library_is_not_a_failure(self):
+        text = "start threads disc 01050001\nchecks 2\nmeasure a 1\nabsent load 8002013a\nNOT RUN\n"
+        self.assertEqual(read(text), Outcome(Kind.NOT_RUN, "load 8002013a", "01050001"))
+        for wrong in [text.replace("absent load 8002013a\n", ""), text.replace("NOT RUN", "PASS"),
+                      text.replace("NOT RUN", "REFUSED"), text.replace("absent", "refused")]:
+            self.assertEqual(read(wrong).kind, Kind.NO_RESULT)
+        failed = text.replace("measure a 1", "fail a expected 1 got 2")
+        self.assertEqual(read(failed.replace("NOT RUN", "FAIL")).kind, Kind.FAIL)
+
     def test_a_program_that_stopped_gives_its_last_line(self):
         outcome = read(GOOD.removesuffix("ok two\nPASS\n"))
         self.assertEqual(outcome.kind, Kind.NO_RESULT)

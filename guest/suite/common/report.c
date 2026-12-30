@@ -23,7 +23,7 @@ static struct {
 	void (*examine)(void);
 	const char *way;
 	char file[PATH_SIZE];
-	int checks, done, failures, is_refused, is_on_stick;
+	int checks, done, failures, is_refused, is_absent, is_on_stick;
 } report;
 
 static void add(struct line *line, const char *text)
@@ -112,6 +112,12 @@ void refused(const char *name, u32 error)
 	write_result("refused ", name, error);
 }
 
+void absent(const char *name, u32 error)
+{
+	report.is_absent = 1;
+	write_result("absent ", name, error);
+}
+
 static int exists(const char *path)
 {
 	int file = sceIoOpen(path, PSP_O_RDONLY, 0);
@@ -175,8 +181,8 @@ static void write_end(void)
 	struct line line = {0};
 	int is_pass = report.failures == 0 && report.done == report.checks;
 
-	if (report.is_refused && report.failures == 0) {
-		add(&line, "REFUSED");
+	if ((report.is_refused || report.is_absent) && report.failures == 0) {
+		add(&line, report.is_refused ? "REFUSED" : "NOT RUN");
 		draw_border(CELL_REFUSED);
 	} else {
 		add(&line, is_pass ? "PASS" : "FAIL");

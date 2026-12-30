@@ -18,6 +18,9 @@ void measure(const char *name, u32 value);
 /* The firmware does not permit this function to our program. Then do no more checks. */
 void refused(const char *name, u32 error);
 
+/* The firmware does not have this function. Then do no more checks. */
+void absent(const char *name, u32 error);
+
 #define START_PROGRAM(name, checks, examine) \
 	int _start(SceSize size, void *path) \
 	{ \
