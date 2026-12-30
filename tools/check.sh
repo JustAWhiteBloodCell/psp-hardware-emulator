@@ -6,6 +6,7 @@ tools/guard.sh
 tools/test_tools.sh
 tools/shaders.sh check
 python3 -I tools/test_pbp.py
+python3 -I tools/test_adpcm_data.py
 bootrom/test.sh
 guest/test.sh
 # rustup does not always put cargo on the PATH.

@@ -82,6 +82,7 @@ This project depends on the work of many people. Thank you to all of them. These
 | [~PSP module](formats/psp-module.md) | [Memory Stick image](formats/stick-image.md) |
 | | [Invented disc](formats/invented-disc.md) |
 | | [Silent MP3](formats/silent-mp3.md) |
+| | [ADPCM sound data](formats/adpcm.md) |
 
 ## The emulator
 
