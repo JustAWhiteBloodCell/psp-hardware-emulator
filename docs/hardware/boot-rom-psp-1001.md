@@ -103,9 +103,31 @@ The ROM needs no file system. IPL block N starts at sector `16 + 8 * N` of the s
 | 8 | `0x1C100078` | Set `0x00000010` |
 
 2. It writes `0x8000` to `0x1D20003C` and waits until bit 15 is 0. It does not change the mode after this, so the stick stays in serial mode.
-3. It selects the registers `0x00` to `0x07` for reads and `0x10` to `0x15` for writes. It reads the 8 registers and examines bits 0, 2 and 4 of the register `0x02`. It ignores the result.
+3. It selects the registers `0x00` to `0x07` for reads and `0x10` to `0x15` for writes. If this packet has no error, it reads the 8 registers and examines bits 0, 2 and 4 of the register `0x02`. It ignores the result.
 4. It sends GET_INT until the stick gives CED (`0x80`). There is no limit.
-5. For each sector, it sends EX_SET_CMD with the command READ_DATA (`0x20`), the count 1 and the sector. It waits for bit 13 of the status and sends GET_INT until BREQ (`0x20`). Then it reads 512 bytes with READ_LONG_DATA, and waits for CED.
+5. For each sector, it sends EX_SET_CMD with the command READ_DATA (`0x20`), the count 1 and the sector. It waits for bit 13 of the status and sends GET_INT until BREQ (`0x20`).
+6. It reads 512 bytes with READ_LONG_DATA. Then it waits for bit 13 again, and sends GET_INT until CED.
+
+#### Access to the controller
+
+- The ROM uses the four registers from `0x1D200030` to `0x1D20003C` only with 32 bits. The 1.50 driver uses 16 bits for three of them.
+- It does not examine the status before it starts a packet.
+- It writes the two words of a packet to the stick without a wait for bit 14.
+- For a sector and for the 8 registers, it waits for bit 14 before each word. For GET_INT, it waits one time and then reads two words.
+
+#### Errors of a sector
+
+| Time | Event | Behavior |
+|---|---|---|
+| Command | Bit 8 or 9 of the status, after bit 12 | The ROM starts again with the command of the same sector |
+| Wait for bit 13 | Any error | The ROM does not examine it. It waits with no limit |
+| GET_INT, before the data | No answer (bit 8) | It starts again with the command |
+| GET_INT, before the data | BREQ and ERR (`0x40`) together | It does not read the data. It starts again with the command |
+| GET_INT, before the data | CMDNAK, ERR or CED, without BREQ | It sends GET_INT again, with no limit. It does not send a new command |
+| Data | Bit 8 before a word, or bit 8 or 9 after the last word | It starts again with the command |
+| GET_INT, after the data | No answer, CMDNAK or ERR | It sends only GET_INT again, until CED. It keeps the data |
+
+GET_INT never examines the CRC error in bit 9.
 
 The ROM does not switch on the power of the stick. See [Results for other pages](#results-for-other-pages).
 
@@ -126,7 +148,7 @@ The two sources use the same steps.
 |---|---|
 | No table in the NAND | The search continues with no limit |
 | A page of the IPL has a DMA error or an incorrect ID | Endless loop |
-| A sector of the stick has an error | The ROM reads the same sector again, with no limit |
+| A sector of the stick has an error | Usually, the ROM reads the same sector again, with no limit. See [Errors of a sector](#errors-of-a-sector) |
 | KIRK error, or an incorrect checksum | Endless loop |
 
 The ROM shows nothing and writes no error code. It does not try a block again after a KIRK error.
@@ -156,7 +178,13 @@ The ROM shows nothing and writes no error code. It does not try a block again af
 |---|---|---|---|
 | Bytes of the ROM | The bytes of the dump | Our own code | **Yes.** Firmware from 2.60 [uses them](boot.md#why-the-boot-rom-is-important) |
 | Version word | A different value, bit 31 is 0 | `0x20040420`, bit 31 is 0 | Yes, for a read of the full word. The IPLs that we examined use bit 31 |
-| Memory Stick source | It tries again after an error, and shows nothing | The same, but it writes an error code | Only after an error |
+| Errors of the Memory Stick | See [Errors of a sector](#errors-of-a-sector). It shows nothing | It reads the sector again after CMDNAK or ERR without BREQ, and after an error of the last GET_INT. It accepts the data if BREQ and ERR come together. It writes an error code | Only after an error |
+| Waits of the Memory Stick | None before a packet, and none before the words of a packet to the stick | It waits for bit 12 and then for bit 14 | Only if a console does not set these bits |
+| Second wait for bit 13 | After the data of a sector | None | No |
+| Access to the stick controller | 32 bits | 16 bits, but 32 bits for the FIFO | Not for the guest. The emulator stops at an access with 32 bits |
+| Free part of the scratchpad during the load | From `0x80010B30` to the end | Its code is larger, and its stack is below `0x80013000` | **Yes,** for an IPL that loads data there, or that uses these parts and then returns |
+| `$sp` after the return of an IPL | Not used, because the ROM has no data on a stack | Its own old value | No |
+| Data size with bit 31 | The ROM copies one word | It copies until a fault | Yes, for a block with an incorrect size |
 | NMI entry | It goes to a handler | It stops with an error code | Not now, because the emulator has no NMI |
 | Control register 4 | `$v0` at the reset | Not written | Only for a program that reads it |
 | Delays | 2048 reads and 96 cycles, and then 960 cycles | 2048 reads and 100 loops, and then 1000 loops | Only in the time |
@@ -167,6 +195,8 @@ The ROM shows nothing and writes no error code. It does not try a block again af
 | No table | An endless search | It stops after page 65535 | No, the start fails in the two cases |
 | Number of blocks | No limit | 1024 for the NAND, because the table has no more. No limit for the Memory Stick | Yes, for an IPL in the NAND with more blocks |
 | Error code at `0x00013FFC` | None | Written before a stop | Only after a failed start |
+
+`$s0` is `0xBFD00000`, the uncached address of the decrypted block, at the start of each IPL. Our version has a different value there.
 
 The other steps of [Boot ROM](boot-rom.md#behavior) for the NAND, the table, KIRK and the checksum agree.
 
@@ -182,6 +212,7 @@ The pages now have these results. The second column is their text before the cha
 | [memory-stick.md](memory-stick.md#emulation) | At the start of the machine the stick has no power, `guess` | Probably incorrect in the service mode. The ROM uses the stick, but it does not ask syscon for power. Thus something else starts the power, probably syscon |
 | [memory-stick.md](memory-stick.md#status) | The driver waits for bit 5 before a packet | The ROM does not wait for it |
 | [memory-stick.md](memory-stick.md#packets) | Bit 14 is for 8 bytes | The ROM reads sectors with one examination for each word. Bit 14 must thus stay 1 for the second word |
+| [memory-stick.md](memory-stick.md#registers) | The registers have 16 bits | An access with 32 bits must also operate, for `0x1D200030`, `0x1D200038` and `0x1D20003C`. The emulator does not have this, so a dump of this ROM stops there |
 | [memory-stick.md](memory-stick.md#start) | The interface needs a reset | Confirmed. Bits 0 to 2 and 13 of `0x1D20003C` are not necessary for serial mode |
 | [kirk.md](kirk.md#phase-2) | State 3 sets bit 4, `guess` | Not answered. The ROM agrees with the sequence of phase 2 |
 | [kirk.md](kirk.md#command-sequence) | Read the result, then write the end register | The opposite sequence must also operate. The result stays after the write |
