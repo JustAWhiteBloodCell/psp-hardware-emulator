@@ -165,8 +165,7 @@ The ROM shows nothing and writes no error code. It does not try a block again af
 | Scratchpad | The variables and the table are at fixed positions | Other positions | Yes, for a program that reads the old contents |
 | `sync` before KIRK | None | One | No |
 | No table | An endless search | It stops after page 65535 | No, the start fails in the two cases |
-| Size of the data | Not examined | It stops if it is more than `0xFF0` | Yes, for a block with an incorrect size |
-| Number of blocks | No limit | 1024 | Yes, for an IPL with more blocks |
+| Number of blocks | No limit | 1024 for the NAND, because the table has no more. No limit for the Memory Stick | Yes, for an IPL in the NAND with more blocks |
 | Error code at `0x00013FFC` | None | Written before a stop | Only after a failed start |
 
 The other steps of [Boot ROM](boot-rom.md#behavior) for the NAND, the table, KIRK and the checksum agree.

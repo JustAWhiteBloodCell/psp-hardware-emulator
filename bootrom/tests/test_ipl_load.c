@@ -78,8 +78,11 @@ static void test_bad_blocks(void) {
 
     prepare();
     fake_add_table();
+    fake_set(0x1FD01000, 0x77);
     fake_add_block(256, (struct fake_block){0x04000000, 0xFF4, 1, 0, 0});
-    check_equal("load: incorrect size", ipl_run_from_nand(), 0xB0070007);
+    ipl_run_from_nand();
+    check_equal("load: a size after the end of the block is no error", fake_ipl_calls(), 1);
+    check_equal("load: the word after the block", fake_loaded(0x04000FF0), 0x77);
 }
 
 static void test_no_entry_point(void) {

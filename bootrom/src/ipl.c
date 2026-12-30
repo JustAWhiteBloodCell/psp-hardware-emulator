@@ -15,7 +15,6 @@
 #define TABLE_ENTRIES 256
 #define MAXIMUM_IPL_BLOCKS (TABLE_ENTRIES * IPL_BLOCKS_PER_NAND_BLOCK)
 #define HEADER_SIZE 0x10
-#define MAXIMUM_DATA_SIZE (0x1000 - HEADER_SIZE)
 
 bool ipl_find_table(uint32_t table[NAND_PAGE_WORDS]) {
     for (uint32_t page = FIRST_TABLE_PAGE; page <= LAST_PAGE; page += PAGES_PER_NAND_BLOCK) {
@@ -53,9 +52,7 @@ static struct ipl_header read_header(void) {
 }
 
 uint32_t ipl_check_header(const struct ipl_header *header, uint32_t checksum) {
-    if (header->previous_checksum != checksum) return ERROR_CHECKSUM;
-    if (header->load_address && header->data_size > MAXIMUM_DATA_SIZE) return ERROR_DATA_SIZE;
-    return BOOT_OK;
+    return header->previous_checksum == checksum ? BOOT_OK : ERROR_CHECKSUM;
 }
 
 uint32_t ipl_copy_data(uint32_t load_address, uint32_t data_size) {

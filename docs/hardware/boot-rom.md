@@ -227,8 +227,9 @@ These changes do not have an effect on a correct NAND:
 - **A separate stack.** The real ROM and the IPL use the same stack, which starts at `0x80013FF0`. The stack of our ROM starts at `0x80013000`. Thus the IPL cannot change the variables of the ROM with its stack, and the error code stays correct.
 - **An error code for the Memory Stick.** The real ROM tries again with no limit, and it shows nothing. Our ROM also has no limit, so it can start a stick that the user inserts later. After the first error, it writes a code. After a good read, it writes 0.
 - **A last page.** The real ROM looks for the block table with no limit. Stop after page 65535.
-- **A block limit.** The table has space for 1024 IPL blocks. The real ROM does not examine this limit. Stop if block 1023 has no entry point.
-- **A size limit.** The real ROM does not examine the data size. Stop if it is more than `0xFF0`, because the data is then larger than the buffer. Do this only if the load address is not zero.
+- **A block limit for the NAND.** The table has space for 1024 IPL blocks. The real ROM has no limit, and it then uses the words after the table, which our ROM does not have. Stop if block 1023 has no entry point. An IPL of the Memory Stick has no table, so it has no limit. It ends at the first block with a KIRK error or an incorrect checksum.
+
+There is no limit for the data size, as in the real ROM. If the size is more than `0xFF0`, the copy continues with the memory after the block buffer. In the emulator, a copy that goes after the end of the shared RAM is a fault, so it is visible.
 
 | Code | Cause |
 |---|---|
@@ -238,8 +239,7 @@ These changes do not have an effect on a correct NAND:
 | `0xB0070004` | An IPL page has an error or an incorrect ID |
 | `0xB0070005` | KIRK error |
 | `0xB0070006` | Incorrect checksum |
-| `0xB0070007` | Incorrect data size |
-| `0xB0070008` | No entry point in 1024 blocks |
+| `0xB0070008` | No entry point in the 1024 blocks of the NAND |
 
 ## Open questions
 

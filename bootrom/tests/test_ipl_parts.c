@@ -39,9 +39,7 @@ static uint32_t check_header(uint32_t load, uint32_t size, uint32_t previous, ui
 static void test_header(void) {
     check_equal("header: correct", check_header(0x04000000, 0x100, 7, 7), BOOT_OK);
     check_equal("header: incorrect checksum", check_header(0x04000000, 0x100, 7, 8), 0xB0070006);
-    check_equal("header: maximum size", check_header(0x04000000, 0xFF0, 7, 7), BOOT_OK);
-    check_equal("header: size is too large", check_header(0x04000000, 0xFF1, 7, 7), 0xB0070007);
-    check_equal("header: no size limit without a load address", check_header(0, 0xFFFFFFFF, 7, 7), BOOT_OK);
+    check_equal("header: no size limit", check_header(0x04000000, 0xFFFFFFFF, 7, 7), BOOT_OK);
 }
 
 static uint32_t copy(uint32_t size) {
@@ -63,6 +61,12 @@ static void test_copy(void) {
     check_equal("copy: only one word", fake_store_count(), 1);
     copy(0xFF0);
     check_equal("copy: the maximum size fills the block", fake_store_count(), 1020);
+
+    fake_reset();
+    fake_enable_graphics_memory();
+    fake_set(0x1FD01000, 0x77);
+    check_equal("copy: a larger size reads after the block", ipl_copy_data(0x04001000, 0xFF4), 0x77);
+    check_equal("copy: a larger size copies all words", fake_store_count(), 1021);
 }
 
 void test_ipl_parts(void) {
