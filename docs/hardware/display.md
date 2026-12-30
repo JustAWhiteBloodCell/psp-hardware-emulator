@@ -171,7 +171,30 @@ To show black, the driver sets the stride to 0 and uses a small buffer with zero
 
 The sources disagree about the Y porches. The totals are the same, so the rate is also the same. The driver of 6.61 also sets a back porch of 2 and a front porch of 10. `inferred` from our run
 
+The emulator uses the porches of [2] and [3] as the [timing after a reset](#timing-after-a-reset).
+
 The pixel clock is 9 MHz. `documented` [2] Thus the LCD shows 9,000,000 / (525 × 286) = 59.94 pictures each second. `inferred` from these values
+
+### Timing after a reset
+
+The timing registers `0x1E140010` to `0x1E14002C` have values after a reset of the main chip, before a program writes them. `inferred` from runs of 1.50, 2.71, 3.52 and 6.61:
+
+- In a cold start with a real boot ROM and the IPL of the firmware, no code writes a register of the controller before the driver reads the timing. This is the same in the four versions. This is the path in our emulator. We did not measure it on a console.
+- The driver of 6.61 keeps these values. The display driver divides by the total number of lines when it prepares a sleep, at `0x88100610` in the RAM. If the timing is 0, the number of lines is 0. The CPU then stops at the `break` at `0x8810063C`, and the console does not sleep.
+
+The drivers of [2] and [3] also read the timing at their start, and compare it with their own table. `documented` [2], [3] No source gives the values.
+
+The values are a `guess`. The emulator uses the values that the driver of 6.61 writes later: 41, 2, 2, 480 for X and 2, 2, 10, 272 for Y. The driver of 1.50 writes 10, 2, 2, 272 for Y. The total is 286 lines in the two sequences.
+
+All drivers in the next table start the controller first and write the timing later. With the start timing, our raster moves in this time. The table gives its position at the first write of the timing. `inferred` from the drivers in the emulator
+
+| Firmware | Line | Lines after the start of the controller |
+|---|---|---|
+| 1.50 | 52 | 910 |
+| 2.71 | 67 | 1211 |
+| 3.52 | 17 | 1161 |
+
+Thus the start timing changes the phase of the vertical blank in these versions. If the timing is 0 at the start, the raster stands still until the write. That a real raster moves from the start of the controller is a `guess`.
 
 ### Raster
 
@@ -213,7 +236,8 @@ The modules are `scanout.rs`, `lcd_controller.rs`, `raster.rs` and `display_time
 - The display timer always counts the lines, also while its clock is off or different. The driver writes the count again when it continues.
 - The status of the display timer is always 0, because a write is complete immediately.
 - For the display timer, a value that the driver of [4] does not write is a fault. The count accepts all values.
-- All registers are 0 at the start. This is a `guess`.
+- The timing registers have the [values after a reset](#timing-after-a-reset) at the start, after a sleep and after a reset by syscon. The first read of one of them gives a warning, if the guest did not write the timing before. The other registers are 0 at the start. The values are a `guess`.
+- A saved state from before this change keeps its timing, and gives no warning.
 
 ## Open questions
 
@@ -222,6 +246,8 @@ The modules are `scanout.rs`, `lcd_controller.rs`, `raster.rs` and `display_time
 - **In which line does interrupt 30 start?** Read the Y position in the interrupt handler.
 - **Which pixel has the X and Y position 0?** Read the two positions and the display timer many times.
 - **Which Y porches are correct?** Read `0x1E140020` and `0x1E140028` on each firmware version.
+- **Which timing does the controller have after a reset?** Read `0x1E140010` to `0x1E14002C` in a program that starts before the LCD driver, for example in our own IPL, before the first write to the controller. Do this after a power-on and after a sleep.
+- **When does the raster start to move?** After a reset, set bits 0 and 1 of `0x1E140000` before a write of the timing. Then read the Y position many times.
 - **When does the display timer copy the count?** Read `0x1E740008`, the count and the Y position many times. Then set the front porch to 10 and the back porch to 2, and do it again.
 - **What do the bits of `0x1E740000` and the register `0x1E740024` do?** Clear one bit at a time, and read the count.
 - **What does configuration bit 1 do?** Clear it on a console.

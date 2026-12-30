@@ -7,6 +7,7 @@ use crate::{
     raster::{Period, Raster},
     rate::Rate,
     saved_state::{SectionId, StateError, StateFile},
+    warning::{Warning, Warnings},
 };
 
 pub(crate) const DEVICE: &str = "LCD controller";
@@ -14,10 +15,15 @@ pub(crate) const DEVICE: &str = "LCD controller";
 const REGISTERS: [std::ops::RangeInclusive<u32>; 3] = [0x00..=0x08, 0x10..=0x2C, 0x40..=0x50];
 const STATE: SectionId = SectionId {
     name: DEVICE,
-    version: 2,
+    version: 3,
 };
-/// Its copy of the lines is from the end of the vertical sync.
-const OLD_STATE: SectionId = SectionId {
+/// It does not tell who wrote the timing.
+const STATE_WITHOUT_WARNINGS: SectionId = SectionId {
+    version: 2,
+    ..STATE
+};
+/// Its copy of the lines is also from the end of the vertical sync.
+const OLDEST_STATE: SectionId = SectionId {
     version: 1,
     ..STATE
 };
@@ -28,6 +34,10 @@ const VERTICAL: u32 = 0x20;
 const X_POSITION: u32 = 0x30;
 const Y_POSITION: u32 = 0x34;
 
+const TIMING: std::ops::RangeInclusive<u32> = HORIZONTAL..=0x2C;
+/// The values after a reset are a guess. See docs/hardware/display.md#timing-after-a-reset
+const START_TIMING: [u32; 8] = [41, 2, 2, 480, 2, 2, 10, 272];
+
 const CONTROL_ON: u32 = 3;
 const VERTICAL_BLANK: u64 = 1 << 30;
 
@@ -36,15 +46,21 @@ pub struct LcdController {
     registers: [u32; 0x54 / 4],
     raster: Raster,
     pixel_clock: Rate,
+    has_guest_timing: bool,
+    warnings: Warnings,
 }
 
 impl Default for LcdController {
     fn default() -> Self {
+        let mut registers = [0; 0x54 / 4];
+        registers[HORIZONTAL as usize / 4..][..START_TIMING.len()].copy_from_slice(&START_TIMING);
         Self {
-            registers: Default::default(),
+            registers,
             raster: Raster::default(),
             // 9 MHz is 3/16 of 48 MHz.
             pixel_clock: Rate::new(3, 16),
+            has_guest_timing: false,
+            warnings: Warnings::new(DEVICE),
         }
     }
 }
@@ -62,6 +78,15 @@ impl LcdController {
                 device: DEVICE,
                 offset,
             })
+        }
+    }
+
+    /// One warning is sufficient for all registers of the timing.
+    fn warn_about_start_timing(&mut self, offset: u32) {
+        let is_known = self.has_guest_timing || !self.warnings.list().is_empty();
+        if TIMING.contains(&offset) && !is_known {
+            self.warnings
+                .add("invented the timing after a reset, for a read of", offset);
         }
     }
 
@@ -85,12 +110,16 @@ impl Device for LcdController {
         match offset {
             X_POSITION => Ok(self.raster.x),
             Y_POSITION => Ok(self.raster.y),
-            _ => self.register(offset).copied(),
+            _ => {
+                self.warn_about_start_timing(offset);
+                self.register(offset).copied()
+            }
         }
     }
 
     fn write(&mut self, offset: u32, value: u32, _: &mut Memory) -> Result<(), Fault> {
         *self.register(offset)? = value;
+        self.has_guest_timing |= TIMING.contains(&offset);
         Ok(())
     }
 
@@ -121,20 +150,34 @@ impl Device for LcdController {
         }
     }
 
+    fn warnings(&self) -> Vec<Warning> {
+        self.warnings.list().to_vec()
+    }
+
     fn state(&mut self, file: &mut StateFile<'_>) -> Result<(), StateError> {
-        let is_old = file.has_version(OLD_STATE);
-        let id = if is_old { OLD_STATE } else { STATE };
+        let id = [OLDEST_STATE, STATE_WITHOUT_WARNINGS]
+            .into_iter()
+            .find(|id| file.has_version(*id))
+            .unwrap_or(STATE);
         let Self {
             registers,
             raster,
             pixel_clock,
+            has_guest_timing,
+            warnings,
         } = self;
         file.section(id, |section| {
             section.value(registers)?;
             section.value(raster)?;
-            section.value(pixel_clock)
+            section.value(pixel_clock)?;
+            if id.version < STATE.version {
+                *has_guest_timing = true;
+                return Ok(());
+            }
+            section.value(has_guest_timing)?;
+            section.value(warnings)
         })?;
-        if is_old {
+        if id.version == OLDEST_STATE.version {
             let vertical = self.period(VERTICAL);
             self.raster.copy_lines_again(&vertical);
         }

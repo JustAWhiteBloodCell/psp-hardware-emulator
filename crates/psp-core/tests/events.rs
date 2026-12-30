@@ -308,6 +308,9 @@ fn a_device_knows_its_next_event() {
 
     let mut lcd = LcdController::default();
     assert_eq!(lcd.cycles_to_event(), None);
+    for porch_or_sync in [0x10, 0x14, 0x18, 0x20, 0x24, 0x28] {
+        lcd.write(porch_or_sync, 0, &mut memory).unwrap();
+    }
     for (offset, value) in [(0x1C, 480), (0x2C, 272), (0, LCD_ON)] {
         lcd.write(offset, value, &mut memory).unwrap();
     }

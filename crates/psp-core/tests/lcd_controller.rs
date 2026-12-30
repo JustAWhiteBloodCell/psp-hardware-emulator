@@ -34,6 +34,37 @@ fn the_timing_registers_keep_their_values() {
     }
 }
 
+/// The values are a guess. See docs/hardware/display.md#timing-after-a-reset
+#[test]
+fn a_new_controller_has_a_timing_and_gives_one_warning() {
+    let mut lcd = LcdController::default();
+    let timing = [41, 2, 2, 480, 2, 2, 10, 272];
+    assert_eq!(lcd.warnings(), []);
+    for (offset, value) in (0x10..).step_by(4).zip(timing) {
+        assert_eq!(lcd.read(offset), Ok(value), "{offset:#x}");
+    }
+    lcd.read(0x10).unwrap();
+    let warnings = lcd.warnings();
+    assert_eq!(warnings.len(), 1, "{warnings:?}");
+    assert_eq!((warnings[0].value, warnings[0].count), (0x10, 1));
+}
+
+#[test]
+fn the_timing_of_the_guest_gives_no_warning() {
+    let mut lcd = started();
+    lcd.read(0x10).unwrap();
+    assert_eq!(lcd.warnings(), []);
+}
+
+#[test]
+fn the_other_registers_give_no_warning() {
+    let mut lcd = LcdController::default();
+    for offset in [0x00, 0x04, 0x08, X, Y, 0x40, 0x50] {
+        assert_eq!(lcd.read(offset), Ok(0), "{offset:#x}");
+    }
+    assert_eq!(lcd.warnings(), []);
+}
+
 #[test]
 fn unknown_registers_are_faults() {
     let mut lcd = LcdController::default();

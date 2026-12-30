@@ -1,6 +1,7 @@
 //! The sleep and the power-off of the machine. See docs/design.md#sleep
 
 mod board;
+mod lcd;
 mod off;
 mod parts;
 mod reset;

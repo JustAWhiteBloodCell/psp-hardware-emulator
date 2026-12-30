@@ -102,37 +102,74 @@ fn the_display_timer_needs_the_lcd_controller() {
     assert_eq!(file.into_bytes(), Err(error));
 }
 
-/// Version 1 has the count from the last line of the sync. The state is in line 5 of the
-/// third picture, so the last 4th line of a vertical blank was line 275 of the second one.
+/// The state is in line 5 of the third picture. The versions 1 and 2 have the same values.
+fn load_old_state(version: u32, vertical: [u32; 4], copied_lines: u32) -> LcdController {
+    let mut registers = [0_u32; 0x54 / 4];
+    registers[8..12].copy_from_slice(&vertical);
+    let id = SectionId {
+        name: "LCD controller",
+        version,
+    };
+    let mut old = StateFile::save();
+    old.section(id, |section| {
+        section.value(&mut registers)?;
+        for mut value in [0, 5, 2 * 286 + 5, copied_lines] {
+            section.value(&mut value)?;
+        }
+        // The pixel clock: a multiplier, a divisor and a remainder.
+        section.value(&mut 3_u32)?;
+        section.value(&mut 16_u32)?;
+        section.value(&mut 0_u128)
+    })
+    .unwrap();
+    load(&old.into_bytes().unwrap())
+}
+
+fn load(bytes: &[u8]) -> LcdController {
+    let mut file = StateFile::load(bytes).unwrap();
+    let mut lcd = LcdController::default();
+    lcd.state(&mut file).unwrap();
+    file.end().unwrap();
+    lcd
+}
+
+/// Version 1 has the count from the last line of the sync. The last 4th line of a vertical
+/// blank was line 275 of the second picture.
 #[test]
 fn an_old_state_gets_the_copy_of_the_correct_line() {
     for (back_porch, front_porch, copied_lines) in [(10, 2, 561_u32), (2, 10, 569)] {
-        let mut registers = [0_u32; 0x54 / 4];
-        registers[8..12].copy_from_slice(&[back_porch, 2, front_porch, 272]);
-        let id = SectionId {
-            name: "LCD controller",
-            version: 1,
-        };
-        let mut old = StateFile::save();
-        old.section(id, |section| {
-            section.value(&mut registers)?;
-            for mut value in [0, 5, 2 * 286 + 5, copied_lines] {
-                section.value(&mut value)?;
-            }
-            // The pixel clock: a multiplier, a divisor and a remainder.
-            section.value(&mut 3_u32)?;
-            section.value(&mut 16_u32)?;
-            section.value(&mut 0_u128)
-        })
-        .unwrap();
-        let bytes = old.into_bytes().unwrap();
-        let mut file = StateFile::load(&bytes).unwrap();
-        let mut lcd = LcdController::default();
-        lcd.state(&mut file).unwrap();
-        file.end().unwrap();
+        let lcd = load_old_state(1, [back_porch, 2, front_porch, 272], copied_lines);
         let mut timer = DisplayTimer::new(Rc::new(RefCell::new(lcd)));
         assert_eq!(timer.read(0x08), Ok(561), "front porch {front_porch}");
     }
+}
+
+/// These states do not tell who wrote the timing.
+#[test]
+fn an_old_state_keeps_its_timing_without_a_warning() {
+    for version in [1, 2] {
+        let mut lcd = load_old_state(version, [0; 4], 0);
+        for offset in (0x10..=0x2C).step_by(4) {
+            assert_eq!(lcd.read(offset), Ok(0), "version {version}, {offset:#x}");
+        }
+        assert_eq!(lcd.warnings(), [], "version {version}");
+    }
+}
+
+#[test]
+fn a_state_keeps_the_warning_about_the_start_timing() {
+    let again = |lcd: &mut LcdController| {
+        let mut file = StateFile::save();
+        lcd.state(&mut file).unwrap();
+        load(&file.into_bytes().unwrap())
+    };
+    let mut lcd = again(&mut LcdController::default());
+    lcd.read(0x2C).unwrap();
+    assert_eq!(lcd.warnings().len(), 1, "the first read is after the load");
+    let mut lcd = again(&mut lcd);
+    lcd.read(0x10).unwrap();
+    assert_eq!(lcd.warnings().len(), 1, "one warning for the two reads");
+    assert_eq!(lcd.warnings()[0].value, 0x2C);
 }
 
 #[test]

@@ -347,13 +347,18 @@ fn the_screen_shows_the_framebuffer() {
 fn the_vertical_blank_gets_to_the_cpu() {
     let mut machine = machine(&[
         (0x1C30_0008, 1 << 30),
+        (0x1E14_0010, 0),
+        (0x1E14_0014, 0),
+        (0x1E14_0018, 0),
         (0x1E14_001C, 8),
+        (0x1E14_0020, 0),
+        (0x1E14_0024, 0),
         (0x1E14_0028, 1),
         (0x1E14_002C, 2),
         (0x1E14_0000, 3),
     ]);
     // Two lines of 8 pixels are 395 cycles.
-    run(&mut machine, 25 + 300);
+    run(&mut machine, 50 + 300);
     assert!(!machine.is_interrupt_active());
     run(&mut machine, 100);
     assert!(machine.is_interrupt_active());
