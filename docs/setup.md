@@ -282,7 +282,7 @@ Use the same command for each later start. It keeps your settings and your saved
 python3 -I tools/start.py /path/to/EBOOT.PBP "/path/to/game.iso" --ark /path/to/ARK4
 ```
 
-- **A different release of ARK-4.** The command does not change a complete console. Make a new one with `--console firmware/consoles/NAME`. We tried only the version `ARK 4.20.69 r206`.
+- **A different release of ARK-4.** The command does not change a complete console. Make a new one with `--console firmware/consoles/NAME`. We tried only the version `ARK 4.20.69 r206`. The command refuses the folder of [FasterARK](fasterark.md), which has different files.
 - **What operates.** See [Firmware 6.61 with ARK-4](targets.md#firmware-661-with-ark-4).
 
 ## Start the official 6.61
@@ -302,6 +302,7 @@ Answer the questions of the firmware as in [Start 6.61 with ARK-4](#start-661-wi
 
 - **Use the same command for each later start.** Without the dump, the window of this console stays black. If you forget `--boot-rom`, the command tells this and does not start the emulator.
 - **The two types of 6.61 are different consoles.** The one with ARK-4 is in `firmware/consoles/psp-661`. The command never starts one with the options of the other one. If you have the two and give no option, it starts the one with ARK-4.
+- **Install ARK yourself.** [FasterARK](fasterark.md) installs it on the official 6.61, as on a real PSP. After that, the console does not need the dump.
 - **ARK-4 with your dump.** Give the two options `--ark` and `--boot-rom`. The console with ARK-4 then starts with your dump.
 - **Do not use the [desktop app](launcher.md#consoles) for this console now.** The app shows it, but it cannot give the dump to the emulator.
 

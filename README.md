@@ -40,7 +40,7 @@ This repo contains no firmware, no games and no keys. You supply your own files.
 What does not operate now:
 
 - **Some videos.** A [library](docs/design.md#video-library) decodes the videos. We tried only the videos of one game. The emulator stops at an interlaced video, and at a picture with more than one slice.
-- **Custom firmware.** [ARK-4](docs/targets.md#firmware-661-with-ark-4) starts with 6.61 and shows its own menu. We did not try its other functions, and we did not try PRO.
+- **Custom firmware.** [ARK-4](docs/targets.md#firmware-661-with-ark-4) starts with 6.61 and shows its own menu. If you have a dump of your boot ROM, you can also [install ARK with FasterARK](docs/fasterark.md). We did not try the other functions of ARK, and we did not try PRO.
 - **The network.** The emulator has no Wi-Fi.
 - **The speed.** Some pages of a game are slower than on a console. We measured a real GPU only [in a virtual machine](docs/speed.md#the-gpu-in-a-virtual-machine).
 - **A comparison with a console.** Only some parts, such as the VFPU and a part of the graphics, have results of a real console. The pages in `docs/hardware/` give the evidence for each fact.
