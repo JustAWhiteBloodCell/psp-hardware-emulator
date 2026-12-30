@@ -48,7 +48,7 @@ use std::{cell::RefCell, rc::Rc};
 
 /// The board of `SYSCON`. See docs/hardware/sysreg.md#memory-size-and-version
 const CHIP_VERSION: u8 = 0x14;
-/// Pin 4 is 0, so the boot ROM uses the NAND. See docs/hardware/gpio.md#pins
+/// Pin 4 is 0, so the boot ROM uses the NAND. Only the service mode changes it. See docs/hardware/gpio.md#pins
 const GPIO_INPUTS: u32 = 0;
 /// The first PSP-1000 board. See docs/hardware/syscon.md#emulation
 const SYSCON: Syscon = Syscon {
@@ -163,6 +163,7 @@ impl Machine {
         };
         machine.attach_devices();
         machine.connect_media();
+        machine.start_service_mode();
         if machine.kept.has_busy_video_unit {
             machine.media_engine.cpu.video_unit.keep_busy();
         }
@@ -181,6 +182,14 @@ impl Machine {
             self.system_registers.borrow_mut().insert_memory_stick();
         }
         self.bus.find_next_event();
+    }
+
+    /// Has an effect only if syscon has this mode.
+    pub(super) fn start_service_mode(&mut self) {
+        if self.kept.syscon.borrow().has_service_mode {
+            self.pins.borrow_mut().select_memory_stick();
+            self.kept.memory_stick.borrow_mut().switch_on();
+        }
     }
 
     fn attach_devices(&mut self) {

@@ -292,7 +292,19 @@ These conditions are faults, so that we see them: an unknown command, an unknown
 
 ### Service mode
 
-The boot ROM starts the Memory Stick if [pin 4 is high](boot-rom.md#3-boot-source), and it sends no command to syscon. Thus syscon must hold the pin high at the start. Our own IPL and the IPL of 1.50 wait for a rising edge of this pin, so it must become low before the first answer. In the emulator, it becomes low when the CPU makes pin 3 high. This is a `guess`.
+The service mode of a console starts a program from the Memory Stick. The boot ROM starts the stick if [pin 4 is high](boot-rom.md#3-boot-source), and it sends no command to syscon. Thus syscon must hold the pin high at the start. Our own IPL and the IPL of 1.50 wait for a rising edge of this pin, so it must become low before the first answer.
+
+In the emulator, only tests use this mode, with `Machine::use_service_mode`. There is no option for the user. The mode does three things, and each one is a `guess`:
+
+| Behavior | Test on a console |
+|---|---|
+| Pin 4 is high at the start | The boot ROM needs this, so it is only a `guess` that syscon makes it high. Read the pin in a program from the stick, before its first command |
+| The stick has power at the start | Read the switches with command `0x46`, before a command for the power |
+| Pin 4 becomes low when the CPU makes pin 3 high | Read the pin after each step of the first exchange |
+
+After a sleep, the mode is active again. This is also a `guess`. A [saved state](../design.md#saved-states) does not have the mode.
+
+The test `service_mode.rs` starts an invented IPL from an invented stick with our boot ROM. `tools/check.sh` runs it if the image of the boot ROM exists.
 
 ## Open questions
 
@@ -309,7 +321,7 @@ The boot ROM starts the Memory Stick if [pin 4 is high](boot-rom.md#3-boot-sourc
 - **Does the main CPU see the press that ends the sleep?** Wake a console, hold the switch for two seconds, and release it. If the console sleeps again or switches off, the main CPU sees the press.
 - **Does a switch that the user holds end the sleep?** Hold the power switch for one second, and look if the console sleeps.
 - **How long does an answer take?** Measure the time between pin 3 and pin 4.
-- **When does pin 4 become low?** Read the pin after each step of an exchange. For the service mode, start a program from the stick that reads the pin before and after its first request.
+- **When does pin 4 become low?** Read the pin after each step of an exchange.
 
 ## Sources
 

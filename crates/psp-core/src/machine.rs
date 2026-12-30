@@ -227,6 +227,13 @@ impl Machine {
         self.bus.find_next_event();
     }
 
+    /// The boot ROM then starts from the Memory Stick. Only tests use it, before the first step.
+    /// See docs/hardware/syscon.md#service-mode
+    pub fn use_service_mode(&mut self) {
+        self.kept.syscon.borrow_mut().has_service_mode = true;
+        self.start_service_mode();
+    }
+
     /// The drive then acts as for a disc that is not genuine.
     pub fn refuse_discs(&mut self) {
         self.kept.umd_drive.borrow_mut().refuse_discs();

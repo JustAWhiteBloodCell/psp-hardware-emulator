@@ -15,6 +15,8 @@ if git ls-files --error-unmatch Cargo.toml >/dev/null 2>&1; then
     cargo clippy --locked --workspace --all-targets -- -D warnings
     RUSTDOCFLAGS="-D warnings" cargo doc --locked --workspace --no-deps --document-private-items --quiet
     cargo test --locked --workspace
+    # Without psp-gcc, there is no image. bootrom/test.sh then tells it.
+    [ ! -f bootrom/build/bootrom.bin ] || cargo test --locked -p psp-core --test service_mode -- --ignored
     guest/ipl/test.sh target/debug/psp
     guest/rom-dump/test.sh target/debug/psp
 else

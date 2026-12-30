@@ -57,6 +57,7 @@ GPIO uses interrupt 4. `documented` [1]
 
 The module is `crates/psp-core/src/gpio.rs`.
 
+- Pin 4 is 0 at the start. Only the [service mode](syscon.md#service-mode) makes it 1.
 - An output pin reads the value that the program gave to it. This is a `guess`.
 - A pin that is not an input or an output reads 0. This is a `guess`.
 - If a pin is an input and an output, it reads as an output. This is a `guess`.

@@ -86,6 +86,11 @@ impl Gpio {
         self.set_inputs(self.inputs & !DISC_PRESENT);
     }
 
+    /// Syscon asks the boot ROM for the Memory Stick. See docs/hardware/syscon.md#service-mode
+    pub(crate) fn select_memory_stick(&mut self) {
+        self.set_inputs(self.inputs | SYSCON_READY);
+    }
+
     pub(crate) fn connect_syscon(&mut self, port: Rc<RefCell<Port>>) {
         self.syscon = Some(port);
     }

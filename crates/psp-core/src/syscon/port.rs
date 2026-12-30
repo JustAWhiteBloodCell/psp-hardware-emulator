@@ -48,6 +48,8 @@ pub struct Port {
     receive: VecDeque<u16>,
     overrun: bool,
     write_count: u64,
+    /// See docs/hardware/syscon.md#service-mode
+    pub(crate) has_service_mode: bool,
 }
 
 impl Port {
@@ -61,6 +63,7 @@ impl Port {
             receive: VecDeque::new(),
             overrun: false,
             write_count: 0,
+            has_service_mode: false,
         }
     }
 
@@ -94,6 +97,7 @@ impl Port {
             overrun,
             // Only the program uses it.
             write_count: _,
+            has_service_mode: _,
         } = self;
         connections.umd_has_power = false;
         *control_0 = 0;
@@ -247,6 +251,8 @@ impl Device for Port {
             overrun,
             // Only the program uses it.
             write_count: _,
+            // Only a test sets it.
+            has_service_mode: _,
         } = self;
         file.section(id, |section| {
             section.value(chip)?;
