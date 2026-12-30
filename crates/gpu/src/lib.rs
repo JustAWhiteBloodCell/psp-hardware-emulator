@@ -10,5 +10,5 @@ mod transfer;
 pub use buffer::{new_buffer, read_buffer};
 pub use claimed_window::ClaimedWindow;
 pub use error::Error;
-pub use image::{Image, Kind, LARGEST_SIDE};
+pub use image::{Image, Kind, LARGEST_SIDE, examine_size};
 pub use kept::{KeptBuffer, KeptDownload, KeptUpload, MOST_KEPT};

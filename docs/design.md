@@ -328,6 +328,23 @@ It draws all primitives and curved surfaces, in through mode and with the transf
 - `pipeline.rs` keeps one GPU pipeline for each set of write masks, culling, depth rules and addition of colors. See [Shared pipelines](#shared-pipelines).
 - The viewport always has 1024 x 1024 pixels. Thus the positions of the PSP have no rounding errors, and the scissor area limits the pixels.
 
+### Front and back
+
+The renderer has two parts, so that they can operate in different threads.
+
+| Part | Work |
+|---|---|
+| `front.rs` | Knows the state and the memory of the PSP. It examines each draw, finds all faults and reads the textures and the buffers. It does not use the GPU |
+| `back.rs` | Has all objects of the GPU. It does the orders and does not know the PSP |
+| `order.rs` | The orders from the front to the back |
+
+- **An order has no reference to the memory of the PSP.** It has a copy of all bytes that it needs, so the back can do it later. The guest can change the memory immediately after the draw.
+- **Only the front has the rules for the [kept targets](#kept-targets).** It gives a number to each image, and `target_list.rs` tells which images it must add, take or select. Thus the two parts cannot disagree.
+- **The front waits for only one order:** `take_target`, which gives the pixels for the memory. All other orders have no answer.
+- **A fault of the PSP program comes from the front**, at the same draw as before. Only an error of the GPU comes from the back.
+
+`GpuRenderer` has the two parts in one thread. It does each order immediately.
+
 ### Shared pipelines
 
 The software driver needs approximately 87 ms to make one pipeline, and a draw with its wait needs approximately 5 ms. Thus renderers of the same device can share their pipelines, as they share the compute programs. The emulator has one renderer, so this is only of use to the tests.

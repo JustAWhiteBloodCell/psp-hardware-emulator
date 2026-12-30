@@ -140,6 +140,11 @@ impl Contents<'_> {
         }
     }
 
+    /// The width and the height after the decoding.
+    pub fn texels_size(&self) -> (u32, u32) {
+        (self.width, self.height)
+    }
+
     /// The number of bytes in the memory of the host.
     pub fn size(&self) -> usize {
         let colors = match &self.format {

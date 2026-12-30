@@ -52,12 +52,19 @@ pub struct Image {
     kind: Kind,
 }
 
+/// An image with a different size is an error.
+pub fn examine_size(width: u32, height: u32) -> Result<(), Error> {
+    let sides = 1..=LARGEST_SIDE;
+    if sides.contains(&width) && sides.contains(&height) {
+        Ok(())
+    } else {
+        Err(Error::Size { width, height })
+    }
+}
+
 impl Image {
     pub fn new(device: &Device, kind: Kind, width: u32, height: u32) -> Result<Self, Error> {
-        let sides = 1..=LARGEST_SIDE;
-        if !sides.contains(&width) || !sides.contains(&height) {
-            return Err(Error::Size { width, height });
-        }
+        examine_size(width, height)?;
         let texture = device.create_texture(
             TextureCreateInfo::new()
                 .with_type(TextureType::_2D)

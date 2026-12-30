@@ -2,7 +2,6 @@
 
 use super::{
     Error,
-    decoded_textures::DecodedTextures,
     texture::{Contents, Source, Texels},
 };
 use gpu::{Image, KeptUpload, Kind};
@@ -63,35 +62,24 @@ struct Place {
     unused: i32,
 }
 
-impl Sampling {
-    pub fn read(
-        device: &Device,
-        state: &State,
-        memory: &Memory,
-        textures: &mut DecodedTextures<Decoded>,
-        upload: &mut KeptUpload,
-    ) -> Result<Self, Error> {
-        let Some(texture) = state.texture().filter(|_| state.clear().is_none()) else {
-            return Ok(Self {
-                texture: None,
-                settings: Settings::default(),
-            });
-        };
-        let contents = read_levels(&texture, state, memory)?;
-        let decoded = textures.get(contents, |contents| decode(device, upload, contents))?;
-        let settings = Settings {
-            has_perspective: (!state.vertex_type().is_through).into(),
-            levels: decoded.places,
-            ..settings(&texture)
-        };
-        Ok(Self {
-            texture: Some(decoded),
-            settings,
-        })
+impl Settings {
+    /// Without the places of the levels.
+    pub fn new(texture: &Texture, has_perspective: bool) -> Self {
+        Self {
+            has_perspective: has_perspective.into(),
+            ..settings(texture)
+        }
+    }
+
+    pub fn with_places(self, texture: &Decoded) -> Self {
+        Self {
+            levels: texture.places,
+            ..self
+        }
     }
 }
 
-fn read_levels<'a>(
+pub fn read_levels<'a>(
     texture: &Texture,
     state: &'a State,
     memory: &'a Memory,
@@ -115,21 +103,30 @@ fn read_levels<'a>(
     contents.collect()
 }
 
-/// Also gives the bytes of the image.
-fn decode(
-    device: &Device,
-    upload: &mut KeptUpload,
-    contents: &[Contents<'_>],
-) -> Result<(Decoded, usize), Error> {
-    let levels: Vec<Texels> = contents.iter().map(Contents::decode).collect();
-    let rgba = lines(&levels);
-    let decoded = Decoded {
-        image: Image::new(device, Kind::Color, width(&levels), height(&levels))?,
-        bytes: rgba.len(),
-        places: places(&levels),
-    };
-    decoded.image.upload_with(upload, &rgba)?;
-    Ok((decoded, rgba.len()))
+/// The bytes of the image that these levels give.
+pub fn image_bytes(contents: &[Contents<'_>]) -> usize {
+    let sizes = || contents.iter().map(Contents::texels_size);
+    let width = sizes().map(|(width, _)| width).max().unwrap_or(0);
+    let height: u32 = sizes().map(|(_, height)| height).sum();
+    (width * height * 4) as usize
+}
+
+impl Decoded {
+    pub fn new(
+        device: &Device,
+        upload: &mut KeptUpload,
+        contents: &[Contents<'_>],
+    ) -> Result<Self, Error> {
+        let levels: Vec<Texels> = contents.iter().map(Contents::decode).collect();
+        let rgba = lines(&levels);
+        let decoded = Self {
+            image: Image::new(device, Kind::Color, width(&levels), height(&levels))?,
+            bytes: rgba.len(),
+            places: places(&levels),
+        };
+        decoded.image.upload_with(upload, &rgba)?;
+        Ok(decoded)
+    }
 }
 
 fn places(levels: &[Texels]) -> [Place; MOST_LEVELS] {

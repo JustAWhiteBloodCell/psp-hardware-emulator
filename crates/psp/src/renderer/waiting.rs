@@ -18,7 +18,16 @@ const MOST_DRAWS: usize = 1 << 14;
 const MOST_IMAGE_BYTES: usize = 64 << 20;
 
 /// In bytes. Each Vulkan driver permits a buffer of this size.
-const LARGEST_BUFFER: usize = 1 << 27;
+pub const LARGEST_BUFFER: usize = 1 << 27;
+
+/// Such a draw never has space.
+pub fn examine_size(shapes: &Shapes, largest_buffer: usize) -> Result<(), Fault> {
+    let what = "a draw that is larger than a buffer of the GPU";
+    match sizes(shapes).iter().find(|&&size| size > largest_buffer) {
+        Some(&size) => Err(unsupported(what, size as u32)),
+        None => Ok(()),
+    }
+}
 
 /// All draws use the same targets.
 pub struct Waiting {
@@ -56,19 +65,15 @@ impl Waiting {
     }
 
     /// A draw without space for it must wait until the GPU has the draws before it.
-    pub fn has_space(&self, shapes: &Shapes, sampling: &Sampling) -> Result<bool, Fault> {
+    pub fn has_space(&self, shapes: &Shapes, sampling: &Sampling) -> bool {
         let sizes = sizes(shapes);
-        if let Some(&size) = sizes.iter().find(|&&size| size > self.largest_buffer) {
-            let what = "a draw that is larger than a buffer of the GPU";
-            return Err(unsupported(what, size as u32));
-        }
         let is_small = add(self.sizes, sizes)
             .iter()
             .all(|&size| size <= self.largest_buffer);
         let bytes = self.images.bytes_with(sampling);
         let has_images =
             bytes == self.images.bytes || self.images.bytes == 0 || bytes <= self.most_image_bytes;
-        Ok(is_small && has_images && self.jobs.len() < self.most_draws)
+        is_small && has_images && self.jobs.len() < self.most_draws
     }
 
     pub fn add(&mut self, job: Job) {

@@ -2,7 +2,7 @@
 //! See docs/design.md#decoded-textures.
 
 use super::texture::Contents;
-use std::rc::Rc;
+use std::{mem, rc::Rc, sync::Arc};
 
 /// `T` is a texture with all its levels.
 pub struct DecodedTextures<T> {
@@ -12,10 +12,11 @@ pub struct DecodedTextures<T> {
     size: usize,
     limit: usize,
     count: u64,
+    removed: Vec<Rc<T>>,
 }
 
 struct Entry<T> {
-    contents: Vec<Contents<'static>>,
+    contents: Arc<Vec<Contents<'static>>>,
     texture: Rc<T>,
     size: usize,
 }
@@ -28,6 +29,7 @@ impl<T> DecodedTextures<T> {
             size: 0,
             limit,
             count: 0,
+            removed: Vec::new(),
         }
     }
 
@@ -41,12 +43,14 @@ impl<T> DecodedTextures<T> {
     pub fn get<E>(
         &mut self,
         contents: Vec<Contents<'_>>,
-        decode: impl FnOnce(&[Contents<'_>]) -> Result<(T, usize), E>,
+        decode: impl FnOnce(&Arc<Vec<Contents<'static>>>) -> Result<(T, usize), E>,
     ) -> Result<Rc<T>, E> {
         let is_same = |entry: &Entry<T>| are_same(&entry.contents, &contents);
         let entry = if let Some(place) = self.entries.iter().rposition(is_same) {
             self.entries.remove(place)
         } else {
+            let contents = contents.into_iter().map(Contents::into_owned).collect();
+            let contents = Arc::new(contents);
             let (texture, size) = decode(&contents)?;
             self.add(contents, texture, size)
         };
@@ -56,12 +60,12 @@ impl<T> DecodedTextures<T> {
         Ok(texture)
     }
 
-    fn add(&mut self, contents: Vec<Contents<'_>>, texture: T, size: usize) -> Entry<T> {
+    fn add(&mut self, contents: Arc<Vec<Contents<'static>>>, texture: T, size: usize) -> Entry<T> {
         let size = size + contents.iter().map(Contents::size).sum::<usize>();
         self.count += 1;
         self.size += size;
         Entry {
-            contents: contents.into_iter().map(Contents::into_owned).collect(),
+            contents,
             texture: Rc::new(texture),
             size,
         }
@@ -73,7 +77,13 @@ impl<T> DecodedTextures<T> {
             self.size -= self.entries[number].size;
             number += 1;
         }
-        self.entries.drain(..number);
+        let removed = self.entries.drain(..number);
+        self.removed.extend(removed.map(|entry| entry.texture));
+    }
+
+    /// The textures that lost their place since the last call.
+    pub fn take_removed(&mut self) -> Vec<Rc<T>> {
+        mem::take(&mut self.removed)
     }
 }
 
