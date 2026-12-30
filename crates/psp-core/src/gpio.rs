@@ -93,9 +93,23 @@ impl Gpio {
 
     pub(crate) fn connect_syscon(&mut self, port: Rc<RefCell<Port>>) {
         self.syscon = Some(port);
+        self.show_umd_power();
+    }
+
+    /// Syscon keeps the power of the drive also in a reset of this chip.
+    fn show_umd_power(&mut self) {
+        let has_power = |port: &Rc<RefCell<Port>>| port.borrow().connections.umd_has_power;
+        let umd_alive = if self.syscon.as_ref().is_some_and(has_power) {
+            UMD_ALIVE
+        } else {
+            0
+        };
+        self.set_inputs(self.inputs & !UMD_ALIVE | umd_alive);
     }
 
     pub(crate) fn connect_umd_drive(&mut self, drive: Rc<RefCell<AtaDrive>>) {
+        let has_power = self.pins() & DISC_POWER != 0;
+        drive.borrow_mut().set_disc_power(has_power);
         self.umd_drive = Some(drive);
     }
 
@@ -118,12 +132,8 @@ impl Gpio {
         self.set_inputs(self.inputs & !SYSCON_READY);
         if new & SYSCON_REQUEST != 0 {
             port.borrow_mut().request()?;
-            let umd_alive = if port.borrow().connections.umd_has_power {
-                UMD_ALIVE
-            } else {
-                0
-            };
-            self.set_inputs(self.inputs & !UMD_ALIVE | umd_alive | SYSCON_READY);
+            self.show_umd_power();
+            self.set_inputs(self.inputs | SYSCON_READY);
         }
         Ok(())
     }

@@ -269,6 +269,15 @@ After a long press of the power switch, the firmware sends command [`0x35`](hard
 
 **Other possibility.** The run can end at the power-off. Then the window closes, and a press cannot start the console.
 
+## Reset by syscon
+
+Command [`0x32`](hardware/syscon.md#reset-of-the-main-chip) with bit 0 resets the main chip. The machine uses the code of the [sleep](#sleep), with these differences:
+
+- **The parts outside the main chip keep their power.** These are syscon, the Memory Stick and the UMD drive. `Kept::reset_main_chip` in `machine/parts.rs` changes only the main chip. `Kept::lose_power` does this and then removes the data of the other parts.
+- **The main RAM stays, and the CPU starts immediately.** No press of a switch is necessary.
+- **The changes of the NAND and of the stick stay.** The program saves them to their files as in each other frame.
+- **Report.** The run continues, and the reset gives a warning. The warnings of the replaced parts have the text `before a loss of the power`, also after a reset.
+
 ## Second CPU
 
 The module is `crates/psp-core/src/media_engine/`. [media-engine.md](hardware/media-engine.md) has the facts.

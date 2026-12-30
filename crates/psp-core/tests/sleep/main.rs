@@ -3,6 +3,7 @@
 mod board;
 mod off;
 mod parts;
+mod reset;
 mod sections;
 mod time;
 

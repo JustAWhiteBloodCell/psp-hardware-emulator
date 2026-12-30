@@ -129,7 +129,7 @@ impl Board {
         words
     }
 
-    fn request(&mut self, command: u8, data: &[u8]) {
+    pub fn request(&mut self, command: u8, data: &[u8]) {
         let mut bytes = vec![command, data.len() as u8 + 2];
         bytes.extend(data);
         bytes.push(!bytes.iter().fold(0u8, |sum, byte| sum.wrapping_add(*byte)));
@@ -158,6 +158,15 @@ impl Board {
 
     pub fn try_to_switch_off(&mut self) -> Result<(), Stop> {
         self.request(0x35, &[]);
+        self.0.step()
+    }
+
+    pub fn reset(&mut self, mode: u8) {
+        self.try_to_reset(mode).unwrap();
+    }
+
+    pub fn try_to_reset(&mut self, mode: u8) -> Result<(), Stop> {
+        self.request(0x32, &[mode]);
         self.0.step()
     }
 

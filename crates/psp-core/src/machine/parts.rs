@@ -107,24 +107,33 @@ impl Kept {
 
     /// Only syscon, the NAND, the disc and the stick keep data.
     pub fn lose_power(&self) -> Result<(), Fault> {
+        self.reset_main_chip()?;
+        self.syscon.borrow_mut().lose_power();
+        self.umd_drive.borrow_mut().lose_power();
+        self.memory_stick.borrow_mut().lose_power();
+        Ok(())
+    }
+
+    /// The parts outside this chip keep their power and their data.
+    /// See docs/design.md#reset-by-syscon
+    pub fn reset_main_chip(&self) -> Result<(), Fault> {
         let Self {
             boot_rom: _,
             nand,
             kirk,
             graphics_engine,
             syscon,
-            umd_drive,
+            umd_drive: _,
             memory_stick,
             has_busy_video_unit: _,
-            // The unit is new after a sleep, and it then resets the decoder.
+            // The unit is new after a reset, and it then resets the decoder.
             video_decoder: _,
         } = self;
         nand.lose_power()?;
         kirk.borrow_mut().reset();
         graphics_engine.borrow_mut().lose_power();
-        syscon.borrow_mut().lose_power();
-        umd_drive.borrow_mut().lose_power();
-        memory_stick.borrow_mut().lose_power();
+        syscon.borrow_mut().reset();
+        memory_stick.borrow_mut().reset();
         Ok(())
     }
 }

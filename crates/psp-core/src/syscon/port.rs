@@ -82,14 +82,19 @@ impl Port {
         self.connections.memory_stick = controller;
     }
 
-    /// Syscon keeps its data in a sleep, but the port is a part of the main chip.
+    /// Syscon keeps its data in a sleep. It also stops the power of the drive.
     pub(crate) fn lose_power(&mut self) {
         if self.power() == Power::Off {
             self.keep_only_the_kept_state();
         }
+        self.connections.umd_has_power = false;
+    }
+
+    /// The port is a part of the main chip, and syscon is not.
+    pub(crate) fn reset(&mut self) {
         let Self {
             chip: _,
-            connections,
+            connections: _,
             control_0,
             control_1,
             transmit,
@@ -99,7 +104,6 @@ impl Port {
             write_count: _,
             has_service_mode: _,
         } = self;
-        connections.umd_has_power = false;
         *control_0 = 0;
         *control_1 = 0;
         transmit.clear();
@@ -117,6 +121,14 @@ impl Port {
 
     pub(crate) fn power(&self) -> Power {
         self.connections.power()
+    }
+
+    pub(crate) fn stops_main_chip(&self) -> bool {
+        self.connections.stops_main_chip()
+    }
+
+    pub(crate) fn take_reset(&mut self) -> bool {
+        self.connections.take_reset()
     }
 
     /// The bus does not operate during a sleep, but the clock does.

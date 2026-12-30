@@ -43,6 +43,8 @@ const GET_BATTERY_CAPACITY: u8 = 0x61;
 const READ_BATTERY_MEMORY: u8 = 0x74;
 const GET_FULL_CAPACITY: u8 = 0x67;
 
+/// Bit 0 without and with bit 6. See docs/hardware/syscon.md#reset-of-the-main-chip
+const RESET_MAIN_CHIP: [u8; 2] = [0x01, 0x41];
 const RESET_UMD: u8 = 1 << 1;
 const RESET_MODE: u8 = 1 << 7;
 const LED_BITS: u8 = 0xF0;
@@ -63,6 +65,7 @@ const NO_BUTTONS: u32 = 0x020F_7FFF;
 /// The bit is 1 if there is a stick.
 const HAS_MEMORY_STICK: u32 = 1 << 21;
 const RESUME: u16 = 1 << 7;
+const AFTER_RESET: u16 = 1 << 2;
 /// A game uses the first one, and the menu the second one. We do not know the difference.
 /// See docs/hardware/syscon.md#sleep
 const SLEEP_CONDITIONS: [u8; 2] = [0x08, 0x20];
@@ -85,6 +88,8 @@ pub(crate) struct Connections {
     power: Power,
     /// The user still holds the switch that started the console. The main CPU does not see it.
     hides_switch: bool,
+    /// The machine must do the reset before the end of the step.
+    must_reset: bool,
     /// 0 is a cold start.
     start_reason: u16,
 }
@@ -92,6 +97,24 @@ pub(crate) struct Connections {
 impl Connections {
     pub fn power(&self) -> Power {
         self.power
+    }
+
+    /// Tells the machine one time that it must reset the main chip.
+    pub(super) fn take_reset(&mut self) -> bool {
+        std::mem::take(&mut self.must_reset)
+    }
+
+    /// The main chip has no power, or it must start again.
+    pub(super) fn stops_main_chip(&self) -> bool {
+        self.power != Power::On || self.must_reset
+    }
+
+    /// The result code of a real syscon is different, but the program does not get it.
+    fn reset_main_chip(&mut self, mode: u8) {
+        self.must_reset = true;
+        self.start_reason = AFTER_RESET;
+        let what = "guessed which memories keep their data in the reset";
+        self.clock.warn(what, mode.into());
     }
 
     /// Without power, only a new press of the power switch starts the console.
@@ -143,6 +166,9 @@ impl Connections {
             (SET_UMD_POWER, &[value]) => self.umd_has_power = value != 0,
             (SET_MEMORY_STICK_POWER, &[0]) => self.memory_stick.borrow_mut().switch_off(),
             (SET_MEMORY_STICK_POWER, _) => self.memory_stick.borrow_mut().switch_on(),
+            (RESET_DEVICE, &[mode]) if RESET_MAIN_CHIP.contains(&mode) => {
+                self.reset_main_chip(mode);
+            }
             (SWITCH_OFF, _) => self.power = Power::Off,
             (SLEEP, _) => self.power = Power::Asleep,
             _ => {}
@@ -314,7 +340,7 @@ impl Syscon {
 /// known bits are correct.
 fn accept_switch(command: u8, value: u8) -> Result<Vec<u8>, Fault> {
     let is_known = match command {
-        RESET_DEVICE => value & !RESET_MODE == RESET_UMD,
+        RESET_DEVICE => RESET_MAIN_CHIP.contains(&value) || value & !RESET_MODE == RESET_UMD,
         SET_WATCHDOG => value == WATCHDOG_OFF || value > WATCHDOG_ON,
         SET_LEDS => value & !LED_BITS == 0,
         SLEEP => SLEEP_CONDITIONS.contains(&value),
@@ -404,6 +430,8 @@ impl Value for Connections {
             clock,
             power,
             hides_switch,
+            // It is always false between two steps.
+            must_reset: _,
             start_reason,
         } = self;
         section.value(buttons)?;

@@ -112,8 +112,14 @@ impl MemoryStick {
     /// The stick stays in the console, but it has no power also.
     pub(crate) fn lose_power(&mut self) {
         self.switch_off();
+        self.reset();
+    }
+
+    /// The controller is a part of the main chip, but the stick and its power are not.
+    pub(crate) fn reset(&mut self) {
         *self = Self {
             stick: self.stick.take(),
+            has_power: self.has_power,
             ..Self::default()
         };
     }

@@ -113,7 +113,8 @@ impl Machine {
         while self.cpu_clock.is_in_tick() {
             if self.bus.has_change() {
                 self.handle_change()?;
-                if self.power != Power::On {
+                if !self.cpu_clock.is_in_tick() {
+                    // Syscon stopped the main chip, so this tick has no more instructions.
                     self.wait_for_power(1);
                     return Ok(());
                 }
@@ -131,9 +132,9 @@ impl Machine {
     fn handle_change(&mut self) -> Result<(), Stop> {
         let has_change = self.bus.take_change();
         if has_change {
-            if self.kept.syscon.borrow().power() != Power::On {
+            if self.kept.syscon.borrow().stops_main_chip() {
                 return self
-                    .lose_power()
+                    .stop_main_chip()
                     .map_err(|fault| self.cpu.stop(StopCause::Fault(fault)));
             }
             self.find_speed();

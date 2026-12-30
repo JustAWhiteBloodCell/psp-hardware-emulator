@@ -241,9 +241,41 @@ Each of these commands has one data byte.
 
 | Command | Data |
 |---|---|
-| `0x32` | Bit 0 resets the CPU. Bit 1 resets a different device. Bit 7 selects the mode of the reset. `documented` [3] [4] The kernel uses bit 1 before it starts the UMD module, so the device is probably the UMD controller. This is a `guess` |
+| `0x32` | Bit 0 resets the main chip. See [Reset of the main chip](#reset-of-the-main-chip). Bit 1 resets a different device, and bit 7 then selects the mode. `documented` [3] [4] The kernel uses bit 1 before it starts the UMD module, so the device is probably the UMD controller. This is a `guess` |
 | `0x33`, `0x34`, `0x4B` and `0x4C` | 0 is off and 1 is on. `documented` [3], but for `0x4C` it is `inferred` from `mscm.prx` 1.50. For `0x33`, bit 2 has a function that we do not know. `documented` [4] |
 | `0x47` | Bit 7 selects the WLAN LED, bit 6 the Memory Stick LED, and bit 5 the power LED. Bit 4 switches the LED on. For a different type of syscon, bit 4 selects the Bluetooth LED, and bit 0 is the switch. `documented` [3] |
+
+### Reset of the main chip
+
+Command `0x32` with bit 0 starts the console again without a loss of the power. A program uses it with the kernel function for a cold reset. `documented` [3] [10]
+
+| Data | Who sends it | Evidence |
+|---|---|---|
+| `0x01` | `power.prx`, for the usual cold reset. The program then waits in an endless loop | `documented` [3] [10] |
+| `0x41` | `power.prx`, for a different mode. Only the kernel can select it. The driver first switches the power of the Memory Stick on, and then waits | `documented` [3] [10] |
+
+The syscon program of [4] does these steps for bit 0. It is for a different model, so all facts in this list are `documented` [4] only for the PSP-E1000:
+
+1. It makes one of its output pins low, starts its session with the main chip again, and makes the pin high. That this pin is the reset pin of the main chip is `inferred` from this sequence.
+2. It sets the [watchdog](#watchdog). If bit 6 is 1 and a second condition is true, the timer is off. If not, it counts. We do not know the second condition.
+3. It changes the start reason: it keeps only bits 2 and 6 of the old one, and sets bit 2. Thus bit 7 is 0, and the IPL does a cold start.
+4. It gives no usual answer, because the result code is `0x80`.
+
+This table tells what each part does in the reset:
+
+| Part | In the reset | Evidence |
+|---|---|---|
+| The two CPUs, and all devices with registers in the main chip | They start as after power-on | `inferred` from the name of the function and from the endless loop of the driver. That each register gets its first value is a `guess` |
+| The boot ROM | It is visible again, and the main CPU starts there | `inferred`: only the boot ROM can load the IPL for a cold start |
+| The main RAM | It keeps its data | `guess`. No page or program tells it |
+| The scratchpad, the shared RAM, the graphics memory and the RAM of the Media Engine | They lose their data | `guess`, the same as for a [sleep](../design.md#sleep) |
+| The clock, the alarm, the scratchpad and the battery parameter of syscon | They stay | `inferred` from [4]: the function does not change them |
+| The start reason | It is `0x04` | `documented` [4] for the PSP-E1000, and a `guess` for the PSP-1000 |
+| The pages of the NAND | They stay | `inferred`: they also stay without power |
+| The power of the Memory Stick | It stays | `inferred` from [10]: for `0x41`, the driver switches it on before the reset |
+| The registers of the Memory Stick | They stay, because the stick keeps its power | `guess` |
+| The power and the registers of the UMD drive | They stay, because the command has a different bit for a different device | `guess` |
+| The [power of the disc](umd.md#disc-power) | It goes off, because a GPIO pin of the main chip controls it | `inferred` from the reset of the GPIO registers |
 
 ### Power of the parts
 
@@ -271,7 +303,8 @@ The modules are in `crates/psp-core/src/syscon/`.
 - Syscon answers immediately. On a console, it needs time. This is a `guess` that no program needs the delay.
 - Pin 4 becomes high with the answer, and low when pin 3 becomes low. This is `inferred` from the edge mode that [5] selects. The time of the low edge is a `guess`. If the pin is already high at the request, it first becomes low. See [Service mode](#service-mode).
 - Bit 4 of the status byte shows the power switch. The other bits are always 0. This is a `guess`.
-- The start reason is 0 at a cold start and `0x80` after a sleep. This is a `guess` for the other bits, which can tell what ended the sleep.
+- The start reason is 0 at a cold start, `0x80` after a sleep and `0x04` after a [reset](#reset-of-the-main-chip). This is a `guess` for the other bits, which can tell what ended the sleep.
+- A reset with `0x01` or `0x41` does what the [table](#reset-of-the-main-chip) tells. The two values have the same effect, because the watchdog has no effect. Each reset gives a warning, because the table has guesses. A reset during a write of the NAND is a fault.
 - The sleep accepts only the condition `0x20`. Only a new press of the power switch ends it, and also a power-off: a switch that the user still holds does not. This is a `guess`. The main CPU does not see this press until the user releases the switch. This is also a `guess`: if 1.50 sees it, it starts the next sleep at the release, and a console does not do this after a usual short press. The alarm does not end the sleep, and gives the warning that it does not ring. For the other parts, see [design.md](../design.md#sleep).
 - The power status is 0: no optional part has power. This is a `guess`.
 - The program gives the buttons to the machine. The switches of bits 13 and 14 are off, and there is no remote and no disc. Bit 21 is 1 while the machine has a Memory Stick.
@@ -288,7 +321,7 @@ The modules are in `crates/psp-core/src/syscon/`.
 - The version, the build time and the Pommel version come from the machine, because they are different between models. It uses `0x00010600`, `200409230625` and `0x00000103`. iplsdk gives these values for the board TA-079 v1. `documented` [6] We do not know the board of our console.
 - The port status never shows a busy port, and the timeout does not occur.
 
-These conditions are faults, so that we see them: an unknown command, an unknown bit in the data of a switch, a reset of the CPU, an access after the end of the scratchpad, an incorrect length or checksum, a request while the port is off, a write to a full queue, and a read of an empty queue. A real syscon gives an error code for some of them.
+These conditions are faults, so that we see them: an unknown command, an unknown bit in the data of a switch, an access after the end of the scratchpad, an incorrect length or checksum, a request while the port is off, a write to a full queue, and a read of an empty queue. A real syscon gives an error code for some of them.
 
 ### Service mode
 
@@ -302,7 +335,7 @@ In the emulator, only tests use this mode, with `Machine::use_service_mode`. The
 | The stick has power at the start | Read the switches with command `0x46`, before a command for the power |
 | Pin 4 becomes low when the CPU makes pin 3 high | Read the pin after each step of the first exchange |
 
-After a sleep, the mode is active again. This is also a `guess`. A [saved state](../design.md#saved-states) does not have the mode.
+After a sleep or a [reset](#reset-of-the-main-chip), the mode is active again. This is also a `guess`. A [saved state](../design.md#saved-states) does not have the mode.
 
 The test `service_mode.rs` starts an invented IPL from an invented stick with our boot ROM. `tools/check.sh` runs it if the image of the boot ROM exists.
 
@@ -320,6 +353,9 @@ The test `service_mode.rs` starts an invented IPL from an invented stick with ou
 - **What is the start reason after a sleep?** Let a console sleep. Wake it with the switch and with the alarm, and read command `0x0E`.
 - **Does the main CPU see the press that ends the sleep?** Wake a console, hold the switch for two seconds, and release it. If the console sleeps again or switches off, the main CPU sees the press.
 - **Does a switch that the user holds end the sleep?** Hold the power switch for one second, and look if the console sleeps.
+- **Which memories keep their data in a reset?** Write a pattern into the main RAM, the shared RAM, the graphics memory and the scratchpad of the CPU. Send `0x32` with `0x01`, and read the memories before the IPL writes to them. This needs a program in the place of the IPL.
+- **What is the start reason after a reset?** Send `0x32` with `0x01`, and read command `0x0E` after the start. Do it again with `0x41`, and after a sleep.
+- **Do the Memory Stick and the UMD drive keep their registers in a reset?** Select the parallel mode of the stick, and send `0x32` with `0x41`. Then read a register of the stick in parallel mode, before a program changes the power. For the drive, send packet `0x1B`, do the reset and read GPIO pin 24.
 - **How long does an answer take?** Measure the time between pin 3 and pin 4.
 - **When does pin 4 become low?** Read the pin after each step of an exchange.
 

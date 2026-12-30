@@ -278,7 +278,7 @@ With the [times that the emulator has now](nand-time.md), an unchanged emulator 
 
 ### Loss of the power
 
-A [sleep](../design.md#sleep) or a [power-off](../design.md#power-off) removes the power of the controller and of the chip. The chip keeps its pages. If this occurs during a write or an erase, the contents of the page or the block are not known. In the emulator, this is a fault. A read stops, and gives no data and no event. This is a `guess`.
+A [sleep](../design.md#sleep) or a [power-off](../design.md#power-off) removes the power of the controller and of the chip. The chip keeps its pages. If this occurs during a write or an erase, the contents of the page or the block are not known. In the emulator, this is a fault. A read stops, and gives no data and no event. This is a `guess`. A [reset by syscon](syscon.md#reset-of-the-main-chip) does the same with the controller, but the chip keeps its power. We do not know if the chip then completes the write or the erase, so the emulator has the same fault.
 
 ## Differences between models
 

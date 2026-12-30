@@ -20,7 +20,7 @@ use std::ops::Range;
 
 /// The sections that a sleep does not make new. A section that is not in this list must be equal
 /// to the one of a new machine.
-const KEPT: [&str; 2] = ["main RAM", "syscon port"];
+pub const KEPT: [&str; 2] = ["main RAM", "syscon port"];
 
 /// One write to each of these parts, and the name of its section.
 const WRITES: [(&str, u32, u32); 16] = [

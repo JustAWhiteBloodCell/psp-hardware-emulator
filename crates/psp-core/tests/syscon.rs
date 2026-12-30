@@ -312,7 +312,8 @@ fn an_unknown_switch_value_is_a_fault() {
         (0x47, 0x01),
         (0x4B, 2),
         (0x4C, 2),
-        (0x32, 1),
+        (0x32, 0x03),
+        (0x32, 0x81),
         (0x34, 2),
     ] {
         let fault = Machine::new().request_fault(&with_checksum(&[command, 3, value]));

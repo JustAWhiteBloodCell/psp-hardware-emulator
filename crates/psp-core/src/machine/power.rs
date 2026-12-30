@@ -1,4 +1,5 @@
-//! The sleep and the power-off. See docs/design.md#sleep and docs/design.md#power-off
+//! The sleep, the power-off and the reset by syscon. See docs/design.md#sleep,
+//! docs/design.md#power-off and docs/design.md#reset-by-syscon
 
 use super::Machine;
 use crate::{fault::Fault, syscon::Power, warning::Warning};
@@ -7,18 +8,23 @@ use crate::{fault::Fault, syscon::Power, warning::Warning};
 const LONGEST_JUMP: u64 = 1 << 24;
 
 impl Machine {
-    /// Makes all parts new, but not the ones in `Kept`.
-    pub(super) fn lose_power(&mut self) -> Result<(), Fault> {
+    /// Makes all parts new, but not the ones in `Kept`. Syscon tells if they lose their power.
+    pub(super) fn stop_main_chip(&mut self) -> Result<(), Fault> {
         // The renderer stays, and it must not keep pixels for the new memory.
         self.bus.write_back()?;
         self.bus.catch_up();
         let warnings = self.part_warnings();
-        self.kept.lose_power()?;
+        let is_reset = self.kept.syscon.borrow_mut().take_reset();
+        if is_reset {
+            self.kept.reset_main_chip()?;
+        } else {
+            self.kept.lose_power()?;
+        }
         let new = Self::with_parts(self.kept.clone());
         let mut old = std::mem::replace(self, new);
         self.check_events(old.bus.checks_events());
         self.power = self.kept.syscon.borrow().power();
-        if self.power == Power::Asleep {
+        if self.power != Power::Off {
             self.bus.memory.take_main_ram(&mut old.bus.memory);
         }
         self.keep_report(old, &warnings);
