@@ -7,7 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import id_storage as tool
-from ipl_image import ImageError, spare_ecc
+from ipl_image import ImageError, page_ecc, spare_ecc
 
 RAW_PAGE = 528
 FIRST_PAGE = 1536
@@ -76,7 +76,7 @@ class StorageTest(unittest.TestCase):
         for at, (number, content) in enumerate(self.leaves.items(), 32):
             data, spare = page(self.image, at)
             self.assertEqual(data, content, number)
-            self.assertEqual(spare, b"\xff" * 12 + b"\x00\xf0\xff\xff")
+            self.assertEqual(spare, page_ecc(data) + b"\xff" * 8 + b"\x00\xf0\xff\xff")
 
     def test_all_other_pages_stay_empty(self):
         used = {FIRST_PAGE, FIRST_PAGE + 1}

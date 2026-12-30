@@ -16,7 +16,7 @@ import ipl_image as tool
 IMAGE_SIZE = 34_603_008
 RAW_PAGE = 528
 # Calculated by hand from the table in docs/hardware/nand.md#ecc.
-IPL_SPARE = bytes.fromhex("ffffffff ffffffff 384ac66d 89fd ffff")
+IPL_SPARE = bytes.fromhex("ffffffff 384ac66d 89fd ffff")
 
 
 def ipl(count):
@@ -46,6 +46,25 @@ class EccTest(unittest.TestCase):
         self.assertEqual(tool.spare_ecc(b"\xff" * 8), 0)
 
 
+class PageEccTest(unittest.TestCase):
+    """The values are calculated by hand from the table in docs/hardware/nand.md#ecc."""
+
+    def test_one_bit_gives_its_index_and_the_complement(self):
+        for bit, ecc in ((0, 0x555555), (1, 0x595555), (2, 0x655555), (4, 0x955555),
+                         (8, 0x555556), (32, 0x555565), (2048, 0x565555), (4095, 0xAAAAAA)):
+            with self.subTest(bit):
+                data = (1 << bit).to_bytes(512, "little")
+                self.assertEqual(tool.page_ecc(data), struct.pack("<I", ecc))
+
+    def test_two_bits_change_the_ecc_two_times(self):
+        data = (1 << 4095 | 1).to_bytes(512, "little")
+        self.assertEqual(tool.page_ecc(data), b"\xff\xff\xff\0")
+
+    def test_equal_bytes_give_zero(self):
+        self.assertEqual(tool.page_ecc(bytes(512)), bytes(4))
+        self.assertEqual(tool.page_ecc(b"\xff" * 512), bytes(4))
+
+
 class ImageTest(unittest.TestCase):
     def test_has_the_size_of_a_dump(self):
         self.assertEqual(len(tool.make_image(ipl(1))), IMAGE_SIZE)
@@ -53,7 +72,7 @@ class ImageTest(unittest.TestCase):
     def test_page_128_is_the_block_table(self):
         data, spare = page(tool.make_image(ipl(5)), 128)
         self.assertEqual(struct.unpack("<256H", data), (5, 6) + (0xFFFF,) * 254)
-        self.assertEqual(spare, IPL_SPARE)
+        self.assertEqual(spare, tool.page_ecc(data) + IPL_SPARE)
 
     def test_the_table_leads_to_each_ipl_page(self):
         source = ipl(6)
@@ -63,7 +82,7 @@ class ImageTest(unittest.TestCase):
         for block in range(6):
             for number in range(8):
                 data, spare = page(image, table[block // 4] * 32 + block % 4 * 8 + number)
-                self.assertEqual(spare, IPL_SPARE)
+                self.assertEqual(spare, tool.page_ecc(data) + IPL_SPARE)
                 found += data
         self.assertEqual(found, source)
 

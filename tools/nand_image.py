@@ -16,7 +16,7 @@ from decrypt_psp import ModuleError, open_firmware
 from fat_image import FatError, make_volume
 from fat_read import read_volume
 from ipl_image import (NAND_BLOCKS, PAGE, PAGE_ECC, PAGES_PER_BLOCK, SPARE, ImageError,
-                       spare_data, spare_ecc)
+                       raw_page, spare_data, spare_ecc)
 
 FLASH_BLOCK = 64
 SEGMENTS = 4
@@ -43,7 +43,7 @@ MARK = b"\x55\xaa"
 
 
 def flash_spare(logical):
-    return spare_data(b"\0" + bytes([GOOD_BLOCK]) + struct.pack(">H", logical) + EMPTY * 4)
+    return spare_data(b"\0" + bytes([GOOD_BLOCK]) + struct.pack(">H", logical) + bytes(4))
 
 
 def table(*records):
@@ -110,7 +110,7 @@ def make_image(ipl, files, leaves=None, folders=()):
         spare = flash_spare(logical)
         pages = range(logical * BLOCK, (logical + 1) * BLOCK, PAGE)
         image[block * RAW_BLOCK:(block + 1) * RAW_BLOCK] = b"".join(
-            bytes(area[at:at + PAGE]) + spare for at in pages)
+            raw_page(area[at:at + PAGE], spare) for at in pages)
     return bytes(image)
 
 

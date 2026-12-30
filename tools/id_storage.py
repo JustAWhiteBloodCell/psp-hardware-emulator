@@ -5,7 +5,7 @@ The data identifies a console. Do not put it in a message or an error text.
 import struct
 
 from ipl_image import (ID_STORAGE_BLOCK, PAGE, PAGE_ECC, PAGES_PER_BLOCK, SPARE, ImageError,
-                       spare_data)
+                       raw_page, spare_data)
 
 LEAVES = 0x140
 FIRST_PAGE = ID_STORAGE_BLOCK * PAGES_PER_BLOCK
@@ -45,7 +45,7 @@ def add_storage(image, leaves):
         pages[number] = content, LEAF_AREA
     for number, (content, area) in pages.items():
         at = page_start(number)
-        image[at:at + PAGE + SPARE] = content + spare_data(area)
+        image[at:at + PAGE + SPARE] = raw_page(content, spare_data(area))
 
 
 def read_page(image, number):

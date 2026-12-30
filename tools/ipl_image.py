@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Make a NAND image that contains only an IPL. See docs/formats/nand-image.md."""
 import argparse
+import functools
 import struct
 import sys
 from pathlib import Path
@@ -12,6 +13,12 @@ PAGE = 512
 SPARE = 16
 # The first spare bytes are for the page ECC, so they can be different in each page.
 PAGE_ECC = 4
+PAGE_BITS = PAGE * 8
+INDEX_BITS = 12
+# Each pair of ECC bits is for one bit of the index of a data bit. This mask has the data bits
+# with 1 in that index bit.
+ECC_MASKS = [sum(1 << index for index in range(PAGE_BITS) if index >> (pair + 3) % INDEX_BITS & 1)
+             for pair in range(INDEX_BITS)]
 PAGES_PER_BLOCK = 32
 NAND_BLOCKS = 2048
 TABLE_BLOCK = 4
@@ -41,8 +48,27 @@ def spare_ecc(data):
     return high << 6 | low
 
 
+# Most pages of an image are equal, because they are empty.
+@functools.lru_cache(maxsize=16)
+def page_ecc(data):
+    """Give the spare bytes 0 to 3. See docs/hardware/nand.md#ecc."""
+    bits = int.from_bytes(data, "little")
+    total = bits.bit_count() & 1
+    ecc = 0
+    for pair, mask in enumerate(ECC_MASKS):
+        one = (bits & mask).bit_count() & 1
+        ecc |= (one << 1 | one ^ total) << pair * 2
+    return struct.pack("<I", ecc)
+
+
+def raw_page(data, spare):
+    """Give the page as it is in the chip, with its page ECC."""
+    data = bytes(data)
+    return data + page_ecc(data) + spare[PAGE_ECC:]
+
+
 def spare_data(area):
-    """Give the 16 spare bytes that have these 8 bytes from byte 4."""
+    """Give the 16 spare bytes that have these 8 bytes from byte 4, without a page ECC."""
     return b"\xff" * 4 + area + struct.pack("<HH", 0xF000 | spare_ecc(area), 0xFFFF)
 
 
@@ -66,7 +92,7 @@ def write_pages(image, block, data):
     spare = ipl_spare()
     for number, start in enumerate(range(0, len(data), PAGE), block * PAGES_PER_BLOCK):
         at = number * (PAGE + SPARE)
-        image[at:at + PAGE + SPARE] = data[start:start + PAGE] + spare
+        image[at:at + PAGE + SPARE] = raw_page(data[start:start + PAGE], spare)
 
 
 def make_image(ipl):

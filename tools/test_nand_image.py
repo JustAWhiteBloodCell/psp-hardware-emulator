@@ -52,8 +52,8 @@ class ImageTest(unittest.TestCase):
             for page in (0, 31):
                 at = block * RAW_BLOCK + page * RAW_PAGE + 512
                 spare = self.image[at:at + 16]
-                self.assertEqual(spare[:12], b"\xff" * 4 + b"\0\xff" + struct.pack(">H", number)
-                                 + b"\xff" * 4)
+                self.assertEqual(spare[:4], ipl_image.page_ecc(self.image[at - 512:at]))
+                self.assertEqual(spare[4:12], b"\0\xff" + struct.pack(">H", number) + bytes(4))
                 ecc, = struct.unpack_from("<H", spare, 12)
                 self.assertEqual(ecc, 0xF000 | ipl_image.spare_ecc(spare[4:12]))
                 self.assertEqual(spare[14:], b"\xff\xff")
@@ -177,15 +177,15 @@ class ReadTest(unittest.TestCase):
             tool.read_image(self.image, len(IPL))
 
     def test_each_page_can_have_its_own_page_ecc(self):
-        """The blocks of a console have this, and our earlier images have 0xFF."""
+        """Our images before the page ECC have 0xFF in the four bytes."""
         for page in range(32):
             at = 64 * RAW_BLOCK + page * RAW_PAGE + 512
-            self.image[at:at + 4] = bytes([page, 1, 2, 0])
+            self.image[at:at + 4] = b"\xff" * 4
         self.assertEqual(tool.read_image(self.image, len(IPL)), (IPL, FILES))
 
     def test_pages_of_different_logical_blocks_are_an_error(self):
-        at = 64 * RAW_BLOCK + 512
-        self.image[at:at + 16] = tool.flash_spare(1)
+        at, other = 64 * RAW_BLOCK + 512, 65 * RAW_BLOCK + 512
+        self.image[at:at + 16] = self.image[other:other + 16]
         with self.assertRaisesRegex(ipl_image.ImageError, "block 64"):
             tool.read_image(self.image, len(IPL))
 
