@@ -35,6 +35,16 @@ These versions are not targets, and the firmware suite does not start them. No v
 - 2.50 also starts a real game from an image, with the option `--disc`. The game shows its loading picture, its question about the Memory Stick, its title and its page for a player name, and it accepts the buttons. Without a stick, it continues. Its video plays, and we played a part of its first level.
 - [Tests with 1.51, 1.52, 2.00 and 2.01](#tests-with-151-152-200-and-201) and [tests with 2.50](#tests-with-250) tell what we tried after these starts. We looked at the pictures, but we have no hashes for them.
 
+### Firmware 3.52
+
+The official 3.52 also gets to its menu, from power-on. We used build `7d70f38` and the software driver. The firmware suite does not do this start.
+
+- The boot ROM and the parts of the NAND image are of the same type as for [6.61](#firmware-661-without-a-custom-firmware), but from the updater of 3.52.
+- The pages of `flash0` need the [seed of 3.52](hardware/nand.md#scramble-of-the-page-data). With the seed of 6.61, the picture stays black. An older image of 3.52 thus needs a new one.
+- The first start shows the questions of the firmware. We pressed the same buttons as for 6.61, and then the menu came. The run had 1918 frames.
+- The second start, with the changes of the NAND and the state of syscon, goes to the menu with no button. The run had 1486 frames.
+- We did not start a game, and we did not listen to the sound.
+
 ### Firmware 6.61 without a custom firmware
 
 The official 6.61 also gets to its menu, from power-on. We used build `7d70f38` and the software driver. The firmware suite does not do this start.

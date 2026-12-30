@@ -116,7 +116,7 @@ The updater writes the modules without the layer in its archive, so our tool mus
 
 **Custom firmware.** The modules of ARK-4 also start with `~PSP`, but they have the tag `0xDADADAF0`. Its installer copies them with no change, so our tool puts no layer on modules with this tag.
 
-**What we do not know.** No console confirmed the two rules. From 2.80, only the starts of 6.61 confirm the rule in the emulator. 3.52 stops before it shows a picture, with the two types of image. We did not examine the modules of 3.70 to 5.55. This test gives the answer: read the NAND of a PSP-1000 with 2.80 or later, and look at the bytes `0xD4` to `0x104` of a module that no list names, for example `vsh/module/opening_plugin.prx`. The updater has the value 0 there. With the layer, the bytes are different. This test needs no key.
+**What we do not know.** No console confirmed the two rules. From 2.80, only starts of 3.52 and 6.61 with the layer on all encrypted modules agree with the rule. For 3.52, we did not try a correct image with the layer on fewer modules. We did not examine the modules of 3.70 to 5.55. This test gives the answer: read the NAND of a PSP-1000 with 2.80 or later, and look at the bytes `0xD4` to `0x104` of a module that no list names, for example `vsh/module/opening_plugin.prx`. The updater has the value 0 there. With the layer, the bytes are different. This test needs no key.
 
 ### Binary list
 

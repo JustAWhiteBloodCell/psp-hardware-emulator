@@ -1,13 +1,14 @@
 """Scramble the pages of the flash partitions. See docs/hardware/nand.md#scramble-of-the-page-data."""
 import struct
+from typing import NamedTuple
 
-from console_layer import major_version
+from console_layer import version
+from ipl_image import ImageError
 
 # Invented, and equal to the fuse ID of the emulator. There is no option for a different one.
 FUSE_ID = 0x0000_1234_5678_9ABC
-FIRST_MAJOR_VERSION = 3
+FIRST_VERSION = 3, 0
 SCRAMBLED_PARTITIONS = (0, 2, 3)
-AFTER_FIRST_BLOCK = 0x556D81FE
 FLASH3_AFTER_FIRST_BLOCK = 0x3C22812A
 GROUPS = 32
 GROUP = struct.Struct("<4I")
@@ -15,24 +16,51 @@ PAGE = GROUPS * GROUP.size
 MASK = 0xFFFFFFFF
 
 
-def is_necessary(files):
-    return major_version(files) >= FIRST_MAJOR_VERSION
-
-
 def turn_right(value, count):
     return (value >> count | value << 32 - count) & MASK
 
 
-def page_seed(partition, block):
+class Rule(NamedTuple):
+    """How the flash driver of some versions makes the seed after the first block."""
+    first: tuple
+    last: tuple
+    constant: int
+    turn: int  # The bits to the right for each partition
+    flash3_has_constant: bool
+
+
+RULES = (
+    Rule((3, 0), (3, 3), 0xFBFC21B8, -2, False),
+    Rule((3, 10), (3, 11), 0xFE4E483D, -2, False),
+    Rule((3, 30), (3, 40), 0x9B9D2561, -2, False),
+    Rule((3, 50), (3, 52), 0xDF6238BA, -2, True),
+    Rule((6, 0), (6, 20), 0xCCB8E98B, 3, True),
+    Rule((6, 60), (6, 61), 0x556D81FE, 3, True),
+)
+
+
+def rule_for(files):
+    """Give None for files that have plain pages."""
+    found = version(files)
+    if found < FIRST_VERSION:
+        return None
+    for rule in RULES:
+        if rule.first <= found <= rule.last:
+            return rule
+    raise ImageError(f"the scramble of the pages of {found[0]}.{found[1]:02} is unknown. "
+                     "See docs/hardware/nand.md#scramble-of-the-page-data")
+
+
+def page_seed(rule, partition, block):
     """Give the seed for a block of the partition. The first block has its own seed."""
     if partition not in SCRAMBLED_PARTITIONS:
         return 0
     high, low = FUSE_ID >> 32, FUSE_ID & MASK
     if not block:
-        return low ^ turn_right(high, 32 - 2 * partition)
-    if partition == 3:
+        return low ^ turn_right(high, -2 * partition % 32)
+    if partition == 3 and rule.flash3_has_constant:
         return FLASH3_AFTER_FIRST_BLOCK
-    return low ^ turn_right(high, 3 * partition) ^ AFTER_FIRST_BLOCK
+    return low ^ turn_right(high, rule.turn * partition % 32) ^ rule.constant
 
 
 def reverse_bits(value):

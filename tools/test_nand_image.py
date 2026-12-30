@@ -100,14 +100,15 @@ class ScrambleTest(unittest.TestCase):
     def test_only_flash1_of_a_new_version_has_plain_pages(self):
         files = {**FILES, "vsh/etc/version.txt": b"release:6.61:"}
         plain = {**FILES, "vsh/etc/version.txt": b"release:2.50:"}
+        rule = tool.page_scramble.rule_for(files)
         with mock.patch.multiple(tool.page_scramble, scramble=mark, descramble=mark):
             image = tool.make_image(IPL, files)
-            self.assertEqual(tool.read_image(image, len(IPL), is_scrambled=True), (IPL, files))
+            self.assertEqual(tool.read_image(image, len(IPL), rule), (IPL, files))
             old = tool.make_image(IPL, plain)
         self.assertEqual(tool.read_image(old, len(IPL)), (IPL, plain))
         for number in (0, 2 * 32, 0x603 * 32):
             self.assertEqual(sector(image, number), sector(old, number))
-        seed = functools.partial(tool.page_scramble.page_seed, 0)
+        seed = functools.partial(tool.page_scramble.page_seed, rule, 0)
         for number, page in ((3 * 32, 0x860), (4 * 32 + 1, 0x881), (0x601 * 32 + 31, 0xCE3F)):
             self.assertEqual(mark(sector(image, number), seed(number // 32 - 3), page),
                              sector(old, number))
@@ -131,7 +132,8 @@ class NewPartitionsTest(unittest.TestCase):
     def test_flash2_and_flash3_are_scrambled_fat_partitions_with_no_files(self):
         for first, size in tool.partitions(self.area)[2:]:
             self.assertNotEqual(self.area[first * 512 + 54:][:8], b"FAT12   ")
-        tool.change_pages(self.area, tool.page_scramble.descramble)
+        tool.change_pages(self.area, tool.page_scramble.descramble,
+                          tool.page_scramble.rule_for(self.files))
         for first, size in tool.partitions(self.area)[2:]:
             volume = self.area[first * 512:(first + size) * 512]
             self.assertEqual(volume[54:62], b"FAT12   ")

@@ -290,6 +290,21 @@ These facts are from `boot2` of 6.61 on the emulated PSP-1000. `inferred` from i
 | Other blocks, n is not 3 | L xor (H turned right by 3n) xor `0x556D81FE` | `0x556D81FE` turned right by n |
 | Other blocks, n is 3 | `0x3C22812A` | |
 
+**Other versions.** The seed of the first block is the same in all versions of this table. For the other blocks, the driver `lfatfs.prx` has a different constant and a different rotation of H. `inferred` from the drivers in the updaters
+
+| Firmware | Constant | Rotation of H | Seed of partition 3 |
+|---|---|---|---|
+| 3.00 to 3.03 | `0xFBFC21B8` | Left by 2n | The same calculation |
+| 3.10, 3.11 | `0xFE4E483D` | Left by 2n | The same calculation |
+| 3.30, 3.40 | `0x9B9D2561` | Left by 2n | The same calculation |
+| 3.50 to 3.52 | `0xDF6238BA` | Left by 2n | `0x3C22812A` |
+| 6.00, 6.10, 6.20 | `0xCCB8E98B` | Right by 3n | `0x3C22812A` |
+| 6.60, 6.61 | `0x556D81FE` | Right by 3n | `0x3C22812A` |
+
+- Only 3.52 and 6.61 confirm their rows with a start. `boot2` of 3.52 has the same calculation as its driver, at `0x8861A810`.
+- With the seed of 6.61, `boot2` of 3.52 cannot load the modules of its list. It then clears the main RAM and stops.
+- We did not read the drivers of all other versions from 3.70 to 6.39. Our tools cannot unpack 4.01, 5.03 and 5.50, or decrypt the drivers of 6.30, 6.35 and 6.39. The image tool refuses each version that is not in the table.
+
 **Page.** The page has 32 groups of four words. The page number is the physical number in the NAND.
 
 1. T is the seed turned right by 21. The first sum S is (page number turned right by 17) xor (7 * T).
@@ -297,7 +312,7 @@ These facts are from `boot2` of 6.61 on the emulated PSP-1000. `inferred` from i
 3. For the plain words a, b, c and d, the scrambled words are a + S, b + S, c + S and d + S. After each word, S changes: S + a, S xor b, S - c, and S + d + T.
 4. After each group, the 32 bits of S are in the reverse sequence.
 
-`tools/nand_image.py` scrambles `flash0`, `flash2` and `flash3` from version 3.00, with the artificial fuse ID of the emulator. That 3.00 is the first version for the PSP-1000 is from [2], and we did not try it. 2.50 reads plain pages. With these pages, `boot2` of 6.61 accepts the boot sector, and opens and reads `/kd/pspbtcnf.bin`.
+`tools/nand_image.py` scrambles `flash0`, `flash2` and `flash3` from version 3.00, with the artificial fuse ID of the emulator. That 3.00 is the first version for the PSP-1000 is from [2]. The drivers agree: 2.80 has no such calculation, and 3.00 has it. 2.50 reads plain pages. With these pages, `boot2` of 6.61 accepts the boot sector, and opens and reads `/kd/pspbtcnf.bin`.
 
 ## What we do not emulate
 

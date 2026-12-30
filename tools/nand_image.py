@@ -61,16 +61,16 @@ def physical_block(logical):
     return FLASH_BLOCK + segment * PHYSICAL_BLOCKS + number
 
 
-def change_pages(area, change):
+def change_pages(area, change, rule):
     """Scramble the pages of the partitions that need it, or give the plain pages back."""
     for partition, (record, blocks) in enumerate(PARTITIONS):
         if partition in page_scramble.SCRAMBLED_PARTITIONS:
-            change_partition(area, change, partition, record + 1, blocks)
+            change_partition(area, change, rule, partition, record + 1, blocks)
 
 
-def change_partition(area, change, partition, first, blocks):
+def change_partition(area, change, rule, partition, first, blocks):
     for number in range(blocks):
-        seed = page_scramble.page_seed(partition, number)
+        seed = page_scramble.page_seed(rule, partition, number)
         page = physical_block(first + number) * PAGES_PER_BLOCK
         start = (first + number) * BLOCK
         for at in range(start, start + BLOCK, PAGE):
@@ -87,7 +87,7 @@ def make_area(files, folders=()):
 
     chain = FLASH0[0]
     put(0, table((EXTENDED, chain, AREA_BLOCKS - chain)))
-    layout = PARTITIONS if page_scramble.is_necessary(files) else OLD_PARTITIONS
+    layout = PARTITIONS if page_scramble.rule_for(files) else OLD_PARTITIONS
     contents = (files, dict.fromkeys(folders, {}), {}, {})
     for number, (record, size) in enumerate(layout):
         following = [(EXTENDED, first - chain, 1 + blocks)
@@ -103,8 +103,8 @@ def make_image(ipl, files, leaves=None, folders=()):
     if leaves:
         id_storage.add_storage(image, leaves)
     area = make_area(files, folders)
-    if page_scramble.is_necessary(files):
-        change_pages(area, page_scramble.scramble)
+    if rule := page_scramble.rule_for(files):
+        change_pages(area, page_scramble.scramble, rule)
     for logical in range(AREA_BLOCKS):
         block = physical_block(logical)
         spare = flash_spare(logical)
@@ -168,20 +168,20 @@ def partitions(area):
     return found
 
 
-def read_image(image, ipl_size, is_scrambled=False):
-    """Give the IPL and the files of flash0."""
+def read_image(image, ipl_size, rule=None):
+    """Give the IPL and the files of flash0. A scrambled image needs the rule for its seeds."""
     entries = ipl_image.TABLE.unpack_from(image, ipl_image.TABLE_BLOCK * RAW_BLOCK)
     count = -(-ipl_size // BLOCK)
     ipl = b"".join(block_data(image, block) for block in entries[:count])[:ipl_size]
     area = bytearray(read_area(image))
-    if is_scrambled:
-        change_pages(area, page_scramble.descramble)
+    if rule:
+        change_pages(area, page_scramble.descramble, rule)
     first, size = partitions(area)[0]
     return ipl, read_volume(area[first * PAGE:(first + size) * PAGE])
 
 
 def compare(image, ipl, files, leaves):
-    found_ipl, found = read_image(image, len(ipl), page_scramble.is_necessary(files))
+    found_ipl, found = read_image(image, len(ipl), page_scramble.rule_for(files))
     if found_ipl != ipl:
         raise ImageError("the IPL in the image is different")
     if id_storage.read_storage(image) != leaves:
