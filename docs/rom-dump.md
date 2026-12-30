@@ -1,56 +1,17 @@
 # Dump program for the boot ROM
 
-This guide adds a program to a Memory Stick. The program copies the [boot ROM](hardware/boot-rom.md) of your own PSP-1001 to one file on the stick. It is in `guest/rom-dump/`, and we wrote it. [Work with a real console](console-session.md) has the rules and the steps with the console.
+This page tells how our dump program operates. The program copies the [boot ROM](hardware/boot-rom.md) of a PSP-1001 to one file on a Memory Stick. It is in `guest/rom-dump/`, and we wrote it.
 
-**No console started this program yet.** All results are from the emulator.
+**To make a dump, read [Dump your boot ROM](dump-your-boot-rom.md).** That guide has all steps and corrections.
+
+On 2026-12-29, the program made two equal dumps on a real PSP-1001. The loader was the Time Machine that Despertar del Cementerio 8 (DC8) uses. The official 6.61 and 3.52 [start](targets.md) with this dump, and 2.71 starts too. 6.61 uses [all 4,096 bytes](hardware/cfw-start.md#hash-of-the-boot-rom). Thus the bytes are correct.
 
 - The program writes only to its own file `TM/ROMDUMP/dump.bin`. It has no code that writes the NAND, the battery or the IDStorage.
 - It uses only the graphics memory, the scratchpad and, for a short time, two words of the shared RAM. It does not use the main memory.
-- A dump is for your own emulator only. Do not share it.
 
-## Before you start
+## Parts on the stick
 
-| Part | What for |
-|---|---|
-| A PSP-1001 and a service battery | The boot ROM starts the stick only with this battery |
-| A Memory Stick with the loader Time Machine | It has the file `TM/config.txt`. Our stick has it together with Despertar del Cementerio 8 (DC8) |
-| A computer with Git and Python 3 | To add the program and to read the dump. No other package is necessary |
-
-The file system of the stick must be FAT32. If the stick has no loader, read [A stick with no loader](#a-stick-with-no-loader).
-
-Start all commands in the main folder of the repository.
-
-## The steps
-
-### 1. Save the stick
-
-Connect the stick to the computer, and find its name. In the commands, replace `sdX` with this name, and `STICK` with the folder where the computer shows the stick.
-
-```bash
-lsblk -o NAME,SIZE,FSTYPE,LABEL,MOUNTPOINTS
-```
-
-Copy all files:
-
-```bash
-mkdir -p firmware/console/stick && cp -a STICK/. firmware/console/stick/
-```
-
-Save the sectors before the partition, because the loader is there. This command only reads the stick:
-
-```bash
-sudo dd if=/dev/sdX of=firmware/console/stick-start.bin bs=512 count=63
-```
-
-If the first partition does not start at sector 63, use its number for `count`. `sudo fdisk -l /dev/sdX` shows it.
-
-### 2. Add the program
-
-```bash
-python3 -I tools/rom_dump_stick.py add STICK
-```
-
-The tool shows the new files and the new list of the loader. It continues only if you write `ADD`. It adds these parts, and all other files stay:
+`tools/rom_dump_stick.py add` puts these parts on the stick, and all other files stay:
 
 | Part | Contents |
 |---|---|
@@ -59,65 +20,25 @@ The tool shows the new files and the new list of the loader. It continues only i
 | `TM/ROMDUMP/config.old` | A copy of the old `TM/config.txt` |
 | A new last line in `TM/config.txt` | `R = "/TM/ROMDUMP/ipl.bin";` |
 
-The tool does not write to a sector or a device directly, and it does not need `sudo`. If a line for R is already there, it stops. Then select a different button, for example `--key TRIANGLE`.
-
-Unmount the stick before you remove it:
-
-```bash
-sync && umount STICK
-```
-
-### 3. Start the program
-
-> **Warning: do not hold L, and do not select an item in the menu of DC8.** L starts this menu. Some of its items erase the flash memory of the console. If you see a menu, remove the battery.
-
-1. Switch the console off. Remove the charger and the battery.
-2. Put the stick into the console.
-3. Hold only R.
-4. Put the service battery into the console, and hold R until an LED is on.
-5. Wait for the signal of the [LEDs](#leds), or 30 seconds. Then remove the battery.
-
-### 4. Read the dump
-
-Connect the stick to the computer. This command does not change the stick:
-
-```bash
-python3 -I tools/rom_dump_stick.py read STICK firmware/console/bootrom-1.bin
-```
-
-The tool tells the number of the run. For the second dump, do step 3 again and read to `bootrom-2.bin`. The run must then be 2. If not, the program did not write a new dump.
-
-```bash
-cmp firmware/console/bootrom-1.bin firmware/console/bootrom-2.bin
-```
-
-No text means that the files are equal. Continue with [How to examine a dump](hardware/boot-rom-dump.md#how-to-examine-a-dump).
-
-### 5. Remove the program
-
-This step is optional. The stick then has its old contents again.
-
-```bash
-cp STICK/TM/ROMDUMP/config.old STICK/TM/config.txt && rm -r STICK/TM/ROMDUMP
-```
+The tool does not write to a sector or a device directly, and it does not need `sudo`. `--key` selects a different button. The tool stops if a line for this button is already there, or a line with `NOTHING`, because the loader would use that line first.
 
 ## LEDs
 
 The program uses the LED of the Memory Stick and the LED of the WLAN.
 
-| LEDs | Meaning | What to do |
-|---|---|---|
-| Only the stick LED is on | The program works. This needs some seconds at most | Wait |
-| The two LEDs stay on | The dump is complete | Remove the battery |
-| 1 flash, then a pause | The two reads of the ROM are different. The file has no dump | Start again. Tell the owner if it occurs again |
-| 2 flashes | No stick answers. Possibly the loader left the stick in parallel mode, and only a stop of its power changes this. This cause is a `guess` | Clean the contacts, and start again. If it occurs again, tell the owner. The program must then switch the stick off and on |
-| 3 flashes | `dump.bin` is absent, or it has other data. The program wrote nothing | Do the steps 5 and 2 again |
-| 4 flashes | The stick refused a read or a write | Look at the write protection of the stick |
-| 5 flashes | The stick gives different data after a write | Do not use this stick again |
-| 6 flashes, or only the WLAN LED stays on | The boot ROM is not visible. The file has no dump | This loader resets the CPU. Use [a different loader](#a-stick-with-no-loader) |
-| No LED | Our program did not start | Compare `TM/config.txt` with the table of step 2 |
+The [guide](dump-your-boot-rom.md#3-start-the-program-on-the-console) has the meaning of each signal and its correction. This table has the technical cause:
 
-It is easy to count the flashes incorrectly. Thus the program also writes the number to the file, and the [PC tool](#4-read-the-dump) shows it. It cannot do this for 2 and 3 flashes, and not always for 4.
+| Number | Cause |
+|---|---|
+| No flash, and the two LEDs stay on | The report in the file is complete |
+| 1 | The two reads of the ROM are different. The file has no dump |
+| 2 | No stick answers. Possibly the loader left the stick in parallel mode, and only a stop of its power changes this. This cause is a `guess`. The program must then switch the stick off and on |
+| 3 | `dump.bin` is absent, or a sector has an incorrect mark, position or sum. The program wrote nothing |
+| 4 | The stick refused a read or a write |
+| 5 | A read after a write gave different data |
+| 6, or only the WLAN LED stays on | The [boot ROM is not visible](#is-the-boot-rom-visible). The loader possibly reset the CPU |
+
+It is easy to count the flashes incorrectly. Thus the program also writes the number to the file, and the command `read` of the PC tool shows it. It cannot do this for 2 and 3 flashes, and not always for 4.
 
 We do not know the clock of the CPU at this time, so the time of a flash is a `guess`.
 
@@ -173,7 +94,7 @@ A console possibly stops at an access to an empty address. This is a `guess`. Fo
 | `0x3000` | A jump to `0x040E0000`, and a `nop` |
 | `0x3008` | The end. The file has exactly 12,296 bytes |
 
-The file has no header and no encryption. The newer TimeMachine reads the first `0x3000` bytes to `0x040E0000` and the other bytes to `0x040F0000`. Then it jumps to `0x040F0000`. We do not know if the older version does the same. Thus the program operates for each of these entries:
+The file has no header and no encryption. The newer TimeMachine reads the first `0x3000` bytes to `0x040E0000` and the other bytes to `0x040F0000`. Then it jumps to `0x040F0000`. We do not know if the older version does the same, but it starts our program correctly. Thus the program operates for each of these entries:
 
 - offset 0, at each address in the graphics memory
 - offset `0x3000`, immediately after the program
@@ -224,7 +145,7 @@ Before the program writes the copies, it writes a report that is not complete. T
 
 ## A stick with no loader
 
-Use this selection if the stick has no Time Machine, or if its loader hides the boot ROM. A public loader must then go to the sectors before the partition. **We have no tool for this step, and we did not try it.** We read the source of two loaders, and we took no code from them.
+Use this selection if the stick has no Time Machine, or if its loader hides the boot ROM. A public loader must then go to the sectors before the partition. **We have no tool for this step, and we did not try it.** The guide tells [how people get a loader](dump-your-boot-rom.md#get-a-loader). We read the source of two loaders, and we took no code from them.
 
 | | `tm_msipl_legacy.bin` of TimeMachine [2] | `MS_MULTI_LOADER` [1] |
 |---|---|---|
@@ -235,23 +156,17 @@ Use this selection if the stick has no Time Machine, or if its loader hides the 
 | Does it write to the stick? | Yes, the name of the file in sector 1 at each start | No, its driver only reads |
 | Place | From sector `0x10` to `0x3E` | From sector `0x10` |
 | To build it | pspdev, CMake, and the Python packages `pycryptodome`, `heatshrink2` and `ecdsa` | Only pspdev |
-| Key | **Its tool contains KIRK keys.** This needs a yes of the owner | None. It uses the public block of the Pandora battery |
+| Key | **Its tool contains KIRK keys,** so we do not build it in this project | None. It uses the public block of the Pandora battery |
 
 All facts of the table are `documented` in the source, but nobody of us started the loaders. The usual file `tm_msipl.bin` resets the CPU, so it is not correct for a dump.
 
-First tell the owner the name and the license of the loader. Then write a plan for the sectors, and ask for a yes before the write.
+Before a write to these sectors, save them. This command only reads the stick. Replace `sdX` with its name:
 
-## If it fails
+```bash
+sudo dd if=/dev/sdX of=firmware/console/stick-start.bin bs=512 count=63
+```
 
-| Text of the tool | Cause and correction |
-|---|---|
-| `has no TM/config.txt` | The folder is not the stick, or the stick has a different loader |
-| `is already there` | The program is on the stick. To add it again, do step 5 first |
-| `already uses the button` | Select a different button with `--key` |
-| `has an unknown form` | Look at `TM/config.txt`. Its form is different from our [list](#list-of-the-loader), so do not change it. Ask the owner |
-| `the program did not write to this file yet` | The program did not start, or it stopped before its first write. Look at the LEDs |
-| `run N is not complete` | The text has the number and the meaning of the error. The table of the [LEDs](#leds) has the correction |
-| `File exists` | The tool does not write over a file. Use a new name |
+If the first partition does not start at sector 63, use its number for `count`. `sudo fdisk -l /dev/sdX` shows it.
 
 ## Tests
 
@@ -268,15 +183,13 @@ If you change the program, copy the new file `build/ipl.bin` to `guest/rom-dump/
 
 **These tests do not examine:**
 
-- The loader. Our boot ROM does not start from a stick.
-- If the older Time Machine accepts a second line, and which entry it uses.
-- If the boot ROM is still visible after this loader. The LEDs show it.
+- The loader. Our boot ROM does not start from a stick. The run on the console shows that the old Time Machine accepts the second line, and that the boot ROM is still visible after it. We do not know which entry it uses.
 - The LEDs. The emulator does not show them.
 - The speed of a real stick.
 
 ## What we tried
 
-On 2026-12-29, all tests of this page passed on Debian 13. We did not do the steps 1 to 5 with a real stick or console.
+On 2026-12-29, all tests of this page passed on Debian 13. On the same day, the program made two equal dumps on one PSP-1001. We did not see an error signal on a console, and we tried no other model or loader.
 
 ## Sources
 

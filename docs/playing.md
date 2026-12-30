@@ -142,7 +142,7 @@ If your computer uses a software driver in place of a GPU, the first start stops
 
 The boot ROM is the first program of a console. The emulator has [our own version](hardware/boot-rom.md), and **you do not need a dump for the firmware of this page.** If you have a console, you can use its real boot ROM:
 
-1. Make the dump with the steps of [Dump the boot ROM](rom-dump.md). Use only a dump of your own console, and do not give it to other people.
+1. Make the dump with the steps of [Dump your boot ROM](dump-your-boot-rom.md). Use only a dump of your own console, and do not give it to other people.
 2. Keep the file in the folder `firmware`, for example as `firmware/my-bootrom.bin`. Git ignores this folder.
 3. Use your usual command, and add `--boot-rom` with the file:
 

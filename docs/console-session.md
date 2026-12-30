@@ -1,8 +1,8 @@
 # Work with a real console
 
-This page is the work order for an agent on a computer that has a PSP-1001, a Memory Stick and their USB connections. The first goal is a [dump of the boot ROM](hardware/boot-rom-dump.md). After that come the measurements that only a console can give.
+This page is the work order for an agent on a computer that has a PSP-1001, a Memory Stick and their USB connections. The first goal was a [dump of the boot ROM](hardware/boot-rom-dump.md), and it is complete. Now come the measurements that only a console can give.
 
-**We did not do these steps yet.** A step that is a `guess` has this label. The owner does all work with the hands. The agent gives one instruction at a time and waits for the answer.
+**On 2026-12-29, the steps gave two equal dumps of the boot ROM.** A person who only wants a dump for the emulator reads [Dump your boot ROM](dump-your-boot-rom.md). A step that is a `guess` has this label. The owner does all work with the hands. The agent gives one instruction at a time and waits for the answer.
 
 ## Rules for the agent
 
@@ -53,9 +53,9 @@ The owner has a service battery. **Do not write to a battery**, and do not start
 
 ### 4. Prepare the program on the stick
 
-Do the steps 1 and 2 of [Dump program for the boot ROM](rom-dump.md#the-steps). They save the stick, and add our own program to the loader that is already there.
+Do the steps 1 and 2 of [Dump your boot ROM](dump-your-boot-rom.md#the-steps). They save the files of the stick, and add our own program to the loader that is already there.
 
-- **Loader.** The stick of the owner has Time Machine, and it stays as it is. If it does not start our program, read [A stick with no loader](rom-dump.md#a-stick-with-no-loader). That selection needs a yes of the owner.
+- **Loader.** The stick of the owner has Time Machine, and it starts our program. A different stick possibly [has no loader](rom-dump.md#a-stick-with-no-loader). That selection needs a yes of the owner.
 - **Program.** It is in `guest/rom-dump/`. It writes only to [its own file](rom-dump.md#form-of-the-dump), and not to the NAND or the battery.
 
 ### 5. Make the dump
@@ -63,10 +63,10 @@ Do the steps 1 and 2 of [Dump program for the boot ROM](rom-dump.md#the-steps). 
 1. Switch the console off. Remove the charger and the usual battery.
 2. Put the prepared stick into the console.
 3. Hold only R, and put the service battery into the console. The console starts without the power switch. **Do not hold L, and do not select an item of a menu.** L starts Despertar del Cementerio, and some of its items erase the flash memory.
-4. Wait for the signal of the [LEDs](rom-dump.md#leds), or 30 seconds. Then remove the battery.
+4. Wait for the signal of the [LEDs](dump-your-boot-rom.md#3-start-the-program-on-the-console), or 30 seconds. Then remove the battery.
 5. Put the usual battery back, and make sure that the console starts as before.
 
-[Read the dump](rom-dump.md#4-read-the-dump) to `firmware/console/bootrom-1.bin`. Do the steps again for `bootrom-2.bin`, and compare them with `cmp`. Then make a second NAND image. Compare it with the first one. Its firmware writes to `flash1` at a usual start, so explain each difference.
+[Read the dump](dump-your-boot-rom.md#4-read-the-dump-on-the-computer) to `firmware/console/bootrom-1.bin`. Do the steps again for `bootrom-2.bin`, and compare them with `cmp`. Then make a second NAND image. Compare it with the first one. Its firmware writes to `flash1` at a usual start, so explain each difference.
 
 ### 6. Examine the dump
 

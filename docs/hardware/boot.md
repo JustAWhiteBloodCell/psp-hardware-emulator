@@ -42,8 +42,7 @@ A software reset removes the boot ROM from the memory map. The SRAM at `0xBFD000
 
 ## Open questions
 
-- **A real dump of the PSP-1001 boot ROM is an open item.** Firmware from 2.60 is not complete before it passes with the dump. The owner plans no dump for the other models.
-- Can the console of the owner dump its boot ROM? [Dump of the boot ROM](boot-rom-dump.md) compares the methods.
+- **Do other models have the same boot ROM?** We have only a [dump of one PSP-1001](boot-rom-psp-1001.md). [Dump your boot ROM](../dump-your-boot-rom.md) has the steps to make one.
 - Is our 1.00 updater the same firmware that consoles had from the factory? Its title is `APP00(balloon)` and its disc ID is `ABCD-00000`, so it does not look like a public release. A NAND dump from a console with 1.00 can answer this.
 - Which KIRK keys and formats does each updater version use?
 

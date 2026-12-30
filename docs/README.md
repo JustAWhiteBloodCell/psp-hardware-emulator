@@ -49,7 +49,8 @@ This project depends on the work of many people. Thank you to all of them. These
 - [VFPU recorder](../tools/vfpu_record/README.md): how to record the results of a real console
 - [Case recorder](../tools/case_record/README.md): the file format for short programs that a console runs
 - [The evening of the measurement](measurement-evening.md): one sequence for all programs that measure a real console
-- [Dump program for the boot ROM](rom-dump.md): add it to a stick, start it and read the dump
+- [Dump your boot ROM](dump-your-boot-rom.md): all steps from the parts to the menu of the official 6.61
+- [Dump program for the boot ROM](rom-dump.md): how our dump program operates
 - [Work with a real console](console-session.md): the work order for an agent with a PSP-1001, first for a dump of the boot ROM
 - [GE time recorder](../tools/ge_time_record/README.md): how to measure the time of graphics lists on a real console
 

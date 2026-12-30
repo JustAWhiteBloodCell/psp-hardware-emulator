@@ -54,7 +54,7 @@ Do these steps at the first start:
 4. When you see the menu, the console is ready. If you gave a game, click `End` above the picture. The window then opens again with your game.
 
 - **The version of the firmware** must be as new as the game needs. [Firmware targets](targets.md) tells what operates in each version. Each version gets its own console in `firmware/consoles`.
-- **A real boot ROM.** Without an option, the console uses our own boot ROM. If you have a [dump of your console](rom-dump.md), you can [use it](playing.md#use-your-own-boot-rom-dump) with `--boot-rom`. You do not need it for these steps.
+- **A real boot ROM.** Without an option, the console uses our own boot ROM. If you have a [dump of your console](dump-your-boot-rom.md), you can [use it](playing.md#use-your-own-boot-rom-dump) with `--boot-rom`. You do not need it for these steps.
 - **A different game** is a different path in the same command. See [Insert a disc or a Memory Stick](#insert-a-disc-or-a-memory-stick) for your own files on the stick.
 
 The steps below do the same work with one command for each part, and they explain it. [How to play](playing.md) has the steps for 2.50, the keys and the errors.
@@ -290,7 +290,7 @@ python3 -I tools/start.py /path/to/EBOOT.PBP "/path/to/game.iso" --ark /path/to/
 With the boot ROM of your own console, 6.61 starts with no changes and with no files of ARK-4. You need two things:
 
 - The updater of 6.61, with the name `EBOOT.PBP`.
-- A dump of your boot ROM. [Dump program for the boot ROM](rom-dump.md) has the steps with the console. Do not give the dump to other people.
+- A dump of your boot ROM. [Dump your boot ROM](dump-your-boot-rom.md) has all steps, and a list of the parts that you need. Do not give the dump to other people.
 
 First do [step 2](#2-get-the-source). Then use one command. Replace the two paths:
 

@@ -69,7 +69,7 @@ The official 6.61 also gets to its menu, from power-on. We used build `7d70f38` 
 
 [One command](setup.md#start-661-with-ark-4) makes the console and starts it.
 
-**The user must supply files of ARK-4 for this start. The most important one is the new cIPL for the PSP-1000.** The official IPL of 6.61 needs the bytes of a real [boot ROM](hardware/cfw-start.md#hash-of-the-boot-rom), and the project has no dump. The cIPL of ARK-4 does not need them. We did not change it, and the emulator has no code for ARK-4 or for 6.61.
+**The user must supply files of ARK-4 for this start. The most important one is the new cIPL for the PSP-1000.** The official IPL of 6.61 needs the bytes of a real [boot ROM](hardware/cfw-start.md#hash-of-the-boot-rom), and the project cannot supply them. The cIPL of ARK-4 does not need them. We did not change it, and the emulator has no code for ARK-4 or for 6.61.
 
 | Input | Contents |
 |---|---|
@@ -254,7 +254,7 @@ The emulator has no function that makes the sound silent in a line, so the firmw
 
 Firmware from 2.60 needs the exact bytes of the real boot ROM. Thus a dump is necessary for 2.71 and 6.61, and probably also for 3.52 and 5.50. See [hardware/boot.md](hardware/boot.md#why-the-boot-rom-is-important).
 
-**A real dump of the PSP-1001 boot ROM is an open item.** Firmware from 2.60 is not complete before it passes with the dump. The owner plans no dump for the other models.
+The owner made a [dump of a PSP-1001](hardware/boot-rom-psp-1001.md) on 2026-12-29. The owner plans no dump for the other models. A user must [make their own dump](dump-your-boot-rom.md).
 
 ## Custom firmware
 
@@ -293,7 +293,7 @@ Games also need the first four steps.
 2. Add the buttons and the analog stick. This is complete.
 3. Add the Memory Stick, with an image file of the user. This is complete.
 4. Keep the changes of the NAND between runs. This is complete. The changes are in a different file.
-5. Get a [dump of the boot ROM](hardware/boot-rom-dump.md) from a console, and start 6.61 with it. Games for new firmware versions need this step too.
+5. Get a [dump of the boot ROM](hardware/boot-rom-dump.md) from a console, and start 6.61 with it. This is complete.
 6. Start PRO on 6.61 as a live CFW. It does not need a cIPL or a service battery.
 7. Start a CFW from the NAND with a cIPL.
 8. Add the service battery and the start from the Memory Stick.

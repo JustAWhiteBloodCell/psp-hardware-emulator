@@ -4,7 +4,7 @@
 
 Firmware from 2.60 needs the exact bytes of the [boot ROM](boot-rom.md). [Boot sequence](boot.md#why-the-boot-rom-is-important) tells why. This page compares the methods to get them from your own PSP-1001 with custom firmware (CFW) for 6.60.
 
-**We did not do any of these methods.** All facts come from public pages. This page is not a set of instructions. [Work with a real console](../console-session.md) has the planned steps.
+**We did method A on 2026-12-29.** Our [dump program](../rom-dump.md) made two equal dumps on one PSP-1001, and the official 6.61 starts with them. [Dump your boot ROM](../dump-your-boot-rom.md) has the steps. We did not do the methods B, C and D. The facts about them come from public pages.
 
 - A program that runs in the CFW cannot read the boot ROM.
 - A different IPL can read it, before the CPU reset that removes it.
@@ -97,10 +97,15 @@ A NAND dump is only for its own console. In a different one, it can damage the I
 
 Keep the file in `firmware/`, which Git ignores. Do not commit it, and do not put its bytes in a message.
 
+## Results on a console
+
+The dump on our PSP-1001 answers these questions. `verified` with the [dump program](../rom-dump.md), on 2026-12-29:
+
+- The console accepts an IPL of the classic type from the Memory Stick.
+- The old Time Machine, which Despertar del Cementerio 8 uses, does not hide the boot ROM from the program that it starts.
+
 ## Open questions
 
-- **Does our PSP-1001 accept an IPL of 2007 from the Memory Stick?** Only a test with method A or B can answer this. The boot ROM of the PSP-1000 accepts the classic type, so the answer is probably yes.
-- **Does a loader show the boot ROM to its program?** The source of [the two loaders](../rom-dump.md#a-stick-with-no-loader) tells yes. Use one on the console to examine this.
 - **Does an IPL from the Memory Stick change the NAND?** We found no page that tells it. Compare a NAND dump from before the test with one from after it.
 
 ## Sources
