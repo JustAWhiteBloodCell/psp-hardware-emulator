@@ -35,6 +35,7 @@ impl Exceptions {
 }
 
 #[derive(Clone, Copy, Default)]
+#[repr(transparent)]
 pub struct Status(u32);
 
 impl Status {

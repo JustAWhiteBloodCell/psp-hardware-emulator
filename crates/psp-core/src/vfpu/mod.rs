@@ -26,11 +26,13 @@ use crate::{
     saved_state::{Section, SectionId, StateError, StateFile, Value},
     warning::{Warning, Warnings},
 };
+pub use constants::immediate;
+pub use prefix::{ALL_LANES, Constant, Destination, Limit, Origin, Prefixes, Source};
 pub use register::{Size, Vector};
 
 use control::Control;
-use prefix::Prefixes;
 use register::Registers;
+use std::mem::offset_of;
 
 /// We do not know the instruction, or its result for this state.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -57,6 +59,8 @@ const WARNINGS: SectionId = SectionId {
     version: 1,
 };
 
+/// Machine code uses the registers by their places.
+#[repr(C)]
 pub struct Vfpu {
     registers: Registers,
     control: Control,
@@ -74,6 +78,15 @@ impl Default for Vfpu {
 }
 
 impl Vfpu {
+    /// The place of the registers in bytes, for machine code. See `Vector::places`.
+    pub const REGISTERS: usize = offset_of!(Self, registers);
+    /// The places of the bits of `Source` S and T, and of `Destination`.
+    pub const PREFIXES: [usize; 3] = [
+        offset_of!(Self, control.prefixes.s),
+        offset_of!(Self, control.prefixes.t),
+        offset_of!(Self, control.prefixes.d),
+    ];
+
     pub fn new() -> Self {
         Self::default()
     }

@@ -88,18 +88,22 @@ impl Vfpu {
 
     /// `viim` and `vfim`.
     pub(super) fn load_immediate(&mut self, instruction: u32) {
-        const HALF_PRECISION: u32 = 1 << 23;
         let prefixes = self.take_prefixes();
-        let immediate = instruction as u16;
-        let value = if instruction & HALF_PRECISION != 0 {
-            half::to_single(immediate.into())
-        } else {
-            // A number with 16 bits is always exact, so the host has no effect.
-            f32::from(immediate as i16).to_bits()
-        };
         let register = Vector::new(instruction >> 16, Size::Single);
-        let value = prefixes.d.apply_to_single(value);
+        let value = prefixes.d.apply_to_single(immediate(instruction));
         self.write(register, [value, None, None, None]);
+    }
+}
+
+/// The number in `viim` or `vfim`.
+pub fn immediate(instruction: u32) -> u32 {
+    const HALF_PRECISION: u32 = 1 << 23;
+    let immediate = instruction as u16;
+    if instruction & HALF_PRECISION != 0 {
+        half::to_single(immediate.into())
+    } else {
+        // A number with 16 bits is always exact, so the host has no effect.
+        f32::from(immediate as i16).to_bits()
     }
 }
 

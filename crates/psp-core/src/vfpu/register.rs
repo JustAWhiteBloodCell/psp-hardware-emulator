@@ -104,7 +104,7 @@ impl Vector {
     }
 
     /// The positions of the lanes in the register file.
-    fn places(self) -> impl Iterator<Item = usize> {
+    pub fn places(self) -> impl Iterator<Item = usize> {
         (0..self.size.lanes()).map(move |lane| {
             let across = (self.first + lane) % 4;
             let (column, row) = if self.transposed {
@@ -146,6 +146,7 @@ impl Matrix {
 }
 
 /// The registers hold bits, because integers and numbers use the same registers.
+#[repr(transparent)]
 pub struct Registers([u32; 128]);
 
 impl Value for Registers {

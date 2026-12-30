@@ -29,11 +29,24 @@ pub enum Constant {
     Quarter = 6,
 }
 
+/// What a lane of an operand is, before the calculation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Origin {
+    Constant(u32),
+    /// The bits of `mask` stay, and then the bits of `sign` change.
+    Register {
+        lane: usize,
+        mask: u32,
+        sign: u32,
+    },
+}
+
 /// A set of lanes has one bit for each lane.
 pub const ALL_LANES: u32 = 0xF;
 
 /// Changes an operand. The control registers 128 and 129 contain it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(transparent)]
 pub struct Source(u32);
 
 impl Source {
@@ -49,6 +62,7 @@ impl Source {
     }
 
     /// The first lanes always use these lanes of the register.
+    #[must_use]
     pub fn with_lanes<const N: usize>(self, selected: [u32; N]) -> Self {
         let bits = (0..).zip(selected).fold(self.0, |bits, (lane, selected)| {
             bits & !(3 << (lane * 2)) | selected << (lane * 2)
@@ -57,6 +71,7 @@ impl Source {
     }
 
     /// The other bits of the program stay, so it can change the sign, or 1 to 1/3.
+    #[must_use]
     pub fn with_constant(self, lanes: u32, constant: Constant) -> Self {
         let (selected, second_half) = (constant as u32 & 3, constant as u32 >> 2);
         let bits = (0..4)
@@ -67,10 +82,12 @@ impl Source {
         Self(bits | lanes << 12)
     }
 
+    #[must_use]
     pub fn with_absolute(self, lanes: u32) -> Self {
         Self(self.0 | lanes << 8)
     }
 
+    #[must_use]
     pub fn with_negative(self, lanes: u32) -> Self {
         Self(self.0 | lanes << 16)
     }
@@ -99,16 +116,27 @@ impl Source {
         self.0 >> (12 + lane) & 1 == 0
     }
 
-    fn lane(self, lane: usize, values: &[u32]) -> Option<u32> {
+    /// The effect of the prefix on this lane.
+    pub fn origin(self, lane: usize) -> Origin {
         let selected = (self.0 >> (lane * 2) & 3) as usize;
         let flag = |first_bit| self.0 >> (first_bit + lane) & 1 != 0;
         let (absolute, constant, negative) = (flag(8), flag(12), flag(16));
-        let value = if constant {
-            CONSTANTS[selected + if absolute { 4 } else { 0 }]
-        } else {
-            values.get(selected)? & if absolute { !SIGN } else { !0 }
-        };
-        Some(value ^ if negative { SIGN } else { 0 })
+        let sign = if negative { SIGN } else { 0 };
+        if constant {
+            return Origin::Constant(CONSTANTS[selected + if absolute { 4 } else { 0 }] ^ sign);
+        }
+        Origin::Register {
+            lane: selected,
+            mask: if absolute { !SIGN } else { !0 },
+            sign,
+        }
+    }
+
+    fn lane(self, lane: usize, values: &[u32]) -> Option<u32> {
+        match self.origin(lane) {
+            Origin::Constant(value) => Some(value),
+            Origin::Register { lane, mask, sign } => Some(values.get(lane)? & mask ^ sign),
+        }
     }
 }
 
@@ -121,6 +149,7 @@ pub enum Limit {
 
 /// Changes a result. The control register 130 contains it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(transparent)]
 pub struct Destination(u32);
 
 impl Destination {
@@ -136,9 +165,20 @@ impl Destination {
     }
 
     /// Replaces the limits of the program.
+    #[must_use]
     pub fn with_limit(self, limit: Limit) -> Self {
         const LIMIT_BITS: u32 = 0xFF;
         Self(self.0 & !LIMIT_BITS | (limit as u32 * 0x55))
+    }
+
+    /// The lane of the register does not change.
+    pub fn is_kept(self, lane: usize) -> bool {
+        self.0 >> (8 + lane) & 1 != 0
+    }
+
+    /// `Limit` has the numbers of the limits. The other numbers have no effect.
+    pub fn limit_number(self, lane: usize) -> u32 {
+        self.0 >> (lane * 2) & 3
     }
 
     pub fn apply_to_single(self, value: u32) -> Option<u32> {
@@ -148,8 +188,7 @@ impl Destination {
     /// A lane without a value keeps its old value in the register.
     pub fn apply(self, values: [u32; 4]) -> [Option<u32>; 4] {
         std::array::from_fn(|lane| {
-            let is_kept = self.0 >> (8 + lane) & 1 != 0;
-            (!is_kept).then(|| limit(values[lane], self.0 >> (lane * 2) & 3))
+            (!self.is_kept(lane)).then(|| limit(values[lane], self.limit_number(lane)))
         })
     }
 }
@@ -188,6 +227,7 @@ impl Default for Prefixes {
 impl Prefixes {
     /// Only one step of some instructions uses the prefixes.
     /// See docs/hardware/vfpu.md#instructions-with-more-than-one-step.
+    #[must_use]
     pub fn only_if(self, uses_prefixes: bool) -> Self {
         if uses_prefixes { self } else { Self::default() }
     }

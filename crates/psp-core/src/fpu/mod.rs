@@ -11,6 +11,7 @@ use arithmetic::{add, divide, multiply, square_root, subtract};
 use control::{Exceptions, Status};
 use convert::{from_integer, to_integer};
 use float::{Computed, Format, Rounding, SIGN, is_signaling};
+use std::mem::offset_of;
 
 const REVISION: u32 = 0x3351;
 const REVISION_REGISTER: usize = 0;
@@ -36,16 +37,27 @@ pub enum Stop {
     Exception,
 }
 
-/// The registers hold bits, because an integer and a number use the same registers.
+/// The registers hold bits, because an integer and a number use the same registers. Machine code
+/// uses them by their places.
 #[derive(Default)]
+#[repr(C)]
 pub struct Fpu {
     registers: [u32; 32],
     status: Status,
 }
 
 impl Fpu {
+    /// The places in bytes, for machine code.
+    pub const REGISTERS: usize = offset_of!(Self, registers);
+    pub const STATUS: usize = offset_of!(Self, status);
+
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// The control and status register. See docs/hardware/fpu.md#control-registers
+    pub fn status(&self) -> u32 {
+        self.status.read()
     }
 
     pub fn register(&self, number: usize) -> u32 {
