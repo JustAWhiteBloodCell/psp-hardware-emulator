@@ -147,15 +147,21 @@ On 2026-12-29, 1.50 opened our own photos from a Memory Stick, with the build `8
 - 2.5 % of the pixels differ by more than 8. The largest difference is 36. These pixels are at thin lines and at the sides of the shapes.
 - There, a pixel contains up to 11 % of the pixel on its left and up to 6 % of the pixel above it. The menu draws the photo as a [Bezier surface](hardware/graphics-engine.md#curved-surfaces) with the linear filter. The graphics engine drops the bits of a position [below 1/16 pixel](hardware/graphics-engine.md#vertex-type). This is probably the cause (`inferred`), so we changed nothing. We have no picture of a console for a comparison.
 
-**An MP3 stops the emulator.** On the same date, 1.50 got a stick with two [silent MP3 files](formats/silent-mp3.md) of 8 and 15 seconds, with the build `eb29254`. We played the first one:
+**A silent MP3 plays to its end.** On 2026-12-29, 1.50 got a stick with two [silent MP3 files](formats/silent-mp3.md) of 8 and 15 seconds:
 
 | Test | Result |
 |---|---|
 | List of `PSP/MUSIC` | The menu shows the two names and the symbol "MP3" |
-| Press of X on the first file | The player opens and shows `00:00 / 00:08`, which is the correct length |
-| Playback | The Media Engine stops 29 frames after the press, before the first sound of the track |
+| Press of X on the first file | The player opens and shows `00:00 / 00:08`, which is the correct length. The sound starts 30 frames after the press |
+| End of the first track | The second track starts with `00:00 / 00:15` |
+| End of the second track | The player closes, and the list shows again |
+| START | The time stops at `00:02`, and there is no sound. A second press continues |
+| R | The second track starts |
+| Values of the sound | All are 0 |
 
-The cause is operation `0x1C4` of the VME, which we [do not know](unknown-behavior.md#operations-of-the-mp3-decoder). There was no new warning. Thus we could not try the time of the track, pause, next, the end of the track, or a sleep during the playback. A silent file also cannot prove that [tones are correct](formats/silent-mp3.md#what-this-file-does-not-prove).
+- **This does not prove that tones are correct.** A decoder that always gives 0 has the same result. See [What this file does not prove](formats/silent-mp3.md#what-this-file-does-not-prove).
+- **Eight operations of the VME are a guess**, and the run shows a warning for each one. An MP3 with real sound can stop the emulator. See [Operations that are a guess](hardware/vme.md#operations-that-are-a-guess).
+- **A sleep during the playback** is not tried.
 
 **Not tried:** the other photo functions, videos, the folder `DCIM`, a photo of a real camera, or a GPU.
 

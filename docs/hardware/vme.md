@@ -38,6 +38,7 @@ A write to offset `0x08` of the DMA starts one of these operations. One sound fr
 | `0x20` | `0x14`, `0x18`, `0x2C` | Fill the VME memory with the value from `0x2C` | `inferred` |
 | `0x21` | `0x14`, `0x18` | Fill the VME memory with 0 | `inferred` |
 | `0x40` | `0x10`, `0x14`, `0x18` | Copy from the local RAM to the VME | `inferred` |
+| `0x48` | `0x10`, `0x14`, `0x18` | Copy from the VME to the local RAM. The MP3 decoder uses it, and then makes the data cache invalid for this block | `inferred` |
 | `0x50` | `0x10` to `0x18`, and `0x20` to `0x28` | Copy to the VME, [with lines and rows](media-engine.md#copies-with-lines) | `inferred` |
 | `0x58` | The same | Copy from the VME, with lines and rows | `inferred` |
 | `0x5A` | The same | The same as `0x58`, but each unit in the RAM has 16 bits | `inferred` |
@@ -98,7 +99,9 @@ The offsets start at `0x040F8000`. We read the 40 configurations of the program 
 | Offset | Function | Label |
 |---|---|---|
 | `0x00` to `0x0C` | One word for each element | `inferred` |
-| `0x10` to `0x5C`, `0x6C` | Not emulated. The configurations that we do now have 0 here. See [More fields](#more-fields) | |
+| `0x10` to `0x1C` | Four [more elements](#fields-that-only-this-decoder-uses) | `inferred` |
+| `0x20` to `0x5C` | Two [constants](#fields-that-only-this-decoder-uses) for each element | `inferred` |
+| `0x6C` | Unknown. All configurations have 0 | |
 | `0x60` to `0x68` | [Sums of the elements](#sums-of-the-elements) | `inferred` |
 | `0x70`, `0x74`, `0x78` | The generator for each front input, back input and output. There are 4 bits for each buffer: 0 selects the generator of buffer 0, and `3210` selects the one of the same buffer | `inferred` |
 | `0x7C`, `0x80` | Unknown. All 40 configurations have 0 and `0x06880688` | |
@@ -115,17 +118,18 @@ This is the word of an element:
 | 7 to 11 | Number of bits of the result: 24, 16, or 0 for no limit. The last run before the copy of the samples has 16 | `inferred` |
 | 12 to 21 | [Operation](#operations) | `documented` [2] |
 | 23 to 24 | Buffer of the back input | `inferred` |
-| 25 | Always 1 in the operations that we do now | |
+| 25 to 26 | [Source](#fields-that-only-this-decoder-uses) of the back input | `inferred` |
 | 28 to 29 | Buffer of the front input | `inferred` |
+| 30 to 31 | [Source](#fields-that-only-this-decoder-uses) of the front input | `inferred` |
 
 ### Address generators
 
 | Word | Contents |
 |---|---|
-| 0 | Bit 31: the generator operates. Without it, the other words have no function. Bits 24, 25 and 26: the outer, middle and inner loop change the address. Bits 16 to 19: the data. They are 0 for the front and 1 for the back. For an output they are 6 for an element or a sum of two elements, and 7 for the sum of all. Bits 0 to 10: the first address |
-| 1, 2, 3 | The inner, middle and outer loop. The high half is the step, and bits 0 to 13 are the last offset. Bits 14 and 15 are 0, 2 and 3 |
+| 0 | Bit 31: the generator operates. Without it, the other words have no function. Bits 24, 25 and 26: the outer, middle and inner loop change the address. Bits 16 to 19: the [data](#chains). They are 0 for the inputs, if the element does not use the result of a different one. For an output they are 6 for an element or a sum of two elements, and 7 for the sum of all. Bits 0 to 10: the first address |
+| 1, 2, 3 | The inner, middle and outer loop. The high half is the step, and bits 0 to 13 are the last offset. Bits 14 and 15 are 0, 2 and 3. An outer loop with 2 adds a [second step](#fields-that-only-this-decoder-uses) to the middle loop |
 | 4 | Bits 0 to 10: an offset for the address. Bits 25 and 26: the end of a sum. Only bit 26: after the inner loop. The two bits: after the middle loop. Bits 28, 29 and 30: the inner, middle and outer loop go backward |
-| 5 | Bits 19 to 21: one bit that the program sets together with an offset. Its function is unknown. The value `0x20030006` reverses the 6 bits of the index of the inner loop |
+| 5 | Bits 19 to 21: one bit that the program sets together with an offset. Its function is unknown. The value `0x20030006` reverses the 6 bits of the index of the inner loop. The value `0x00630000` makes a [ring](#ring-of-the-filter-bank) |
 
 The inputs and the outputs of a run can have different loops, but the number of turns is the same.
 
@@ -141,6 +145,9 @@ The label of this table is `inferred` from the configurations and from the table
 | `0x200` | Front input multiplied by the back input | `documented` [2] |
 | `0x208` | The same product with the other sign | `documented` [2] |
 | `0x240` | Sum of these products in the inner loop | `documented` [2] |
+| `0x020` | Sum of the two inputs. Only the [MP3 decoder](#what-the-uses-tell-about-the-operations) uses it | `inferred` |
+| `0x0AC` | The back input, shifted to the right by the second constant. Only the [MP3 decoder](#what-the-uses-tell-about-the-operations) uses it | `inferred` |
+| `0x0A0`, `0x0A8`, `0x0C0`, `0x0D0`, `0x0E0`, `0x0FC`, `0x148`, `0x1C4` | See [the operations that are a guess](#operations-that-are-a-guess) | `guess` |
 
 ### Sums of the elements
 
@@ -154,12 +161,16 @@ An output can have the sum of the results A to D of the elements 0 to 3. We know
 | `0x00600188` | `0x00600100` | `0x00600100` | A + B + C + D | A + B + C + D |
 | `0x00600170` | `0x00600100` | `0x00602000` | A + B, C + D | None |
 | `0x00600109` | `0x00600800` | `0x00602000` | None | A + B, C + D |
+| `0x00600810` | `0x00008000` | `0x00602000` or 0 | None, A + B | None |
+| `0x00600890` | `0x00600800` | `0x00603000` | C - D, A + B | None |
+| `0xC0600100` | `0x00008050` | 0 | None | C + D, C - D |
+| `0xC0600100` | `0xC0600155` | 0 | A + B, A - B | C, D |
 | `0x000080BB` | `0x00008000` | `0x00002000` | A, C | A, C |
 | `0x20600155` | `0x20600100` | `0x30600450` | [Transform](#transform) | [Transform](#transform) |
 
-The label is `inferred`. The three rows for the [sine waves](#sine-waves) have their own evidence there. For the other ones, we calculated the configurations 21, 23, 25, 26 and 27 with the tables of the program and with each possible combination of signs. Only this combination gives the inverse MDCT of [4], and its largest error is 3 × 10^-6. The next one has an error of 4.8.
+The label is `inferred`. The three rows for the [sine waves](#sine-waves) have their own evidence there, and also the rows for the [alias reduction](#alias-reduction) and for [stereo](#stereo-of-the-mp3-decoder). The row `0x00600810` adds the two shifted values of the inverse quantization, and only a sum gives the correct result there. For the other ones, we calculated the configurations 21, 23, 25, 26 and 27 with the tables of the program and with each possible combination of signs. Only this combination gives the inverse MDCT of [4], and its largest error is 3 × 10^-6. The next one has an error of 4.8.
 
-An output also has a value for its data in its generator. It is 7 for the sum of all, and 6 for the other sums. For the sine waves, the values are 6 and 7, then 7 and 6, and then 7 for the buffers 0 and 1 and 4 for the buffers 2 and 3.
+An output also has a value for its data in its generator. It is 7 for the sum of all, and 6 for the other sums. For the sine waves, the values are 6 and 7, then 7 and 6, and then 7 for the buffers 0 and 1 and 4 for the buffers 2 and 3. For the alias reduction, they are 7 and 6.
 
 ### Sine waves
 
@@ -184,7 +195,7 @@ Configuration 25 makes a Fourier transform with 64 complex values and 6 stages. 
 
 - Each turn of the loops reads the inputs, does the operation of each element, and writes the outputs. An output that does not move in the inner loop keeps the last result.
 - The VME has delays of some cycles between an input and an output. `documented` [2] That source thinks of approximately 10 stages, from one test. We do not know the exact numbers. Thus a read of a word that the same run wrote less than 5 turns before is a fault. Configurations 11 and 12 read such a word after 5 turns. It is `inferred` that they get the new value, because they make no sine wave with the old one.
-- A generator with more than 8,192 turns is a fault. This is a limit of the emulator, and not of the VME. The product of the three loops can be 2^42, and the largest configuration of the program has 3,072 turns.
+- A generator with more than 9,216 turns is a fault. This is a limit of the emulator, and not of the VME. The product of the three loops can be 2^42, and the largest configuration of the program has 9,216 turns: the filter bank of the [MP3 decoder](#mp3-decoder).
 
 ## Arithmetic
 
@@ -227,13 +238,13 @@ We did not compare configurations 5 and 6, which do the scale and the addition o
 
 ## MP3 decoder
 
-The MP3 decoder of 1.50 loads 42 configurations with [command `0x04`](#load-of-a-part). The first nine are together, from `0x00163F00` in the local RAM. The decoder needs ten operations that we do not emulate, so the emulator stops at the first one. The label is `inferred` from the program of 1.50 [1] and from a [run with a silent MP3](../targets.md#media-files-with-150).
+The MP3 decoder of 1.50 loads 42 configurations with [command `0x04`](#load-of-a-part). The first nine are together, from `0x00163F00` in the local RAM. The label is `inferred` from the program of 1.50 [1] and from a [run with a silent MP3](../targets.md#media-files-with-150).
 
-**The first stop** is at `0x001643EC`. Element 0 has the word `0x039C4000`, and the other elements do no operation.
+**What works.** The emulator plays a [silent MP3](../formats/silent-mp3.md) to its end with 1.50, and all values of the sound are 0. On 2.50, an MP3, a WAV file and a second MP3 also play in this sequence. This is weak evidence, because a decoder that always gives 0 does the same. We have no MP3 with tones, so we do not know if they are correct. Eight of the operations are a [guess](#operations-that-are-a-guess), and the emulator stops if this can change a result.
 
-**2.50 has the same 42 configurations.** Each one is 740 bytes lower in the local RAM, and all bytes are equal. The first stop is at `0x00164108`. `inferred` from the program of 2.50 in a saved state, and from a [run](../targets.md#media-files-with-250). We did not compare the code that uses the configurations.
+**2.50 has the same 42 configurations.** Each one is 740 bytes lower in the local RAM, and all bytes are equal. `inferred` from the program of 2.50 in a saved state, and from a [run](../targets.md#media-files-with-250). We did not compare the code that uses the configurations.
 
-**6.61 has 41 equal configurations.** Each one is `0xC780` bytes higher than on 1.50. The one at `0x001737B8` (`0x00167038` on 1.50) differs in 21 words from offset `0x60`, but its operations are the same. We do not know the cause. The first stop is at the same operation, with the same word. `inferred` from the program of 6.61 in a saved state, and from a [run](../targets.md#media-files-with-661). A configuration that is only in 6.61 can be absent here, because we did not read the code that uses them.
+**6.61 has 41 equal configurations.** Each one is `0xC780` bytes higher than on 1.50. The one at `0x001737B8` (`0x00167038` on 1.50) differs in 21 words from offset `0x60`, but its operations are the same. We do not know the cause. Its words for the sums are not in our [table](#sums-of-the-elements), so the emulator stops there. `inferred` from the program of 6.61 in a saved state, and from a [run](../targets.md#media-files-with-661). A configuration that is only in 6.61 can be absent here, because we did not read the code that uses them.
 
 ### Steps of the nine configurations
 
@@ -253,18 +264,80 @@ A granule has 576 values for each channel: 18 values for each of 32 subbands. `d
 
 Between the first two runs, the CPU uses the index to read two tables. One has the fraction of `n^(4/3)`, and the other one has its exponent. The CPU also writes one of seven factors for the gain, from `2^(-3/4)` to `2^(3/4)`. Before the shift, it writes the constant 22, and before the last run it writes the constant 1.
 
-### More fields
+### Fields that only this decoder uses
 
-These fields are `inferred` from the nine configurations. The emulator does not accept them.
+These fields are `inferred` from the 42 configurations, and all 42 agree with them. The emulator does them. Each other value is a fault.
 
-- **Source of an input.** Bits 30 and 31 of the word of an element select the source of its front input: 0 is a front buffer, 1 is a back buffer, and 2 is the result of a different element. If bit 25 is 0, the back input is also the result of an element.
-- **More elements.** The words `0x10` to `0x1C` have the format of an element. They are probably the elements 4 to 7.
-- **Constants.** The words `0x20` to `0x5C` are probably two constants for each of the 8 elements. [3] tells the same for the first four elements. The operation `0x0AC` of element 2 has its 23 at `0x34`, and the one of element 4 has it at `0x44`.
-- **Delay.** The data field of a generator is the number of cycles from the start of the run. Each element in a chain needs 3 cycles, and an output needs 3 more. Thus a chain of three elements has inputs at 0, 3 and 6, and its output at 12.
-- **Loops.** In `0x00164248`, the word of the outer loop has the mark of the middle loop. The two steps of 32 then add to 64. This gives the necessary addresses and the correct 144 turns.
-- **Sums.** `0x00600810` and `0x00008000` give A + B for buffer 1. The word at `0x68` is 0 or `0x00602000`.
+- **Source of the front input.** Bits 30 and 31 of the word of an element select it: 0 is a front buffer, 1 is a back buffer, and 2 is the result of a different element. Then bits 27 to 29 give the element: bit 27 is the lowest bit of its number, and the bits 28 and 29 are the other two.
+- **Source of the back input.** Bits 25 and 26 select it: 1 is a back buffer, and 2 is the result of an element with an even number. This number is two times the value of bits 23 and 24.
+- **More elements.** The words `0x10` to `0x1C` are the elements 4 to 7. They have the same format, but no output.
+- **Constants.** The words `0x20` to `0x5C` are two constants for each of the 8 elements. [3] tells the same for the first four elements. The decoder uses only the second constant, and only for `0x0AC`. All others are 0.
+- **Two steps of one loop.** In `0x00164248`, the word of the outer loop has the mark of the middle loop. The two steps of 32 then add to 64. This gives the necessary addresses and the correct 144 turns.
 
-Three configurations with known operations, `0x00163F00`, `0x00164248` and `0x00164590`, need the first or the fifth of these fields. The stereo step and the alias reduction also use other values of the [words for the sums](#sums-of-the-elements).
+### Chains
+
+The data field of a generator is the number of cycles from the start of the run to its first access. `inferred` from the 42 configurations, which all agree with these rules:
+
+- The first element of a chain gets its inputs at 0.
+- Each element needs 3 cycles, so the next element of the chain gets its inputs at 3, and then at 6.
+- An output comes 6 cycles after the inputs of its element, and 7 cycles for some of the [sums](#sums-of-the-elements). Thus a chain of three elements has its output at 12.
+
+The emulator calculates these numbers and compares them with the data fields. A different value is a fault.
+
+### Alias reduction
+
+The two configurations `0x0016E468` and `0x0016E954` rotate two values, one on each side of the border between two subbands. The [sums](#sums-of-the-elements) of the row `0x00600890` are `inferred` from these facts:
+
+- The program has eight factors with the scale 2^19 for front buffer 2, and eight with the scale 2^23 for front buffer 3. The elements shift their products by 19 and 23. The ratios of the factors are the eight coefficients of [6].
+- Buffer 0 gets the value that came from buffer 2, and buffer 1 the one that came from buffer 3. The addresses of the copies before and after the run show this.
+- With these addresses, the formula of [6] is C - D for buffer 0 and A + B for buffer 1.
+- We calculated the factor that best removes the alias of a tone, with a filter of our own. For all eight pairs, the sign agrees with this formula.
+
+### Stereo of the MP3 decoder
+
+The configurations `0x00166E94` and `0x00167038` make the left and the right channel from the middle and the side. The [sums](#sums-of-the-elements) of the two rows `0xC0600100` are `inferred` from these facts:
+
+- The program writes `0x5A827A` into the word that the elements read. This is 2^23 multiplied by the root of 1/2.
+- The program copies the results of buffers 0 and 2 to the left channel, and the results of buffers 1 and 3 to the right one.
+- The left channel is the sum, and the right one is the difference. `documented` [7], but only in words, and with a different sequence of the steps. If the side is 0, the two channels must be equal. Thus the right channel is the middle minus the side.
+- The second configuration also multiplies one channel by two factors. The program has a different configuration that does only this step, with no sum.
+
+No file has shown this step in the emulator, because a [silent MP3](../formats/silent-mp3.md) has no joint stereo.
+
+### Ring of the filter bank
+
+The filter bank keeps the last 16 time slots in each buffer, with 16 words for each slot. The start of the newest slot goes back by 16 each time, modulo 256.
+
+For the window, the program writes `0x00630000` to word 5 of the four back generators. It writes `0xFF` in the place of the first address, and the start of the newest slot as the offset. The function is `inferred`: the address is `(offset + steps) AND 0xFF`.
+
+We calculated the complete filter bank with the tables that the program puts into the VME. We used an impulse in the slots 0, 5 and 11:
+
+| Rule | Largest error of the orthogonality |
+|---|---|
+| A ring of 256 words from 0 | 5 × 10^-6 in all slots |
+| A ring of 256 words, with `0xFF` as the first address | 0.14 in all slots |
+| No ring, or a ring of 512 words | 5 × 10^-6 in slot 0, 0.02 in slot 5 and 0.59 in slot 11 |
+| A ring of 128 words | No sound in slots 0 and 5, and 0.07 in slot 11 |
+
+The emulator accepts only this value of word 5 and only the ring of 256 words.
+
+### Operations that are a guess
+
+For eight operations, [more than one function agrees](#what-the-uses-tell-about-the-operations) with the program. The emulator calculates each function of that table that agrees:
+
+- If all of them give the same result, the run uses it.
+- If not, the emulator stops, and tells the operation, the two inputs and what we do not know.
+- At its end, `psp` shows one warning for each of these operations, with the number of the runs.
+
+Thus an unknown rounding or limit cannot change a sound without a message. Real sound can stop at these inputs:
+
+| Code | The emulator stops |
+|---|---|
+| `0x1C4` | For -2^23 |
+| `0x148` | If the front input is not the smaller one, with and without the sign |
+| `0x0A8` | If the highest bit that the shift removes is 1, if the back input is negative, or if a rotation gives a different result |
+| `0x0A0` | If the result does not fit in 24 bits |
+| `0x0C0`, `0x0D0`, `0x0E0`, `0x0FC` | If no input is a mask, and the functions differ |
 
 ### What the uses tell about the operations
 
@@ -353,4 +426,5 @@ The licenses are those of the projects. We used only facts, and no code.
 3. The same project, [`vme-bitstream-v0.2.md`](https://github.com/mcidclan/psp-media-engine-cracking-the-unknown/blob/f921778663f0c72d929006bacba9f7d0390de49f/the-psp-virtual-mobile-engine/bitstream/vme-bitstream-v0.2.md#L5-L19) and [`vme-bitstream-v0.3.md`](https://github.com/mcidclan/psp-media-engine-cracking-the-unknown/blob/f921778663f0c72d929006bacba9f7d0390de49f/the-psp-virtual-mobile-engine/bitstream/vme-bitstream-v0.3.md#L15-L220)
 4. MultimediaWiki, [ATRAC3plus](https://wiki.multimedia.cx/index.php/ATRAC3plus)
 5. vme2-next-level, [`running.md`](https://github.com/Th6uD1nk/vme2-next-level/blob/26802c1daf943b57caf23328e183d41157e0f05f/doc/vmee/running.md#L166). The license is MIT. We read only its documents
-6. M. Sieler and R. Sperschneider, [MPEG-Layer3, Bitstream Syntax and Decoding](https://mp3guessenc.sourceforge.io/MPEG%20Layer3%20Bitstream%20Syntax%20and%20Decoding.pdf), issue 1.2, 1997
+6. M. Sieler and R. Sperschneider, [MPEG-Layer3, Bitstream Syntax and Decoding](https://mp3guessenc.sourceforge.io/MPEG%20Layer3%20Bitstream%20Syntax%20and%20Decoding.pdf), issue 1.2, 1997. Sections 4.3.11 and 4.3.12 have the stereo, the alias reduction and the filter bank
+7. US patent 8,064,608, [Audio decoding techniques for mid-side stereo](https://patents.google.com/patent/US8064608B2/en). It tells the sum and the difference in the background and in the text about figure 2

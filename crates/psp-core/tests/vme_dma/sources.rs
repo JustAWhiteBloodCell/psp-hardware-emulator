@@ -1,4 +1,5 @@
-//! The sources of the inputs of an element. See docs/hardware/vme.md#more-fields
+//! The sources of the inputs of an element.
+//! See docs/hardware/vme.md#fields-that-only-this-decoder-uses
 
 use super::{
     Chip,

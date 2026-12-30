@@ -24,13 +24,13 @@ All consoles were invented, and the renderer used the software driver of Vulkan.
 
 | Behavior | Program | What the emulator does |
 |---|---|---|
-| [Operations of the MP3 decoder](#operations-of-the-mp3-decoder) | The program of the Media Engine, on 1.50, 2.50 and 6.61 | It stops when an MP3 starts |
+| [Operations of the MP3 decoder](#operations-of-the-mp3-decoder) | The program of the Media Engine, on 1.50, 2.50 and 6.61 | It stops if the possible functions give different results |
 
 ### Operations of the MP3 decoder
 
-**What we saw.** On 2026-12-29, 1.50, 2.50 and 6.61 played an MP3 of our own. The Media Engine stopped at operation `0x1C4` of the VME, before the first sound of the track. The decoder also has nine other operations that the emulator does not have. The [VME page](hardware/vme.md#what-the-uses-tell-about-the-operations) tells what the program shows about them. For eight of the ten, more than one function is possible.
+**What we saw.** The MP3 decoder uses ten operations of the VME that no other program of ours uses. The [VME page](hardware/vme.md#what-the-uses-tell-about-the-operations) tells what the program shows about them. For eight of the ten, more than one function is possible.
 
-**What occurs now.** The emulator stops with a message that gives the word of the element. It does not invent a result, because an incorrect function gives incorrect sound without a message.
+**What occurs now.** The emulator calculates each possible function. It continues only if all of them give the same result, and it shows a warning for each of these operations. If not, it stops and tells the operation and its inputs. A [silent MP3](formats/silent-mp3.md) plays with 1.50 in this manner. An MP3 with real sound can stop.
 
 **Measurement.** Run each code on a console with known inputs that are not 0. The [smallest tests](hardware/vme.md#smallest-tests-for-the-mp3-decoder) have the inputs and the possible results.
 

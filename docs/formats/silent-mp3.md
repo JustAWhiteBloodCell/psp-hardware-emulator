@@ -42,7 +42,7 @@ The header is `FF FB 90 00`, or `FF FB 92 00` with padding:
 - **Tones.** A decoder that gives 0 for all inputs plays this file correctly. Thus a correct silence does not tell if the tables, the inverse quantization or the filters are correct.
 - **Other forms.** The file does not use the codes for the values, a different bitrate, joint stereo, a tag, or data in an earlier frame.
 
-Firmware 1.50 does not play the file to its end in the emulator. See [Media files with 1.50](../targets.md#media-files-with-150).
+Firmware 1.50 plays the file to its end in the emulator. See [Media files with 1.50](../targets.md#media-files-with-150).
 
 ## Sources
 
