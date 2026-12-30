@@ -26,14 +26,17 @@ static void test_sequence(void) {
     init_hardware();
     int steps[] = {
         fake_write_index(0x1C100058, 0x00800000), fake_write_index(0x1C100050, 0x0000608E),
-        fake_write_index(0x1C10004C, 0),          fake_write_index(0x1C100078, 2),
+        fake_write_index(0x1C100050, 0x00006000), fake_write_index(0x1C10004C, 0),
+        fake_last_write_index(0x1C100050, 0x0000608E), fake_write_index(0x1C100078, 2),
         fake_write_index(0x1E240000, 0),          fake_write_index(0x1E240040, 0x10),
         fake_write_index(0x1D500010, 1),          fake_write_index(0x1D500040, 1),
     };
     int in_sequence = 1;
-    for (int i = 0; i < 8; i++) in_sequence &= steps[i] == i;
+    for (int i = 0; i < 10; i++) in_sequence &= steps[i] == i;
     check_equal("init: the steps are in sequence", in_sequence, 1);
-    check_equal("init: waits before the graphics memory reset", fake_delay_before(steps[6]), 100);
+    check_equal("init: waits before the graphics memory reset", fake_delay_before(steps[8]), 100);
+    check_equal("init: no read of the memory size before GPIO", fake_size_reads_before(steps[7]), 0);
+    check_equal("init: 2048 reads before the graphics memory reset", fake_size_reads_before(steps[8]), 2048);
 }
 
 static void test_boot_source(void) {

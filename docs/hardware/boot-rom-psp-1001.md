@@ -159,9 +159,7 @@ The ROM shows nothing and writes no error code. It does not try a block again af
 | Memory Stick source | It tries again after an error, and shows nothing | The same, but it writes an error code | Only after an error |
 | NMI entry | It goes to a handler | It stops with an error code | Not now, because the emulator has no NMI |
 | Control register 4 | `$v0` at the reset | Not written | Only for a program that reads it |
-| Clocks of the graphics and KIRK | They stop and start around the end of the reset | They start one time | No. The registers have the same values at the end |
-| Sequence of the cache operations | Data cache first | Instruction cache first | No |
-| Delays | 2048 reads and 96 cycles, and then 960 cycles | 100 and 1000 cycles | Only in the time |
+| Delays | 2048 reads and 96 cycles, and then 960 cycles | 2048 reads and 100 loops, and then 1000 loops | Only in the time |
 | Stack of the ROM | `0x80013FF0`, the same as for the IPL | `0x80013000`. The IPL gets `0x80013FF0` | Yes, for a program that reads the old contents |
 | `$ra` | An address in the second stage | The same, but a different address | Yes, but we know no IPL that reads it |
 | Scratchpad | The variables and the table are at fixed positions | Other positions | Yes, for a program that reads the old contents |
@@ -181,7 +179,7 @@ We did not change these pages yet.
 |---|---|---|
 | [boot-rom.md](boot-rom.md#4-nand-page-read) | The second spare word is the ID, and the checksum is a sum | Confirmed |
 | [boot-rom.md](boot-rom.md#open-questions) | Which version is in our console? | It is not the oldest known one. It has no `sync` before KIRK and no check of a signature, so it is not the third version that the page describes |
-| [boot-rom.md](boot-rom.md#2-hardware-initialization) | Steps 1 to 9 | Three steps are absent: the clocks stop, they start again, and the reads of `0x1C100040` |
+| [boot-rom.md](boot-rom.md#2-hardware-initialization) | Steps 1 to 12 | Confirmed. Before, three steps were absent: the clocks stop, they start again, and the reads of `0x1C100040` |
 | [memory-stick.md](memory-stick.md#emulation) | At the start of the machine the stick has no power, `guess` | Probably incorrect in the service mode. The ROM uses the stick, but it does not ask syscon for power. Thus something else starts the power, probably syscon |
 | [memory-stick.md](memory-stick.md#status) | The driver waits for bit 5 before a packet | The ROM does not wait for it |
 | [memory-stick.md](memory-stick.md#packets) | Bit 14 is for 8 bytes | The ROM reads sectors with one examination for each word. Bit 14 must thus stay 1 for the second word |

@@ -38,6 +38,7 @@ Bit 31 of the version word must be 0. The 2.60 IPL reads this bit to select how 
 | Address | Name | Use in the boot ROM |
 |---|---|---|
 | `0x1C100000` | NMI enable | Zero after a power-on reset |
+| `0x1C100040` | Memory size and version | The value is not used. The reads are a delay |
 | `0x1C10004C` | Device reset | 1 keeps a device in reset. Bit 3 is graphics, bit 8 is the Memory Stick and bit 10 is KIRK |
 | `0x1C100050` | Bus clock enable | Bits 1 to 3 are graphics, bit 7 is KIRK, bit 10 is the Memory Stick, bit 13 is NAND and bit 14 is the peripheral bus |
 | `0x1C100054` | Device clock enable 1 | Bit 8 is the Memory Stick |
@@ -76,7 +77,7 @@ Bit 31 of the version word must be 0. The 2.60 IPL reads this bit to select how 
 
 1. If the NMI enable register is not zero, an NMI caused this entry. See [What we do not recreate](#what-we-do-not-recreate).
 2. Set COP0 control register 9 to zero.
-3. Invalidate the instruction cache and the data cache. See [Caches](#caches).
+3. Invalidate the data cache and then the instruction cache. See [Caches](#caches).
 4. Copy the second stage to the scratchpad through an uncached address.
 5. Set the stack of the ROM to `0x80013000`. See [Changes that we make](#changes-that-we-make). Jump to the second stage through a cached address.
 
@@ -90,13 +91,18 @@ Do these steps in sequence. "Set" and "clear" change only the bits in the table.
 |---|---|---|
 | 1 | `0x1C100058` | Set `0x00800000` |
 | 2 | `0x1C100050` | Set `0x0000608E` |
-| 3 | `0x1C10004C` | Clear `0x00000408` |
-| 4 | `0x1C100078` | Set `0x00000002` |
-| 5 | `0x1E240000` | Clear `0x00000010` |
-| 6 | `0x1E240040` | Set `0x00000010` |
-| 7 | None | Wait for approximately 100 loop cycles |
-| 8 | `0x1D500010` | Write 1. Then wait until bit 0 is 0 |
-| 9 | `0x1D500040` | Write 1 |
+| 3 | `0x1C100050` | Clear `0x0000008E` |
+| 4 | `0x1C10004C` | Clear `0x00000408` |
+| 5 | `0x1C100050` | Set `0x0000008E` |
+| 6 | `0x1C100078` | Set `0x00000002` |
+| 7 | `0x1E240000` | Clear `0x00000010` |
+| 8 | `0x1E240040` | Set `0x00000010` |
+| 9 | `0x1C100040` | Read 2048 times and ignore the value |
+| 10 | None | Wait for approximately 100 loop cycles |
+| 11 | `0x1D500010` | Write 1. Then wait until bit 0 is 0 |
+| 12 | `0x1D500040` | Write 1 |
+
+The steps 3, 5 and 9 are `inferred` from the boot ROM of a [PSP-1001](boot-rom-psp-1001.md#hardware).
 
 ### 3. Boot source
 

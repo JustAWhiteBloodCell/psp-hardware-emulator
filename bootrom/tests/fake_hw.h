@@ -36,8 +36,11 @@ unsigned fake_page_reads(void);
 uint32_t fake_last_page(void);
 // The position of the first write with this value, or -1.
 int fake_write_index(uint32_t address, uint32_t value);
+int fake_last_write_index(uint32_t address, uint32_t value);
 unsigned fake_delay_before(int write_index);
 unsigned fake_delay_total(void);
+// The reads of the memory size, which are only a delay.
+unsigned fake_size_reads_before(int write_index);
 unsigned fake_ipl_calls(void);
 uint32_t fake_last_entry_point(void);
 uint32_t fake_last_checksum(void);

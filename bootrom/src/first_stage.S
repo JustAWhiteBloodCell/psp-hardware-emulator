@@ -15,8 +15,8 @@ reset_entry:
     bnez    $t1, stop_after_nmi
     nop
     ctc0    $zero, $9
-    invalidate_instruction_cache
     invalidate_data_cache
+    invalidate_instruction_cache
 
     la      $t0, second_stage_rom_start
     la      $t1, second_stage_uncached_start
