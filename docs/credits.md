@@ -106,6 +106,11 @@ These documents belong to their publishers. We used only facts.
 | [`sdl3`](https://github.com/vhspace/sdl3-rs) | The authors in its `Cargo.toml` | [MIT](https://github.com/vhspace/sdl3-rs/blob/e1941afe4438c84207a30919164034ba5aa26792/LICENSE) | SDL for Rust |
 | [`sdl3-sys`](https://codeberg.org/maia/sdl3-sys-rs) | Maia S Ravn | Zlib, in its `Cargo.toml` | The basis of `sdl3` |
 | [`rust_h264`](https://github.com/roticv/rust_h264) | roticv | [MIT](https://github.com/roticv/rust_h264/blob/feacbfadcbbe1a55e39a78365283c6fd52cec497/LICENSE-MIT) or Apache 2.0. We use MIT. The text is in `licenses/` | [Pictures of a video](design.md#video-library) |
+| [Cranelift](https://cranelift.dev/) 0.139.1, a part of [Wasmtime](https://github.com/bytecodealliance/wasmtime) | Bytecode Alliance and contributors | [Apache 2.0 with the LLVM exception](https://github.com/bytecodealliance/wasmtime/blob/2984ebe33cde25d67ea118063785fd101690c13b/LICENSE). The text is in `licenses/` | [Machine code](jit.md) for the main CPU |
+| `regalloc2` and `target-lexicon` | The authors in their `Cargo.toml` | Apache 2.0 with the LLVM exception | Cranelift needs them |
+| `libm` and `region` | The authors in their `Cargo.toml` | MIT | Cranelift needs them |
+| `foldhash` | The authors in its `Cargo.toml` | Zlib | Cranelift needs it |
+| `allocator-api2`, `anyhow`, `arbitrary`, `bumpalo`, `equivalent`, `fnv`, `gimli`, `hashbrown`, `heck`, `indexmap`, `log`, `memmap2`, `rustc-hash`, `serde`, `smallvec`, `stable_deref_trait` | The authors in their `Cargo.toml` | MIT or Apache 2.0 | Cranelift needs them |
 | `bitflags`, `libc`, `pkg-config`, `vcpkg` | The authors in their `Cargo.toml` | MIT or Apache 2.0 | `sdl3` and `sdl3-sys` need them |
 
 ### In the desktop app
@@ -132,9 +137,8 @@ Only `launcher/` uses this software. See [Packages](launcher.md#packages) for th
 
 ### Only compared
 
-[Speed](speed.md) compares three libraries that make code for the CPU of the host. We do not use them. The numbers come from crates.io, lib.rs and docs.rs.
+[Speed](speed.md) compares three libraries that make code for the CPU of the host. We use only [Cranelift](#in-the-emulator). The numbers come from crates.io, lib.rs and docs.rs.
 
-- [Cranelift](https://cranelift.dev/), a part of [Wasmtime](https://github.com/bytecodealliance/wasmtime): [Apache 2.0 with the LLVM exception](https://github.com/bytecodealliance/wasmtime/blob/2984ebe33cde25d67ea118063785fd101690c13b/LICENSE)
 - [dynasm-rs](https://github.com/CensoredUsername/dynasm-rs): [MPL 2.0](https://github.com/CensoredUsername/dynasm-rs/blob/0c53118a75cab855429d8da03e01932e3f5feb75/LICENSE)
 - [iced-x86](https://github.com/icedland/iced): [MIT](https://github.com/icedland/iced/blob/fd8230c05488ea55e41a3432be0d40c1dc8b3353/LICENSE.txt)
 

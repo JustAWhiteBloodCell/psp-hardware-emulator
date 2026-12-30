@@ -2,7 +2,7 @@
 
 This page tells where the time of the emulator goes, and compares the ways to make machine code for the main CPU (a JIT). It is a base for the decisions of the owner. From its proposals, the emulator has [more waiting draws](#more-waiting-draws), [kept buffers](#kept-buffers), a [larger fast path](#possible-changes) and [short loops](#the-two-cpus-at-work) for the two CPUs.
 
-**Result.** In a heavy scene, the renderer has the largest cost. With the software driver, this cost is the wait for the drawing. With the GPU in our virtual machine, it was the [creation of new buffers](#one-frame-of-the-mission), and the renderer now [keeps them](#kept-buffers). It also [keeps the images](#kept-targets) of several color buffers. A JIT alone does not help there. After the graphics are faster, the main CPU becomes the limit, and full speed then needs faster machine code. But a [JIT trial](#jit-trial) for the main CPU alone gave almost no gain. The GPU in our virtual machine is now faster than the software driver. With it and without a window, the title is [faster than full speed](#one-frame-now), but the mission is not. [With a window](#with-a-window), the title is also slower than full speed.
+**Result.** In a heavy scene, the renderer has the largest cost. With the software driver, this cost is the wait for the drawing. With the GPU in our virtual machine, it was the [creation of new buffers](#one-frame-of-the-mission), and the renderer now [keeps them](#kept-buffers). It also [keeps the images](#kept-targets) of several color buffers. A JIT alone does not help there. After the graphics are faster, the main CPU becomes the limit, and full speed then needs faster machine code. The [first trial](#jit-trial) of a JIT gave almost no gain. The [present JIT](#the-jit) also translates the FPU and the VFPU, and a frame of the mission needs approximately 27 ms less CPU time. The GPU in our virtual machine is now faster than the software driver. With it and without a window, the title is [faster than full speed](#one-frame-now), but the mission is not. [With a window](#with-a-window), the title is also slower than full speed.
 
 ## Conditions
 
@@ -1310,7 +1310,7 @@ This is a proposal. The gains are calculated limits, not measurements. The emula
 
 ## What a JIT can give
 
-These are calculated limits from the times above. "No time" is not possible, so a real JIT gives less.
+These limits are older than [the JIT](#the-jit) and the faster graphics. We calculated them from the times above. "No time" is not possible, so a real JIT gives less.
 
 | Part that needs no time, calculated from a measurement with a software driver | Title | Mission |
 |---|---|---|
@@ -1321,7 +1321,7 @@ These are calculated limits from the times above. "No time" is not possible, so 
 | Graphics and main CPU | 98 % | 52 % |
 | Graphics, main CPU and Media Engine CPU | 215 % | 143 % |
 
-- **A JIT now gives almost nothing in the mission.** The graphics are 84 % of the run.
+- **At that time, a JIT gave almost nothing in the mission.** The graphics were 84 % of the run.
 - **Without a faster main CPU, the mission stays below 14 %**, also with graphics that need no time.
 - **At the title, the Media Engine needs more time than the main CPU.** A JIT only for the main CPU gives little there.
 
@@ -1335,7 +1335,7 @@ These parts stay slow with a JIT, or make it difficult:
 
 ## JIT trial
 
-**The emulator does not have a JIT.** On 2026-12-27, we tried one with Cranelift 0.139.1, outside `main` and from commit `fe0df18`. It translated only the main CPU, without the FPU and the VFPU. Each block needed 1,000 runs before its translation. The results were exact in the comparisons below, but the gain was too small.
+**This first trial is not [the present JIT](#the-jit).** On 2026-12-27, we tried a JIT with Cranelift 0.139.1, outside `main` and from commit `fe0df18`. It translated only the main CPU, without the FPU and the VFPU. Each block needed 1,000 runs before its translation. The results were exact in the comparisons below, but the gain was too small.
 
 **The translation is fast enough for a small number of blocks.** These numbers are for the first second of each scene, with the fastest settings of Cranelift:
 
@@ -1381,6 +1381,61 @@ The main CPU also did 27.5 million steps tick by tick, while the Media Engine wo
 - We compared single blocks of the menu, but not a complete run of a menu.
 - We put 18 deliberate errors into the code, and the last tests did not find two of them. In the first, user mode can use the addresses of the kernel. In the second, blocks stay after their page loses its place in the decoded code. The real blocks found the first error in an earlier version.
 
+## The JIT
+
+[The JIT](jit.md) translates the main CPU, with the FPU and the frequent instructions of the VFPU. **In two scenes of a mission, it saves 28 ms and 26 ms CPU time for each frame** (medians of eight rounds, 2026-12-30). In the second scene, the complete time of a frame does not become measurably shorter.
+
+We compared commit `8cc8b68` of `main` with the JIT directly after it. The JIT already had the decoded code of all pages. The programs had the profile `fast`, no window and the GPU of our virtual machine. Each round ran four programs, in a different sequence, and `main` ran two times:
+
+| Median of a frame | `main` | `main` again | JIT on | JIT off (`--interpreter`) |
+|---|---|---|---|---|
+| First scene, 39 frames, CPU time | 113.5 ms | 115.9 ms | 89.0 ms | 112.3 ms |
+| First scene, complete time | 115.4 ms | 117.9 ms | 98.9 ms | 114.4 ms |
+| Later scene, 89 frames, CPU time | 167.1 ms | 150.6 ms | 129.5 ms | 151.7 ms |
+| Later scene, complete time | 198.2 ms | 187.6 ms | 185.7 ms | 186.6 ms |
+
+The next table gives the difference from the first run of `main` in the same round:
+
+| CPU time of a frame | Median | All eight rounds |
+|---|---|---|
+| First scene, JIT on | -27.8 ms | -24.1, -28.3, -22.0, -21.1, -32.0, -28.8, -27.2, -36.0 |
+| First scene, JIT off | -1.3 ms | -2.3, -8.2, 1.9, -0.2, -4.6, 0.7, -0.1, -5.7 |
+| First scene, `main` again | -0.5 ms | 2.9, -2.5, -0.6, 4.4, -3.0, 3.4, -0.4, -8.4 |
+| Later scene, JIT on | -25.9 ms | -26.2, -65.7, -49.8, -20.6, -21.2, -8.4, -54.3, -25.6 |
+| Later scene, JIT off | -1.4 ms | -1.2, -37.4, -12.2, -1.6, 0.1, 6.2, -24.3, -0.1 |
+| Later scene, `main` again | -5.9 ms | -12.3, -9.7, -24.4, -1.7, 1.6, -2.2, -20.8, -2.1 |
+
+- **The JIT needs less CPU time than `main` in each round.** This is also true against the second run of `main`: the medians are -26.9 ms and -23.1 ms.
+- **The gain is in the loop of the main CPU.** Its time changed by -29.2 ms and -25.4 ms (medians).
+- **The complete time of a frame changes less.** In the first scene, the median is -19.0 ms. In the later scene, it is -4.4 ms against the first run of `main` and -1.3 ms against the second one. This is not more than the noise. The time that is not CPU time became longer, and it is probably the wait for the GPU. We did not measure this wait here.
+- **The speed of our virtual machine changes with time.** Thus two runs of the same `main` differ by a maximum of 24.4 ms in one round of the later scene, and by 8.4 ms in the first scene.
+
+**The longest frames:**
+
+- **The change of the scene.** One frame needs approximately one second in all programs. Its median is 948 ms with the JIT, and 919 ms and 962 ms in the two runs of `main`.
+- **The start.** After a load, the JIT has no machine code. The longest frame of the first scene then needs 202 ms CPU time (median), and 157 ms in the first run of `main`. In seven of the eight rounds, this is frame 6.
+
+### The JIT with too few pages
+
+The first version of the JIT was not faster in the later scene. The differences from `main` were -3.9, 20.6 and 30.2 ms in three rounds, so it was slower in two of them.
+
+- **The cause.** The emulator kept the decoded code of 512 pages, and this scene uses 679 pages. A new page took the place of an old one, and the machine code of the old page was then lost. In 100 frames, 37,699 pages got a new place, and 12,059 blocks lost their machine code. The JIT translated the same code again and again.
+- **The correction.** Each page of the main RAM can keep its [decoded code](design.md#decoded-code). In the same 100 frames, the 679 pages got a place one time, and no block lost its machine code.
+- **Without the JIT**, this correction gives no measurable difference.
+- **What we learned.** We first measured only the first scene, and its result was good. A measurement of a JIT needs scenes with different quantities of code.
+
+**What stays slow.** The [ticks with two CPUs](#the-two-cpus-at-work) need approximately 31 ms in each frame, and they stay in the interpreter. The branches of the VFPU and the interrupt instructions `mtic` and `mfic` also end a block.
+
+**Comparisons.** These runs had the same pictures and the same saved state at the end as `main`:
+
+| Scene | Equal pictures |
+|---|---|
+| First scene of the mission | 46 of 46 |
+| Later scene of the mission | 121 of 121 |
+| Title | 201 of 201 |
+| Menu of 6.61 | 268 of 268 |
+| Menu of 1.50 | 1,064 of 1,064 |
+
 ## Library or own generator
 
 We read the documentation on 2026-12-26. Later we tried only Cranelift, in the [JIT trial](#jit-trial). For the others, we have no measurement of our own.
@@ -1399,7 +1454,7 @@ We read the documentation on 2026-12-26. Later we tried only Cranelift, in the [
 | Published speed of the code | [14 % slower than LLVM](https://cranelift.dev/) in the same tests | None found | None found | None |
 | Stability | `cranelift-jit` calls itself ["extremely experimental"](https://docs.rs/crate/cranelift-jit/latest), and the interface is not stable | No warning found | No warning found | Ours |
 
-- **`unsafe` code.** Each solution needs it for the call of the generated code. iced-x86 and an own generator also need it for the memory of the code. Now, only `crates/gpu` can have `unsafe` code. Thus `crates/jit` needs a permission of the owner in each case.
+- **`unsafe` code.** Each solution needs it for the call of the generated code. iced-x86 and an own generator also need it for the memory of the code. The rules for it in `crates/jit` are in [Rust](rust.md#unsafe-code).
 - **Our work.** The rules of the [last section](#what-a-jit-can-give) are the same for all four: blocks, events, changed code and the tests against the interpreter. The difference is the encoder, the selection of registers and the second processor.
 - **Rust.** Cranelift needs Rust 1.98, and our version is 1.101.
 
@@ -1407,11 +1462,10 @@ We read the documentation on 2026-12-26. Later we tried only Cranelift, in the [
 
 1. **Make the graphics faster first.** The emulator has A now, but the mission is not faster with the software driver. The [kept buffers](#kept-buffers) make the mission approximately 8 times faster with the GPU in our virtual machine, but not with the software driver. Thus the graphics need more work.
 2. **D is done**, also for the [calculations of the VFPU](#the-fast-path-of-the-main-cpu).
-3. **Do not add a JIT now.** The [trial](#jit-trial) gave almost no gain. The fast path now has the FPU, but this alone is no new proof for a JIT. A JIT needs a new measurement against this faster interpreter.
-4. **For a later JIT, use Cranelift** in `crates/jit`, and keep the interpreter as the reference. Start with x86-64. The same translator can then serve ARM64, and we write no encoder and no code memory. The price is a large dependency with an interface that is not stable.
+3. **The JIT for the main CPU is done**, with the FPU and the frequent instructions of the VFPU. See [the measurement](#the-jit).
+4. **The JIT uses Cranelift** in `crates/jit`, and the interpreter stays the reference. It works only on x86-64. The same translator can later serve ARM64, and we write no encoder and no code memory. The price is a large dependency with an interface that is not stable.
 
 These results can change the recommendation:
 
 - **A measurement on a GPU without a virtual machine.** If the waits are short there, the main CPU is the limit earlier, and more work on the CPU comes before more work on the graphics.
-- **The dependencies.** If the owner does not want a dependency of this size, use an own generator for x86-64. ARM64 is then a second project.
 - **Only x86-64.** If ARM64 is not a target, the largest advantage of Cranelift is gone.

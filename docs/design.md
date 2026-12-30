@@ -9,6 +9,7 @@ This page gives the parts of the emulator and the interfaces between them.
 | `crates/psp-core` | The hardware. It has no window, no files and no threads |
 | `crates/console-files` | The files of a console, for the emulator and the desktop app. It has no window and no SDL |
 | `crates/psp` | The program. It shows the screen in an SDL3 window or writes it to an image. With `--boot`, it starts the machine |
+| `crates/jit` | [Machine code](jit.md) for the frequent code of the main CPU |
 | `crates/gpu` | The GPU calls that the safe interface of `sdl3` does not have. `crates/psp` uses it for the renderer |
 
 This diagram shows how the parts work together. The sections below and the page [Graphics engine](hardware/graphics-engine.md#renderer) give the details.
@@ -684,7 +685,7 @@ The GPU draws the window, with the same device as the [renderer](#renderer). Wit
 - The shaders on the GPU calculate the transformation and the light. The owner decided on 2026-12-24 that GPU acceleration has priority. We accept that only tests with a GPU can examine these calculations, so they have a [stricter rule](testing.md#calculations-on-the-gpu). `psp-core` decodes the vertices and gives them to the renderer in model coordinates, together with the matrices, the lights and the material.
 - `glslc` compiles the shaders. The owner permitted this developer tool on 2026-12-24. We commit the GLSL source and the SPIR-V result, so a user does not need `glslc`. `tools/shaders.sh` compiles them and finds old results.
 - The [menu bar](menu-bar.md) uses the debug font of SDL, so it needs no font file and no dependency.
-- The CPU is a simple interpreter. We measure before we make it faster.
+- The main CPU uses [machine code](jit.md) for its frequent code. The owner permitted Cranelift on 2026-12-29, and `unsafe` code in `crates/jit` on 2026-12-30. The interpreter stays the reference and does all other work.
 - All devices run in one thread and in a fixed sequence, so each run gives the same result. The pixels that the GPU draws, and a program that reads them, are the exceptions.
 - `psp-core` has no dependencies. Ask the owner before you add one.
 - A library decodes the videos. The owner selected this on 2026-12-25. See [Video library](#video-library).

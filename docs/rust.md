@@ -9,8 +9,8 @@ These rules are for all Rust code. [code.md](code.md) has the rules for all lang
 | Rule | Tool |
 |---|---|
 | The standard format | `cargo fmt` |
-| No `unsafe` code, but `crates/gpu` is an exception. See [Unsafe code](#unsafe-code) | `unsafe_code` |
-| In `crates/gpu`, one operation and one `SAFETY:` comment for each `unsafe` block | Clippy |
+| No `unsafe` code, but `crates/gpu` and `crates/jit` are exceptions. See [Unsafe code](#unsafe-code) | `unsafe_code` |
+| In these two crates, one operation and one `SAFETY:` comment for each `unsafe` block | Clippy |
 | The groups `all` and `pedantic` of Clippy, without the exceptions below | Clippy |
 | No `unwrap`, `expect`, `panic!`, `unreachable!` or output to the terminal in `psp-core`. Tests can use them | Clippy, set in `lib.rs` |
 | No `todo!`, `unimplemented!` or `dbg!` | Clippy |
@@ -51,13 +51,17 @@ Do not add an exception to `Cargo.toml` to make a change pass. Such a change nee
 
 ## Unsafe code
 
-Only `crates/gpu` can have `unsafe` code. The owner permitted it on 2026-12-24. See [design.md](design.md#decisions).
+Only `crates/gpu` and `crates/jit` can have `unsafe` code. The owner permitted it on 2026-12-24 for the GPU, and on 2026-12-30 for the [JIT](jit.md). See [design.md](design.md#decisions).
 
-- Add a call only if we use it now, and if the safe interface of `sdl3` does not have it or can cause undefined behavior. An example is `TransferBuffer::map`, which does not examine a null pointer.
+In `crates/jit`, only three operations need it: the start of machine code, the access to the machine from a function that machine code calls, and the release of the code. The machine code itself is also not safe, and no tool can examine it. Thus its [tests](jit.md#tests) compare it with the interpreter.
+
+These rules are for the two crates:
+
+- In `crates/gpu`, add a call only if we use it now, and if the safe interface of `sdl3` does not have it or can cause undefined behavior. An example is `TransferBuffer::map`, which does not examine a null pointer.
 - The public functions are safe. No caller can cause undefined behavior with the calls of this crate.
 - The `SAFETY:` comment tells why each condition of the call is true. It does not only repeat the condition.
 - Use the types in `sdl3::sys`. Do not add `sdl3-sys` as a dependency.
-- Cargo cannot change one lint of the workspace for one crate, so `crates/gpu/Cargo.toml` has a copy of the table. When you change the table of the workspace, also change the copy. No tool compares them.
+- Cargo cannot change one lint of the workspace for one crate, so the `Cargo.toml` of each of the two crates has a copy of the table. When you change the table of the workspace, also change the copies. No tool compares them.
 - A review examines each `unsafe` block.
 
 ## Errors
@@ -134,9 +138,12 @@ Each new dependency needs the permission of the owner. Give the reason, the lice
 | Package | Used by | Reason | License |
 |---|---|---|---|
 | `sdl3` | `gpu`, `psp` | Window, GPU, sound and controller | MIT |
+| `cranelift-codegen`, `cranelift-frontend`, `cranelift-jit`, `cranelift-module`, `cranelift-native` =0.139.1 | `jit` | [Machine code](jit.md) for the main CPU | Apache-2.0 WITH LLVM-exception |
 | `rust_h264` =0.6.1 | `psp` | [Pictures of a video](design.md#video-library) | MIT or Apache-2.0. We use MIT, with the text in `licenses/` |
 
 **The feature `unsafe_textures` of `sdl3`.** With it, a texture has no lifetime, so the window can keep one. Our code needs no `unsafe` for this. A texture must not go to a different canvas, and only `picture_texture.rs` has one. We never call `Texture::destroy`, which is `unsafe`: SDL destroys the textures together with their renderer.
+
+**Cranelift.** The owner permitted it on 2026-12-29, only in `crates/jit`. Its version is exact, because its interface is not stable. On Linux with x86-64, the program contains 36 more packages because of it, and the build needs 5 more. The [credits](credits.md#in-the-emulator) have their licenses. [Speed](speed.md#library-or-own-generator) compares the alternatives.
 
 `rust_h264` needs no other package. Its version is exact, because we examined only this one. Before you change it, do the [trials](design.md#video-library) again.
 

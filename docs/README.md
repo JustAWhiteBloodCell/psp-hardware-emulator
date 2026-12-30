@@ -92,6 +92,7 @@ This project depends on the work of many people. Thank you to all of them. These
 - [Setup for a different program](setup-events.md): the events of `tools/start.py` for the launcher app
 - [Design](design.md): the parts of the emulator and their interfaces
 - [Desktop app](launcher.md): the design of the app that manages consoles, sticks and discs
+- [Machine code for the main CPU](jit.md): how the JIT works, and why it changes no result
 - [Speed](speed.md): where the time goes, and the ways to make the CPU faster
 - [Data cache](data-cache.md): the result of a trial, for a later decision
 - [Sequence of the depths](depth-sequence.md): a proposal for a change, and its measurement on a console
