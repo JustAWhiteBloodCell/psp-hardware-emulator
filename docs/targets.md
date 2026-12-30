@@ -206,6 +206,7 @@ These are the programs of the results. For 5.50, it is `d523660` for all tests:
 - **The sleep needs new programs.** 2.71 and 3.52 need the [registers after 42](hardware/i2c.md#registers-after-42) of the audio codec. 3.52 also needs its own sleep condition in syscon. 6.61 needs the [timing of the LCD after a reset](hardware/display.md#timing-after-a-reset), and its values are a `guess`. The program for 5.50 had these three corrections. We did not try 5.50 without them.
 - **Start of a disc.** 2.71, 5.50 and 6.61 start the game from power-on without a button. 3.52 shows the disc in the menu and needs cross.
 - **MP3 on 5.50.** The run gave eight warnings that the result of a VME operation is a `guess`.
+- **The JIT changes no result.** With build `762365d`, the first start of all four versions gave the same pictures and the same saved state with the [JIT](jit.md) and with the interpreter. The silent MP3 and the sleep of 5.50 and 6.61 were also equal.
 - **Sound.** No person heard sound in these runs. The MP3 is silent, and nobody listened to the WAV file or to a game.
 - **Not tried:** more than the title and the next page of a game, saved data of a game, real sound, a sleep in a game, videos, the other settings, a real GPU, and a second game on 5.50. We did not compare the pictures with a console.
 
