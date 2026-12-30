@@ -73,7 +73,18 @@ We measured these sizes on 2026-12-30 with the software driver. The run started 
 | 300 | 6.5 MB | 5,099 |
 | 338 | 8.2 MB | 6,715 |
 
-**What is not measured.** These frames are less than 6 seconds of the PSP. The size still grew at the end, each time the game used new code. We do not know the size after some minutes. If it is larger than the limit, a test shows that the emulator removes the code and continues with the same result.
+**Two longer runs.** On 2026-12-30, two runs of approximately 8 minutes used build `fdbdbab` and the software driver. A script read the size of the executable memory of the JIT each 10 seconds:
+
+| Run | Frames | Machine code at the end | Memory of the emulator at the end |
+|---|---|---|---|
+| Menu of the official 5.50, with pictures and a silent MP3 | 16,050 | 7.4 MiB | 524 MiB |
+| Mission, with buttons in the middle part | 700 | 8.8 MiB | 633 MiB |
+
+- **The size did not become constant.** In the last 4 minutes of the menu, it grew by approximately 0.24 MiB each minute.
+- **The emulator did not become slower.** The menu run had equal rounds of 2,000 frames. The first round needed 67 s, and the next six needed 60 to 65 s. Each time is from one run.
+- **The mission gave the same result with the interpreter.** The saved state at the end, the 23 pictures and the text output were equal. We did not compare the menu run.
+
+**What is not measured.** The 700 frames are only 12 seconds of the PSP. We do not know the size after some minutes of a mission. No run filled the limit of 64 MiB. If the size is larger than the limit, a test with a small limit shows that the emulator removes the code and continues with the same result.
 
 **The time of a removal.** We removed all code at frame 200 of the mission, in three runs with an earlier version. The removal needed 1.8 to 2.8 ms. The translation then needed approximately 45 ms in each of the next seven frames. The longest frame after the removal had 173 to 199 ms, and the longest one before it had 133 to 163 ms. Thus a removal can be visible as a short slow part.
 
