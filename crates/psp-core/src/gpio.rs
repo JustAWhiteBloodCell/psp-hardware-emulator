@@ -106,9 +106,11 @@ impl Gpio {
         if (old ^ new) & SYSCON_REQUEST == 0 {
             return Ok(());
         }
-        let Some(port) = &self.syscon else {
+        let Some(port) = self.syscon.clone() else {
             return Ok(());
         };
+        // The pin can be 1 before the first request. See docs/hardware/syscon.md#service-mode
+        self.set_inputs(self.inputs & !SYSCON_READY);
         if new & SYSCON_REQUEST != 0 {
             port.borrow_mut().request()?;
             let umd_alive = if port.borrow().connections.umd_has_power {
@@ -117,8 +119,6 @@ impl Gpio {
                 0
             };
             self.set_inputs(self.inputs & !UMD_ALIVE | umd_alive | SYSCON_READY);
-        } else {
-            self.set_inputs(self.inputs & !SYSCON_READY);
         }
         Ok(())
     }

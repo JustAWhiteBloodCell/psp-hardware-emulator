@@ -42,6 +42,10 @@ struct Machine(Bus, Rc<RefCell<Port>>);
 
 impl Machine {
     fn new() -> Self {
+        Self::with_pins(0)
+    }
+
+    fn with_pins(inputs: u32) -> Self {
         let mut bus = Bus::new(Memory::new([0; 0x1000]));
         let chip = Syscon {
             version: 0x1234_5678,
@@ -50,7 +54,7 @@ impl Machine {
             scratchpad: std::array::from_fn(|index| index as u8),
             parameter: [0; 8],
         };
-        let port = syscon::attach(chip, Rc::new(RefCell::new(Gpio::new(0))), &mut bus);
+        let port = syscon::attach(chip, Rc::new(RefCell::new(Gpio::new(inputs))), &mut bus);
         let mut machine = Self(bus, port);
         machine.write(CONTROL_0, 0xCF);
         machine.write(CONTROL_1, PORT_OFF);
@@ -152,6 +156,17 @@ fn syscon_gives_the_time_of_its_build_as_text() {
 fn no_button_is_pressed() {
     let expected = answer(&[0xFF, 0x7F, 0x0F, 0x02]);
     assert_eq!(Machine::new().exchange(&[0x07, 2]), expected);
+}
+
+/// The pin is 1 before the first command in the service mode, and the program waits for an edge.
+#[test]
+fn an_answer_makes_an_edge_if_the_pin_is_1_before_the_request() {
+    let mut machine = Machine::with_pins(READY);
+    assert_eq!(machine.read(PIN_READ), READY);
+    machine.write(PIN_ACKNOWLEDGE, READY);
+    let expected = answer(&[0x78, 0x56, 0x34, 0x12]);
+    assert_eq!(machine.exchange(&[0x01, 2]), expected);
+    assert_eq!(machine.read(PIN_READ), 0);
 }
 
 /// A pressed button is 0.

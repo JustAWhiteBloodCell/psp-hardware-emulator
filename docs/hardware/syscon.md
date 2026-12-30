@@ -269,7 +269,7 @@ Our `guess` is that syscon resets the CPU if the counter gets to 0. [4] has a no
 The modules are in `crates/psp-core/src/syscon/`.
 
 - Syscon answers immediately. On a console, it needs time. This is a `guess` that no program needs the delay.
-- Pin 4 becomes high with the answer, and low when pin 3 becomes low. This is `inferred` from the edge mode that [5] selects. The time of the low edge is a `guess`.
+- Pin 4 becomes high with the answer, and low when pin 3 becomes low. This is `inferred` from the edge mode that [5] selects. The time of the low edge is a `guess`. If the pin is already high at the request, it first becomes low. See [Service mode](#service-mode).
 - Bit 4 of the status byte shows the power switch. The other bits are always 0. This is a `guess`.
 - The start reason is 0 at a cold start and `0x80` after a sleep. This is a `guess` for the other bits, which can tell what ended the sleep.
 - The sleep accepts only the condition `0x20`. Only a new press of the power switch ends it, and also a power-off: a switch that the user still holds does not. This is a `guess`. The main CPU does not see this press until the user releases the switch. This is also a `guess`: if 1.50 sees it, it starts the next sleep at the release, and a console does not do this after a usual short press. The alarm does not end the sleep, and gives the warning that it does not ring. For the other parts, see [design.md](../design.md#sleep).
@@ -290,6 +290,10 @@ The modules are in `crates/psp-core/src/syscon/`.
 
 These conditions are faults, so that we see them: an unknown command, an unknown bit in the data of a switch, a reset of the CPU, an access after the end of the scratchpad, an incorrect length or checksum, a request while the port is off, a write to a full queue, and a read of an empty queue. A real syscon gives an error code for some of them.
 
+### Service mode
+
+The boot ROM starts the Memory Stick if [pin 4 is high](boot-rom.md#3-boot-source), and it sends no command to syscon. Thus syscon must hold the pin high at the start. Our own IPL and the IPL of 1.50 wait for a rising edge of this pin, so it must become low before the first answer. In the emulator, it becomes low when the CPU makes pin 3 high. This is a `guess`.
+
 ## Open questions
 
 - **How does syscon report the alarm?** Set an alarm on a console, and look at the status byte and at the interrupt pin.
@@ -305,7 +309,7 @@ These conditions are faults, so that we see them: an unknown command, an unknown
 - **Does the main CPU see the press that ends the sleep?** Wake a console, hold the switch for two seconds, and release it. If the console sleeps again or switches off, the main CPU sees the press.
 - **Does a switch that the user holds end the sleep?** Hold the power switch for one second, and look if the console sleeps.
 - **How long does an answer take?** Measure the time between pin 3 and pin 4.
-- **When does pin 4 become low?** Read the pin after each step of an exchange.
+- **When does pin 4 become low?** Read the pin after each step of an exchange. For the service mode, start a program from the stick that reads the pin before and after its first request.
 
 ## Sources
 
