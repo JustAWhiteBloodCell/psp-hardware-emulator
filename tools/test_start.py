@@ -23,6 +23,7 @@ import start as tool
 from test_ark_files import MODULES, make_release
 
 VERSION_OF = tool.version_of
+REAL_NAMES = tool.NAMES
 
 
 class StartTest(unittest.TestCase):
@@ -44,7 +45,7 @@ class StartTest(unittest.TestCase):
         self.patch("absent_tools", lambda: [], setup_programs)
         names = frozenset({"kirk1", "module-console-1"})
         self.patch("NAMES", {"1.50": names, "2.50": names, "2.71": names, "3.52": names,
-                             "6.61": names | {"psar-names-661"}})
+                             "5.50": names | {"psar-names-550"}, "6.61": names | {"psar-names-661"}})
         self.patch("version_of", lambda _: self.version)
 
     def patch(self, name, value, module=tool):
@@ -59,7 +60,7 @@ class StartTest(unittest.TestCase):
             (firmware / "keys.txt").write_text("# text\nkirk1 = 11\nmodule-console-1 = 22\n")
         if "tools/name_list_key.py" in words:
             with (self.top / "firmware/keys.txt").open("a") as file:
-                file.write("psar-names-661 = 33\n")
+                file.write(f"psar-names-{self.version.replace('.', '')} = 33\n")
         if "tools/psar.py" in words:
             (Path(words[-1]) / "flash0/kd").mkdir(parents=True)
             if self.version != "1.50":
@@ -237,6 +238,16 @@ class StartTest(unittest.TestCase):
         self.start_ark()
         self.assertEqual(self.used("tools/name_list_key.py") + self.used("git"), [])
 
+    def test_5_50_reads_one_key_from_its_updater(self):
+        self.version = "5.50"
+        self.assertEqual(self.start(self.updater, "--boot-rom", self.make_dump()), 0)
+        self.assertEqual([words[-1] for words in self.used("tools/name_list_key.py")], [str(self.updater)])
+        self.assertIn("psar-names-550 = 33", (self.top / "firmware/keys.txt").read_text())
+
+    def test_the_real_names_of_5_50_have_the_key_of_its_own_updater(self):
+        lists = {name for name in REAL_NAMES["5.50"] if name.startswith("psar-names-")}
+        self.assertEqual(lists, {"psar-names-550"})
+
     def test_the_key_of_the_updater_needs_no_network(self):
         keys = self.top / "firmware/keys.txt"
         keys.parent.mkdir()
@@ -329,8 +340,8 @@ class StartTest(unittest.TestCase):
         self.assertEqual(self.start_official("--console", console), 0)
         self.assertFalse((console / "custom-firmware").exists())
 
-    def test_2_71_and_3_52_have_only_one_way(self):
-        for version, folder in (("2.71", "psp-271"), ("3.52", "psp-352")):
+    def test_the_versions_without_ark_have_only_one_way(self):
+        for version, folder in (("2.71", "psp-271"), ("3.52", "psp-352"), ("5.50", "psp-550")):
             with self.subTest(version):
                 self.version = version
                 self.examine_one_way(folder)
@@ -351,7 +362,7 @@ class StartTest(unittest.TestCase):
     def test_check_asks_for_ark_only_with_6_61(self):
         """The launcher app asks for the folder of ARK-4 if needs_ark is true."""
         dump = ("--boot-rom", self.make_dump())
-        for version, words in itertools.product(("2.71", "3.52"), ((), dump)):
+        for version, words in itertools.product(("2.71", "3.52", "5.50"), ((), dump)):
             with self.subTest(version=version, words=words):
                 self.version = version
                 lines = io.StringIO()
@@ -448,9 +459,9 @@ class StartTest(unittest.TestCase):
         self.assertIn("cannot start firmware 1.00", self.text.getvalue())
 
     def test_refuses_a_version_that_does_not_start(self):
-        self.version = "5.50"
+        self.version = "5.03"
         self.assertEqual(self.start(self.updater), 1)
-        self.assertIn("5.50", self.text.getvalue())
+        self.assertIn("cannot start firmware 5.03", self.text.getvalue())
         self.assertEqual(self.commands, [])
 
     def test_an_old_rust_is_not_sufficient(self):
@@ -556,13 +567,13 @@ class StartTest(unittest.TestCase):
     def test_the_app_gets_a_code_for_a_wrong_file(self):
         event = self.start_app(self.top / "absent.pbp")[1][-1]
         self.assertEqual((event["code"], event["step"], event["commands"]), ("no-file", None, []))
-        self.version = "5.50"
+        self.version = "5.03"
         self.assertEqual(self.start_app(self.updater)[1][-1]["code"], "cannot-start")
         self.patch("version_of", VERSION_OF)
         self.assertEqual(self.start_app(self.updater)[1][-1]["code"], "not-an-updater")
 
     def test_check_tells_the_version_and_changes_nothing(self):
-        for version, can_start in (("2.50", True), ("5.50", False)):
+        for version, can_start in (("2.50", True), ("5.03", False)):
             self.version, lines = version, io.StringIO()
             self.patch("take_output", lambda lines=lines: lines)
             self.assertEqual(self.start("--check", self.updater), 0)

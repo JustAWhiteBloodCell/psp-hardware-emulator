@@ -67,6 +67,16 @@ class CheckKeysTest(unittest.TestCase):
         _, text = self.run_tool(setup - tool.CONSOLE)
         self.assertRegex(text, r"(?m)^not complete +firmware 3\.52$")
 
+    def test_5_50_needs_a_table_a_name_list_and_ecdsa(self):
+        """Without the ECDSA key, the emulator stopped in the IPL."""
+        setup = tool.UPDATER | tool.CONSOLE | tool.ALL_SLOTS | {
+            "module-0b000000-4e", "kirk1-ecdsa", "psar-names-550"}
+        _, text = self.run_tool(setup)
+        self.assertRegex(text, r"(?m)^complete +firmware 5\.50$")
+        for name in ("module-0b000000-4e", "kirk1-ecdsa", "psar-names-550"):
+            _, text = self.run_tool(setup - {name})
+            self.assertRegex(text, r"(?m)^not complete +firmware 5\.50$")
+
     def test_each_absent_name_tells_what_it_prevents(self):
         _, text = self.run_tool(FOR_1_50 - {"kirk7-55"})
         self.assertRegex(text, r"(?m)^not complete +firmware 1\.50 to 1\.52$")

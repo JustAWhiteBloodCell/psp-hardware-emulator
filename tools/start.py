@@ -17,7 +17,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ark_files
-from check_keys import ALL_SLOTS, CONSOLE, FILES_1_50, FILES_2_00, FILES_2_71, FILES_6_61, UPDATER
+from check_keys import ALL_SLOTS, CONSOLE, FILES_1_50, FILES_2_00, FILES_2_71, FILES_5_50, FILES_6_61, UPDATER
 from fw_inventory import check_updater
 from id_storage import read_storage
 from ipl_image import ImageError
@@ -30,6 +30,7 @@ NAMES = {**dict.fromkeys(("1.50", "1.51", "1.52"), UPDATER | FILES_1_50),
          **dict.fromkeys(("2.00", "2.01", "2.50"), UPDATER | FILES_2_00 | CONSOLE),
          "2.71": UPDATER | FILES_2_71 | CONSOLE | ALL_SLOTS,
          "3.52": UPDATER | CONSOLE | ALL_SLOTS,
+         "5.50": UPDATER | FILES_5_50 | CONSOLE | ALL_SLOTS,
          ark_files.VERSION: UPDATER | FILES_6_61 | CONSOLE | ALL_SLOTS}
 FROM_UPDATER = "psar-names-"
 PPSSPP = "https://github.com/hrydgard/ppsspp"
@@ -50,7 +51,7 @@ CANNOT_START = """the emulator cannot start firmware {} now. It starts these: {}
 From 2.60, the first program of the firmware needs data of the real boot ROM. 1.00 needs a NAND
 dump."""
 # These start only with the dump of the user. See docs/hardware/boot.md#why-the-boot-rom-is-important
-NEEDS_BOOT_ROM = ("2.71", "3.52", ark_files.VERSION)
+NEEDS_BOOT_ROM = ("2.71", "3.52", "5.50", ark_files.VERSION)
 TWO_WAYS = """firmware 6.61 needs one of these:
 1. The files of ARK-4, which is a custom firmware. Give the folder of your release:
   python3 -I tools/start.py {0} --ark /path/to/ARK4

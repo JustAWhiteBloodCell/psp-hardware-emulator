@@ -10,7 +10,7 @@ The facts with the label `documented` come from PPSSPP, [PSARUnpack.cpp](https:/
 |---|---|---|---|
 | 1 | 1.00 | Full paths | Yes |
 | 2 | 1.50 | Full paths | Yes |
-| 3 | 2.71, 3.52, 5.50 and 6.61 | See [Version 3](#version-3). Full paths from 2.00 to 3.52, and [numbers](#name-lists) in 6.61 | Yes. We did not try 5.50 |
+| 3 | 2.71, 3.52, 5.50 and 6.61 | See [Version 3](#version-3). Full paths from 2.00 to 3.52, and [numbers](#name-lists) in 5.50 and 6.61 | Yes |
 
 ## Layout
 
@@ -68,11 +68,11 @@ It has `0x110` bytes.
 
 An entry of a folder has no content block. `inferred` from version 3
 
-The content is a zlib stream in all files of 1.00, 1.50, 2.00, 2.01, 2.50, 2.71 and 3.52. `inferred`
+The content is a zlib stream in all files of 1.00, 1.50, 2.00, 2.01, 2.50, 2.71 and 3.52, and in all files for the PSP-1000 of 5.50. `inferred`
 
 ## Version 3
 
-Our tool reads this version from 2.00 to 2.71, 3.52 and 6.61. The facts with no other label are `documented`.
+Our tool reads this version from 2.00 to 2.71, 3.52, 5.50 and 6.61. The facts with no other label are `documented`.
 
 - The blocks have the same encryption as version 2.
 - The archives of 2.00, 2.01, 2.50, 2.71 and 3.52 have full paths. The IPL is one of the files. Its name is `ipl:/psp_ipl.bin`, but `ipl:/psp_nandipl.bin` in 3.52. `inferred` from these archives
@@ -90,9 +90,11 @@ In 6.61, all names in the archive are numbers of 5 digits. Special files contain
 
 The list of the PSP-1000 has 331 names: 312 files for `flash0`, 11 folders for `flash0`, 7 folders for `flash1` and the IPL. The archive has 436 entries. It has all numbers of the list. The other 105 entries are the 7 lists and 98 files, probably for the other models.
 
+5.50 also has numbers of 5 digits, and `00001` is also the list of the PSP-1000. This list has 324 names: 306 files for `flash0`, 10 folders for `flash0`, 7 folders for `flash1` and the IPL. The archive has 369 entries. We did not examine the other 45 entries. `inferred` from the updater of 5.50
+
 #### Key of the name lists
 
-The key is not in the project. This command reads it from the updater of the user, and adds the line `psar-names-661` to the [key file](../../firmware/README.md#keys). It shows no value:
+The key is not in the project. This command reads it from the updater of the user, and adds a line to the [key file](../../firmware/README.md#keys). The name of the line has the version, for example `psar-names-550` or `psar-names-661`. The command shows no value:
 
 ```bash
 python3 -I tools/name_list_key.py EBOOT.PBP
@@ -102,7 +104,7 @@ python3 -I tools/name_list_key.py EBOOT.PBP
 - The same function gets the address of the start value with `lui` and `addiu`. The 8 bytes are in the first segment of the program.
 - The tool looks for this sequence of instructions, and not for an address. It then opens the list `00001` with the key. Only a list with a correct hash is a result.
 
-These facts are `inferred` from the updater program of 6.61. We did not try the tool with a different version. An updater with full paths has no name list, and the tool then tells this.
+These facts are `inferred` from the updater program of 6.61. The tool also finds the key in the updater of 5.50. We did not try other versions. An updater with full paths has no name list, and the tool then tells this.
 
 ## Results
 
@@ -113,6 +115,7 @@ These facts are `inferred` from the updater program of 6.61. We did not try the 
 | 2.00 | 249, and 16 folders | 17,882,032 bytes | 141 |
 | 2.01 | 249, and 16 folders | 17,882,784 bytes | 141 |
 | 2.50 | 258, and 16 folders | 18,878,074 bytes | 146 |
+| 5.50, only the PSP-1000 | 307, and 17 folders | 20,267,437 bytes | 207 |
 | 6.61, only the PSP-1000 | 313, and 18 folders | 20,628,624 bytes | 216 |
 
 The files are for `flash0`. From 2.00, one more file is the IPL, and six folders are for `flash1`. All SHA-1 and CMAC values, sizes and numbers of files are correct. All modules up to 2.50 decrypt with the keys that PPSSPP contains. No module has a symbol table or debug sections.
@@ -133,4 +136,4 @@ The tool writes nothing if a hash, a size, the number of files or a name is inco
 ## Sources
 
 1. PPSSPP, [`PSARUnpack.cpp`](https://github.com/hrydgard/ppsspp/blob/96a3b9134c/Core/Util/PSARUnpack.cpp): all facts with the label `documented`
-2. The archives in the official updaters that the tables name, and the updater program of 6.61: all facts with the label `inferred`. We examined them with `tools/psar.py`
+2. The archives in the official updaters that the tables name, and the updater programs of 5.50 and 6.61: all facts with the label `inferred`. We examined them with `tools/psar.py`

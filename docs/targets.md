@@ -64,6 +64,17 @@ The official 3.52 also gets to its menu, from power-on. We used build `7d70f38` 
 - [One command](setup.md#start-the-official-352) makes this console and starts it.
 - [Tests with the official 2.71, 3.52 and 6.61](#tests-with-the-official-271-352-and-661) tell what we tried after these starts.
 
+### Firmware 5.50
+
+The official 5.50 also gets to its menu, from power-on. We used build `1b551a9` and the software driver. The firmware suite does not do this start.
+
+- The boot ROM and the parts of the NAND image are of the same type as for [6.61](#firmware-661-without-a-custom-firmware), but from the updater of 5.50. We did not try a start without the dump.
+- The pages of `flash0` have the [rule of 5.50](hardware/nand.md#scramble-of-the-page-data). This rule is `inferred` from its driver, and no console confirms it.
+- The first start shows the questions of the firmware. We pressed the same buttons as for [2.71](#firmware-271), and then the menu came, at frame 1140 or earlier. The run had 1918 frames.
+- The second start, with the changes of the NAND and the state of syscon, goes to the menu with no button, at frame 480 or earlier. The run had 1486 frames.
+- One block of the IPL has an ECDSA signature. Without the key `kirk1-ecdsa`, the emulator stops there.
+- [One command](setup.md#start-the-official-550) makes this console and starts it.
+
 ### Firmware 6.61 without a custom firmware
 
 The official 6.61 also gets to its menu, from power-on. We used build `7d70f38` and the software driver. The firmware suite does not do this start.
@@ -306,7 +317,7 @@ The emulator has no function that makes the sound silent in a line, so the firmw
 
 ## Boot ROM
 
-Firmware from 2.60 needs the exact bytes of the real boot ROM. Thus a dump is necessary for 2.71, 3.52 and 6.61, and probably also for 5.50. See [hardware/boot.md](hardware/boot.md#why-the-boot-rom-is-important).
+Firmware from 2.60 needs the exact bytes of the real boot ROM. Thus a dump is necessary for 2.71, 3.52 and 6.61, and probably also for 5.50. We started 5.50 only with a dump. See [hardware/boot.md](hardware/boot.md#why-the-boot-rom-is-important).
 
 The owner made a [dump of a PSP-1001](hardware/boot-rom-psp-1001.md) on 2026-12-29. The owner plans no dump for the other models. A user must [make their own dump](dump-your-boot-rom.md).
 

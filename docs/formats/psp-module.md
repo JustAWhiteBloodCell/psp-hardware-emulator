@@ -124,7 +124,7 @@ The updater writes the modules without the layer in its archive, so our tool mus
 
 This test needs no key, and we did not remove the layer.
 
-**What we do not know.** A console confirms only 6.61. The rule for 2.00 to 2.71 has no console test. For the other versions from 2.80, only starts of 3.52 with the layer on all encrypted modules agree with the rule. For 3.52, we did not try a correct image with the layer on fewer modules. We did not examine the modules of 3.70 to 5.55. The same test with a NAND of a different version gives the answer.
+**What we do not know.** A console confirms only 6.61. The rule for 2.00 to 2.71 has no console test. For the other versions from 2.80, only starts of 3.52 and 5.50 with the layer on all encrypted modules agree with the rule. For 3.52 and 5.50, we did not try a correct image with the layer on fewer modules. We did not examine the modules of the other versions from 3.70 to 5.55. The same test with a NAND of a different version gives the answer.
 
 ### Binary list
 

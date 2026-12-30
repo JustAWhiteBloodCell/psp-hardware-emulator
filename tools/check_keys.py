@@ -23,6 +23,8 @@ FILES_1_50 = with_slots("module-00000000-42", "module-02000000-45", "module-0300
 FILES_2_00 = with_slots("module-4467415d-59", "module-207bbf2f-5a", "module-3ace4dce-5b")
 # The firmware brings the tables of its modules. The setup reads only their list.
 FILES_2_71 = with_slots("module-16d59e03-62")
+# The updater program has this table, and one block of its IPL has an ECDSA signature.
+FILES_5_50 = with_slots("module-0b000000-4e") | {"kirk1-ecdsa", "psar-names-550"}
 # The updater program has this table and ECDSA signatures. The firmware brings the other tables.
 FILES_6_61 = with_slots("module-0b000000-4e") | {"kirk1-ecdsa", "kirk17-curve", "psar-names-661"}
 CONSOLE = frozenset({"module-console-1", "module-console-2"})
@@ -40,6 +42,7 @@ USES = (
     Use("firmware 2.00 to 2.50", UPDATER | FILES_2_00 | CONSOLE, True),
     Use("firmware 2.71", UPDATER | FILES_2_71 | CONSOLE | ALL_SLOTS, True),
     Use("firmware 3.52", UPDATER | CONSOLE | ALL_SLOTS, True),
+    Use("firmware 5.50", UPDATER | FILES_5_50 | CONSOLE | ALL_SLOTS, True),
     Use("firmware 6.61",
         UPDATER | FILES_6_61 | CONSOLE | ALL_SLOTS, True),
     Use("programs with an ECDSA signature", frozenset({"kirk1-ecdsa"})),

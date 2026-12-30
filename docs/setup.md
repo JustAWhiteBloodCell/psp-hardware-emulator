@@ -9,7 +9,7 @@ This lesson starts the menu of firmware 1.50 on a computer that has nothing yet.
 ## Before you start
 
 - **A computer with Debian 13.** A different Linux system needs the same programs, but its packages have other names.
-- **The updater of a firmware from Sony.** It is a file with the name `EBOOT.PBP`. The [quickstart](#quickstart) accepts each version from 1.50 to 2.50. 6.61 also needs [files of ARK-4](#start-661-with-ark-4) or a [dump of your boot ROM](#start-the-official-661). 2.71 [needs a dump and one more key](#start-the-official-271), and 3.52 [needs a dump](#start-the-official-352). [The steps](#the-steps) are for 1.50. This repo has no firmware, and this page does not tell where to get it.
+- **The updater of a firmware from Sony.** It is a file with the name `EBOOT.PBP`. The [quickstart](#quickstart) accepts each version from 1.50 to 2.50. 6.61 also needs [files of ARK-4](#start-661-with-ark-4) or a [dump of your boot ROM](#start-the-official-661). 2.71 [needs a dump and one more key](#start-the-official-271). [3.52](#start-the-official-352) and [5.50](#start-the-official-550) need a dump. [The steps](#the-steps) are for 1.50. This repo has no firmware, and this page does not tell where to get it.
 - **A connection to the Internet**, for the downloads.
 
 Git ignores all your files in the folder `firmware/`. Do not share them.
@@ -170,7 +170,7 @@ You see `wrote 151 keys to` and the name of the file. Then examine the file. Thi
 python3 -I tools/check_keys.py
 ```
 
-The lines `complete      firmware 1.50 to 1.52` and `complete      firmware 2.00 to 2.50` must be there. 6.61 is not complete, because one of its keys is in its own updater. [Keys](../firmware/README.md#keys) has the command for it.
+The lines `complete      firmware 1.50 to 1.52` and `complete      firmware 2.00 to 2.50` must be there. 5.50 and 6.61 are not complete, because one key of each version is in its own updater. [Keys](../firmware/README.md#keys) has the command for it.
 
 If you have a key file with 148 or 150 keys from an older version of the command, move it to a different place first. The command does not write over a file.
 
@@ -337,6 +337,21 @@ python3 -I tools/start.py /path/to/EBOOT.PBP --boot-rom /path/to/dump.bin
 
 Answer the questions of the firmware. Your console is then in `firmware/consoles/psp-352`.
 
+## Start the official 5.50
+
+5.50 also starts with the boot ROM of your own console. ARK-4 is not for this version. You need two things:
+
+- The updater of 5.50, with the name `EBOOT.PBP`.
+- A [dump of your boot ROM](dump-your-boot-rom.md).
+
+The setup makes the keys. It reads one of them, `psar-names-550`, from your updater. Use this command for the setup and for each later start:
+
+```bash
+python3 -I tools/start.py /path/to/EBOOT.PBP --boot-rom /path/to/dump.bin
+```
+
+Answer the questions of the firmware. Your console is then in `firmware/consoles/psp-550`.
+
 ## Insert a disc or a Memory Stick
 
 The two are options of the start. **If you want a different disc or a different stick, click `End` and start the program again.** While the program runs, the menu bar can only remove the present one and insert it again:
@@ -400,6 +415,7 @@ Official firmware starts only programs that Sony signed. 1.50 has [one exception
 | `start: ... cannot read a disc, because its image has no region codes` | You made this console with an older command. Give its folder a different name, and use the same command again |
 | `start: firmware 2.71 needs a dump of the boot ROM of your own console` | Add `--boot-rom` with your dump. See [Start the official 2.71](#start-the-official-271) |
 | `start: firmware 3.52 needs a dump of the boot ROM of your own console` | Add `--boot-rom` with your dump. See [Start the official 3.52](#start-the-official-352) |
+| `start: firmware 5.50 needs a dump of the boot ROM of your own console` | Add `--boot-rom` with your dump. See [Start the official 5.50](#start-the-official-550) |
 | `start: no command gives these keys` | Add the keys with these names to `firmware/keys.txt`. See [Keys](../firmware/README.md#keys) |
 | `start: firmware 6.61 needs one of these` | Use one of the two commands that the message shows. See [Start 6.61 with ARK-4](#start-661-with-ark-4) and [Start the official 6.61](#start-the-official-661) |
 | `start: ... has the official firmware 6.61, which needs your dump of the boot ROM at each start` | Add `--boot-rom` with your dump |
@@ -447,7 +463,7 @@ These are the times on our computer, without the installation of the programs. A
 
 ### Folders of flash1
 
-The updaters of 2.00, 2.01, 2.50 and 6.61 have empty folders for `flash1`. Those of 1.50 to 1.52 do not have them. `tools/start.py` puts these folders into the image of a new console. It does not change a console that you have.
+The updaters of 2.00, 2.01, 2.50, 5.50 and 6.61 have empty folders for `flash1`. Those of 1.50 to 1.52 do not have them. `tools/start.py` puts these folders into the image of a new console. It does not change a console that you have.
 
 On 2026-12-26 we compared images of 2.00, 2.01 and 2.50 with the emulator from `7c168c7`. We made the images with `tools/nand_image.py`. For each version, there was one run with the folders and one without. The emulator had no display and used the software driver.
 
@@ -505,6 +521,17 @@ On 2026-12-29 we made this console with `tools/start.py`, `--boot-rom` and `--se
 2. A command for a new console without `--boot-rom` told that 3.52 needs the dump, and stopped.
 3. We started the emulator directly with this image and the dump, with no display and with the software driver. After the questions of the firmware, the menu was there at frame 1140. The next start went to the menu with no question.
 4. The two starts used a key file with only the [names for 3.52](../firmware/README.md#names-for-each-version). Thus these names are sufficient for the menu.
+
+We did not try the window that the command opens, a disc or a real GPU with this console.
+
+### The official 5.50
+
+On 2026-12-30 we made this console with `tools/start.py`, `--boot-rom` and `--setup-only`. We used the dump from the PSP-1001 of the owner. The keys, the programs and the Rust packages were on the computer before. The key `psar-names-550` was also there, from an earlier run of `tools/name_list_key.py`.
+
+1. A command for a new console without `--boot-rom` told that 5.50 needs the dump, and stopped.
+2. A second command without `--boot-rom` did not start the emulator. It told that this console needs the dump.
+3. We started the emulator directly with this image and the dump, with no display and with the software driver. After the questions of the firmware, the menu was there at frame 1140. The next start went to the menu with no question.
+4. The two starts used a key file with only the [names for 5.50](../firmware/README.md#names-for-each-version), but without `psar-names-550`. Thus the emulator needs no other name for the menu.
 
 We did not try the window that the command opens, a disc or a real GPU with this console.
 

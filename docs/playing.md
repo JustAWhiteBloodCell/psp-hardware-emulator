@@ -208,7 +208,7 @@ See [Menu bar](menu-bar.md#save-and-load).
 - **The first level.** It starts, but it is slow and needs much memory. With a software renderer, 2000 frames took 510 seconds, and approximately 1400 of them were in the level. A console needs 33 seconds for them.
 - **Network.** There is no WLAN and no USB. Do not start a game with more than one player.
 - **Speed.** The emulator can be slower than a console, and the sound then has gaps. With a software renderer and a busy computer, the first 2450 frames of a game took 116 seconds, and a console needs 41. We measured a real GPU only [in a virtual machine](speed.md#the-gpu-in-a-virtual-machine).
-- **Newer firmware.** This page is for 2.50. A game that needs a newer version does not start. For such a game, [start 6.61 with ARK-4](setup.md#start-661-with-ark-4), or [with your dump](setup.md#start-the-official-661). See also [Firmware versions](targets.md). You can also [install ARK with FasterARK](fasterark.md).
+- **Newer firmware.** This page is for 2.50. A game that needs a newer version does not start. For such a game, [start 6.61 with ARK-4](setup.md#start-661-with-ark-4), or [with your dump](setup.md#start-the-official-661). [5.50](setup.md#start-the-official-550) also starts with your dump. See also [Firmware versions](targets.md). You can also [install ARK with FasterARK](fasterark.md).
 - **Programs that Sony did not sign.** Firmware 2.50 refuses them.
 
 We tried only one game: its title, its player name, the pages of its menus and the start of its first level.
