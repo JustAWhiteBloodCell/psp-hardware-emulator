@@ -27,6 +27,7 @@ mod read_back;
 mod render_passes;
 mod screen_image;
 mod shapes;
+mod short_depth_lines;
 mod single_vertex;
 mod smooth_colors;
 mod smooth_lines;

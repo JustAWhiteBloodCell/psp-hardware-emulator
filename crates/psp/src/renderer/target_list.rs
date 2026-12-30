@@ -2,13 +2,10 @@
 //! See docs/design.md#kept-targets
 
 use super::{
-    depth_target::DepthPlace,
+    depth_target::{DepthPlace, Depths},
     target::{ColorPlace, Part},
 };
-use psp_core::{
-    closed_memory::have_common_byte,
-    graphics_engine::state::{ColorBuffer, DepthBuffer},
-};
+use psp_core::{closed_memory::have_common_byte, graphics_engine::state::ColorBuffer};
 use std::ops::Range;
 
 /// Of each kind. We selected this number ourselves.
@@ -18,7 +15,7 @@ const MOST_TARGETS: usize = 8;
 #[derive(Clone, Copy)]
 pub struct Wanted {
     pub color: ColorBuffer,
-    pub depth: Option<DepthBuffer>,
+    pub depth: Option<Depths>,
     pub part: Part,
 }
 
@@ -160,7 +157,7 @@ impl TargetList {
             .find_color(wanted)
             .map_or(wanted.color(), |at| self.colors[at].1);
         Some(DepthPlace {
-            buffer: wanted.depth?,
+            depths: wanted.depth?,
             part: wanted.part,
             image_size: color.image_size(),
         })

@@ -771,6 +771,17 @@ The stride has no effect on a buffer with one line. The VSH of 1.50 uses this: i
 
 These two draws also use the same address for the color and the depth. The renderer writes the color to the memory first and then the depth, so the memory keeps the depth. This is a `guess`. Source [5] puts a depth into a different location, and then the two values do not overlap.
 
+#### Short lines of depths
+
+A drawing area can end after the stride of the depth buffer. A depth has the place `start + (y * stride + x) * 2`, so it is then in a later line. `documented` [Sequence of the depths](graphics-memory.md#sequence-of-the-depths)
+
+If the area is not wider than the stride, each of its pixels still has its own depth. An example is an area from (416, 208) to (479, 271) with a stride of 64. The menu of a custom firmware draws a cube there. Its depths have addresses in the first lines of the same picture. The renderer reads and writes them at these addresses.
+
+These draws are a fault, because the sequence of the pixels can have an effect, and we do not know this sequence on a console:
+
+- The area is wider than the stride, so two of its pixels have the same depth.
+- The draw writes colors between its first and its last depth. The renderer uses the depths of all lines from line 0 for this comparison.
+
 ### Texture filter
 
 `documented` [5]. These facts are for through mode, where the coordinates are in texels.

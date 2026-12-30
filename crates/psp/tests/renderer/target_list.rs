@@ -1,6 +1,7 @@
 //! The rules for the buffers on the GPU, without a GPU. See docs/design.md#kept-targets
 
 use psp::renderer::{
+    depth_target::Depths,
     target::{ColorPlace, Part},
     target_list::{Number, Step, TargetList, Wanted},
 };
@@ -30,9 +31,12 @@ fn color(address: u32) -> ColorBuffer {
 fn wanted(address: u32, depths: Option<u32>) -> Wanted {
     Wanted {
         color: color(address),
-        depth: depths.map(|address| DepthBuffer {
-            address: PhysAddr(address),
-            stride: 16,
+        depth: depths.map(|address| Depths {
+            buffer: DepthBuffer {
+                address: PhysAddr(address),
+                stride: 16,
+            },
+            first: 0,
         }),
         part: PART,
     }
@@ -96,6 +100,30 @@ fn an_access_forgets_only_the_buffers_of_its_area() {
     assert_eq!(names(&list.write(&(start..start + 1))), [("write", 2)]);
     let steps = names(&list.select(first));
     assert_eq!(steps, [("read", 3), ("select", 1), ("with depths", 3)]);
+}
+
+/// The lines of a depth buffer can start at a different pixel. The two images have common bytes in the
+/// memory, but at different pixels.
+#[test]
+fn depths_with_a_different_first_pixel_do_not_share_an_image() {
+    let with_first = |first| {
+        let mut wanted = wanted(COLORS, Some(DEPTHS));
+        wanted.depth.as_mut().unwrap().first = first;
+        wanted
+    };
+    let mut list = TargetList::default();
+    list.select(with_first(4));
+    assert_eq!(names(&list.select(with_first(4))), []);
+    for (first, old, new) in [(8, 2, 3), (4, 3, 4)] {
+        let steps = names(&list.select(with_first(first)));
+        let expected = [
+            ("write", old),
+            ("read", new),
+            ("select", 1),
+            ("with depths", new),
+        ];
+        assert_eq!(steps, expected, "{first}");
+    }
 }
 
 /// The image before the last one is not selected, because the GPU still has the number of the last one.

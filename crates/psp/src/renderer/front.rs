@@ -4,6 +4,7 @@
 use super::{
     Error,
     decoded_textures::DecodedTextures,
+    depth_target::Depths,
     geometry::Model,
     order::{Order, Orders, TextureNumber, Work},
     passes::Shapes,
@@ -67,7 +68,7 @@ impl Front {
         let steps = steps::steps(switches::primitive(draw, state), state);
         let area = switches::drawing_area(state)?;
         if let Some(area) = area.filter(|_| !steps.is_empty()) {
-            let steps_before = self.targets.select(wanted(state, area));
+            let steps_before = self.targets.select(wanted(state, area)?);
             follow(steps_before, memory, orders)?;
             waiting::examine_size(&shapes, self.largest_buffer)?;
             orders.send(Order::Draw(Box::new(Work {
@@ -157,7 +158,7 @@ fn shapes(draw: &Draw<'_>, state: &State) -> Result<(Shapes, usize), Fault> {
     })
 }
 
-fn wanted(state: &State, area: Area) -> Wanted {
+fn wanted(state: &State, area: Area) -> Result<Wanted, Fault> {
     let color = state.color_buffer();
     let lines_after = area.end.0 / color.stride;
     let part = Part {
@@ -168,8 +169,10 @@ fn wanted(state: &State, area: Area) -> Wanted {
             color.stride
         },
     };
-    let depth = switches::depth(state).map(|_| state.depth_buffer());
-    Wanted { color, depth, part }
+    let depth = switches::depth(state)
+        .map(|_| Depths::new(state, area, part))
+        .transpose()?;
+    Ok(Wanted { color, depth, part })
 }
 
 fn follow(steps: Vec<Step>, memory: &mut Memory, orders: &mut impl Orders) -> Result<(), Error> {
