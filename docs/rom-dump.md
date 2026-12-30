@@ -24,23 +24,39 @@ The tool does not write to a sector or a device directly, and it does not need `
 
 ## LEDs
 
-The program uses the LED of the Memory Stick and the LED of the WLAN.
+**Do not use the LEDs as a sign.** The program controls the LED of the Memory Stick and the LED of the WLAN, but they did not operate on the PSP-1001 of the owner. The program made two complete dumps in the same runs. `read` of the PC tool gives the result.
 
-The [guide](dump-your-boot-rom.md#3-start-the-program-on-the-console) has the meaning of each signal and its correction. This table has the technical cause:
+The program tries to show these signals:
 
-| Number | Cause |
-|---|---|
-| No flash, and the two LEDs stay on | The report in the file is complete |
-| 1 | The two reads of the ROM are different. The file has no dump |
-| 2 | No stick answers. Possibly the loader left the stick in parallel mode, and only a stop of its power changes this. This cause is a `guess`. The program must then switch the stick off and on |
-| 3 | `dump.bin` is absent, or a sector has an incorrect mark, position or sum. The program wrote nothing |
-| 4 | The stick refused a read or a write |
-| 5 | A read after a write gave different data |
-| 6, or only the WLAN LED stays on | The [boot ROM is not visible](#is-the-boot-rom-visible). The loader possibly reset the CPU |
+| Signal | Number in the file | Cause |
+|---|---|---|
+| Only the stick LED is on | | The program works |
+| The two LEDs stay on | 0 | The dump is complete |
+| 1 flash, then a pause | 1 | The two reads of the ROM are different. The file has no dump |
+| 2 flashes | None | No stick answers. Possibly the loader left the stick in parallel mode, and only a stop of its power changes this. This cause is a `guess`. The program must then switch the stick off and on |
+| 3 flashes | None | `dump.bin` is absent, or a sector has an incorrect mark, position or sum. The program wrote nothing |
+| 4 flashes | 4, but not always | The stick refused a read or a write |
+| 5 flashes | 5 | A read after a write gave different data |
+| 6 flashes, or only the WLAN LED stays on | 6 | The [boot ROM is not visible](#is-the-boot-rom-visible). The loader possibly reset the CPU |
 
-It is easy to count the flashes incorrectly. Thus the program also writes the number to the file, and the command `read` of the PC tool shows it. It cannot do this for 2 and 3 flashes, and not always for 4.
+### Why did the LEDs not operate?
 
-We do not know the clock of the CPU at this time, so the time of a flash is a `guess`.
+We do not know the cause. On 2026-12-29 we compared our steps on paper with `led.prx`, `gpio.prx` and `syscon.prx` of 1.50, and with the LED code of PSP_IPL_SDK [1]. We found no incorrect step:
+
+| Step | Our program | Firmware 1.50 |
+|---|---|---|
+| Command to syscon | `0x47` with `0x50` and with `0x90` | The same |
+| Clock of GPIO | Sets bit 23 of `0x1C100058` | On before `led.prx` starts. The boot ROM also sets it |
+| Pins | 6 and 7 are outputs | The same. The firmware also clears the two bits of the input enable register |
+| Connection of the pins | Sets bits 6 and 7 of `0x1C10007C` | The same |
+| Value | 1 for on | The same |
+
+These causes are possible. Each one is a `guess`:
+
+- **Syscon did not obey our commands.** The program ignores an absent or incorrect answer, because the loader already switched the stick on. Thus a fault in our syscon code has no effect on the dump, but the LEDs do not get their permission. We tested this code only in the emulator. This is the most probable cause.
+- The loader left the two pins as inputs, and an input has priority over an output.
+
+**The test.** The program writes to its report if syscon answered the three commands, and what the GPIO registers contain. The present program does not do this, and it stays as it is because its dumps are correct. This needs a change of the program and a new run on the console.
 
 ## How it operates
 
@@ -53,7 +69,7 @@ We do not know the clock of the CPU at this time, so the time of a flash is a `g
 5. It writes a report with error 6 to the file.
 6. It compares the two reads, and examines if the boot ROM is visible. If the console stops here, error 6 stays in the file.
 7. It writes a report with no error, the two copies, and then the complete report. After an error, it writes only a report with the number. It reads each sector again after the write.
-8. It shows the result with the LEDs, and as text on the [debug port](hardware/uart.md).
+8. It tries to show the result with the [LEDs](#leds), and writes it as text to the [debug port](hardware/uart.md).
 
 ### Is the boot ROM visible?
 
@@ -75,7 +91,7 @@ This table shows the tested cases. Only the first one gives a complete dump:
 | All words are equal | Error 6 |
 | The two reads are different | Error 1 |
 
-A console possibly stops at an access to an empty address. This is a `guess`. For this reason, only the LED of the WLAN is on during this test.
+A console possibly stops at an access to an empty address. This is a `guess`. For this reason, the program selects only the LED of the WLAN during this test.
 
 ### Memory
 
@@ -184,12 +200,12 @@ If you change the program, copy the new file `build/ipl.bin` to `guest/rom-dump/
 **These tests do not examine:**
 
 - The loader. Our boot ROM does not start from a stick. The run on the console shows that the old Time Machine accepts the second line, and that the boot ROM is still visible after it. We do not know which entry it uses.
-- The LEDs. The emulator does not show them.
+- The LEDs. The emulator does not show them, and they [did not operate](#why-did-the-leds-not-operate) on the console.
 - The speed of a real stick.
 
 ## What we tried
 
-On 2026-12-29, all tests of this page passed on Debian 13. On the same day, the program made two equal dumps on one PSP-1001. We did not see an error signal on a console, and we tried no other model or loader.
+On 2026-12-29, all tests of this page passed on Debian 13. On the same day, the program made two equal dumps on one PSP-1001. No run on a console gave an error, and we tried no other model or loader.
 
 ## Sources
 

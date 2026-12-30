@@ -23,13 +23,14 @@ A game does not need the official 6.61. If you only want to play, use the easy w
 flowchart TD
     A[Examine your parts] --> B[Add our program to the stick]
     B --> C[Start the console with R and the service battery]
-    C --> D{Do the two LEDs stay on?}
-    D -- Yes --> E[Read the dump on the computer]
-    D -- No --> F[Use the table of the LEDs]
-    F --> C
-    E --> G{Do you have two equal dumps?}
+    C --> D[Wait 30 seconds and remove the battery]
+    D --> E[Read the dump on the computer]
+    E --> F{Does the tool tell that the copies are equal?}
+    F -- No --> H[Use the table of errors]
+    H --> C
+    F -- Yes --> G{Do you have two equal dumps?}
     G -- Not yet --> C
-    G -- Yes --> H[Start the official 6.61]
+    G -- Yes --> I[Start the official 6.61]
 ```
 
 **Our program changes only its own file on the stick.** It has no code that writes to the flash memory of the console or to the battery. The risk is in the other programs on such a stick. The [warning](#3-start-the-program-on-the-console) tells what not to press.
@@ -52,9 +53,7 @@ Do not start before you have all six parts.
 
 ### Part 3: a service battery
 
-- **What it is.** A PSP battery with a different serial number. The console then starts a program from the stick and not its own firmware. Other names are Pandora battery and JigKick battery.
-- **How to see it.** Remove the stick and the charger, and put the battery into the console. With a usual battery, nothing occurs until you use the power switch. With a service battery, the console switches on by itself. This is `inferred` from [2], because we did not do this test.
-- **If you do not have it,** read [Get a service battery](#get-a-service-battery).
+You need a service battery, which is also known as Pandora's battery. The console then starts a program from the stick and not its own firmware. This page does not tell how to get one.
 
 Do not use a battery that is swollen, hot or damaged.
 
@@ -169,9 +168,11 @@ Keep this terminal open. **Type all commands of this page in it.**
 
 ### 3. Start the program on the console
 
-This picture shows the buttons. The two LEDs are at the left of the front. The drawing does not show their exact places.
+This picture shows the two buttons that are important.
 
-![The front of the console: L with the text "Do not press L", R with the text "Hold R", and four signals of the two LEDs](pictures/rom-dump-buttons.svg)
+![The front of the console: L with the text "Do not press L", and R with the text "Hold R"](pictures/rom-dump-buttons.svg)
+
+**The console gives no sign.** Our program shows no picture, and the LEDs possibly do nothing. This is normal. The LEDs also did not operate when we made our two correct dumps. Only the tool on the computer tells if the dump is correct.
 
 1. Switch the console off fully. Hold the power switch up until the power LED is off.
 2. Disconnect the charger and the USB cable.
@@ -184,23 +185,8 @@ This picture shows the buttons. The two LEDs are at the left of the front. The d
 
 5. Hold R. Do not press a different button.
 6. Continue to hold R, and put the service battery into the console. The console starts by itself. Do not use the power switch.
-7. When an LED is on, release R. The screen stays black, which is correct.
-8. Wait until the two LEDs are on and stay on. This needs some seconds. If this does not occur in 30 seconds, look at the table below.
-9. Remove the service battery. There is no other way to stop the program.
-
-| LEDs | Meaning | What to do |
-|---|---|---|
-| **The two LEDs stay on** | **The dump is complete** | Remove the battery. Continue with step 4 |
-| Only the stick LED is on | The program works | Wait. After 30 seconds, remove the battery and start step 3 again |
-| 1 flash, then a pause | Two reads of the boot ROM were different | Start step 3 again |
-| 2 flashes | The stick did not answer | Clean the contacts of the stick, and start step 3 again. Then try a different stick |
-| 3 flashes | The file for the dump is absent or has other data | [Remove the program](#remove-the-program), and do step 2 again |
-| 4 flashes | The stick refused a read or a write | Look at the write protection of the stick, if it has one |
-| 5 flashes | The stick gave different data after a write | Use a different stick |
-| 6 flashes, or only the WLAN LED stays on | The loader hid the boot ROM before our program started | Use a [different loader](#get-a-loader) |
-| No LED | Our program did not start | See [If it fails](#if-it-fails) |
-
-It is easy to count the flashes incorrectly. Step 4 also shows most errors as text.
+7. Hold R and wait 30 seconds. **Do not stop earlier because you see nothing.**
+8. Remove the service battery, and then release R. There is no other way to stop the program.
 
 ### 4. Read the dump on the computer
 
@@ -218,7 +204,19 @@ It is easy to count the flashes incorrectly. Step 4 also shows most errors as te
    wrote firmware/console/bootrom-1.bin from run 1. The two copies are equal
    ```
 
-The number of the run tells how many times the program started. It can be higher than 1 if you started step 3 more than one time.
+   **This text shows that the program operated correctly.** If you see a different text, use this table. After each correction, do step 3 again.
+
+   | Text of the tool | What to do |
+   |---|---|
+   | `the program did not write to this file yet` | The program did not start, or it did not find the stick or its file. See [The program did not write](#the-program-did-not-write) |
+   | `Error 1: the two reads of the boot ROM are different` | Do step 3 again |
+   | `Error 4: the stick refused a sector` | Look at the write protection of the stick, if it has one. Then try a different stick |
+   | `Error 5: the stick gave different data after a write` | Use a different stick |
+   | `Error 6: the boot ROM is not visible after this loader` | The loader hid the boot ROM before our program started. Use a [different loader](#get-a-loader) |
+   | `The program stopped while it wrote the copies` | You possibly removed the battery too early. Do step 3 again, and wait 30 seconds |
+   | `sector N of the dump is damaged`, `the sectors are from different runs` or `the two copies are different` | Do step 3 again. If it occurs again, use a different stick |
+
+The number of the run tells how many times the program started. It can be higher than 1 if you did step 3 more than one time.
 
 ### 5. Make a second dump and compare
 
@@ -238,7 +236,7 @@ One dump can have an error. Two equal dumps are much better evidence.
    python3 -I tools/rom_dump_stick.py read "$STICK" firmware/console/bootrom-2.bin
    ```
 
-   The number of the run must be higher than before. If it is the same, the program did not start the second time.
+   The number of the run must be higher than before. If it is the same, the program [did not write](#the-program-did-not-write) the second time.
 
 4. Compare the two files:
 
@@ -281,29 +279,15 @@ rm -r "$STICK/TM/ROMDUMP"
 
 You see no text. The first command must be correct before you use the second one, because the second one also removes the copy of the old list.
 
-## Get a service battery
-
-**We did not do these steps.** The console of our test had a service battery before. All facts here come from public pages.
-
-- **Change a second battery with the console.** The console must have custom firmware. The menu of ARK-4 has the item "CONVERT BATTERY". It writes a new serial number to the battery that is in the console. [4] The old tool of the Pandora project does the same. [2]
-- **Use a computer as the battery.** The program pysweeper and a serial adapter with wires act as a service battery. You must make the adapter yourself. [5]
-
-The risks:
-
-- **Do not change your only battery.** A changed battery does not start the console in the usual way. [2]
-- ARK-4 can change the battery back, but it writes a fixed number and not the old one. [4]
-- Some batteries possibly refuse the change. This is a `guess`.
-- With pysweeper, an incorrect wire can damage the console or the computer. This is `inferred`. The adapter cannot supply the power of the console, so you also need the charger. [5]
-
 ## Get a loader
 
 **We did not do these steps.** The stick of our test had Time Machine and Despertar del Cementerio 8 before. All facts here come from public pages and from the source of the programs.
 
-The loader must be of the old type, because newer ones hide the boot ROM. TimeMachine has the two types, and its page tells which one has no access to the boot ROM. [6]
+The loader must be of the old type, because newer ones hide the boot ROM. TimeMachine has the two types, and its page tells which one has no access to the boot ROM. [4]
 
-ARK-4 has a program for the computer, [MagicMemoryCreator](https://github.com/PSP-Archive/ARK-4/tree/7c03c3735503dc3fad999f4687b890fefef6467d/contrib/PC/MagicMemoryCreator), which writes a loader to a stick. Use the one in a complete release of ARK-4, because the folder in the source does not have all files. These options are important: [7]
+ARK-4 has a program for the computer, [MagicMemoryCreator](https://github.com/PSP-Archive/ARK-4/tree/7c03c3735503dc3fad999f4687b890fefef6467d/contrib/PC/MagicMemoryCreator), which writes a loader to a stick. Use the one in a complete release of ARK-4, because the folder in the source does not have all files. These options are important: [5]
 
-- **"Legacy IPL (1000s and early 2000s ONLY!)"** selects the old type. Without it, our program will probably show 6 flashes.
+- **"Legacy IPL (1000s and early 2000s ONLY!)"** selects the old type. Without it, the tool will probably tell `Error 6`.
 - **"Inject IPL (ONLY!)"** writes only the loader. The stick then has no repair program that can erase the console.
 
 > **WARNING: this program writes directly to a disk, and it needs the rights of the administrator.** If you select an incorrect disk, you lose the data of that disk. Disconnect all other USB disks first. Save the files of the stick, and compare the size and the name with `lsblk`.
@@ -316,9 +300,23 @@ After "Inject IPL (ONLY!)", the stick has no list for the loader, and our tool n
 mkdir -p "$STICK/TM" && echo 'L = "NAND";' > "$STICK/TM/config.txt"
 ```
 
-The word `NAND` starts the usual firmware. `inferred` from [6] Nobody of us tried this list on a console.
+The word `NAND` starts the usual firmware. `inferred` from [4] Nobody of us tried this list on a console.
 
 ## If it fails
+
+### The program did not write
+
+The tool tells `the program did not write to this file yet`, or the number of the run did not change. **Do not look at the LEDs for this.** Examine these causes in this sequence, and do step 3 after each correction:
+
+1. **R was too late.** Hold R before the battery touches the console, and do not release it.
+2. **The power was not off.** Disconnect the charger, the USB cable and the usual battery before you start.
+3. **The list is incorrect.** `cat "$STICK/TM/config.txt"` must show the line `R = "/TM/ROMDUMP/ipl.bin";`.
+4. **The contacts are dirty.** Clean the contacts of the stick, and put it in again.
+5. **The file for the dump has other data.** [Remove the program](#remove-the-program), and do step 2 again.
+6. **The stick has no loader in its first sectors.** A copy of the files is not sufficient. See [Get a loader](#get-a-loader).
+7. **The battery is not a service battery.** If the console shows its usual menu or does nothing without the power switch, this is probably the cause.
+
+### Other problems
 
 | What you see | Cause and correction |
 |---|---|
@@ -329,11 +327,7 @@ The word `NAND` starts the usual firmware. `inferred` from [6] Nobody of us trie
 | `no confirmation. The stick did not change` | You did not type `ADD` in capital letters. Do step 2 again |
 | `target is busy` after `umount` | A window or a terminal shows the stick. Close it, and try again |
 | `Permission denied` or `Read-only file system` | The stick has write protection, or the computer mounted it for a different user. Remove the stick, and open it again in the file manager |
-| No LED, and the screen stays black | The loader did not start our program. Make sure that you held R before the battery was in. Then compare `TM/config.txt` with step 2 |
-| The console shows its usual menu | The battery is not a service battery, or the loader did not see R |
 | A menu of a repair program | You pressed L. Remove the battery immediately, and start step 3 again |
-| `the program did not write to this file yet` | The program did not start, or it stopped early. Use the table of the LEDs |
-| `run N is not complete. Error N` | The text has the error. The table of the LEDs has the correction for this number |
 | `WARNING:` after the read | The file is probably not a boot ROM. Do not use it, and do step 3 again |
 | `File exists` | The tool never writes over a dump. Use a new name, for example `bootrom-3.bin` |
 | `the output must be in` | The dump must go to the folder `firmware`, which Git ignores |
@@ -342,7 +336,7 @@ The word `NAND` starts the usual firmware. `inferred` from [6] Nobody of us trie
 
 ### Ask for help
 
-Open an [issue](https://github.com/JustAWhiteBloodCell/psp-hardware-emulator/issues). Write the model, the step, the text that you saw and the signal of the LEDs. **Never attach the dump, `dump.bin`, a picture of its bytes or its hash.**
+Open an [issue](https://github.com/JustAWhiteBloodCell/psp-hardware-emulator/issues). Write the model, the step and the text that you saw. **Never attach the dump, `dump.bin`, a picture of its bytes or its hash.**
 
 ## Other models
 
@@ -351,18 +345,18 @@ Open an [issue](https://github.com/JustAWhiteBloodCell/psp-hardware-emulator/iss
 | Model | What we know |
 |---|---|
 | PSP-1000 to PSP-1010 | Models of the same generation for other regions. The steps are probably the same. This is a `guess` |
-| PSP-2000 | The old type of the loader operates only with some of them. `documented` [6] A service battery does not operate with all of them. The program is not tested, and the boot ROM is possibly different. This is a `guess` |
-| PSP-3000, PSP Go and Street | This procedure does not operate. The old type of the loader does not support them, and the new type has no access to the boot ROM. `documented` [6] |
+| PSP-2000 | The old type of the loader operates only with some of them. `documented` [4] The program is not tested, and the boot ROM is possibly different. This is a `guess` |
+| PSP-3000, PSP Go and Street | This procedure does not operate. The old type of the loader does not support them, and the new type has no access to the boot ROM. `documented` [4] |
 
 The emulator emulates a PSP-1001. We do not know if a dump of a different model starts in it.
 
 ## What we tried
 
-On 2026-12-29, one PSP-1001 with a service battery, Time Machine and Despertar del Cementerio 8 made two dumps with this program. They were equal. The official 6.61 and 3.52 then [started](targets.md) with the dump, and 2.71 started too.
+On 2026-12-29, one PSP-1001 with a service battery, Time Machine and Despertar del Cementerio 8 made two dumps with this program. They were equal. The owner held only R, and the LEDs gave no sign. The official 6.61 and 3.52 then [started](targets.md) with the dump, and 2.71 started too.
 
-We followed the computer steps 1 to 5 of this page on Debian 13, in a new clone. The stick was an invented one: a usual folder with `TM/config.txt`. The emulator took the place of the console, with our own boot ROM. We also saw most texts of the table "If it fails".
+We followed the computer steps 1 to 5 of this page on Debian 13, in a new clone. The stick was an invented one: a usual folder with `TM/config.txt`. The emulator took the place of the console, with our own boot ROM. With invented files, we also saw each text of the table in step 4, and most texts of "If it fails".
 
-We did not try these parts for this page: `lsblk` and `umount` with a real stick, a service battery that we made, a new loader, and each signal of an error on a console.
+We did not try these parts for this page: `lsblk` and `umount` with a real stick, a new loader, and each error on a console.
 
 [The technical page](rom-dump.md) tells how the program operates and which tests it has.
 
@@ -371,9 +365,7 @@ We did not try these parts for this page: `lsblk` and `umount` with a real stick
 We read these pages on 2026-12-29.
 
 1. iFixit, [PSP 1000](https://www.ifixit.com/Device/PSP_1000) and [Battery Replacement](https://www.ifixit.com/Guide/PSP+1000+Battery+Replacement/1797): the place of the model number, and how to remove the battery
-2. PSP_IPL_SDK, [`PANDORA/readme.txt`](https://github.com/mathieulh/PSP_IPL_SDK/blob/cf7fe15ca121d872bf99e24cbc0d17b93f384440/PANDORA/readme.txt): the function of a service battery, how to make one, and the types of sticks
+2. PSP_IPL_SDK, [`PANDORA/readme.txt`](https://github.com/mathieulh/PSP_IPL_SDK/blob/cf7fe15ca121d872bf99e24cbc0d17b93f384440/PANDORA/readme.txt): the types of sticks, and that a service battery does not start the usual menu
 3. wololo.net, [New cIPL and Despertar del Cementerio 10](https://wololo.net/2024/04/20/release-new-cipl-and-despertar-del-cementerio-v10-for-every-psp/): what the repair program can erase, and the space before the partition
-4. ARK-4, [`battery.c`](https://github.com/PSP-Archive/ARK-4/blob/7c03c3735503dc3fad999f4687b890fefef6467d/extras/menus/vshmenu/battery.c) and [`trans_en.c`](https://github.com/PSP-Archive/ARK-4/blob/7c03c3735503dc3fad999f4687b890fefef6467d/extras/menus/vshmenu/trans_en.c): the item of the menu, and the numbers that it writes
-5. [pysweeper](https://github.com/khubik2/pysweeper/blob/1808f3d86a7523d3d230a57de0abcd4d5139089d/README.md): a computer as the battery
-6. TimeMachine, [`README.md`](https://github.com/draanPSP/timemachine/blob/a238eb0c170c32386365f29d1e2e4851dd176e73/README.md) and [`main.cpp`](https://github.com/draanPSP/timemachine/blob/a238eb0c170c32386365f29d1e2e4851dd176e73/tm_msipl/payload/main.cpp): the two types of the loader, the models, and the words in the list
-7. ARK-4, [`main.py`](https://github.com/PSP-Archive/ARK-4/blob/7c03c3735503dc3fad999f4687b890fefef6467d/contrib/PC/MagicMemoryCreator/main.py) and [`Readme.md`](https://github.com/PSP-Archive/ARK-4/blob/7c03c3735503dc3fad999f4687b890fefef6467d/contrib/PC/MagicMemoryCreator/Readme.md) of MagicMemoryCreator: the options, and what they write
+4. TimeMachine, [`README.md`](https://github.com/draanPSP/timemachine/blob/a238eb0c170c32386365f29d1e2e4851dd176e73/README.md) and [`main.cpp`](https://github.com/draanPSP/timemachine/blob/a238eb0c170c32386365f29d1e2e4851dd176e73/tm_msipl/payload/main.cpp): the two types of the loader, the models, and the words in the list
+5. ARK-4, [`main.py`](https://github.com/PSP-Archive/ARK-4/blob/7c03c3735503dc3fad999f4687b890fefef6467d/contrib/PC/MagicMemoryCreator/main.py) and [`Readme.md`](https://github.com/PSP-Archive/ARK-4/blob/7c03c3735503dc3fad999f4687b890fefef6467d/contrib/PC/MagicMemoryCreator/Readme.md) of MagicMemoryCreator: the options, and what they write

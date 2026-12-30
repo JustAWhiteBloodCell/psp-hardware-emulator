@@ -62,8 +62,8 @@ Do the steps 1 and 2 of [Dump your boot ROM](dump-your-boot-rom.md#the-steps). T
 
 1. Switch the console off. Remove the charger and the usual battery.
 2. Put the prepared stick into the console.
-3. Hold only R, and put the service battery into the console. The console starts without the power switch. **Do not hold L, and do not select an item of a menu.** L starts Despertar del Cementerio, and some of its items erase the flash memory.
-4. Wait for the signal of the [LEDs](dump-your-boot-rom.md#3-start-the-program-on-the-console), or 30 seconds. Then remove the battery.
+3. Hold only R for the full time, and put the service battery into the console. The console starts without the power switch. **Do not hold L, and do not select an item of a menu.** L starts Despertar del Cementerio, and some of its items erase the flash memory.
+4. Wait 30 seconds, and then remove the battery. The [LEDs](rom-dump.md#leds) give no sign.
 5. Put the usual battery back, and make sure that the console starts as before.
 
 [Read the dump](dump-your-boot-rom.md#4-read-the-dump-on-the-computer) to `firmware/console/bootrom-1.bin`. Do the steps again for `bootrom-2.bin`, and compare them with `cmp`. Then make a second NAND image. Compare it with the first one. Its firmware writes to `flash1` at a usual start, so explain each difference.
