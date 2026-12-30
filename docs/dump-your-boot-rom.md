@@ -286,6 +286,11 @@ You see no text. The first command must be correct before you use the second one
 
 The loader must be of the old type, because newer ones hide the boot ROM. TimeMachine has the two types, and its page tells which one has no access to the boot ROM. [4]
 
+There are two ways to write a loader to the stick:
+
+- **You have a file with a loader.** [The magic Memory Stick](magic-memory-stick.md#make-a-magic-stick) tells how to write it with our script, and how to undo this. The script does not contain a loader.
+- **You use the program of ARK-4.** The text below tells about it.
+
 ARK-4 has a program for the computer, [MagicMemoryCreator](https://github.com/PSP-Archive/ARK-4/tree/7c03c3735503dc3fad999f4687b890fefef6467d/contrib/PC/MagicMemoryCreator), which writes a loader to a stick. Use the one in a complete release of ARK-4, because the folder in the source does not have all files. These options are important: [5]
 
 - **"Legacy IPL (1000s and early 2000s ONLY!)"** selects the old type. Without it, the tool will probably tell `Error 6`.
@@ -293,7 +298,7 @@ ARK-4 has a program for the computer, [MagicMemoryCreator](https://github.com/PS
 
 > **WARNING: this program writes directly to a disk, and it needs the rights of the administrator.** If you select an incorrect disk, you lose the data of that disk. Disconnect all other USB disks first. Save the files of the stick, and compare the size and the name with `lsblk`.
 
-The stick must have sufficient space before its first partition. If it does not, it needs a new format, which erases all its files. [3]
+The stick must have sufficient space before its first partition. If it does not, it needs a [new format](magic-memory-stick.md#make-more-space), which erases all its files. [3]
 
 After "Inject IPL (ONLY!)", the stick has no list for the loader, and our tool needs one. Set `STICK` as in [step 1](#1-find-the-stick-and-save-its-files), and then make the list:
 

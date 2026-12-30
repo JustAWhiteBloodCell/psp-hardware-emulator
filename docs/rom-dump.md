@@ -161,7 +161,7 @@ Before the program writes the copies, it writes a report that is not complete. T
 
 ## A stick with no loader
 
-Use this selection if the stick has no Time Machine, or if its loader hides the boot ROM. A public loader must then go to the sectors before the partition. **We have no tool for this step, and we did not try it.** The guide tells [how people get a loader](dump-your-boot-rom.md#get-a-loader). We read the source of two loaders, and we took no code from them.
+Use this selection if the stick has no Time Machine, or if its loader hides the boot ROM. A public loader must then go to the sectors before the partition. [`tools/magic_stick.py`](magic-memory-stick.md) writes a loader file that you supply. **We did not try it with a real stick.** The guide tells [how people get a loader](dump-your-boot-rom.md#get-a-loader). We read the source of two loaders, and we took no code from them.
 
 | | `tm_msipl_legacy.bin` of TimeMachine [2] | `MS_MULTI_LOADER` [1] |
 |---|---|---|
@@ -176,13 +176,7 @@ Use this selection if the stick has no Time Machine, or if its loader hides the 
 
 All facts of the table are `documented` in the source, but nobody of us started the loaders. The usual file `tm_msipl.bin` resets the CPU, so it is not correct for a dump.
 
-Before a write to these sectors, save them. This command only reads the stick. Replace `sdX` with its name:
-
-```bash
-sudo dd if=/dev/sdX of=firmware/console/stick-start.bin bs=512 count=63
-```
-
-If the first partition does not start at sector 63, use its number for `count`. `sudo fdisk -l /dev/sdX` shows it.
+The script saves the old sectors before it writes. [The magic Memory Stick](magic-memory-stick.md#sectors) has all sectors and the steps.
 
 ## Tests
 
