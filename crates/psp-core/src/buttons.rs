@@ -36,6 +36,12 @@ impl Buttons {
         Self(self.0 | 1 << button as u32)
     }
 
+    /// The buttons that are pressed in one of the two.
+    #[must_use]
+    pub fn with_all(self, other: Self) -> Self {
+        Self(self.0 | other.0)
+    }
+
     pub(crate) fn has(self, button: Button) -> bool {
         self.0 & 1 << button as u32 != 0
     }

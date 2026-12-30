@@ -43,6 +43,14 @@ impl Back {
         })
     }
 
+    /// Makes the programs for the GPU too. The renderer shows its pictures in this image.
+    pub fn with_screen(device: Device, screen: Rc<ScreenImage>) -> Result<Self, Error> {
+        let geometry = Geometry::new(&device)?;
+        let pipelines = Pipelines::new(&device)?;
+        let back = Self::new(device, geometry, pipelines)?;
+        Ok(Self { screen, ..back })
+    }
+
     fn draw(&mut self, work: Work) -> Result<(), Error> {
         let sampling = self.sampling(&work)?;
         let steps = work.steps.into_iter();

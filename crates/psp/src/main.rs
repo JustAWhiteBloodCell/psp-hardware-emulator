@@ -1,12 +1,13 @@
 use psp::{
     console_folder::{ConsoleFolder, take_boot_rom},
     ppm,
-    run::{Frames, Request},
+    run::{Frames, ONE_THREAD, Request},
+    service::{self, Link},
     test_picture,
     window::Window,
 };
 use psp_core::screen::{HEIGHT, PixelFormat, WIDTH, to_rgb};
-use std::{env, error::Error, fs, path::Path, process::ExitCode};
+use std::{env, error::Error, fs, path::Path, process::ExitCode, rc::Rc};
 
 const USAGE: &str = "usage: psp [OPTION]
   no option       show the test picture in a window
@@ -33,13 +34,15 @@ const USAGE: &str = "usage: psp [OPTION]
          [--accept-certificates] [--video-never-ready] [--interpreter]
          [--fast-stalls] [--save-state FILE STEP]... [--load-state FILE]
          [--menu-state FILE] [--watch-pixel X Y FRAME]
-         [--draw-pictures FOLDER FRAME] [--sdl-window]
+         [--draw-pictures FOLDER FRAME] [--sdl-window] [--one-thread]
                   start the machine and stop it after STEPS. --picture writes
                   the last picture of the firmware to a PPM file. --pictures writes one PPM file
                   for each FRAMES frames. --press presses a button from
                   the frame FIRST to the frame LAST. --window shows each picture.
                   The GPU draws the window. --sdl-window draws it with the
                   renderer of SDL. Try this if the picture is not smooth.
+                  --one-thread runs the console and the window in one thread.
+                  It is slower, and it is for tests.
                   --gpu-window has no effect. Old commands can have it.
                   --move-stick moves the analog stick in the same way. X and Y
                   are from 0 (left, up) to 255 (right, down).
@@ -108,12 +111,19 @@ fn run() -> Result<ExitCode, Box<dyn Error>> {
         ["--capture", file] => fs::write(file, Window::open()?.capture_picture(&rgb)?)?,
         ["--capture-window", file] => fs::write(file, Window::open()?.capture(&rgb)?)?,
         ["--boot", boot_rom, nand, keys, steps, ref options @ ..] => {
-            return Request::new([boot_rom, nand, keys], steps, options)?.run();
+            return in_threads(options, |link| {
+                let request = Request::new([boot_rom, nand, keys], steps, options)?;
+                request.with_link(link).run()
+            });
         }
         ["--console", folder, ref options @ ..] => {
-            return with_console(folder, options, play);
+            return in_threads(options, |link| {
+                with_console(folder, options, |request| request.with_link(link).run())
+            });
         }
-        ["--measure-windows", folder] => return with_console(folder, &[], measure),
+        ["--measure-windows", folder] => {
+            return with_console(folder, &[], |request| measure(&request));
+        }
         _ => return Err(USAGE.into()),
     }
     Ok(ExitCode::SUCCESS)
@@ -123,18 +133,27 @@ fn run() -> Result<ExitCode, Box<dyn Error>> {
 fn with_console(
     folder: &str,
     options: &[&str],
-    run: fn(&Request<'_>) -> Result<ExitCode, Box<dyn Error>>,
+    run: impl FnOnce(Request<'_>) -> Result<ExitCode, Box<dyn Error>>,
 ) -> Result<ExitCode, Box<dyn Error>> {
     let (boot_rom, options) = take_boot_rom(options)?;
     let console = ConsoleFolder::open(Path::new(""), folder, boot_rom)?;
     let all_options: Vec<_> = console.options().iter().map(String::as_str).collect();
     let all_options = [all_options, options].concat();
     let files = console.files().each_ref().map(String::as_str);
-    run(&Request::new(files, &u64::MAX.to_string(), &all_options)?)
+    run(Request::new(files, &u64::MAX.to_string(), &all_options)?)
 }
 
-fn play(request: &Request<'_>) -> Result<ExitCode, Box<dyn Error>> {
-    request.run()
+/// The run gets its own thread, and the main thread has the window, the sound and the GPU.
+fn in_threads(
+    options: &[&str],
+    run: impl FnOnce(Option<Rc<Link>>) -> Result<ExitCode, Box<dyn Error>> + Send,
+) -> Result<ExitCode, Box<dyn Error>> {
+    if options.contains(&ONE_THREAD) {
+        return run(None);
+    }
+    // An error of SDL cannot go to a different thread.
+    let run = |link| run(Some(link)).map_err(|error| error.to_string());
+    Ok(service::run(run)??)
 }
 
 fn measure(request: &Request<'_>) -> Result<ExitCode, Box<dyn Error>> {

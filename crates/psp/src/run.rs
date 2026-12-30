@@ -6,6 +6,7 @@ use crate::{
     boot, disc_options,
     draw_pictures::DrawPictures,
     graphics,
+    host::Connection,
     menu_state::MenuState,
     next_run,
     pixel_watch::PixelWatch,
@@ -13,6 +14,7 @@ use crate::{
     ppm,
     presses::Presses,
     series::Series,
+    service::Link,
     session::{STEPS_PER_FRAME, Session, frame, show_texts},
     slot::{Removals, Slots},
     states::{self, States},
@@ -31,6 +33,9 @@ use std::{error::Error, fs, num::NonZeroU64, process::ExitCode, rc::Rc, slice::I
 pub use window_measurement::Frames;
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
+
+/// The run and the window are in one thread. This is for tests and to find an error.
+pub const ONE_THREAD: &str = "--one-thread";
 
 /// They have approximately 200 MB.
 const MOST_DRAW_PICTURES: usize = 500;
@@ -179,6 +184,8 @@ impl<'a> Request<'a> {
             "--accept-certificates" => self.accepts_each_certificate = true,
             "--show-reads" => self.shows_reads = true,
             "--window" => self.window.is_open = true,
+            // `main.rs` already used it.
+            ONE_THREAD => {}
             "--gpu-window" => self.window.names_gpu = true,
             "--sdl-window" => self.window.names_sdl = true,
             "--fast-stalls" => self.graphics.stalls = Stalls::Fast,
@@ -232,7 +239,7 @@ impl<'a> Request<'a> {
             presses: &self.presses,
             stick_moves: &self.stick_moves,
             slots,
-            host: Box::new(self.window.open_host(&self.graphics.gpu)?),
+            host: self.open_host()?,
             series: self.series_after(first / STEPS_PER_FRAME),
             power_notice: PowerNotice::default(),
             menu_state,
@@ -250,6 +257,20 @@ impl<'a> Request<'a> {
         }
         session.end(&machine)?;
         Ok(code)
+    }
+
+    fn open_host(&self) -> Result<Box<dyn Connection>> {
+        Ok(match &self.graphics.link {
+            Some(link) => Box::new(link.open_host(self.window)?),
+            None => Box::new(self.window.open_host(&self.graphics.gpu)?),
+        })
+    }
+
+    /// The window, the sound and the GPU are at the other end of the link.
+    #[must_use]
+    pub fn with_link(mut self, link: Option<Rc<Link>>) -> Self {
+        self.graphics.link = link;
+        self
     }
 
     /// The machine has all options that are not a file for the next run and not a medium. Also a

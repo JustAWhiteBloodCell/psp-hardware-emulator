@@ -8,10 +8,11 @@ use crate::{
     frame_times::FrameTime,
     graphics::Gpu,
     layout::{self, Layout},
-    menu::{Item, Status},
+    menu::{Item, Menu, Status, Text},
     menu_bar,
     pace::Pace,
     ppm,
+    service::user::Input,
 };
 use gpu_screen::GpuScreen;
 use psp_core::{
@@ -167,6 +168,15 @@ impl Window {
         result
     }
 
+    pub fn is_closed(&self) -> bool {
+        self.is_closed
+    }
+
+    /// The program can still save its files while the user does not see the window.
+    pub fn hide(&self) {
+        self.screen.window().clone().hide();
+    }
+
     /// The pictures that came to the window without the memory of the machine.
     pub fn direct_pictures(&self) -> u64 {
         self.direct_pictures
@@ -190,7 +200,7 @@ impl Window {
         self.is_closed |= result.is_err();
         result?;
         self.wait();
-        self.handle_events();
+        self.read_events();
         Ok(if self.is_closed {
             ControlFlow::Break(())
         } else {
@@ -244,6 +254,11 @@ impl Window {
         self.controls.input.take()
     }
 
+    /// The same for the other thread, with the stick.
+    pub fn take_input(&mut self) -> Input {
+        Input::take(&mut self.controls.input)
+    }
+
     pub fn stick(&self) -> Stick {
         self.controls.input.stick()
     }
@@ -269,12 +284,16 @@ impl Window {
         }
     }
 
-    fn handle_events(&mut self) {
+    /// Tells if the window must show its picture again.
+    pub fn read_events(&mut self) -> bool {
+        let bar = bar(&self.controls.menu);
+        let mut has_change = false;
         let layout = Layout::new(self.screen.window().size());
         for mut event in self.events.poll_iter() {
             if let Event::MouseButtonDown { x, y, .. } = &mut event {
                 (*x, *y) = layout.find(*x, *y);
             }
+            has_change |= matches!(event, Event::Window { .. });
             match self.controls.handle(&event) {
                 Some(Item::End) => self.is_closed = true,
                 Some(item @ (Item::Stick | Item::Disc | Item::Save | Item::Load)) => {
@@ -298,7 +317,13 @@ impl Window {
                 self.open_gamepads.retain(Gamepad::connected);
             }
         }
+        has_change || bar != self::bar(&self.controls.menu)
     }
+}
+
+/// All that the user sees on the menu bar.
+fn bar(menu: &Menu) -> (Vec<Text>, Option<String>, Option<Text>) {
+    (menu.texts(), menu.message().map(str::to_owned), menu.note())
 }
 
 impl Picture {
@@ -312,6 +337,10 @@ impl Picture {
 
     pub fn from_memory(machine: &Machine) -> Result<Self, Box<dyn Error>> {
         Ok(machine.picture()?.map_or(Self::Off, Self::Rgb))
+    }
+
+    pub fn bytes(&self) -> usize {
+        self.rgb().map_or(0, <[u8]>::len)
     }
 
     fn rgb(&self) -> Option<&[u8]> {

@@ -358,12 +358,31 @@ The renderer has two parts, so that they can operate in different threads.
 
 ### Renderer in two threads
 
-`RemoteRenderer` has the front, and `RemoteBack` has the back. `remote.rs` puts the orders into messages for the other thread. The emulator program does not use them yet.
+`RemoteRenderer` has the front, and `RemoteBack` has the back. `remote.rs` puts the orders into messages for the other thread.
 
 - **The guest cannot see the threads.** The memory of the PSP changes only in the thread of the emulator, and only after an answer. The tests compare the bytes of the memory with those of `GpuRenderer`, with different delays in the two threads.
 - **A message has 32 orders or a little more than 4 MB**, because each message can wake the other thread. We selected the numbers ourselves. A read of pixels and a new picture send the waiting orders immediately.
 - **An error of the GPU** goes to the terminal. The back then does no more work, and the front stops the machine at its next message or answer. This can be some draws later than with one thread. The step of the stop depends on the time of the host, so it can be different in each run. The files that the program then keeps can also be different.
 - **The end of one thread** closes the queue, so the other thread gets an error and does not wait without an end.
+
+### Threads of the program
+
+The console runs in its own thread. The main thread is a service for it, because SDL needs the main thread for the window and the events.
+
+| Thread | Work |
+|---|---|
+| Emulator | Makes the machine and runs it. It has the front of the renderer, the files of the user, the saves and the speed limit |
+| Main thread (`service/main_thread.rs`) | Has SDL, the device of the GPU, the backs of the renderers, the window, the menu bar, the sound and the controllers |
+
+`service/link.rs` is the connection. One [queue](#queue-of-the-renderer) has all messages, so a picture always comes after the draws before it. The memory of the PSP and the machine never go to the main thread.
+
+- **Input.** The main thread reads the events each 8 ms, also between two messages, and after each picture. The emulator takes the input at the end of its frame. A short press in a slow frame is not lost.
+- **Menu bar.** The main thread shows the last picture again if the menu changes. Thus the bar reacts also if the emulator is slow. A long call of the GPU still stops it.
+- **Speed limit.** The emulator waits after it sent its frame, so the GPU can draw at the same time. A maximum of one frame is not shown yet.
+- **End.** If the user closes the window, it goes away immediately. The emulator completes its frame and writes the files. SIGINT and SIGTERM do the same without a window.
+- **Load of a state.** The new machine gets its own renderer with a number. The old one ends after that.
+- **An error of the window** ends the run after the present frame. If it comes after the last frame, the program gives it at its end.
+- **One thread.** The option `--one-thread` does all work in the main thread. The result must be the same. Use it to find out if an error comes from the threads. `--measure-windows` always uses one thread.
 
 ### Queue of the renderer
 

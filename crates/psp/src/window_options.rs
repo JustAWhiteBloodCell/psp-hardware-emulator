@@ -3,7 +3,7 @@
 use crate::{graphics::Gpu, host::Host, window::Window};
 use std::error::Error;
 
-#[derive(Default)]
+#[derive(Clone, Copy, Default)]
 pub struct Options {
     pub is_open: bool,
     /// The GPU is the default, so this changes nothing. Commands from before that can have it.
@@ -12,7 +12,7 @@ pub struct Options {
 }
 
 impl Options {
-    pub fn examine(&self) -> Result<(), Box<dyn Error>> {
+    pub fn examine(self) -> Result<(), Box<dyn Error>> {
         if self.names_gpu && self.names_sdl {
             return Err("use only one of --gpu-window and --sdl-window".into());
         }
@@ -27,7 +27,7 @@ impl Options {
         Ok(())
     }
 
-    pub fn open_host(&self, gpu: &Gpu) -> Result<Host, Box<dyn Error>> {
+    pub fn open_host(self, gpu: &Gpu) -> Result<Host, Box<dyn Error>> {
         if !self.is_open {
             return Host::without_window();
         }

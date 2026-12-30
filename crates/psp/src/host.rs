@@ -112,7 +112,7 @@ impl Connection for Host {
     }
 }
 
-fn read_signals(events: &mut EventPump) -> ControlFlow<()> {
+pub fn read_signals(events: &mut EventPump) -> ControlFlow<()> {
     // Read all events, so that the queue of SDL does not become full.
     let quits = events
         .poll_iter()

@@ -3,6 +3,7 @@
 use crate::{
     draw_watch::{DrawWatch, WatchingRenderer},
     renderer::{GpuRenderer, screen_image::ScreenImage},
+    service::Link,
 };
 use psp_core::graphics_engine::{GraphicsEngine, Stalls, renderer::Renderer};
 use sdl3::gpu::{Device, ShaderFormat};
@@ -18,6 +19,8 @@ pub struct Options {
     pub stalls: Stalls,
     pub watches: Vec<Rc<dyn DrawWatch>>,
     pub gpu: Gpu,
+    /// The GPU is in the main thread, and this run is not. Then `gpu` has no use.
+    pub link: Option<Rc<Link>>,
 }
 
 /// All machines of one run use the same device, because a window can have only one. They share
@@ -57,15 +60,17 @@ pub fn engine(options: &Options) -> GraphicsEngine {
 }
 
 pub fn engine_with_renderer(options: &Options) -> Result<GraphicsEngine, Box<dyn Error>> {
-    let renderer =
-        renderer(&options.gpu).map_err(|error| format!("there is no renderer: {error}"))?;
-    let mut renderer: Box<dyn Renderer> = Box::new(renderer);
+    let mut renderer =
+        renderer(options).map_err(|error| format!("there is no renderer: {error}"))?;
     for watch in &options.watches {
         renderer = Box::new(WatchingRenderer::new(renderer, watch.clone()));
     }
     Ok(GraphicsEngine::with_renderer(renderer).with_stalls(options.stalls))
 }
 
-fn renderer(gpu: &Gpu) -> Result<GpuRenderer, Box<dyn Error>> {
-    Ok(GpuRenderer::new(gpu.device()?)?.with_screen(gpu.screen.clone()))
+fn renderer(Options { gpu, link, .. }: &Options) -> Result<Box<dyn Renderer>, Box<dyn Error>> {
+    Ok(match link {
+        Some(link) => Box::new(link.renderer()?),
+        None => Box::new(GpuRenderer::new(gpu.device()?)?.with_screen(gpu.screen.clone())),
+    })
 }

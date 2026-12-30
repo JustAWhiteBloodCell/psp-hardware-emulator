@@ -80,6 +80,24 @@ fn a_run_continues_in_the_middle_of_a_frame() {
     });
 }
 
+/// See docs/design.md#threads-of-the-program
+#[test]
+fn one_thread_and_two_threads_give_the_same_state() {
+    with_files("state-threads", &COUNT, |files| {
+        let paths = ["one", "two"].map(|name| near(files, name));
+        let [one, two] = paths.each_ref();
+        let save = |path| ["--save-state", path, "9000000"];
+        let text = run(
+            files,
+            "9000000",
+            &[&save(one)[..], &["--one-thread"]].concat(),
+        );
+        assert_eq!(run(files, "9000000", &save(two)), text);
+        let [one, two] = [one, two].map(|path| fs::read(path).unwrap());
+        assert!(one == two, "the states are different");
+    });
+}
+
 /// The buttons come from the options of the new run, and not from the state.
 #[test]
 fn a_loaded_run_presses_its_own_buttons() {

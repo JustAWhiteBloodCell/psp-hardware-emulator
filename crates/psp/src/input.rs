@@ -90,7 +90,7 @@ impl Input {
     pub fn release_keys(&mut self) {
         self.held
             .retain(|(source, _)| !matches!(source, Source::Key(_)));
-        self.pressed = self.held.iter().map(|&(_, button)| button).collect();
+        self.pressed = self.held();
     }
 
     /// The left stick of the controller has the same directions as the stick of the PSP.
@@ -108,12 +108,19 @@ impl Input {
         self.stick
     }
 
+    /// The buttons that are down now, without the new presses that the user already released.
+    pub fn held(&self) -> Buttons {
+        self.held.iter().map(|&(_, button)| button).collect()
+    }
+
     /// The buttons for the next frame.
     pub fn take(&mut self) -> Buttons {
-        let pressed = std::mem::take(&mut self.pressed);
-        self.held
-            .iter()
-            .fold(pressed, |buttons, &(_, button)| buttons.with(button))
+        self.take_presses().with_all(self.held())
+    }
+
+    /// Only the new presses. A button that stays down is not one of them.
+    pub fn take_presses(&mut self) -> Buttons {
+        std::mem::take(&mut self.pressed)
     }
 }
 
