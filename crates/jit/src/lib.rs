@@ -2,9 +2,12 @@
 
 mod block;
 mod calculation;
+mod compiler;
 mod context;
 mod emitter;
 mod host;
 mod links;
+mod runner;
 
 pub use host::Unavailable;
+pub use runner::{Counts, Runner};
