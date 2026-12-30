@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/console-files", "crates/gpu", "crates/psp-core", "crates/psp"]
+members = ["crates/console-files", "crates/gpu", "crates/jit", "crates/psp-core", "crates/psp"]
 resolver = "3"
 
 [workspace.package]
@@ -42,6 +42,16 @@ verbose_bit_mask = "allow"
 # The tests calculate the SHA-1 of large files. The checks of a debug build stay on, and the
 # build does not need more time.
 [profile.dev.package.psp-core]
+opt-level = 1
+
+# The tests translate thousands of blocks.
+[profile.dev.package.cranelift-codegen]
+opt-level = 1
+
+[profile.dev.package.cranelift-frontend]
+opt-level = 1
+
+[profile.dev.package.regalloc2]
 opt-level = 1
 
 # A calculation that is too large stops the emulator, also in a release build.
