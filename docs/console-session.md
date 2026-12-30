@@ -88,6 +88,7 @@ Do these only after the dump, in this sequence:
 1. [The evening of the measurement](measurement-evening.md). All its programs are ready.
 2. The registers at the first moment after the power-on. The program of step 4 can also save them. See the open questions of the [system registers](hardware/sysreg.md) and the [memory protection](hardware/memory-protection.md). Leave out the fuse ID.
 3. The [smallest tests for the MP3 decoder](hardware/vme.md#smallest-tests-for-the-mp3-decoder). We must write this program first, and it needs a separate yes of the owner.
+4. The [cause of the LEDs that did not operate](rom-dump.md#why-did-the-leds-not-operate). The dump program must write two more things to its report: if syscon answered each command, and the values of the GPIO registers. We must change the program first. Do not ask the owner for a run only for this. Do it together with a different test that starts from the stick.
 
 ## Report
 
