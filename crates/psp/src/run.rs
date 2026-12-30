@@ -20,6 +20,7 @@ use crate::{
     video_library::HostDecoder,
     window_options,
 };
+use jit::Runner;
 use psp_core::{
     graphics_engine::{GraphicsEngine, Stalls},
     machine::Machine,
@@ -52,6 +53,7 @@ pub struct Request<'a> {
     window: window_options::Options,
     accepts_each_certificate: bool,
     has_busy_video_unit: bool,
+    uses_interpreter: bool,
     graphics: graphics::Options,
 }
 
@@ -76,6 +78,7 @@ impl<'a> Request<'a> {
             window: window_options::Options::default(),
             accepts_each_certificate: false,
             has_busy_video_unit: false,
+            uses_interpreter: false,
             graphics: graphics::Options::default(),
         };
         let mut options = options.iter();
@@ -172,6 +175,7 @@ impl<'a> Request<'a> {
             }
             "--refuse-disc" => self.disc.refuses = true,
             "--video-never-ready" => self.has_busy_video_unit = true,
+            "--interpreter" => self.uses_interpreter = true,
             "--accept-certificates" => self.accepts_each_certificate = true,
             "--show-reads" => self.shows_reads = true,
             "--window" => self.window.is_open = true,
@@ -248,8 +252,9 @@ impl<'a> Request<'a> {
         Ok(code)
     }
 
-    /// The machine has all options that are not a file for the next run and not a medium.
-    fn new_machine(&self, engine: GraphicsEngine) -> Result<Machine> {
+    /// The machine has all options that are not a file for the next run and not a medium. Also a
+    /// load from the menu bar uses it.
+    pub fn new_machine(&self, engine: GraphicsEngine) -> Result<Machine> {
         let mut machine = boot::load(self.files, self.accepts_each_certificate, engine)?;
         if self.disc.refuses {
             machine.refuse_discs();
@@ -258,6 +263,9 @@ impl<'a> Request<'a> {
             machine.keep_video_unit_busy();
         }
         machine.connect_video_decoder(<HostDecoder>::default());
+        if !self.uses_interpreter {
+            use_machine_code(&mut machine);
+        }
         Ok(machine)
     }
 
@@ -306,4 +314,15 @@ fn save_picture(machine: &Machine, file: &str) -> Result<()> {
     fs::write(file, ppm::encode(&rgb, WIDTH, HEIGHT))
         .map_err(|error| format!("{file}: {error}"))?;
     Ok(())
+}
+
+/// The result is the same as with only the interpreter. See docs/jit.md
+fn use_machine_code(machine: &mut Machine) {
+    match Runner::new(Runner::USUAL_RUNS) {
+        Ok(runner) => {
+            let runner = runner.with_warning(|text| eprintln!("warning: {text}"));
+            machine.cpu.set_translator(Box::new(runner));
+        }
+        Err(reason) => eprintln!("warning: {reason}, so the emulator uses the interpreter"),
+    }
 }

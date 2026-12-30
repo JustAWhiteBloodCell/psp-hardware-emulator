@@ -30,7 +30,7 @@ const USAGE: &str = "usage: psp [OPTION]
          [--disc-region CODE]... [--remove-disc FIRST LAST]...
          [--memory-stick FILE] [--memory-stick-changes FILE]
          [--remove-memory-stick FIRST LAST]... [--show-reads]
-         [--accept-certificates] [--video-never-ready]
+         [--accept-certificates] [--video-never-ready] [--interpreter]
          [--fast-stalls] [--save-state FILE STEP]... [--load-state FILE]
          [--menu-state FILE] [--watch-pixel X Y FRAME]
          [--draw-pictures FOLDER FRAME] [--sdl-window]
@@ -66,6 +66,8 @@ const USAGE: &str = "usage: psp [OPTION]
                   of the stick the guest read. After --load-state, it shows
                   only the reads after the load.
                   --accept-certificates accepts each certificate of the console.
+                  --interpreter makes no machine code for the CPU. This is
+                  slower, and the result is the same.
                   --video-never-ready lets the firmware continue without its
                   videos. No console does this.
                   --fast-stalls can be faster, but a program that reads the

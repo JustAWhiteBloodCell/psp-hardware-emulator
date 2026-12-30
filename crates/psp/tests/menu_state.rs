@@ -8,6 +8,7 @@ use psp::{
     boot,
     menu::Place,
     menu_state::MenuState,
+    run::Request,
     slot::{Removals, Slot, Slots},
 };
 use psp_core::{
@@ -296,4 +297,21 @@ fn the_reason_for_the_bar_has_no_path() {
     let reason = run.state.reason(&error);
     assert!(!reason.contains(file.as_str()), "{reason}");
     assert!(error.ends_with(reason) && !reason.is_empty(), "{reason}");
+}
+
+/// The program gives this function to each load from the menu bar.
+#[test]
+#[cfg(target_arch = "x86_64")]
+fn a_loaded_machine_uses_machine_code() {
+    let mut run = Run::new("menu-state-jit");
+    let mut machine = run.start();
+    run.state.save(&mut machine, 2 * FRAME, &run.slots).unwrap();
+    let files = ["rom", "nand", "keys"].map(|name| path(&run.folder, name));
+    for (options, has_machine_code) in [(&[][..], true), (&["--interpreter"], false)] {
+        let files = files.each_ref().map(String::as_str);
+        let request = Request::new(files, "1000", options).unwrap();
+        let make = || request.new_machine(GraphicsEngine::default());
+        let (loaded, _) = run.state.load(&mut run.slots, make).unwrap();
+        assert_eq!(loaded.cpu.has_translator(), has_machine_code);
+    }
 }

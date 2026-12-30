@@ -9,6 +9,7 @@ rust-version.workspace = true
 [dependencies]
 console-files = { path = "../console-files" }
 gpu = { path = "../gpu" }
+jit = { path = "../jit" }
 psp-core = { path = "../psp-core" }
 rust_h264 = "=0.6.1"
 sdl3 = { version = "0.24", features = ["use-pkg-config", "unsafe_textures"] }
