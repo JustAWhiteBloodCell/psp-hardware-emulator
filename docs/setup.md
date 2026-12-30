@@ -9,7 +9,7 @@ This lesson starts the menu of firmware 1.50 on a computer that has nothing yet.
 ## Before you start
 
 - **A computer with Debian 13.** A different Linux system needs the same programs, but its packages have other names.
-- **The updater of a firmware from Sony.** It is a file with the name `EBOOT.PBP`. The [quickstart](#quickstart) accepts each version from 1.50 to 2.50. 6.61 also needs [files of ARK-4](#start-661-with-ark-4) or a [dump of your boot ROM](#start-the-official-661). [The steps](#the-steps) are for 1.50. This repo has no firmware, and this page does not tell where to get it.
+- **The updater of a firmware from Sony.** It is a file with the name `EBOOT.PBP`. The [quickstart](#quickstart) accepts each version from 1.50 to 2.50. 6.61 also needs [files of ARK-4](#start-661-with-ark-4) or a [dump of your boot ROM](#start-the-official-661). 2.71 [needs a dump and one more key](#start-the-official-271). [The steps](#the-steps) are for 1.50. This repo has no firmware, and this page does not tell where to get it.
 - **A connection to the Internet**, for the downloads.
 
 Git ignores all your files in the folder `firmware/`. Do not share them.
@@ -305,6 +305,22 @@ Answer the questions of the firmware as in [Start 6.61 with ARK-4](#start-661-wi
 - **ARK-4 with your dump.** Give the two options `--ark` and `--boot-rom`. The console with ARK-4 then starts with your dump.
 - **Do not use the [desktop app](launcher.md#consoles) for this console now.** The app shows it, but it cannot give the dump to the emulator.
 
+## Start the official 2.71
+
+2.71 also starts with the boot ROM of your own console. ARK-4 is not for this version. You need three things:
+
+- The updater of 2.71, with the name `EBOOT.PBP`.
+- A [dump of your boot ROM](rom-dump.md).
+- The key `module-16d59e03-62` in `firmware/keys.txt`. **Our commands do not give this key,** and this page does not tell where to get it. Without it, the setup tells its name and stops before the build. See [Keys](../firmware/README.md#names-for-each-version).
+
+Use this command for the setup and for each later start:
+
+```bash
+python3 -I tools/start.py /path/to/EBOOT.PBP --boot-rom /path/to/dump.bin
+```
+
+Answer the questions of the firmware. Your console is then in `firmware/consoles/psp-271`.
+
 ## Insert a disc or a Memory Stick
 
 The two are options of the start. **If you want a different disc or a different stick, click `End` and start the program again.** While the program runs, the menu bar can only remove the present one and insert it again:
@@ -366,6 +382,8 @@ Official firmware starts only programs that Sony signed. 1.50 has [one exception
 | `... does not exist. See docs/playing.md` | The message starts with the absent file. `nand.bin` comes from step 7, `bootrom.bin` from step 5, and `keys.txt` from step 4 |
 | "The disc could not be read." in the menu | The usual cause is an image without region codes, made without `--invented-regions` (`inferred` from [two runs](#a-disc-without-region-codes)). Make a new image with this option in a new folder of a console, and do the first setup again. Other causes: the [type of the disc](hardware/umd.md#region-codes) does not agree with its region codes, or the ISO file has no [CD-XA data](hardware/umd.md#disc-image) |
 | `start: ... cannot read a disc, because its image has no region codes` | You made this console with an older command. Give its folder a different name, and use the same command again |
+| `start: firmware 2.71 needs a dump of the boot ROM of your own console` | Add `--boot-rom` with your dump. See [Start the official 2.71](#start-the-official-271) |
+| `start: no command gives these keys` | Add the keys with these names to `firmware/keys.txt`. See [Keys](../firmware/README.md#keys) |
 | `start: firmware 6.61 needs one of these` | Use one of the two commands that the message shows. See [Start 6.61 with ARK-4](#start-661-with-ark-4) and [Start the official 6.61](#start-the-official-661) |
 | `start: ... has the official firmware 6.61, which needs your dump of the boot ROM at each start` | Add `--boot-rom` with your dump |
 | `start: ... and your options are for ...` | The folder after `--console` has the other type of 6.61. Use the options of this console, or a new folder |
@@ -450,6 +468,17 @@ On 2026-12-29 we made this console with `tools/start.py`, `--boot-rom` and `--se
 4. We started the emulator directly with this image and the dump, with no display and with the software driver. After the questions of the firmware, the menu was there at frame 1500. The next start went to the menu with no question.
 
 We did not try the window that the command opens, a disc or a real GPU with this console.
+
+### The official 2.71
+
+On 2026-12-29 we made this console with `tools/start.py`, `--boot-rom` and `--setup-only`. We used the dump from the PSP-1001 of the owner. The keys, the programs and the Rust packages were on the computer before.
+
+1. The image was equal to the one of the [first trial](targets.md#firmware-271), which we made with separate steps.
+2. A second command without `--boot-rom` did not start the emulator. It told that this console needs the dump.
+3. A command for a new console without `--boot-rom` told that 2.71 needs the dump, and stopped.
+4. We started the emulator directly with this image and the dump, with no display and with the software driver. After the questions of the firmware, the menu was there at frame 1140. The next start went to the menu with no question.
+
+We did not try the window that the command opens, a disc or a real GPU with this console. Only a test examines the stop for an absent key.
 
 ### A disc without region codes
 

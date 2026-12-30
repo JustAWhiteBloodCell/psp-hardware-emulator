@@ -17,7 +17,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ark_files
-from check_keys import ALL_SLOTS, CONSOLE, FILES_1_50, FILES_2_00, FILES_6_61, UPDATER
+from check_keys import ALL_SLOTS, CONSOLE, FILES_1_50, FILES_2_00, FILES_2_71, FILES_6_61, UPDATER
 from fw_inventory import check_updater
 from id_storage import read_storage
 from ipl_image import ImageError
@@ -28,6 +28,7 @@ from setup_programs import find_tools, run
 TOP = Path(__file__).resolve().parent.parent
 NAMES = {**dict.fromkeys(("1.50", "1.51", "1.52"), UPDATER | FILES_1_50),
          **dict.fromkeys(("2.00", "2.01", "2.50"), UPDATER | FILES_2_00 | CONSOLE),
+         "2.71": UPDATER | FILES_2_71 | CONSOLE | ALL_SLOTS,
          ark_files.VERSION: UPDATER | FILES_6_61 | CONSOLE | ALL_SLOTS}
 FROM_UPDATER = "psar-names-"
 PPSSPP = "https://github.com/hrydgard/ppsspp"
@@ -48,13 +49,16 @@ CANNOT_START = """the emulator cannot start firmware {} now. It starts these: {}
 From 2.60, the first program of the firmware needs data of the real boot ROM. 1.00 needs a NAND
 dump."""
 # These start only with the dump of the user. See docs/hardware/boot.md#why-the-boot-rom-is-important
-NEEDS_BOOT_ROM = (ark_files.VERSION,)
+NEEDS_BOOT_ROM = ("2.71", ark_files.VERSION)
 TWO_WAYS = """firmware 6.61 needs one of these:
 1. The files of ARK-4, which is a custom firmware. Give the folder of your release:
   python3 -I tools/start.py {0} --ark /path/to/ARK4
 2. A dump of the boot ROM of your own console, for the firmware with no changes. docs/rom-dump.md
 tells how to make it:
   python3 -I tools/start.py {0} --boot-rom /path/to/dump.bin"""
+ONE_WAY = """firmware {} needs a dump of the boot ROM of your own console. docs/rom-dump.md tells how to
+make it:
+  python3 -I tools/start.py {} --boot-rom /path/to/dump.bin"""
 FORGOT_BOOT_ROM = """{} has the official firmware {}, which needs your dump of the boot ROM at each start:
   python3 -I tools/start.py {} --boot-rom /path/to/dump.bin"""
 OTHER_FIRMWARE = """{} has {}, and your options are for {}. Use the options of this console, or give a
@@ -108,6 +112,10 @@ def add_keys(necessary, updater, out):
         add_ppsspp_keys(out)
     if from_updater:
         run(sys.executable, "-I", "tools/name_list_key.py", updater)
+    absent = necessary - key_lines(TOP / "firmware/keys.txt").keys()
+    if absent:
+        raise SetupError(f"no command gives these keys: {', '.join(sorted(absent))}. Add them to "
+                         "firmware/keys.txt. See firmware/README.md", "absent-keys")
 
 
 def add_ppsspp_keys(out):
@@ -172,7 +180,7 @@ def make_stick(image, ark):
 
 
 def usual_folder(version, has_ark):
-    end = "-official" if version in NEEDS_BOOT_ROM and not has_ark else ""
+    end = "-official" if version == ark_files.VERSION and not has_ark else ""
     return TOP / "firmware/consoles" / f"psp-{version.replace('.', '')}{end}"
 
 
@@ -205,6 +213,13 @@ def is_ark(console):
     return (console / CUSTOM_FILE).exists()
 
 
+def no_way(args, version):
+    """The launcher app asks for the folder of ARK-4 after the code `needs-ark`."""
+    if version == ark_files.VERSION:
+        return SetupError(TWO_WAYS.format(same_words(args)), "needs-ark")
+    return SetupError(ONE_WAY.format(version, same_words(args)), "needs-boot-rom")
+
+
 def wants_ark(args, version, place):
     """The options decide. Without them, a console that is there decides."""
     if version not in NEEDS_BOOT_ROM or args.ark or args.boot_rom:
@@ -212,7 +227,7 @@ def wants_ark(args, version, place):
     places = [place] if place else [usual_folder(version, has_ark) for has_ark in (True, False)]
     console = next(filter(is_made, places), None)
     if not console:
-        raise SetupError(TWO_WAYS.format(same_words(args)), "needs-ark")
+        raise no_way(args, version)
     if not is_ark(console):
         raise SetupError(FORGOT_BOOT_ROM.format(console, version, same_words(args)), "needs-boot-rom")
     return True
@@ -338,7 +353,7 @@ def check(args, out):
     try:
         examine_version(version, args.ark)
         if version in NEEDS_BOOT_ROM and not (args.ark or args.boot_rom):
-            raise SetupError(TWO_WAYS.format(same_words(args)), "needs-ark")
+            raise no_way(args, version)
         if args.ark:
             ark_files.find(args.ark.resolve())
     except SetupError as error:

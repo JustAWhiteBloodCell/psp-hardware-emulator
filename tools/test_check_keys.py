@@ -49,9 +49,16 @@ class CheckKeysTest(unittest.TestCase):
         setup = tool.UPDATER | tool.CONSOLE | tool.ALL_SLOTS | {
             "module-0b000000-4e", "kirk1-ecdsa", "kirk17-curve", "psar-names-661"}
         _, text = self.run_tool(setup)
-        self.assertRegex(text, r"(?m)^complete +firmware 6\.61 with ARK-4$")
+        self.assertRegex(text, r"(?m)^complete +firmware 6\.61$")
         _, text = self.run_tool(setup - {"kirk17-curve"})
-        self.assertRegex(text, r"(?m)^not complete +firmware 6\.61 with ARK-4$")
+        self.assertRegex(text, r"(?m)^not complete +firmware 6\.61$")
+
+    def test_2_71_needs_the_table_of_its_list(self):
+        setup = tool.UPDATER | tool.CONSOLE | tool.ALL_SLOTS | {"module-16d59e03-62"}
+        _, text = self.run_tool(setup)
+        self.assertRegex(text, r"(?m)^complete +firmware 2\.71$")
+        _, text = self.run_tool(setup - {"module-16d59e03-62"})
+        self.assertRegex(text, r"(?m)^not complete +firmware 2\.71$")
 
     def test_each_absent_name_tells_what_it_prevents(self):
         _, text = self.run_tool(FOR_1_50 - {"kirk7-55"})

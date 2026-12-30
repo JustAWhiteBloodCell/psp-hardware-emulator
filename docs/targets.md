@@ -35,6 +35,24 @@ These versions are not targets, and the firmware suite does not start them. No v
 - 2.50 also starts a real game from an image, with the option `--disc`. The game shows its loading picture, its question about the Memory Stick, its title and its page for a player name, and it accepts the buttons. Without a stick, it continues. Its video plays, and we played a part of its first level.
 - [Tests with 1.51, 1.52, 2.00 and 2.01](#tests-with-151-152-200-and-201) and [tests with 2.50](#tests-with-250) tell what we tried after these starts. We looked at the pictures, but we have no hashes for them.
 
+### Firmware 2.71
+
+2.71 gets to its menu, from power-on. We used build `4a3c1ca` and the software driver. The firmware suite does not do this start.
+
+| Input | Contents |
+|---|---|
+| Boot ROM | A dump from the PSP-1001 of the owner. The dump is not in the project |
+| NAND image | The files of the updater with the [layer of the console](formats/psp-module.md#layer-of-the-console) on the modules of its list, the empty folders of `flash1`, and an invented region table |
+
+| Start | Buttons | Result |
+|---|---|---|
+| First | Right at the frames 640, 700, 760, 820, 880 and 940, and cross at the frame 1060 | The questions of the firmware, and then the menu. The run had 1918 frames |
+| Second, with the changes of the NAND and the state of syscon | None | The menu. The run had 1486 frames |
+
+- An image with the layer on all encrypted modules gives a black picture. This is different from 6.61.
+- [One command](setup.md#start-the-official-271) makes this console and starts it.
+- We did not start a game, and we did not listen to the sound.
+
 ### Firmware 3.52
 
 The official 3.52 also gets to its menu, from power-on. We used build `7d70f38` and the software driver. The firmware suite does not do this start.

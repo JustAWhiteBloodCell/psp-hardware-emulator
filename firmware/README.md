@@ -56,9 +56,10 @@ python3 -I tools/check_keys.py
 | All | `module-0e000000-51` | `55` | `kirk1` |
 | 1.50 to 1.52 | `module-00000000-42`, `module-02000000-45`, `module-03000000-46`, `module-0b000000-4e` | | |
 | 2.00 to 2.50 | `module-4467415d-59`, `module-207bbf2f-5a`, `module-3ace4dce-5b` | | The two names `module-console-` |
+| 2.71 | `module-16d59e03-62` | All | The two names `module-console-` |
 | 6.61 | `module-0b000000-4e` | All | The two names `module-console-`, `kirk1-ecdsa`, `kirk17-curve` and `psar-names-661` |
 
-Each table also needs the key `kirk7-NN` with the number at the end of its name. We decrypted all modules of 1.50 to 1.52, 2.00, 2.01 and 2.50, and recorded which names the tools used. For 6.61, we recorded the names for the setup only. The firmware brings the tables of its own modules, so the setup does not need `module-4c9494f0-43`, `module-380290f0-5a` and `module-457b90f0-5b`. Only a person who wants to decrypt these modules with `tools/decrypt_psp.py` needs them. A program or a game can use more key numbers. 6.61 also needs a [file of ARK-4](../docs/targets.md#firmware-661-with-ark-4). The versions from 2.71 have different tags and do not start now, so they are not in this list.
+Each table also needs the key `kirk7-NN` with the number at the end of its name. We decrypted all modules of 1.50 to 1.52, 2.00, 2.01 and 2.50, and recorded which names the tools used. For 6.61, we recorded the names for the setup only. The firmware brings the tables of its own modules, so the setup does not need `module-4c9494f0-43`, `module-380290f0-5a` and `module-457b90f0-5b`. Only a person who wants to decrypt these modules with `tools/decrypt_psp.py` needs them. A program or a game can use more key numbers. 2.71 and 6.61 also need a [dump of the boot ROM](../docs/rom-dump.md), or 6.61 needs [files of ARK-4](../docs/targets.md#firmware-661-with-ark-4). For 2.71, we recorded the names for the setup only. Its table is for the list of the modules, which tells the modules with the [layer of the console](../docs/formats/psp-module.md#layer-of-the-console). We did not examine which key numbers the running 2.71 uses.
 
 ### Where to get them
 
@@ -77,6 +78,7 @@ We used the commit `96a3b9134c` of PPSSPP, from 2026-11-26. A different version 
 | 18 tables | Yes. These are all tables for 1.50 to 2.50, but none for the modules of 6.61 |
 | `module-console-1`, `module-console-2` | Yes |
 | The three tables for the modules of 6.61 | No. We have no command for them, and the setup does not need them |
+| `module-16d59e03-62` | No. We have no command for it. Without it, the setup of 2.71 stops and tells its name |
 | `psar-names-661` | No. The updater program of 6.61 contains the key, and [`tools/name_list_key.py`](../docs/formats/psar.md#key-of-the-name-lists) reads it from your updater |
 | `kirk18` | No. It is in the hardware of one console, and we have no command for it |
 

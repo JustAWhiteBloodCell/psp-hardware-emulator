@@ -42,7 +42,7 @@ class StartTest(unittest.TestCase):
         self.patch("run", self.run_command, setup_programs)
         self.patch("absent_tools", lambda: [], setup_programs)
         names = frozenset({"kirk1", "module-console-1"})
-        self.patch("NAMES", {"1.50": names, "2.50": names, "6.61": names | {"psar-names-661"}})
+        self.patch("NAMES", {"1.50": names, "2.50": names, "2.71": names, "6.61": names | {"psar-names-661"}})
         self.patch("version_of", lambda _: self.version)
 
     def patch(self, name, value, module=tool):
@@ -326,6 +326,37 @@ class StartTest(unittest.TestCase):
         self.assertEqual(self.start_app(self.updater, "--console", console, "--ark", ark, answers=())[0], 1)
         self.assertEqual(self.start_official("--console", console), 0)
         self.assertFalse((console / "custom-firmware").exists())
+
+    def test_2_71_has_only_one_way(self):
+        self.version = "2.71"
+        event = self.start_app(self.updater)[1][-1]
+        self.assertEqual((event["code"], event["step"]), ("needs-boot-rom", None))
+        self.assertIn(f"start.py {self.updater} --boot-rom /path/to/dump.bin", event["text"])
+        self.assertNotIn("ARK", event["text"])
+        self.assertEqual(self.start(self.updater, "--boot-rom", self.make_dump()), 0)
+        self.assertTrue((self.top / "firmware/consoles/psp-271/nand.bin").exists())
+        self.commands.clear()
+        event = self.start_app(self.updater)[1][-1]
+        self.assertEqual(event["code"], "needs-boot-rom")
+        self.assertIn("psp-271 has the official firmware 2.71", event["text"])
+        self.assertEqual(self.commands, [])
+
+    def test_check_does_not_ask_for_ark_with_2_71(self):
+        """The launcher app asks for the folder of ARK-4 if needs_ark is true."""
+        self.version = "2.71"
+        for words, can_start in (((), False), (("--boot-rom", self.make_dump()), True)):
+            lines = io.StringIO()
+            self.patch("take_output", lambda lines=lines: lines)
+            self.assertEqual(self.start("--check", self.updater, *words), 0)
+            event = json.loads(lines.getvalue())
+            self.assertEqual((event["can_start"], event["needs_ark"]), (can_start, False))
+
+    def test_a_key_that_no_command_gives_is_an_error_before_the_long_work(self):
+        self.patch("NAMES", {"2.50": {"kirk1", "module-1", "module-2"}})
+        event = self.start_app(self.updater)[1][-1]
+        self.assertEqual((event["code"], event["step"]), ("absent-keys", "keys"))
+        self.assertIn("module-1, module-2", event["text"])
+        self.assertEqual(self.used("cargo"), [])
 
     def test_check_accepts_6_61_with_a_dump(self):
         """With a dump, only a console with ARK-4 needs the files of ARK-4."""
