@@ -184,7 +184,7 @@ On 2026-12-30 we tried more functions, from the menu of each version or from pow
 | Test | 2.71 | 3.52 | 6.61 |
 |---|---|---|---|
 | Second start | The menu, with no question | The same | The same |
-| Picture file | Our JPEG shows on the full screen, with no different pixel. No PNG showed: the button right did not go to the next file | The same | The same |
+| Picture file | Our JPEG and our PNG show on the full screen, with no different pixel. After the last file, the button R shows "There is no image available" | The same two files show, and the button R goes to the next file. The button right does not | The same as 3.52 |
 | [Silent MP3](formats/silent-mp3.md) | It plays to its end, and then our WAV file starts | It plays to its end, and then the next file starts | The same as 3.52 |
 | Theme | A yellow theme shows immediately | The same | The theme "Classic" shows immediately |
 | The setting after a new start | The next start from power-on has the theme | The same | The same |
@@ -195,7 +195,8 @@ These are the programs of the results:
 
 | Result | Program |
 |---|---|
-| Second start, picture file, MP3 and theme | `8cc8b68` |
+| Second start, JPEG, MP3 and theme | `8cc8b68` |
+| PNG | `51e5032` |
 | Games on 3.52 and 6.61 | `8cc8b68` |
 | Game on 2.71 | `1b551a9`, which has a correction for a [read of the UMD drive](hardware/umd.md) |
 | Sleep of 2.71 and 3.52 | `0e872b6` |
