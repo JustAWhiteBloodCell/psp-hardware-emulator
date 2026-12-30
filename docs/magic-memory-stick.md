@@ -420,7 +420,7 @@ We read these pages on 2026-12-29 and 2026-12-30. We took no code from them. The
 4. msipl_installer, [`msipl_installer.py`](https://github.com/draanPSP/msipl_installer/blob/57a158eafb0ec6920e9f25ac4ddc348208f403c6/msipl_installer.py): a different tool that writes a loader. It also starts at sector 16, and it also compares the loader with the space before the partition
 5. util-linux 2.41, manual page of `sfdisk`: the alignment of partitions
 6. TimeMachine, [`README.md`](https://github.com/draanPSP/timemachine/blob/a238eb0c170c32386365f29d1e2e4851dd176e73/README.md): the two types of the loader, the models and the path of the list
-7. TimeMachine, [`make_ms_ipl.py`](https://github.com/draanPSP/timemachine/blob/a238eb0c170c32386365f29d1e2e4851dd176e73/tools/psptools/make_ms_ipl.py): the form of the output
+7. TimeMachine, `make_ms_ipl.py` in the [source of that commit](https://github.com/draanPSP/timemachine/tree/a238eb0c170c32386365f29d1e2e4851dd176e73): the form of the output
 8. PSP_IPL_SDK, [`PANDORA/readme.txt`](https://github.com/mathieulh/PSP_IPL_SDK/blob/cf7fe15ca121d872bf99e24cbc0d17b93f384440/PANDORA/readme.txt): the types and sizes of sticks
 9. util-linux 2.41, manual page of `sfdisk`, "Input formats"
 10. Linux man-pages, [open(2)](https://man.archlinux.org/man/open.2.en), `O_EXCL`: the behavior for a block device
