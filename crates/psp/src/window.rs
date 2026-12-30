@@ -35,8 +35,21 @@ enum Screen {
     Sdl(SdlScreen),
 }
 
+/// What a frame shows.
+#[derive(Default)]
+pub enum Picture {
+    /// The screen is black.
+    #[default]
+    Off,
+    /// The colors have 3 bytes for each pixel.
+    Rgb(Vec<u8>),
+    /// The renderer of the console put it into the screen image.
+    Screen,
+}
+
 pub struct Window {
     screen: Screen,
+    picture: Picture,
     events: EventPump,
     gamepads: GamepadSubsystem,
     /// SDL sends the buttons of a controller only while it is open.
@@ -83,6 +96,7 @@ impl Window {
             .build()?;
         Ok(Self {
             screen: make(window)?,
+            picture: Picture::default(),
             events: sdl.event_pump()?,
             gamepads: sdl.gamepad()?,
             open_gamepads: Vec::new(),
@@ -125,14 +139,32 @@ impl Window {
     /// Shows the present picture of the machine. If the GPU draws the window and has the picture,
     /// this does not use the memory of the machine. See docs/design.md#window
     pub fn show_machine(&mut self, machine: &Machine) -> Result<ControlFlow<()>, Box<dyn Error>> {
-        match &mut self.screen {
-            Screen::Gpu(screen) if machine.show_picture()? => {
-                self.direct_pictures += 1;
-                let result = screen.show_screen(&self.controls.menu);
-                self.end_frame(result)
-            }
-            Screen::Gpu(_) | Screen::Sdl(_) => self.show(machine.picture()?.as_deref()),
-        }
+        let result = self.present(Picture::new(machine, self.uses_gpu())?);
+        self.end_frame(result)
+    }
+
+    /// Shows a picture and does not wait. After an error, the window is closed.
+    pub fn present(&mut self, picture: Picture) -> Result<(), Box<dyn Error>> {
+        self.direct_pictures += u64::from(matches!(picture, Picture::Screen));
+        self.set_picture(picture);
+        self.show_again()
+    }
+
+    /// `show_again` shows it.
+    pub fn set_picture(&mut self, picture: Picture) {
+        self.picture = picture;
+    }
+
+    /// Shows the last picture with the present menu bar.
+    pub fn show_again(&mut self) -> Result<(), Box<dyn Error>> {
+        let menu = &self.controls.menu;
+        let result = match (&mut self.screen, &self.picture) {
+            (Screen::Gpu(screen), Picture::Screen) => screen.show_screen(menu),
+            (Screen::Gpu(screen), picture) => screen.show(picture.rgb(), menu),
+            (Screen::Sdl(screen), picture) => screen.show(picture.rgb(), menu),
+        };
+        self.is_closed |= result.is_err();
+        result
     }
 
     /// The pictures that came to the window without the memory of the machine.
@@ -265,6 +297,27 @@ impl Window {
             } else if let Event::GamepadRemoved { .. } = event {
                 self.open_gamepads.retain(Gamepad::connected);
             }
+        }
+    }
+}
+
+impl Picture {
+    /// The picture uses the memory of the machine only if the screen image does not have it.
+    pub fn new(machine: &Machine, uses_gpu: bool) -> Result<Self, Box<dyn Error>> {
+        if uses_gpu && machine.show_picture()? {
+            return Ok(Self::Screen);
+        }
+        Self::from_memory(machine)
+    }
+
+    pub fn from_memory(machine: &Machine) -> Result<Self, Box<dyn Error>> {
+        Ok(machine.picture()?.map_or(Self::Off, Self::Rgb))
+    }
+
+    fn rgb(&self) -> Option<&[u8]> {
+        match self {
+            Self::Rgb(rgb) => Some(rgb),
+            Self::Off | Self::Screen => None,
         }
     }
 }
