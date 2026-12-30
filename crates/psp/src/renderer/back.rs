@@ -60,6 +60,7 @@ impl Back {
         if !self.waiting.has_space(&work.shapes, &sampling) {
             self.draw_waiting()?;
         }
+        let reads_old_colors = work.old_colors.are_necessary(sampling.is_opaque());
         self.waiting.add(Job {
             shape_size: work.shape_size,
             shapes: work.shapes,
@@ -67,7 +68,7 @@ impl Back {
             sampling,
             area: work.area,
             stride: work.stride,
-            reads_old_colors: work.reads_old_colors,
+            reads_old_colors,
             has_depth: work.has_depth,
         });
         Ok(())

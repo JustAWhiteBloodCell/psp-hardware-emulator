@@ -1282,6 +1282,26 @@ These statements are `inferred` from the places of the clocks. We did not measur
 - **The passes also cost time outside their clock.** Their removal gives 13.7 ms, but the clock shows 7.5 ms. Possibly the GPU and the other threads of the driver make the emulator slower (`guess`).
 - **The other parts are our own code:** the models, the groups, the textures, the release and the bytes for the shaders. A different GPU probably does not change them much.
 
+## Opaque shapes
+
+A frame at the start of the mission is approximately 34 ms faster, and a later one 79 ms, if [opaque shapes](design.md#opaque-shapes) do not read the old colors. We measured this on 2026-12-30 with the profile `fast`, the JIT, two threads and the GPU in a virtual machine. The program was a trial with the same renderer code. The runs had no window, and a load of 1.1 to 3.3. Each round has two runs of the old program, so their difference shows the error.
+
+| Scene | Round | Before, two runs | After | Passes for each frame before | After |
+|---|---|---|---|---|---|
+| Start of the mission | 1 | 128.8 and 134.1 ms | 94.4 ms | 2,231 and 2,214 | 649 |
+| | 2 | 133.3 and 127.5 ms | 98.9 ms | 2,231 and 2,247 | 649 |
+| Later in the mission | 1 | 183.0 and 182.1 ms | 105.7 ms | 3,900 | 598 |
+| | 2 | 181.5 and 179.8 ms | 100.3 ms | 3,900 | 598 |
+| | 3 | 196.8 and 194.1 ms | 112.0 ms | 3,893 and 3,904 | 598 |
+| | 4 | 177.1 and 183.4 ms | 103.5 ms | 3,893 and 3,904 | 598 |
+| Title | 1 | 10.6 and 10.0 ms | 10.2 ms | 43 | 42 |
+| Menu of 1.50 | 1 | 7.3 and 7.5 ms | 6.9 ms | 12 | 13 |
+
+- **The wait for the GPU is much shorter.** Later in the mission, it was 121 ms to 124 ms in rounds 3 and 4, and it is now 13 ms to 19 ms. The thread of the emulator is now the limit there.
+- **Two more rounds** of the later scene ran during a different measurement on the same disk. They gave 207 ms to 250 ms before, and 121 ms and 132 ms after. We repeated them as rounds 3 and 4.
+- **The pictures and the states are equal.** With the software driver, we compared the start of the mission (21 pictures), the later scene (16), the title (46), the menu of 6.61 (268) and the menu of 1.50 (1,064). With the GPU, we compared the start of the mission (46) and the later scene (61).
+- **Not measured.** The title and the menu of 1.50 have only one round, and we did not measure the time of the menu of 6.61. The GPU in the virtual machine does not tell the speed without one.
+
 ## Possible changes
 
 This is a proposal. The gains are calculated limits, not measurements. The emulator has A, most of D, and E now, and B was only a trial. [More waiting draws](#more-waiting-draws) has the measured gains of the two.

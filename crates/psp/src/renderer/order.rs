@@ -3,6 +3,7 @@
 
 use super::{
     Error,
+    opaque::OldColors,
     passes::Shapes,
     pipeline::Key,
     rules::Rules,
@@ -55,7 +56,7 @@ pub struct Work {
     pub area: Area,
     /// The stride of the color buffer.
     pub stride: u32,
-    pub reads_old_colors: bool,
+    pub old_colors: OldColors,
     pub has_depth: bool,
 }
 

@@ -27,6 +27,8 @@ pub struct Sampling {
 /// A texture on the GPU. The renderer keeps it for the next draws.
 pub struct Decoded {
     pub image: Image,
+    /// Each texel of each level has an alpha of 255.
+    is_opaque: bool,
     /// The size of the image.
     pub bytes: usize,
     places: [Place; MOST_LEVELS],
@@ -111,6 +113,15 @@ pub fn image_bytes(contents: &[Contents<'_>]) -> usize {
     (width * height * 4) as usize
 }
 
+impl Sampling {
+    /// The texture has no texel with an alpha below 255.
+    pub fn is_opaque(&self) -> bool {
+        self.texture
+            .as_ref()
+            .is_none_or(|texture| texture.is_opaque)
+    }
+}
+
 impl Decoded {
     pub fn new(
         device: &Device,
@@ -121,6 +132,7 @@ impl Decoded {
         let rgba = lines(&levels);
         let decoded = Self {
             image: Image::new(device, Kind::Color, width(&levels), height(&levels))?,
+            is_opaque: levels.iter().all(Texels::is_opaque),
             bytes: rgba.len(),
             places: places(&levels),
         };

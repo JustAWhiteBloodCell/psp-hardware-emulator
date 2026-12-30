@@ -637,7 +637,23 @@ Blending, the logic operations, the stencil test and a write mask for single bit
 - One type of blending needs no copy: the GE adds the new color to the old color, and the factor of the old color is 255. With this factor, the [formula](hardware/graphics-engine.md#blending) gives exactly the old color. Thus the shader calculates only the new part, and the GPU adds it. An invented surface with 4,864 triangles then needs 5 ms.
 - The buffer must have 32 bits for each pixel, because the GE drops the low bits of a shorter color after each shape. Logic operations, the stencil test and a write mask for single bits also need the copy. Dithering also needs it, because its value can be negative.
 - A draw that does not need the present pixels makes no copy and has one group.
+- An opaque shape makes no copy, because it covers the old colors. `opaque.rs` finds these draws. [Opaque shapes](#opaque-shapes) has the rule.
 - The renderer copies only the rectangle around the pixels that the groups of a [pass](#shared-passes) can change. `GpuRenderer::copied_pixels` counts them, so a test can find a copy that is not necessary.
+
+#### Opaque shapes
+
+The usual blending multiplies the new color by its alpha, and the old color by the inverse of this alpha. With an alpha of 255, the [formula](hardware/graphics-engine.md#blending) gives exactly the new color for each old color. A test compares all 65,536 pairs of a new and an old color. The GE adds the dither and drops the low bits after this, so they have no effect on the rule.
+
+Such a draw makes no copy, and the CPU does not read its positions. It can also share a pass with the draws before it, because the GPU draws the triangles of a pass in their sequence. A draw that reads the old colors still starts a new pass if it touches an opaque shape. If the CPU does not know the positions of the opaque shape, it uses the full drawing area.
+
+A draw is opaque if all these conditions are true:
+
+- It has the usual blending, and no stencil test, no logic operation and no write mask for single bits.
+- Each vertex has an alpha of 255. With light, the alpha is a product of the ambient light and the material, so the two must be 255. A vertex without a color has the alpha of the material.
+- Each texel of each used level has an alpha of 255, or the texture does not change the alpha. The back examines the texels when it decodes a texture, because the front does not know them. Different bytes or a different palette give a new texture, so the result is never old.
+- It is not a surface, because we did not examine the colors between its points. It has no smooth lines, because the GE calculates their alpha.
+
+A mix of texels with an alpha of 255 is also 255, and the filter reads no texel outside its level. The alpha of the color buffer does not change, because only the stencil test changes it.
 
 #### Positions from the GPU
 

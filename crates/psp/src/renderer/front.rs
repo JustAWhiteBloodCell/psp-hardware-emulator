@@ -6,6 +6,7 @@ use super::{
     decoded_textures::DecodedTextures,
     depth_target::Depths,
     geometry::Model,
+    opaque::OldColors,
     order::{Order, Orders, TextureNumber, Work},
     passes::Shapes,
     sampling::{self, Settings},
@@ -79,7 +80,7 @@ impl Front {
                 settings,
                 area,
                 stride: state.color_buffer().stride,
-                reads_old_colors: switches::reads_old_colors(state),
+                old_colors: OldColors::new(draw, state),
                 has_depth: switches::depth(state).is_some(),
             })))?;
         }

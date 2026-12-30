@@ -10,6 +10,7 @@ mod geometry;
 mod groups;
 mod kept_targets;
 mod lines;
+mod opaque;
 mod order;
 mod pass_settings;
 mod passes;

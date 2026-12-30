@@ -131,7 +131,7 @@ pub fn adds_to_old_color(state: &State) -> bool {
         && !keeps_single_bits(state)
 }
 
-fn keeps_single_bits(state: &State) -> bool {
+pub fn keeps_single_bits(state: &State) -> bool {
     let is_part = |kept: u8| kept != 0 && kept != 0xFF;
     state.write_mask().to_le_bytes().into_iter().any(is_part)
 }

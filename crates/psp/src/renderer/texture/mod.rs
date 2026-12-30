@@ -120,6 +120,13 @@ impl<'a> Source<'a> {
     }
 }
 
+impl Texels {
+    pub fn is_opaque(&self) -> bool {
+        let texels = self.rgba.as_chunks::<4>().0;
+        texels.iter().all(|&[.., alpha]| alpha == 0xFF)
+    }
+}
+
 impl Contents<'_> {
     pub fn decode(&self) -> Texels {
         let rgba = match &self.format {
