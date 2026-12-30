@@ -5,9 +5,15 @@ use std::{
     error::Error,
     fs::{File, TryLockError},
     path::Path,
+    thread,
+    time::{Duration, Instant},
 };
 
 const BOOT_ROM: &str = "--boot-rom";
+
+/// The window of the last run goes away before its program wrote all files. We selected the time
+/// ourselves.
+const WAIT_FOR_LOCK: Duration = Duration::from_secs(3);
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
@@ -94,15 +100,30 @@ fn complete_boot_rom(file: &Path) -> Result<String> {
 fn lock(folder: &Path) -> Result<File> {
     let path = folder.join("lock");
     let file = File::create(&path).map_err(|error| format!("{}: {error}", path.display()))?;
-    match file.try_lock() {
+    match try_lock_within(&file, WAIT_FOR_LOCK) {
         Ok(()) => Ok(file),
         Err(TryLockError::WouldBlock) => {
-            Err(format!("{} is in use by a different program", folder.display()).into())
+            let folder = folder.display();
+            let reason = "If you closed its window, it still saves its files. Try again later";
+            Err(format!("{folder} is in use by a different program. {reason}").into())
         }
         // Some file systems have no locks.
         Err(TryLockError::Error(error)) => {
             eprintln!("warning: {}: {error}", path.display());
             Ok(file)
+        }
+    }
+}
+
+/// Tries again until the time ends.
+fn try_lock_within(file: &File, time: Duration) -> std::result::Result<(), TryLockError> {
+    let start = Instant::now();
+    loop {
+        match file.try_lock() {
+            Err(TryLockError::WouldBlock) if start.elapsed() < time => {
+                thread::sleep(Duration::from_millis(20));
+            }
+            result => return result,
         }
     }
 }

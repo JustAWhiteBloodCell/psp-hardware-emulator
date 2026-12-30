@@ -108,7 +108,7 @@ The folder of a console has these files. Git does not copy it, so a new computer
 | `lock` | Nothing. It shows that a program uses the folder | The program |
 
 - The program never changes `nand.bin` and `stick.img`.
-- Only one program can use a folder at the same time. A second start gives an error and changes nothing. The system removes this lock when the first program ends, also after a crash, so you never have to delete the file `lock`. A run with `--boot` does not look at the lock.
+- Only one program can use a folder at the same time. A second start waits 3 seconds for the end of the first program, which possibly still saves. Then it gives an error and changes nothing. The system removes this lock when the first program ends, also after a crash, so you never have to delete the file `lock`. A run with `--boot` does not look at the lock.
 - A different folder is a different console, for example with a different firmware.
 - The keys and the boot ROM are the same for all consoles. The program reads them from `firmware/keys.txt` and `bootrom/build/bootrom.bin`. For one start, you can use [your own dump](#use-your-own-boot-rom-dump) of the boot ROM.
 - `--console` opens the window and also moves the clock by the time that passed after the last run. You can add each option of [`--boot`](../README.md#start-a-firmware).
@@ -225,7 +225,7 @@ We tried only one game: its title, its player name, the pages of its menus and t
 | "The game could not be started. (80020148)" | The program is not from Sony, or the package on the stick is not correct |
 | "Corrupted Data" in the list of the Memory Stick | The folder contains no correct package |
 | "... does not exist. See docs/playing.md" | You did not do a step of the [preparation](#preparation), or the name of the file is wrong |
-| "... is in use by a different program" | The emulator already runs with this folder. End that program first |
+| "... is in use by a different program" | The emulator already runs with this folder. End that program first. If you closed its window, it still saves its files, so wait and start again |
 | "File exists" | The file is from an earlier trial. Use it, or give a new name in all commands |
 | "a disc image must have sectors of 2048 bytes" | The disc is not an ISO file. A CSO file is compressed, so decompress it first |
 | "these changes are for a different NAND image" | You made a new image. Use the old image again, or make a new folder and do the first setup again |

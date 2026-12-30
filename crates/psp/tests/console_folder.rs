@@ -4,7 +4,7 @@
 mod temporary;
 
 use psp::console_folder::{ConsoleFolder, take_boot_rom};
-use std::fs;
+use std::{fs, thread, time::Duration};
 use temporary::Temporary;
 
 /// A place with the common files, and a folder with these files of a console.
@@ -85,6 +85,20 @@ fn a_folder_in_use_is_an_error_until_the_first_program_ends() {
     );
     drop(first);
     assert!(open(&place).is_ok());
+}
+
+/// The window goes away before the program wrote its files, and the user starts it again.
+#[test]
+fn a_new_start_waits_for_the_end_of_the_first_program() {
+    let place = make("console-wait", &["nand.bin"]);
+    let first = open(&place).unwrap();
+    thread::scope(|scope| {
+        scope.spawn(|| {
+            thread::sleep(Duration::from_millis(200));
+            drop(first);
+        });
+        assert!(open(&place).is_ok());
+    });
 }
 
 #[test]
