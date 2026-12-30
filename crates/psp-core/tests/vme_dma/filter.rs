@@ -86,6 +86,10 @@ fn an_unknown_end_of_a_sum_is_a_fault() {
 fn too_many_turns_are_a_fault() {
     for (loops, has_limit) in [
         ([0x0001_1FFF, 0x8000, 0xC000], false),
+        // The filter bank of the MP3 decoder.
+        ([0x0001_001F, 0x0001_800F, 0x0010_C110], false),
+        ([0x0001_23FF, 0x8000, 0xC000], false),
+        ([0x0001_2400, 0x8000, 0xC000], true),
         ([0x0001_1FFF, 0x0001_8001, 0xC000], true),
         ([0x0001_3FFF, 0x0001_BFFF, 0x0001_FFFF], true),
     ] {

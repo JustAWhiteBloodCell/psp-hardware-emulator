@@ -15,8 +15,8 @@ const OUTER: u32 = 0xC000;
 const REVERSED: u32 = 0x2003_0006;
 const REVERSED_BITS: u32 = 6;
 /// A limit of the emulator, so that no configuration stops it for a long time. The program uses
-/// 3,072 turns.
-const LARGEST_RUN: u64 = 0x2000;
+/// 9,216 turns.
+const LARGEST_RUN: u64 = 0x2400;
 
 /// One loop. Level 0 is the innermost one.
 #[derive(Clone, Copy)]
