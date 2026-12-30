@@ -319,6 +319,7 @@ impl Runner {
 
 impl Translator for Runner {
     fn run(&mut self, guest: &mut Guest<'_>) -> u32 {
+        debug_assert!(host::has_usual_numbers());
         let is_kernel = guest.mode.is_kernel;
         let limit = guest.limit;
         let mut remaining = limit;

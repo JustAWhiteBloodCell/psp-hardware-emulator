@@ -94,7 +94,7 @@ Machine code does the usual calculations, conversions, comparisons and moves. Th
 
 A denormal operand with a usual result stays in machine code. This is exact, because the control register changes only small results.
 
-A result that is not exact changes the flags of the control register. The block finds this from the numbers, and not from the flags of the host. See [FPU](hardware/fpu.md).
+A result that is not exact changes the flags of the control register. The block finds this from the numbers, and not from the flags of the host. The thread must have the usual rounding and denormal numbers of the host, and a debug build examines this at each start. See [FPU](hardware/fpu.md).
 
 ## VFPU
 
