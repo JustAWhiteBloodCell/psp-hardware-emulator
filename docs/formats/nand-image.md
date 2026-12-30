@@ -74,8 +74,8 @@ python3 -I tools/ipl_image.py IPL_BLOCKS firmware/nand/NAME.bin
 | From 5 | The IPL blocks, four in each NAND block |
 | All others | `0xFF` in all bytes, also in the spare data |
 
-- Table entries after the last block are `0xFFFF`. This block is not in the chip, so a read there is a visible error. The value in a real chip is unknown.
-- The page ECC of all pages is `0xFF`, because its algorithm is unknown. See [ECC](#ecc).
+- Table entries after the last block are `0xFFFF`. This block is not in the chip, so a read there is a visible error. A [dump of a PSP-1001 with 6.61](../hardware/nand.md#test-with-a-dump-of-a-psp-1001) has the value 0 there.
+- The page ECC of all pages is `0xFF`, and not the [correct value](../hardware/nand.md#ecc). See [ECC](#ecc).
 
 ## Full image
 
@@ -112,17 +112,34 @@ From version 3.00, the image has two more partitions:
 | Extended boot record of `flash3` | `0x742` | 1 |
 | `flash3`, FAT12 with no files | `0x743` | `0x3D` |
 
-We selected these values, because we have no dump:
+We selected these values before we had a dump. [Differences from a console](#differences-from-a-console) tells which ones are not equal:
 
 - The first blocks agree with the [partition table](#partition-table) of a console. The sizes leave one block for each extended boot record. This is a `guess`. With a third record at `0x702`, 125 blocks remain. That is 1.95 MiB, which agrees with the space for `flash2` and `flash3`.
-- `flash2` with its record has 1 MiB, and `flash3` has the remaining blocks. These sizes are a `guess`.
+- `flash2` with its record has 1 MiB. This is `verified` with the dump. `flash3` has the remaining blocks.
 - An image before version 3.00 has no `flash2` and no `flash3`. A console probably has them with each version, because the updater does not write the table. The versions that we tried start without them.
 - 6.61 needs `flash2`. A thread of `lfatfs.prx` opens `lflash0:0,2` and asks for its volume data. If the partition is absent, the open function of the driver ignores the error, and the driver then reads the address 4. `inferred` from `lfatfs.prx` 6.61 and from a run
 - `flash1` has the same [FAT parameters](#fat-parameters) as `flash0`. The updater does not format `flash1`, so a new console probably has a formatted one. This is a `guess`. The firmware [cannot repair](#repair-of-flash1) a `flash1` with no format.
-- Both partitions have type 1. This is a `guess`.
+- Both partitions have type 1. This is `verified` with the same dump.
 - All 1920 logical blocks have a number in the spare data, also the empty ones. If a number is absent, the IPL [writes a block](#start-of-the-flash-driver).
-- Spare bytes 8 to 11 are `0xFF`. This is a `guess`.
+- Spare bytes 8 to 11 are `0xFF`. A console has 0.
 - All files have the date 1980-01-01, so equal files always give an equal image.
+
+### Differences from a console
+
+We compared our image of 6.61 with the [dump of a PSP-1001 with 6.61](../hardware/nand.md#test-with-a-dump-of-a-psp-1001) on 2026-12-29. These facts are `verified` for this console:
+
+| Subject | Console | Our image |
+|---|---|---|
+| First blocks and types of the four partitions | | Equal |
+| Sizes of `flash0`, `flash1` and `flash2` | | Equal |
+| Size of `flash3` | `0x3B` blocks. The last two logical blocks are in no partition | `0x3D` blocks |
+| Pages of `flash3` | Plain | Scrambled |
+| Page ECC, spare bytes 0 to 3 | The correct ECC, and then 0 | `0xFF` |
+| Spare bytes 8 to 11 of the logical blocks | 0 | `0xFF` |
+| Spare bytes 4 to 7 and 12 to 15 of the logical blocks | | Equal |
+| Block tables of the IPL | 8, in the blocks 4 to 11 | 1, in block 4 |
+| Blocks of the IPL | 16 to 23 | 5 to 12 |
+| Table entries after the last block | 0 | `0xFFFF` |
 
 ## Flash file system
 
@@ -144,7 +161,7 @@ The driver `lfatfs.prx` reads the table from the NAND. It contains no fixed size
 
 The updater does not write this table. It formats only `flash0`, so the other partitions keep their contents. `inferred` from the 1.50 updater
 
-These are the sizes in a real console. We read them only in the search summary of a wiki [3], because the page refuses automated access. Compare them with a dump.
+These are the sizes in a real console. We read them only in the search summary of a wiki [3], because the page refuses automated access. The [dump of a PSP-1001 with 6.61](../hardware/nand.md#test-with-a-dump-of-a-psp-1001) agrees with the first blocks. It also has `flash2` at `0x703` with `0x3F` blocks and `flash3` at `0x743` with `0x3B` blocks.
 
 | Contents | First logical block | Size | Evidence |
 |---|---|---|---|
@@ -253,7 +270,7 @@ These are the limits of this result:
 - **Page data.** The IPL and `emc_sm.prx` do not calculate the ECC. They set bit 16 of the NAND control register and examine the DMA status after each page. If the status is not zero, the read has an error. `inferred` from the 1.50 IPL, and from the register accesses of `emc_sm.prx`
 - **Spare data.** The IPL calculates the ECC of 12 bits and compares it. An error that it cannot correct stops the read. `inferred` from the 1.50 IPL
 
-Thus the algorithm of the page ECC is in the hardware, and the firmware does not show it. The emulated controller decides the DMA status. If it does not examine the page ECC, the builder does not need the algorithm. The builder must write a correct spare ECC. Its algorithm is known.
+Thus the algorithm of the page ECC is in the hardware, and the firmware does not show it. A dump gave us the [algorithm](../hardware/nand.md#ecc). The emulated controller decides the DMA status. If it does not examine the page ECC, the builder does not need the algorithm. The builder must write a correct spare ECC. Its algorithm is known.
 
 ## ID storage
 
@@ -378,8 +395,6 @@ This data is different in each console. Examples are the MAC address, the region
 
 - Which modules stop the start sequence if the ID storage is empty? Start 1.50 in the emulator, and log each leaf number and result.
 - Does a console format `flash1` during the repair? Put an unknown file in `flash1`, start the repair and look for the file.
-- What are the sizes of all partitions, and their types? A dump answers this.
-- What is the algorithm of the page ECC? A dump with spare data can answer this. We need it only if the emulated controller examines the ECC.
 
 ## Sources
 

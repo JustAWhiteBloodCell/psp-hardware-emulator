@@ -174,7 +174,7 @@ The table shows the 16 bytes as they are in the chip.
 | 4 | Block format. `0xFF` for the IPL and `0x00` for the flash file system | `0x1FF00900` | `documented` [3] |
 | 5 | Block status. `0xFF` is a good block | `0x1FF00901` | `documented` [3] |
 | 6 and 7 | Logical block number, with the high byte first | `0x1FF00902` | `documented` [3] |
-| 8 to 11 | ID of the area. The IPL uses `38 4A C6 6D` | `0x1FF00904` | `documented` [2] |
+| 8 to 11 | ID of the area. The IPL uses `38 4A C6 6D`. The flash file system uses 0, which is `verified` with [the dump of a PSP-1001](#test-with-a-dump-of-a-psp-1001) | `0x1FF00904` | `documented` [2] |
 | 12 and 13 | ECC of bytes 4 to 11, in the low 12 bits | `0x1FF00908` | `documented` [2] |
 | 14 and 15 | Reserved | `0x1FF0090A` | `documented` [2] |
 
@@ -184,9 +184,20 @@ As a little-endian word, the IPL ID is `0x6DC64A38`. The ID storage uses bytes 6
 
 There are two different codes.
 
-**The page ECC** has 3 bytes for 512 bytes of data. The controller calculates it. `documented` [2] No source gives the algorithm. Our `guess` is a Hamming code of 24 bits for the full page. To answer this, compare a calculated value with a page and its spare data from a dump.
+**The page ECC** has 3 bytes for 512 bytes of data. The controller calculates it. `documented` [2] It is a Hamming code of 24 bits for the full page. `verified` with [the dump of a PSP-1001](#test-with-a-dump-of-a-psp-1001)
 
-**The spare ECC** has 12 bits for bytes 4 to 11. The driver calculates it, not the controller. `inferred` from [2], `sceNandTransferDataFromNandBuf`
+To calculate the page ECC, read the 512 bytes as a little-endian number of 4096 bits. The index of a data bit has 12 bits. Each ECC bit is the parity of half of the data bits:
+
+| ECC bits | Bit of the index |
+|---|---|
+| 0 and 1, 2 and 3, and so on to 16 and 17 | 3, 4, and so on to 11 |
+| 18 and 19 | 0 |
+| 20 and 21 | 1 |
+| 22 and 23 | 2 |
+
+The first bit of each pair is for the data bits with 0 in this index bit, and the second one is for those with 1. Spare byte 0 has the ECC bits 0 to 7. Spare byte 3 is 0. A page that has `0xFF` or `0x00` in all bytes has the ECC 0.
+
+**The spare ECC** has 12 bits for bytes 4 to 11. The driver calculates it, not the controller. `inferred` from [2], `sceNandTransferDataFromNandBuf` The algorithm is also `verified` with [the dump of a PSP-1001](#test-with-a-dump-of-a-psp-1001)
 
 To calculate the spare ECC, read the 8 bytes as a little-endian number of 64 bits. Each ECC bit is the parity of half of those bits. `documented` [3]
 
@@ -219,10 +230,12 @@ The area contains one or more block tables, and the blocks of the IPL.
 - The spare ID of each page is `0x6DC64A38`. `documented` [4]
 - A block table is the first page of a block. The boot ROM uses the first correct table from page 128, in steps of 32 pages. `documented` [4]
 - The table has 256 little-endian values of 16 bits. Each value is a physical block number. `documented` [4]
+- On the console of [the dump of a PSP-1001](#test-with-a-dump-of-a-psp-1001), there are 8 equal tables, in the blocks 4 to 11. The table has the 8 blocks 16 to 23, and all values after them are 0. `verified` for this console
+- These 8 blocks have space for 32 IPL blocks, and the IPL of 6.61 has 31. The last 4 KiB are `0xFF`, and their pages have no IPL ID. `verified` for this console
 - One NAND block holds four IPL blocks of 4 KiB. Each IPL block has 8 pages in sequence. `documented` [4]
 - Each IPL block is the input of KIRK command 1. See [kirk.md](kirk.md#data-layout-of-command-1). `documented` [4]
 
-Thus the blocks of the IPL can be in any sequence, and a bad block is not a problem. We do not know how the table shows its end. The boot ROM does not use an end mark, because it stops at the entry point of the last IPL block. [boot.md](boot.md) shows the full start sequence.
+Thus the blocks of the IPL can be in any sequence, and a bad block is not a problem. The table of this console has the value 0 after its last block. The boot ROM does not use an end mark, because it stops at the entry point of the last IPL block. [boot.md](boot.md) shows the full start sequence.
 
 ### Timing
 
@@ -301,7 +314,8 @@ These facts are from `boot2` of 6.61 on the emulated PSP-1000. `inferred` from i
 | 6.00, 6.10, 6.20 | `0xCCB8E98B` | Right by 3n | `0x3C22812A` |
 | 6.60, 6.61 | `0x556D81FE` | Right by 3n | `0x3C22812A` |
 
-- Only 3.52 and 6.61 confirm their rows with a start. `boot2` of 3.52 has the same calculation as its driver, at `0x8861A810`.
+- A dump confirms the row of 6.61, but not its seed of partition 3. See [the dump of a PSP-1001](#test-with-a-dump-of-a-psp-1001).
+- In the emulator, only 3.52 and 6.61 confirm their rows with a start. `boot2` of 3.52 has the same calculation as its driver, at `0x8861A810`.
 - With the seed of 6.61, `boot2` of 3.52 cannot load the modules of its list. It then clears the main RAM and stops.
 - We did not read the drivers of all other versions from 3.70 to 6.39. Our tools cannot unpack 4.01, 5.03 and 5.50, or decrypt the drivers of 6.30, 6.35 and 6.39. The image tool refuses each version that is not in the table.
 
@@ -314,13 +328,31 @@ These facts are from `boot2` of 6.61 on the emulated PSP-1000. `inferred` from i
 
 `tools/nand_image.py` scrambles `flash0`, `flash2` and `flash3` from version 3.00, with the artificial fuse ID of the emulator. That 3.00 is the first version for the PSP-1000 is from [2]. The drivers agree: 2.80 has no such calculation, and 3.00 has it. 2.50 reads plain pages. With these pages, `boot2` of 6.61 accepts the boot sector, and opens and reads `/kd/pspbtcnf.bin`.
 
+### Test with a dump of a PSP-1001
+
+On 2026-12-29, we examined a NAND dump with spare data from the PSP-1001 of the owner. It has the official firmware 6.61. The dump is not in the project. We found the seeds from pages that have only zeros or only `0xFF`, and compared the seeds with each other. We did not calculate the fuse ID.
+
+| Fact | Result | Label |
+|---|---|---|
+| Two seeds for each partition | All 780 solved pages of `flash0` and 125 of `flash2` agree. With these seeds, `flash0` is a correct FAT volume with 312 files | `verified` for `flash0` and `flash2` |
+| Constant `0x556D81FE` | The two seeds of `flash0` differ by this value | `verified` |
+| Rotations for `flash2` | Left by 4 for the first block, and right by 6 for the others. No different pair of rotations that are not 0 agrees | `verified`, if the seed has the form of the table above |
+| Rotations 2n and 3n as a rule for each n | The values for n = 2 agree. One value cannot separate this rule from a different one | `inferred` |
+| Physical page number | All solved pages agree | `verified` |
+| Boot records and the boot sector of `flash1` | Plain | `verified` |
+| Page ECC | Correct in all 49,216 pages of the boot records and `flash0`, and in all 512 pages of the tables and the IPL | `verified` |
+| Spare ECC | Correct in all 61,440 pages of the logical blocks | `verified` |
+| Pages of `flash3` | **Plain.** Only a boot sector and two other pages are not empty | `verified` for this console |
+
+Thus the constant `0x3C22812A` of `flash3` stays `inferred`. The reason for its plain pages is a `guess`: the partition had its format before the scramble existed, and the firmware did not write to it after that. To answer this, compare `flash3` with a console on which the firmware wrote to it.
+
 ## What we do not emulate
 
 The module is `crates/psp-core/src/nand`. Its input is a dump of 34,603,008 bytes, where the 16 spare bytes follow the data of each page.
 
 - **Writes.** A write or an erase changes only the copy in the emulator, not the file of the user. The changes do not stay after the end of the program. A write with write protection is a fault. On a console, it possibly gives an error in the DMA status.
 - **Erase.** An erase sets all bytes of the block to `0xFF`, also the spare data. An erase with write protection, or with an address that is not the first page of a block, is a fault.
-- **Page ECC.** We do not know the algorithm, so the device does not examine it. If control bit 17 is 1, a write puts `0xFF` in spare bytes 0 to 3, in place of the ECC. This is a `guess` that a program can see only if it reads these bytes. The DMA status is always 0, also when control bit 16 is 1.
+- **Page ECC.** We know the [algorithm](#ecc), but the device does not use it yet. It does not examine the ECC. If control bit 17 is 1, a write puts `0xFF` in spare bytes 0 to 3, in place of the ECC. This is a `guess` that a program can see only if it reads these bytes. The DMA status is always 0, also when control bit 16 is 1.
 - **Time.** The device uses the [typical times](#timing) of a similar chip. A page read uses the maximum time for the cells, because the data sheet gives no typical time.
 - **Spare read.** After the command `0x50`, the first read of the serial data must hold the CPU for 10 µs. A device in the emulator cannot do this, so this time is absent and the data comes immediately. There is a [plan for later](../design.md#wait-of-the-cpu-for-a-device). The first 330 frames of 1.50 have approximately 4,000 such reads, thus 40 ms.
 - **Work while the chip is busy.** A command, an address, a transfer or a controller reset is a fault. Only the command `0x70` is permitted. On a console, the command `0xFF` stops the operation, and the block or page then has incorrect data. `documented` [6]
@@ -347,7 +379,6 @@ The device uses these values, which a console can disprove:
 - **What does the controller report for an erased page?** Read an erased page with bit 16 set.
 - **How does the serial data register operate after `0x90`?** Read it as bytes and as words, and compare the results.
 - **What is in blocks 0 to 3?** Examine a dump from the console of the owner. Do not commit it.
-- **How many block tables does a real chip have, and where?** The same dump answers this.
 - **What does `0x1D101200` do?** Change it on a console and measure the time of a transfer.
 - **Is the chip ready during a DMA transfer?** Part 3 of [Measurement of the NAND time](nand-time.md) answers this.
 - **How long does a page read take?** Do the test in [Measurement of the NAND time](nand-time.md).

@@ -116,7 +116,15 @@ The updater writes the modules without the layer in its archive, so our tool mus
 
 **Custom firmware.** The modules of ARK-4 also start with `~PSP`, but they have the tag `0xDADADAF0`. Its installer copies them with no change, so our tool puts no layer on modules with this tag.
 
-**What we do not know.** No console confirmed the two rules. From 2.80, only starts of 3.52 and 6.61 with the layer on all encrypted modules agree with the rule. For 3.52, we did not try a correct image with the layer on fewer modules. We did not examine the modules of 3.70 to 5.55. This test gives the answer: read the NAND of a PSP-1000 with 2.80 or later, and look at the bytes `0xD4` to `0x104` of a module that no list names, for example `vsh/module/opening_plugin.prx`. The updater has the value 0 there. With the layer, the bytes are different. This test needs no key.
+**Test with a console.** On 2026-12-29, we compared `flash0` of a PSP-1001 with the official 6.61 with the files of its updater. The [page about the NAND](../hardware/nand.md#test-with-a-dump-of-a-psp-1001) tells how we read it. These facts are `verified` for this model and version:
+
+- All 216 encrypted modules have the layer, and this set of names is equal to the set of our rule. Not one encrypted module is without it.
+- Each of the 216 files differs from the updater only between `0x80` and `0x150`. The bytes from `0xD4` to `0x104` are 0 in the updater and not 0 on the console.
+- The other 96 files are equal. No file is additional or absent.
+
+This test needs no key, and we did not remove the layer.
+
+**What we do not know.** A console confirms only 6.61. The rule for 2.00 to 2.71 has no console test. For the other versions from 2.80, only starts of 3.52 with the layer on all encrypted modules agree with the rule. For 3.52, we did not try a correct image with the layer on fewer modules. We did not examine the modules of 3.70 to 5.55. The same test with a NAND of a different version gives the answer.
 
 ### Binary list
 
