@@ -142,9 +142,9 @@ fn a_user_program_jumps_to_the_kernel_address_of_its_page() {
     assert_ne!(pair.machines[0].cpu.register(20), 0, "exceptions");
 }
 
-/// In an earlier version, page 0 left during the run, because the other pages needed its place.
+/// In an earlier version, page 0 lost its place during the run, because the other pages needed it.
 #[test]
-fn pages_replace_each_other_in_one_run() {
+fn one_run_goes_through_many_pages() {
     let mut pair = Pair::new(&[]);
     put_many_pages(&mut pair, MANY);
     let sum = pair.run_from(MANY, 2 * STEPS_OF_PAGES + 1);
