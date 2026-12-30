@@ -1,5 +1,6 @@
 //! Runs frequent code of the main CPU as machine code of the host. See docs/jit.md
 
+mod arena;
 mod bits;
 mod block;
 mod calculation;

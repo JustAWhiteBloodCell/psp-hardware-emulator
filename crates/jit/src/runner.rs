@@ -7,7 +7,7 @@ use crate::{
     host::{self, Unavailable, examine_processor},
     links::{Link, Links},
 };
-use cranelift_module::FuncId;
+use cranelift_module::{FuncId, ModuleError};
 use psp_core::{
     address::VirtAddr,
     cpu::{Guest, Translator, load},
@@ -68,7 +68,7 @@ pub struct Runner {
     least_runs: u32,
     /// The bytes of machine code before a restart.
     most_code: usize,
-    /// The host gave no memory for a restart, so there are no new translations.
+    /// The host refused memory for more code, so there are no new translations.
     is_full: bool,
     /// Makes the compiler of a restart.
     next: fn() -> Result<Start, Unavailable>,
@@ -95,6 +95,16 @@ impl Runner {
     /// need an address that is a multiple of 16.
     pub fn without_avx(least_runs: u32) -> Result<Self, Unavailable> {
         Self::with_compiler(least_runs, Compiler::start_without_avx)
+    }
+
+    /// For the tests: the host gives no memory after the first translation.
+    pub fn with_refused_memory(least_runs: u32) -> Result<Self, Unavailable> {
+        Self::with_compiler(least_runs, Compiler::start_with_refused_memory)
+    }
+
+    /// For the tests: the host does not make code executable after the first translation.
+    pub fn with_refused_code(least_runs: u32) -> Result<Self, Unavailable> {
+        Self::with_compiler(least_runs, Compiler::start_with_refused_code)
     }
 
     fn with_compiler(
@@ -194,6 +204,7 @@ impl Runner {
 
     fn translate(&mut self, guest: &mut Guest<'_>) {
         let mut new = Vec::new();
+        let mut is_refused = false;
         for request in std::mem::take(&mut self.requests) {
             let Request { pc, is_kernel } = request;
             let Some(word) = word_of(pc, is_kernel) else {
@@ -210,7 +221,8 @@ impl Runner {
                         .keep_machine_code(4 * word, block.instructions.len());
                     new.push((code, request, word));
                 }
-                Some(Err(_)) => {
+                Some(Err(error)) => {
+                    is_refused |= matches!(*error, ModuleError::Allocation { .. });
                     self.counts.failures += 1;
                     entries[word] = NEVER;
                 }
@@ -221,6 +233,11 @@ impl Runner {
             for block in new {
                 self.keep(block);
             }
+        } else {
+            is_refused = true;
+        }
+        if is_refused {
+            self.stop_translations(&Unavailable::memory());
         }
         self.counts.code_bytes = self.compiler.size() as u64;
     }
@@ -255,17 +272,7 @@ impl Runner {
     fn restart(&mut self) {
         let (compiler, enter, back) = match (self.next)() {
             Ok(start) => start,
-            Err(reason) => {
-                self.is_full = true;
-                self.requests.clear();
-                if let Some(warn) = self.warn {
-                    warn(&format!(
-                        "{reason} for more machine code. The old code stays in use, and new blocks \
-                         use the interpreter"
-                    ));
-                }
-                return;
-            }
+            Err(reason) => return self.stop_translations(&reason),
         };
         self.enter = enter;
         self.links = Links::new(back);
@@ -274,6 +281,17 @@ impl Runner {
         self.requests.clear();
         self.compiler = compiler;
         self.counts.restarts += 1;
+    }
+
+    fn stop_translations(&mut self, reason: &Unavailable) {
+        self.is_full = true;
+        self.requests.clear();
+        if let Some(warn) = self.warn {
+            warn(&format!(
+                "{reason} for more machine code. The old code stays in use, and new blocks use the \
+                 interpreter"
+            ));
+        }
     }
 
     /// Also the counts start again.

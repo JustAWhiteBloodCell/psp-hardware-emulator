@@ -8,7 +8,7 @@ The emulator translates the frequent code of the main CPU into machine code of t
 
 The JIT works only on a host with an x86-64 processor. We compared the results with the interpreter only there. On a different processor, the sign of a NaN and the rounding are possibly different.
 
-If the JIT cannot start, the emulator prints a warning with the reason and uses the interpreter. This occurs on a different processor, and if the host refuses executable memory. In the second case, a message of Cranelift also appears before the warning.
+If the JIT cannot start, the emulator prints a warning with the reason and uses the interpreter. This occurs on a different processor, and if the host refuses executable memory or the reservation of its addresses. If the host refuses pages, the text of a panic of Cranelift also comes to the terminal before the warning.
 
 Each new machine gets its own JIT, also after "Load" on the menu bar. A sleep, a power-off and a [reset by syscon](design.md#reset-by-syscon) also make a new machine. This machine gets the JIT of the old one.
 
@@ -61,7 +61,7 @@ Cranelift cannot release the code of one block. Thus the code of a removed block
 
 - **Why 64 MiB.** Only the size of the machine code decides when a removal occurs. In our longest runs of a mission, this limit was approximately 8 times larger than all machine code. Thus a removal is rare, and the used memory stays small against the arena of 256 MiB.
 - **When.** This occurs only between two runs of machine code. No block runs at that time.
-- **The host refuses new memory.** The emulator prints one warning. The old code stays in use, and new blocks use the interpreter.
+- **The host refuses new memory, or refuses to make new code executable.** The emulator prints one warning, and the text of a panic of Cranelift can come before it. The old code stays in use, and new blocks use the interpreter. The old code can still run, because Cranelift never changes a page again after its code is complete. A page is writable or executable, but never the two at the same time. We read this in `memory/arena.rs` of `cranelift-jit` 0.139.1.
 - **The reserved addresses.** Cranelift gets 256 MiB of addresses. The host gives memory only for the used part. The limit is much smaller, because the last translation can go over it.
 
 We measured these sizes on 2026-12-30 with the software driver. The run started at frame 610 of the mission and ended after 339 frames:

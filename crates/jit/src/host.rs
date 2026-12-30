@@ -9,6 +9,12 @@ use std::{
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Unavailable(String);
 
+impl Unavailable {
+    pub fn memory() -> Self {
+        Self("the host refuses executable memory".into())
+    }
+}
+
 impl Display for Unavailable {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
@@ -65,7 +71,7 @@ pub fn start<T, E: Display>(
 ) -> Result<T, Unavailable> {
     match catch_unwind(start) {
         Ok(result) => result.map_err(|error| Unavailable(error.to_string())),
-        Err(_) => Err(Unavailable("the host refuses executable memory".into())),
+        Err(_) => Err(Unavailable::memory()),
     }
 }
 

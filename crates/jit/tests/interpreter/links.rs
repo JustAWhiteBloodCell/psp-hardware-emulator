@@ -127,6 +127,34 @@ fn full_memory_inside_a_chain_of_links() {
     );
 }
 
+/// The first block stays in use, and the other one stays in the interpreter.
+#[test]
+fn the_host_refuses_memory_or_code_during_a_run() {
+    static WARNINGS: AtomicU64 = AtomicU64::new(0);
+    static COUNTS: [AtomicU64; 2] = [const { AtomicU64::new(0) }; 2];
+    for refused in [Runner::with_refused_memory, Runner::with_refused_code] {
+        WARNINGS.store(0, Ordering::Relaxed);
+        let runner = refused(0).unwrap().with_warning(|_| {
+            WARNINGS.fetch_add(1, Ordering::Relaxed);
+        });
+        let runner = runner.with_report(|counts| {
+            for (place, count) in COUNTS.iter().zip([counts.blocks, counts.starts]) {
+                place.store(count, Ordering::Relaxed);
+            }
+        });
+        let mut pair = Pair::new(&[]);
+        pair.machines[0].cpu.set_translator(Box::new(runner));
+        pair.put(FIRST, &[jump(2, SECOND), add(1)]);
+        pair.put(SECOND, &[add(1), jump_to_register(6), add(1)]);
+        pair.set(&[(6, FIRST)]);
+        assert_eq!(pair.run_from(FIRST, STEPS), 3 * ROUNDS);
+        drop(pair);
+        let [blocks, starts] = [0, 1].map(|place| COUNTS[place].load(Ordering::Relaxed));
+        assert_eq!((WARNINGS.load(Ordering::Relaxed), blocks), (1, 1));
+        assert!(starts > 1, "{starts}");
+    }
+}
+
 /// The old block stays in use. The changed block and each new one stay in the interpreter.
 #[test]
 fn the_host_refuses_memory_for_a_restart() {

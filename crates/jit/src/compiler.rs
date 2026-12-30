@@ -1,6 +1,7 @@
 //! Gives a block to Cranelift, and keeps the machine code.
 
 use crate::{
+    arena::{Arena, Refusal},
     block::Block,
     context::{self, Context},
     emitter::{Emitter, Signatures},
@@ -17,12 +18,9 @@ use cranelift_codegen::{
     settings::{self, Configurable},
 };
 use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext};
-use cranelift_jit::{ArenaMemoryProvider, JITBuilder, JITModule};
+use cranelift_jit::{JITBuilder, JITModule};
 use cranelift_module::{FuncId, Module, ModuleError, default_libcall_names};
 use std::mem::{ManuallyDrop, offset_of};
-
-/// The addresses that the arena reserves. The host gives memory only for the used part.
-const ARENA: usize = 256 << 20;
 
 /// The usual size. With a larger page, `size` is too small, and the arena has space for this.
 const HOST_PAGE: usize = 4096;
@@ -43,29 +41,37 @@ pub struct Compiler {
 
 impl Compiler {
     pub fn start() -> Result<Start, Unavailable> {
-        Self::start_with(&[])
+        Self::start_with(&[], None)
     }
 
     /// For the tests, because each new computer has AVX.
     pub fn start_without_avx() -> Result<Start, Unavailable> {
-        Self::start_with(&["has_avx", "has_avx2", "has_fma"])
+        Self::start_with(&["has_avx", "has_avx2", "has_fma"], None)
+    }
+
+    /// For the tests.
+    pub fn start_with_refused_memory() -> Result<Start, Unavailable> {
+        Self::start_with(&[], Some(Refusal::Memory))
+    }
+
+    /// For the tests.
+    pub fn start_with_refused_code() -> Result<Start, Unavailable> {
+        Self::start_with(&[], Some(Refusal::ExecutableCode))
     }
 
     /// The code does not use these features of the processor.
-    fn start_with(unused: &[&str]) -> Result<Start, Unavailable> {
+    fn start_with(unused: &[&str], refusal: Option<Refusal>) -> Result<Start, Unavailable> {
         host::start(|| {
-            let mut compiler = Self::new(processor(unused)?);
+            let mut compiler = Self::new(processor(unused)?, Arena::new(refusal)?);
             let entrance = compiler.entrance();
             let (enter, back) = entrance.map_err(|error| error.to_string())?;
             Ok::<_, String>((compiler, enter, back))
         })
     }
 
-    fn new(processor: OwnedTargetIsa) -> Self {
+    fn new(processor: OwnedTargetIsa, arena: Arena) -> Self {
         let mut builder = JITBuilder::with_isa(processor, default_libcall_names());
-        if let Ok(arena) = ArenaMemoryProvider::new_with_size(ARENA) {
-            builder.memory_provider(Box::new(arena));
-        }
+        builder.memory_provider(Box::new(arena));
         let module = JITModule::new(builder);
         Self {
             function: module.make_context(),
