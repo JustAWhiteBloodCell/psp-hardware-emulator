@@ -38,11 +38,20 @@ GPIO uses interrupt 4. `documented` [1]
 | 3 | The CPU asks syscon to do a command. See [syscon.md](syscon.md#pins) | `documented` in [syscon.md](syscon.md#sources) |
 | 4 | Syscon tells the CPU that the answer is ready. See [syscon.md](syscon.md#pins) | `documented` in [syscon.md](syscon.md#sources) |
 | 4 | The boot ROM reads it to select the boot source. 0 is the NAND and 1 is the Memory Stick | `documented` [4] |
-| 6 | The LED of the Memory Stick. 1 is on | `documented` [6]. The active value is `inferred` from its code |
-| 7 | The LED of the WLAN. 1 is on | The same source |
+| 6 | The LED of the Memory Stick. 1 is on | The use is `documented` [6]. The value is `inferred` from `led.prx` 1.50, see [LEDs](#leds) |
+| 7 | The LED of the WLAN. 1 is on | The same evidence |
 | 24 | 1 if the chip of the UMD drive operates. See [umd.md](umd.md#start) | `inferred` in [umd.md](umd.md) |
 | 25 | The CPU sets it to 1 to use a UMD disc. See [umd.md](umd.md#disc-power) | `inferred` in [umd.md](umd.md) |
 | 26 | 1 if there is a UMD disc. The two edges give an interrupt. See [umd.md](umd.md#removal) | `inferred` in [umd.md](umd.md) |
+
+### LEDs
+
+`led.prx` of 1.50 controls two LEDs. All facts here are `inferred` from this module and from `gpio.prx` and `syscon.prx` of 1.50:
+
+- At its start, it sends the [syscon command `0x47`](syscon.md#switches) with `0x50` and then `0x90`. Then it makes the pins 6 and 7 outputs.
+- For an LED that is on, it writes the bit to the set register. For an LED that is off, and for the two LEDs when the module stops, it writes to the clear register. Thus 1 is on.
+
+**Our own program did not switch the LEDs on.** The [dump program](../rom-dump.md#why-did-the-leds-not-operate) does the same steps before the kernel starts. On 2026-12-29 the two LEDs did not operate on a PSP-1001, but the program was correct in all other parts. Thus these steps are possibly not sufficient, or syscon did not get the commands.
 
 ## Emulation
 
@@ -59,6 +68,7 @@ The module is `crates/psp-core/src/gpio.rs`.
 
 ## Open questions
 
+- **What do the LEDs need before the kernel starts?** Let a program write the answers of syscon and the GPIO registers to the stick, and look at the LEDs.
 - **What does a disabled pin read?** On a console, read a pin before and after a change of each enable register.
 - **Which edge does each register select?** Change one bit, change the pin and examine the interrupt state.
 
@@ -69,4 +79,4 @@ The module is `crates/psp-core/src/gpio.rs`.
 3. iplsdk, [`src/gpio`](https://github.com/DaveeFTW/iplsdk/tree/ca02f07c4e068fff84d3336d63d2db7b220e4bd5/src/gpio)
 4. uOFW, `src/preipl/payload.S`. The author of our boot ROM must not open it.
 5. The 1.50 IPL, part 2. See [ipl-1.50.md](ipl-1.50.md)
-6. PSP_IPL_SDK, [`MS_MULTI_LOADER/fatload.c`](https://github.com/mathieulh/PSP_IPL_SDK/blob/cf7fe15ca121d872bf99e24cbc0d17b93f384440/MS_MULTI_LOADER/fatload.c#L36-L50): the pins 6 and 7 as LEDs. It first permits the two LEDs with the [syscon command `0x47`](syscon.md#switches)
+6. PSP_IPL_SDK, [`MS_MULTI_LOADER/fatload.c`](https://github.com/mathieulh/PSP_IPL_SDK/blob/cf7fe15ca121d872bf99e24cbc0d17b93f384440/MS_MULTI_LOADER/fatload.c#L36-L50): the pins 6 and 7 as LEDs. Its code does not show if 1 or 0 is on. It first permits the two LEDs with the [syscon command `0x47`](syscon.md#switches)
