@@ -184,7 +184,7 @@ On 2026-12-30 we tried more functions, from the menu of each version or from pow
 | Test | 2.71 | 3.52 | 6.61 |
 |---|---|---|---|
 | Second start | The menu, with no question | The same | The same |
-| Picture file | Two of our pictures show on the full screen | The same | The same |
+| Picture file | Our JPEG shows on the full screen, with no different pixel. No PNG showed: the button right did not go to the next file | The same | The same |
 | [Silent MP3](formats/silent-mp3.md) | It plays to its end, and then our WAV file starts | It plays to its end, and then the next file starts | The same as 3.52 |
 | Theme | A yellow theme shows immediately | The same | The theme "Classic" shows immediately |
 | The setting after a new start | The next start from power-on has the theme | The same | The same |
