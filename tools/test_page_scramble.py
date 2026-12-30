@@ -57,7 +57,7 @@ def seed(version, partition, block):
 class SeedTest(unittest.TestCase):
     def test_the_first_block_has_the_same_seed_in_each_version(self):
         # The high word of the fuse ID is 0x1234. It turns left by 0, 4 or 6.
-        for version in ("3.00", "3.52", "6.61"):
+        for version in ("3.00", "3.52", "5.50", "6.61"):
             self.assertEqual(seed(version, 0, 0), 0x56789ABC ^ 0x1234)
             self.assertEqual(seed(version, 2, 0), 0x56789ABC ^ 0x12340)
             self.assertEqual(seed(version, 3, 0), 0x56789ABC ^ 0x48D00)
@@ -71,17 +71,18 @@ class SeedTest(unittest.TestCase):
         for versions, constant in (
                 (("3.00", "3.03"), 0xFBFC21B8), (("3.10", "3.11"), 0xFE4E483D),
                 (("3.30", "3.40"), 0x9B9D2561), (("3.50", "3.51", "3.52"), 0xDF6238BA),
-                (("6.00", "6.10", "6.20"), 0xCCB8E98B), (("6.60", "6.61"), 0x556D81FE)):
+                (("5.50",), 0x9232CA96), (("6.00", "6.10", "6.20"), 0xCCB8E98B), (("6.60", "6.61"), 0x556D81FE)):
             for version in versions:
                 self.assertEqual(seed(version, 0, 1), 0x56788888 ^ constant, version)
 
-    def test_the_fuse_id_turns_left_before_6_00_and_then_right(self):
+    def test_the_fuse_id_turns_left_then_right_by_2_and_then_right_by_3(self):
         self.assertEqual(seed("3.52", 2, 1), 0x56789ABC ^ 0x12340 ^ 0xDF6238BA)
+        self.assertEqual(seed("5.50", 2, 1), 0x56789ABC ^ 0x40000123 ^ 0x9232CA96)
         self.assertEqual(seed("6.61", 2, 1), 0x56789ABC ^ 0xD0000048 ^ 0x556D81FE)
 
     def test_flash3_has_its_own_constant_from_3_50(self):
         self.assertEqual(seed("3.40", 3, 1), 0x56789ABC ^ 0x48D00 ^ 0x9B9D2561)
-        for version in ("3.50", "6.20", "6.61"):
+        for version in ("3.50", "5.50", "6.20", "6.61"):
             self.assertEqual(seed(version, 3, 1), 0x3C22812A)
 
     def test_flash1_has_no_seed(self):
@@ -99,7 +100,7 @@ class VersionTest(unittest.TestCase):
             self.assertIsNone(tool.rule_for(files))
 
     def test_refuses_a_version_with_an_unknown_rule(self):
-        for version in ("3.20", "3.71", "5.50", "6.39", "6.70"):
+        for version in ("3.20", "3.71", "5.03", "5.51", "6.39", "6.70"):
             with self.assertRaisesRegex(ImageError, version):
                 tool.rule_for(files_of(version))
 

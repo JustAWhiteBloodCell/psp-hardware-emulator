@@ -311,13 +311,14 @@ These facts are from `boot2` of 6.61 on the emulated PSP-1000. `inferred` from i
 | 3.10, 3.11 | `0xFE4E483D` | Left by 2n | The same calculation |
 | 3.30, 3.40 | `0x9B9D2561` | Left by 2n | The same calculation |
 | 3.50 to 3.52 | `0xDF6238BA` | Left by 2n | `0x3C22812A` |
+| 5.50 | `0x9232CA96` | Right by 2n | `0x3C22812A` |
 | 6.00, 6.10, 6.20 | `0xCCB8E98B` | Right by 3n | `0x3C22812A` |
 | 6.60, 6.61 | `0x556D81FE` | Right by 3n | `0x3C22812A` |
 
 - A dump confirms the row of 6.61, but not its seed of partition 3. See [the dump of a PSP-1001](#test-with-a-dump-of-a-psp-1001).
-- In the emulator, only 3.52 and 6.61 confirm their rows with a start. `boot2` of 3.52 has the same calculation as its driver, at `0x8861A810`.
+- In the emulator, only 3.52, 5.50 and 6.61 confirm their rows with a start. No console confirms the row of 5.50, and we did not try it with a different rule. `boot2` of 3.52 has the same calculation as its driver, at `0x8861A810`.
 - With the seed of 6.61, `boot2` of 3.52 cannot load the modules of its list. It then clears the main RAM and stops.
-- We did not read the drivers of all other versions from 3.70 to 6.39. Our tools cannot unpack 4.01, 5.03 and 5.50, or decrypt the drivers of 6.30, 6.35 and 6.39. The image tool refuses each version that is not in the table.
+- We did not read the drivers of all other versions from 3.70 to 6.39. Our tools cannot unpack 4.01 and 5.03, or decrypt the drivers of 6.30, 6.35 and 6.39. The image tool refuses each version that is not in the table.
 
 **Page.** The page has 32 groups of four words. The page number is the physical number in the NAND.
 

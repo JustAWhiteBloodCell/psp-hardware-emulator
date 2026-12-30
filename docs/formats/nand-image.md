@@ -91,7 +91,7 @@ From version 2.00, the tool also puts the [layer of the console](psp-module.md#l
 
 **An older image of 6.61.** An image from before this rule has the layer on only 73 files. It stays correct for a start with ARK-4, so you can keep that console. A start without a custom firmware needs a new image.
 
-From version 3.00, the tool also [scrambles the pages](../hardware/nand.md#scramble-of-the-page-data) of `flash0`, `flash2` and `flash3`. The seed is different between versions, and the tool refuses a version with an unknown seed, for example 5.50.
+From version 3.00, the tool also [scrambles the pages](../hardware/nand.md#scramble-of-the-page-data) of `flash0`, `flash2` and `flash3`. The seed is different between versions, and the tool refuses a version with an unknown seed, for example 5.03.
 
 The option `--flash1 FOLDER` puts the empty folders of `FOLDER` into `flash1`. The updaters of 2.00, 2.01, 2.50 and 6.61 give these folders, and those of 1.50 to 1.52 do not. A file there is an error. With them, these four versions start immediately with their first question. Without them, they show "Setting information is corrupted". `inferred` from [runs with and without the folders](../setup.md#folders-of-flash1) in the emulator. In one run of 6.61 without the folders, the picture stayed black after a press of the circle button. See [Repair with 6.61](#repair-with-661).
 

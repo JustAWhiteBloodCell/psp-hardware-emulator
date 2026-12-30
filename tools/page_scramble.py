@@ -34,6 +34,7 @@ RULES = (
     Rule((3, 10), (3, 11), 0xFE4E483D, -2, False),
     Rule((3, 30), (3, 40), 0x9B9D2561, -2, False),
     Rule((3, 50), (3, 52), 0xDF6238BA, -2, True),
+    Rule((5, 50), (5, 50), 0x9232CA96, 2, True),
     Rule((6, 0), (6, 20), 0xCCB8E98B, 3, True),
     Rule((6, 60), (6, 61), 0x556D81FE, 3, True),
 )
