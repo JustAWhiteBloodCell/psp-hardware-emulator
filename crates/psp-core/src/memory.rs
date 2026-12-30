@@ -6,13 +6,16 @@ use crate::{
     address::PhysAddr,
     closed_memory::{Closed, NewerData},
     cpu::{Decoded, FastMemory, Instruction},
-    decoded_code::DecodedCode,
+    decoded_code::{DecodedCode, NO_PLACE},
     fault::Fault,
     saved_state::{SectionId, StateError, StateFile},
     scanout::Framebuffer,
 };
 use std::{cell::RefCell, ops::Range, rc::Rc};
 
+pub use crate::decoded_code::RemovedCode;
+/// The mark of a page without decoded code. See `Memory::main_ram`
+pub const NO_CODE: u16 = NO_PLACE;
 pub const BOOT_ROM_SIZE: usize = 0x1000;
 const MAIN_RAM: u32 = 0x0800_0000;
 const MAIN_RAM_SIZE: usize = 32 << 20;
@@ -232,6 +235,31 @@ impl Memory {
             let offset = at.0.checked_sub(region.base)? as usize;
             region.data.get(offset..)?.first_chunk().copied()
         })
+    }
+
+    /// The bytes of the main RAM, and a mark for each page of 4 KiB. If the mark is not `NO_CODE`, only
+    /// `store` can write to the page.
+    pub fn main_ram(&mut self) -> Option<(&mut [u8], &[u16])> {
+        let region = self.regions.get_mut(FIRST)?;
+        Some((&mut region.data, self.decoded.places()))
+    }
+
+    /// Tells that these instructions have machine code. They must be in one page of the main RAM, and
+    /// `offset` is from its start.
+    pub fn keep_machine_code(&mut self, offset: usize, instructions: usize) {
+        // This gives a place to the page.
+        if self.decoded(PhysAddr(MAIN_RAM + offset as u32)).is_some() {
+            self.decoded.keep_machine_code(offset, instructions);
+        }
+    }
+
+    /// Machine code must not run while this is true. See `take_removed_code`.
+    pub fn has_removed_code(&self) -> bool {
+        self.decoded.has_removed_code()
+    }
+
+    pub fn take_removed_code(&mut self) -> RemovedCode {
+        self.decoded.take_removed_code()
     }
 
     /// The decoded instruction at this address, if it is in the main RAM.
