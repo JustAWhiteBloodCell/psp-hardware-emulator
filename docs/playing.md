@@ -100,7 +100,7 @@ The folder of a console has these files. Git does not copy it, so a new computer
 | `nand.bin` | The image of the firmware | You |
 | `stick.img` | The Memory Stick at its start. It can be absent | You |
 | `firmware-version` | The version of the firmware, for example `2.50`. It can be absent | `tools/start.py` |
-| `custom-firmware` | The text `ARK-4`. Only a console with 6.61 has it | `tools/start.py` |
+| `custom-firmware` | The text `ARK-4`. Only a console with ARK-4 has it | `tools/start.py` |
 | `nand.changes` | The settings | The program |
 | `syscon` | The clock | The program |
 | `stick.changes` | The data that the game saved on the Memory Stick | The program |
@@ -140,7 +140,7 @@ If your computer uses a software driver in place of a GPU, the first start stops
 
 ## Use your own boot ROM dump
 
-The boot ROM is the first program of a console. The emulator has [our own version](hardware/boot-rom.md), and **you do not need a dump for the firmware versions of this page.** If you have a console, you can use its real boot ROM:
+The boot ROM is the first program of a console. The emulator has [our own version](hardware/boot-rom.md), and **you do not need a dump for the firmware of this page.** If you have a console, you can use its real boot ROM:
 
 1. Make the dump with the steps of [Dump the boot ROM](rom-dump.md). Use only a dump of your own console, and do not give it to other people.
 2. Keep the file in the folder `firmware`, for example as `firmware/my-bootrom.bin`. Git ignores this folder.
@@ -158,7 +158,7 @@ The boot ROM is the first program of a console. The emulator has [our own versio
 
 - The option applies only to this start, so add it each time. Without it, the emulator uses our own version.
 - The file must have exactly 4,096 bytes. If it does not, the command tells the size of your file and stops. It does not examine the contents.
-- `tools/start.py` still accepts only the same firmware versions, and 6.61 still needs `--ark`.
+- With this option and without `--ark`, `tools/start.py` makes the [official 6.61](setup.md#start-the-official-661). This console needs the option at each start.
 - A saved state continues also with a different boot ROM, but the emulator shows a warning.
 - The [desktop app](launcher.md#consoles) does not have this option.
 
@@ -208,7 +208,7 @@ See [Menu bar](menu-bar.md#save-and-load).
 - **The first level.** It starts, but it is slow and needs much memory. With a software renderer, 2000 frames took 510 seconds, and approximately 1400 of them were in the level. A console needs 33 seconds for them.
 - **Network.** There is no WLAN and no USB. Do not start a game with more than one player.
 - **Speed.** The emulator can be slower than a console, and the sound then has gaps. With a software renderer and a busy computer, the first 2450 frames of a game took 116 seconds, and a console needs 41. We measured a real GPU only [in a virtual machine](speed.md#the-gpu-in-a-virtual-machine).
-- **Newer firmware.** This page is for 2.50. A game that needs a newer version does not start. For such a game, [start 6.61 with ARK-4](setup.md#start-661-with-ark-4). See also [Firmware versions](targets.md).
+- **Newer firmware.** This page is for 2.50. A game that needs a newer version does not start. For such a game, [start 6.61 with ARK-4](setup.md#start-661-with-ark-4), or [with your dump](setup.md#start-the-official-661). See also [Firmware versions](targets.md).
 - **Programs that Sony did not sign.** Firmware 2.50 refuses them.
 
 We tried only one game: its title, its player name, the pages of its menus and the start of its first level.

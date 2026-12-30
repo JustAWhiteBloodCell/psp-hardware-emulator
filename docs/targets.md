@@ -50,7 +50,7 @@ The official 6.61 also gets to its menu, from power-on. We used build `7d70f38` 
 | Second, with the changes of the NAND and the state of syscon | None | The menu. The run had 1486 frames |
 
 - An image with the layer on only 73 files gives a black picture. A console with such an image needs a new one for this start.
-- `tools/start.py` still needs the files of ARK-4 for 6.61.
+- [One command](setup.md#start-the-official-661) makes this console and starts it.
 - We did not start a game, and we did not listen to the sound.
 
 ### Firmware 6.61 with ARK-4

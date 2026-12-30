@@ -9,7 +9,7 @@
 | `python3 -I tools/start.py --check UPDATER` | Writes one event `check`. It changes nothing |
 | `python3 -I tools/start.py --events --setup-only UPDATER` | Does all steps of the setup, and does not start the emulator |
 
-- `--ark FOLDER` gives the folder of an ARK-4 release. 6.61 needs it, and all other versions refuse it. The option also operates with `--check`. A console that has its image and its stick does not need it again.
+- `--ark FOLDER` gives the folder of an ARK-4 release. 6.61 needs it or `--boot-rom`, and all other versions refuse it. The option also operates with `--check`. A console that has its image and its stick does not need it again.
 - `--console FOLDER` selects the folder of the console, which must be in `firmware/consoles`. Without it, the folder is for example `firmware/consoles/psp-250`.
 - With `--events` or `--check`, the standard output has only the events. The text of the started programs goes to the standard error.
 - `--setup-only` also operates without `--events`, for a person.
@@ -45,11 +45,12 @@ The tool uses the network for the keys, for an updater with a web address, and f
 | `wrong-boot-rom` | The file of `--boot-rom` does not have 4,096 bytes |
 | `not-an-updater` | The file is not a correct updater |
 | `cannot-start` | The emulator cannot start this version, or `--ark` came with a version that is not 6.61 |
-| `needs-ark` | 6.61 needs `--ark` with the folder of an ARK-4 release |
+| `needs-ark` | 6.61 needs `--ark` with the folder of an ARK-4 release, or `--boot-rom` with a dump of the boot ROM |
+| `needs-boot-rom` | The console has the official 6.61, and `--boot-rom` is absent |
 | `unknown-ipl` | The updater has more than one IPL for this model |
 | `ark-files` | The folder of `--ark` has not all necessary files. Only this error has one more value, the list `absent` with their names |
 | `wrong-folder` | The folder of `--console` is not in `firmware/consoles` |
-| `console-exists` | The folder has the image of a different firmware. A stopped setup without an image does not cause this error |
+| `console-exists` | The folder has the image of a different firmware, or the other type of 6.61. A stopped setup without an image does not cause this error |
 | `absent-programs` | A program is absent. `commands` has the installation |
 | `refused` | The answer to the question was not yes |
 | `no-network` | A download failed |
@@ -71,7 +72,7 @@ The setup writes two small files into the folder of the console, so the app does
 | File | Contents |
 |---|---|
 | `firmware-version` | The version, for example `2.50` |
-| `custom-firmware` | `ARK-4`. Only a console with 6.61 has this file |
+| `custom-firmware` | `ARK-4`. Only a console with ARK-4 has this file |
 
 ## Tests
 

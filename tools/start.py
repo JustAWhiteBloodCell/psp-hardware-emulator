@@ -45,11 +45,20 @@ This is the first start of this console. In the window:
   3. On the last page, press the key X.
   4. When you see the menu, click End above the picture."""
 CANNOT_START = """the emulator cannot start firmware {} now. It starts these: {}.
-From 2.60, the first program of the firmware needs data of the real boot ROM, and we have no dump
-of it. 6.61 starts with files of ARK-4 and the option --ark. 1.00 needs a NAND dump."""
-NEEDS_ARK = """firmware 6.61 needs files of ARK-4, because we have no dump of the real boot ROM.
-Give the folder of your ARK-4 release:
-  python3 -I tools/start.py {} --ark /path/to/ARK4"""
+From 2.60, the first program of the firmware needs data of the real boot ROM. 1.00 needs a NAND
+dump."""
+# These start only with the dump of the user. See docs/hardware/boot.md#why-the-boot-rom-is-important
+NEEDS_BOOT_ROM = (ark_files.VERSION,)
+TWO_WAYS = """firmware 6.61 needs one of these:
+1. The files of ARK-4, which is a custom firmware. Give the folder of your release:
+  python3 -I tools/start.py {0} --ark /path/to/ARK4
+2. A dump of the boot ROM of your own console, for the firmware with no changes. docs/rom-dump.md
+tells how to make it:
+  python3 -I tools/start.py {0} --boot-rom /path/to/dump.bin"""
+FORGOT_BOOT_ROM = """{} has the official firmware {}, which needs your dump of the boot ROM at each start:
+  python3 -I tools/start.py {} --boot-rom /path/to/dump.bin"""
+OTHER_FIRMWARE = """{} has {}, and your options are for {}. Use the options of this console, or give a
+new folder after --console"""
 ONLY_WITH_ARK = "ARK-4 needs the updater of 6.61, and this is the updater of {}. Use the command without --ark"
 
 
@@ -162,14 +171,18 @@ def make_stick(image, ark):
         run(sys.executable, "-I", "tools/stick_image.py", folder, part, "--megabytes", 1024)
 
 
-def console_folder(place, version):
+def usual_folder(version, has_ark):
+    end = "-official" if version in NEEDS_BOOT_ROM and not has_ark else ""
+    return TOP / "firmware/consoles" / f"psp-{version.replace('.', '')}{end}"
+
+
+def console_folder(place, version, has_ark):
     """A folder with an image must be a console with the same firmware."""
-    consoles = TOP / "firmware/consoles"
-    usual = consoles / f"psp-{version.replace('.', '')}"
+    usual = usual_folder(version, has_ark)
     console = place or usual
-    if console.parent != consoles:
-        raise SetupError(f"the folder of the console must be in {consoles}", "wrong-folder")
-    if not (console / "nand.bin").exists():
+    if console.parent != usual.parent:
+        raise SetupError(f"the folder of the console must be in {usual.parent}", "wrong-folder")
+    if not is_made(console):
         return console  # A stopped setup leaves only the version.
     file = console / VERSION_FILE
     if file.exists():
@@ -178,7 +191,31 @@ def console_folder(place, version):
         found = version if console == usual else "of unknown version"
     if found != version:
         raise SetupError(f"{console} already has a console with firmware {found}", "console-exists")
+    if is_ark(console) != has_ark:
+        names = {True: "ARK-4", False: f"the official firmware {version}"}
+        raise SetupError(OTHER_FIRMWARE.format(console, names[not has_ark], names[has_ark]), "console-exists")
     return console
+
+
+def is_made(console):
+    return (console / "nand.bin").exists()
+
+
+def is_ark(console):
+    return (console / CUSTOM_FILE).exists()
+
+
+def wants_ark(args, version, place):
+    """The options decide. Without them, a console that is there decides."""
+    if version not in NEEDS_BOOT_ROM or args.ark or args.boot_rom:
+        return bool(args.ark)
+    places = [place] if place else [usual_folder(version, has_ark) for has_ark in (True, False)]
+    console = next(filter(is_made, places), None)
+    if not console:
+        raise SetupError(TWO_WAYS.format(same_words(args)), "needs-ark")
+    if not is_ark(console):
+        raise SetupError(FORGOT_BOOT_ROM.format(console, version, same_words(args)), "needs-boot-rom")
+    return True
 
 
 def steps_for(console, version):
@@ -209,10 +246,12 @@ def make_console(updater, version, console, ark, out):
             work[name]()
 
 
-def write_version(console, version):
+def write_version(console, version, has_ark):
     """The launcher app cannot read these facts quickly from the image."""
     console.mkdir(parents=True, exist_ok=True)
-    facts = {VERSION_FILE: version, **({CUSTOM_FILE: "ARK-4"} if version == ark_files.VERSION else {})}
+    facts = {VERSION_FILE: version, **({CUSTOM_FILE: "ARK-4"} if has_ark else {})}
+    if not has_ark:
+        (console / CUSTOM_FILE).unlink(missing_ok=True)
     for name, text in facts.items():
         with new_file(console / name) as part:
             part.write_text(text)
@@ -255,8 +294,7 @@ def existing(file):
 
 def examine_version(version, ark):
     if version not in NAMES:
-        without_ark = [name for name in NAMES if name != ark_files.VERSION]
-        raise SetupError(CANNOT_START.format(version, ", ".join(without_ark)), "cannot-start")
+        raise SetupError(CANNOT_START.format(version, ", ".join(NAMES)), "cannot-start")
     if ark and version != ark_files.VERSION:
         raise SetupError(ONLY_WITH_ARK.format(version), "cannot-start")
 
@@ -281,11 +319,12 @@ def complete_boot_rom(file):
     return file.resolve()
 
 
-def find_ark(args, version):
-    if version != ark_files.VERSION:
+def find_ark(args, console):
+    """A complete console does not need the files of ARK-4 again."""
+    if is_complete(console):
         return None
     if not args.ark:
-        raise SetupError(NEEDS_ARK.format(same_words(args)), "needs-ark")
+        raise SetupError(TWO_WAYS.format(same_words(args)), "needs-ark")
     return ark_files.find(args.ark.resolve())
 
 
@@ -298,7 +337,10 @@ def check(args, out):
     reason, absent = None, []
     try:
         examine_version(version, args.ark)
-        find_ark(args, version)
+        if version in NEEDS_BOOT_ROM and not (args.ark or args.boot_rom):
+            raise SetupError(TWO_WAYS.format(same_words(args)), "needs-ark")
+        if args.ark:
+            ark_files.find(args.ark.resolve())
     except SetupError as error:
         reason, absent = str(error), error.values.get("absent", [])
     out.write("check", version=version, can_start=reason is None, reason=reason,
@@ -314,9 +356,11 @@ def setup(args, out):
     updater = existing(local_file(args.updater, out))
     version = version_of(updater)
     examine_version(version, args.ark)
-    console = console_folder(args.console and args.console.resolve(), version)
-    ark = None if is_complete(console) else find_ark(args, version)
-    write_version(console, version)
+    place = args.console and args.console.resolve()
+    has_ark = wants_ark(args, version, place)
+    console = console_folder(place, version, has_ark)
+    ark = find_ark(args, console) if has_ark else None
+    write_version(console, version, has_ark)
     make_console(updater, version, console, ark, out)
     if args.setup_only:
         out.ready(console)

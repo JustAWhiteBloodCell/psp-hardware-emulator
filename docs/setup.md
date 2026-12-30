@@ -9,7 +9,7 @@ This lesson starts the menu of firmware 1.50 on a computer that has nothing yet.
 ## Before you start
 
 - **A computer with Debian 13.** A different Linux system needs the same programs, but its packages have other names.
-- **The updater of a firmware from Sony.** It is a file with the name `EBOOT.PBP`. The [quickstart](#quickstart) accepts each version from 1.50 to 2.50. 6.61 also needs [files of ARK-4](#start-661-with-ark-4). [The steps](#the-steps) are for 1.50. This repo has no firmware, and this page does not tell where to get it.
+- **The updater of a firmware from Sony.** It is a file with the name `EBOOT.PBP`. The [quickstart](#quickstart) accepts each version from 1.50 to 2.50. 6.61 also needs [files of ARK-4](#start-661-with-ark-4) or a [dump of your boot ROM](#start-the-official-661). [The steps](#the-steps) are for 1.50. This repo has no firmware, and this page does not tell where to get it.
 - **A connection to the Internet**, for the downloads.
 
 Git ignores all your files in the folder `firmware/`. Do not share them.
@@ -253,7 +253,7 @@ The [README](../README.md#start-a-firmware) has all options and all keys. To sta
 
 ## Start 6.61 with ARK-4
 
-The official start of 6.61 needs data of a real [boot ROM](hardware/cfw-start.md#hash-of-the-boot-rom), and the project has no dump. The custom firmware ARK-4 has a start program that does not need this data. Thus you need two things:
+The official start of 6.61 needs data of a real [boot ROM](hardware/cfw-start.md#hash-of-the-boot-rom). If you have a dump, you can also [start it without ARK-4](#start-the-official-661). The custom firmware ARK-4 has a start program that does not need this data. Thus you need two things:
 
 - The updater of 6.61, with the name `EBOOT.PBP`.
 - The folder of an ARK-4 release, after you extracted it. The setup uses only files of its inner folder `PC/MagicMemoryCreator/TM/DCARK`. This repo has no file of ARK-4, and this page does not tell where to get one.
@@ -284,6 +284,26 @@ python3 -I tools/start.py /path/to/EBOOT.PBP "/path/to/game.iso" --ark /path/to/
 
 - **A different release of ARK-4.** The command does not change a complete console. Make a new one with `--console firmware/consoles/NAME`. We tried only the version `ARK 4.20.69 r206`.
 - **What operates.** See [Firmware 6.61 with ARK-4](targets.md#firmware-661-with-ark-4).
+
+## Start the official 6.61
+
+With the boot ROM of your own console, 6.61 starts with no changes and with no files of ARK-4. You need two things:
+
+- The updater of 6.61, with the name `EBOOT.PBP`.
+- A dump of your boot ROM. [Dump program for the boot ROM](rom-dump.md) has the steps with the console. Do not give the dump to other people.
+
+First do [step 2](#2-get-the-source). Then use one command. Replace the two paths:
+
+```bash
+python3 -I tools/start.py /path/to/EBOOT.PBP --boot-rom /path/to/dump.bin
+```
+
+Answer the questions of the firmware as in [Start 6.61 with ARK-4](#start-661-with-ark-4). Your console is then in `firmware/consoles/psp-661-official`.
+
+- **Use the same command for each later start.** Without the dump, the window of this console stays black. If you forget `--boot-rom`, the command tells this and does not start the emulator.
+- **The two types of 6.61 are different consoles.** The one with ARK-4 is in `firmware/consoles/psp-661`. The command never starts one with the options of the other one. If you have the two and give no option, it starts the one with ARK-4.
+- **ARK-4 with your dump.** Give the two options `--ark` and `--boot-rom`. The console with ARK-4 then starts with your dump.
+- **Do not use the [desktop app](launcher.md#consoles) for this console now.** The app shows it, but it cannot give the dump to the emulator.
 
 ## Insert a disc or a Memory Stick
 
@@ -346,7 +366,9 @@ Official firmware starts only programs that Sony signed. 1.50 has [one exception
 | `... does not exist. See docs/playing.md` | The message starts with the absent file. `nand.bin` comes from step 7, `bootrom.bin` from step 5, and `keys.txt` from step 4 |
 | "The disc could not be read." in the menu | The usual cause is an image without region codes, made without `--invented-regions` (`inferred` from [two runs](#a-disc-without-region-codes)). Make a new image with this option in a new folder of a console, and do the first setup again. Other causes: the [type of the disc](hardware/umd.md#region-codes) does not agree with its region codes, or the ISO file has no [CD-XA data](hardware/umd.md#disc-image) |
 | `start: ... cannot read a disc, because its image has no region codes` | You made this console with an older command. Give its folder a different name, and use the same command again |
-| `start: firmware 6.61 needs files of ARK-4` | Use the command that the message shows, with the folder of your release. See [Start 6.61 with ARK-4](#start-661-with-ark-4) |
+| `start: firmware 6.61 needs one of these` | Use one of the two commands that the message shows. See [Start 6.61 with ARK-4](#start-661-with-ark-4) and [Start the official 6.61](#start-the-official-661) |
+| `start: ... has the official firmware 6.61, which needs your dump of the boot ROM at each start` | Add `--boot-rom` with your dump |
+| `start: ... and your options are for ...` | The folder after `--console` has the other type of 6.61. Use the options of this console, or a new folder |
 | `start: ... is not the folder of a complete ARK-4 release` | The message has the names of the absent files. Extract the full release again, and give its top folder |
 | "To start, you must update the system software." in the menu | The game needs a newer firmware. Make a console with 2.50. See [How to play](playing.md) |
 | `these changes are for a different Memory Stick image` | You made a new `stick.img`. See [A Memory Stick](#insert-a-memory-stick) |
@@ -417,6 +439,17 @@ On 2026-12-26 we used the command in an empty clone, with the source from `7382f
 Then we gave the command a real game, with the source from `7c168c7` and the same console. The emulator started with the disc. For the pictures, we started the emulator again with the same console and disc. The game showed its title while it loaded, and its first message was there at frame 1200. After a press of "OK", it told that the stick has no data of the game. We continued from a saved state and selected "NO", and the title menu was there at frame 2880. We stopped there.
 
 In this console, SELECT opened the menu of ARK-4, which showed the version `ARK 4.20.69 r206`. SELECT closed it again, and the menu of the firmware then obeyed a button. The [results for 6.61](targets.md#firmware-661-with-ark-4) come from a console that we made with separate steps.
+
+### The official 6.61
+
+On 2026-12-29 we made this console with `tools/start.py`, `--boot-rom` and `--setup-only`. We used the dump from the PSP-1001 of the owner. The keys, the programs and the Rust packages were on the computer before.
+
+1. The IPL came from the updater with its own name. The image was equal to the one of the [first trial](targets.md#firmware-661-without-a-custom-firmware), which we made with separate steps.
+2. A second command without `--boot-rom` did not start the emulator. It told that this console needs the dump.
+3. A command for a new console, without `--ark` and without `--boot-rom`, showed the two ways and stopped.
+4. We started the emulator directly with this image and the dump, with no display and with the software driver. After the questions of the firmware, the menu was there at frame 1500. The next start went to the menu with no question.
+
+We did not try the window that the command opens, a disc or a real GPU with this console.
 
 ### A disc without region codes
 

@@ -268,11 +268,70 @@ class StartTest(unittest.TestCase):
         self.assertEqual(self.start(self.updater, "--sdl-window"), 1)
         self.assertIn(f"start.py {self.updater} --sdl-window --ark /path/to/ARK4\n", self.text.getvalue())
 
-    def test_the_command_for_ark_keeps_the_boot_rom(self):
+    def start_official(self, *words):
         self.version = "6.61"
-        dump = self.make_dump()
-        self.assertEqual(self.start(self.updater, "--boot-rom", dump), 1)
-        self.assertIn(f"start.py {self.updater} --boot-rom '{dump}' --ark /path/to/ARK4\n", self.text.getvalue())
+        return self.start(self.updater, "--boot-rom", self.make_dump(), *words)
+
+    def test_6_61_with_a_dump_gets_no_files_of_ark(self):
+        self.assertEqual(self.start_official(self.disc), 0)
+        console = self.top / "firmware/consoles/psp-661-official"
+        nand = self.used("tools/nand_image.py")[0]
+        self.assertTrue(nand[nand.index("tools/nand_image.py") + 1].endswith("files/ipl/psp_ipl.bin"))
+        self.assertEqual(self.inputs, {"tools/nand_image.py": set(), "tools/stick_image.py": set()})
+        self.assertEqual((console / "firmware-version").read_text(), "6.61")
+        self.assertFalse((console / "custom-firmware").exists())
+        self.assertFalse((self.top / "firmware/consoles/psp-661").exists())
+        for words in self.commands[-2:]:
+            self.assertEqual(words[2:5], [str(console), "--boot-rom", str(self.top / "my dump.bin")])
+
+    def test_the_error_for_6_61_names_the_two_ways(self):
+        self.version = "6.61"
+        self.assertEqual(self.start(self.updater, self.disc), 1)
+        for option in ("--ark /path/to/ARK4", "--boot-rom /path/to/dump.bin"):
+            self.assertIn(f"start.py {self.updater} {self.disc} {option}\n", self.text.getvalue())
+        self.assertIn("docs/rom-dump.md", self.text.getvalue())
+
+    def test_the_official_6_61_does_not_start_without_the_dump(self):
+        """Without it, the window stays black, and a person does not see why."""
+        own = "--console", self.top / "firmware/consoles/my psp"
+        for words in ((), own):
+            self.assertEqual(self.start_official(*words), 0)
+            self.commands.clear()
+            event = self.start_app(self.updater, *words)[1][-1]
+            self.assertEqual((event["code"], event["step"]), ("needs-boot-rom", None))
+            self.assertIn("--boot-rom /path/to/dump.bin", event["text"])
+            self.assertEqual(self.commands, [])
+
+    def test_ark_and_the_official_6_61_never_use_the_same_console(self):
+        self.start_ark("--console", self.top / "firmware/consoles/ark")
+        self.start_official("--console", self.top / "firmware/consoles/official")
+        self.commands.clear()
+        dump = "--boot-rom", self.top / "my dump.bin"
+        for folder, words, firmware in (("ark", dump, "ARK-4"), ("official", ("--ark", self.ark), "official"),
+                                        ("official", ("--ark", self.ark, *dump), "official")):
+            words = "--console", self.top / "firmware/consoles" / folder, *words
+            event = self.start_app(self.updater, *words)[1][-1]
+            self.assertEqual((event["code"], event["step"]), ("console-exists", None))
+            self.assertIn(firmware, event["text"])
+        self.assertEqual(self.commands, [])
+
+    def test_ark_can_also_start_with_the_dump(self):
+        self.assertEqual(self.start_ark("--boot-rom", self.make_dump()), 0)
+        self.assertEqual(self.commands[-1][2:4], [str(self.top / "firmware/consoles/psp-661"), "--boot-rom"])
+
+    def test_a_stopped_setup_with_ark_leaves_no_mark_on_an_official_console(self):
+        console = self.top / "firmware/consoles/mine"
+        self.version = "6.61"
+        ark = make_release(self.top / "ARK4")
+        self.assertEqual(self.start_app(self.updater, "--console", console, "--ark", ark, answers=())[0], 1)
+        self.assertEqual(self.start_official("--console", console), 0)
+        self.assertFalse((console / "custom-firmware").exists())
+
+    def test_check_accepts_6_61_with_a_dump(self):
+        self.version, lines = "6.61", io.StringIO()
+        self.patch("take_output", lambda: lines)
+        self.assertEqual(self.start("--check", self.updater, "--boot-rom", self.make_dump()), 0)
+        self.assertTrue(json.loads(lines.getvalue())["can_start"])
 
     def test_a_different_version_refuses_ark(self):
         event = self.start_app(self.updater, "--ark", make_release(self.top / "ARK4"))[1][-1]
