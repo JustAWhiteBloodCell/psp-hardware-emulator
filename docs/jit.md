@@ -113,6 +113,7 @@ Most programs set a prefix directly before its use. Thus the translation knows t
 - **The programs of `psp-core`.** The JIT uses the same test programs as the decoded code.
 - **Numbers.** Special numbers go through each calculation of the FPU and the VFPU: NaN, infinity, denormal numbers and all rounding modes. The other numbers come from a fixed sequence, so each run is the same.
 - **A processor without AVX.** The same numbers for the VFPU go through machine code that does not use AVX, with the registers of the VFPU at two different distances from a multiple of 16.
+- **Random programs.** 600 programs use all units together, two times each. They have branches with slots, unusual addresses, exceptions, interrupts of the timer, user mode, and stores into their own code. They do not have a second CPU or DMA.
 - **Prefixes.** Each instruction that the machine code expects to use up the prefixes of the VFPU does this in `psp-core`.
 - **Many pages.** A loop through 1,500 pages of code gets only one translation of each block. In an earlier version, a page could lose its place, and the emulator then translated the same code again and again.
 - **Links and changed code.** The programs change a linked block, also from a different block.

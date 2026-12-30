@@ -15,22 +15,22 @@ const ACCESSES: [u32; 12] = [
     0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x28, 0x29, 0x2A, 0x2B, 0x2E,
 ];
 
-struct Random(u64);
+pub struct Random(pub u64);
 
 impl Random {
-    fn next(&mut self) -> u32 {
+    pub fn next(&mut self) -> u32 {
         self.0 ^= self.0 << 13;
         self.0 ^= self.0 >> 7;
         self.0 ^= self.0 << 17;
         (self.0 >> 20) as u32
     }
 
-    fn below(&mut self, end: u32) -> u32 {
+    pub fn below(&mut self, end: u32) -> u32 {
         self.next() % end
     }
 
     /// Registers 2 to 9, and sometimes register 0. Register 16 has the address of the data.
-    fn register(&mut self) -> u32 {
+    pub fn register(&mut self) -> u32 {
         if self.below(8) == 0 {
             0
         } else {
@@ -38,7 +38,7 @@ impl Random {
         }
     }
 
-    fn usual(&mut self) -> u32 {
+    pub fn usual(&mut self) -> u32 {
         let [s, t, d] = [(); 3].map(|()| self.register());
         match self.below(5) {
             0 | 1 => {
@@ -93,7 +93,7 @@ impl Random {
         }
     }
 
-    fn value(&mut self) -> u32 {
+    pub fn value(&mut self) -> u32 {
         match self.below(4) {
             0 => self.below(4),
             1 => 0x8000_0000_u32.wrapping_sub(self.below(3)),

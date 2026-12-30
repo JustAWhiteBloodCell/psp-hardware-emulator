@@ -30,6 +30,7 @@ mod parts_and_bits;
 mod places;
 mod power;
 mod prefixes;
+mod programs;
 mod random;
 mod slots;
 #[path = "../../../psp-core/tests/decoded_code/vector_unit.rs"]
