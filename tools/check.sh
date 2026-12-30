@@ -42,6 +42,9 @@ python3 tools/test_fat_image.py
 python3 tools/test_stick_image.py
 python3 tools/test_stick_changes.py
 python3 tools/test_rom_dump_stick.py
+python3 tools/test_partition_table.py
+python3 tools/test_disk_target.py
+python3 tools/test_magic_stick.py
 python3 tools/test_id_storage.py
 python3 tools/test_region_leaves.py
 python3 tools/test_certificate_leaf.py
