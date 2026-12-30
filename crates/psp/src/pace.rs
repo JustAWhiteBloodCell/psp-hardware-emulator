@@ -18,8 +18,17 @@ impl Pace {
     /// A slow host does not wait. The next frames are shorter, until the lost time is back. Only the
     /// last 50 ms come back, so the console is not too fast for a long time after a pause.
     pub fn delay(&mut self, now: Duration) -> Duration {
+        self.delay_after_wait(now, Duration::ZERO)
+    }
+
+    /// The same, if the complete frame then waited until the window was ready.
+    ///
+    /// The host gets this frame immediately after the wait. Thus it is a part of the time that comes
+    /// back. Without this, the sound gets one frame too many after each slow picture.
+    pub fn delay_after_wait(&mut self, now: Duration, waited: Duration) -> Duration {
         let end = self.last + FRAME;
-        self.last = end.max(now.saturating_sub(MOST_LOST));
+        let most_lost = MOST_LOST.saturating_sub(waited.min(FRAME));
+        self.last = end.max(now.saturating_sub(most_lost));
         end.saturating_sub(now)
     }
 }

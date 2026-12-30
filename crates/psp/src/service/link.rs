@@ -171,13 +171,15 @@ impl RemoteWindow {
             status,
             picture: Picture::new(machine, self.uses_gpu)?,
         };
+        let complete = self.start.elapsed();
         link.user
             .wait_for(self.sent_frames, link.messages.progress());
+        let waited = self.start.elapsed().saturating_sub(complete);
         let bytes = frame.bytes();
         link.send(Message::Frame(Box::new(frame)), bytes)?;
         self.sent_frames += 1;
         let now = self.start.elapsed();
-        thread::sleep(self.pace.delay(now));
+        thread::sleep(self.pace.delay_after_wait(now, waited));
         Ok(())
     }
 }

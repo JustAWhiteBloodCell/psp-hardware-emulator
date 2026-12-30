@@ -147,3 +147,23 @@ fn a_long_pause_gives_only_50_ms_back() {
     assert_eq!(ends[1..5], fast);
     assert_eq!(ends[5] + Duration::from_millis(50), pause + FRAME * 5);
 }
+
+/// The window was not ready for 400 ms, and one complete frame waited for it. The host then gets the
+/// same number of early frames as without this wait, and not one more.
+#[test]
+fn a_frame_that_waited_is_a_part_of_the_time_that_comes_back() {
+    let early_frames = |waited| {
+        let mut pace = Pace::default();
+        let mut now = Duration::from_millis(400);
+        assert_eq!(pace.delay_after_wait(now, waited), Duration::ZERO);
+        let delays = (1..10).map(|_| {
+            now += Duration::from_millis(1);
+            let delay = pace.delay(now);
+            now += delay;
+            delay
+        });
+        delays.take_while(Duration::is_zero).count()
+    };
+    let without = early_frames(Duration::ZERO);
+    assert_eq!(early_frames(Duration::from_millis(390)) + 1, without);
+}
