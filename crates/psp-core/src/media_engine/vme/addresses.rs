@@ -14,6 +14,9 @@ const MIDDLE: u32 = 0x8000;
 const OUTER: u32 = 0xC000;
 const REVERSED: u32 = 0x2003_0006;
 const REVERSED_BITS: u32 = 6;
+/// See docs/hardware/vme.md#ring-of-the-filter-bank
+const RING: u32 = 0x0063_0000;
+const RING_MASK: u32 = 0xFF;
 /// A limit of the emulator, so that no configuration stops it for a long time. The program uses
 /// 9,216 turns.
 const LARGEST_RUN: u64 = 0x2400;
@@ -31,6 +34,8 @@ struct Level {
 pub(super) struct Generator {
     mode: Word,
     start: u32,
+    /// The bits of the address that a ring keeps.
+    mask: u32,
     levels: [Level; LEVELS],
     /// The number of turns in one sum. After them, the accumulator starts again.
     pub(super) sum: Option<u32>,
@@ -50,7 +55,8 @@ impl Generator {
         mode.require(0xF8F0_F800, 0x8000_0000)?;
         format.require(0x88FF_F800, 0x0002_0000)?;
         let has_reversed_bits = place.value == REVERSED && !format.bit(28);
-        let is_known = has_reversed_bits || place.value & 0xFFC7_FFFF == 0x0003_0000;
+        let has_ring = place.value == RING;
+        let is_known = has_reversed_bits || has_ring || place.value & 0xFFC7_FFFF == 0x0003_0000;
         place.check(is_known, "the order of the addresses")?;
         let offset = format.bits(0, 11);
         let levels_with_offset = place.bits(19, 3).count_ones();
@@ -78,9 +84,18 @@ impl Generator {
             0b110 => Some(levels[0].count * levels[1].count),
             _ => return Err(format.fault("the end of a sum")),
         };
+        // A ring has its mask in the place of the first address.
+        let first = mode.bits(0, 11);
+        mode.check(!has_ring || first == RING_MASK, "the size of a ring")?;
+        let (start, mask) = if has_ring {
+            (offset, RING_MASK)
+        } else {
+            (first + offset, u32::MAX)
+        };
         Ok(Some(Self {
             mode,
-            start: mode.bits(0, 11) + offset,
+            start,
+            mask,
             levels,
             sum,
             has_reversed_bits,
@@ -107,7 +122,7 @@ impl Generator {
                     (false, false) => index,
                 };
         }
-        address
+        address & self.mask
     }
 
     /// The generators of a run can have different loops, but the same number of turns.

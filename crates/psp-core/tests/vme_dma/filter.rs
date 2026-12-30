@@ -112,3 +112,31 @@ fn too_many_turns_are_a_fault() {
         assert_eq!(chip.run_configuration(), expected);
     }
 }
+
+/// The offset is the start, and the address continues at 0 after 255.
+/// See docs/hardware/vme.md#ring-of-the-filter-bank
+#[test]
+fn a_generator_can_read_a_ring() {
+    let mut chip = Chip::new();
+    chip.put(0xF0, &[1, 2]);
+    chip.put(0x10, &[3, 4]);
+    chip.put(0x100, &[99; 0x40]);
+    chip.configure(&elements(0x8000));
+    let loops = [0x0020_0020, 0x0001_8001, 0xC000];
+    let ring = 0x0063_0000;
+    chip.generate(
+        BACK,
+        [0x8600_00FF, loops[0], loops[1], loops[2], 0x0002_00F0],
+    );
+    chip.set(BACK + 20, ring);
+    chip.generate(
+        OUTPUT,
+        [0x8406_0240, 0x0001_0003, 0x8000, 0xC000, 0x0002_0000],
+    );
+    chip.run_configuration().unwrap();
+    assert_eq!(chip.words(0x240), [1, 3, 2, 4]);
+    chip.select_other();
+    chip.set(BACK, 0x8600_007F);
+    let fault = field("the size of a ring", BACK, 0x8600_007F);
+    assert_eq!(chip.run_configuration(), fault);
+}
