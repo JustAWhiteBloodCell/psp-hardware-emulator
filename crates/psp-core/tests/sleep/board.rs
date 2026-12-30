@@ -40,9 +40,9 @@ pub const CONDITION: u8 = 0x20;
 const DATA: u32 = 0x1E58_0008;
 const PORT_CONTROL: u32 = 0x1E58_0004;
 const PIN_ENABLE: u32 = 0x1E24_0000;
-const PIN_SET: u32 = 0x1E24_0008;
+pub const PIN_SET: u32 = 0x1E24_0008;
 const PIN_CLEAR: u32 = 0x1E24_000C;
-const REQUEST: u32 = 1 << 3;
+pub const REQUEST: u32 = 1 << 3;
 const PORT_ON: u32 = 6;
 
 pub struct Blank;
@@ -130,6 +130,12 @@ impl Board {
     }
 
     pub fn request(&mut self, command: u8, data: &[u8]) {
+        self.prepare_request(command, data);
+        self.write(PIN_SET, REQUEST);
+    }
+
+    /// Syscon does the command after `REQUEST` goes to `PIN_SET`.
+    pub fn prepare_request(&mut self, command: u8, data: &[u8]) {
         let mut bytes = vec![command, data.len() as u8 + 2];
         bytes.extend(data);
         bytes.push(!bytes.iter().fold(0u8, |sum, byte| sum.wrapping_add(*byte)));
@@ -139,7 +145,6 @@ impl Board {
         for pair in bytes.as_chunks::<2>().0 {
             self.write(DATA, u16::from_be_bytes(*pair).into());
         }
-        self.write(PIN_SET, REQUEST);
     }
 
     /// The power goes off at the end of the step.
