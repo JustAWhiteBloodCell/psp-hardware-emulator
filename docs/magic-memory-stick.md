@@ -225,7 +225,7 @@ You see no text if it was correct.
 `show` only reads. Replace `sdb` in this command and in all commands below:
 
 ```bash
-sudo python3 -I tools/magic_stick.py show /dev/sdb
+sudo python3 -IB tools/magic_stick.py show /dev/sdb
 ```
 
 ```text
@@ -242,7 +242,7 @@ If there is no space, read [Make more space](#make-more-space).
 Replace the path of the loader. The last word is a new file for the old sectors:
 
 ```bash
-sudo python3 -I tools/magic_stick.py add /dev/sdb /path/to/loader.bin firmware/console/stick-start.bin
+sudo python3 -IB tools/magic_stick.py add /dev/sdb /path/to/loader.bin firmware/console/stick-start.bin
 ```
 
 The script shows the disk, its size and the exact sectors. **Compare them with your stick.** Then type the name of the disk, for example `sdb`, and press Enter. A different answer changes nothing.
@@ -254,6 +254,7 @@ To continue, type the name of the disk, sdb: sdb
 the loader is on the stick, and the sectors are correct after a new read
 ```
 
+- The option `-B` prevents a folder `tools/__pycache__` that belongs to the administrator.
 - The script makes the save file before the first write. It never writes over an old file.
 - **Keep the save file.** You need it to undo the change. It can contain the program of a different person, so do not commit it. Git ignores the folder `firmware/`.
 
@@ -274,7 +275,7 @@ This does not tell if the loader is correct. The script has no key, so it cannot
 To save only the sectors, use this command. It does not change the stick:
 
 ```bash
-sudo python3 -I tools/magic_stick.py save /dev/sdb firmware/console/stick-start-2.bin
+sudo python3 -IB tools/magic_stick.py save /dev/sdb firmware/console/stick-start-2.bin
 ```
 
 `show` and `save` also accept a stick that is mounted.
@@ -285,7 +286,7 @@ sudo python3 -I tools/magic_stick.py save /dev/sdb firmware/console/stick-start-
 2. Write the old sectors back, and type the name of the disk after the question:
 
    ```bash
-   sudo python3 -I tools/magic_stick.py undo /dev/sdb firmware/console/stick-start.bin
+   sudo python3 -IB tools/magic_stick.py undo /dev/sdb firmware/console/stick-start.bin
    ```
 
    You must see `the old sectors are on the stick, and they are correct after a new read`.
