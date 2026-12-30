@@ -56,6 +56,16 @@ impl Region {
     }
 }
 
+/// Where machine code finds the main RAM.
+#[derive(Clone, Copy, Debug)]
+pub struct MainRam {
+    pub bytes: *mut u8,
+    pub size: usize,
+    /// One mark for each page of 4 KiB. If it is not `NO_CODE`, only `store` can write to the page.
+    pub places: *const u16,
+    pub pages: usize,
+}
+
 /// All RAM and the boot ROM. See docs/hardware/memory.md.
 pub struct Memory {
     regions: Vec<Region>,
@@ -237,11 +247,17 @@ impl Memory {
         })
     }
 
-    /// The bytes of the main RAM, and a mark for each page of 4 KiB. If the mark is not `NO_CODE`, only
-    /// `store` can write to the page.
-    pub fn main_ram(&mut self) -> Option<(&mut [u8], &[u16])> {
-        let region = self.regions.get_mut(FIRST)?;
-        Some((&mut region.data, self.decoded.places()))
+    /// The places of the main RAM and of the marks of its pages. A pointer is correct until the next
+    /// use of this memory. See docs/jit.md#pointers-to-the-main-ram
+    pub fn main_ram(&mut self) -> Option<MainRam> {
+        let bytes = &mut self.regions.get_mut(FIRST)?.data;
+        let places = self.decoded.places();
+        Some(MainRam {
+            bytes: bytes.as_mut_ptr(),
+            size: bytes.len(),
+            places: places.as_ptr(),
+            pages: places.len(),
+        })
     }
 
     /// Tells that these instructions have machine code. They must be in one page of the main RAM, and

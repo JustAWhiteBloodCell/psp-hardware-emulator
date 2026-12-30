@@ -74,17 +74,14 @@ impl Context {
     /// Gives nothing if the memory has no main RAM. The context is correct only while the caller
     /// has the borrow of `guest`, and while nothing else uses it.
     pub fn new(guest: &mut Guest<'_>, targets: *const Target) -> Option<Self> {
-        let (ram, pages) = guest.memory.main_ram()?;
-        if ram.len() != RAM_SIZE || pages.len() != RAM_SIZE >> PAGE_BITS {
+        let ram = guest.memory.main_ram()?;
+        if ram.size != RAM_SIZE || ram.pages != RAM_SIZE >> PAGE_BITS {
             return None;
         }
-        let (ram, pages) = (ram.as_mut_ptr(), pages.as_ptr());
-        // This comes last, because each new borrow of the memory ends the use of an older pointer.
-        let memory: *mut Memory = guest.memory;
         let is_usual = guest.fpu.status() & UNUSUAL_STATUS == 0;
         Some(Self {
-            ram,
-            pages,
+            ram: ram.bytes,
+            pages: ram.places,
             registers: guest.registers,
             fpu: guest.fpu,
             vfpu: guest.vfpu,
@@ -94,49 +91,68 @@ impl Context {
             remaining: guest.limit,
             has_usual_fpu: (guest.mode.has_fpu && is_usual).into(),
             has_vfpu: guest.mode.has_vfpu.into(),
-            memory,
+            memory: guest.memory,
             is_kernel: guest.mode.is_kernel,
         })
     }
 }
 
+/// Does an access with the memory, and then gives new pointers to the machine code. An access through
+/// `Memory` can end the use of the older pointers. See docs/jit.md#pointers-to-the-main-ram
+///
+/// # Safety
+///
+/// Only `Runner` starts the machine code, with a correct context that no other code uses.
+unsafe fn with_memory<T>(context: *mut Context, access: impl FnOnce(&mut Memory, bool) -> T) -> T {
+    // SAFETY: the caller promises this. The machine code keeps no reference.
+    let context = unsafe { &mut *context };
+    // SAFETY: `Context::new` got this pointer from a borrow that `Runner` still has. No newer borrow
+    // of the memory exists.
+    let memory = unsafe { &mut *context.memory };
+    let result = access(memory, context.is_kernel);
+    if let Some(ram) = memory.main_ram() {
+        (context.ram, context.pages) = (ram.bytes, ram.places);
+    }
+    result
+}
+
 /// Each load that is not in the main RAM.
 pub unsafe extern "C" fn load(context: *mut Context, at: u32, size: u32) -> u64 {
-    // SAFETY: only `Runner` starts the machine code, with a correct context that no other code uses
-    // at this time.
-    let context = unsafe { &*context };
-    // SAFETY: `Context::new` got this pointer from a borrow that `Runner` still has. No newer borrow
-    // of the memory exists, and the machine code keeps no reference.
-    let memory = unsafe { &*context.memory };
-    let value = psp_core::cpu::load(memory, VirtAddr(at), size, context.is_kernel);
+    let access =
+        |memory: &mut Memory, is_kernel| psp_core::cpu::load(memory, VirtAddr(at), size, is_kernel);
+    // SAFETY: only the machine code of `Runner` calls this.
+    let value = unsafe { with_memory(context, access) };
     value.map_or(REFUSED, u64::from)
 }
 
-/// Each store that is not in the main RAM, and each store into a page with code. The pointers of the
-/// context stay correct, because a store does not move the main RAM or the table of its pages.
+/// Each store that is not in the main RAM, and each store into a page with code.
 pub unsafe extern "C" fn store(context: *mut Context, at: u32, value: u32, size: u32) -> u32 {
-    // SAFETY: the same as in `load`.
-    let context = unsafe { &*context };
-    // SAFETY: the same as in `load`.
-    let memory = unsafe { &mut *context.memory };
-    let stored: Stored = psp_core::cpu::store(memory, VirtAddr(at), value, size, context.is_kernel);
+    let access = |memory: &mut Memory, is_kernel| -> Stored {
+        psp_core::cpu::store(memory, VirtAddr(at), value, size, is_kernel)
+    };
+    // SAFETY: only the machine code of `Runner` calls this.
+    let stored = unsafe { with_memory(context, access) };
     stored as u32
 }
 
 /// An FPU instruction with a rare operand or result. The machine code wrote the registers first.
 pub unsafe extern "C" fn fpu(context: *mut Context, instruction: u32, rt: u32) -> u64 {
-    // SAFETY: the same as in `load`.
+    // SAFETY: only `Runner` starts the machine code, with a correct context that no other code uses.
     let context = unsafe { &*context };
-    // SAFETY: the same as in `load`.
+    // SAFETY: `Runner` has the borrow of this part during the call, and nothing else uses it. This
+    // call gets no memory, so the pointers to the main RAM stay correct. A call that uses the memory
+    // must go through `with_memory`.
     let fpu = unsafe { &mut *context.fpu };
     answer(fpu.try_execute(instruction, rt))
 }
 
 /// A VFPU instruction that is not a branch.
 pub unsafe extern "C" fn vfpu(context: *mut Context, instruction: u32, rt: u32) -> u64 {
-    // SAFETY: the same as in `load`.
+    // SAFETY: only `Runner` starts the machine code, with a correct context that no other code uses.
     let context = unsafe { &*context };
-    // SAFETY: the same as in `load`.
+    // SAFETY: `Runner` has the borrow of this part during the call, and nothing else uses it. This
+    // call gets no memory, so the pointers to the main RAM stay correct. A call that uses the memory
+    // must go through `with_memory`.
     let vfpu = unsafe { &mut *context.vfpu };
     answer(vfpu.try_execute(instruction, rt))
 }

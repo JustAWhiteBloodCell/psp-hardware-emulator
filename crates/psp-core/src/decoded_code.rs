@@ -107,7 +107,7 @@ impl DecodedCode {
         }
     }
 
-    pub fn places(&self) -> &[u16] {
+    pub fn places(&self) -> &Vec<u16> {
         &self.places
     }
 

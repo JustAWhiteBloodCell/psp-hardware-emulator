@@ -81,6 +81,10 @@ We measured these sizes on 2026-12-30 with the software driver. The run started 
 
 A block reads a register of the guest when it needs it the first time, and keeps it in a register of the host. It writes the changed registers back before it leaves and before a call. The registers of the VFPU stay in the memory between two instructions.
 
+### Pointers to the main RAM
+
+Machine code gets the address of the main RAM and of the marks of its pages from the shared data at each access. A call for a slow access uses the same memory through `Memory`. The rules of Rust give no promise for an older pointer after this. Thus the call puts new pointers into the shared data. This is the only function that uses the memory during a block.
+
 ### Alignment
 
 The registers of the VFPU and the main RAM are not always at an address that is a multiple of 16. A processor without AVX has instructions that need such an address, so the machine code tells Cranelift that these accesses are not aligned. A debug build examines this for each block.
