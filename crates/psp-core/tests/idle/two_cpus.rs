@@ -365,8 +365,8 @@ fn a_stop_of_each_cpu_has_the_correct_step() {
     }
 }
 
-/// One CPU runs its loop from one page. The other one goes through so many pages of code that the
-/// first page loses its place in the decoded code, and comes back.
+/// One CPU runs its loop from one page, and the other one goes through many pages of code. In an
+/// earlier version, the first page then lost its place in the decoded code, and came back.
 #[test]
 fn one_cpu_takes_the_place_of_the_code_of_the_other_one() {
     const MANY: u32 = 0x8940_0000;

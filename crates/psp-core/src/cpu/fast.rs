@@ -16,10 +16,8 @@ const REGISTER: u8 = 0x1F;
 pub(crate) trait FastMemory {
     /// The instruction at this address, if this memory keeps decoded instructions.
     fn decoded(&mut self, at: PhysAddr) -> Option<Decoded>;
-    /// The number of the first entry in the page of this address.
+    /// The number of the first entry in the page of this address. It stays the same during a run.
     fn first_entry(&self, at: PhysAddr) -> Option<usize>;
-    /// The place of the next new page of code. It changes each time a page can lose its place.
-    fn next_slot(&self) -> usize;
     /// The entry with this number. It is empty if there is no entry.
     fn entry(&self, number: usize) -> Decoded;
     fn load<const N: usize>(&mut self, at: PhysAddr) -> Option<[u8; N]>;

@@ -39,7 +39,6 @@ impl CodePage {
         self.find(pc, is_kernel, memory)
     }
 
-    /// The entries of the present page can go to a new page only here.
     #[inline(never)]
     fn find(
         &mut self,

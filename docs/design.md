@@ -140,7 +140,7 @@ While the two CPUs work, each tick has instructions of both. `run_two_cpus` in `
 - **The usual ticks.** `MediaEngine::run_open` does the ticks in which the two CPUs need only the fast part of the [decoded code](#decoded-code). `OpenCpu` in `cpu/open.rs` keeps the limit, the mode and the page of each CPU during all these ticks. Thus the loop does not find them again in each tick.
 - **Why these values stay correct.** Only `Cpu::step`, a device and an event can change an interrupt, the mode, a clock or a halt. None of them occurs while a CPU is open. The limit is the number of instructions before the timer signal.
 - **The end of the usual ticks.** If one CPU needs `Cpu::step`, the loop closes the two CPUs. It then gives the instructions to the count registers and the ticks to the bus. `finish_short_tick` does the rest of this tick, and the CPUs open again after it. `finish_instructions` in `quiet_ticks.rs` does the instructions that the tick still has.
-- **The page of the other CPU.** A new page of code of one CPU can take the place of the page that the other CPU keeps. `DecodedCode::next_slot` then has a different value, so the open CPU finds its page again. This number starts again at 0 after 512 new pages. That is safe, because a CPU compares it before each instruction. The other CPU does only some instructions between two comparisons, and each one can add only one page.
+- **The page of the other CPU.** A page of code never loses its place during the loop. Thus a new page of one CPU has no effect on the page that the other CPU keeps.
 - **Why the result is the same.** Without an access and without an event, no interrupt line and no clock can change.
 - **Speed.** The CPU part of the mission needs 14 % less time. [The two CPUs at work](speed.md#the-two-cpus-at-work) has the measurements.
 - **Inline functions.** `OpenCpu::run_tick` and the functions of the fast part that it calls have `#[inline(always)]`. Without it, the compiler makes a call for each instruction, and the loop has [no gain](speed.md#the-two-cpus-stay-open).
@@ -162,12 +162,13 @@ While the two CPUs work, each tick has instructions of both. `run_two_cpus` in `
   | Start animation of 2.50, 199 frames | 2.83 s | 2.66 s | 2.73 s |
   | Title, 60 frames | 1.92 s | 1.89 s | 1.91 s |
 
-- **Who removes entries.** Only `Memory` can write to its bytes, and it does this in two functions. `store` removes the entries of its words. `slice_mut` removes the pages of its range before it gives the bytes. All CPUs, DMA channels, devices, KIRK, the graphics engine and the renderer write through these two. A load of a state and the exchange of the main RAM remove all entries. A new function that changes the bytes must also do this.
+- **Who removes entries.** Only `Memory` can write to its bytes, and it does this in two functions. `store` removes the entries of its words. `slice_mut` removes the entries of its range before it gives the bytes. All CPUs, DMA channels, devices, KIRK, the graphics engine and the renderer write through these two. A load of a state and the exchange of the main RAM remove all entries and all places. A new function that changes the bytes must also do this.
 - **Addresses.** An entry belongs to a physical address. A write through one segment thus changes the code for all segments. The permission of user mode is examined in each step, as usual.
 - **Other memories.** Code in the scratchpad, the graphics memory, the shared RAM and the boot ROM has no entries. The local RAM of the Media Engine also has none.
 - **The Media Engine.** It uses the same entries, because it runs its code from the main RAM. In the title and the mission of a [real game](speed.md#conditions), this was all of its code. `FastMemory` gives the fast part the memory as each CPU sees it. The Media Engine has no VFPU, so the fast part leaves these instructions to `Cpu::step`.
 - **One page at a time.** The fast part keeps the place of the [page that runs](#the-page-of-a-run).
-- **Memory of the host.** There are 512 pages of 4 KiB of code, with 8 bytes for each instruction. This is 4 MiB, and it does not grow. The machine allocates it at the start, because a step must not allocate. If a program uses more pages, a new page replaces the oldest one.
+- **Memory of the host.** Each instruction needs 8 bytes. All 8,192 pages of the main RAM can have a place, thus the maximum is 64 MiB. The machine only reserves these addresses at the start. The host gives the memory of a page at the first use of its code, so a small program needs little. Thus a step never moves the entries.
+- **No page replaces a different one.** An earlier version kept only 512 pages. A real game uses more code than this in a part of its mission, and the emulator then decoded the same pages again and again.
 - **Cost of a store.** Each store into the main RAM looks into the table of the pages. It writes 8 bytes more if its page has code.
 - **Saved states.** The entries are not in them. A loaded machine decodes its code again.
 - **Speed.** 199 frames of the start animation of 2.50 need 3.86 s of CPU time with it, and 4.72 s without it. These are the means of 6 runs in the profile `fast`, and they contain the renderer.
@@ -180,8 +181,8 @@ Most instructions come from the same page as the one before. Thus `CodePage` in 
 
 - **A different page.** `CodePage::find` examines the segment, the permission and the alignment, as before. It compares the complete address, so the same page through a different segment is also a different page.
 - **Changed code.** A store only empties the entry of its word. The fast part finds an empty entry, and `find` decodes the word again.
-- **A page that loses its place.** Only a fetch gives the entries to a different page, and each fetch from a different page goes through `find`. Thus the kept page is always the page of the last fetch. `Memory::slice_mut` also takes the place of a page, and it does not empty the entries. This is safe because a load or a store of the fast part never calls it. Keep this rule.
-- **Its life.** It exists only during one run of the fast part, or while a CPU is [open](#two-cpus-in-step). An open CPU examines if the other CPU took the place of its page. The next run, a DMA channel or a load of a state never finds an old one. It is not in a saved state.
+- **The place stays.** A page keeps its place until a load of a state or an exchange of the main RAM. None of these occurs in a run of the fast part. Keep this rule.
+- **Its life.** It exists only during one run of the fast part, or while a CPU is [open](#two-cpus-in-step). The next run, a DMA channel or a load of a state never finds an old one. It is not in a saved state.
 
 ## Saved states
 

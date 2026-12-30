@@ -12,8 +12,6 @@ pub(crate) struct OpenCpu<'a> {
     done: u32,
     is_kernel: bool,
     page: CodePage,
-    /// The memory gives a different number after each new page of code.
-    next_slot: usize,
 }
 
 impl<'a> OpenCpu<'a> {
@@ -24,7 +22,6 @@ impl<'a> OpenCpu<'a> {
             done: 0,
             is_kernel: cpu.cop0.is_kernel(),
             page: CodePage::NONE,
-            next_slot: 0,
             cpu,
             clock,
         }
@@ -57,13 +54,7 @@ impl<'a> OpenCpu<'a> {
         if self.done == self.limit {
             return false;
         }
-        // The other CPU possibly took the place of the page.
-        if self.next_slot != memory.next_slot() {
-            self.page = CodePage::NONE;
-        }
-        let next = self.cpu.run_next(memory, self.is_kernel, &mut self.page);
-        self.next_slot = memory.next_slot();
-        let Some(next) = next else {
+        let Some(next) = self.cpu.run_next(memory, self.is_kernel, &mut self.page) else {
             return false;
         };
         self.cpu.go_on(next);

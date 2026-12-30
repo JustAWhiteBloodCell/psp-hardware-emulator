@@ -9,7 +9,7 @@ use crate::{
 /// The first address of the page that contains `CODE`.
 const PAGE: u32 = CODE & !0xFFF;
 const PAGE_SIZE: u32 = 0x1000;
-/// There are fewer places for pages than this.
+/// An earlier version had fewer places for pages than this.
 const PAGES: u32 = 700;
 const MANY: u32 = 0x8840_0000;
 
@@ -142,7 +142,7 @@ fn a_user_program_jumps_to_the_kernel_address_of_its_page() {
     assert_ne!(pair.machines[0].cpu.register(20), 0, "exceptions");
 }
 
-/// Page 0 leaves during the run, because the other pages need its place.
+/// In an earlier version, page 0 left during the run, because the other pages needed its place.
 #[test]
 fn pages_replace_each_other_in_one_run() {
     let mut pair = Pair::new(&[]);

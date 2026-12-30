@@ -378,11 +378,6 @@ impl FastMemory for Memory {
     }
 
     #[inline]
-    fn next_slot(&self) -> usize {
-        self.decoded.next_slot()
-    }
-
-    #[inline]
     fn entry(&self, number: usize) -> Decoded {
         self.decoded.at(number)
     }
