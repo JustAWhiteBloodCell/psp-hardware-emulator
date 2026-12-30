@@ -3,7 +3,7 @@
 use crate::{
     boot,
     draw_watch::DrawWatch,
-    host::Host,
+    host::Connection,
     menu::{Item, Status},
     menu_state::MenuState,
     next_run::{NextRun, SaveError},
@@ -36,7 +36,7 @@ pub struct Session<'a> {
     pub stick_moves: &'a StickMoves,
     pub slots: Slots,
     pub series: Option<Series>,
-    pub host: Host,
+    pub host: Box<dyn Connection>,
     pub power_notice: PowerNotice,
     pub menu_state: Option<MenuState>,
     pub next_run: NextRun,
@@ -147,7 +147,7 @@ impl Session<'_> {
         };
         match state.save(machine, step, &self.slots) {
             Ok(()) => self.host.show_saved(),
-            Err(error) => show_error(&mut self.host, state, "no save", &error.to_string()),
+            Err(error) => show_error(&mut *self.host, state, "no save", &error.to_string()),
         }
     }
 
@@ -166,7 +166,7 @@ impl Session<'_> {
                 self.loaded_step = Some(step);
                 self.next_run.replace_machine();
             }
-            Err(error) => show_error(&mut self.host, state, "no load", &error.to_string()),
+            Err(error) => show_error(&mut *self.host, state, "no load", &error.to_string()),
         }
         Ok(())
     }
@@ -176,11 +176,7 @@ impl Session<'_> {
         if let Some(series) = &self.series {
             println!("{series}");
         }
-        if let Host::Window(window, speaker) = &mut self.host {
-            speaker.show_warning();
-            window.hold(machine.picture()?.as_deref())?;
-        }
-        Ok(())
+        self.host.hold(machine)
     }
 }
 
@@ -190,7 +186,7 @@ pub fn frame(step: u64) -> u64 {
 }
 
 /// The terminal has space for the complete text.
-fn show_error(host: &mut Host, state: &MenuState, what: &str, error: &str) {
+fn show_error(host: &mut dyn Connection, state: &MenuState, what: &str, error: &str) {
     eprintln!("{what}: {error}");
     host.show_message(&format!("{what}: {}", state.reason(error)));
 }

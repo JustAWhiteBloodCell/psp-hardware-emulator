@@ -232,7 +232,7 @@ impl<'a> Request<'a> {
             presses: &self.presses,
             stick_moves: &self.stick_moves,
             slots,
-            host: self.window.open_host(&self.graphics.gpu)?,
+            host: Box::new(self.window.open_host(&self.graphics.gpu)?),
             series: self.series_after(first / STEPS_PER_FRAME),
             power_notice: PowerNotice::default(),
             menu_state,

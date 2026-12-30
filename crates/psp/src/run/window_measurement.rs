@@ -5,7 +5,7 @@ use crate::{
     boot,
     frame_times::{FrameTimes, Table},
     graphics,
-    host::Host,
+    host::{Connection, Host},
     menu::Status,
     session::STEPS_PER_FRAME,
     slot::Slots,

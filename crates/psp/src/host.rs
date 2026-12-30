@@ -28,6 +28,27 @@ pub struct Wishes {
     pub item: Option<Item>,
 }
 
+/// The part of a host that a run uses. The window can be in a different thread.
+pub trait Connection {
+    fn has_window(&self) -> bool;
+
+    /// Shows the short text on the menu bar, if there is one.
+    fn show_message(&mut self, text: &str);
+
+    /// Tells on the menu bar that a save succeeded.
+    fn show_saved(&mut self);
+
+    /// Shows the frame and gives the wishes of the user for the next one.
+    fn end_frame(
+        &mut self,
+        machine: &mut Machine,
+        status: Status,
+    ) -> Result<Wishes, Box<dyn Error>>;
+
+    /// Shows the last picture after the run, until the user closes the window.
+    fn hold(&mut self, machine: &Machine) -> Result<(), Box<dyn Error>>;
+}
+
 impl Host {
     pub fn with_window(window: Window) -> Self {
         Self::Window(Box::new(window), Speaker::default())
@@ -36,27 +57,26 @@ impl Host {
     pub fn without_window() -> Result<Self, Box<dyn Error>> {
         Ok(Self::Signals(sdl3::init()?.event_pump()?))
     }
+}
 
-    pub fn has_window(&self) -> bool {
+impl Connection for Host {
+    fn has_window(&self) -> bool {
         matches!(self, Self::Window(..))
     }
 
-    /// Shows the short text on the menu bar, if there is one.
-    pub fn show_message(&mut self, text: &str) {
+    fn show_message(&mut self, text: &str) {
         if let Self::Window(window, _) = self {
             window.show_message(text);
         }
     }
 
-    /// Tells on the menu bar that a save succeeded.
-    pub fn show_saved(&mut self) {
+    fn show_saved(&mut self) {
         if let Self::Window(window, _) = self {
             window.show_saved();
         }
     }
 
-    /// Shows the frame and gives the wishes of the user for the next one.
-    pub fn end_frame(
+    fn end_frame(
         &mut self,
         machine: &mut Machine,
         status: Status,
@@ -81,6 +101,14 @@ impl Host {
                 item: None,
             }),
         }
+    }
+
+    fn hold(&mut self, machine: &Machine) -> Result<(), Box<dyn Error>> {
+        if let Self::Window(window, speaker) = self {
+            speaker.show_warning();
+            window.hold(machine.picture()?.as_deref())?;
+        }
+        Ok(())
     }
 }
 
