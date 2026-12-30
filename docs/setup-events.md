@@ -19,7 +19,7 @@
 
 | Event | Values |
 |---|---|
-| `check` | `version`, `can_start`, `reason`, `needs_ark` and `absent`. `reason` is null if the emulator can start this version with the given options. `needs_ark` is true for 6.61, also if the folder of ARK-4 is correct. `absent` is a list with the names of the absent files of ARK-4. It is empty if no file is absent, and also without `--ark` |
+| `check` | `version`, `can_start`, `reason`, `needs_ark` and `absent`. `reason` is null if the emulator can start this version with the given options. `needs_ark` is true for 6.61, also if the folder of ARK-4 is correct. It is false for `--boot-rom` without `--ark`, because the [official 6.61](setup.md#start-the-official-661) needs no file of ARK-4. `absent` is a list with the names of the absent files of ARK-4. It is empty if no file is absent, and also without `--ark` |
 | `steps` | `steps`, a list with the `id` and the `text` of each necessary step |
 | `start`, `done` | `step`, the id of the step that starts or ends |
 | `progress` | `step`, `done` and `of`. Only the step `nand` has this event. `done` is the number of complete parts |

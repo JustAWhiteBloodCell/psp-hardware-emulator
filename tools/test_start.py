@@ -328,10 +328,15 @@ class StartTest(unittest.TestCase):
         self.assertFalse((console / "custom-firmware").exists())
 
     def test_check_accepts_6_61_with_a_dump(self):
-        self.version, lines = "6.61", io.StringIO()
-        self.patch("take_output", lambda: lines)
-        self.assertEqual(self.start("--check", self.updater, "--boot-rom", self.make_dump()), 0)
-        self.assertTrue(json.loads(lines.getvalue())["can_start"])
+        """With a dump, only a console with ARK-4 needs the files of ARK-4."""
+        self.version = "6.61"
+        dump = "--boot-rom", self.make_dump()
+        for words, needs_ark in ((dump, False), ((*dump, "--ark", make_release(self.top / "ARK4")), True)):
+            lines = io.StringIO()
+            self.patch("take_output", lambda lines=lines: lines)
+            self.assertEqual(self.start("--check", self.updater, *words), 0)
+            event = json.loads(lines.getvalue())
+            self.assertEqual((event["can_start"], event["needs_ark"]), (True, needs_ark))
 
     def test_a_different_version_refuses_ark(self):
         event = self.start_app(self.updater, "--ark", make_release(self.top / "ARK4"))[1][-1]

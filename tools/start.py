@@ -344,7 +344,7 @@ def check(args, out):
     except SetupError as error:
         reason, absent = str(error), error.values.get("absent", [])
     out.write("check", version=version, can_start=reason is None, reason=reason,
-              needs_ark=version == ark_files.VERSION, absent=absent)
+              needs_ark=version == ark_files.VERSION and bool(args.ark or not args.boot_rom), absent=absent)
 
 
 def setup(args, out):
