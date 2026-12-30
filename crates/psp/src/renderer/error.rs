@@ -5,6 +5,8 @@ use std::fmt;
 pub enum Error {
     Memory(Fault),
     Gpu(gpu::Error),
+    /// The two parts of the renderer do not agree.
+    NoImage,
 }
 
 impl fmt::Display for Error {
@@ -12,6 +14,7 @@ impl fmt::Display for Error {
         match self {
             Self::Memory(fault) => fault.fmt(f),
             Self::Gpu(error) => error.fmt(f),
+            Self::NoImage => write!(f, "the renderer does not have this image"),
         }
     }
 }
@@ -37,10 +40,10 @@ impl From<gpu::Error> for Error {
 }
 
 /// A fault cannot contain the text of SDL, so this shows it on the terminal.
-pub fn report(error: Error) -> Fault {
+pub fn report(error: &Error) -> Fault {
     match error {
-        Error::Memory(fault) => fault,
-        Error::Gpu(error) => {
+        Error::Memory(fault) => *fault,
+        Error::Gpu(_) | Error::NoImage => {
             eprintln!("{error}");
             Fault::Renderer
         }

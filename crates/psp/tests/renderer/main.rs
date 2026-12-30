@@ -36,6 +36,7 @@ mod stride;
 mod surfaces;
 mod switches;
 mod target;
+mod target_list;
 mod texture;
 mod texture_coordinates;
 mod texture_levels;

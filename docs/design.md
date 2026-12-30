@@ -430,13 +430,14 @@ The renderer keeps its buffers and uses them again. A new buffer had the largest
 
 ### Kept targets
 
-A target is a color buffer or a depth buffer that the renderer has on the GPU. `kept_targets.rs` keeps 8 of each kind. We selected this number ourselves. Many programs draw into two color buffers and use one depth buffer for both, so a change of the color buffer needs no write-back.
+A target is a color buffer or a depth buffer that the renderer has on the GPU. `target_list.rs` has the rules and `kept_targets.rs` has the images. The renderer keeps 8 of each kind. We selected this number ourselves. Many programs draw into two color buffers and use one depth buffer for both, so a change of the color buffer needs no write-back.
 
 - **Two targets have no common byte.** If a draw needs a buffer that has a common byte with a different target, that target first goes to the memory. This is also the rule for the same address with a different format, a different stride or more lines.
 - **The colors and the depths of one draw are the exception.** They go to the memory together, the colors first and the depths last. If a later draw uses only one of them, the two go to the memory before it.
 - **The two images of a draw have the same size.** A depth buffer with a different size goes to the memory, and the renderer reads it again.
 - **A write-back removes the target from the GPU**, also for a read. The next draw reads the buffer again, because the CPU could have changed it.
 - **At the limit, the target with the oldest use goes to the memory.**
+- **The rules do not use the GPU.** `target_list.rs` gives each image a number, and tells the steps before a draw: write an image to the memory, read a new one, and select the images. Thus the tests of the rules need no GPU.
 - **The waiting draws use the last targets.** The GPU gets them before a change of the targets, or if a write-back needs their pixels. A write-back of a different target does not change them.
 
 A target has complete lines from its first to its last pixel. The bytes between two lines of a depth buffer are in its area, but the target does not have them. A write there opens the area first, so the next draw reads the new bytes.

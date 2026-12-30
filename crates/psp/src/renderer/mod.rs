@@ -2,7 +2,7 @@
 
 mod bands;
 pub mod decoded_textures;
-mod depth_target;
+pub mod depth_target;
 mod error;
 mod geometry;
 mod groups;
@@ -22,6 +22,7 @@ mod sharing;
 mod steps;
 mod switches;
 pub mod target;
+pub mod target_list;
 mod targets;
 pub mod texture;
 mod tiles;
@@ -35,7 +36,6 @@ use decoded_textures::DecodedTextures;
 use error::report;
 use geometry::Model;
 use gpu::KeptUpload;
-use kept_targets::Wanted;
 use passes::{Job, Passes, Shapes};
 use psp_core::{
     fault::Fault,
@@ -51,9 +51,10 @@ use rules::Rules;
 use sampling::Sampling;
 use screen_image::ScreenImage;
 use sdl3::gpu::{Device, GraphicsPipeline};
-use std::{ops::Range, ptr, rc::Rc};
+use std::{ops::Range, rc::Rc};
 use steps::Step;
-use target::Part;
+use target::{ColorPlace, Part};
+use target_list::{Place, Step as TargetStep, TargetList, Wanted};
 use targets::Targets;
 use waiting::Waiting;
 
@@ -63,6 +64,7 @@ const MOST_DECODED: usize = 64 << 20;
 pub struct GpuRenderer {
     pipelines: Pipelines,
     passes: Passes,
+    target_list: TargetList,
     targets: Targets,
     textures: DecodedTextures<sampling::Decoded>,
     texture_upload: KeptUpload,
@@ -89,6 +91,7 @@ impl GpuRenderer {
         Ok(Self {
             pipelines,
             passes: Passes::new(&device, geometry)?,
+            target_list: TargetList::default(),
             targets: Targets::default(),
             textures: DecodedTextures::new(MOST_DECODED),
             texture_upload: KeptUpload::default(),
@@ -257,11 +260,36 @@ impl GpuRenderer {
         };
         let depth = switches::depth(state).map(|_| state.depth_buffer());
         let wanted = Wanted { color, depth, part };
-        if self.targets.kept.are_selected(wanted) {
+        let steps = self.target_list.select(wanted);
+        if steps.is_empty() {
             return Ok(());
         }
         self.draw_waiting()?;
-        self.targets.kept.select(&self.device, wanted, memory)
+        self.follow(steps, memory)
+    }
+
+    fn follow(&mut self, steps: Vec<TargetStep>, memory: &mut Memory) -> Result<(), Error> {
+        let kept = &mut self.targets.kept;
+        for step in steps {
+            match step {
+                TargetStep::Write(number, place) => {
+                    let bytes = kept.take(number)?;
+                    match place {
+                        Place::Color(place) => place.write(&bytes, memory)?,
+                        Place::Depth(place) => place.write(&bytes, memory)?,
+                    }
+                }
+                TargetStep::Read(number, place) => {
+                    let bytes = match place {
+                        Place::Color(place) => place.read(memory)?,
+                        Place::Depth(place) => place.read(memory)?,
+                    };
+                    kept.add(&self.device, number, place, &bytes)?;
+                }
+                TargetStep::Select(color, depth) => kept.select(color, depth),
+            }
+        }
+        Ok(())
     }
 
     fn draw_waiting(&mut self) -> Result<(), Error> {
@@ -270,10 +298,15 @@ impl GpuRenderer {
     }
 
     fn write_targets(&mut self, area: &Range<u64>, memory: &mut Memory) -> Result<(), Error> {
-        if self.targets.kept.need_last_draw(area) {
+        let steps = self.target_list.write(area);
+        let is_last = |step: &TargetStep| match step {
+            TargetStep::Write(number, _) => self.targets.kept.is_selected(*number),
+            TargetStep::Read(..) | TargetStep::Select(..) => false,
+        };
+        if steps.iter().any(is_last) {
             self.draw_waiting()?;
         }
-        self.targets.kept.write(area, memory)
+        self.follow(steps, memory)
     }
 
     /// Does not wait for the GPU. The window uses the same device, so its commands come later.
@@ -287,18 +320,15 @@ impl GpuRenderer {
             lines: HEIGHT as u32,
             last_line: WIDTH as u32,
         };
-        let kept = &self.targets.kept;
-        let Some(image) = kept
-            .displayed(buffer, part)
-            .filter(|_| picture.stride >= WIDTH)
-        else {
+        let number = self.target_list.displayed(ColorPlace { buffer, part });
+        let Some(number) = number.filter(|_| picture.stride >= WIDTH) else {
             return Ok(false);
         };
         // The waiting draws change only the last target.
-        if kept.color().is_some_and(|last| ptr::eq(last, image)) {
+        if self.targets.kept.is_selected(number) {
             self.draw_waiting()?;
         }
-        let image = self.targets.kept.displayed(buffer, part);
+        let image = self.targets.kept.color_with(number);
         passes::submit(&self.device, |command| {
             image.map_or(Ok(()), |image| {
                 self.screen.copy(&self.device, command, image)
@@ -310,14 +340,16 @@ impl GpuRenderer {
 
 impl Renderer for GpuRenderer {
     fn draw(&mut self, draw: &Draw<'_>, state: &State, memory: &mut Memory) -> Result<(), Fault> {
-        self.draw_shapes(draw, state, memory).map_err(report)
+        self.draw_shapes(draw, state, memory)
+            .map_err(|error| report(&error))
     }
 
     fn write_back(&mut self, area: &Range<u64>, memory: &mut Memory) -> Result<(), Fault> {
-        self.write_targets(area, memory).map_err(report)
+        self.write_targets(area, memory)
+            .map_err(|error| report(&error))
     }
 
     fn show(&mut self, picture: &Framebuffer) -> Result<bool, Fault> {
-        self.show_picture(picture).map_err(report)
+        self.show_picture(picture).map_err(|error| report(&error))
     }
 }

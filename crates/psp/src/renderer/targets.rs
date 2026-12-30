@@ -25,7 +25,7 @@ impl Targets {
         area: Area,
     ) -> Result<(), Error> {
         let Some(color) = self.kept.color() else {
-            return Ok(());
+            return Err(Error::NoImage);
         };
         let source = color.texture();
         let has_same_size = |copy: &Image| {
@@ -70,7 +70,7 @@ impl Targets {
         record: impl FnOnce(&RenderPass),
     ) -> Result<(), Error> {
         let Some(color) = self.kept.color() else {
-            return Ok(());
+            return Err(Error::NoImage);
         };
         let color = ColorTargetInfo::default()
             .with_texture(color.texture())

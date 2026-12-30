@@ -2,7 +2,7 @@ use crate::software_gpu;
 use gpu::{Error as GpuError, KeptDownload, KeptUpload};
 use psp::renderer::{
     Error,
-    target::{Part, Target},
+    target::{ColorPlace, Part, Target},
 };
 use psp_core::{
     address::PhysAddr, fault::Fault, graphics_engine::state::ColorBuffer, memory::Memory,
@@ -35,6 +35,25 @@ fn buffer(format: PixelFormat) -> ColorBuffer {
     }
 }
 
+fn read(device: &Device, buffer: ColorBuffer, memory: &Memory) -> Result<Target, Error> {
+    let place = place(buffer);
+    Target::new(
+        device,
+        &mut KeptUpload::default(),
+        place,
+        &place.read(memory)?,
+    )
+}
+
+fn write(target: &Target, format: PixelFormat, memory: &mut Memory) {
+    let pixels = target.pixels(&mut KeptDownload::default()).unwrap();
+    place(buffer(format)).write(&pixels, memory).unwrap();
+}
+
+fn place(buffer: ColorBuffer) -> ColorPlace {
+    ColorPlace { buffer, part: FULL }
+}
+
 fn size(format: PixelFormat) -> usize {
     (STRIDE * LINES) as usize * format.size()
 }
@@ -58,14 +77,7 @@ fn a_target_has_the_pixels_of_the_memory() {
     software_gpu::run("target::a_target_has_the_pixels_of_the_memory", |device| {
         let memory = memory();
         for format in FORMATS {
-            let target = Target::read(
-                device,
-                &mut KeptUpload::default(),
-                buffer(format),
-                FULL,
-                &memory,
-            )
-            .unwrap();
+            let target = read(device, buffer(format), &memory).unwrap();
             let pixels = memory.slice(START, size(format)).unwrap();
             let expected: Vec<u8> = pixels
                 .chunks(format.size())
@@ -84,19 +96,10 @@ fn pixels_without_a_change_keep_their_bits() {
             for format in FORMATS {
                 let mut memory = memory();
                 let before = contents(&memory);
-                let target = Target::read(
-                    device,
-                    &mut KeptUpload::default(),
-                    buffer(format),
-                    FULL,
-                    &memory,
-                )
-                .unwrap();
+                let target = read(device, buffer(format), &memory).unwrap();
                 let pixels = memory.slice_mut(START, size(format)).unwrap();
                 pixels.fill(0);
-                target
-                    .write(&mut KeptDownload::default(), &mut memory)
-                    .unwrap();
+                write(&target, format, &mut memory);
                 assert_eq!(contents(&memory), before, "{format:?}");
             }
         },
@@ -119,18 +122,9 @@ fn the_memory_gets_the_pixels_that_the_gpu_changed() {
                 let mut expected = contents(&memory);
                 let changed = pixel.repeat((STRIDE * LINES) as usize);
                 expected[..changed.len()].copy_from_slice(&changed);
-                let target = Target::read(
-                    device,
-                    &mut KeptUpload::default(),
-                    buffer(format),
-                    FULL,
-                    &memory,
-                )
-                .unwrap();
+                let target = read(device, buffer(format), &memory).unwrap();
                 clear(device, &target);
-                target
-                    .write(&mut KeptDownload::default(), &mut memory)
-                    .unwrap();
+                write(&target, format, &mut memory);
                 assert_eq!(contents(&memory), expected, "{format:?}");
             }
         },
@@ -155,9 +149,7 @@ fn a_buffer_that_we_cannot_read_is_an_error() {
         "target::a_buffer_that_we_cannot_read_is_an_error",
         |device| {
             let memory = memory();
-            let read = |buffer| {
-                Target::read(device, &mut KeptUpload::default(), buffer, FULL, &memory).err()
-            };
+            let read = |buffer| read(device, buffer, &memory).err();
             let format = PixelFormat::Rgba8888;
             let no_stride = ColorBuffer {
                 stride: 0,
