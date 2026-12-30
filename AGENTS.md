@@ -20,7 +20,7 @@ The emulator must run official firmware and custom firmware. The first custom fi
 
 ## Decisions
 
-- The emulator uses Rust. SDL3, through the Rust `sdl3` package, does the window, the rendering and the controller input. A small menu bar in the SDL window is sufficient. The emulator does not use GPUI or iced. The GPU of the host draws the graphics of the PSP. Only `crates/gpu` can have `unsafe` code, for the few GPU calls that `sdl3` does not have.
+- The emulator uses Rust. SDL3, through the Rust `sdl3` package, does the window, the rendering and the controller input. A small menu bar in the SDL window is sufficient. The emulator does not use GPUI or iced. The GPU of the host draws the graphics of the PSP. Only two crates can have `unsafe` code: `crates/gpu`, for the few GPU calls that `sdl3` does not have, and `crates/jit`, to run the machine code that it makes. The owner permitted the second one on 2026-12-30.
 - The desktop app in `launcher/` uses GPUI, `fatfs` and `serde_json`. The owner permitted them on 2026-12-26, and only for this app. It starts the emulator as a separate program.
 - Emulate hardware, not firmware behavior. Do not patch firmware or replace its functions. Do not add special code for one version.
 - The Python tools can use libcrypto from OpenSSL. They have no other dependencies.
