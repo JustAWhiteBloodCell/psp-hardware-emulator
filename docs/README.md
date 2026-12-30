@@ -1,5 +1,10 @@
 # Index of the documents
 
+> [!WARNING]
+> **This project is for firmware development, and not for games.** It copies the hardware accurately, and this makes it slow. In a heavy scene of a game, it is approximately 8 times slower than a console.
+>
+> **If you want to play games, use [PPSSPP](https://www.ppsspp.org/).**
+
 This page lists all pages of the project. They describe the hardware of the Sony PSP and an emulator that starts its firmware with no changes. Each hardware fact has a [label](documents.md#sources) that tells the evidence.
 
 ## Start here
