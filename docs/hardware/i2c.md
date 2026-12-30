@@ -106,6 +106,17 @@ The driver `codec_01g.prx` of 6.61 switches on output 1 at its start, before it 
 
 In the run, the chip had `0x19A` in register 26 during the start logo and at the first page of the settings. Thus output 2 was on, with the level `0x6E` as in 1.50. The value also has bit 1, which the [table](#registers-for-the-sound) does not have. The emulator ignores this bit without a warning.
 
+### Registers after 42
+
+The register map of the data sheet ends at register 42. `documented` [6] But some drivers know 56 registers, 0 to 55. All facts here are `inferred` from the drivers and from runs with a PSP-1001 image, if a line has no other label.
+
+- The driver of 2.71 and the driver of 3.52 keep a copy of 56 values. At a cold start, they write only the values that have no mark, and none of these registers has such a value.
+- After a sleep, the marks are absent. The driver then writes the reset and all 56 registers, also on a PSP-1001. These firmware versions operate on that console, so the chip accepts these writes.
+- The driver uses registers 47 and 49 only if the version of the board is more than `0x4FFFFF`. Thus registers 43 to 55 are probably for the chip of a newer board. This is a `guess`.
+- `codec_01g.prx` of 6.61 knows only 43 registers.
+
+It is a `guess` that these writes have no effect on the chip of the PSP-1001. To examine this, write one of these registers on a console while it plays a tone, and measure the output.
+
 ## Emulation
 
 The modules are `crates/psp-core/src/i2c.rs`, `crates/psp-core/src/clock_generator.rs` and `crates/psp-core/src/audio_codec.rs`.
@@ -120,7 +131,8 @@ The modules are `crates/psp-core/src/i2c.rs`, `crates/psp-core/src/clock_generat
 - The audio codec changes a level immediately. It does not wait for a zero of the signal.
 - Output 1 makes no sound.
 - A setting that changes the sound of output 2 in a different way gives a warning. Examples are bass, treble, the digital volume and more signals in a mixer.
-- A register after 42 is a fault. The other registers of the audio codec have no effect.
+- A write to the registers 43 to 55 has no effect and gives one warning. See [Registers after 42](#registers-after-42). The emulator does not keep the value, because no program can read the chip.
+- A register after 55 is a fault. The other registers of the audio codec have no effect.
 - The device does not need the enable register for a transfer.
 - These are faults: a different chip address, a different command of the port or of the clock generator, an incorrect length, and a read of an empty queue.
 

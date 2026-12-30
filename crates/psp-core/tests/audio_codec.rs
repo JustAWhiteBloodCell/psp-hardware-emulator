@@ -152,6 +152,27 @@ fn a_setting_that_changes_the_sound_in_a_different_way_gives_a_warning() {
     }
 }
 
+/// Some drivers write their registers for a newer chip also to this one.
+#[test]
+fn the_registers_of_a_newer_chip_have_no_effect() {
+    let mut bench = Bench::started();
+    let writes: Vec<_> = (43..=55).map(|register| (register, 0x1FF)).collect();
+    bench.send(&writes);
+    assert_eq!(bench.0.sound_levels(), [Some(0x6E); 2]);
+    assert_eq!(
+        bench.warnings(),
+        [("ignored a register after".into(), 42)],
+        "one line for all of them"
+    );
+}
+
+/// We know no driver that uses it.
+#[test]
+#[should_panic(expected = "the register")]
+fn register_56_is_a_fault() {
+    Bench::new().send(&[(56, 0)]);
+}
+
 #[test]
 fn a_state_between_the_two_sides_continues() {
     let mut bench = Bench::started();

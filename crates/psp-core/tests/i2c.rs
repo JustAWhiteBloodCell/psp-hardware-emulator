@@ -214,9 +214,16 @@ fn the_audio_codec_accepts_its_43_registers() {
 #[test]
 fn an_unknown_register_of_the_audio_codec_is_a_fault() {
     let mut board = Board::new();
-    board.queue(&[CODEC_WRITE, 43 << 1, 0]);
+    board.queue(&[CODEC_WRITE, 56 << 1, 0]);
     let fault = board.write_fault(COMMAND, WRITE_AND_STOP);
-    assert_eq!(fault, unsupported("audio codec", "the register", 43));
+    assert_eq!(fault, unsupported("audio codec", "the register", 56));
+}
+
+#[test]
+fn the_audio_codec_accepts_the_last_register_of_a_newer_chip() {
+    let mut board = Board::new();
+    board.queue(&[CODEC_WRITE, 55 << 1, 0]);
+    board.write(COMMAND, WRITE_AND_STOP);
 }
 
 #[test]

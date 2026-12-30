@@ -8,6 +8,8 @@ use crate::{
 
 const DEVICE: &str = "audio codec";
 const REGISTER_COUNT: usize = 43;
+/// Registers of a newer chip. The drivers also write them to this chip.
+const NEWER_REGISTERS: std::ops::RangeInclusive<usize> = REGISTER_COUNT..=55;
 const LARGEST_VALUE: u16 = 0x1FF;
 
 const CONVERTERS: usize = 5;
@@ -87,6 +89,10 @@ impl AudioCodec {
         };
         let register = usize::from(register_and_bit_8 >> 1);
         let value = u16::from_be_bytes([register_and_bit_8 & 1, low]);
+        if NEWER_REGISTERS.contains(&register) {
+            self.warnings.add("ignored a register after", 42);
+            return Ok(());
+        }
         let Some(old) = self.registers.get_mut(register) else {
             return Err(unsupported("the register", register as u32));
         };
