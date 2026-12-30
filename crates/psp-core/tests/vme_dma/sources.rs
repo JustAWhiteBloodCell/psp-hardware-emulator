@@ -280,3 +280,29 @@ fn the_sums_can_rotate_two_values() {
     chip.run_configuration().unwrap();
     assert_eq!([chip.words(0x40), chip.words(0x840)], [[-900], [11]]);
 }
+
+/// The four elements give 1, 10, 100 and 1000. See docs/hardware/vme.md#stereo-of-the-mp3-decoder
+#[test]
+fn the_sums_can_make_left_and_right() {
+    for (second, first_output, expected) in [
+        (0x8050, 2, [0, 0, 1100, -900]),
+        (0xC060_0155, 0, [11, -9, 100, 1000]),
+    ] {
+        let mut chip = Chip::new();
+        chip.configure(&elements(0x8000));
+        chip.separate_buffers();
+        for (offset, value) in [(0x60, 0xC060_0100), (0x64, second), (0x68, 0)] {
+            chip.set(offset, value);
+        }
+        for (buffer, value) in [(0, 1), (1, 10), (2, 100), (3, 1000)] {
+            chip.put(0x800 * buffer, &[value]);
+            chip.set(BACK + NEXT_BUFFER * buffer, 0x8000_0000);
+        }
+        for buffer in first_output..4 {
+            chip.set(OUTPUT + NEXT_BUFFER * buffer, 0x8006_0040);
+        }
+        chip.run_configuration().unwrap();
+        let results = [0, 1, 2, 3].map(|buffer| chip.words::<1>(0x800 * buffer + 0x40)[0]);
+        assert_eq!(results, expected, "{second:#x}");
+    }
+}
