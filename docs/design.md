@@ -486,6 +486,7 @@ A write-back needs a wait for the GPU, but often nothing reads the pixels. Thus 
 - An access through a [different range](hardware/graphics-memory.md#second-range) of the graphics memory uses the slow path too. It changes the address to that of the first range, and then opens the area there.
 - "Closed" is not state of the console. A save opens the full memory first.
 - The part has newer data only for the graphics memory, because the GE [draws only there](hardware/graphics-engine.md#buffers).
+- **A write-back that fails** has lost the pixels, and the memory has the old ones. `pixels.rs` keeps this error and gives it to each later write-back and draw. Thus no later save can succeed with old pixels. Only a load of a state helps, because it makes a new renderer.
 
 These accesses open an area:
 

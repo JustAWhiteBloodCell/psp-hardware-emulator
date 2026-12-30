@@ -6,7 +6,14 @@ use super::{
     *,
 };
 use psp_core::{
-    bus::Bus, graphics_engine::Stalls, saved_state::StateFile, scanout::Framebuffer,
+    bus::Bus,
+    graphics_engine::{
+        Stalls,
+        renderer::{Draw, Renderer},
+        state::State,
+    },
+    saved_state::StateFile,
+    scanout::Framebuffer,
     screen::PixelFormat,
 };
 use std::ops::Range;
@@ -345,4 +352,33 @@ fn with_fast_stalls_the_picture_of_a_waiting_list_comes_from_the_memory() {
         assert!(matches!(recorder.take()[..], [Call::Draw { .. }]));
         assert_eq!(bench.memory.show(&PICTURE), Ok(expected), "{stalls:?}");
     }
+}
+
+/// The pixels are lost, and the memory has old ones.
+struct NoAnswer;
+
+impl Renderer for NoAnswer {
+    fn draw(&mut self, _: &Draw<'_>, _: &State, _: &mut Memory) -> Result<(), Fault> {
+        Ok(())
+    }
+
+    fn write_back(&mut self, _: &Range<u64>, _: &mut Memory) -> Result<(), Fault> {
+        Err(Fault::Renderer)
+    }
+
+    fn show(&mut self, _: &Framebuffer) -> Result<bool, Fault> {
+        Ok(true)
+    }
+}
+
+#[test]
+fn nothing_uses_the_old_pixels_after_a_write_back_that_failed() {
+    let mut bench = Bench::with_engine(GraphicsEngine::with_renderer(Box::new(NoAnswer)));
+    run_with_stalls(&mut bench, &[], &[DRAW]);
+    for _ in 0..3 {
+        let result = bench.engine.write_back(&mut bench.memory);
+        assert_eq!(result, Err(Fault::Renderer));
+    }
+    let list = [&SETTINGS[..], &[DRAW, END]].concat();
+    assert_eq!(bench.run(&list), Err(Fault::Renderer));
 }

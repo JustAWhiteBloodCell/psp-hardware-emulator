@@ -14,13 +14,20 @@ use psp::{
 use psp_core::{
     access::Access,
     address::PhysAddr,
-    graphics_engine::GraphicsEngine,
+    fault::Fault,
+    graphics_engine::{
+        GraphicsEngine,
+        renderer::{Draw, Renderer},
+        state::State,
+    },
     machine::Machine,
+    memory::Memory,
     memory_stick::{SECTOR_SIZE, Storage},
     nand::{ChangedPage, IMAGE_SIZE, PAGE_SIZE},
+    scanout::Framebuffer,
     syscon::KeptState,
 };
-use std::{fs, time::Duration};
+use std::{fs, ops::Range, time::Duration};
 use temporary::Temporary;
 
 const FRAME: u64 = 3_703_700;
@@ -63,8 +70,11 @@ impl Run {
     }
 
     fn new_machine(&self) -> Machine {
+        self.machine_with(GraphicsEngine::default())
+    }
+
+    fn machine_with(&self, engine: GraphicsEngine) -> Machine {
         let files = ["rom", "nand", "keys"].map(|name| path(&self.folder, name));
-        let engine = GraphicsEngine::default();
         boot::load(files.each_ref().map(String::as_str), false, engine).unwrap()
     }
 
@@ -314,4 +324,64 @@ fn a_loaded_machine_uses_machine_code() {
         let (loaded, _) = run.state.load(&mut run.slots, make).unwrap();
         assert_eq!(loaded.cpu.has_translator(), has_machine_code);
     }
+}
+
+/// The GPU lost the pixels.
+struct NoAnswer;
+
+impl Renderer for NoAnswer {
+    fn draw(&mut self, _: &Draw<'_>, _: &State, _: &mut Memory) -> Result<(), Fault> {
+        Ok(())
+    }
+
+    fn write_back(&mut self, _: &Range<u64>, _: &mut Memory) -> Result<(), Fault> {
+        Err(Fault::Renderer)
+    }
+
+    fn show(&mut self, _: &Framebuffer) -> Result<bool, Fault> {
+        Ok(true)
+    }
+}
+
+/// An invented list with one point.
+const DRAW: [u32; 8] = [
+    0x1008_0000, // the high bits of the addresses
+    0x1280_0100, // through mode, positions of 16 bits
+    0x0100_2000, // the vertices
+    0x9C00_0000, // the color buffer
+    0x9D04_0200, // its stride
+    0xD500_0000 | 271 << 10 | 479,
+    0x0400_0001, // draw
+    0x0C00_0000, // end
+];
+
+/// The memory has old pixels, so the good state must stay in the file.
+#[test]
+fn only_a_load_permits_a_save_after_lost_pixels() {
+    let mut run = Run::new("menu-state-pixels");
+    let mut machine = run.start();
+    run.state.save(&mut machine, 2 * FRAME, &run.slots).unwrap();
+    let file = path(&run.folder, "state");
+    let good = fs::read(&file).unwrap();
+
+    let mut machine = run.machine_with(GraphicsEngine::with_renderer(Box::new(NoAnswer)));
+    for (at, word) in (0x0810_0000..).step_by(4).zip(DRAW) {
+        machine.bus.write32(PhysAddr(at), word).unwrap();
+    }
+    for (register, value) in [(0x108, 0x0810_0000), (0x100, 1)] {
+        let at = PhysAddr(0x1D40_0000 + register);
+        machine.bus.write32(at, value).unwrap();
+    }
+    for number in 1..=3 {
+        let result = run.state.save(&mut machine, 3 * FRAME, &run.slots);
+        assert!(result.is_err(), "save {number}");
+        assert!(fs::read(&file).unwrap() == good, "save {number}");
+    }
+
+    let new = run.new_machine();
+    let make = || Ok(new);
+    run.state
+        .replace(&mut machine, &mut run.slots, make)
+        .unwrap();
+    run.state.save(&mut machine, 3 * FRAME, &run.slots).unwrap();
 }

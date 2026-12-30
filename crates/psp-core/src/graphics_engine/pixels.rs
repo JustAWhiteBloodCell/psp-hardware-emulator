@@ -19,13 +19,16 @@ struct OnGpu {
     renderer: Option<Box<dyn Renderer>>,
     /// The renderer has these areas, and the memory possibly has old pixels.
     changes: Changes,
+    /// The first error of a write-back. The memory has old pixels after it, so nothing can use them.
+    /// See docs/design.md#closed-graphics-memory
+    lost: Option<Fault>,
 }
 
 impl Pixels {
     pub fn new(renderer: Box<dyn Renderer>) -> Self {
         Self(Rc::new(RefCell::new(OnGpu {
             renderer: Some(renderer),
-            changes: Changes::default(),
+            ..OnGpu::default()
         })))
     }
 
@@ -42,6 +45,7 @@ impl Pixels {
         memory: &mut Memory,
     ) -> Result<(), Fault> {
         let mut pixels = self.0.borrow_mut();
+        pixels.examine()?;
         for area in texture_areas(state, memory.width()) {
             pixels.write_back_all(&area, memory)?;
         }
@@ -80,11 +84,17 @@ impl OnGpu {
         renderer.ok_or_else(|| unsupported("the draw command", command.0))
     }
 
+    fn examine(&self) -> Result<(), Fault> {
+        self.lost.map_or(Ok(()), Err)
+    }
+
     /// Writes all buffers with a common byte.
     fn write_back_all(&mut self, addresses: &Range<u64>, memory: &mut Memory) -> Result<(), Fault> {
+        self.examine()?;
         while let Some(area) = self.changes.take(addresses) {
             if let Some(renderer) = &mut self.renderer {
-                renderer.write_back(&area, memory)?;
+                let result = renderer.write_back(&area, memory);
+                result.inspect_err(|&fault| self.lost = Some(fault))?;
             }
         }
         Ok(())
