@@ -3,7 +3,7 @@
 #[path = "../fpu_program/mod.rs"]
 mod fpu_program;
 #[path = "../vfpu_program/mod.rs"]
-mod vfpu_program;
+pub mod vfpu_program;
 
 use crate::{
     encode::{ERET, NOP, immediate, jump, mfc0, mtc0},

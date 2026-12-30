@@ -22,6 +22,10 @@ impl Machine {
         }
         let new = Self::with_parts(self.kept.clone());
         let mut old = std::mem::replace(self, new);
+        // Its new memory tells that all machine code is old.
+        if let Some(translator) = old.cpu.take_translator() {
+            self.cpu.set_translator(translator);
+        }
         self.check_events(old.bus.checks_events());
         self.power = self.kept.syscon.borrow().power();
         if self.power != Power::Off {

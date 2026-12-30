@@ -21,6 +21,8 @@ impl Cpu {
             vfpu,
             // The Media Engine saves it.
             video_unit: _,
+            // Machine code is not state of the console.
+            translator: _,
         } = self;
         section.value(registers)?;
         section.value(pc)?;

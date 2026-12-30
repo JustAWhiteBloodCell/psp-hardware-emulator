@@ -18,7 +18,11 @@ pub(crate) trait QuietBus: Access {
 
 impl QuietBus for Bus {
     fn run_fast(&mut self, cpu: &mut Cpu, limit: u32) -> u32 {
-        cpu.run_fast(&mut self.memory, limit)
+        if cpu.has_translator() {
+            cpu.run_translated(&mut self.memory, limit)
+        } else {
+            cpu.run_fast(&mut self.memory, limit)
+        }
     }
 
     fn advance(&mut self, ticks: u32) {

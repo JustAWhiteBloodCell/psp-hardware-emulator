@@ -22,13 +22,15 @@ mod segment;
 mod special;
 mod stop;
 mod system;
+mod translated;
 mod vector;
 mod video;
 mod video_unit;
 
-pub(crate) use decode::Decoded;
+pub use decode::{Decoded, Operation};
 pub use instruction::Instruction;
 pub use stop::{Exception, Stop, StopCause};
+pub use translated::{Guest, Mode, Registers, Stored, Translator, load, store};
 
 use crate::{access::Access, address::VirtAddr, fpu::Fpu, processor::Processor, vfpu::Vfpu};
 use control::Control;
@@ -36,7 +38,6 @@ use cop0::Cop0;
 pub(crate) use fast::FastMemory;
 use names::opcode;
 pub(crate) use open::OpenCpu;
-use registers::Registers;
 use stop::Trap;
 pub use video_unit::VideoUnit;
 
@@ -58,6 +59,8 @@ pub struct Cpu {
     pub vfpu: Vfpu,
     /// Only the Media Engine uses it.
     pub video_unit: VideoUnit,
+    /// Only the main CPU can have it. See docs/jit.md
+    translator: Option<Box<dyn Translator>>,
 }
 
 impl Cpu {
@@ -73,6 +76,7 @@ impl Cpu {
             fpu: Fpu::new(),
             vfpu: Vfpu::new(),
             video_unit: VideoUnit::default(),
+            translator: None,
         }
     }
 

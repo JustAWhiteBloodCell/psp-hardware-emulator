@@ -16,7 +16,7 @@ const WRITE_CONTROL: usize = 6;
 
 /// What the fast part of the CPU does. The names are those of the instructions.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(super) enum Operation {
+pub enum Operation {
     #[default]
     NotDecoded,
     /// `Cpu::step` does it.
@@ -82,15 +82,15 @@ pub(super) enum Operation {
 
 /// One instruction in 8 bytes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) struct Decoded {
-    pub(super) operation: Operation,
-    pub(super) rs: u8,
-    pub(super) rt: u8,
+pub struct Decoded {
+    pub operation: Operation,
+    pub rs: u8,
+    pub rt: u8,
     /// The register `rd`. For a branch, it is 1 if the branch is likely. For a load or store of the
     /// VFPU, it is the number of the vector.
-    pub(super) rd: u8,
+    pub rd: u8,
     /// The shift, the operand, the distance from `pc` or the instruction, as the operation needs.
-    pub(super) value: u32,
+    pub value: u32,
 }
 
 impl Decoded {
@@ -98,14 +98,14 @@ impl Decoded {
         self.operation == Operation::NotDecoded
     }
 
-    pub(super) fn is_jump(self) -> bool {
+    pub fn is_jump(self) -> bool {
         matches!(
             self.operation,
             Operation::J | Operation::Jal | Operation::Jr | Operation::Jalr
         )
     }
 
-    pub(crate) fn new(instruction: Instruction) -> Self {
+    pub fn new(instruction: Instruction) -> Self {
         let operation = operation(instruction);
         let (rd, value) = match operation {
             Operation::Sll | Operation::Srl | Operation::Rotr | Operation::Sra => {
