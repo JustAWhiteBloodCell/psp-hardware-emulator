@@ -134,7 +134,7 @@ We compared our image of 6.61 with the [dump of a PSP-1001 with 6.61](../hardwar
 | First blocks and types of the four partitions | | Equal |
 | Sizes of `flash0`, `flash1` and `flash2` | | Equal |
 | Size of `flash3` | `0x3B` blocks. The last two logical blocks are in no partition | `0x3D` blocks |
-| Pages of `flash3` | Plain | Scrambled |
+| Pages of `flash3` | Plain. See the [open question](#open-questions) | Scrambled |
 | Page ECC, spare bytes 0 to 3 | The correct ECC, and then 0 | The same rule |
 | Spare bytes 4 to 15 of the logical blocks | | Equal |
 | Block tables of the IPL | 8, in the blocks 4 to 11 | 1, in block 4 |
@@ -393,6 +393,7 @@ This data is different in each console. Examples are the MAC address, the region
 
 ## Open questions
 
+- **Must `flash3` have plain pages and `0x3B` blocks?** The reason for its [plain pages](../hardware/nand.md#test-with-a-dump-of-a-psp-1001) on one console is a `guess`, and the driver of 6.61 has a seed for `flash3`. On 2026-12-29 we started 6.61 two times with an image of this form. All 55 pictures were equal to those of our usual image, and the firmware wrote nothing to `flash3`. Thus the trial shows no difference, and the tool keeps its form. Find a program of the firmware that uses the files of `flash3`, and compare its results with the two forms.
 - Which modules stop the start sequence if the ID storage is empty? Start 1.50 in the emulator, and log each leaf number and result.
 - Does a console format `flash1` during the repair? Put an unknown file in `flash1`, start the repair and look for the file.
 
