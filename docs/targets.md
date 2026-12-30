@@ -297,18 +297,18 @@ A person can install a CFW in different ways:
 
 | Need | Reason | Evidence | What we have now |
 |---|---|---|---|
-| The Sony firmware for that CFW | The new cIPL of ARK-4 needs 6.60 or 6.61 | `documented` [2] | 1.50 to 2.50 get to the menu. We have no complete image of 6.60 or 6.61 |
-| The exact bytes of the boot ROM, for versions from 2.60 | The IPL decrypts its second stage with them. See [Boot ROM](#boot-rom) | `documented` in [boot.md](hardware/boot.md#why-the-boot-rom-is-important) | A user can supply a dump. We do not have one, and we did not test one |
+| The Sony firmware for that CFW | The new cIPL of ARK-4 needs 6.60 or 6.61 | `documented` [2] | 6.61 gets to the menu, [with ARK-4](#firmware-661-with-ark-4) and [without it](#firmware-661-without-a-custom-firmware). We did not try 6.60 |
+| The exact bytes of the boot ROM, for versions from 2.60 | The IPL decrypts its second stage with them. See [Boot ROM](#boot-rom) | `documented` in [boot.md](hardware/boot.md#why-the-boot-rom-is-important) | A user can supply a dump. The official 6.61 starts with the [dump of one PSP-1001](hardware/boot-rom-psp-1001.md). The new cIPL [does not need it](fasterark.md#how-it-operates) |
 | A Memory Stick | The installation programs and the plugins are on it. The CFW reads games from it | `documented` [1] | The controller and a stick with an image file of the user. See [memory-stick.md](hardware/memory-stick.md) |
 | A NAND that keeps its changes after the emulator stops | The installation writes modules to the flash. A cIPL is also in the NAND | `documented` [1] [2] | The device can erase and write pages. The option `--nand-changes` keeps the changes in a different file. See [nand-changes.md](formats/nand-changes.md) |
 | A boot ROM that accepts a classic cIPL | This cIPL contains a false block, and the boot ROM of old models accepts it | `documented` [2] | We did not test this. A dump of the boot ROM does the same as the console, if our KIRK is correct |
 | The correct effect of a reset on the boot ROM | The new cIPL uses an error in the reset, and the boot ROM is then not in the memory map | `documented` [2] | A reset hides the boot ROM and keeps the CPU registers. The new cIPL then [starts the IPL of 6.61](hardware/cfw-start.md#trial-of-the-new-cipl) |
-| The start from the Memory Stick | The boot ROM reads GPIO pin 4. If it is 1, the boot ROM loads the IPL from the Memory Stick. The position of the IPL is possibly sector 16 | `documented` in [boot.md](hardware/boot.md#sequence) for the pin. The sector is a `guess` | Our boot ROM stops if the pin is 1 |
-| The signal of the service battery | A service battery makes the console start from the Memory Stick. Syscon possibly knows it by the serial number `0xFFFFFFFF`, and then possibly sets GPIO pin 4 | `documented` [1] for the start. The serial number and the work of syscon are a `guess` | Syscon has no battery, and no function changes the pin |
+| The start from the Memory Stick | The boot ROM reads GPIO pin 4. If it is 1, the boot ROM loads the IPL from the Memory Stick. IPL block N starts at sector `16 + 8 * N` | `documented` in [boot.md](hardware/boot.md#sequence) for the pin. The sector is `inferred` from the [boot ROM of a PSP-1001](hardware/boot-rom-psp-1001.md#ipl-from-the-memory-stick) | Our boot ROM starts the IPL of a stick in the [service mode](hardware/syscon.md#service-mode), only in tests. See [The magic Memory Stick](magic-memory-stick.md#in-the-emulator) |
+| The signal of the service battery | A service battery makes the console start from the Memory Stick. Syscon possibly knows it by the serial number `0xFFFFFFFF`, and then possibly sets GPIO pin 4 | `documented` [1] for the start. The serial number and the work of syscon are a `guess` | Syscon has no battery. The [service mode](hardware/syscon.md#service-mode) of the tests makes the pin high at the start |
 
-The PSP-1000 accepts the classic cIPL. `documented` [2] It probably also accepts the service battery. This is a `guess`.
+The PSP-1000 accepts the classic cIPL. `documented` [2] It also starts a program from the Memory Stick with a service battery. `verified` on a PSP-1001 with our [dump program](rom-dump.md)
 
-The guesses about sector 16 and the serial number come from a search result. We could not read the page, so it is not a source.
+The `guess` about the serial number comes from a search result. We could not read the page, so it is not a source.
 
 ### Sequence of the work
 
@@ -320,8 +320,8 @@ Games also need the first four steps.
 4. Keep the changes of the NAND between runs. This is complete. The changes are in a different file.
 5. Get a [dump of the boot ROM](hardware/boot-rom-dump.md) from a console, and start 6.61 with it. This is complete.
 6. Start PRO on 6.61 as a live CFW. It does not need a cIPL or a service battery.
-7. Start a CFW from the NAND with a cIPL.
-8. Add the service battery and the start from the Memory Stick.
+7. Start a CFW from the NAND with a cIPL. This is complete for ARK with its [new cIPL](fasterark.md#tests).
+8. Add the service battery and the start from the Memory Stick. Only [tests](magic-memory-stick.md#test-in-the-emulator) can start from the stick now, and there is no battery.
 
 ## Open questions
 
