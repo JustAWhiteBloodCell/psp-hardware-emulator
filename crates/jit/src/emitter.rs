@@ -558,8 +558,12 @@ impl<'a, 'b> Emitter<'a, 'b> {
 
     fn usual(&mut self, instruction: Decoded) {
         match instruction.operation {
+            Operation::Multiplier => self.multiplier(instruction),
+            Operation::Bits => self.bit_operation(instruction),
             _ => {
-                self.calculation(instruction);
+                if !self.memory_access(instruction) {
+                    self.calculation(instruction);
+                }
             }
         }
     }
