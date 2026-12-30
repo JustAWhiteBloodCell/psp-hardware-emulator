@@ -381,6 +381,7 @@ The console runs in its own thread. The main thread is a service for it, because
 - **Speed limit.** The emulator waits after it sent its frame, so the GPU can draw at the same time. A maximum of one frame is not shown yet.
 - **End.** If the user closes the window, it goes away immediately. The emulator completes its frame and writes the files. SIGINT and SIGTERM do the same without a window.
 - **Load of a state.** The new machine gets its own renderer with a number. The old one ends after that.
+- **[Reset by syscon](#reset-by-syscon) and [sleep](#sleep).** The renderer and its connection stay. The machine first reads all pixels back, and this also empties the queue. The test `reset.rs` compares the pictures and the state with `--one-thread`.
 - **An error of the window** ends the run after the present frame. If it comes after the last frame, the program gives it at its end.
 - **One thread.** The option `--one-thread` does all work in the main thread. The result must be the same. Use it to find out if an error comes from the threads. `--measure-windows` always uses one thread.
 

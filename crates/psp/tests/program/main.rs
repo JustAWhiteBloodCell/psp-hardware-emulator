@@ -3,8 +3,11 @@ mod disc;
 mod memory_stick;
 mod menu_state;
 mod power;
+mod reset;
 mod saved_states;
 mod signals;
+#[path = "../../../gpu/tests/images/software_gpu.rs"]
+mod software_gpu;
 mod sound;
 mod temporary;
 
