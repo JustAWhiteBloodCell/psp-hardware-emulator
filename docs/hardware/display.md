@@ -196,6 +196,8 @@ All drivers in the next table start the controller first and write the timing la
 
 Thus the start timing changes the phase of the vertical blank in these versions. If the timing is 0 at the start, the raster stands still until the write. That a real raster moves from the start of the controller is a `guess`.
 
+A trial compared the menu with and without this movement, at 8 places in one frame. In 2.71, the picture was different only at the place between the two vertical blanks. In 3.52, no place was between them, and all pictures were the same. Thus these two versions probably show the same picture after the same number of vertical blanks. In 1.50, the pictures came in the same sequence, but one picture later. We do not know the reason. `inferred` from these runs
+
 ### Raster
 
 The controller sends the picture, the front porch, the sync and the back porch, in this sequence. This is the usual sequence of an LCD. The next section shows that the sequence of the lines agrees with [4]. The driver of [5] has functions that read the X and Y positions. We did not find which pixel has position 0. Our `guess` is the first pixel of the picture.
