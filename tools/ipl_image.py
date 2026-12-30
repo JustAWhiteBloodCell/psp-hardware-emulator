@@ -10,6 +10,8 @@ from fw_inventory import default_root
 
 PAGE = 512
 SPARE = 16
+# The first spare bytes are for the page ECC, so they can be different in each page.
+PAGE_ECC = 4
 PAGES_PER_BLOCK = 32
 NAND_BLOCKS = 2048
 TABLE_BLOCK = 4

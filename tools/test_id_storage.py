@@ -90,6 +90,12 @@ class StorageTest(unittest.TestCase):
         self.assertEqual(tool.read_storage(self.image), self.leaves)
         self.assertEqual(tool.read_storage(empty_image()), {})
 
+    def test_the_index_can_have_each_page_ecc(self):
+        for ecc in (b"\xff" * 4, b"\1\2\3\0"):
+            at = FIRST_PAGE * RAW_PAGE + 512
+            self.image[at:at + 4] = ecc
+            self.assertEqual(tool.read_storage(self.image), self.leaves)
+
     def test_an_incorrect_mark_is_an_error(self):
         self.image[FIRST_PAGE * RAW_PAGE + 512 + 6] = 0
         with self.assertRaisesRegex(ImageError, "index"):

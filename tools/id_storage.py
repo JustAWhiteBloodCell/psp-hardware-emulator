@@ -4,7 +4,8 @@ The data identifies a console. Do not put it in a message or an error text.
 """
 import struct
 
-from ipl_image import ID_STORAGE_BLOCK, PAGE, PAGES_PER_BLOCK, SPARE, ImageError, spare_data
+from ipl_image import (ID_STORAGE_BLOCK, PAGE, PAGE_ECC, PAGES_PER_BLOCK, SPARE, ImageError,
+                       spare_data)
 
 LEAVES = 0x140
 FIRST_PAGE = ID_STORAGE_BLOCK * PAGES_PER_BLOCK
@@ -57,7 +58,7 @@ def read_storage(image):
     (first, spare), (second, _) = read_page(image, 0), read_page(image, 1)
     if spare == b"\xff" * SPARE:
         return {}
-    if spare != spare_data(INDEX_AREA):
+    if spare[PAGE_ECC:] != spare_data(INDEX_AREA)[PAGE_ECC:]:
         raise ImageError("the first page of the ID storage is not an index")
     numbers = INDEX.unpack(first + second)
     return {number: bytes(read_page(image, at)[0])

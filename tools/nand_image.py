@@ -15,8 +15,8 @@ import region_leaves
 from decrypt_psp import ModuleError, open_firmware
 from fat_image import FatError, make_volume
 from fat_read import read_volume
-from ipl_image import (NAND_BLOCKS, PAGE, PAGES_PER_BLOCK, SPARE, ImageError, spare_data,
-                       spare_ecc)
+from ipl_image import (NAND_BLOCKS, PAGE, PAGE_ECC, PAGES_PER_BLOCK, SPARE, ImageError,
+                       spare_data, spare_ecc)
 
 FLASH_BLOCK = 64
 SEGMENTS = 4
@@ -122,16 +122,17 @@ def block_data(image, block):
 def logical_number(image, block):
     """Give the number in the spare data, or None for an empty block."""
     start = block * RAW_BLOCK + PAGE
-    spares = {bytes(image[start + page * RAW_PAGE:start + page * RAW_PAGE + SPARE])
-              for page in range(PAGES_PER_BLOCK)}
-    if spares == {EMPTY * SPARE}:
+    pages = [bytes(image[start + page * RAW_PAGE:start + page * RAW_PAGE + SPARE])
+             for page in range(PAGES_PER_BLOCK)]
+    if set(pages) == {EMPTY * SPARE}:
         return None
+    spares = {spare[PAGE_ECC:] for spare in pages}
     for spare in spares:
-        if struct.unpack_from("<H", spare, 12)[0] != 0xF000 | spare_ecc(spare[4:12]):
+        if struct.unpack_from("<H", spare, 8)[0] != 0xF000 | spare_ecc(spare[:8]):
             raise ImageError(f"block {block} has an incorrect spare ECC")
     if len(spares) != 1:
         raise ImageError(f"block {block} has pages with different spare data")
-    return struct.unpack_from(">H", spares.pop(), 6)[0]
+    return struct.unpack_from(">H", spares.pop(), 2)[0]
 
 
 def read_area(image):

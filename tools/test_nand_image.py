@@ -176,6 +176,19 @@ class ReadTest(unittest.TestCase):
         with self.assertRaisesRegex(ipl_image.ImageError, "ECC"):
             tool.read_image(self.image, len(IPL))
 
+    def test_each_page_can_have_its_own_page_ecc(self):
+        """The blocks of a console have this, and our earlier images have 0xFF."""
+        for page in range(32):
+            at = 64 * RAW_BLOCK + page * RAW_PAGE + 512
+            self.image[at:at + 4] = bytes([page, 1, 2, 0])
+        self.assertEqual(tool.read_image(self.image, len(IPL)), (IPL, FILES))
+
+    def test_pages_of_different_logical_blocks_are_an_error(self):
+        at = 64 * RAW_BLOCK + 512
+        self.image[at:at + 16] = tool.flash_spare(1)
+        with self.assertRaisesRegex(ipl_image.ImageError, "block 64"):
+            tool.read_image(self.image, len(IPL))
+
     def test_an_absent_logical_block_is_an_error(self):
         self.image[70 * RAW_BLOCK:71 * RAW_BLOCK] = b"\xff" * RAW_BLOCK
         with self.assertRaisesRegex(ipl_image.ImageError, "logical block 6"):
