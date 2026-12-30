@@ -51,7 +51,7 @@ These versions are not targets, and the firmware suite does not start them. No v
 
 - An image with the layer on all encrypted modules gives a black picture. This is different from 6.61.
 - [One command](setup.md#start-the-official-271) makes this console and starts it.
-- We did not start a game, and we did not listen to the sound.
+- [Tests with the official 2.71, 3.52 and 6.61](#tests-with-the-official-271-352-and-661) tell what we tried after these starts.
 
 ### Firmware 3.52
 
@@ -62,7 +62,7 @@ The official 3.52 also gets to its menu, from power-on. We used build `7d70f38` 
 - The first start shows the questions of the firmware. We pressed the same buttons as for 6.61, and then the menu came. The run had 1918 frames.
 - The second start, with the changes of the NAND and the state of syscon, goes to the menu with no button. The run had 1486 frames.
 - [One command](setup.md#start-the-official-352) makes this console and starts it.
-- We did not start a game, and we did not listen to the sound.
+- [Tests with the official 2.71, 3.52 and 6.61](#tests-with-the-official-271-352-and-661) tell what we tried after these starts.
 
 ### Firmware 6.61 without a custom firmware
 
@@ -80,7 +80,7 @@ The official 6.61 also gets to its menu, from power-on. We used build `7d70f38` 
 
 - An image with the layer on only 73 files gives a black picture. A console with such an image needs a new one for this start.
 - [One command](setup.md#start-the-official-661) makes this console and starts it.
-- We did not start a game, and we did not listen to the sound.
+- [Tests with the official 2.71, 3.52 and 6.61](#tests-with-the-official-271-352-and-661) tell what we tried after these starts.
 
 ### Firmware 6.61 with ARK-4
 
@@ -165,6 +165,35 @@ On 2026-12-29, 1.50 opened our own photos from a Memory Stick, with the build `8
 - **A sleep during the playback** is not tried.
 
 **Not tried:** the other photo functions, videos, the folder `DCIM`, a photo of a real camera, or a GPU.
+
+### Tests with the official 2.71, 3.52 and 6.61
+
+On 2026-12-30 we tried more functions, from the menu of each version or from power-on. The runs used the software driver, a dump of the boot ROM of the owner, an invented console, and a stick of 128 MB with our own files. The firmware had no changes and no custom firmware. We looked at the pictures.
+
+| Test | 2.71 | 3.52 | 6.61 |
+|---|---|---|---|
+| Second start | The menu, with no question | The same | The same |
+| Picture file | Two of our pictures show on the full screen | The same | The same |
+| [Silent MP3](formats/silent-mp3.md) | It plays to its end, and then our WAV file starts | It plays to its end, and then the next file starts | The same as 3.52 |
+| Theme | A yellow theme shows immediately | The same | The theme "Classic" shows immediately |
+| The setting after a new start | The next start from power-on has the theme | The same | The same |
+| Sleep and wake-up with the power switch | The menu comes back and obeys the buttons | The same | The same |
+| Start of a game | One real game starts, and gets to its title and to the page after it | Two real games get to their titles | The same two games get to their titles |
+
+These are the programs of the results:
+
+| Result | Program |
+|---|---|
+| Second start, picture file, MP3 and theme | `8cc8b68` |
+| Games on 3.52 and 6.61 | `8cc8b68` |
+| Game on 2.71 | `1b551a9`, which has a correction for a [read of the UMD drive](hardware/umd.md) |
+| Sleep of 2.71 and 3.52 | `0e872b6` |
+| Sleep of 6.61 | `31ff965` with the change of `0e872b6` |
+
+- **The sleep needs new programs.** 2.71 and 3.52 need the [registers after 42](hardware/i2c.md#registers-after-42) of the audio codec. 3.52 also needs its own sleep condition in syscon. 6.61 needs the [timing of the LCD after a reset](hardware/display.md#timing-after-a-reset), and its values are a `guess`.
+- **Start of a disc.** 2.71 and 6.61 start the game from power-on without a button. 3.52 shows the disc in the menu and needs cross.
+- **Sound.** No person heard sound in these runs. The MP3 is silent, and nobody listened to the WAV file or to a game.
+- **Not tried:** more than the title and the next page of a game, saved data of a game, real sound, a sleep in a game, videos, the other settings, a real GPU, and all tests of this table with 5.50. We did not compare the pictures with a console.
 
 ### Tests with 1.51, 1.52, 2.00 and 2.01
 

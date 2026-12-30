@@ -38,7 +38,7 @@ The last command does everything else. If a program is absent, it asks before it
 
 If your updater is on a web server, you can give its address, which starts with `https://`, in place of the path. The command then loads the file one time.
 
-**To start a game,** add its ISO file. We tried a game with firmware 2.50, and with [6.61](#start-661-with-ark-4):
+**To start a game,** add its ISO file. We tried a game with firmware 2.50, and with [6.61](#start-661-with-ark-4). With the official 2.71, 3.52 and 6.61, we tried only the [start to the title](targets.md#tests-with-the-official-271-352-and-661):
 
 ```bash
 python3 -I tools/start.py /path/to/EBOOT.PBP "/path/to/game.iso"
