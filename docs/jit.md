@@ -25,9 +25,9 @@ The JIT does only the instructions of the main CPU in the [quiet steps](design.m
 
 ## Blocks
 
-- **What a block is.** It starts at an address and ends after the delay slot of a branch or a jump. It also ends at an instruction that the JIT does not translate. It has a maximum of 64 instructions, and all of them are in one page of 4 KiB.
+- **What a block is.** It starts at an address and ends after the delay slot of a branch or a jump. It also ends at an instruction that the JIT does not translate. It has a maximum of 65 instructions: 63, a branch and its delay slot. All of them are in one page of 4 KiB.
 - **The limit.** A block runs only if all its instructions are in the limit. If not, the interpreter does the rest of the run.
-- **An access that the fast part refuses.** The block leaves before this instruction and changes nothing for it. `Cpu::step` then does the instruction. In the delay slot of a branch, the block tells the interpreter where the program continues.
+- **An access that the fast part refuses.** The block leaves before this instruction and changes nothing for it. `Cpu::step` then does the instruction. In the delay slot of a branch, the block goes back to the state before the branch. The interpreter then does the branch and the slot again.
 - **User mode and kernel mode.** Each mode has its own blocks. User mode has no blocks at the addresses of the kernel, so the interpreter gives the exception.
 
 ### Links
@@ -87,10 +87,12 @@ The registers of the VFPU and the main RAM are not always at an address that is 
 
 ## FPU
 
-Machine code does the usual calculations, conversions, comparisons and moves. The processor of the host always rounds to the nearest number. A block examines these conditions and calls the present function of `psp-core` for each rare case:
+Machine code does the usual calculations, conversions, comparisons and moves. The processor of the host always rounds to the nearest number. The rare cases do not use this path:
 
-- A different rounding mode, or an exception that the program switched on.
-- An operand or a result that is a NaN, an infinity or a denormal number.
+- **A different rounding mode, or the exception "inexact" is on.** The block does not start, and the interpreter does its instructions.
+- **A NaN, an infinity, or a result that is too small for a usual number.** The block calls the present function of `psp-core` for this instruction. This function also finds the other exceptions, because they occur only in these cases.
+
+A denormal operand with a usual result stays in machine code. This is exact, because the control register changes only small results.
 
 A result that is not exact changes the flags of the control register. The block finds this from the numbers, and not from the flags of the host. See [FPU](hardware/fpu.md).
 

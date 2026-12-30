@@ -113,7 +113,7 @@ pub unsafe extern "C" fn load(context: *mut Context, at: u32, size: u32) -> u64 
 }
 
 /// Each store that is not in the main RAM, and each store into a page with code. The pointers of the
-/// context stay correct, because a store does not allocate and does not move the main RAM.
+/// context stay correct, because a store does not move the main RAM or the table of its pages.
 pub unsafe extern "C" fn store(context: *mut Context, at: u32, value: u32, size: u32) -> u32 {
     // SAFETY: the same as in `load`.
     let context = unsafe { &*context };
