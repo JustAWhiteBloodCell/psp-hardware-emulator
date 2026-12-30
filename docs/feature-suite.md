@@ -231,7 +231,7 @@ The sequence is the sequence of the work. The first group has what the first gam
 | Name | What it examines | Program | Notes |
 |---|---|---|---|
 | `vfpu` | Selected lines of our recording from a console | `guest/suite/vfpu` | See [VFPU](#vfpu). The values are `verified` on a PSP-1001 |
-| `sound-synthesis` | The voices, envelopes and effects of the library `sceSas` | Not possible on 1.50 | See [Sound synthesis](#sound-synthesis) |
+| `sound-synthesis` | The voices, envelopes and limits of the library `sceSas` | `guest/suite/sound-synthesis` | 1.50 gives `NOT RUN`, because it does not have this library. See [Sound synthesis](#sound-synthesis) |
 | `clock` | Real-time clock, system time, time zone and calendar calculations | `guest/suite/clock` | See [Clock](#clock). It compares the clocks with each other, because the correct time is not known |
 | `sleep` | The callback before a sleep, the wake-up, and open files after it | `guest/suite/sleep` | See [Sleep](#sleep). The suite presses the power switch. On a console, a person does this |
 | `exit` | The callback for the exit, and the start of a second program | `guest/suite/exit` | See [Exit](#exit). The second start writes the last line. The suite does not press HOME |
@@ -350,13 +350,65 @@ The firmware encrypts a save with [KIRK command 5](hardware/kirk.md), which uses
 
 ### Sound synthesis
 
-There is no program for `sceSas`, because 1.50 does not have this library. We looked in the decrypted modules of its flash memory, and no module contains the name `sceSasCore`. 2.71 and 6.61 have the file `flash0:/kd/sc_sascore.prx`. `inferred` from these files
+The library `sceSas` mixes up to 32 voices, and many games use it. It writes its samples to the RAM. The program has 97 checks, and it compares these samples without a person who listens.
 
-A program loads the library with `sceUtilityLoadAvModule`, which is in 2.00 and later. `documented` in [psputility_avmodules.h](https://github.com/pspdev/pspsdk/blob/c3da4314d783ac26323e5cdaf8163ac369c2089d/src/utility/psputility_avmodules.h) of PSPSDK
+**Which firmware has it.** 1.50 does not have this library. We looked in the decrypted modules of its flash memory, and no module contains the name `sceSasCore`. 2.71 and 6.61 have the file `flash0:/kd/sc_sascore.prx`. `inferred` from these files
 
-A game for 1.50 possibly has its own copy of the library on the disc. This is a `guess`. We do not use such a copy, because it is Sony code.
+**Start.** The program calls `sceUtilityLoadAvModule` for `AVCODEC` and then for `SASCORE`, and then `__sceSasInit`. The first function is in 2.00 and later. `documented` in [psputility_avmodules.h](https://github.com/pspdev/pspsdk/blob/c3da4314d783ac26323e5cdaf8163ac369c2089d/src/utility/psputility_avmodules.h) If the version is older than 2.00, the program gives `NOT RUN` and does no check. On 1.50, a call of an absent function of a library that exists gives a random number and no error, so the program compares the version. `inferred` from a run
 
-The program thus needs a newer firmware that accepts our programs, for example 6.61 with ARK-4. [pspsascore.h](https://github.com/pspdev/pspsdk/blob/c3da4314d783ac26323e5cdaf8163ac369c2089d/src/sascore/pspsascore.h) of PSPSDK describes the functions, the limits and the errors, so most checks can have a `documented` value.
+| Area | Checks |
+|---|---|
+| Keys and pause | Silence without a voice, key on, key off, and a second key on. A paused voice is silent, and then continues with the next sample |
+| Data | A constant level, a wave and the four filters of [ADPCM](formats/adpcm.md) give the same output as PCM data with the same samples |
+| Pitch | An ADPCM voice at 1, 2 and 4 times its speed, and at the half |
+| End | The end of ADPCM and PCM data with its flag, and loops of the two types |
+| Volumes and sum | Left and right, the sum of 2 and of 32 voices |
+| Output | Stereo, the four separate sides, and the size of a block |
+| Envelope | The two linear curves in all four phases, the top, the sustain level and the end of the release |
+| Limits | The error codes for values outside the limits |
+
+The functions, limits, errors and the linear curves are `documented` in [pspsascore.h](https://github.com/pspdev/pspsdk/blob/c3da4314d783ac26323e5cdaf8163ac369c2089d/src/sascore/pspsascore.h) of PSPSDK. No source gives the delay before the first sample, so each check starts at the first sound.
+
+**Results.** On 6.61 with ARK-4, all 97 checks passed from the disc and from the stick, and the results were equal. On 1.50, the result was `NOT RUN` in the two ways. The emulator did not stop, and gave no warning that the other programs do not give. `inferred` from runs in the emulator of `8e6d02c`. We did not run the program on a console.
+
+These values have no source, so they are only a `measure`. They come from 6.61 in the emulator:
+
+| Value | Result |
+|---|---|
+| Samples of silence before the first sound | 33, for PCM and ADPCM |
+| Output of the PCM sample `0x1000` at the volume `0x1000`, `0x800` and `0x400` | `0x1000`, `0x800` and `0x400` |
+| Sum that is too large for 16 bits | `0x7FFF` |
+| Samples with a sound after the start of a pause | 14, with decreasing values |
+| Curves that the library accepts, by their numbers in PSPSDK | Attack 0, 2 and 4. Decay and release 1, 3 and 5. Sustain all |
+| `__sceSasGetGrain` before `__sceSasInit` | 0, and no error |
+
+**Two differences from PSPSDK.** They are `inferred` from the runs, and from the code of `sc_sascore.prx` and of `meimg.img` of 6.61:
+
+- PSPSDK tells that the smallest pitch is 1. The library also accepts 0.
+- PSPSDK gives the same rule of the pitch for each voice, but PCM voices are different. If the program tells no SDK version, or 6.02 or an older one, `__sceSasSetPitch` changes a pitch above `0x1000` to `0x1000` for PCM. Below `0x1000`, the loop for PCM uses an old sample after each step. With half of the pitch, a ramp thus gives 1.5, 1, 2.5 and 2, and not 0.5, 1, 1.5 and 2. The checks of the pitch use ADPCM for this reason.
+
+**Where the samples come from.** The mixer is a function at `0x88313500` of the Media Engine program. It is usual code of the CPU and does not use the [VME](hardware/vme.md). `inferred` from this code. So these checks do not examine the VME.
+
+**Deliberate errors.** A private form of the emulator changed one register of the mixer after one instruction, on 6.61 from the disc. We made 22 such runs, with one error in each run. All of them gave `FAIL`, and 48 of the 97 checks failed with one or more of the errors. The same emulator without an error gave `PASS`. These are examples:
+
+| Error in the mixer | Checks that fail |
+|---|---|
+| The pitch is always `0x1000` | `pitch-2`, `pitch-4`, `pitch-half` |
+| The first factor of the filter is 0 | `adpcm-filter-2`, `adpcm-filter-3`, `adpcm-filter-4` |
+| The data has no sign | 4, for example `adpcm-wave` |
+| The flags of the blocks are ignored | `loop-adpcm`, `loop-adpcm-level` |
+| The end of the ADPCM data is ignored | `end-adpcm`, `loop-off` |
+| A PCM loop always goes to the first sample | `loop-pcm`, `loop-pcm-start` |
+| The left volume is 0 | 12, for example `volume-left` |
+| The right volume is always the half | 5, for example `volume-equal` |
+| The left volume of the effects is 0 | `planes-send-left` |
+| The end flag is never set | 5, for example `key-off-ends` |
+| The pause is ignored | 33, for example `pause-continues` |
+| The highest height of the envelope is 0 | 18, for example `attack-top` |
+
+The other 49 checks examine the start, the limits, the settings and silence, and these errors do not reach them. An earlier form of the program did its checks on 1.50 without the library. There, 44 of these 49 checks failed. We saw no failure of `load-sascore`, `grain-limit`, `grain-not-64`, `heights-other-voice` and `mix-keeps-buffer`, so there is no evidence that these five find an error.
+
+**Not examined.** The program does not examine the noise and the other generated waves, the sound of the effects, ATRAC3 voices, the function `__sceSasSetSimpleADSR` and the curves that are not linear. For these, PSPSDK gives no rule for the samples.
 
 ### Fonts
 
@@ -775,8 +827,9 @@ All results of this section are `inferred` from runs in the emulator only. We di
 | `vertices` | 37 in B, 54 in F | `PASS` B | `PASS` B and F | |
 | `texels` | 35 | `PASS` B | `PASS` B | |
 | `buffers` | 38 in C, 48 in D and E | | `PASS` C, D and E | |
+| `sound-synthesis` | 97 | `PASS` G | `PASS` G | |
 
-A is the emulator of `6d18eaf`. B is the emulator of `e1ccc66`, where the main CPU has the speed of the PLL and the CPU ratio. C is the emulator of `f0f442e`. D is the emulator of `df65e5a`. E is the emulator of `ca0e015`. F is the emulator of `bd3d87c`. An empty field tells that we did not run this way.
+A is the emulator of `6d18eaf`. B is the emulator of `e1ccc66`, where the main CPU has the speed of the PLL and the CPU ratio. C is the emulator of `f0f442e`. D is the emulator of `df65e5a`. E is the emulator of `ca0e015`. F is the emulator of `bd3d87c`. G is the emulator of `8e6d02c`. An empty field tells that we did not run this way.
 
 - **The refusal.** `exit` starts its own file on the stick a second time with `sceKernelLoadExec`. The firmware gives `80020149`, and PSPSDK names it `ILLEGAL_PERM_CALL`. 1.50 also refuses this start, with a different code. See [Exit](#exit).
 - **The clock of the CPU.** The change from A to B changed no result. The time of a delay of 200 ms changed from 200.007 ms to 200.004 ms. The time of the vertical blank changed from 795 to 801 microseconds.
