@@ -50,6 +50,7 @@ const LOAD_AND_RUN: u32 = 0x1D;
 const FILL: u32 = 0x20;
 const CLEAR: u32 = 0x21;
 const COPY_TO_VME: u32 = 0x40;
+const COPY_FROM_VME: u32 = 0x48;
 const COPY_ROWS_TO_VME: u32 = 0x50;
 const COPY_ROWS_FROM_VME: u32 = 0x58;
 const COPY_HALVES_FROM_VME: u32 = 0x5A;
@@ -141,7 +142,8 @@ impl VmeDma {
             SELECT_CONFIGURATION => Some(Transfer::SelectConfiguration),
             FILL => self.value.and_then(|value| self.fill(value)),
             CLEAR => self.fill(0),
-            COPY_TO_VME => self.copy_block(),
+            COPY_TO_VME => self.copy_block(Direction::WordsIn),
+            COPY_FROM_VME => self.copy_block(Direction::WordsOut),
             COPY_ROWS_TO_VME => self.copy_rows(Direction::WordsIn),
             COPY_ROWS_FROM_VME => self.copy_rows(Direction::WordsOut),
             COPY_HALVES_FROM_VME => self.copy_rows(Direction::HalvesOut),
@@ -217,9 +219,9 @@ impl VmeDma {
         })
     }
 
-    fn copy_block(&self) -> Option<Transfer> {
+    fn copy_block(&self, direction: Direction) -> Option<Transfer> {
         let rows = Rows::one_block(self.vme_address?);
-        self.copy(Direction::WordsIn, 0, rows)
+        self.copy(direction, 0, rows)
     }
 
     fn copy_rows(&self, direction: Direction) -> Option<Transfer> {

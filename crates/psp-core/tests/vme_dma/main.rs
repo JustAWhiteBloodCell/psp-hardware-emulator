@@ -28,6 +28,7 @@ const VALUE: u32 = 0x2C;
 const FILL: u32 = 0x20;
 const CLEAR: u32 = 0x21;
 const COPY_TO_VME: u32 = 0x40;
+const COPY_FROM_VME: u32 = 0x48;
 const FLAGS: PhysAddr = PhysAddr(0x1C30_0004);
 const LINE: u32 = 1 << 5;
 /// `beq zero, zero, -1`, so the CPU of the Media Engine stays there.
@@ -199,6 +200,26 @@ fn a_copy_reads_the_two_memories() {
     }
 }
 
+#[test]
+fn a_copy_changes_only_its_block_of_the_ram() {
+    let mut chip = Chip::new();
+    for (word, value) in [(0x9C00, 0x0012_3456), (0x9C01, 0xFFFF_FFFE), (0x9C02, 7)] {
+        chip.store(0x0400_0000 + 4 * word, value).unwrap();
+    }
+    for at in [0x0000_1000, 0x0800_2000] {
+        chip.store(at + 8, 9).unwrap();
+        chip.run(&[
+            (LOCAL_ADDRESS, 0x4000_0000 | at),
+            (UNITS, 1),
+            (VME_ADDRESS, 0x9C00),
+            (COMMAND, COPY_FROM_VME),
+        ])
+        .unwrap();
+        let words = [at, at + 4, at + 8].map(|at| chip.read(at));
+        assert_eq!(words, [0x0012_3456, 0xFFFF_FFFE, 9]);
+    }
+}
+
 /// The program starts the next command only after the end, but the state can be between them.
 #[test]
 fn the_end_comes_with_the_command() {
@@ -290,7 +311,7 @@ fn a_value_that_we_do_not_know_is_a_fault() {
     for (offset, what, value) in [
         (CONTROL, "the control value", 0x9A),
         (SETTING, "the setting", 0x0001_031A),
-        (COMMAND, "the command", 0x48),
+        (COMMAND, "the command", 0x4C),
         (LOCAL_ADDRESS, "the local address", 0x0017_7430),
         (LOCAL_ADDRESS, "the local address", 0x4017_7431),
         (VME_ADDRESS, "the VME address", 0x1_0000),
@@ -340,7 +361,7 @@ fn a_transfer_that_we_do_not_know_is_a_fault() {
 
 #[test]
 fn a_command_without_its_parameters_is_a_fault() {
-    for command in [0x04, 0x1D, FILL, CLEAR, COPY_TO_VME] {
+    for command in [0x04, 0x1D, FILL, CLEAR, COPY_TO_VME, COPY_FROM_VME] {
         let mut chip = Chip::new();
         let fault = unsupported("the command without its parameters", command);
         assert_eq!(chip.write(COMMAND, command), fault);
