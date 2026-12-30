@@ -57,7 +57,7 @@ This project depends on the work of many people. Thank you to all of them. These
 
 | Part | Pages |
 |---|---|
-| Start | [Boot sequence](hardware/boot.md), [Boot ROM](hardware/boot-rom.md), [Dump of the boot ROM](hardware/boot-rom-dump.md), [Hardware that the 1.50 IPL uses](hardware/ipl-1.50.md), [What the IPL leaves for the kernel](hardware/ipl-handover.md), [Wake-up of the 1.50 kernel](hardware/wake-up-1.50.md), [Hardware that the 1.50 kernel uses at its start](hardware/kernel-start-1.50.md), [Start of custom firmware](hardware/cfw-start.md) |
+| Start | [Boot sequence](hardware/boot.md), [Boot ROM](hardware/boot-rom.md), [Boot ROM of a PSP-1001](hardware/boot-rom-psp-1001.md), [Dump of the boot ROM](hardware/boot-rom-dump.md), [Hardware that the 1.50 IPL uses](hardware/ipl-1.50.md), [What the IPL leaves for the kernel](hardware/ipl-handover.md), [Wake-up of the 1.50 kernel](hardware/wake-up-1.50.md), [Hardware that the 1.50 kernel uses at its start](hardware/kernel-start-1.50.md), [Start of custom firmware](hardware/cfw-start.md) |
 | CPU | [CPU](hardware/cpu.md), [FPU](hardware/fpu.md), [VFPU](hardware/vfpu.md), [Interrupt controller](hardware/interrupts.md), [Timers](hardware/timers.md), [Clock ratio](hardware/clock-ratio.md) |
 | Memory | [Memory map](hardware/memory.md), [Main memory controller](hardware/memory-controller.md), [Memory protection](hardware/memory-protection.md), [DMA copy channel](hardware/dma.md), [DMA controller for the audio and the Memory Stick](hardware/dma-controller.md) |
 | Graphics | [Graphics engine](hardware/graphics-engine.md), [Graphics memory control](hardware/graphics-memory.md), [Display](hardware/display.md) |

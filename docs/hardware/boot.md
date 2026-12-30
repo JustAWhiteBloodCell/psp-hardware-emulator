@@ -7,7 +7,7 @@ We did not verify these facts on our console yet.
 1. The CPU starts at `0xBFC00000`, in the 4 KiB boot ROM. `documented` [1]
 2. The boot ROM copies its second stage to the scratchpad at `0x80010000` and runs it. `documented` [1]
 3. GPIO pin 4 selects the source. Low selects the NAND. High selects the Memory Stick, for service mode. `documented` [2]
-4. The boot ROM finds the IPL, decrypts each block with KIRK and copies it to its load address. [boot-rom.md](boot-rom.md) gives all details.
+4. The boot ROM finds the IPL, decrypts each block with KIRK and copies it to its load address. [boot-rom.md](boot-rom.md) gives all details of our version, and [boot-rom-psp-1001.md](boot-rom-psp-1001.md) tells what a real one does.
 5. The boot ROM jumps to the entry point. In the 2.60 IPL, this is `0x040F0000`. `documented` [3]
 
 [ipl-1.50.md](ipl-1.50.md) lists the hardware that the 1.50 IPL uses after that.
