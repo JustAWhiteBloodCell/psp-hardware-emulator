@@ -35,13 +35,31 @@ These versions are not targets, and the firmware suite does not start them. No v
 - 2.50 also starts a real game from an image, with the option `--disc`. The game shows its loading picture, its question about the Memory Stick, its title and its page for a player name, and it accepts the buttons. Without a stick, it continues. Its video plays, and we played a part of its first level.
 - [Tests with 1.51, 1.52, 2.00 and 2.01](#tests-with-151-152-200-and-201) and [tests with 2.50](#tests-with-250) tell what we tried after these starts. We looked at the pictures, but we have no hashes for them.
 
+### Firmware 6.61 without a custom firmware
+
+The official 6.61 also gets to its menu, from power-on. We used build `7d70f38` and the software driver. The firmware suite does not do this start.
+
+| Input | Contents |
+|---|---|
+| Boot ROM | A dump from the PSP-1001 of the owner. The dump is not in the project |
+| NAND image | The official IPL of 6.61, the files of `flash0` from the updater with the [layer of the console](formats/psp-module.md#modules-that-need-the-layer) on all encrypted modules, the empty folders of `flash1`, and an invented region table |
+
+| Start | Buttons | Result |
+|---|---|---|
+| First | The same frames as [with ARK-4](#firmware-661-with-ark-4) | The questions of the firmware, and then the menu. The run had 1918 frames |
+| Second, with the changes of the NAND and the state of syscon | None | The menu. The run had 1486 frames |
+
+- An image with the layer on only 73 files gives a black picture. A console with such an image needs a new one for this start.
+- `tools/start.py` still needs the files of ARK-4 for 6.61.
+- We did not start a game, and we did not listen to the sound.
+
 ### Firmware 6.61 with ARK-4
 
 6.61 gets to its menu with build `7b75538`, from power-on. The firmware suite does not do this start.
 
 [One command](setup.md#start-661-with-ark-4) makes the console and starts it.
 
-**The user must supply files of ARK-4 for this start. The most important one is the new cIPL for the PSP-1000.** The official IPL of 6.61 needs the bytes of a real [boot ROM](hardware/cfw-start.md#hash-of-the-boot-rom), and we have no dump. The cIPL of ARK-4 does not need them. We did not change it, and the emulator has no code for ARK-4 or for 6.61.
+**The user must supply files of ARK-4 for this start. The most important one is the new cIPL for the PSP-1000.** The official IPL of 6.61 needs the bytes of a real [boot ROM](hardware/cfw-start.md#hash-of-the-boot-rom), and the project has no dump. The cIPL of ARK-4 does not need them. We did not change it, and the emulator has no code for ARK-4 or for 6.61.
 
 | Input | Contents |
 |---|---|

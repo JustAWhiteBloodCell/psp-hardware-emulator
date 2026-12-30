@@ -79,7 +79,7 @@ The tool uses type 9 if the bytes from `0xD4` to `0x104` are 0. In 6.61, the SHA
 
 ## Layer of the console
 
-In `flash0` of a console with 2.50, most of the kernel modules have one more layer around the header. `inferred` from the loader at `0x88401FFC` The bytes from `0x80` to `0x150` have it, and the program after the header does not.
+From 2.00, modules in `flash0` of a console have one more layer around the header. `inferred` from the loader of 2.50 at `0x88401FFC` The bytes from `0x80` to `0x150` have it, and the program after the header does not.
 
 To remove the layer:
 
@@ -88,16 +88,39 @@ To remove the layer:
 3. XOR the result with the second constant.
 4. Put the first `0x40` bytes at `0x110`, and the other `0x90` bytes at `0x80`.
 
-The lists `kd/pspbtcnf*.txt` show which files have the layer. `inferred` from the loader at `0x88400944` and `0x884016D0`
+### Modules that need the layer
+
+The updater writes the modules without the layer in its archive, so our tool must know where to put it. There are two rules. All facts are `inferred` from the modules in the updaters, and from starts in the emulator.
+
+| Firmware | Modules of `flash0` with the layer |
+|---|---|
+| 1.00 to 1.52 | None |
+| 2.00 to 2.71 | The lists, and the modules that a list marks with `$` |
+| 2.80 and later | All encrypted modules, and also the lists |
+
+**2.00 to 2.71.** The lists `kd/pspbtcnf*.txt` show the modules. `inferred` from the loader of 2.50 at `0x88400944` and `0x884016D0`
 
 - A `$` before the path of a module means that it has the layer. The kernel removes the layer only from these modules. Each other module with the layer gives the error `0x80020148`.
 - The lists themselves and `kd/pspcnf_tbl.txt` always have it.
 - 2.50 has the layer on 65 of its modules in the list for the menu. For example, `chkreg.prx` and the user modules have no `$`.
-- In 6.61, the only list for the PSP-1000 is `kd/pspbtcnf.bin`. It is [binary](#binary-list), and it also has the layer. `inferred` from `boot2` of 6.61, which starts KIRK command 8 for it and refuses it without the layer
-- [Files of 6.61 with the layer](layer-6.61.md) has the paths of 6.61, so our tool does not need the key of this list.
-- **Modules that no list names.** The kernel loads these later. We put no layer on them. This is a `guess`.
+- No list names the modules that the kernel loads later. They have no layer.
+- With the layer on all encrypted modules, the pictures of 2.50 and 2.71 stay black. With this rule, the two versions get to their first page.
 
-#### Binary list
+**2.80 and later.** The module manager examines the file before it loads a module.
+
+- Five of its load functions send the ioctl `0x00208082` to the open file. If the driver refuses it, the function sets bit 0 of a word in its data. Then `loadcore` removes the layer from the module, and a module without the layer is an error. In 6.61, the ioctl is at `0x8805D51C`, and `loadcore` reads the result at `0x8801C8D0`.
+- The driver of `flash0`, `lfatfs.prx`, does not have this ioctl up to 3.40. From 3.50, it accepts the ioctl only in a special condition, which is not true for `flash0`.
+- From 2.80, no list has an encrypted module without the `$`. We examined 2.80, 3.03, 3.40, 6.00 and 6.61. In 2.00, 2.50 and 2.71, the lists have such modules.
+- A module of 6.61 without the layer gives the error `0x80020148`, at `0x880608B0`. The menu then does not load `opening_plugin.prx`, and the picture stays black.
+- With the layer on all 216 encrypted modules, 6.61 [gets to its menu](../targets.md#firmware-661-without-a-custom-firmware).
+
+**Custom firmware.** The modules of ARK-4 also start with `~PSP`, but they have the tag `0xDADADAF0`. Its installer copies them with no change, so our tool puts no layer on modules with this tag.
+
+**What we do not know.** No console confirmed the two rules. From 2.80, only the starts of 6.61 confirm the rule in the emulator. 3.52 stops before it shows a picture, with the two types of image. We did not examine the modules of 3.70 to 5.55. This test gives the answer: read the NAND of a PSP-1000 with 2.80 or later, and look at the bytes `0xD4` to `0x104` of a module that no list names, for example `vsh/module/opening_plugin.prx`. The updater has the value 0 there. With the layer, the bytes are different. This test needs no key.
+
+### Binary list
+
+From 3.50, the only list for the PSP-1000 is `kd/pspbtcnf.bin`. `boot2` of 6.61 starts KIRK command 8 for it, and refuses it without the layer. `inferred` from `boot2` Our tool does not need the contents of this list. This is the format in 6.61. 3.52 has a different first word.
 
 All values have 32 bits and are little-endian. `documented` [2], and the list of 6.61 agrees.
 
@@ -110,7 +133,7 @@ All values have 32 bits and are little-endian. `documented` [2], and the list of
 
 Each entry has 32 bytes. The first word is the offset of the path from the start of the names. The path stops with a byte 0. Bit 31 of the third word is the `$` mark. The list of 6.61 has 76 entries. Only the two entries for a file `dummy_anchor` have no mark, and the archive does not contain this file.
 
-The updater writes the modules, so it must also put the layer on them. We did not examine this. If the firmware later writes modules with KIRK command 5, it uses the same key.
+The updater must also put the layer on the modules that it writes. We did not examine this. If the firmware later writes modules with KIRK command 5, it uses the same key.
 
 The modules in an updater do not have this layer. `tools/nand_image.py` adds it for the [emulated console](../hardware/kirk.md#key-of-the-console).
 
@@ -206,5 +229,5 @@ The tool uses `libcrypto` from OpenSSL for AES, because Python has no AES.
 1. PPSSPP, [`PrxDecrypter.cpp`](https://github.com/hrydgard/ppsspp/blob/96a3b9134c/Core/ELF/PrxDecrypter.cpp), [`PrxDecrypter.h`](https://github.com/hrydgard/ppsspp/blob/96a3b9134c/Core/ELF/PrxDecrypter.h) and [`kirk_engine.c`](https://github.com/hrydgard/ppsspp/blob/96a3b9134c/ext/libkirk/kirk_engine.c): the header, the types and the two layers. These files contain keys. Our pages and tools do not
 2. ARK-4, [`btcnf.py`](https://github.com/PSP-Archive/ARK-4/blob/7c03c3735503dc3fad999f4687b890fefef6467d/contrib/PC/btcnf/btcnf.py#L33-L138): the [binary list](#binary-list)
 3. `sysmem.prx` and `loadcore.prx` of 1.50: the [program](#program) and its relocations
-4. The loaders of 2.50 and `boot2` of 6.61: the [layer of the console](#layer-of-the-console)
+4. The loaders of 2.50, `boot2` of 6.61, and `modulemgr.prx`, `loadcore.prx` and `lfatfs.prx` of the updaters that the section names: the [layer of the console](#layer-of-the-console)
 5. The modules in the official updaters that this page names: the [results](#results) and the [images of the Media Engine](#images-of-the-media-engine)

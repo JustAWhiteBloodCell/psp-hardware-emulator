@@ -82,7 +82,7 @@ We put the unchanged blocks into a NAND image that has only an IPL, and started 
 
 ### Trial with the files of 6.61
 
-We made a [full image](../formats/nand-image.md#full-image) with the same cIPL, the 312 files of `flash0` from the updater 6.61, and the files of ARK-4. `flash0` has the [scramble](nand.md#scramble-of-the-page-data) of 6.61. 73 of these files have the [layer of the console](../formats/psp-module.md#layer-of-the-console), because the list of the modules marks them. The files of ARK-4 do not have it, because its installer copies them with no change.
+We made a [full image](../formats/nand-image.md#full-image) with the same cIPL, the 312 files of `flash0` from the updater 6.61, and the files of ARK-4. `flash0` has the [scramble](nand.md#scramble-of-the-page-data) of 6.61. In this trial, 73 of these files had the [layer of the console](../formats/psp-module.md#layer-of-the-console), because the list of the modules marks them. Now all 216 encrypted files [have it](../formats/psp-module.md#modules-that-need-the-layer), and the start with ARK-4 operates with the two images. The files of ARK-4 do not have it, because its installer copies them with no change.
 
 **Files of ARK-4.** `FLASH0.ARK` contains 14 files. On a PSP, the installer writes a file to `flash0:/` only if its name does not contain `psv`, `psx`, `660` or `vita`. `documented` [10] Thus six files remain, all in `flash0:/kd`: `ark_systemctrl.prx`, `ark_vshctrl.prx`, `ark_inferno.prx`, `ark_stargate.prx`, `ark_popcorn.prx` and `ark_pspcompat.prx`.
 

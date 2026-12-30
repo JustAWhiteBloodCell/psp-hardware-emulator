@@ -253,7 +253,7 @@ The [README](../README.md#start-a-firmware) has all options and all keys. To sta
 
 ## Start 6.61 with ARK-4
 
-The official start of 6.61 needs data of a real [boot ROM](hardware/cfw-start.md#hash-of-the-boot-rom), and we have no dump. The custom firmware ARK-4 has a start program that does not need this data. Thus you need two things:
+The official start of 6.61 needs data of a real [boot ROM](hardware/cfw-start.md#hash-of-the-boot-rom), and the project has no dump. The custom firmware ARK-4 has a start program that does not need this data. Thus you need two things:
 
 - The updater of 6.61, with the name `EBOOT.PBP`.
 - The folder of an ARK-4 release, after you extracted it. The setup uses only files of its inner folder `PC/MagicMemoryCreator/TM/DCARK`. This repo has no file of ARK-4, and this page does not tell where to get one.

@@ -87,7 +87,9 @@ python3 -I tools/nand_image.py IPL_BLOCKS FLASH0_FOLDER firmware/nand/NAME.bin
 
 `FLASH0_FOLDER` is the folder `flash0` from `tools/psar.py extract`. The tool reads the new file again and compares the IPL and each file. It has the same limits for its output as the tool for the IPL.
 
-From version 2.00, the tool also puts the [layer of the console](psp-module.md#layer-of-the-console) on the modules that need it. It uses the invented key of the emulated console. The tool reads the version from `vsh/etc/version.txt`, which the updater supplies. For 6.61, a [page](layer-6.61.md) has the paths of these modules. For all other versions, the tool reads the lists of the firmware. Thus these modules in the image are different from those in the updater.
+From version 2.00, the tool also puts the [layer of the console](psp-module.md#layer-of-the-console) on the [modules that need it](psp-module.md#modules-that-need-the-layer). It uses the invented key of the emulated console. The tool reads the version from `vsh/etc/version.txt`, which the updater supplies. Up to 2.71, it reads the lists of the firmware. From 2.80, all encrypted modules get the layer, but not those of a custom firmware. Thus these modules in the image are different from those in the updater.
+
+**An older image of 6.61.** An image from before this rule has the layer on only 73 files. It stays correct for a start with ARK-4, so you can keep that console. A start without a custom firmware needs a new image.
 
 From version 3.00, the tool also [scrambles the pages](../hardware/nand.md#scramble-of-the-page-data) of `flash0`, `flash2` and `flash3`.
 
@@ -242,7 +244,7 @@ The window stays open after this stop. This is probably the black picture. `gues
 
 These are the limits of this result:
 
-- **ARK-4 is active in this system.** The official 6.61 cannot start alone in the emulator, so there is no direct comparison. The logged writes and erases came only through modules of Sony. In the memory, the code of `lfatfs.prx`, `init.prx`, `lowio.prx` and the format module was equal to that in the files of the updater. ARK-4 changed `vshmain.prx` and `modulemgr.prx`, but we found no change in the functions of this sequence. We could not compare its changed restart code with the original one. Thus an indirect effect of ARK-4 is possible.
+- **ARK-4 is active in this system.** At that time, the official 6.61 did not start alone in the emulator, so there is no direct comparison. The logged writes and erases came only through modules of Sony. In the memory, the code of `lfatfs.prx`, `init.prx`, `lowio.prx` and the format module was equal to that in the files of the updater. ARK-4 changed `vshmain.prx` and `modulemgr.prx`, but we found no change in the functions of this sequence. We could not compare its changed restart code with the original one. Thus an indirect effect of ARK-4 is possible.
 - **We do not know if a console has the same fault.** If its first number is not 0, the check fails, and the driver makes a correct table from the NAND. `inferred` from the code, but we did not run it. If the first number is 0, a console can have this fault. `guess` The test is this repair on a console with the first number 0 and no folders in `flash1`. It can destroy the partition table of that console. The place of logical block 0 in a real console is also not known.
 - **We did not start the console again with the damaged data.** It probably does not get to the menu. `guess`
 
