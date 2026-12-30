@@ -781,12 +781,12 @@ Each buffer has 64 x 64 pixels, and a line has space for 128. The program puts t
 
 ## Results on 1.50
 
-On 2026-12-28 we ran all 19 programs again on 1.50, from the disc and from the stick, with the emulator of `df65e5a` and the software driver. 36 of the 38 runs gave `PASS`. The two others gave the known results of `module` and `exit` from the stick:
+On 2026-12-29 and 2026-12-30 we ran 19 programs again on 1.50, from the disc and from the stick, with the emulator of `4e55b12` and the software driver. `sound-synthesis` is not one of them. The boot ROM was our own one of that commit, thus before it got the start sequence of the real boot ROM. 36 of the 38 runs gave `PASS`. The two others gave the known results of `module` and `exit` from the stick:
 
 - `module` gave `REFUSED`, with the error `80020148`. See [Modules](#modules).
 - `exit` gave `NO RESULT`, because the firmware refused its second start. See [Exit](#exit).
 
-No result was different from the section of its program. This is `inferred` from the runs in the emulator.
+No result was different from the section of its program, and the 38 result files were equal to the last known ones. This is `inferred` from the runs in the emulator.
 
 ## Results on a real GPU
 
@@ -810,27 +810,28 @@ All results of this section are `inferred` from runs in the emulator only. We di
 
 | Program | Checks | Stick | Disc | ISO on the stick |
 |---|---|---|---|---|
-| `module` | 16 | `PASS` A | `PASS` A | |
-| `threads` | 20 | `PASS` A | `PASS` A and B | `PASS` A |
-| `files-stick` | 35 | `PASS` A | `PASS` A | |
-| `files-disc` | 26 | `PASS` A | `PASS` A | `PASS` B |
-| `memory` | 42 | `PASS` A | `PASS` A | |
-| `sound` | 31 | `PASS` A | `PASS` A | |
-| `save-data` | 26 | `PASS` A | `PASS` A | `PASS` B |
-| `clock` | 56 | `PASS` A | `PASS` A and B | |
-| `exit` | 8 | `REFUSED` A | `PASS` A | |
-| `sleep` | 12 | `PASS` B | `PASS` B | |
-| `graphics` | 63 | `PASS` A | `PASS` A | `PASS` B |
-| `display` | 25 | `PASS` A | `PASS` A and B | |
-| `buttons` | 23 | `PASS` A | `PASS` A | |
-| `shading` | 21 in A, 22 in B, 39 in F | `PASS` A and B | `PASS` A, B and F | |
-| `vertices` | 37 in B, 54 in F | `PASS` B | `PASS` B and F | |
-| `texels` | 35 | `PASS` B | `PASS` B | |
-| `buffers` | 38 in C, 48 in D and E | | `PASS` C, D and E | |
+| `module` | 16 | `PASS` A | `PASS` A and H | |
+| `threads` | 20 | `PASS` A | `PASS` A, B and H | `PASS` A |
+| `files-stick` | 35 | `PASS` A | `PASS` A and H | |
+| `files-disc` | 26 | `PASS` A | `PASS` A and H | `PASS` B |
+| `memory` | 42 | `PASS` A | `PASS` A and H | |
+| `sound` | 31 | `PASS` A | `PASS` A and H | |
+| `save-data` | 26 | `PASS` A | `PASS` A and H | `PASS` B |
+| `clock` | 56 | `PASS` A | `PASS` A, B and H | |
+| `exit` | 8 | `REFUSED` A | `PASS` A and H | |
+| `sleep` | 12 | `PASS` B | `PASS` B and H | |
+| `graphics` | 63 | `PASS` A | `PASS` A and H | `PASS` B |
+| `display` | 25 | `PASS` A | `PASS` A, B and H | |
+| `buttons` | 23 | `PASS` A | `PASS` A and H | |
+| `shading` | 21 in A, 22 in B, 39 in F and H | `PASS` A and B | `PASS` A, B, F and H | |
+| `vertices` | 37 in B, 54 in F and H | `PASS` B | `PASS` B, F and H | |
+| `texels` | 35 | `PASS` B | `PASS` B and H | |
+| `buffers` | 38 in C, 48 in D, E and H | | `PASS` C, D, E and H | |
 | `sound-synthesis` | 97 | `PASS` G | `PASS` G | |
 
-A is the emulator of `6d18eaf`. B is the emulator of `e1ccc66`, where the main CPU has the speed of the PLL and the CPU ratio. C is the emulator of `f0f442e`. D is the emulator of `df65e5a`. E is the emulator of `ca0e015`. F is the emulator of `bd3d87c`. G is the emulator of `8e6d02c`. An empty field tells that we did not run this way.
+A is the emulator of `6d18eaf`. B is the emulator of `e1ccc66`, where the main CPU has the speed of the PLL and the CPU ratio. C is the emulator of `f0f442e`. D is the emulator of `df65e5a`. E is the emulator of `ca0e015`. F is the emulator of `bd3d87c`. G is the emulator of `8e6d02c`. H is the emulator of `4e55b12`. An empty field tells that we did not run this way.
 
+- **The runs of H.** We ran the 17 programs on 2026-12-30, with our own boot ROM of `4e55b12`. 13 result files were equal to the last known ones. In `clock`, `display`, `sleep` and `sound`, only measured times were different. The difference was 1 or 2 microseconds, and approximately one frame for one time of `sleep`.
 - **The refusal.** `exit` starts its own file on the stick a second time with `sceKernelLoadExec`. The firmware gives `80020149`, and PSPSDK names it `ILLEGAL_PERM_CALL`. 1.50 also refuses this start, with a different code. See [Exit](#exit).
 - **The clock of the CPU.** The change from A to B changed no result. The time of a delay of 200 ms changed from 200.007 ms to 200.004 ms. The time of the vertical blank changed from 795 to 801 microseconds.
 - **The width of the ranges.** `buffers` found the width `0x400` on 6.61, and 0 on 1.50. Thus the two firmware versions examine two forms of the rule. The CPU found 31 depths through the fourth range.
