@@ -306,15 +306,45 @@ fn a_dma_write_puts_the_buffers_in_the_page() {
     assert_eq!([0, 4, 8].map(|at| nand.read(SPARE + at)), [1, 2, 3]);
 }
 
-/// We do not know the algorithm. See docs/hardware/nand.md#what-we-do-not-emulate
-#[test]
-fn the_page_ecc_of_the_controller_is_empty() {
+/// Writes a page with these words in a page of zeros. Gives the ECC that the controller makes.
+fn made_page_ecc(words: &[(u32, u32)]) -> u32 {
     let mut nand = Machine::new();
     nand.write(CONTROL, 0x2_0000);
-    nand.write(PAGE_ECC, 0);
     write_page(&mut nand, EMPTY_PAGE, 0, [0; 3]);
-    read_page(&mut nand, EMPTY_PAGE);
-    assert_eq!(nand.read(PAGE_ECC), u32::MAX);
+    for &(number, value) in words {
+        nand.write(PAGE_BUFFER + number * 4, value);
+    }
+    nand.write(PAGE_ECC, u32::MAX);
+    nand.write(DMA_ADDRESS, (EMPTY_PAGE + 1) << 10);
+    nand.run(DMA_CONTROL, WRITE_PAGE);
+    read_page(&mut nand, EMPTY_PAGE + 1);
+    nand.read(PAGE_ECC)
+}
+
+/// The values are calculated by hand from the table in docs/hardware/nand.md#ecc.
+#[test]
+fn the_controller_makes_the_page_ecc() {
+    let one_bit = [
+        ((0, 1), 0x55_5555),
+        ((0, 1 << 1), 0x59_5555),
+        ((0, 1 << 2), 0x65_5555),
+        ((0, 1 << 4), 0x95_5555),
+        ((0, 1 << 8), 0x55_5556),
+        ((1, 1), 0x55_5565),
+        ((64, 1), 0x56_5555),
+        ((127, 1 << 31), 0xAA_AAAA),
+    ];
+    for (word, expected) in one_bit {
+        assert_eq!(made_page_ecc(&[word]), expected, "{word:X?}");
+    }
+    assert_eq!(made_page_ecc(&[(0, 1), (127, 1 << 31)]), 0xFF_FFFF);
+}
+
+#[test]
+fn the_page_ecc_of_equal_bytes_is_0() {
+    let all_ones: Vec<_> = (0..128).map(|number| (number, u32::MAX)).collect();
+    assert_eq!(made_page_ecc(&all_ones), 0);
+    assert_eq!(made_page_ecc(&[]), 0);
 }
 
 #[test]

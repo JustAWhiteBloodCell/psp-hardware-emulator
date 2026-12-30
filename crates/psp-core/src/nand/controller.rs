@@ -1,5 +1,6 @@
 use super::{
     image::{BLOCK_PAGES, NandImage, PAGE_DATA_SIZE, PAGE_SIZE, PAGES},
+    page_ecc::page_ecc,
     word,
     work::{End, Work},
 };
@@ -205,8 +206,8 @@ impl Controller {
     fn write_page(&mut self) -> Result<(), Fault> {
         self.examine_protection("a write with write protection at page", self.dma_page)?;
         if self.control & MAKE_PAGE_ECC != 0 {
-            // The algorithm is not known. See docs/hardware/nand.md#what-we-do-not-emulate
-            self.page[PAGE_DATA_SIZE..][..4].fill(0xFF);
+            let ecc = page_ecc(&self.page[..PAGE_DATA_SIZE]);
+            self.page[PAGE_DATA_SIZE..][..ecc.len()].copy_from_slice(&ecc);
         }
         self.image.program(self.dma_page, &self.page);
         self.work = Work::program_page(self.dma_page);

@@ -3,6 +3,7 @@
 mod changes;
 mod controller;
 mod image;
+mod page_ecc;
 mod work;
 
 use crate::{
